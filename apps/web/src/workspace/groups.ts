@@ -5,6 +5,7 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  increment,
   getDocFromServer,
   getDocsFromServer,
   query,
@@ -207,7 +208,8 @@ export function joinWithInvite(db: Firestore, person: Person, workspaceId: strin
       inviteCode: code,
       ...(cleanName(person.displayName) ? { displayName: cleanName(person.displayName) } : {}),
     });
-    batch.update(inviteRef, { uses: invite.uses + 1 });
+    // Added on the server, not computed from what was read: thirty people scanning one QR code at once each read the same count.
+    batch.update(inviteRef, { uses: increment(1) });
     await batch.commit();
     return "joined" as const;
   });
@@ -234,7 +236,7 @@ export function createInvite(db: Firestore, person: Person, workspace: { id: str
     await setDoc(doc(db, "workspaces", workspace.id, "invites", code), {
       role: invite.role,
       batchIds: invite.batchIds.slice(0, 20),
-      expiresAt: Timestamp.fromMillis(Date.now() + days * 86_400_000 - 60_000),
+      expiresAt: Timestamp.fromMillis(Date.now() + days * 86_400_000 - 10 * 60_000),
       maxUses: invite.role === "learner" ? Math.min(1000, Math.max(1, Math.floor(invite.maxUses))) : 1,
       uses: 0,
       disabled: false,

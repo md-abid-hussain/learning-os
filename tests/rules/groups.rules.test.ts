@@ -245,3 +245,26 @@ describe("assigning packs", () => {
     await denied(listAssignments(dbOf("lena"), W));
   });
 });
+
+describe("review follow-ups", () => {
+  it("admits everyone who scans one multi-use QR code at the same time, not just the first", async () => {
+    const link = await code("tessa", { role: "learner", batchIds: ["b1"], maxUses: 30, days: 14 });
+    const people = ["s1", "s2", "s3", "s4", "s5"];
+    const results = await Promise.allSettled(people.map((p) => joinWithInvite(dbOf(p), me(p), W, link)));
+    // Each read the same count, so each used to write the same absolute number and all but one were refused.
+    expect(results.map((r) => r.status)).toEqual(people.map(() => "fulfilled"));
+    expect((await readInvite(dbOf("olive"), W, link))?.uses).toBe(5);
+  });
+
+  it("lets a learner in two batches find a pack assigned to only one of them", async () => {
+    await seedMember(W, "lola", "learner", ["b1", "b2"]);
+    const repo = new MemoryPackRepository();
+    const deps = { db: dbOf("olive"), uid: "olive", repo };
+    const pack = PackSchema.parse(sample);
+    await repo.save(W, pack, { version: 1, origin: "local" });
+    await publishPack(deps, W, pack.id, { batchIds: ["b2"] });
+    await assignPack(dbOf("olive"), me("olive"), W, { packId: pack.id, version: 1, batchIds: ["b2"] });
+    const found = await listRemotePacks({ db: dbOf("lola"), uid: "lola", repo: new MemoryPackRepository() }, W);
+    expect(found.map((p) => p.packId)).toEqual([pack.id]);
+  });
+});

@@ -9,6 +9,7 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTitle } from "@/lib/useTitle";
+import { listAssignments } from "@/workspace/assignments";
 import { createBatch, deleteBatch, listBatches, listMembers, renameBatch, type BatchRow, type MemberRow } from "@/workspace/groups";
 import { groupMessage, useLoad } from "@/workspace/useLoad";
 import { useGroup } from "@/workspace/useGroup";
@@ -22,6 +23,7 @@ export function Batches() {
   const [tick, setTick] = useState(0);
   const batches = useLoad(() => (db ? listBatches(db, workspace.id) : Promise.resolve([] as BatchRow[])), `batches:${workspace.id}:${tick}`);
   const members = useLoad(() => (db ? listMembers(db, workspace.id) : Promise.resolve([] as MemberRow[])), `members:${workspace.id}:${tick}`);
+  const assigned = useLoad(() => (db ? listAssignments(db, workspace.id) : Promise.resolve([])), `assignments:${workspace.id}:${tick}`);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -32,6 +34,16 @@ export function Batches() {
 
   const list = batches.load.status === "ready" ? batches.load.value : [];
   const people = members.load.status === "ready" ? members.load.value : [];
+  // A batch that still has people or assignments cannot go: deleting it would leave them with access through an id that no longer has a name.
+  const blocker = deleting
+    ? people.some((m) => m.batchIds.includes(deleting.id))
+      ? "Someone is still in this batch. Move them to another batch from Members first, so nobody keeps access through a batch that no longer exists."
+      : assigned.load.status !== "ready"
+        ? "Checking what is assigned to it…"
+        : assigned.load.value.some((a) => a.batchIds.includes(deleting.id))
+          ? "A pack is still assigned to this batch. Remove that assignment first."
+          : null
+    : null;
 
   async function add() {
     if (!db || !name.trim()) return;
@@ -196,7 +208,7 @@ export function Batches() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Delete {deleting?.name}?</DialogTitle>
-            <DialogDescription>The batch is removed. Its members stay in the workspace, and packs assigned to it stop reaching them through this batch.</DialogDescription>
+            <DialogDescription>{blocker ?? "The batch is removed. Nobody is in it and nothing is assigned to it."}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button autoFocus variant="ghost" onClick={() => setDeleting(null)}>
@@ -204,8 +216,9 @@ export function Batches() {
             </Button>
             <Button
               variant="destructive"
+              disabled={blocker !== null}
               onClick={async () => {
-                if (!db || !deleting) return;
+                if (!db || !deleting || blocker) return;
                 try {
                   await deleteBatch(db, workspace.id, deleting.id);
                   toast("Batch deleted");

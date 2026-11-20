@@ -47,7 +47,8 @@ export function MembershipProvider({ children }: { children: ReactNode }) {
     return () => removeEventListener("online", retry);
   }, [state.status]);
 
-  const reload = useCallback(() => setTick((n) => n + 1), []);
+  // A reload shows "loading" first, so a workspace just created or joined is waited for rather than shown as "No access".
+  const reload = useCallback(() => (setState((s) => ({ ...s, status: "loading" })), setTick((n) => n + 1)), []);
   // For the one render between a sign-in change and its read, nothing of the previous person's is shown.
   const value = useMemo<Memberships>(() => (state.uid === uid ? { groups: state.groups, status: state.status, reload } : { groups: [], status: uid ? "loading" : "ready", reload }), [state, uid, reload]);
   return <MembershipContext value={value}>{children}</MembershipContext>;

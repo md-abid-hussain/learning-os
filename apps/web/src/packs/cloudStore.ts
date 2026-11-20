@@ -289,6 +289,7 @@ export async function listRemotePacks(deps: PackStoreDeps, workspaceId: string):
     // Packs assigned to the member's batches: a list query cannot prove batch overlap, so read the assignments the rules
     // let this member see, then each pack by id (the rules allow exactly those reads).
     const docs: { id: string; get(field: string): unknown }[] = [...snap.docs];
+    try {
     const me = await bounded(getDocFromServer(doc(deps.db, "workspaces", workspaceId, "members", deps.uid)), timeoutMs);
     const batchIds = ((me.exists() ? me.get("batchIds") : []) as string[] | undefined) ?? [];
     if (batchIds.length > 0) {
@@ -299,6 +300,9 @@ export async function listRemotePacks(deps: PackStoreDeps, workspaceId: string):
         const pack = await bounded(getDocFromServer(doc(deps.db, "workspaces", workspaceId, "packs", packId)), timeoutMs).catch(() => null);
         if (pack?.exists() && (pack.get("visibility") === "assigned" || pack.get("visibility") === "published")) docs.push(pack);
       }
+    }
+    } catch {
+      // The packs published to everyone are still listed when the assigned ones could not be read.
     }
     const result: RemotePack[] = [];
     for (const d of docs) {
