@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 import { deviceView, type DeviceView } from "@/ai/deviceView";
+import { firstWordSentence } from "@/ai/deviceSpeed";
 import { useRuntime } from "@/ai/runtime";
 import { ModelStatus } from "@/components/ai/ModelStatus";
 import { RunBadge } from "@/components/ai/RunBadge";
@@ -37,6 +38,7 @@ export function Device() {
   const runtime = useRuntime();
   const view = deviceView(runtime);
   const now = nowRow(view, runtime.online);
+  const firstWord = firstWordSentence(runtime.firstWordMs);
 
   return (
     <Page>
@@ -62,6 +64,12 @@ export function Device() {
         <CardContent className="space-y-3 px-5">
           <h2 className="font-display text-title-s font-semibold">Where your answers ran</h2>
           <ShareMeter />
+          {firstWord && (
+            <p className="text-body">
+              {firstWord}
+              <span className="block text-caption text-muted-foreground">Measured on warm runs, not the first answer after the page opens.</span>
+            </p>
+          )}
         </CardContent>
       </Card>
 

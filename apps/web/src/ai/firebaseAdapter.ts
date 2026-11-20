@@ -154,11 +154,60 @@ export function createFirebaseAdapter(ai: AI, models: () => ModelNames, options:
   // A string is the old signature: the output language.
   const { outputLanguage = "en", creditsAi } = typeof options === "string" ? { outputLanguage: options } : options;
 
-  function build(
-    req: Pick<GenerateRequest, "mode" | "modelClass" | "schema" | "maxOutputTokens" | "functions" | "codeExecution" | "searchGrounding" | "system">,
-    hasImage: boolean,
-  ): GenerativeModel {
+  /**
+   * What the SDK does per call on the device (read from `@firebase/ai` 3.1, `ChromeAdapterImpl`): every request calls
+   * `LanguageModel.create()` for a new single-turn session, then destroys the session it held before. The adapter holds
+   * its latest session so Chrome keeps the model in memory. That adapter belongs to one `GenerativeModel`. The SDK has no
+   * way to keep, clone or hand in a session; so what can be reused is the model instance, which keeps the model loaded
+   * between answers. A fresh instance per request (the old behaviour) drops the held session, and the model can leave
+   * memory and load again: a cold start. The cost is one thing to guard: two requests on one instance would destroy each
+   * other's session, so on-device capable instances run one request at a time.
+   */
+  interface Entry {
+    model: GenerativeModel;
+    /** Tail of the requests waiting on this instance. */
+    tail: Promise<unknown>;
+  }
+  const cache = new Map<string, Entry>();
+  /** Instances that hold an on-device session. A schema is part of the key, so the cap bounds the held sessions. */
+  const MAX_ENTRIES = 16;
+
+  type BuildReq = Pick<GenerateRequest, "mode" | "modelClass" | "schema" | "maxOutputTokens" | "functions" | "codeExecution" | "searchGrounding" | "system">;
+
+  /** Everything that makes two requests need different model instances. */
+  function configKey(req: BuildReq, hasImage: boolean, route: ModelRoute): string {
+    // Functions are part of the config, so their declarations are too. The system text only reaches a cloud-only model's config.
+    return JSON.stringify([
+      req.mode,
+      route.project,
+      route.model,
+      hasImage,
+      req.maxOutputTokens ?? null,
+      req.schema ?? null,
+      req.functions ?? null,
+      req.codeExecution ?? false,
+      req.searchGrounding ?? false,
+      req.mode === "ONLY_IN_CLOUD" ? (req.system ?? null) : null,
+    ]);
+  }
+
+  function entryFor(req: BuildReq, hasImage: boolean): Entry {
     const route = modelRoute(req.modelClass, models(), Boolean(creditsAi));
+    const key = configKey(req, hasImage, route);
+    const hit = cache.get(key);
+    if (hit) {
+      // Most recently used goes last.
+      cache.delete(key);
+      cache.set(key, hit);
+      return hit;
+    }
+    const entry: Entry = { model: build(req, hasImage, route), tail: Promise.resolve() };
+    cache.set(key, entry);
+    if (cache.size > MAX_ENTRIES) cache.delete(cache.keys().next().value as string);
+    return entry;
+  }
+
+  function build(req: BuildReq, hasImage: boolean, route: ModelRoute): GenerativeModel {
     const target = route.project === "credits" && creditsAi ? creditsAi : ai;
     const tools = toolsFor(req);
     const jsonOutput = req.schema !== undefined;
@@ -187,6 +236,16 @@ export function createFirebaseAdapter(ai: AI, models: () => ModelNames, options:
     });
   }
 
+  /** Run `work` after the requests already waiting on this instance. A failure never blocks the ones behind it. */
+  function serialized<T>(entry: Entry, signal: AbortSignal | undefined, work: () => Promise<T>): Promise<T> {
+    const result = entry.tail.then(() => {
+      if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+      return work();
+    });
+    entry.tail = result.catch(() => {});
+    return result;
+  }
+
   return {
     async generate(req, onChunk): Promise<GenerateResult> {
       const cloudOnly = req.mode === "ONLY_IN_CLOUD";
@@ -196,8 +255,11 @@ export function createFirebaseAdapter(ai: AI, models: () => ModelNames, options:
         throw new Error("History, function calling, code execution and search grounding need ONLY_IN_CLOUD.");
       }
       const hasImage = req.parts.some((p) => p.type === "image");
-      const model = build(req, hasImage);
+      const entry = entryFor(req, hasImage);
+      // Cloud-only instances hold no session, so they run at once. Anything that can run on the device waits its turn.
+      return cloudOnly ? run(entry.model) : serialized(entry, req.signal, () => run(entry.model));
 
+      async function run(model: GenerativeModel): Promise<GenerateResult> {
       let request: Parameters<GenerativeModel["generateContentStream"]>[0];
       if (cloudOnly) {
         const contents: Content[] = [
@@ -240,11 +302,11 @@ export function createFirebaseAdapter(ai: AI, models: () => ModelNames, options:
         ...(sources.length ? { groundingSources: sources } : {}),
         ...(executions.length ? { codeExecutions: executions } : {}),
       };
+      }
     },
 
     async prepareDevice(onProgress) {
-      const model = build({ mode: "ONLY_ON_DEVICE", modelClass: "device" }, false);
-      await model.initializeDeviceModel(onProgress);
+      await entryFor({ mode: "ONLY_ON_DEVICE", modelClass: "device" }, false).model.initializeDeviceModel(onProgress);
     },
 
     routes() {

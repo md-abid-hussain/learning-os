@@ -1,6 +1,5 @@
 import { useSyncExternalStore } from "react";
 import {
-  classifyDeviceSpeed,
   createKernel,
   type DeviceState,
   type Env,
@@ -14,6 +13,7 @@ import { getCreditsAI, getServices } from "../firebase";
 import { announce } from "../lib/live";
 import { isPhoneDevice } from "../lib/platform";
 import { createFirebaseAdapter, DEFAULT_MODELS, type FirebaseAdapter } from "./firebaseAdapter";
+import { addSample, isSample, loadSamples, saveSamples, shouldWarmUp, speedOf, typicalFirstWordMs } from "./deviceSpeed";
 import { clearMeter, recordTrace } from "./shareMeter";
 
 export type DeviceStatus = "checking" | "unsupported" | "downloadable" | "downloading" | "ready";
@@ -35,6 +35,8 @@ export interface RuntimeState {
   deviceError: "space" | "stopped" | null;
   downloadProgress: number;
   deviceSpeed: Env["deviceSpeed"];
+  /** Typical time to first word of on-device answers, from warm runs; null before any. */
+  firstWordMs: number | null;
   online: boolean;
   sync: SyncState;
   queued: number;
@@ -42,11 +44,16 @@ export interface RuntimeState {
   traces: Trace[];
 }
 
+let speedSamples = loadSamples();
+/** True once the model has answered in this page load (the warm-up or a real run). Earlier runs may be cold starts. */
+let deviceWarm = false;
+
 let state: RuntimeState = {
   device: "checking",
   deviceError: null,
   downloadProgress: 0,
-  deviceSpeed: "unknown",
+  deviceSpeed: speedOf(speedSamples),
+  firstWordMs: typicalFirstWordMs(speedSamples),
   online: navigator.onLine,
   sync: "synced",
   queued: 0,
@@ -168,12 +175,21 @@ export function getKernel(): Kernel | null {
     env: currentEnv,
     queue,
     onTrace: (trace) => {
+      if (trace.kind === "warmup") {
+        // The warm-up is not an answer: it is not counted, listed, or timed. It only marks the model as loaded.
+        if (trace.target === "device") deviceWarm = true;
+        return;
+      }
       recordTrace(trace);
       const patch: Partial<RuntimeState> = { traces: [trace, ...state.traces].slice(0, 50) };
-      // The first streamed on-device answer tells us how fast this device really is.
-      if (trace.target === "device" && trace.firstChunkMs !== null && state.deviceSpeed === "unknown") {
-        patch.deviceSpeed = classifyDeviceSpeed(trace.firstChunkMs);
+      // Speed comes from warm runs only: the first run after a page load may be a cold start.
+      if (isSample(trace, deviceWarm)) {
+        speedSamples = addSample(speedSamples, trace.firstChunkMs);
+        saveSamples(speedSamples);
+        patch.deviceSpeed = speedOf(speedSamples);
+        patch.firstWordMs = typicalFirstWordMs(speedSamples);
       }
+      if (trace.target === "device") deviceWarm = true;
       set(patch);
     },
   });
@@ -205,8 +221,47 @@ export async function refreshDeviceStatus(): Promise<void> {
       device:
         availability === "available" ? "ready" : availability === "downloading" ? "downloading" : availability === "downloadable" ? "downloadable" : "unsupported",
     });
+    if (availability === "available") scheduleWarmUp();
   } catch {
     set({ device: "unsupported" });
+  }
+}
+
+// --- Warm-up ---------------------------------------------------------------------------------
+
+let warmUpScheduled = false;
+
+/**
+ * Once per page load, when the model is already on this device and the page is idle, run one tiny on-device task so the
+ * first real answer is not a cold start. It goes through the Kernel as device-only, so it can never use the cloud and,
+ * when the model is not ready, is rejected rather than starting a download. It uses its own model instance, so a real
+ * request never waits behind it.
+ */
+export function scheduleWarmUp(): void {
+  if (!shouldWarmUp({ device: state.device, isPhone: isPhoneDevice, alreadyScheduled: warmUpScheduled, kernelReady: getKernel() !== null })) return;
+  warmUpScheduled = true;
+  const go = () => void warmUp();
+  if ("requestIdleCallback" in globalThis) requestIdleCallback(go, { timeout: 10_000 });
+  else setTimeout(go, 3_000);
+}
+
+async function warmUp(): Promise<void> {
+  const k = getKernel();
+  if (!k || state.device !== "ready") {
+    warmUpScheduled = false;
+    return;
+  }
+  try {
+    await k.run({
+      kind: "warmup",
+      parts: [{ type: "text", text: "Reply with the word ready." }],
+      privacy: "device-only",
+      urgency: "background",
+      maxOutputTokens: 8,
+    });
+  } catch {
+    // Not ready after all, or the run failed: nothing to warm, and the next status check may try again.
+    warmUpScheduled = false;
   }
 }
 
@@ -238,6 +293,7 @@ export async function prepareDevice(): Promise<void> {
     });
     set({ device: "ready", downloadProgress: 1 });
     announce("Offline tutoring is ready");
+    scheduleWarmUp();
   } catch {
     set({ deviceError: (await lackedSpace()) ? "space" : "stopped" });
     await refreshDeviceStatus();
@@ -248,7 +304,8 @@ export async function prepareDevice(): Promise<void> {
 export function clearSessionState(): void {
   jobs.clear();
   clearMeter();
-  set({ traces: [], queue: [], queued: 0, deviceSpeed: "unknown" });
+  // How fast this device is belongs to the device, not the person, so the speed stays.
+  set({ traces: [], queue: [], queued: 0 });
 }
 
 export function refreshQueue(): void {

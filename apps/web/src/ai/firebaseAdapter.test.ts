@@ -4,6 +4,8 @@ const calls: { ai: unknown; params: any }[] = [];
 let streamChunks: any[] = [];
 let finalResponse: any = {};
 let lastRequest: any;
+let active = 0;
+let peak = 0;
 
 vi.mock("firebase/ai", () => ({
   InferenceMode: { PREFER_ON_DEVICE: "PREFER_ON_DEVICE", ONLY_ON_DEVICE: "ONLY_ON_DEVICE", PREFER_IN_CLOUD: "PREFER_IN_CLOUD", ONLY_IN_CLOUD: "ONLY_IN_CLOUD" },
@@ -16,7 +18,11 @@ vi.mock("firebase/ai", () => ({
         lastRequest = request;
         return {
           stream: (async function* () {
+            active++;
+            peak = Math.max(peak, active);
+            await new Promise((r) => setTimeout(r, 2));
             for (const chunk of streamChunks) yield chunk;
+            active--;
           })(),
           response: Promise.resolve(finalResponse),
         };
@@ -174,5 +180,63 @@ describe("the deep model and the credits project", () => {
   it("keeps the paid model name configurable", () => {
     expect(modelRoute("cloudDeep", { ...DEFAULT_MODELS, cloudDeep: "other-model" }, true).model).toBe("other-model");
     expect(modelRoute("cloudDeep", { ...DEFAULT_MODELS, cloudDeep: undefined }, true).fallbackFrom).toBe("cloudDeep");
+  });
+});
+
+describe("model instance reuse", () => {
+  const hybridReq = (over: Record<string, unknown> = {}) => ({ mode: "PREFER_ON_DEVICE" as const, modelClass: "device" as const, parts: [{ type: "text" as const, text: "Hi" }], ...over });
+
+  it("creates one instance per configuration and reuses it", async () => {
+    const adapter = createFirebaseAdapter(defaultAi, () => DEFAULT_MODELS);
+    await adapter.generate(hybridReq());
+    await adapter.generate(hybridReq({ parts: [{ type: "text", text: "A different prompt" }] }));
+    await adapter.generate(hybridReq({ system: "A different system text" }));
+    expect(calls).toHaveLength(1);
+  });
+
+  it("creates a new instance when the configuration differs", async () => {
+    const adapter = createFirebaseAdapter(defaultAi, () => DEFAULT_MODELS);
+    await adapter.generate(hybridReq());
+    await adapter.generate(hybridReq({ schema: { type: "object" } }));
+    await adapter.generate(hybridReq({ schema: { type: "object", required: ["a"] } }));
+    await adapter.generate(hybridReq({ parts: [{ type: "image", mimeType: "image/png", base64: "AAAA" }] }));
+    await adapter.generate(hybridReq({ mode: "ONLY_ON_DEVICE" }));
+    await adapter.generate(hybridReq({ maxOutputTokens: 8 }));
+    expect(calls).toHaveLength(6);
+    await adapter.generate(hybridReq({ schema: { type: "object" } }));
+    expect(calls).toHaveLength(6);
+  });
+
+  it("separates cloud-only requests by system text, because it is part of the model's configuration", async () => {
+    const adapter = createFirebaseAdapter(defaultAi, () => DEFAULT_MODELS);
+    await adapter.generate(cloudReq({ system: "One" }));
+    await adapter.generate(cloudReq({ system: "Two" }));
+    await adapter.generate(cloudReq({ system: "One" }));
+    expect(calls).toHaveLength(2);
+  });
+
+  it("follows a model name change from Remote Config", async () => {
+    let names = DEFAULT_MODELS;
+    const adapter = createFirebaseAdapter(defaultAi, () => names);
+    await adapter.generate(cloudReq());
+    names = { ...DEFAULT_MODELS, cloudSmart: "gemini-other" };
+    await adapter.generate(cloudReq());
+    expect(calls).toHaveLength(2);
+  });
+
+  it("runs on-device requests on one instance one at a time, so they cannot destroy each other's session", async () => {
+    const adapter = createFirebaseAdapter(defaultAi, () => DEFAULT_MODELS);
+    active = 0;
+    peak = 0;
+    await Promise.all([adapter.generate(hybridReq()), adapter.generate(hybridReq()), adapter.generate(hybridReq())]);
+    expect(peak).toBe(1);
+  });
+
+  it("does not let an aborted request block the ones behind it", async () => {
+    const adapter = createFirebaseAdapter(defaultAi, () => DEFAULT_MODELS);
+    const controller = new AbortController();
+    controller.abort();
+    await expect(adapter.generate(hybridReq({ signal: controller.signal }))).rejects.toThrow();
+    await expect(adapter.generate(hybridReq())).resolves.toMatchObject({ text: "Hello world" });
   });
 });
