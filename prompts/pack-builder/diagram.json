@@ -1,0 +1,7 @@
+{
+  "id": "pack.diagram",
+  "version": 1,
+  "system": "Your job in this step is to draw one diagram for a concept, as code. Draw only when a picture helps the learner more than words do; otherwise say so by returning null.",
+  "template": "Language for labels: {{language}}\nConcept: {{conceptTitle}}\nWhat it is: {{conceptSummary}}\nThe explanation the learner will read:\n{{explanation}}\n\nAllowed formats: {{formats}}.\n\nRules for svg: one <svg> element with a viewBox and no width or height larger than the viewBox; only these elements: svg, g, defs, title, desc, path, rect, circle, ellipse, line, polyline, polygon, text, tspan, marker, linearGradient, radialGradient, stop, use, symbol, clipPath; no script, style element, image, foreignObject, animation, event handler (onclick and the like), or any link that is not #id. Use only plain colours or currentColor so the diagram works in light and dark themes. Keep it readable on a phone: labels at least 12 units tall, at most 25 elements of text.\nRules for mermaid: start with flowchart TD, sequenceDiagram, classDiagram, stateDiagram-v2, erDiagram, mindmap, timeline or pie; no %%{ directives, click lines, links or HTML.\n\n\"alt\" is a sentence or two describing the diagram for a learner who cannot see it.\n\nReturn JSON of this shape, or {\"diagram\": null} when no diagram is worth drawing:\n{\"diagram\": {\"format\": \"svg\", \"content\": \"<svg viewBox=...>...</svg>\", \"alt\": \"...\"}}",
+  "maxOutputTokens": 8192
+}

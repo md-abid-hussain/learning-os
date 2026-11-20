@@ -1,0 +1,12 @@
+{
+  "id": "school-maths",
+  "name": "School maths",
+  "description": "Maths for school learners: worked examples first, many numeric questions, diagrams for geometry and graphs.",
+  "questionMix": { "mcq": 2, "short": 1, "numeric": 3, "long": 0 },
+  "hintLadderLength": 3,
+  "workedExamples": 2,
+  "diagrams": "svg",
+  "verifyNumeric": true,
+  "tone": "Encouraging and clear, like a patient teacher. Short sentences.",
+  "guidance": "Show every step of a calculation and name the rule used at each step. Give each numeric question one definite answer, with units where they matter. Hints should first point to the right rule, then to the first step, and only then to the next step. Draw diagrams for geometry, graphs and number lines."
+}

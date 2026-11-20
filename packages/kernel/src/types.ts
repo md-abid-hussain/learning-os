@@ -5,7 +5,7 @@ export type RunTarget = "device" | "cloud";
 export type Platform = "web" | "android";
 
 /** Which pre-built model instance a request uses. Model names come from Remote Config. */
-export type ModelClass = "device" | "cloudFast" | "cloudSmart" | "cloudTools";
+export type ModelClass = "device" | "cloudFast" | "cloudSmart" | "cloudDeep" | "cloudTools";
 
 export type TaskKind =
   | "explain"
@@ -20,6 +20,9 @@ export type TaskKind =
   | "research"
   | "pack.outline"
   | "pack.section"
+  | "pack.diagram"
+  | "pack.verify"
+  | "agent"
   | "probe";
 
 /** Capabilities the on-device model does not have; any of them forces the cloud. */
@@ -31,7 +34,9 @@ export type CloudNeed =
   | "pdf"
   | "audio"
   | "video"
-  | "long-output";
+  | "long-output"
+  /** The deepest (and slowest) cloud model, for hard problems and pack builds in deep mode. */
+  | "deep";
 
 export interface TaskSpec {
   kind: TaskKind;
@@ -85,17 +90,64 @@ export type Decision =
   | { action: "queue"; reason: RouteReason }
   | { action: "reject"; code: RejectCode; reason: RouteReason };
 
+/** Files the cloud models read directly: PDF and audio. The on-device model cannot take them. */
+export type FileMimeType = "application/pdf" | `audio/${string}`;
+
 export type Part =
   | { type: "text"; text: string }
-  | { type: "image"; mimeType: "image/png" | "image/jpeg"; base64: string };
+  | { type: "image"; mimeType: "image/png" | "image/jpeg"; base64: string }
+  | { type: "file"; mimeType: FileMimeType; base64: string }
+  /** A function call the model made (appears in history). */
+  | { type: "functionCall"; name: string; args: Record<string, unknown>; id?: string }
+  /** The result of a function call, sent back to the model. */
+  | { type: "functionResponse"; name: string; response: Record<string, unknown>; id?: string };
+
+/** One earlier turn of a conversation. Multi-turn input is cloud-only. */
+export interface Turn {
+  role: "user" | "model";
+  parts: Part[];
+}
+
+/** A local function the model may ask to have called. `parameters` is a JSON schema object. */
+export interface FunctionDeclaration {
+  name: string;
+  description: string;
+  parameters: Record<string, unknown>;
+}
+
+export interface FunctionCall {
+  name: string;
+  args: Record<string, unknown>;
+  id?: string;
+}
+
+export interface GroundingSource {
+  uri: string;
+  title?: string;
+}
+
+/** One run of the model's sandboxed code-execution tool. The Kernel never runs model code itself. */
+export interface CodeExecutionResult {
+  code: string;
+  output: string;
+  outcome: "ok" | "error" | "timeout";
+}
 
 export interface GenerateRequest {
   mode: InferenceMode;
   modelClass: ModelClass;
   system?: string;
+  /** The new user message. Earlier turns go in `history`. */
   parts: Part[];
+  history?: Turn[];
   /** JSON schema for structured output, in the SDK's own schema format. */
   schema?: unknown;
+  /** Local functions the model may call (cloud only). */
+  functions?: FunctionDeclaration[];
+  /** Let the model run code in Google's sandbox (cloud only). */
+  codeExecution?: boolean;
+  /** Let the model ground the answer in Google Search (cloud only). */
+  searchGrounding?: boolean;
   maxOutputTokens?: number;
   signal?: AbortSignal;
 }
@@ -106,6 +158,12 @@ export interface GenerateResult {
   source: RunTarget;
   inTokens?: number;
   outTokens?: number;
+  /** Tokens the model spent thinking, when the SDK reports them. */
+  thoughtTokens?: number;
+  totalTokens?: number;
+  functionCalls?: FunctionCall[];
+  groundingSources?: GroundingSource[];
+  codeExecutions?: CodeExecutionResult[];
 }
 
 /** The only place model SDK calls are made. Tests use a fake. */
@@ -128,4 +186,6 @@ export interface Trace {
   latencyMs: number;
   inTokensEst: number;
   outTokensEst: number;
+  /** Model calls made for this task (more than one after a retry on 429 or 503). */
+  attempts?: number;
 }

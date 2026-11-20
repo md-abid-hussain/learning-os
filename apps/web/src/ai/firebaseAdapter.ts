@@ -7,13 +7,15 @@ import {
   type Part as FirebasePart,
   type Schema,
 } from "firebase/ai";
-import type { GenerateRequest, GenerateResult, InferenceMode, ModelAdapter, ModelClass } from "@learning-os/kernel";
+import type { GenerateRequest, GenerateResult, InferenceMode, ModelAdapter, ModelClass, Part as KernelPart } from "@learning-os/kernel";
 
 /** Cloud model per class. Bundled defaults; Remote Config overrides them without a release. */
 export interface ModelNames {
   cloudFast: string;
   cloudSmart: string;
   cloudTools: string;
+  /** The deepest model, for hard problems and deep pack builds. Required for that tier: there is no silent fallback to another model. */
+  cloudDeep?: string;
 }
 
 export const DEFAULT_MODELS: ModelNames = {
@@ -33,20 +35,33 @@ const MODE: Record<InferenceMode, (typeof FirebaseMode)[keyof typeof FirebaseMod
 export const ON_DEVICE_OUTPUT_LANGUAGES = ["de", "en", "es", "fr", "ja"] as const;
 
 function cloudModelFor(modelClass: ModelClass, names: ModelNames): string {
+  if (modelClass === "cloudDeep") {
+    if (!names.cloudDeep) throw new Error("The deep model (cloudDeep) is not configured.");
+    return names.cloudDeep;
+  }
   return modelClass === "cloudSmart" ? names.cloudSmart : modelClass === "cloudTools" ? names.cloudTools : names.cloudFast;
+}
+
+/** One Kernel part as an SDK part. Every part kind the Kernel can carry has a mapping, so none is silently lost. */
+function toFirebasePart(part: KernelPart): FirebasePart {
+  switch (part.type) {
+    case "text":
+      return { type: "text", text: part.text };
+    case "image":
+    case "file":
+      return { type: "inlineData", inlineData: { mimeType: part.mimeType, data: part.base64 } };
+    case "functionCall":
+      return { type: "functionCall", functionCall: { name: part.name, args: part.args, ...(part.id ? { id: part.id } : {}) } };
+    case "functionResponse":
+      return { type: "functionResponse", functionResponse: { name: part.name, response: part.response, ...(part.id ? { id: part.id } : {}) } };
+  }
 }
 
 function toFirebaseParts(req: GenerateRequest): FirebasePart[] {
   const parts: FirebasePart[] = [];
   // The system text travels in the prompt so on-device and cloud runs see the same instructions.
   if (req.system) parts.push({ type: "text", text: req.system });
-  for (const part of req.parts) {
-    parts.push(
-      part.type === "text"
-        ? { type: "text", text: part.text }
-        : { type: "inlineData", inlineData: { mimeType: part.mimeType, data: part.base64 } },
-    );
-  }
+  for (const part of req.parts) parts.push(toFirebasePart(part));
   return parts;
 }
 
@@ -80,6 +95,11 @@ export function createFirebaseAdapter(ai: AI, models: () => ModelNames, outputLa
 
   return {
     async generate(req, onChunk): Promise<GenerateResult> {
+      // Not wired yet. Failing loudly beats quietly dropping them: an agent without its tools or a check without
+      // code execution would look like it worked.
+      if (req.history?.length || req.functions?.length || req.codeExecution || req.searchGrounding) {
+        throw new Error("This adapter does not support history, function calling, code execution or search grounding yet.");
+      }
       const hasImage = req.parts.some((p) => p.type === "image");
       const model = build(req, hasImage);
       const { stream, response } = await model.generateContentStream(toFirebaseParts(req), { signal: req.signal });

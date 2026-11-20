@@ -1,0 +1,120 @@
+import type { ZodType } from "zod";
+import type { DoneResult, Kernel, Task } from "./kernel";
+
+/** System design 3.8: structured output that fails validation gets one repair attempt, then a typed failure. */
+
+export class StructuredOutputError extends Error {
+  constructor(
+    public code: "INVALID_JSON" | "SCHEMA_MISMATCH",
+    /** What was wrong, as sent back to the model on the repair attempt. */
+    public issues: string,
+    public rawText: string,
+    public attempts: number,
+    /** The model calls that were made, so callers can still count their tokens. */
+    public runs: DoneResult[] = [],
+  ) {
+    super(`Structured output failed (${code}) after ${attempts} attempts: ${issues}`);
+    this.name = "StructuredOutputError";
+  }
+}
+
+export interface StructuredUsage {
+  inTokens: number;
+  outTokens: number;
+  calls: number;
+}
+
+export type StructuredResult<T> =
+  | { status: "done"; value: T; repaired: boolean; usage: StructuredUsage; runs: DoneResult[] }
+  | { status: "queued"; jobId: string; reason: string };
+
+/**
+ * Pull one JSON value out of model text: the whole text, a fenced block, or the first balanced object or array.
+ * Returns undefined when there is none.
+ */
+export function extractJson(text: string): unknown {
+  const trimmed = text.trim();
+  const candidates: string[] = [trimmed];
+  const fence = /```(?:json)?\s*([\s\S]*?)```/i.exec(trimmed);
+  if (fence?.[1]) candidates.push(fence[1].trim());
+  const balanced = firstBalanced(trimmed);
+  if (balanced) candidates.push(balanced);
+  for (const candidate of candidates) {
+    try {
+      return JSON.parse(candidate);
+    } catch {
+      // try the next candidate
+    }
+  }
+  return undefined;
+}
+
+function firstBalanced(text: string): string | undefined {
+  const start = text.search(/[{[]/);
+  if (start < 0) return undefined;
+  let depth = 0;
+  let inString = false;
+  for (let i = start; i < text.length; i += 1) {
+    const ch = text[i];
+    if (inString) {
+      if (ch === "\\") i += 1;
+      else if (ch === '"') inString = false;
+    } else if (ch === '"') inString = true;
+    else if (ch === "{" || ch === "[") depth += 1;
+    else if (ch === "}" || ch === "]") {
+      depth -= 1;
+      if (depth === 0) return text.slice(start, i + 1);
+    }
+  }
+  return undefined;
+}
+
+const MAX_ISSUE_CHARS = 1500;
+
+function describeIssues(issues: { path: PropertyKey[]; message: string }[]): string {
+  const lines = issues.slice(0, 12).map((issue) => `- ${issue.path.length ? issue.path.map(String).join(".") : "(root)"}: ${issue.message}`);
+  if (issues.length > 12) lines.push(`- and ${issues.length - 12} more`);
+  return lines.join("\n").slice(0, MAX_ISSUE_CHARS);
+}
+
+type Check<T> = { ok: true; value: T } | { ok: false; code: "INVALID_JSON" | "SCHEMA_MISMATCH"; issues: string };
+
+function check<T>(text: string, schema: ZodType<T>): Check<T> {
+  const json = extractJson(text);
+  if (json === undefined) return { ok: false, code: "INVALID_JSON", issues: "The output was not valid JSON." };
+  const parsed = schema.safeParse(json);
+  if (parsed.success) return { ok: true, value: parsed.data };
+  return { ok: false, code: "SCHEMA_MISMATCH", issues: describeIssues(parsed.error.issues) };
+}
+
+/**
+ * Run a task whose output must be JSON matching `schema`.
+ *
+ * The first answer is parsed and validated. If that fails, exactly one repair attempt is made: the same task
+ * plus the bad output and the validation error. The repair is a single turn rather than a chat, so it also works
+ * on the device. A second failure throws `StructuredOutputError`. Other errors (offline, rate limited, abort)
+ * are not retried here.
+ */
+export async function runStructured<T>(kernel: Kernel, task: Task, schema: ZodType<T>): Promise<StructuredResult<T>> {
+  const first = await kernel.run(task);
+  if (first.status === "queued") return first;
+  const firstCheck = check(first.text, schema);
+  if (firstCheck.ok) return done(firstCheck.value, false, [first]);
+
+  const repairNote =
+    `Your previous answer could not be used.\n\nPrevious answer:\n${first.text.slice(0, 6000)}\n\n` +
+    `Problems:\n${firstCheck.issues}\n\nReturn the complete corrected JSON now, and nothing else.`;
+  const second = await kernel.run({ ...task, parts: [...task.parts, { type: "text", text: repairNote }] });
+  if (second.status === "queued") return second;
+  const secondCheck = check(second.text, schema);
+  if (secondCheck.ok) return done(secondCheck.value, true, [first, second]);
+  throw new StructuredOutputError(secondCheck.code, secondCheck.issues, second.text, 2, [first, second]);
+}
+
+function done<T>(value: T, repaired: boolean, runs: DoneResult[]): StructuredResult<T> {
+  const usage = runs.reduce<StructuredUsage>(
+    (sum, run) => ({ inTokens: sum.inTokens + run.usage.inTokens, outTokens: sum.outTokens + run.usage.outTokens, calls: sum.calls + 1 }),
+    { inTokens: 0, outTokens: 0, calls: 0 },
+  );
+  return { status: "done", value, repaired, usage, runs };
+}
