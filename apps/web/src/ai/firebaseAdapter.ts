@@ -35,7 +35,10 @@ const MODE: Record<InferenceMode, (typeof FirebaseMode)[keyof typeof FirebaseMod
 export const ON_DEVICE_OUTPUT_LANGUAGES = ["de", "en", "es", "fr", "ja"] as const;
 
 function cloudModelFor(modelClass: ModelClass, names: ModelNames): string {
-  if (modelClass === "cloudDeep") return names.cloudDeep ?? names.cloudSmart;
+  if (modelClass === "cloudDeep") {
+    if (!names.cloudDeep) throw new Error("The deep model (cloudDeep) is not configured.");
+    return names.cloudDeep;
+  }
   return modelClass === "cloudSmart" ? names.cloudSmart : modelClass === "cloudTools" ? names.cloudTools : names.cloudFast;
 }
 
@@ -92,6 +95,11 @@ export function createFirebaseAdapter(ai: AI, models: () => ModelNames, outputLa
 
   return {
     async generate(req, onChunk): Promise<GenerateResult> {
+      // Not wired yet. Failing loudly beats quietly dropping them: an agent without its tools or a check without
+      // code execution would look like it worked.
+      if (req.history?.length || req.functions?.length || req.codeExecution || req.searchGrounding) {
+        throw new Error("This adapter does not support history, function calling, code execution or search grounding yet.");
+      }
       const hasImage = req.parts.some((p) => p.type === "image");
       const model = build(req, hasImage);
       const { stream, response } = await model.generateContentStream(toFirebaseParts(req), { signal: req.signal });

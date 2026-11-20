@@ -7,7 +7,7 @@ import type { BuildLimits, SourceDescriptor, SourceInput, Unit } from "./types";
 
 export class IngestError extends Error {
   constructor(
-    public code: "NO_SOURCES" | "DUPLICATE_SOURCE" | "EMPTY_SOURCE" | "PART_TOO_LARGE" | "BAD_PAGES",
+    public code: "NO_SOURCES" | "BAD_SOURCE_ID" | "DUPLICATE_SOURCE" | "EMPTY_SOURCE" | "PART_TOO_LARGE" | "BAD_PAGES",
     message: string,
   ) {
     super(message);
@@ -17,9 +17,16 @@ export class IngestError extends Error {
 
 const encoder = new TextEncoder();
 
+/**
+ * What a binary part costs in a request. The request carries base64, not the decoded bytes (a third larger), so the
+ * 20 MB bound is measured on the encoded length.
+ */
 function base64Bytes(base64: string): number {
-  return Math.floor((base64.length * 3) / 4);
+  return base64.length;
 }
+
+/** Source ids end up in markers and instructions, so they are restricted to a plain safe set. */
+const SOURCE_ID = /^[A-Za-z0-9._-]{1,64}$/;
 
 /** Split text at paragraph breaks into pieces of at most `max` characters; an overlong paragraph is cut at a sentence or word. */
 export function splitText(text: string, max: number): string[] {
@@ -78,6 +85,7 @@ export async function buildMaterial(sources: SourceInput[], limits: BuildLimits)
   const bodies = new Map<string, { sourceId: string; body: string | Part[] }>();
 
   for (const source of sources) {
+    if (!SOURCE_ID.test(source.id)) throw new IngestError("BAD_SOURCE_ID", "A source id may only use letters, digits, dots, dashes and underscores (up to 64).");
     if (ids.has(source.id)) throw new IngestError("DUPLICATE_SOURCE", `Two sources share the id "${source.id}".`);
     ids.add(source.id);
     const { hash, bytes } = await fingerprint(source);

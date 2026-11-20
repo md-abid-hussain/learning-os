@@ -1,5 +1,6 @@
 import {
   KernelError,
+  isRetryable,
   RateLimitedError,
   StructuredOutputError,
   isAbortError,
@@ -73,7 +74,8 @@ class Pause extends Error {
 function pauseReasonOf(error: unknown): PauseReason | undefined {
   if (error instanceof Pause) return error.reason;
   if (isAbortError(error)) return "aborted";
-  if (error instanceof RateLimitedError) return "rate-limited";
+  // A 429 or 503 that came after streamed text is not retried by the Kernel, but it is still "busy", not a bad section.
+  if (error instanceof RateLimitedError || isRetryable(error)) return "rate-limited";
   if (error instanceof KernelError) {
     if (error.code === "OFFLINE") return "offline";
     if (error.code === "CLOUD_LIMIT_REACHED") return "cloud-limit";
@@ -340,6 +342,7 @@ export function createPackBuilder(deps: PackBuilderDeps): PackBuilder {
             delete record.error;
           } catch (error) {
             const pause = pauseReasonOf(error);
+            if (error instanceof KernelError && !pause) throw error; // the build cannot run at all (for example device-only policy)
             if (pause) {
               record.attempts -= 1; // being offline or rate limited says nothing about this section
               throw error instanceof Pause ? error : new Pause(pause);
@@ -390,6 +393,7 @@ export function createPackBuilder(deps: PackBuilderDeps): PackBuilder {
         } catch (error) {
           const pause = pauseReasonOf(error);
           if (pause) throw error instanceof Pause ? error : new Pause(pause);
+          if (error instanceof KernelError) throw error;
           state.diagrams[concept.id] = { conceptId: concept.id, status: "failed", reason: message(error) };
         }
         await checkpoint();
@@ -433,6 +437,7 @@ export function createPackBuilder(deps: PackBuilderDeps): PackBuilder {
         } catch (error) {
           const pause = pauseReasonOf(error);
           if (pause) throw error instanceof Pause ? error : new Pause(pause);
+          if (error instanceof KernelError) throw error;
           state.verification[job.key] = { ...base, status: "unverified", codeRuns: 0, reason: `The check failed: ${message(error)}` };
         }
         const record = state.verification[job.key]!;

@@ -93,6 +93,7 @@ export type FlagCode =
   | "diagram-rejected"
   | "diagram-failed"
   | "question-dropped"
+  | "answer-key-normalised"
   | "worked-example-dropped"
   | "concept-left-out"
   | "prerequisite-dropped"

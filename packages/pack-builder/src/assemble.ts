@@ -17,7 +17,9 @@ function matchOption(answer: string, options: string[]): string | undefined {
   const norm = (s: string) => normalizeText(s);
   const exact = options.find((o) => o === answer) ?? options.find((o) => norm(o) === norm(answer));
   if (exact) return exact;
-  const letter = /^\(?([A-Za-z])[).:]?(?:\s|$)/.exec(answer.trim());
+  // Only a bare letter ("B", "b.", "(B)") or a letter label before the text ("B) ...") counts. "A rise in heart rate"
+  // starts with a letter too but is not one, and must never turn into option A.
+  const letter = /^\(?([A-Za-z])\)?[.:]?$/.exec(answer.trim()) ?? /^\(?([A-Za-z])[).:]\s/.exec(answer.trim());
   if (letter) {
     const index = letter[1]!.toUpperCase().charCodeAt(0) - 65;
     if (index >= 0 && index < options.length) return options[index];
@@ -25,10 +27,11 @@ function matchOption(answer: string, options: string[]): string | undefined {
   return undefined;
 }
 
-function toPackQuestion(question: SectionQuestion): Omit<PackQuestion, "id" | "conceptIds"> {
+function toPackQuestion(question: SectionQuestion): { question: Omit<PackQuestion, "id" | "conceptIds">; normalised: boolean } {
   const options = question.type === "mcq" ? question.options : undefined;
   const answer = options ? (matchOption(question.answer, options) ?? question.answer) : question.answer;
-  return {
+  const normalised = options !== undefined && answer !== question.answer;
+  return { normalised, question: {
     type: question.type,
     stem: question.stem,
     ...(options ? { options } : {}),
@@ -37,7 +40,7 @@ function toPackQuestion(question: SectionQuestion): Omit<PackQuestion, "id" | "c
     ...(question.rubric
       ? { rubric: { criteria: question.rubric.criteria.map((c, i) => ({ id: `c${i + 1}`, description: c.description, marks: c.marks })) } }
       : {}),
-  };
+  } };
 }
 
 const issuesOf = (error: { issues: { path: PropertyKey[]; message: string }[] }) =>
@@ -88,7 +91,11 @@ export function assemblePack(state: BuildState): AssembleResult {
     const earlier = (options.previous?.questions ?? []).filter((q) => q.conceptIds.includes(concept.id)).map((q) => ({ id: q.id, text: q.stem }));
     const ids = assignStableIds(section.questions, (q) => q.stem, earlier, (q) => `${base}-q-${shortHash(normalizeText(q.stem))}`, takenQuestionIds);
     section.questions.forEach((raw, index) => {
-      const candidate = { id: ids[index]!, conceptIds: [concept.id], ...toPackQuestion(raw) };
+      const converted = toPackQuestion(raw);
+      const candidate = { id: ids[index]!, conceptIds: [concept.id], ...converted.question };
+      if (converted.normalised) {
+        flags.push({ code: "answer-key-normalised", severity: "info", step: "assemble", targetId: ids[index], message: `A multiple-choice answer in "${concept.title}" was written as a letter or in different words and was matched to its option. Check it.`, detail: { written: raw.answer, option: converted.question.answer } });
+      }
       const parsed = QuestionSchema.safeParse(candidate);
       if (parsed.success) questions.push(parsed.data);
       else flags.push({ code: "question-dropped", severity: "warning", step: "assemble", targetId: ids[index], message: `A question in "${concept.title}" was left out because it was not valid.`, detail: { issues: issuesOf(parsed.error) } });

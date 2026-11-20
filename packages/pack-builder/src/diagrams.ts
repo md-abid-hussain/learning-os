@@ -135,6 +135,9 @@ export function validateSvg(input: string): DiagramCheck {
       } else if (attr === "href" || attr === "xlink:href") {
         if (!/^#[\w.-]+$/.test(value)) return fail("Links must point to an id in the same SVG (#id).");
       } else {
+        // Entities are decoded by the browser after our checks, so "u&#114l(" would hide a url(. A drawing has no
+        // reason to put one in an attribute value, so any "&" there is refused.
+        if (value.includes("&")) return fail(`The attribute "${attr}" contains an entity (&), which is not allowed in attribute values.`);
         const bad = dangerousValue(value);
         if (bad) return fail(`The attribute "${attr}" contains ${bad}.`);
         if (attr === "style") {
@@ -178,8 +181,9 @@ export function validateMermaid(input: string): DiagramCheck {
   if (!MERMAID_HEADERS.test(first)) return fail("The diagram must start with a supported type such as flowchart TD, sequenceDiagram or mindmap.");
   const lower = text.toLowerCase();
   if (text.includes("%%{")) return fail("Mermaid directives (%%{ ... }) are not allowed.");
-  if (/^\s*click\s/im.test(text) || lower.includes("callback")) return fail("click handlers and callbacks are not allowed.");
-  if (/(?:https?:|ftp:|file:)\/\/|javascript:|data:|vbscript:/.test(lower)) return fail("Links and URLs are not allowed.");
+  // Statements can follow a ";" on the same line, so these are matched anywhere, not only at the start of a line.
+  if (/\bclick\b|\bcallback\b|(?:^|;)\s*links?\b/im.test(text)) return fail("click handlers, callbacks and links are not allowed.");
+  if (/\/\/|javascript:|data:|vbscript:/.test(lower)) return fail("Links and URLs are not allowed.");
   if (/\bhref\b|<script|securitylevel/.test(lower)) return fail("The diagram contains a link, script or security setting.");
   if (/<(?!br\s*\/?>)[a-zA-Z/!]/.test(text)) return fail("HTML tags are not allowed (only <br>).");
   return { ok: true, content: text };

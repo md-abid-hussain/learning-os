@@ -43,6 +43,21 @@ describe("assemblePack", () => {
     expect(result.flags).toContainEqual(expect.objectContaining({ code: "question-dropped", severity: "warning" }));
   });
 
+  it("never turns an answer that merely starts with a letter into that option", async () => {
+    const state = await builtState();
+    const questions = state.sections["cardiac-output"]!.data!.questions;
+    questions[0] = { type: "mcq", stem: "Which?", options: ["Falls", "A fall in rate", "Rises"], answer: "A rise in heart rate", hintLadder: [] };
+    questions[1] = { type: "mcq", stem: "Letter form?", options: ["Falls", "Rises"], answer: "B) Rises", hintLadder: [] };
+    const result = assemblePack(state);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    // The unmatched one is dropped and flagged, not given the wrong key.
+    expect(result.pack.questions.some((q) => q.stem === "Which?")).toBe(false);
+    expect(result.pack.questions.find((q) => q.stem === "Letter form?")?.answer).toBe("Rises");
+    expect(result.flags).toContainEqual(expect.objectContaining({ code: "answer-key-normalised", severity: "info" }));
+    expect(result.flags).toContainEqual(expect.objectContaining({ code: "question-dropped" }));
+  });
+
   it("drops a written question without a rubric and a worked example without steps, and says so", async () => {
     const state = await builtState();
     const data = state.sections["stroke-volume"]!.data!;

@@ -280,6 +280,44 @@ describe("failure handling", () => {
     expect(outcome.built).toBeUndefined();
   });
 
+  it("fails the build at once, with the real reason, when the workspace forbids the cloud", async () => {
+    const h = setup({}, { policyDeviceOnly: true });
+    const outcome = await h.builder.start({ sources: [textSource()], options: options() });
+    expect(outcome.status).toBe("failed");
+    expect(outcome.report.steps.find((s) => s.id === "outline")).toMatchObject({ status: "failed", error: "NEEDS_CLOUD_BUT_DEVICE_ONLY" });
+    expect(h.adapter.calls).toHaveLength(0);
+  });
+
+  it("fails a section the same way when the policy only bites later", async () => {
+    const h = setup();
+    const original = h.adapter.generate.bind(h.adapter);
+    h.adapter.generate = async (req, onChunk) => {
+      const result = await original(req, onChunk);
+      if (req.system?.includes("list the concepts")) h.env.current = { ...h.env.current, policyDeviceOnly: true };
+      return result;
+    };
+    const outcome = await h.builder.start({ sources: [textSource()], options: options() });
+    expect(outcome.status).toBe("failed");
+    expect(outcome.report.steps.find((s) => s.id === "sections")).toMatchObject({ status: "failed", error: "NEEDS_CLOUD_BUT_DEVICE_ONLY" });
+    // Not a section that "failed twice": nothing was attempted.
+    expect(Object.values(outcome.state.sections).every((s) => s.attempts <= 1)).toBe(true);
+  });
+
+  it("treats a busy error that arrives after streamed text as busy, not as a bad section", async () => {
+    const h = setup();
+    const original = h.adapter.generate.bind(h.adapter);
+    let n = 0;
+    h.adapter.generate = async (req, onChunk) => {
+      if (++n === 2) {
+        onChunk?.("partial");
+        throw Object.assign(new Error("503"), { status: 503 });
+      }
+      return original(req, onChunk);
+    };
+    const outcome = await h.builder.start({ sources: [textSource()], options: options({ concurrency: 1 }) });
+    expect(outcome).toMatchObject({ status: "paused", state: { pauseReason: "rate-limited" } });
+  });
+
   it("fails at assembly, and does not publish, when every section failed", async () => {
     const h = setup({ breakSection: () => true });
     const outcome = await h.builder.start({ sources: [textSource()], options: options() });
@@ -447,7 +485,7 @@ describe("outline size", () => {
 
   it("uses one outline request per 20 MB batch and merges them", async () => {
     // A tiny limit stands in for 20 MB: each part fits alone, two do not fit together.
-    const part = (id: string) => ({ kind: "pdf" as const, id, parts: [{ pageFrom: 1, pageTo: 10, base64: "A".repeat(1200) }] });
+    const part = (id: string) => ({ kind: "pdf" as const, id, parts: [{ pageFrom: 1, pageTo: 10, base64: "A".repeat(600) }] });
     const h = setup();
     const outcome = await h.builder.start({
       sources: [part("book"), part("book2")],
