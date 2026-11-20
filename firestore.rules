@@ -504,7 +504,7 @@ service cloud.firestore {
       match /events/{sessionId} {
         allow read: if isOwner(uid);
         allow create: if isOwner(uid) &&
-                         sessionId.matches('^[A-Za-z0-9_.-]{8,200}$') &&
+                         sessionId.matches('^[A-Za-z0-9_.-]{5,200}$') &&
                          isValidEventBatch(request.resource.data) &&
                          isNow(request.resource.data.createdAt);
         allow update, delete: if false;
@@ -671,7 +671,8 @@ service cloud.firestore {
                  // document no longer exists, so the read fails and the join is refused).
                  (creator.role == 'owner' ||
                   (creator.role == 'admin' && invite.role in ['teacher', 'learner']) ||
-                  (creator.role == 'teacher' && invite.role == 'learner' && creator.batchIds.hasAll(invite.batchIds))) &&
+                  (creator.role == 'teacher' && invite.role == 'learner' && invite.batchIds.size() >= 1 &&
+                   creator.batchIds.hasAll(invite.batchIds))) &&
                  invite.disabled == false &&
                  invite.expiresAt > request.time &&
                  invite.uses < invite.maxUses &&
@@ -932,7 +933,8 @@ service cloud.firestore {
             allow delete: if (isStaff(wid) && !exists(versionPath(wid, pid, v))) ||
                              (isStaff(wid) &&
                               get(versionPath(wid, pid, v)).data.status == 'draft' &&
-                              getAfter(versionPath(wid, pid, v)).data.status == 'draft') ||
+                              (!existsAfter(versionPath(wid, pid, v)) ||
+                               getAfter(versionPath(wid, pid, v)).data.status == 'draft')) ||
                              (isAdminUp(wid) && get(versionPath(wid, pid, v)).data.status == 'retired');
           }
         }

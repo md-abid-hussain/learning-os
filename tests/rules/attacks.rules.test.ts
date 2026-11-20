@@ -479,6 +479,13 @@ describe("creating invites", () => {
     });
   });
 
+  it("a demoted Admin's learner invite for no batch stops admitting people", async () => {
+    await assertSucceeds(create(adam(), { createdBy: "adam", role: "learner", maxUses: 50, batchIds: [] }, "InviteNoBatchAdminAAAA"));
+    await assertSucceeds(join("pam", "InviteNoBatchAdminAAAA"));
+    await assertSucceeds(updateDoc(doc(olive(), ws("members/adam")), { role: "teacher" }));
+    await assertFails(join("quinn", "InviteNoBatchAdminAAAA", { uses: 2 }));
+  });
+
   it("a Teacher can only invite learners to their own batches", async () => {
     await assertSucceeds(create(tessa(), { createdBy: "tessa", batchIds: ["b1"] }));
     await assertFails(create(tessa(), { createdBy: "tessa", batchIds: [] }));
@@ -625,6 +632,11 @@ describe("packs, immutable versions and chunks", () => {
   it("a chunk left behind by a deleted draft version can still be cleaned up", async () => {
     await assertSucceeds(deleteDoc(doc(tessa(), ws("packs/pubpack/versions/2"))));
     await assertSucceeds(deleteDoc(doc(tessa(), ws("packs/pubpack/versions/2/chunks/concepts-0"))));
+    // ...and a draft version can be discarded together with its chunks in one batch.
+    const discard = writeBatch(tessa());
+    discard.delete(doc(tessa(), ws("packs/drfpack/versions/1")));
+    discard.delete(doc(tessa(), ws("packs/drfpack/versions/1/chunks/concepts-0")));
+    await assertSucceeds(discard.commit());
     await assertFails(deleteDoc(doc(lena(), ws("packs/pubpack/versions/1/chunks/concepts-0")))); // other chunks are still guarded
   });
 
@@ -1062,9 +1074,20 @@ describe("copy-by-link shares", () => {
     await assertSucceeds(getDoc(doc(otto(), `shares/${SHARE_NEW}`)));
   });
 
-  it("are refused when the policy is missing or when the workspace has no policy at all", async () => {
-    await assertSucceeds(setDoc(doc(otto(), `workspaces/${X}/packs/xpack`), packData({ createdBy: "otto" })));
+  it("are refused when the workspace has no policy at all (link sharing is off by default)", async () => {
+    // X has no policy field. Give it a published version so only the policy can refuse the share.
+    const batch = writeBatch(otto());
+    batch.set(doc(otto(), `workspaces/${X}/packs/xpack`), packData({ createdBy: "otto" }));
+    batch.set(doc(otto(), `workspaces/${X}/packs/xpack/versions/1`), versionData(1, { createdBy: "otto" }));
+    await assertSucceeds(batch.commit());
+    const publish = writeBatch(otto());
+    publish.update(doc(otto(), `workspaces/${X}/packs/xpack/versions/1`), { status: "published", publishedAt: serverTimestamp(), checksum: HEX });
+    publish.update(doc(otto(), `workspaces/${X}/packs/xpack`), { currentVersion: 1, visibility: "published", updatedAt: serverTimestamp() });
+    await assertSucceeds(publish.commit());
     await assertFails(setDoc(doc(otto(), `shares/${SHARE_NEW}`), shareData({ createdBy: "otto", wid: X, pid: "xpack" })));
+    // Switching the policy on makes the very same share valid, so the policy was the only obstacle.
+    await assertSucceeds(updateDoc(doc(otto(), "workspaces", X), { policy: { allowLinkSharing: true, deviceOnly: false } }));
+    await assertSucceeds(setDoc(doc(otto(), `shares/${SHARE_NEW}`), shareData({ createdBy: "otto", wid: X, pid: "xpack" })));
   });
 
   it("refuse learners, outsiders, forged creators, other workspaces, and malformed tokens or fields", async () => {

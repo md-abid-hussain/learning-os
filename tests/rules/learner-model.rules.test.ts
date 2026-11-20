@@ -72,6 +72,9 @@ describe("study sessions from the learner model", () => {
     const [session] = groupIntoSessions(events());
     await assertSucceeds(setDoc(doc(dbFor("learner"), `users/lena/events/${dotted}`), sessionDoc(session!)));
     // The longest ids the schema allows still fit the rule: s_ + 64 + _ + 64.
+    // ...and the shortest id the learner model can produce is accepted too.
+    expect(sessionIdFor("d1", "e1")).toBe("s_d1_e1");
+    await assertSucceeds(setDoc(doc(dbFor("learner"), "users/lena/events/s_d1_e1"), sessionDoc(session!)));
     const longest = sessionIdFor("d".repeat(64), "e".repeat(64));
     expect(longest.length).toBe(131);
     await assertSucceeds(setDoc(doc(dbFor("learner"), `users/lena/events/${longest}`), sessionDoc(session!)));

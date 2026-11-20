@@ -151,7 +151,7 @@ describe("after bootstrap", () => {
   });
 
   it("denies collections and shapes that have no rules", async () => {
-    // (users/{uid} now has rules of its own; see users.rules.test.ts and the matrix.)
+    // (users/{uid} has rules of its own now; see matrix.rules.test.ts and attacks.rules.test.ts.)
     await assertFails(setDoc(doc(db(ALICE), "users", ALICE), { name: "Alice" }));
     await assertFails(getDoc(doc(db(ALICE), "tests", "t1")));
     await assertFails(setDoc(doc(db(ALICE), "workspaces", `p_${ALICE}`, "packs", "p1"), { title: "x" }));

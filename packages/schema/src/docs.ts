@@ -152,7 +152,7 @@ export type Device = z.infer<typeof DeviceSchema>;
 
 /**
  * users/{uid}/events/{sessionId}: one append-only batch, at most 300 events. The document id is the
- * learner model's session id (letters, digits, `_`, `.` and `-`, up to 200 characters). A document can be
+ * learner model's session id (letters, digits, `_`, `.` and `-`, 5 to 200 characters). A document can be
  * created once: writing the same id again is refused, so a retried upload must first check that the
  * document exists and treat that as "already uploaded".
  */
