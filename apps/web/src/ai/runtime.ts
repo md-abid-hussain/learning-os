@@ -14,6 +14,7 @@ import { getCreditsAI, getServices } from "../firebase";
 import { announce } from "../lib/live";
 import { isPhoneDevice } from "../lib/platform";
 import { createFirebaseAdapter, DEFAULT_MODELS, type FirebaseAdapter } from "./firebaseAdapter";
+import { clearMeter, recordTrace } from "./shareMeter";
 
 export type DeviceStatus = "checking" | "unsupported" | "downloadable" | "downloading" | "ready";
 export type SyncState = "synced" | "syncing" | "attention";
@@ -167,6 +168,7 @@ export function getKernel(): Kernel | null {
     env: currentEnv,
     queue,
     onTrace: (trace) => {
+      recordTrace(trace);
       const patch: Partial<RuntimeState> = { traces: [trace, ...state.traces].slice(0, 50) };
       // The first streamed on-device answer tells us how fast this device really is.
       if (trace.target === "device" && trace.firstChunkMs !== null && state.deviceSpeed === "unknown") {
@@ -245,6 +247,7 @@ export async function prepareDevice(): Promise<void> {
 /** Sign-out on a shared device: nothing one person queued or traced may carry over to the next. */
 export function clearSessionState(): void {
   jobs.clear();
+  clearMeter();
   set({ traces: [], queue: [], queued: 0, deviceSpeed: "unknown" });
 }
 
