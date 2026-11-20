@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { CloudNeed, Task } from "@learning-os/kernel";
+import type { CloudNeed, SamplingMode, Task, Trace } from "@learning-os/kernel";
 import { getKernel, useRuntime } from "@/ai/runtime";
 import { useKernelRun } from "@/ai/useKernelRun";
 import { REASON_SHORT } from "@/components/ai/labels";
@@ -14,6 +14,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { Page, PageHead } from "@/pages/Page";
 import { seconds } from "@/components/ai/labels";
 import { useTitle } from "@/lib/useTitle";
+
+/** Decoding speed after the first word, from the Kernel's own estimate of output tokens. */
+function tokensPerSecond(trace: Trace): string {
+  if (trace.firstChunkMs === null || trace.latencyMs <= trace.firstChunkMs) return "n/a";
+  return (trace.outTokensEst / ((trace.latencyMs - trace.firstChunkMs) / 1000)).toFixed(1);
+}
 
 type Mode = "auto" | "device-only" | "cloud";
 
@@ -33,10 +39,11 @@ export function KernelLab() {
   const { state, run, stop } = useKernelRun();
   const [prompt, setPrompt] = useState("Explain osmosis in two sentences.");
   const [mode, setMode] = useState<Mode>("auto");
+  const [sampling, setSampling] = useState<SamplingMode>("most-predictable");
 
   const task = (): Task => {
     const needs: CloudNeed[] | undefined = mode === "cloud" ? ["long-output"] : undefined;
-    return { kind: "probe", parts: [{ type: "text", text: prompt }], privacy: mode === "device-only" ? "device-only" : "any", needs };
+    return { kind: "probe", parts: [{ type: "text", text: prompt }], privacy: mode === "device-only" ? "device-only" : "any", needs, sampling };
   };
   const planned = getKernel()?.plan(task());
   const busy = state.status === "preparing" || state.status === "streaming";
@@ -60,6 +67,20 @@ export function KernelLab() {
                   <RadioGroupItem value={value} id={`lab-mode-${value}`} />
                   <label htmlFor={`lab-mode-${value}`} className="text-body">
                     {label}
+                  </label>
+                </div>
+              ))}
+            </RadioGroup>
+          </FieldSet>
+
+          <FieldSet>
+            <FieldLegend variant="label">On-device sampling</FieldLegend>
+            <RadioGroup value={sampling} onValueChange={(value) => setSampling(value as SamplingMode)} className="flex flex-wrap gap-x-6 gap-y-2">
+              {(["most-predictable", "balanced"] as const).map((value) => (
+                <div key={value} className="flex items-center gap-2 pointer-coarse:min-h-11">
+                  <RadioGroupItem value={value} id={`lab-sampling-${value}`} />
+                  <label htmlFor={`lab-sampling-${value}`} className="text-body">
+                    {value === "most-predictable" ? "Most predictable" : "Balanced"}
                   </label>
                 </div>
               ))}
@@ -105,9 +126,11 @@ export function KernelLab() {
                   <TableHead>Ran on</TableHead>
                   <TableHead>Mode</TableHead>
                   <TableHead>Reason</TableHead>
+                  <TableHead>Sampling</TableHead>
                   <TableHead className="text-right">First word</TableHead>
                   <TableHead className="text-right">Total</TableHead>
                   <TableHead className="text-right">Tokens out</TableHead>
+                  <TableHead className="text-right">Tokens/s</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -118,9 +141,11 @@ export function KernelLab() {
                     </TableCell>
                     <TableCell className="font-mono text-caption">{trace.mode}</TableCell>
                     <TableCell className="font-mono text-caption">{trace.reason}</TableCell>
+                    <TableCell className="font-mono text-caption">{trace.target === "device" ? (trace.sampling ?? "n/a") : "n/a"}</TableCell>
                     <TableCell className="text-right font-mono text-caption tabular-nums">{seconds(trace.firstChunkMs)}</TableCell>
                     <TableCell className="text-right font-mono text-caption tabular-nums">{seconds(trace.latencyMs)}</TableCell>
                     <TableCell className="text-right font-mono text-caption tabular-nums">~{trace.outTokensEst}</TableCell>
+                    <TableCell className="text-right font-mono text-caption tabular-nums">{tokensPerSecond(trace)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

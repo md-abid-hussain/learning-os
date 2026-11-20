@@ -2,6 +2,12 @@
 export type InferenceMode = "PREFER_ON_DEVICE" | "ONLY_ON_DEVICE" | "PREFER_IN_CLOUD" | "ONLY_IN_CLOUD";
 
 export type RunTarget = "device" | "cloud";
+
+/**
+ * How the on-device model picks each next word. "most-predictable" is greedy sampling (temperature 0, top-K 1) and is what
+ * lets Chrome's newer on-device model decode faster; "balanced" is Chrome's default. The cloud ignores it.
+ */
+export type SamplingMode = "most-predictable" | "balanced";
 export type Platform = "web" | "android";
 
 /** Which pre-built model instance a request uses. Model names come from Remote Config. */
@@ -155,6 +161,8 @@ export interface GenerateRequest {
   /** Let the model ground the answer in Google Search (cloud only). */
   searchGrounding?: boolean;
   maxOutputTokens?: number;
+  /** On-device sampling. Chosen by the Kernel (default "most-predictable"). */
+  sampling?: SamplingMode;
   signal?: AbortSignal;
 }
 
@@ -167,6 +175,8 @@ export interface GenerateResult {
   /** Tokens the model spent thinking, when the SDK reports them. */
   thoughtTokens?: number;
   totalTokens?: number;
+  /** The sampling mode the on-device session actually used; absent for cloud runs. */
+  sampling?: SamplingMode;
   functionCalls?: FunctionCall[];
   groundingSources?: GroundingSource[];
   codeExecutions?: CodeExecutionResult[];
@@ -196,4 +206,6 @@ export interface Trace {
   attempts?: number;
   /** True when the SDK reported no token counts and the numbers above are the Kernel's own estimate. */
   tokensEstimated?: boolean;
+  /** Sampling mode of an on-device run, as the session actually used it. */
+  sampling?: SamplingMode;
 }

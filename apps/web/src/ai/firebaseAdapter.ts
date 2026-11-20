@@ -20,6 +20,7 @@ import type {
   ModelAdapter,
   ModelClass,
   Part as KernelPart,
+  SamplingMode,
 } from "@learning-os/kernel";
 
 /** Cloud model per class. Bundled defaults; Remote Config overrides them without a release. */
@@ -174,9 +175,16 @@ export function createFirebaseAdapter(ai: AI, models: () => ModelNames, options:
   /** Instances that hold an on-device session. A schema is part of the key, so the cap bounds the held sessions. */
   const MAX_ENTRIES = 16;
 
-  type BuildReq = Pick<GenerateRequest, "mode" | "modelClass" | "schema" | "maxOutputTokens" | "functions" | "codeExecution" | "searchGrounding" | "system">;
+  type BuildReq = Pick<GenerateRequest, "mode" | "modelClass" | "schema" | "maxOutputTokens" | "functions" | "codeExecution" | "searchGrounding" | "system" | "sampling">;
 
   /** Everything that makes two requests need different model instances. */
+  /**
+   * Whether the on-device session is asked for greedy sampling. Chrome's `samplingMode` is experimental: once a session
+   * could not be created with it, this page stops asking.
+   */
+  let samplingUnsupported = false;
+  const greedy = (req: Pick<GenerateRequest, "mode" | "sampling">) => req.mode !== "ONLY_IN_CLOUD" && req.sampling === "most-predictable" && !samplingUnsupported;
+
   function configKey(req: BuildReq, hasImage: boolean, route: ModelRoute): string {
     // Functions are part of the config, so their declarations are too. The system text only reaches a cloud-only model's config.
     return JSON.stringify([
@@ -190,6 +198,7 @@ export function createFirebaseAdapter(ai: AI, models: () => ModelNames, options:
       req.codeExecution ?? false,
       req.searchGrounding ?? false,
       req.mode === "ONLY_IN_CLOUD" ? (req.system ?? null) : null,
+      greedy(req),
     ]);
   }
 
@@ -233,6 +242,8 @@ export function createFirebaseAdapter(ai: AI, models: () => ModelNames, options:
         createOptions: {
           expectedInputs: hasImage ? [{ type: "text" }, { type: "image" }] : [{ type: "text" }],
           expectedOutputs: [{ type: "text", languages: [outputLanguage] }],
+          // Passed to `LanguageModel.create` unchanged by the SDK (ChromeAdapterImpl.createSession). The SDK's type predates it.
+          ...(greedy(req) ? ({ samplingMode: "most-predictable" } as object) : {}),
         },
         ...(jsonOutput ? { promptOptions: { responseConstraint: req.schema as unknown as object } } : {}),
       },
@@ -258,11 +269,27 @@ export function createFirebaseAdapter(ai: AI, models: () => ModelNames, options:
         throw new Error("History, function calling, code execution and search grounding need ONLY_IN_CLOUD.");
       }
       const hasImage = req.parts.some((p) => p.type === "image");
-      const entry = entryFor(req, hasImage);
-      // Cloud-only instances hold no session, so they run at once. Anything that can run on the device waits its turn.
-      return cloudOnly ? run(entry.model) : serialized(entry, req.signal, () => run(entry.model));
+      let emitted = false;
+      const attempt = (sampling: GenerateRequest["sampling"]) => {
+        const current = { ...req, sampling };
+        const entry = entryFor(current, hasImage);
+        const used = greedy(current) ? "most-predictable" : "balanced";
+        // Cloud-only instances hold no session, so they run at once. Anything that can run on the device waits its turn.
+        return cloudOnly ? run(entry.model, used) : serialized(entry, req.signal, () => run(entry.model, used));
+      };
+      if (!greedy(req)) return attempt(req.sampling);
+      try {
+        return await attempt(req.sampling);
+      } catch (error) {
+        // Greedy sampling is experimental. If the request failed before any text came out, try once without it; if that
+        // works, the option was the problem, so this page stops asking. A request never fails because of it.
+        if (emitted || req.signal?.aborted) throw error;
+        const result = await attempt("balanced");
+        samplingUnsupported = true;
+        return result;
+      }
 
-      async function run(model: GenerativeModel): Promise<GenerateResult> {
+      async function run(model: GenerativeModel, used: SamplingMode): Promise<GenerateResult> {
       let request: Parameters<GenerativeModel["generateContentStream"]>[0];
       if (cloudOnly) {
         const contents: Content[] = [
@@ -285,6 +312,7 @@ export function createFirebaseAdapter(ai: AI, models: () => ModelNames, options:
         const piece = chunk.text();
         if (!piece) continue;
         text += piece;
+        emitted = true;
         onChunk?.(piece);
       }
       const final = await response;
@@ -297,6 +325,7 @@ export function createFirebaseAdapter(ai: AI, models: () => ModelNames, options:
       return {
         text: text || (calls?.length ? "" : final.text()),
         source: final.inferenceSource === InferenceSource.ON_DEVICE ? "device" : "cloud",
+        ...(final.inferenceSource === InferenceSource.ON_DEVICE ? { sampling: used } : {}),
         inTokens: usage?.promptTokenCount,
         outTokens: usage?.candidatesTokenCount,
         thoughtTokens: usage?.thoughtsTokenCount,
