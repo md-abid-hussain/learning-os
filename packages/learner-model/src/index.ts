@@ -2,7 +2,7 @@ export * from "./types";
 export * from "./params";
 export { compareKeys, keyOf, mergeEventLists } from "./order";
 export { masteryOf, retention, levelOf, attemptEffect } from "./mastery";
-export { ratingFor, previewIntervals } from "./cards";
+export { ratingFor, outcomeForRating, previewIntervals } from "./cards";
 export {
   emptyState,
   applyEvent,
@@ -38,16 +38,24 @@ export type {
   SyncTransport,
   DownloadResult,
 } from "./storage";
-export { groupIntoSessions, prepareSessions, sessionIdFor, type BatchOptions } from "./batcher";
+export {
+  groupIntoSessions,
+  prepareSessions,
+  sessionIdFor,
+  type BatchOptions,
+  type PrepareOptions,
+} from "./batcher";
 export { MemoryEventStore, MemorySnapshotStore, MemorySyncTransport } from "./memory";
 export {
   loadPackState,
   recordEvent,
+  applyLocalEvent,
   syncOnce,
   type LoadDeps,
   type LoadOptions,
   type RecordDeps,
   type EventInput,
   type SyncDeps,
+  type SyncOptions,
   type SyncResult,
 } from "./sync";

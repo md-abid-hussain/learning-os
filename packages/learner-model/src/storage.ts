@@ -37,6 +37,17 @@ export interface EventStore {
   pendingSessions(): Promise<SessionBatch[]>;
   /** Record that a session was uploaded. Its events stop appearing in readUnsent. */
   markSessionSent(sessionId: string): Promise<void>;
+  /**
+   * Reserve a timestamp for a new event of this device: the larger of `now` and one more than the last
+   * timestamp handed out. The last value is stored, so a clock set back or two events in the same millisecond
+   * never reorder this device's own events, even across reloads. Atomic.
+   */
+  nextTs(now: number): Promise<number>;
+  /** Packs whose teacher summary still has to be written. Survives reloads. */
+  pendingSummaries(): Promise<string[]>;
+  addPendingSummaries(packIds: readonly string[]): Promise<void>;
+  /** Call only after the summary write succeeded. */
+  clearPendingSummary(packId: string): Promise<void>;
   /** Position reached when downloading other devices' sessions. Opaque to this package. */
   getCursor(): Promise<string | null>;
   setCursor(cursor: string | null): Promise<void>;

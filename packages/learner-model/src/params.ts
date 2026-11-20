@@ -3,6 +3,8 @@
  * Changing any value changes derived state, so bump MODEL_VERSION: old snapshots are then rebuilt by replay.
  */
 export const MODEL_VERSION = 1;
+// ts-fsrs is pinned to an exact version in package.json. Upgrading it can change due dates, so an upgrade
+// must bump MODEL_VERSION (old snapshots are then rebuilt by replay).
 
 export const DAY_MS = 86_400_000;
 
@@ -17,13 +19,7 @@ export const MASTERY = {
   maxHints: 3,
   /** If the full solution was viewed before answering, the answer is worth at most this credit. */
   solutionViewedCap: 0.25,
-  /** A correct answer given with confidence below this counts as a lucky guess. */
-  luckyGuessBelow: 0.3,
-  luckyGuessFactor: 0.8,
-  /** A wrong answer given with confidence at or above this moves the score down faster. */
-  confidentlyWrongFrom: 0.7,
-  confidentlyWrongWeightFactor: 1.5,
-  /** Without practice the score is unchanged for this many days, then halves every halfLifeDays. */
+  /** Measured from the last graded attempt. Without practice the score is unchanged for this many days, then halves every halfLifeDays. */
   graceDays: 3,
   halfLifeDays: 30,
   /** Level thresholds on the (decayed) score. */

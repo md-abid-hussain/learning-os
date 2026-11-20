@@ -25,8 +25,10 @@ export interface ConceptEvidence {
   solutionsViewed: number;
   explained: number;
   cardReviews: number;
-  /** Timestamp of the most recent event on this concept, or null. */
+  /** Timestamp of the most recent event of any kind on this concept, or null. Used for "last active" only. */
   lastSeen: number | null;
+  /** Timestamp of the most recent graded attempt (answer or card review), or null. Time decay runs from here. */
+  lastAttempt: number | null;
 }
 
 export interface QuestionRecord {

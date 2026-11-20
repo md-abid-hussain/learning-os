@@ -44,14 +44,12 @@ Each concept has a **mastery score from 0 to 1** and a **level from 0 to 4**:
 | Incorrect | 0 |
 | Each hint used on that question before answering | takes off a quarter of the credit (three hints leave a quarter) |
 | Full solution viewed on that question before answering | at most 0.25, whatever the answer |
-| Correct, but confidence under 0.3 (a likely guess) | credit × 0.8 |
-| Incorrect with confidence of 0.7 or more (a confident misconception) | the score moves 1.5 times as far down |
 | Answer not graded yet (outcome `none`) | no change to the score |
 | Flashcard review | counts like an answer, with no hint penalty |
 
-Viewing a solution or a hint is never an answer by itself: it only reduces what the next answer to that question is worth. Time spent (`durationMs`) feeds study-time totals and does not change mastery.
+Viewing a solution or a hint is never an answer by itself: it only reduces what the next answer to that question is worth. `confidence` on an event is the grader's confidence in its grade, not the learner's, so it does not change mastery. Time spent (`durationMs`) feeds study-time totals and does not change mastery either.
 
-**Time decay.** The score is untouched for 3 days after the last activity on the concept, then halves every 30 days. Decay is applied up to each event's own timestamp when replaying, and up to "now" when you read mastery (`masteryOf`, `summarise`), so the stored state never depends on the clock. A concept that was Mastered and is left alone for about 6 weeks shows as Practising again, which is the cue to review it.
+**Time decay.** The score is untouched for 3 days after the last graded attempt on the concept (an answer or a flashcard review), then halves every 30 days. Reading an explanation, taking a hint or viewing a solution does not restart the clock, so a concept cannot stay Secure by being read about; those events only update "last active". Decay is applied up to each attempt's own timestamp when replaying, and up to "now" when you read mastery (`masteryOf`, `summarise`), so the stored state never depends on the clock. A concept that was Mastered and is left alone for about 6 weeks shows as Practising again, which is the cue to review it.
 
 All numbers are in [`src/params.ts`](src/params.ts). Changing one changes derived state: bump `MODEL_VERSION` there and old snapshots are rebuilt by replay.
 
@@ -60,7 +58,7 @@ All numbers are in [`src/params.ts`](src/params.ts). Changing one changes derive
 Cards are keyed by question id and scheduled with [`ts-fsrs`](https://github.com/open-spaced-repetition/ts-fsrs) with default parameters and **fuzz switched off**, so every device computes identical due dates.
 
 - A card is created when a question is answered incorrectly or partially, or its solution is viewed ("a wrong answer creates a flashcard").
-- A `card_reviewed` event reviews it. The event has no four-button rating, so the rating is derived: incorrect is Again, partial is Hard, correct is Good, and correct with confidence 0.85 or more is Easy. A review with outcome `none` is ignored.
+- A `card_reviewed` event reviews it. The rating is the button pressed (`rating`: 1 Again, 2 Hard, 3 Good, 4 Easy) when the event has one; otherwise it is derived from the outcome: incorrect is Again, partial is Hard, correct is Good. An event with neither is ignored. If only a rating is given, it also stands for the outcome (Again incorrect, Hard partial, Good or Easy correct) when mastery is updated.
 - `dueCards(state, now)` returns cards due at or before `now`, most overdue first. `previewIntervals(card, now)` returns the due time after each button, for the labels on the Cards screen.
 
 ## API
@@ -71,6 +69,7 @@ Core (pure):
 |---|---|
 | `replay(events, { packId?, tzOffsetMinutes? })` | Full state of one pack from any list of events (any order, duplicates allowed). `replayByPack` does all packs. |
 | `applyEvent(state, event)` | Apply one event to a state, returning a new state. Ignores a recently seen duplicate; throws `OutOfOrderEventError` for an older event, so rebuild with `replay`. |
+| `applyLocalEvent(store, state, event)` | The UI's way to add a just-recorded event: `applyEvent`, but if the event sorts before the watermark (another device's clock runs ahead) it rebuilds from the local log instead of throwing. |
 | `snapshot(state)` / `restore(snapshot, newerEvents)` | Rebuildable copy with an `eventWatermark`; restore replays only newer events. |
 | `summarise(state, now)` | Teacher-visible summary: mastery per concept, counts, last active. Numbers only: no answers, notes, question ids or free text. |
 | `masteryOf`, `masteryByConcept(state, pack, now)` | Score, level, level name, retention and evidence per concept, with decay applied. |
@@ -87,9 +86,11 @@ Storage and sync (behind interfaces):
 |---|---|
 | `EventStore` | Outbox and local log: append (idempotent on event id), read unsent, seal and mark a session sent. `MemoryEventStore` and, from `@learning-os/learner-model/dexie`, `DexieEventStore` (IndexedDB). |
 | `SnapshotStore` | Snapshot per pack id. `MemorySnapshotStore`, `DexieSnapshotStore`. |
-| `groupIntoSessions`, `prepareSessions` | One sync payload per study session of at most 300 events. Session ids are derived from the device and the first event, and a sealed session is replayed unchanged on retry, so an upload can never be duplicated. |
+| `groupIntoSessions`, `prepareSessions(store, { now, force })` | One sync payload per study session of at most 300 events. Session ids are derived from the device and the first event, and a sealed session is re-sent unchanged on retry, so an upload can never be duplicated. The latest group of a device stays open (is not uploaded) while the learner has been idle for 30 minutes or less, so a sync every few minutes does not create a session document each time; pass `force` on page hide, sign-out and manual sync. |
 | `SyncTransport` | `uploadSession`, `downloadSessions(cursor)`, `writeSummary`. `MemorySyncTransport` is the fake (the Firestore transport lives elsewhere). |
-| `loadPackState`, `recordEvent`, `syncOnce` | Glue: load a pack using the snapshot, stamp and store an event, and run one upload/download/summary round. |
+| `loadPackState`, `recordEvent`, `syncOnce` | Glue: load a pack using the snapshot; stamp and store an event (its timestamp is never earlier than one millisecond after this device's previous event, even if the clock is set back); run one upload, download and summary round. |
+
+`syncOnce` validates every downloaded event with `StudyEventSchema` (invalid ones are skipped and counted in `invalidEvents`, unknown fields are stripped) and keeps a persistent set of packs whose teacher summary is owed. A pack leaves the set only after its summary was written, so a failed write is retried on the next sync. No summary is written in a round whose download failed, because it would be built from a log missing other devices' events. Every failure is reported in the result.
 
 The browser entry point is separate so that code which only needs the core does not pull in Dexie:
 

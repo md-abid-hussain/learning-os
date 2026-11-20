@@ -41,17 +41,21 @@ function toFsrs(c: CardState): Card {
 }
 
 /**
- * Map a review event to an FSRS rating. The event schema has no four-button rating, so:
- * incorrect is Again, partial is Hard, correct is Good, and correct with confidence of 0.85 or more is Easy.
- * An event with outcome "none" carries no rating and returns null.
+ * The FSRS rating of a review event: the button the learner pressed (`rating`) when the event has one,
+ * otherwise derived from the outcome: incorrect is Again, partial is Hard, correct is Good.
+ * An event with neither returns null and is not scheduled. `confidence` is the grader's, so it is not used.
  */
-export function ratingFor(event: Pick<StudyEvent, "outcome" | "confidence">): Grade | null {
+export function ratingFor(event: Pick<StudyEvent, "outcome" | "rating">): Grade | null {
+  if (event.rating !== undefined) return event.rating;
   if (event.outcome === "incorrect") return Rating.Again;
   if (event.outcome === "partial") return Rating.Hard;
-  if (event.outcome === "correct") {
-    return event.confidence !== undefined && event.confidence >= 0.85 ? Rating.Easy : Rating.Good;
-  }
+  if (event.outcome === "correct") return Rating.Good;
   return null;
+}
+
+/** The graded outcome a button press stands for, when the event carries no outcome of its own. */
+export function outcomeForRating(rating: Grade): "correct" | "partial" | "incorrect" {
+  return rating === Rating.Again ? "incorrect" : rating === Rating.Hard ? "partial" : "correct";
 }
 
 /** Schedule the next review of a card. */

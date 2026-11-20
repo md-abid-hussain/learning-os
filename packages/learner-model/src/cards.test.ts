@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Rating } from "ts-fsrs";
-import { newCard, previewIntervals, ratingFor, reviewCard } from "./cards";
+import { newCard, outcomeForRating, previewIntervals, ratingFor, reviewCard } from "./cards";
 import { dueCards } from "./plan";
 import { replay } from "./state";
 import { DAY, MIN, T0, answer, ev } from "./test-utils";
@@ -9,13 +9,29 @@ const review = (outcome: "correct" | "partial" | "incorrect" | "none", ts: numbe
   ev({ type: "card_reviewed", questionId: "q1", outcome, ts, ...extra });
 
 describe("rating", () => {
-  it("maps outcomes to the four FSRS buttons", () => {
+  it("uses the button pressed when the event has a rating", () => {
+    for (const rating of [1, 2, 3, 4] as const) {
+      expect(ratingFor({ outcome: "correct", rating })).toBe(rating);
+      expect(ratingFor({ outcome: "none", rating })).toBe(rating);
+    }
+  });
+
+  it("falls back to the outcome: incorrect Again, partial Hard, correct Good; none is unrated", () => {
     expect(ratingFor({ outcome: "incorrect" })).toBe(Rating.Again);
     expect(ratingFor({ outcome: "partial" })).toBe(Rating.Hard);
     expect(ratingFor({ outcome: "correct" })).toBe(Rating.Good);
-    expect(ratingFor({ outcome: "correct", confidence: 0.84 })).toBe(Rating.Good);
-    expect(ratingFor({ outcome: "correct", confidence: 0.85 })).toBe(Rating.Easy);
     expect(ratingFor({ outcome: "none" })).toBeNull();
+  });
+
+  it("never treats the grader's confidence as an Easy press", () => {
+    expect(ratingFor({ outcome: "correct", confidence: 0.99 } as never)).toBe(Rating.Good);
+  });
+
+  it("maps a button back to an outcome", () => {
+    expect(outcomeForRating(Rating.Again)).toBe("incorrect");
+    expect(outcomeForRating(Rating.Hard)).toBe("partial");
+    expect(outcomeForRating(Rating.Good)).toBe("correct");
+    expect(outcomeForRating(Rating.Easy)).toBe("correct");
   });
 });
 
@@ -119,6 +135,17 @@ describe("FSRS scheduling", () => {
     const state = replay([ev({ type: "card_reviewed", outcome: "correct" })], { packId: "pack1" });
     expect(state.concepts["c1"]?.evidence.cardReviews).toBe(1);
     expect(state.cards).toEqual({});
+  });
+
+  it("a review with a rating schedules by that button, and a rating alone still counts toward mastery", () => {
+    const easy = replay([answer("incorrect"), review("correct", T0 + MIN, { rating: 4 })], { packId: "pack1" });
+    const good = replay([answer("incorrect"), review("correct", T0 + MIN)], { packId: "pack1" });
+    expect(easy.cards["q1"]?.fsrsState).toBe(2);
+    expect(easy.cards["q1"]?.due).toBeGreaterThan(good.cards["q1"]?.due ?? 0);
+    const ratingOnly = replay([review("none", T0, { rating: 1 })], { packId: "pack1" });
+    expect(ratingOnly.cards["q1"]?.reps).toBe(1);
+    expect(ratingOnly.concepts["c1"]?.evidence).toMatchObject({ attempts: 1, incorrect: 1, cardReviews: 1 });
+    expect(replay([review("none", T0, { rating: 2 })], { packId: "pack1" }).concepts["c1"]?.evidence.partial).toBe(1);
   });
 
   it("card reviews count like answers for mastery, with no hint penalty", () => {

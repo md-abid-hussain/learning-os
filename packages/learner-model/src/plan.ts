@@ -233,25 +233,10 @@ const MINUTES: Record<Exclude<PlanKind, "cards">, number> = {
  */
 export function planInputs(state: PackState, pack: Pack, now: number, minutesAvailable: number): PlanInputs {
   const views = masteryByConcept(state, pack, now);
-  const byId = new Map(views.map((v) => [v.conceptId, v]));
   const candidates: PlanItem[] = [];
 
   const due = dueCards(state, now);
-  if (due.length > 0) {
-    const listed = due.slice(0, PLAN.maxCardsListed);
-    candidates.push({
-      kind: "cards",
-      conceptIds: [...new Set(listed.map((c) => c.conceptId))].sort(),
-      questionIds: listed.map((c) => c.questionId),
-      minutes: due.length * PLAN.minutesPerCard,
-      priority: 100 + Math.min(10, due[0]?.overdueDays ?? 0),
-      reason: {
-        code: "cards_due",
-        text: `${due.length} flashcard${due.length === 1 ? " is" : "s are"} due for review.`,
-        params: { count: due.length, oldestOverdueDays: due[0]?.overdueDays ?? 0 },
-      },
-    });
-  }
+  if (due.length > 0) candidates.push(cardsItem(due, 0, due.length));
 
   const weak = weakConcepts(state, pack, now);
   const blocked = blockedConcepts(state, pack, now);
@@ -275,7 +260,7 @@ export function planInputs(state: PackState, pack: Pack, now: number, minutesAva
 
   for (const v of views) {
     if (v.level >= 3 && v.retention < PLAN.reviewRetentionBelow) {
-      const daysSince = Math.floor((now - (v.evidence.lastSeen ?? now)) / DAY_MS);
+      const daysSince = Math.floor((now - (v.evidence.lastAttempt ?? now)) / DAY_MS);
       candidates.push({
         kind: "review",
         conceptIds: [v.conceptId],
@@ -318,15 +303,19 @@ export function planInputs(state: PackState, pack: Pack, now: number, minutesAva
     let placed: PlanItem | null = null;
     if (item.minutes <= room) placed = item;
     else if (item.kind === "cards") {
-      // Take as many cards as fit; the top item always gets at least one card.
-      const count = Math.floor(room / PLAN.minutesPerCard) || (items.length === 0 ? 1 : 0);
-      if (count >= 1) placed = trimCards(item, count);
+      // Take as many cards as fit and have ids listed; the top item always gets at least one card.
+      const count = Math.min(Math.floor(room / PLAN.minutesPerCard) || (items.length === 0 ? 1 : 0), item.questionIds.length);
+      if (count >= 1) {
+        placed = cardsItem(due, 0, count);
+        const rest = cardsItem(due, count, due.length - count, item.priority);
+        deferred.push(rest);
+      }
     } else if (items.length === 0) placed = item;
     if (placed !== null) {
       items.push(placed);
       total += placed.minutes;
     }
-    if (placed !== item) deferred.push(item);
+    if (placed === null) deferred.push(item);
   }
 
   return {
@@ -354,10 +343,21 @@ export function blockedConcepts(
     .filter((b) => b.blockedBy.length > 0);
 }
 
-function trimCards(item: PlanItem, count: number): PlanItem {
+/** A cards item for `count` due cards starting at `from`. Its count, minutes and ids describe only those cards. */
+function cardsItem(due: readonly DueCard[], from: number, count: number, priority?: number): PlanItem {
+  const part = due.slice(from, from + count);
+  const listed = part.slice(0, PLAN.maxCardsListed);
+  const oldest = part[0]?.overdueDays ?? 0;
   return {
-    ...item,
-    questionIds: item.questionIds.slice(0, count),
+    kind: "cards",
+    conceptIds: [...new Set(listed.map((c) => c.conceptId))].sort(),
+    questionIds: listed.map((c) => c.questionId),
     minutes: count * PLAN.minutesPerCard,
+    priority: priority ?? 100 + Math.min(10, oldest),
+    reason: {
+      code: "cards_due",
+      text: `${count} flashcard${count === 1 ? " is" : "s are"} due for review.`,
+      params: { count, oldestOverdueDays: oldest },
+    },
   };
 }

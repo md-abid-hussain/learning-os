@@ -1,6 +1,6 @@
-import type { StudyEvent } from "@learning-os/schema";
+import { StudyEventSchema, type StudyEvent } from "@learning-os/schema";
 import { prepareSessions, type BatchOptions } from "./batcher";
-import { replay } from "./state";
+import { OutOfOrderEventError, applyEvent, replay } from "./state";
 import { restore, snapshot, StaleSnapshotError } from "./snapshot";
 import type { EventStore, SnapshotStore, SyncTransport } from "./storage";
 import { summarise } from "./summary";
@@ -47,14 +47,18 @@ export interface RecordDeps {
 }
 
 export type EventInput = Pick<StudyEvent, "packId" | "conceptId" | "type"> &
-  Partial<Pick<StudyEvent, "questionId" | "outcome" | "confidence" | "durationMs">>;
+  Partial<Pick<StudyEvent, "questionId" | "outcome" | "confidence" | "durationMs" | "rating">>;
 
-/** Stamp an interaction with an id, the device id and the clock's time, and write it to the outbox. */
+/**
+ * Stamp an interaction with an id, the device id and a timestamp, and write it to the outbox. The timestamp is
+ * the clock's time, but never earlier than one millisecond after this device's previous event (kept in the
+ * store), so a clock set back or two events in one millisecond cannot reorder this device's own events.
+ */
 export async function recordEvent(deps: RecordDeps, input: EventInput): Promise<StudyEvent> {
   const event: StudyEvent = {
     v: 1,
     id: (deps.newId ?? (() => crypto.randomUUID()))(),
-    ts: Math.floor(deps.clock.now()),
+    ts: await deps.store.nextTs(deps.clock.now()),
     deviceId: deps.deviceId,
     packId: input.packId,
     conceptId: input.conceptId,
@@ -64,8 +68,27 @@ export async function recordEvent(deps: RecordDeps, input: EventInput): Promise<
   if (input.questionId !== undefined) event.questionId = input.questionId;
   if (input.confidence !== undefined) event.confidence = input.confidence;
   if (input.durationMs !== undefined) event.durationMs = input.durationMs;
+  if (input.rating !== undefined) event.rating = input.rating;
   await deps.store.append([event]);
   return event;
+}
+
+/**
+ * Fold a just-recorded event into a state the UI already holds. Normally this is `applyEvent`. If the event sorts
+ * before the state's watermark (another device's clock runs ahead, so its newest event is "in the future"), it
+ * rebuilds the state by replaying the local log instead of throwing. The event must already be in the store,
+ * which `recordEvent` guarantees. The result always equals a full replay.
+ */
+export async function applyLocalEvent(store: EventStore, state: PackState, event: StudyEvent): Promise<PackState> {
+  try {
+    return applyEvent(state, event);
+  } catch (error) {
+    if (!(error instanceof OutOfOrderEventError)) throw error;
+    return replay(await store.readAll(state.packId), {
+      packId: state.packId,
+      tzOffsetMinutes: state.config.tzOffsetMinutes,
+    });
+  }
 }
 
 export interface SyncDeps extends LoadDeps {
@@ -75,32 +98,62 @@ export interface SyncDeps extends LoadDeps {
   tzOffsetMinutes?: number;
 }
 
+export interface SyncOptions {
+  /**
+   * Upload even a study session that may still be in progress. Pass it when the page is hidden, on sign-out and
+   * for a manual "sync now". Otherwise the latest session of this device waits until the learner has been idle.
+   */
+  force?: boolean;
+}
+
 export interface SyncResult {
   uploadedSessions: string[];
   failedSessions: { sessionId: string; error: unknown }[];
+  /** New events added to the local log from downloaded sessions. */
   downloadedEvents: number;
-  /** Packs whose state changed because of downloaded events, or whose events were uploaded. */
+  /** Downloaded events that failed validation (unknown version, bad outcome and so on) and were skipped. */
+  invalidEvents: number;
+  /** Packs touched by an upload or a download in this round. */
   packs: string[];
   summariesWritten: string[];
+  /** Packs whose summary is still owed but was not attempted because the download failed. */
+  summariesSkipped: string[];
+  /** Summaries that could not be built or written. They stay pending and are retried on the next sync. */
+  summaryFailures: { packId: string; error: unknown }[];
   downloadError?: unknown;
 }
 
 /**
- * One round of sync: upload sealed sessions, download other devices' sessions into the local log, then write
- * a fresh teacher summary for every pack that changed. A failure on one step does not stop the others and
- * nothing is lost: unsent sessions stay sealed and the download position only moves after a successful save.
+ * One round of sync:
+ * 1. upload sealed sessions (a failure leaves the session sealed for the next round);
+ * 2. download other devices' sessions, validate each event, and add the valid ones to the local log;
+ * 3. write the teacher summary of every pack owed one.
+ *
+ * Packs touched by an upload or download are added to a persistent "summary pending" set, and a pack leaves it
+ * only after its summary was written. A summary is built from the full local log, so none is written in a round
+ * whose download failed (it would be missing other devices' events and could overwrite a better one); those
+ * packs stay pending. Nothing is lost on any failure: the download position only moves after the events are
+ * saved, and every failure is reported in the result.
  */
-export async function syncOnce(deps: SyncDeps): Promise<SyncResult> {
+export async function syncOnce(deps: SyncDeps, options: SyncOptions = {}): Promise<SyncResult> {
   const result: SyncResult = {
     uploadedSessions: [],
     failedSessions: [],
     downloadedEvents: 0,
+    invalidEvents: 0,
     packs: [],
     summariesWritten: [],
+    summariesSkipped: [],
+    summaryFailures: [],
   };
   const touched = new Set<string>();
 
-  for (const session of await prepareSessions(deps.store, deps.batch)) {
+  const sessions = await prepareSessions(deps.store, {
+    ...deps.batch,
+    now: deps.clock.now(),
+    force: options.force === true,
+  });
+  for (const session of sessions) {
     try {
       await deps.transport.uploadSession(session);
       await deps.store.markSessionSent(session.id);
@@ -111,26 +164,40 @@ export async function syncOnce(deps: SyncDeps): Promise<SyncResult> {
     }
   }
 
+  let downloaded = false;
   try {
-    const { sessions, cursor } = await deps.transport.downloadSessions(await deps.store.getCursor());
-    for (const session of sessions) {
-      const events = session.events;
-      result.downloadedEvents += await deps.store.append(events, { remote: true });
-      for (const e of events) touched.add(e.packId);
+    const { sessions: remote, cursor } = await deps.transport.downloadSessions(await deps.store.getCursor());
+    for (const session of remote) {
+      const valid: StudyEvent[] = [];
+      for (const raw of Array.isArray(session.events) ? (session.events as unknown[]) : []) {
+        const parsed = StudyEventSchema.safeParse(raw);
+        if (parsed.success) valid.push(parsed.data);
+        else result.invalidEvents += 1;
+      }
+      result.downloadedEvents += await deps.store.append(valid, { remote: true });
+      for (const e of valid) touched.add(e.packId);
     }
     await deps.store.setCursor(cursor);
+    downloaded = true;
   } catch (error) {
     result.downloadError = error;
   }
 
   result.packs = [...touched].sort();
-  for (const packId of result.packs) {
+  await deps.store.addPendingSummaries(result.packs);
+  const owed = await deps.store.pendingSummaries();
+  if (!downloaded) {
+    result.summariesSkipped = owed;
+    return result;
+  }
+  for (const packId of owed) {
     try {
       const state = await loadPackState(deps, packId, { tzOffsetMinutes: deps.tzOffsetMinutes });
       await deps.transport.writeSummary(summarise(state, deps.clock.now()));
+      await deps.store.clearPendingSummary(packId);
       result.summariesWritten.push(packId);
-    } catch {
-      // The summary is rebuilt from the log on the next sync, so a failed write loses nothing.
+    } catch (error) {
+      result.summaryFailures.push({ packId, error });
     }
   }
   return result;

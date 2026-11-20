@@ -206,3 +206,45 @@ describe("in-memory sync transport", () => {
     await expect(transport.downloadSessions(null)).resolves.toBeDefined();
   });
 });
+
+describe.each(backends)("timestamps and pending summaries: $name", (backend) => {
+  it("hands out strictly increasing timestamps, never below the clock", async () => {
+    const { events } = backend.create();
+    expect(await events.nextTs(1000.9)).toBe(1000);
+    expect(await events.nextTs(1000)).toBe(1001);
+    expect(await events.nextTs(500)).toBe(1002);
+    expect(await events.nextTs(5000)).toBe(5000);
+  });
+
+  it("two concurrent callers get different timestamps", async () => {
+    const { events } = backend.create();
+    const stamps = await Promise.all([events.nextTs(10), events.nextTs(10), events.nextTs(10)]);
+    expect(new Set(stamps).size).toBe(3);
+  });
+
+  it("keeps a set of packs owed a summary until each is cleared", async () => {
+    const { events } = backend.create();
+    expect(await events.pendingSummaries()).toEqual([]);
+    await events.addPendingSummaries(["b", "a"]);
+    await events.addPendingSummaries(["a", "c"]);
+    expect(await events.pendingSummaries()).toEqual(["a", "b", "c"]);
+    await events.clearPendingSummary("b");
+    await events.clearPendingSummary("missing");
+    expect(await events.pendingSummaries()).toEqual(["a", "c"]);
+  });
+});
+
+describe("IndexedDB persistence of timestamps and pending summaries", () => {
+  it("survives a reload, so a clock set back after a restart still cannot reorder events", async () => {
+    const factory = new IDBFactory();
+    const open = () => openDexieStorage("reload-ts", { indexedDB: factory, IDBKeyRange });
+    const before = open();
+    expect(await before.events.nextTs(9000)).toBe(9000);
+    await before.events.addPendingSummaries(["pack1"]);
+    before.db.close();
+    const after = open();
+    expect(await after.events.nextTs(10)).toBe(9001);
+    expect(await after.events.pendingSummaries()).toEqual(["pack1"]);
+    after.db.close();
+  });
+});

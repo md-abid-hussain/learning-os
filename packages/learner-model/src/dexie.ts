@@ -27,7 +27,7 @@ interface SnapshotRow {
 
 interface MetaRow {
   key: string;
-  value: string | null;
+  value: unknown;
 }
 
 /** The browser database: event outbox and log, sealed sessions, snapshots and sync position. */
@@ -49,6 +49,8 @@ export class LearnerDb extends Dexie {
 }
 
 const CURSOR_KEY = "syncCursor";
+const LAST_TS_KEY = "lastTs";
+const PENDING_SUMMARIES_KEY = "pendingSummaries";
 
 /** Event outbox and log on IndexedDB. Survives reloads; every method is idempotent. */
 export class DexieEventStore implements EventStore {
@@ -116,8 +118,36 @@ export class DexieEventStore implements EventStore {
     });
   }
 
+  async nextTs(now: number): Promise<number> {
+    return this.db.transaction("rw", this.db.meta, async () => {
+      const last = ((await this.db.meta.get(LAST_TS_KEY))?.value as number | undefined) ?? -1;
+      const next = Math.max(Math.floor(now), last + 1);
+      await this.db.meta.put({ key: LAST_TS_KEY, value: next });
+      return next;
+    });
+  }
+
+  async pendingSummaries(): Promise<string[]> {
+    return ((await this.db.meta.get(PENDING_SUMMARIES_KEY))?.value as string[] | undefined) ?? [];
+  }
+
+  async addPendingSummaries(packIds: readonly string[]): Promise<void> {
+    await this.db.transaction("rw", this.db.meta, async () => {
+      const current = new Set(await this.pendingSummaries());
+      for (const id of packIds) current.add(id);
+      await this.db.meta.put({ key: PENDING_SUMMARIES_KEY, value: [...current].sort() });
+    });
+  }
+
+  async clearPendingSummary(packId: string): Promise<void> {
+    await this.db.transaction("rw", this.db.meta, async () => {
+      const current = (await this.pendingSummaries()).filter((id) => id !== packId);
+      await this.db.meta.put({ key: PENDING_SUMMARIES_KEY, value: current });
+    });
+  }
+
   async getCursor(): Promise<string | null> {
-    return (await this.db.meta.get(CURSOR_KEY))?.value ?? null;
+    return ((await this.db.meta.get(CURSOR_KEY))?.value as string | null | undefined) ?? null;
   }
 
   async setCursor(cursor: string | null): Promise<void> {

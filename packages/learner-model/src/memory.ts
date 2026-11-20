@@ -28,6 +28,8 @@ export class MemoryEventStore implements EventStore {
   private readonly events = new Map<string, Stored>();
   private readonly sessions = new Map<string, StoredSession>();
   private cursor: string | null = null;
+  private lastTs = -1;
+  private readonly summaries = new Set<string>();
 
   async append(events: readonly StudyEvent[], options: { remote?: boolean } = {}): Promise<number> {
     let added = 0;
@@ -88,6 +90,23 @@ export class MemoryEventStore implements EventStore {
     }
     stored.sent = true;
     stored.session = { ...stored.session, events: [] };
+  }
+
+  async nextTs(now: number): Promise<number> {
+    this.lastTs = Math.max(Math.floor(now), this.lastTs + 1);
+    return this.lastTs;
+  }
+
+  async pendingSummaries(): Promise<string[]> {
+    return [...this.summaries].sort();
+  }
+
+  async addPendingSummaries(packIds: readonly string[]): Promise<void> {
+    for (const id of packIds) this.summaries.add(id);
+  }
+
+  async clearPendingSummary(packId: string): Promise<void> {
+    this.summaries.delete(packId);
   }
 
   async getCursor(): Promise<string | null> {

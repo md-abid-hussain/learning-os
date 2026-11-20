@@ -174,15 +174,54 @@ describe("planInputs", () => {
     expect(plan.deferred.map((i) => i.conceptIds[0])).toEqual(["c4"]);
   });
 
-  it("splits a long card queue to fit the time and defers the whole queue as the remainder", () => {
+  it("splits a long card queue: the placed part has its own count, and only the remainder is deferred", () => {
     const events = Array.from({ length: 30 }, (_, i) =>
       answer("incorrect", { conceptId: "c1", questionId: `qx${i}`, ts: T0 + i }),
     );
     const plan = planInputs(state(events), pack, T0 + MIN, 6);
-    expect(plan.items[0]).toMatchObject({ kind: "cards", minutes: 6 });
-    expect(plan.items[0]?.questionIds).toHaveLength(12);
-    expect(plan.deferred.some((i) => i.kind === "cards")).toBe(true);
+    const placed = plan.items[0]!;
+    expect(placed).toMatchObject({ kind: "cards", minutes: 6 });
+    expect(placed.questionIds).toHaveLength(12);
+    expect(placed.reason.params["count"]).toBe(12);
+    expect(placed.reason.text).toMatch(/^12 flashcards are due/);
+    const rest = plan.deferred.find((i) => i.kind === "cards")!;
+    expect(rest.reason.params["count"]).toBe(18);
+    expect(rest.minutes).toBe(9);
+    expect(rest.questionIds).toHaveLength(18);
+    expect(rest.questionIds.some((id) => placed.questionIds.includes(id))).toBe(false);
     expect(plan.dueCardCount).toBe(30);
+  });
+
+  it("with more due cards than ids listed, never places more cards than it has ids for", () => {
+    const events = Array.from({ length: 120 }, (_, i) =>
+      answer("incorrect", { conceptId: "c1", questionId: `qy${String(i).padStart(3, "0")}`, ts: T0 + i }),
+    );
+    // 120 cards are 60 minutes; with 45 minutes the queue is trimmed, but only 50 ids are listed
+    const plan = planInputs(state(events), pack, T0 + MIN, 45);
+    const placed = plan.items[0]!;
+    expect(placed.questionIds).toHaveLength(50);
+    expect(placed.reason.params["count"]).toBe(50);
+    expect(placed.minutes).toBe(25);
+    expect(placed.reason.text).toMatch(/^50 flashcards/);
+    const rest = plan.deferred.find((i) => i.kind === "cards")!;
+    expect(rest.reason.params["count"]).toBe(70);
+    expect(rest.minutes).toBe(35);
+    expect(plan.totalMinutes).toBeLessThanOrEqual(45);
+    // an untrimmed long queue keeps its full count with 50 ids listed
+    const full = planInputs(state(events), pack, T0 + MIN, 90).items[0]!;
+    expect(full.reason.params["count"]).toBe(120);
+    expect(full.questionIds).toHaveLength(50);
+    expect(plan.deferred.filter((i) => i.kind === "cards")).toHaveLength(1);
+  });
+
+  it("measures how long a concept has faded from the last graded attempt, not from reading", () => {
+    const s = state([
+      ...correct("c4", 6, T0 - 9 * DAY, "q9"),
+      ev({ type: "explained", conceptId: "c4", ts: T0 - 1 * DAY }),
+    ]);
+    const item = planInputs(s, pack, T0 + MIN, 60).items.find((i) => i.reason.code === "fading");
+    expect(item?.reason.params["daysSince"]).toBe(9);
+    expect(item?.reason.text).toMatch(/9 days/);
   });
 
   it("includes the top item even when it is longer than the time available", () => {

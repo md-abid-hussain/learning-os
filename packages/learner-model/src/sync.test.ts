@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { backends } from "./backends";
+import { prepareSessions } from "./batcher";
 import { MemorySyncTransport } from "./memory";
 import { canonical, snapshot } from "./snapshot";
 import { replay } from "./state";
@@ -22,7 +23,17 @@ function makeDevice(backend: (typeof backends)[number], deviceId: string, transp
   const record = (input: Parameters<typeof recordEvent>[1]) =>
     recordEvent({ store: events, clock, deviceId, newId: () => `${deviceId}-${++n}` }, input);
   const deps: SyncDeps = { store: events, snapshots, transport, clock };
-  return { events, snapshots, clock, record, deps, sync: () => syncOnce(deps), load: (pack = "pack1") => loadPackState(deps, pack) };
+  // Most sync tests force-seal the session in progress; the open-session rule has its own tests.
+  return {
+    events,
+    snapshots,
+    clock,
+    record,
+    deps,
+    sync: () => syncOnce(deps, { force: true }),
+    syncOpen: () => syncOnce(deps),
+    load: (pack = "pack1") => loadPackState(deps, pack),
+  };
 }
 
 describe("recordEvent", () => {
@@ -222,7 +233,7 @@ describe.each(backends)("syncing devices: $name", (backend) => {
     const transport = new MemorySyncTransport();
     const d = makeDevice(backend, "dev-a", transport);
     await d.record({ packId: "pack1", conceptId: "c1", type: "explained" });
-    const [session] = await (await import("./batcher")).prepareSessions(d.events);
+    const [session] = await prepareSessions(d.events, { now: T0, force: true });
     await transport.uploadSession(session!); // arrived, but the device never heard back
     await d.sync(); // uploads the same sealed session again
     expect(transport.uploadCalls).toBe(2);
@@ -259,6 +270,7 @@ describe.each(backends)("syncing devices: $name", (backend) => {
     await a.record({ packId: "pack1", conceptId: "c1", type: "explained" });
     const noSummary = await a.sync();
     expect(noSummary.summariesWritten).toEqual([]);
+    expect(noSummary.summaryFailures).toHaveLength(1);
     expect(noSummary.uploadedSessions).toHaveLength(1);
   });
 

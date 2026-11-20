@@ -4,6 +4,7 @@ import { backends } from "./backends";
 import { groupIntoSessions, prepareSessions, sessionIdFor } from "./batcher";
 import { MIN, T0, answer, ev, eventsArb, shuffled } from "./test-utils";
 
+const LATER = { now: T0 + 24 * 60 * MIN };
 const run = (n: number, start = T0, step = 1000, extra = {}) =>
   Array.from({ length: n }, (_, i) => answer("correct", { id: `b${start}-${i}`, ts: start + i * step, ...extra }));
 
@@ -77,7 +78,7 @@ describe.each(backends)("prepareSessions: $name", (backend) => {
   it("seals unsent events into sessions", async () => {
     const { events } = backend.create();
     await events.append(run(4));
-    const sessions = await prepareSessions(events);
+    const sessions = await prepareSessions(events, LATER);
     expect(sessions).toHaveLength(1);
     expect(await events.pendingSessions()).toEqual(sessions);
   });
@@ -85,9 +86,9 @@ describe.each(backends)("prepareSessions: $name", (backend) => {
   it("returns the same session id and payload on a retry, even after more events were recorded", async () => {
     const { events } = backend.create();
     await events.append(run(3));
-    const first = await prepareSessions(events);
+    const first = await prepareSessions(events, LATER);
     await events.append(run(2, T0 + 10_000));
-    const retry = await prepareSessions(events);
+    const retry = await prepareSessions(events, LATER);
     expect(retry[0]).toEqual(first[0]);
     // the two new events form their own session instead of changing the sealed one
     expect(retry).toHaveLength(2);
@@ -100,21 +101,80 @@ describe.each(backends)("prepareSessions: $name", (backend) => {
   it("does not return a session again once it is marked sent", async () => {
     const { events } = backend.create();
     await events.append(run(3));
-    const [session] = await prepareSessions(events);
+    const [session] = await prepareSessions(events, LATER);
     await events.markSessionSent(session!.id);
-    expect(await prepareSessions(events)).toEqual([]);
+    expect(await prepareSessions(events, LATER)).toEqual([]);
     await events.append([ev({ type: "explained", ts: T0 + 20_000 })]);
-    expect(await prepareSessions(events)).toHaveLength(1);
+    expect(await prepareSessions(events, LATER)).toHaveLength(1);
   });
 
   it("is a no-op when there is nothing to send", async () => {
-    expect(await prepareSessions(backend.create().events)).toEqual([]);
+    expect(await prepareSessions(backend.create().events, LATER)).toEqual([]);
   });
 
   it("splits a backlog of 700 events into sessions of at most 300", async () => {
     const { events } = backend.create();
     await events.append(run(700));
-    const sessions = await prepareSessions(events);
+    const sessions = await prepareSessions(events, LATER);
     expect(sessions.map((s) => s.events.length)).toEqual([300, 300, 100]);
+  });
+});
+
+describe.each(backends)("prepareSessions leaves the session in progress open: $name", (backend) => {
+  const idle = 30 * MIN;
+
+  it("does not seal the latest group while the learner is within the idle gap", async () => {
+    const { events } = backend.create();
+    await events.append(run(5));
+    const last = T0 + 4000;
+    expect(await prepareSessions(events, { now: last + 2 * MIN })).toEqual([]);
+    expect(await events.pendingSessions()).toEqual([]);
+    expect(await prepareSessions(events, { now: last + idle })).toEqual([]); // exactly at the gap: still open
+    const sealed = await prepareSessions(events, { now: last + idle + 1 });
+    expect(sealed).toHaveLength(1);
+    expect(sealed[0]?.events).toHaveLength(5);
+  });
+
+  it("syncing every two minutes yields one session, not one per sync", async () => {
+    const { events } = backend.create();
+    const sessions = new Set<string>();
+    for (let i = 0; i < 10; i += 1) {
+      const ts = T0 + i * 2 * MIN;
+      await events.append([answer("correct", { id: `slow${i}`, ts })]);
+      for (const s of await prepareSessions(events, { now: ts })) sessions.add(s.id);
+    }
+    expect(sessions.size).toBe(0);
+    const [final] = await prepareSessions(events, { now: T0 + 3 * 60 * MIN });
+    expect(final?.events).toHaveLength(10);
+  });
+
+  it("seals a group that has reached the size limit even though the learner is still active", async () => {
+    const { events } = backend.create();
+    await events.append(run(300));
+    const sessions = await prepareSessions(events, { now: T0 + 300 * 1000 });
+    expect(sessions.map((s) => s.events.length)).toEqual([300]);
+  });
+
+  it("seals earlier finished groups but keeps the latest one open", async () => {
+    const { events } = backend.create();
+    await events.append([...run(3, T0), ...run(2, T0 + 2 * 60 * MIN)]);
+    const sessions = await prepareSessions(events, { now: T0 + 2 * 60 * MIN + 5 * MIN });
+    expect(sessions.map((s) => s.events.length)).toEqual([3]);
+  });
+
+  it("force seals the session in progress", async () => {
+    const { events } = backend.create();
+    await events.append(run(5));
+    const sessions = await prepareSessions(events, { now: T0 + 1000, force: true });
+    expect(sessions).toHaveLength(1);
+    expect(await events.pendingSessions()).toHaveLength(1);
+  });
+
+  it("decides per device", async () => {
+    const { events } = backend.create();
+    // dev-a has been idle for an hour; dev-b was active eleven minutes ago
+    await events.append([...run(2, T0, 1000, { deviceId: "dev-a" }), ...run(2, T0 + 50 * MIN, 1000, { deviceId: "dev-b" })]);
+    const sessions = await prepareSessions(events, { now: T0 + 61 * MIN });
+    expect(sessions.map((s) => s.deviceId)).toEqual(["dev-a"]);
   });
 });

@@ -15,8 +15,8 @@ describe("event order", () => {
     expect(mergeEventLists([a, b, c, d]).map((e) => e.id)).toEqual(["0", "2", "9", "1"]);
   });
 
-  it("agrees with the schema's order for ordinary lowercase ids", () => {
-    const events = ["e5", "e10", "e2", "e7", "e1"].map((id, i) =>
+  it("is exactly the schema order, including mixed-case and punctuated ids", () => {
+    const events = ["e5", "E10", "e_2", "e-7", "Ae1", "a", "B"].map((id, i) =>
       ev({ type: "explained", id, ts: i % 2, deviceId: i % 3 === 0 ? "a" : "b" }),
     );
     expect(mergeEventLists(events).map((e) => e.id)).toEqual(mergeEvents(events).map((e) => e.id));

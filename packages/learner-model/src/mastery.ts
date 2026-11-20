@@ -19,6 +19,7 @@ export function emptyConcept(): ConceptState {
       explained: 0,
       cardReviews: 0,
       lastSeen: null,
+      lastAttempt: null,
     },
     score: 0,
     questions: {},
@@ -42,22 +43,11 @@ export interface Assist {
 }
 
 /** How far one graded attempt moves the score, and toward which value. */
-export function attemptEffect(
-  outcome: GradedOutcome,
-  assist: Assist,
-  confidence: number | undefined,
-): { credit: number; weight: number } {
+export function attemptEffect(outcome: GradedOutcome, assist: Assist): { credit: number; weight: number } {
   let credit: number = MASTERY.credit[outcome];
   credit *= 1 - MASTERY.hintPenalty * Math.min(assist.hints, MASTERY.maxHints);
   if (assist.solutionViewed) credit = Math.min(credit, MASTERY.solutionViewedCap);
-  let weight: number = MASTERY.weight;
-  if (confidence !== undefined) {
-    if (outcome !== "incorrect" && confidence < MASTERY.luckyGuessBelow) credit *= MASTERY.luckyGuessFactor;
-    if (outcome === "incorrect" && confidence >= MASTERY.confidentlyWrongFrom) {
-      weight = Math.min(1, weight * MASTERY.confidentlyWrongWeightFactor);
-    }
-  }
-  return { credit, weight };
+  return { credit, weight: MASTERY.weight };
 }
 
 /** Move the (already decayed) score toward the credit of one attempt. */
@@ -77,7 +67,7 @@ export function levelOf(score: number, attempts: number, anyEvidence: boolean): 
 /** Mastery of one concept at a moment in time, with time decay applied. */
 export function masteryOf(conceptId: string, concept: ConceptState | undefined, now: number): MasteryView {
   const c = concept ?? emptyConcept();
-  const kept = retention(c.evidence.lastSeen, now);
+  const kept = retention(c.evidence.lastAttempt, now);
   const score = c.score * kept;
   const level = levelOf(score, c.evidence.attempts, c.evidence.lastSeen !== null);
   return { conceptId, score, level, levelName: LEVEL_NAMES[level], retention: kept, evidence: c.evidence };

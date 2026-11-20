@@ -1,9 +1,9 @@
 import type { StudyEvent } from "@learning-os/schema";
-import { newCard, ratingFor, reviewCard } from "./cards";
+import { newCard, outcomeForRating, ratingFor, reviewCard } from "./cards";
 import { applyAttempt, attemptEffect, emptyConcept, retention } from "./mastery";
 import { compareKeys, keyOf, mergeEventLists } from "./order";
 import { DAY_MS, MODEL_VERSION, RECENT_ID_WINDOW } from "./params";
-import type { ConceptState, DayActivity, GradedOutcome, PackState, ReplayConfig } from "./types";
+import type { ConceptState, DayActivity, GradedOutcome, PackState, PendingAssist, ReplayConfig } from "./types";
 
 /** Thrown when an event sorts at or before the state's watermark and is not a known duplicate. */
 export class OutOfOrderEventError extends Error {
@@ -57,9 +57,14 @@ function ensureCard(state: PackState, questionId: string | undefined, conceptId:
   }
 }
 
-function countOutcome(concept: ConceptState, outcome: GradedOutcome): void {
-  concept.evidence.attempts += 1;
-  concept.evidence[outcome] += 1;
+/** Count one graded attempt and move the score. Time decay runs from the previous graded attempt. */
+function recordAttempt(concept: ConceptState, outcome: GradedOutcome, assist: PendingAssist, ts: number): void {
+  const ev = concept.evidence;
+  const { credit, weight } = attemptEffect(outcome, assist);
+  concept.score = applyAttempt(concept.score * retention(ev.lastAttempt, ts), credit, weight);
+  ev.lastAttempt = ts;
+  ev.attempts += 1;
+  ev[outcome] += 1;
 }
 
 const NO_ASSIST = { hints: 0, solutionViewed: false } as const;
@@ -71,8 +76,6 @@ function applyInPlace(state: PackState, event: StudyEvent): void {
   const q = event.questionId;
   const day = dayActivity(state, event.ts);
 
-  // Time decay is applied up to this event's own timestamp, never to the current time.
-  concept.score *= retention(ev.lastSeen, event.ts);
   ev.lastSeen = event.ts;
   day.events += 1;
   day.durationMs += event.durationMs ?? 0;
@@ -103,9 +106,7 @@ function applyInPlace(state: PackState, event: StudyEvent): void {
       if (event.outcome === "none") break;
       const outcome = event.outcome;
       const assist = (q !== undefined ? concept.pending[q] : undefined) ?? NO_ASSIST;
-      const { credit, weight } = attemptEffect(outcome, assist, event.confidence);
-      concept.score = applyAttempt(concept.score, credit, weight);
-      countOutcome(concept, outcome);
+      recordAttempt(concept, outcome, assist, event.ts);
       day.answered += 1;
       if (outcome === "correct") day.correct += 1;
       if (q !== undefined) {
@@ -124,14 +125,13 @@ function applyInPlace(state: PackState, event: StudyEvent): void {
     }
     case "card_reviewed": {
       const rating = ratingFor(event);
-      if (rating === null || event.outcome === "none") break;
+      if (rating === null) break;
+      const outcome = event.outcome === "none" ? outcomeForRating(rating) : event.outcome;
       if (q !== undefined) {
         const card = state.cards[q] ?? newCard(q, event.conceptId, event.ts);
         state.cards[q] = reviewCard(card, rating, event.ts);
       }
-      const { credit, weight } = attemptEffect(event.outcome, NO_ASSIST, event.confidence);
-      concept.score = applyAttempt(concept.score, credit, weight);
-      countOutcome(concept, event.outcome);
+      recordAttempt(concept, outcome, NO_ASSIST, event.ts);
       ev.cardReviews += 1;
       day.cardReviews += 1;
       break;

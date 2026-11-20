@@ -54,17 +54,40 @@ export function groupIntoSessions(events: readonly StudyEvent[], options: BatchO
   return sessions.sort((a, b) => a.startedAt - b.startedAt || compareStrings(a.id, b.id));
 }
 
+export interface PrepareOptions extends BatchOptions {
+  /** The current time, from the caller's clock. */
+  now: number;
+  /**
+   * Seal and return even a session that may still be in progress. Use it when the page is hidden, on sign-out
+   * and for a manual "sync now". Without it, the latest group of each device is left open while the learner
+   * has been idle for no longer than `idleGapMs` and the group is smaller than `maxEvents`.
+   */
+  force?: boolean;
+}
+
 /**
  * Sessions ready to upload. Sessions sealed by an earlier attempt come back unchanged, so a retry sends the
- * same payload under the same id. Events not yet in any session are grouped and sealed now.
+ * same payload under the same id. Events not yet in any session are grouped; finished groups are sealed now,
+ * and a group that looks like the study session still in progress waits (unless `force`), so that syncing every
+ * few minutes does not create one session document per sync.
  */
-export async function prepareSessions(store: EventStore, options: BatchOptions = {}): Promise<SessionBatch[]> {
+export async function prepareSessions(store: EventStore, options: PrepareOptions): Promise<SessionBatch[]> {
+  const maxEvents = options.maxEvents ?? SESSION.maxEvents;
+  const idleGapMs = options.idleGapMs ?? SESSION.idleGapMs;
   const pending = await store.pendingSessions();
   const sealed = new Set(pending.flatMap((s) => s.events.map((e) => e.id)));
-  const fresh = groupIntoSessions(
+  const groups = groupIntoSessions(
     (await store.readUnsent()).filter((e) => !sealed.has(e.id)),
     options,
   );
+  const lastOfDevice = new Map<string, SessionBatch>();
+  for (const g of groups) lastOfDevice.set(g.deviceId, g);
+  const isOpen = (g: SessionBatch) =>
+    options.force !== true &&
+    lastOfDevice.get(g.deviceId) === g &&
+    options.now - g.endedAt <= idleGapMs &&
+    g.events.length < maxEvents;
+  const fresh = groups.filter((g) => !isOpen(g));
   for (const session of fresh) await store.sealSession(session);
   return [...pending, ...fresh].sort((a, b) => a.startedAt - b.startedAt || compareStrings(a.id, b.id));
 }

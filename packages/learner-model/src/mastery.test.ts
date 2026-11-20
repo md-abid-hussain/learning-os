@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MASTERY } from "./params";
-import { attemptEffect, applyAttempt, levelOf, masteryOf, retention } from "./mastery";
+import { applyAttempt, levelOf, masteryOf, retention } from "./mastery";
 import { applyEvent, emptyState, replay } from "./state";
 import { DAY, T0, answer, ev } from "./test-utils";
 
@@ -104,34 +104,14 @@ describe("viewing the full solution", () => {
 });
 
 describe("confidence", () => {
-  it("a correct answer given with low confidence counts as a lucky guess (80% credit)", () => {
-    expect(scoreOf([answer("correct", { confidence: 0.1 })])).toBeCloseTo(0.35 * 0.8, 10);
-  });
-
-  it("a correct answer with confidence at the threshold or above is not discounted", () => {
-    expect(scoreOf([answer("correct", { confidence: 0.3 })])).toBeCloseTo(0.35, 10);
-    expect(scoreOf([answer("correct", { confidence: 0.95 })])).toBeCloseTo(0.35, 10);
-  });
-
-  it("being confidently wrong pulls the score down faster", () => {
-    const run = Array.from({ length: 4 }, (_, i) => answer("correct", { ts: T0 + i, id: `k${i}` }));
-    const base = scoreOf(run);
-    const plain = scoreOf([...run, answer("incorrect", { ts: T0 + 10, id: "k-plain" })]);
-    const confident = scoreOf([...run, answer("incorrect", { ts: T0 + 10, id: "k-conf", confidence: 0.9 })]);
-    expect(plain).toBeCloseTo(base * 0.65, 10);
-    expect(confident).toBeCloseTo(base * (1 - 0.35 * 1.5), 10);
-    expect(confident).toBeLessThan(plain);
-  });
-
-  it("a wrong answer with low confidence is treated like any wrong answer", () => {
-    const run = [answer("correct", { id: "l1" })];
-    const plain = scoreOf([...run, answer("incorrect", { ts: T0 + 5, id: "l-a" })]);
-    const unsure = scoreOf([...run, answer("incorrect", { ts: T0 + 5, id: "l-b", confidence: 0.1 })]);
-    expect(unsure).toBeCloseTo(plain, 10);
-  });
-
-  it("attemptEffect never lets the weight exceed 1", () => {
-    expect(attemptEffect("incorrect", { hints: 0, solutionViewed: false }, 1).weight).toBeLessThanOrEqual(1);
+  it("is the grader's confidence in its grade, so it never changes the score", () => {
+    const base = scoreOf([answer("correct", { id: "cf0" })]);
+    for (const confidence of [0, 0.1, 0.5, 0.95, 1]) {
+      expect(scoreOf([answer("correct", { id: "cf1", confidence })])).toBe(base);
+    }
+    const run = [answer("correct", { id: "cf2" })];
+    const wrong = scoreOf([...run, answer("incorrect", { ts: T0 + 5, id: "cf3" })]);
+    expect(scoreOf([...run, answer("incorrect", { ts: T0 + 5, id: "cf4", confidence: 0.99 })])).toBe(wrong);
   });
 });
 
@@ -159,12 +139,35 @@ describe("time decay", () => {
     expect(state.concepts["c1"]?.score).toBe(fresh.score);
   });
 
-  it("is applied up to each event's own timestamp before the new answer counts", () => {
+  it("is applied up to each answer's own timestamp before the new answer counts", () => {
     const first = answer("correct", { ts: T0, id: "t1" });
     const second = answer("correct", { ts: T0 + 33 * DAY, id: "t2" });
     const score = scoreOf([first, second]);
     // 0.35 decays to 0.175, then moves 35% of the way to 1
     expect(score).toBeCloseTo(0.175 + 0.35 * (1 - 0.175), 10);
+  });
+
+  it("runs from the last graded attempt: reading explanations, hints or solutions does not stop fading", () => {
+    const answered = Array.from({ length: 6 }, (_, i) => answer("correct", { ts: T0 + i, id: `f${i}` }));
+    const touched = [
+      ...answered,
+      ev({ type: "explained", ts: T0 + 10 * DAY }),
+      ev({ type: "hint_used", questionId: "q9", ts: T0 + 20 * DAY }),
+      ev({ type: "solution_viewed", questionId: "q9", ts: T0 + 30 * DAY }),
+    ];
+    const plain = replay(answered, { packId: "pack1" });
+    const withReading = replay(touched, { packId: "pack1" });
+    const at = T0 + 40 * DAY;
+    expect(masteryOf("c1", withReading.concepts["c1"], at).score).toBe(masteryOf("c1", plain.concepts["c1"], at).score);
+    expect(masteryOf("c1", withReading.concepts["c1"], at).retention).toBeLessThan(0.5);
+    // the reading still counts as activity for "last active"
+    expect(withReading.concepts["c1"]?.evidence.lastSeen).toBe(T0 + 30 * DAY);
+    expect(withReading.concepts["c1"]?.evidence.lastAttempt).toBe(T0 + 5);
+  });
+
+  it("is not applied again by later non-answer events", () => {
+    const a = replay([answer("correct", { ts: T0 }), ev({ type: "explained", ts: T0 + 40 * DAY })], { packId: "pack1" });
+    expect(a.concepts["c1"]?.score).toBe(0.35);
   });
 });
 
@@ -216,6 +219,7 @@ describe("evidence", () => {
       explained: 1,
       cardReviews: 0,
       lastSeen: T0 + 3,
+      lastAttempt: T0 + 3,
     });
   });
 
