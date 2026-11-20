@@ -23,7 +23,13 @@ const NUMBER_TOKEN = /(?<![\w.])-?\d+(?:[.,]\d+)?(?:\/\d+(?:\.\d+)?)?(?![\w.]*\w
 /** Every number a text states on its own (not part of a word or a longer expression such as "3x"). */
 export function numbersIn(text: string): number[] {
   const out: number[] = [];
-  const cleaned = text.replace(/[−‒–—]/g, "-").replace(/\$/g, " ");
+  const cleaned = text
+    .replace(/[−‒–—]/g, "-")
+    // \frac{16}{2}, \dfrac{2}{3}: the formulas a model writes (the pack text format is LaTeX) become 16/2, 2/3.
+    .replace(/\\[dt]?frac\s*\{\s*(-?\d+(?:\.\d+)?)\s*\}\s*\{\s*(\d+(?:\.\d+)?)\s*\}/g, " $1/$2 ")
+    // A number glued to a unit ("8km", "12.5m") is still that number; "3x" is a term and stays as it is.
+    .replace(/(\d)(?=(?:cm|mm|km|kg|mg|ml|ms|hrs|hr|mins|min|hz|pa|mol|m|g|l|s|h|j|w)(?![A-Za-z]))/gi, "$1 ")
+    .replace(/\$/g, " ");
   for (const match of cleaned.matchAll(NUMBER_TOKEN)) {
     const n = parseAnswerNumber(match[0]);
     if (n !== null) out.push(n);

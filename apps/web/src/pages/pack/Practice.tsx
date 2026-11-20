@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router";
 import { ArrowLeft, CircleCheck, CircleX, Layers, Lightbulb } from "lucide-react";
 import type { Question } from "@learning-os/schema";
 import { getKernel, useRuntime } from "@/ai/runtime";
+import { isEnglish } from "@/ai/tutorTasks";
 import { usePlannedRun } from "@/ai/usePlannedRun";
 import { RunBadge, RunHint } from "@/components/ai/RunBadge";
 import { REASON_SHORT } from "@/components/ai/labels";
@@ -165,8 +166,11 @@ function QuestionView({ question, number, total, conceptTitle, language, isLast,
   const resultRef = useRef<HTMLParagraphElement>(null);
   const fieldRef = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
   const groupRef = useRef<HTMLDivElement>(null);
-  /** What the log says about the latest graded answer, so a cloud re-check that changes the outcome can correct it. */
-  const loggedOutcome = useRef<Outcome | null>(null);
+  /** The wrong number last checked, so pressing Check again on it counts nothing more. */
+  const lastWrong = useRef<string | null>(null);
+  /** A low-confidence device grade is not written until the cloud check settles or the learner moves on, so one answer is one attempt. */
+  const pending = useRef<{ outcome: Outcome; confidence: number } | null>(null);
+  const loggedNone = useRef(false);
 
   const plannedGrade = usePlannedRun(useMemo(() => (written ? gradeTask(question, "", { language }) : null), [written, question, language]));
   const plannedHint = usePlannedRun(useMemo(() => (question.type === "numeric" ? hintTask({ question, attempt: "", earlierHints: [], language }) : null), [question, language]));
@@ -178,9 +182,18 @@ function QuestionView({ question, number, total, conceptTitle, language, isLast,
   const finish = (result: Outcome, confidence: number) => {
     setOutcome(result);
     setLocked(true);
-    loggedOutcome.current = result;
     void log("answered", { outcome: result, confidence });
   };
+
+  const flushPending = () => {
+    const waiting = pending.current;
+    pending.current = null;
+    if (waiting) void log("answered", waiting);
+  };
+  // Leaving the question (next, or any other screen) writes the grade that was waiting.
+  const flushRef = useRef(flushPending);
+  flushRef.current = flushPending;
+  useEffect(() => () => flushRef.current(), []);
 
   const check = async () => {
     setError(null);
@@ -209,6 +222,11 @@ function QuestionView({ question, number, total, conceptTitle, language, isLast,
         fieldRef.current?.focus();
         return;
       }
+      if (marked.outcome !== "correct" && lastWrong.current === text.trim()) {
+        // The same wrong number again: nothing new to count.
+        announce("Not quite.");
+        return;
+      }
       setAttempts((n) => n + 1);
       if (marked.outcome === "correct") {
         finish("correct", 1);
@@ -216,6 +234,7 @@ function QuestionView({ question, number, total, conceptTitle, language, isLast,
         setTimeout(() => resultRef.current?.focus(), 0);
       } else {
         // A wrong number is logged, and the question stays open: a hint for this answer, another try, or the answer.
+        lastWrong.current = text.trim();
         void log("answered", { outcome: "incorrect", confidence: 1 });
         setWrongNumber(true);
         announce("Not quite.");
@@ -228,12 +247,15 @@ function QuestionView({ question, number, total, conceptTitle, language, isLast,
     const grade = await grader.grade(text);
     if (grade) {
       setOutcome(grade.outcome);
-      loggedOutcome.current = grade.outcome;
-      void log("answered", { outcome: grade.outcome, confidence: grade.confidence });
+      if (grade.lowConfidence) pending.current = { outcome: grade.outcome, confidence: grade.confidence };
+      else void log("answered", { outcome: grade.outcome, confidence: grade.confidence });
       setTimeout(() => scoreRef.current?.focus(), 0);
     } else {
-      // Nothing could grade it: the answer is kept as an attempt with no grade yet.
-      void log("answered", { outcome: "none" });
+      // Nothing could grade it: one attempt with no grade is written, however often the learner tries again.
+      if (!loggedNone.current) {
+        loggedNone.current = true;
+        void log("answered", { outcome: "none" });
+      }
       setLocked(false);
     }
   };
@@ -242,11 +264,10 @@ function QuestionView({ question, number, total, conceptTitle, language, isLast,
     const grade = await grader.checkInCloud(text);
     if (grade) {
       announce("Checked in the cloud.");
-      if (grade.outcome !== loggedOutcome.current) {
-        setOutcome(grade.outcome);
-        loggedOutcome.current = grade.outcome;
-        void log("answered", { outcome: grade.outcome, confidence: grade.confidence });
-      }
+      // The cloud's grade is the one that counts, and it is written once, in place of the device's.
+      pending.current = null;
+      setOutcome(grade.outcome);
+      void log("answered", { outcome: grade.outcome, confidence: grade.confidence });
     }
   };
 
@@ -301,12 +322,14 @@ function QuestionView({ question, number, total, conceptTitle, language, isLast,
     setTimeout(() => fieldRef.current?.focus(), 0);
   };
 
-  const next = () =>
+  const next = () => {
+    flushPending();
     onNext({
       questionId: question.id,
       outcome: outcome ?? "none",
       firstTime: outcome === "correct" && attempts <= 1 && hintsUsed === 0,
     });
+  };
 
   // A–D choose an option only while the options have focus; Enter checks, and after checking Enter goes on.
   const onGroupKey = (event: React.KeyboardEvent) => {
@@ -539,25 +562,38 @@ function QuestionView({ question, number, total, conceptTitle, language, isLast,
         </p>
       )}
       {written && grader.ui.status === "graded" && <RubricResult ref={scoreRef} ui={grader.ui} cloudAvailable={plannedCloud === "cloud"} offline={!online} onCheckInCloud={() => void checkInCloud()} />}
+      {written && grader.ui.status === "graded" && !isEnglish(language) && (
+        <p className="text-caption text-muted-foreground">On-device answers are in English, so the cloud answered this one.</p>
+      )}
       {written && grader.ui.status === "failed" && (
         <div role="status" className="space-y-3 rounded-md border bg-muted p-3">
           <p className="text-body">Couldn't grade this one. Try again.</p>
-          <Button size="sm" onClick={() => void check()} className="pointer-coarse:h-11">
-            Try again
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" onClick={() => void check()} className="pointer-coarse:h-11">
+              Try again
+            </Button>
+            <Button size="sm" variant="ghost" onClick={next} className="pointer-coarse:h-11">
+              {isLast ? "Finish for now" : "Skip for now"}
+            </Button>
+          </div>
         </div>
       )}
       {written && grader.ui.status === "unavailable" && (
         <div role="status" className="space-y-3 rounded-md border bg-muted p-3">
           <p className="text-body">
-            {grader.ui.why === "offline" && "You're offline and this device can't grade written answers yet. Your answer is saved. Check it when you're back online."}
-            {grader.ui.why === "allowance" && "Your workspace has used this month's cloud allowance, and this device can't grade written answers. Your answer is saved."}
-            {grader.ui.why === "device-only" && "Your workspace keeps answers on your device, and this device can't grade written answers. Your answer is saved."}
-            {grader.ui.why === "no-model" && "Grading isn't available right now. Your answer is saved."}
+            {grader.ui.why === "offline" && "You're offline and this device can't grade written answers yet. Check it when you're back online, or skip this one for now."}
+            {grader.ui.why === "allowance" && "Your workspace has used this month's cloud allowance, and this device can't grade written answers. You can skip this one for now."}
+            {grader.ui.why === "device-only" && "Your workspace keeps answers on your device, and this device can't grade written answers. You can skip this one for now."}
+            {grader.ui.why === "no-model" && "Grading isn't available right now. You can skip this one for now."}
           </p>
-          <Button size="sm" variant="secondary" onClick={() => void check()} className="pointer-coarse:h-11">
-            Try again
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="secondary" onClick={() => void check()} className="pointer-coarse:h-11">
+              Try again
+            </Button>
+            <Button size="sm" variant="ghost" onClick={next} className="pointer-coarse:h-11">
+              {isLast ? "Finish for now" : "Skip for now"}
+            </Button>
+          </div>
         </div>
       )}
 

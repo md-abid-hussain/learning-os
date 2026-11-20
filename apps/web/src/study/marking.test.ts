@@ -35,6 +35,24 @@ describe("parseAnswerNumber", () => {
   });
 });
 
+describe("units", () => {
+  it("marks a different unit wrong, and a missing unit right", () => {
+    const key = { answer: "5 m" };
+    expect(markNumeric(key, "5 m").outcome).toBe("correct");
+    expect(markNumeric(key, "5").outcome).toBe("correct");
+    expect(markNumeric(key, "5 M").outcome).toBe("correct");
+    for (const wrong of ["5 cm", "5 mm", "5 s", "500 cm", "5 kg"]) expect(markNumeric(key, wrong).outcome, wrong).toBe("incorrect");
+    expect(markNumeric({ answer: "8 km" }, "8 kg").outcome).toBe("incorrect");
+    expect(markNumeric({ answer: "3.5 m/s" }, "3.5 m/s").outcome).toBe("correct");
+    expect(markNumeric({ answer: "3.5 m/s" }, "3.5 km/s").outcome).toBe("incorrect");
+  });
+  it("does not take a plain word after the number for a unit", () => {
+    for (const text of ["5 or", "5 and", "5 nor", "5 or 6", "5 is"]) expect(parseAnswerNumber(text), text).toBeNull();
+    expect(markNumeric({ answer: "5" }, "5 or").outcome).toBe("incorrect");
+    expect(markNumeric({ answer: "5" }, "5 cm").outcome).toBe("correct");
+  });
+});
+
 describe("markMcq", () => {
   const question = pack.questions.find((q) => q.id === "q-both-mcq")!;
   it("marks the right option correct and every other option wrong", () => {

@@ -15,6 +15,23 @@ describe("numbersIn", () => {
   });
 });
 
+describe("leaksAnswer: numbers with units and LaTeX fractions", () => {
+  const numeric = (answer: string) => ({ type: "numeric" as const, answer, options: undefined });
+  it("catches the number glued to a unit, or written as a LaTeX fraction", () => {
+    expect(leaksAnswer("It comes to 8km", numeric("8"))).toBe(true);
+    expect(leaksAnswer("That's 12.5m", numeric("12.5 m"))).toBe(true);
+    expect(leaksAnswer("so x=8m", numeric("8"))).toBe(true);
+    expect(leaksAnswer("$x = \\frac{16}{2}$", numeric("8"))).toBe(true);
+    expect(leaksAnswer("$x=\\frac{1}{2}$", numeric("0.5"))).toBe(true);
+    expect(leaksAnswer("$x=\\frac{1}{2}$", numeric("1/2"))).toBe(true);
+    expect(leaksAnswer("about $\\dfrac{2}{3}$", numeric("2/3"))).toBe(true);
+  });
+  it("still allows terms and words that merely contain digits and letters", () => {
+    expect(leaksAnswer("Divide the 8x term by 4, then use the 3m side", numeric("8"))).toBe(false);
+    expect(leaksAnswer("Look at step2 and the $\\frac{3}{4}$ part", numeric("8"))).toBe(false);
+  });
+});
+
 describe("leaksAnswer: numeric", () => {
   const taxi = q("q-word-taxi"); // answer 8
   it("refuses a hint that states the answer in any form", () => {

@@ -160,6 +160,20 @@ describe("Practice: numeric", () => {
     await waitFor(async () => expect(await events(deps)).toEqual([{ type: "answered", questionId: "q-expr-evaluate", outcome: "correct", confidence: 1 }]));
   });
 
+  it("counts a wrong number once, however often Check is pressed on it", async () => {
+    const { deps } = setup(numeric);
+    await userEvent.type(await screen.findByLabelText("Your answer"), "13{Enter}");
+    await screen.findByText("Not quite.");
+    await userEvent.keyboard("{Enter}");
+    await userEvent.click(screen.getAllByRole("button", { name: "Check" })[0]!);
+    await userEvent.click(screen.getAllByRole("button", { name: "Check" })[0]!);
+    expect((await events(deps)).map((e) => `${e.type}:${e.outcome}`)).toEqual(["answered:incorrect"]);
+    // A different wrong number is a new attempt.
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await userEvent.type(screen.getByLabelText("Your answer"), "15{Enter}");
+    await waitFor(async () => expect((await events(deps)).map((e) => e.outcome)).toEqual(["incorrect", "incorrect"]));
+  });
+
   it("asks for a number when none could be read, and counts nothing", async () => {
     const { deps } = setup(numeric);
     await userEvent.type(await screen.findByLabelText("Your answer"), "three{Enter}");
@@ -270,8 +284,27 @@ describe("Practice: written answers", () => {
     expect(screen.getByText(/Checked in the cloud/)).toBeTruthy();
     expect(adapter.calls.map((c) => c.mode)).toEqual(["PREFER_ON_DEVICE", "ONLY_IN_CLOUD"]);
 
-    // The first grade was written; the cloud's different outcome corrects it.
-    await waitFor(async () => expect((await events(deps)).map((e) => `${e.outcome}:${e.confidence}`)).toEqual(["partial:0.4", "correct:0.95"]));
+    // One answer is one attempt: the cloud's grade is written in place of the device's, which was never logged.
+    await waitFor(async () => expect((await events(deps)).map((e) => `${e.outcome}:${e.confidence}`)).toEqual(["correct:0.95"]));
+  });
+
+  it("writes a low-confidence grade once, when the learner moves on, if the cloud check never ran", async () => {
+    const { deps } = setup({ ...written, env: { device: "ready", online: false }, reply: () => gradeJson([1, 0, 0], 0.3) });
+    await submit();
+    await screen.findByText(/not sure about this grade/);
+    expect(await events(deps)).toEqual([]);
+    await userEvent.click(screen.getByRole("button", { name: "Finish" }));
+    await waitFor(async () => expect((await events(deps)).map((e) => `${e.outcome}:${e.confidence}`)).toEqual(["partial:0.3"]));
+  });
+
+  it("lets the learner skip a written question that cannot be graded now, and finish the set", async () => {
+    const { deps } = setup({ ...written, env: { device: "unavailable", online: false } });
+    await submit();
+    await userEvent.click(await screen.findByRole("button", { name: "Finish for now" }));
+    expect(await screen.findByText("Set done")).toBeTruthy();
+    expect(screen.getByText("0 of 1 right first time.")).toBeTruthy();
+    // Trying again and failing again writes the ungraded attempt only once.
+    expect((await events(deps)).filter((e) => e.type === "answered")).toHaveLength(1);
   });
 
   it("does not offer the cloud check offline, and says it needs a connection", async () => {
@@ -296,7 +329,7 @@ describe("Practice: written answers", () => {
     await screen.findByLabelText("Your answer");
     expect(screen.getByText(/Needs a connection or an on-device model/)).toBeTruthy();
     await submit();
-    expect(await screen.findByText(/You're offline and this device can't grade written answers yet\. Your answer is saved\./)).toBeTruthy();
+    expect(await screen.findByText(/You're offline and this device can't grade written answers yet\./)).toBeTruthy();
     expect(adapter.calls).toHaveLength(0);
     await waitFor(async () => expect(await events(deps)).toEqual([{ type: "answered", questionId: "q-both-show", outcome: "none", confidence: undefined }]));
   });
