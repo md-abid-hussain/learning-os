@@ -1,6 +1,6 @@
 # Learning OS: Product Design Foundations and Design System
 
-**Date:** 2026-11-20 · **Status:** v1.1, designed (OKLCH colour system, shadcn/ui bases, live rooms; ready for owner review)
+**Date:** 2026-11-20 · **Status:** v1.2, designed, with the owner's 22 decisions applied (see [review.md](review.md) › Decisions). Open: final palette confirmation, name and logo.
 **Related:** [System design](../architecture/system-design.md) · [Feature map](../../design/feature-map.html) · [Screen specs](screen-specs.md) · [Design review](review.md)
 
 **Living artifacts**
@@ -13,7 +13,7 @@ Both artifacts are private until shared from their Share menu. Where this docume
 
 ## 1. Design principles
 
-1. **A desk, not a chatbot.** The product is a workspace with tools. AI shows up inside tasks (a hint, a grade, a cleaned-up sentence), never as an empty chat box to figure out. Even Doubt chat opens from a concept, inside Learn.
+1. **A desk, not a chatbot.** The product is a workspace with tools. AI shows up inside tasks (a hint, a grade, a cleaned-up sentence), never as an empty chat box to figure out. Even Doubt opens from a passage, inside Learn.
 2. **Always say where it ran.** Every AI result carries a RunBadge: On this device, Cloud, or Will run when online. This builds trust and makes the product's core advantage visible. Pack content written when the pack was built (pack hints, explanations) is not AI output at study time and carries no badge.
 3. **Never blocked.** Reading, flashcards and multiple-choice practice work with no AI and no network. AI states are designed for failure first. Offline is shown as a normal state, never as an error.
 4. **One system for a 12-year-old and a medical resident.** Density, explanation level and tone adapt through subject profiles; the layout and components stay the same. Every screen is shown with a school algebra chapter and a medical physiology topic.
@@ -35,8 +35,8 @@ Both artifacts are private until shared from their Share menu. Where this docume
 
 - **Learner:** Today · Library · Snap & Solve · Notes · Planner · Progress. A pack opens to tabs: Overview · Learn · Practice · Cards · Map · Listen. Phone bar: Today, Library, Snap, Progress, More.
 - **Teacher:** Home · Library · Pack Builder · Batches · Assignments · Tests · Insights. Phone bar: Home, Library, Batches, Insights, More.
-- **Admin:** Members · Usage · Policy · Plan. Hybrid Lab lives under Usage.
-- **Owner or Admin who teaches:** the teacher set, a divider, then the admin set. Phone bar: Home, Insights, Usage, Members, More.
+- **Owner and Admin:** one role per person, and an Owner or Admin can do everything a Teacher can. They see the teacher set, a divider, then the admin set: Members · Usage · Policy · Plan. Phone bar: Home, Insights, Usage, Members, More. There is no admin-only dock.
+- **Hybrid Lab** is a demo and judging page, not a customer feature. It opens from Usage by the "How this was measured" link under Measured speed.
 - **Personal workspace:** the learner set; Library also offers Add sources.
 
 Roles add destinations; they never change where shared things live. Switching workspace changes the data, not the layout. The workspace switcher always shows the role next to the name.
@@ -47,12 +47,12 @@ Full specs, routes and acceptance criteria: [screen-specs.md](screen-specs.md). 
 
 | Wave | Screens |
 |---|---|
-| 1 | Sign-in (with email link and errors), keep your work (guest upgrade) *added*, guest start, join with a code *added*, workspace switcher, empty Today, command palette, device readiness, app shell and navigation by role |
+| 1 | Sign-in (with email link and errors), keep your work (guest upgrade) *added*, guest start, join from an invite link or QR code *added*, workspace switcher, empty Today, command palette, device readiness, app shell and navigation by role |
 | 2 | Add sources, build progress, pack review (concept, question, diagram editors), publish and versions, library (learner and teacher) |
 | 3 | Today, onboarding (goal, starting point) *added*, pack home, Learn (reader), Practice (question, grade result), Cards, Snap & Solve, Progress, Planner *added*, Notes *added* |
-| 4 | Teacher home *added*, batches, assignment, Insights heatmap, test builder, test taking, review flagged answers *added*, Usage & savings, Members *added*, Policy *added*, Plan *added* (key screen) |
+| 4 | Teacher home *added*, batches, assignment, Insights heatmap, test builder, test taking, marks to confirm *added*, Usage & savings, Members *added*, Policy *added*, Plan *added* (key screen) |
 | 5 | Ink canvas, dictation, voice commands, teach-back, concept map, source citations |
-| 6–7 | Key screens: Listen player, Doubt chat, Research, Voice viva, Hybrid Lab, extension side panel. Android uses the phone layouts (not designed separately) |
+| 6–7 | Key screens: Listen player, Doubt chat, Research, Voice viva, Hybrid Lab, extension side panel. The phone boards are the phone web app (cloud and queued states, no on-device tutoring). Android is not designed now; when it is, it uses the Firebase AI Logic Android SDK |
 | 7 | Live rooms *added*: join, lobby, question, reveal and final leaderboard for host (desktop) and participant (phone), with room-full, host-left, reconnecting and offline states |
 | — | Palette decision *added*: the recommended Ink palette and the Graphite alternative on learner Today and teacher Insights, light and dark |
 
@@ -659,13 +659,13 @@ Every component defines default, hover, focus-visible, active, disabled, loading
 
 | State | Behaviour |
 |---|---|
-| Preparing | Text label within 400 ms: "Thinking on this device…" or "Asking the cloud…" (pulsing dots, no bare spinner) |
+| Preparing | Text label within 0.4 s: "Thinking on this device…" or "Asking the cloud…" (pulsing dots, no bare spinner). The first word targets 3 s or less on a capable device when warm |
 | Streaming | Text appends with a caret; Stop button (Escape also stops); reserved min-height so nothing jumps |
 | Done | RunBadge appears; actions (Simpler, Another example, Copy or Save) fade in |
 | Interrupted | Partial text kept, muted, "Stopped" and Retry |
 | Failed | Inline message with one next step: Try again, Run when online, or Use the cloud |
 | Queued | Queued card in place of the text: "You're offline. This will run when you're back online." |
-| Language not on device | Cloud badge with the reason: on-device answers are in English, German, Spanish, French and Japanese |
+| Language not on device | Cloud badge with the reason: on-device answers are in English at launch; other languages use the cloud |
 
 **Accessibility:** container is `aria-live="polite"` with `aria-busy` while streaming; announces once on completion, not per token.
 
@@ -682,7 +682,7 @@ Behaviour: pressure-sensitive strokes, undo/redo, two-finger pan and zoom, autos
 
 ### 4.5 DictationField
 
-Any TextField or TextArea gains a mic button and a push-to-talk key (hold Ctrl+Space). States: idle → listening (level meter, raw words appear) → cleaning up (raw text shown faintly with fillers struck through, then replaced; uses the open pack's vocabulary) → done (RunBadge; Undo restores the raw transcript). Spoken commands appear as chips with Apply and Cancel and never apply by themselves. Recordings over 60 seconds go to cloud transcription (queued when offline). **Accessibility:** the mic button toggles as well as holds; status changes are announced; nothing is submitted by voice without a press or Enter.
+Any TextField or TextArea gains a mic button and a push-to-talk key (hold Ctrl+Space). Speech is transcribed in the cloud through Firebase AI Logic, then the device tidies the words using the open pack's vocabulary, so dictation needs a connection. States: idle → listening (level meter, no live words) → transcribing ("Turning your speech into text…") → cleaning up (raw text shown faintly with fillers struck through, then replaced) → done (Cloud and On this device badges; Undo restores the raw transcript). Offline, the field says dictation needs a connection and offers to record now and transcribe later (queued badge). The browser's own speech input is an optional switch, off unless organisers approve it. Spoken commands appear as chips with Apply and Cancel and never apply by themselves. **Accessibility:** the mic button toggles as well as holds; status changes are announced; nothing is submitted by voice without a press or Enter.
 
 ### 4.6 CommandPalette
 
@@ -701,9 +701,10 @@ Opens with Ctrl/Cmd+K, the status-bar command bar, the phone search button, or t
 | Offline, needs cloud | Queued card in place of the result | "You're offline. This will run when you're back online." |
 | Rate-limited | Queue item and build step | "Busy right now. We'll retry in a moment." |
 | Limit reached | Banner, device features still on | "Your workspace has used this month's cloud allowance. On-device tutoring still works." (second sentence only when this device has offline tutoring ready; the limit is called advisory where admins and teachers see it) |
-| Low confidence | Result with a caution row | "We're not sure about this grade. Check it with the cloud, or send it to your teacher." |
+| Low confidence (practice) | Result with a caution row | "We're not sure about this grade. Check it with the cloud, or send it to your teacher." |
+| Graded test answer | Multiple-choice and numeric answers are marked exactly, with no AI. Written answers get a provisional mark on the device; the teacher confirms every mark that counts before results are released | "Written answers get a provisional mark here, and your teacher confirms them." |
 | Failed | Inline error with one primary action | "That didn't work." + Try again |
-| Language not on device | Cloud badge with reason | "On-device answers are in English, German, Spanish, French and Japanese, so the cloud answered this one." |
+| Language not on device | Cloud badge with reason | "On-device answers are in English, so the cloud answered this one." |
 
 ### 5.2 Offline and sync
 
@@ -719,7 +720,7 @@ StepProgress with named steps (Reading, Outlining, Writing questions, Drawing di
 
 ### 5.5 Destructive and irreversible actions
 
-Publishing a version, removing members and submitting a test use a confirmation dialog that states the consequence and repeats the verb on the button ("Publish to 2 batches", "Remove Meera"). Deleting a pack is soft-delete with an Undo toast.
+Publishing defaults to "Batches I choose". "Anyone with the link" stays off unless an owner turns on "Allow sharing packs by link" in Policy. Joining a workspace or a live room is by invite link or QR code only; there are no typed codes. Publishing a version, removing members and submitting a test use a confirmation dialog that states the consequence and repeats the verb on the button ("Publish to 2 batches", "Remove Meera"). Deleting a pack is soft-delete with an Undo toast.
 
 ## 6. Content and voice
 
@@ -740,20 +741,24 @@ Publishing a version, removing members and submitting a test use a confirmation 
 - Single-key shortcuts (reader E, ink P/H/E/L, answers A–D, cards 1–4) only while their component has focus, with a setting to turn them off
 - Reduced-motion support; no auto-playing audio
 - Typed alternatives for ink and voice; transcripts for audio lessons; captions always on in voice viva
-- Reader options: font switch, size 16–22, line spacing (Normal, Relaxed, Loose), theme (System, Light, Dark, High contrast)
+- Reader options: font switch, size 16–22, line spacing (Normal, Relaxed, Loose), theme (System, Light, Dark, High contrast). High contrast is light only at launch; a dark high-contrast theme comes after launch
 - Heatmap and concept map have text equivalents (a table with numbers; a list view)
 
 ## 8. Open questions
 
-Tracked in [review.md](review.md) under "Open questions", with the decisions the owner needs to make. Still open from v0:
+The owner decided the 22 questions from the first round; [review.md](review.md) lists them under "Decisions". Still open:
 
-1. Final product name and logo mark (a plain ink square with a highlighter stroke stands in; the name appears only on sign-in, the extension header and the cover).
-2. Whether Today or Library is the learner's home on first run (designed: Today, with an empty state that points to Library actions).
-3. How much of the trace to show learners versus admins (designed: learners see where, why and timings; admins add model, mode, tokens and estimated cost).
-4. Mastery scale wording per level (designed: one scale, Not started to Mastered, for every subject).
+1. Final palette confirmation (Ink is provisional; Graphite is the alternative and changes only the theme block).
+2. The logo mark. The name "Learning OS" is kept for now; a plain ink square with a highlighter stroke stands in for the logo.
+
+Designed defaults from v0 that the owner can still change:
+
+- Whether Today or Library is the learner's home on first run (designed: Today, with an empty state that points to Library actions).
+- How much of the trace to show learners versus admins (designed: learners see where, why and timings; admins add model, mode, tokens and estimated cost).
+- Mastery scale wording per level (designed: one scale, Not started to Mastered, for every subject).
 
 ## 9. Next design steps
 
-1. Owner review of both artifacts, this document, [screen-specs.md](screen-specs.md) and the open questions in [review.md](review.md).
+1. Owner review of both artifacts, this document, [screen-specs.md](screen-specs.md) and the remaining open questions in [review.md](review.md).
 2. Build sessions implement one feature area at a time from the specs, loading `tokens.css` and `components/bundle.css` from the design system into `packages/ui`.
 3. Usability check of waves 1–3 with one school learner and one medical student once the study loop runs.

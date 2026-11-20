@@ -1,18 +1,27 @@
 {
   "id": "live-room-capacity",
-  "desc": "Live rooms run on Firebase Realtime Database on the free plan, which allows 100 simultaneous connections in total across all rooms; when that is reached, people see a 'live rooms are full' state and can retry.",
+  "desc": "Live rooms run on Firebase Realtime Database on the free plan, which allows 100 simultaneous connections in total across all rooms; each room holds at most 40 people. The 41st person sees a 'This room is full' state, and when the plan total is reached people see a 'Live rooms are full right now' state and can retry.",
   "keywords": [
     "100 simultaneous",
     "100 people",
+    "up to 40 people",
+    "this room is full",
     "live rooms are full",
     "realtime database connections"
   ],
-  "rev": 1,
+  "rev": 2,
   "history": [
     {
       "rev": 1,
       "desc": "Live rooms run on Firebase Realtime Database on the free plan, which allows 100 simultaneous connections in total across all rooms; when that is reached, people see a 'live rooms are full' state and can retry.",
       "at": "2026-11-20T11:52:40.334Z"
+    },
+    {
+      "rev": 2,
+      "desc": "Live rooms run on Firebase Realtime Database on the free plan, which allows 100 simultaneous connections in total across all rooms; each room holds at most 40 people. The 41st person sees a 'This room is full' state, and when the plan total is reached people see a 'Live rooms are full right now' state and can retry.",
+      "at": "2026-11-20T13:15:38.171Z",
+      "by": "user",
+      "why": "Owner decision 3: accept the 100-connection total and cap each room at 40, with a clear \"room is full\" state."
     }
   ],
   "mentions": [
@@ -20,26 +29,34 @@
       "id": "m1",
       "kind": "text",
       "path": "docs/design/screen-specs.md",
-      "rev": 1,
-      "anchor": "The free plan allows 100 simultaneous Realtime Database connections in total, across all rooms",
-      "line": 3288
+      "rev": 2,
+      "anchor": "Up to 100 people can be connected to live rooms at the sam",
+      "line": 3376
     },
     {
       "id": "m2",
       "kind": "text",
       "path": "docs/design/screen-specs.md",
-      "rev": 1,
-      "anchor": "Up to 100 people can be connected to live rooms at the same time",
-      "line": 3312
+      "rev": 2,
+      "anchor": "A live room holds up to 40 people. Ask your teacher to open a second room.",
+      "line": 3381
     },
     {
       "id": "m3",
       "kind": "text",
+      "path": "docs/design/screen-specs.md",
+      "rev": 2,
+      "anchor": "A room admits at most 40 people.",
+      "line": 3405
+    },
+    {
+      "id": "m4",
+      "kind": "text",
       "path": "docs/design/review.md",
-      "rev": 1,
-      "anchor": "The free plan allows 100 simultaneous Realtime Database connections in total, across all rooms and not per room",
-      "line": 249
+      "rev": 2,
+      "anchor": "Accept the 100-connection total. Cap each room at 40",
+      "line": 280
     }
   ],
-  "next": 4
+  "next": 5
 }

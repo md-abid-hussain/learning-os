@@ -10,9 +10,9 @@ Four passes ran on the finished designs, each by a reviewer that hadn't designed
 
 | Pass | Findings | Fixed in the designs | Moved into specs as rules | Left open |
 |---|---|---|---|---|
-| UX copy | 42 (5 high, 21 medium, 16 low) | 40 | 1 (conditional "on-device tutoring still works") | 1 (claim for notes privacy; see Open questions) |
+| UX copy | 42 (5 high, 21 medium, 16 low) | 40 | 1 (conditional "on-device tutoring still works") | 1 (claim for notes privacy; see Decisions) |
 | Accessibility (WCAG 2.1 AA) | 37 (3 blocker, 22 major, 12 minor) | 28 | 8 (roving focus, live-region wiring, progressbar roles, repeated names, toasts with actions, chart patterns, rubric heading, palette `aria-activedescendant`) | 1 (dark high-contrast theme) |
-| Design critique | 28 (5 high, 17 medium, 6 low) | 24 | 2 (role-change confirmation, "To review" queue across sources) | 2 (allowance unit, Usage by batch; see Open questions) |
+| Design critique | 28 (5 high, 17 medium, 6 low) | 24 | 2 (role-change confirmation, "To review" queue across sources) | 2 (allowance unit, Usage by batch; see Decisions) |
 | Modern web guidance | 6 guides applied | All | n/a | n/a |
 | Handoff check | See [Handoff check](#handoff-check) | | | |
 
@@ -27,7 +27,7 @@ The house voice was mostly followed. No exclamation marks, emoji or em-dash asid
 - The allowance banners now say the limit is advisory and give the reset date, and they include a next step.
 - The upload hint "Only the text is sent" was untrue for photos and audio. It now reads "Their content is sent once to build the pack."
 - Names for the same thing were unified:
-  - "Join with a code" everywhere, no longer "Join a class".
+  - "Join with a code" everywhere, no longer "Join a class". (Superseded by decision 13: joining is by invite link or QR code only.)
   - "Available offline" for downloaded content, so "On this device" is only ever the RunBadge label.
   - "Ask the cloud to read it" for every cloud read.
   - "Add to my cards", no longer "Save to my mistakes".
@@ -94,7 +94,7 @@ Token contrast passed in all three themes before the audit (scripted check of ev
 - explain-bar keyboard access through focusable paragraphs
 - single-key shortcuts active only while their component has focus, with a setting to turn them off
 
-**Left open.** There is no dark high-contrast theme yet; High contrast is a light theme only. See Open questions.
+**Decided.** High contrast is a light theme only at launch; a dark one comes after launch (decision 22).
 
 ## Design critique
 
@@ -102,7 +102,7 @@ The critique found the AI-state thinking deep and the grading trust patterns str
 
 **Fixed**
 - **The phone Today plan broke at 390 px.** Rows now reflow through container queries on the stage: the title and meta sit on the first line, the concept chip and Start on the second.
-- **Phone boards showed on-device tutoring that the device card said needs a desktop.** The device copy now names "a supported Android phone". The phone boards represent the Android app on a supported device; phone web follows the same layouts with the cloud states. This needs owner confirmation; see Open questions.
+- **Phone boards showed on-device tutoring that the device card said needs a desktop.** Decision 5 settled it: the phone boards are the phone web app with cloud and queued states only, and the device copy names only Chrome on a capable desktop or laptop.
 - **The queue was invisible on desktop and had no screen.**
   - A desktop offline board shows the queue chip.
   - The phone offline chip shows the count ("2 waiting").
@@ -126,13 +126,13 @@ The critique found the AI-state thinking deep and the grading trust patterns str
   - Teacher Home's draft card is a different pack.
   - The learner "Version 2 is ready" banner lives only in the Publish states.
 - **Two casts alternated through wave 2.** The medical-college boards are labelled "same flow at a medical college".
-- **Teachers learned about the allowance only when Build was disabled.** The build card now says building uses the cloud once and shows the workspace's allowance used, and the remedial-pack action carries a RunHint.
+- **Teachers learned about the allowance only when Build was disabled.** The build card now says building uses the cloud once, and the remedial-pack action carries a RunHint. (Decision 6 removed the allowance figure: teachers see no allowance figures.)
 - **Test taking had easy exits.** A test bar (title, sync, timer, Exit test) replaces the status bar. The question navigator is a grid of 44 px buttons.
 - **Flagged-answer review hid the device's suggestion.** The suggested grade is printed ("1 of 2"), the mark control starts unselected, there are 0, 1 and 2 keyboard keys, and filters cover Tests and Practice.
 - **Usage**:
   - The estimated saving against cloud-only is the lead stat.
   - The allowance meter is neutral below 80%.
-  - Hybrid Lab is a tab on Usage.
+  - Hybrid Lab was a tab on Usage. (Decision 10: it is a demo page reached from Usage by "How this was measured".)
   - Lab shows all four quality bars from the eval thresholds.
 - **Gaps**: new boards for onboarding steps 1 and 3, dark Learn and Insights, and Members on phone.
 - **Small fixes**:
@@ -199,10 +199,10 @@ Everything else is designed in Ink. Switching to Graphite changes only the theme
   - Each screen spec lists its own install command.
 - **lucide icons.** The boards and previews now draw from lucide (lucide-static 0.460.0, ISC). The build uses `lucide-react`. The Google sign-in mark has to come from Google's branding guidelines.
 - **Live rooms.** Live rooms run on Firebase Realtime Database, with presence through `onDisconnect()` and a live group quiz. The new Wave 7 page has:
-  - join from Today or by code
+  - join from Today, by invite link or by QR code
   - the host lobby with presence, question, reveal and final leaderboard on desktop
   - the participant equivalents on phone
-  - states for live rooms at capacity, host left, reconnecting, offline, code not found, joined late, room ended and time's up
+  - states for live rooms at capacity, host left, reconnecting, offline, link not valid, room full (40 per room), joined late, room ended and time's up
 
   Results are saved as normal study events when the room ends. Nothing in a live room is AI, so it shows no RunBadge. Spec: S7.4.
 - **Measured speed.** Usage and savings gained a Measured speed card. It shows the on-device share beside the median and 90th-percentile time to first word for on-device and cloud answers, from Performance Monitoring. The footnote now separates estimates (counts, costs) from measurements (speeds).
@@ -220,7 +220,7 @@ The four spec writers listed every place where the boards and the specs disagree
   - Research and Viva start screens and policy-off states
   - a Lab empty state
   - the extension Quiz flow and its offline behaviour
-- **Android.** No boards. The phone layouts are the Android layouts. Share-sheet capture is not designed.
+- **Android.** Not designed now (decision 5). When it is, it uses the Firebase AI Logic Android SDK (decision 21). Share-sheet capture is not designed.
 - **Plan.** Key screen only. Billing is undecided.
 - **Not drawn anywhere:**
   - "Create a workspace"
@@ -262,41 +262,49 @@ Run with `design:design-handoff` by a fresh reviewer over all 53 sections and a 
 | S4.1, S4.2, S4.4, S4.8 | A shared "couldn't load" state for a first offline open with an empty cache, or a failed read |
 | Offline server-gated actions | One pattern: disable with a hint, or stay enabled with a toast. Sections differ (S1.2, S1.4, S2.6 and wave 4) |
 | Shortcuts | Scope S4.7's 0/1/2 keys to the marks control; decide Ctrl+Space inside a dictation field in the palette, with a fallback chord (Ctrl+Space switches input language on some systems); change the extension's Alt+E, which opens Chrome's menu on Windows |
-| Pure Admin dock and role redirects | See Open questions; also the redirect for a Teacher opening admin routes |
-| S7.4 Live rooms | The points and streak formula, the host setting options, the "Start a live quiz" entry points in Assignments, Batches and Practice, and a join URL that doesn't collide with workspace invites |
+| Role redirects | No pure Admin (decision 18). Still needed: the redirect for a Teacher opening admin routes |
+| S7.4 Live rooms | The points and streak formula, the host setting options, the "Start a live quiz" entry points in Assignments, Batches and Practice (live rooms now use `/live/…` links, so they no longer collide with workspace invites) |
 | S6.1–S6.4, S7.1–S7.3 | Key screens only. Each lists "Still to decide in the build session"; treat them as out of scope for builds that make no design decisions until those items are designed |
 
 **Sensible defaults a build session may take.** The handoff report lists ten, such as setting the shadcn sidebar icon width to 84 px, self-hosting and precaching the four fonts, and using opacity fades of 120 ms or less under reduced motion. Follow them unless the owner says otherwise.
 
 
-## Open questions
+## Decisions
 
-Decisions that need the owner. Each one says what was designed in the meantime.
+The owner decided all 22 questions raised in the first round. Each line gives the outcome and what changed in the boards, specs and design system.
 
-1. **Palette.** Choose Ink (recommended: ink-indigo actions) or Graphite (near-black actions; colour only for meaning). See the Palette decision page on the canvas. Both pass every contrast check. Everything is designed in Ink, and switching changes only the theme block.
-2. **Overlays.** shadcn's Radix overlays or native `<dialog>` and `popover`? The modern-web guidance prefers native elements, while shadcn uses Radix. Designed: Radix, so that the whole app sits on one library. The specs state the behaviour either way.
-3. **Live room capacity.** The free plan allows 100 simultaneous Realtime Database connections in total, across all rooms and not per room. One large class can fill it. Is that acceptable for launch, or should rooms be capped per workspace?
-4. **Product name and logo.** The design uses "Learning OS" only on sign-in, the extension header and the artifact titles. The dock mark is a plain ink square with a highlighter stroke.
-5. **What the phone boards represent.** Designed: the Android app on a supported device, with on-device tutoring. Phone web uses the same layouts with cloud and queued states. Confirm, or the phone boards switch to cloud-only states.
-6. **Unit for the cloud allowance and savings.** Should these be currency, cloud tasks, or both? Should teachers see their own share, or only owners? Designed: placeholders "[AMOUNT] AI tasks a month" and "[est.]" values from the cost model.
-7. **Grading graded tests on the learner's device.** Is it acceptable for exam integrity? The alternative is cloud or teacher grading after sync, with on-device grading for practice only. Designed: on-device grading with flags to the teacher.
-8. **Launch languages.** On-device output covers English, German, Spanish, French and Japanese. For Hindi or regional-language centres almost all tutoring would run in the cloud, which weakens the cost story. Which launch languages matter?
-9. **Doubt chat scope.** Designed: questions anchored to a passage, answered on the device first, cloud on request, with follow-ups. Should free multi-turn chat exist at all?
-10. **Hybrid Lab audience.** Is it a customer-facing owner screen (designed as a tab under Usage) or a demo and judging surface only?
-11. **Sharing defaults.** Should "Anyone with the link" be allowed by default, and should it be an owner switch in Policy? The feature map lists workspace-wide sharing; the publish dialog offers "Batches I choose" instead.
-12. **First run in an organisation workspace before any assignment.** Designed: Today, with the device card first and the sample chapter. Learners' own notes go to their Personal workspace. Confirm, or allow learners to add notes inside an organisation workspace.
-13. **Join codes.** The boards show a short code ("7KQ-4MX"), but the system design makes the 128-bit invite ID the capability. Decide how a typed short code resolves without a server and without weakening that model, for example a short alias document that requires sign-in and is rate-limited, or links only.
-14. **Guest upgrade when the account already exists.** Designed: "Sign in and copy my work" copies guest packs and progress into that account's Personal workspace. Confirm the merge.
-15. **Raw speech transcript for dictation.** The design uses the browser's speech input for raw words and the device for clean-up. This conflicts with the tracked claim that every AI call goes through Firebase AI Logic. That conflict is already pending your decision in claimkeeper (`kernel-hybrid`).
-16. **First on-device word target.** The tracked quality bar is under 1.5 s when warm. The measured first word is about 2.9 s on CPU. The design assumes about 3 s (status within 400 ms, reserved height). Should the target be revised, or is the 2.9 s a cold measurement?
-17. **What "advisory" means at the limit.** Designed: at 100% the app pauses cloud features (pack builds, worked solutions, research). It doesn't only warn. On-device features keep working. Confirm.
-18. **Admin role dock.** Designed: Owners and Admins who teach see the teacher apps plus the admin apps. Should a pure Admin see only Members, Usage, Policy and Plan?
-19. **Notes privacy.** The boards now say teachers don't see notes. That matches the data model (`users/{uid}/notes`), but no tracked claim covers it yet. Register it as a claim, or soften the copy.
-20. **Signed-out Explain in the extension.** Whose cloud allowance pays when a signed-out device has no local model?
-21. **Android on-device route.** The feature map says "Gemini Nano via ML Kit", but the system design requires all AI to go through Firebase AI Logic. Confirm the Android path before Android is designed.
-22. **Dark high-contrast theme.** Only a light high-contrast theme exists. Should a dark one be added before launch?
+| # | Topic | Decision | What changed |
+|---|---|---|---|
+| 1 | Palette | Ink, provisional. Keep the comparison page. | Nothing yet. Final confirmation is still open (below). |
+| 2 | Overlays | shadcn Radix overlays everywhere, including Command. | The specs drop native `<dialog>` and `popover` criteria. One behaviour criterion in the specs header covers every overlay. |
+| 3 | Live room capacity | Accept the 100-connection total. Cap each room at 40, with a clear full state. | New "This room is full" state; the global state is now "Live rooms busy". The host lobby says "up to 40 per room". |
+| 4 | Name | Keep "Learning OS". | None. |
+| 5 | Phone boards | They are the phone web app: cloud and queued states, no on-device tutoring. Android is not designed now. | Every phone board now shows Cloud or "Will run when online" badges. Today on phone gets a "Tutoring on this phone uses the cloud" card, and Snap & Solve offline on phone queues the photo. Unsupported-device copy no longer mentions Android. |
+| 6 | Allowance unit | Cloud tasks plus the on-device share. Currency estimates only for Owners and Admins, as "[est.]". Teachers see no allowance figures. | Removed "72% of this month's cloud allowance" from the pack build screen. Policy now reads "[N] cloud tasks a month", and the Usage footnote says who sees money figures. |
+| 7 | Graded tests | MCQ and numeric are marked exactly, with no AI. Written answers get a provisional on-device mark, and the teacher confirms every counting mark. Practice stays on-device. | The test builder and the submitted-offline copy are rewritten. The review screen is now "Marks to confirm". Teacher home and Insights count marks to confirm. |
+| 8 | Languages | English at launch. Other languages use the cloud, and the app says so plainly. | Copy now reads "On-device answers are in English. Other languages use the cloud." |
+| 9 | Doubt scope | No free multi-turn chat. Questions are anchored to a passage, with follow-ups in that thread. | Input reads "Ask a follow-up about this passage". |
+| 10 | Hybrid Lab | A demo and judging surface, not a customer feature. It is reached from Usage via "How this was measured". | Removed the Usage tabs and added the link under Measured speed. The Lab gets "Back to Usage" and a banner that says what it is. |
+| 11 | Sharing | Default "Batches I choose". "Anyone with the link" is off unless the owner enables it in Policy. | The publish option is disabled with a hint. New Policy switch "Allow sharing packs by link", off by default. "Copy share link" is removed. |
+| 12 | First run in an org workspace | Confirmed as designed. | None. |
+| 13 | Joining | Links and QR codes only. No typed short codes. | Join dialog, phone sheet, workspace menu, sign-in and Today copy now use invite links. Batches shows an invite link with a QR code. Live rooms use a `/live/…` link and QR; the code field is gone and "Code not found" is now "Link not valid". |
+| 14 | Guest upgrade | Confirmed as designed. | None. |
+| 15 | Dictation | Cloud transcription through Firebase AI Logic, then on-device clean-up. Browser speech input is an optional switch, off unless organisers approve. Design the offline state. | New Transcribing, Offline and Recorded-offline states. Listening shows no live words. Done carries both badges. The 60-second long-recording rule is gone. |
+| 16 | First-word target | 3 s on a capable device when warm, with a status message within 0.4 s. | Every 1.5 s target is replaced, including the Lab tile and the Usage note. |
+| 17 | Limits | Warn at 80%, pause at 100%. Confirmed. | None. |
+| 18 | Admin role | No pure Admin. One role per person, and an Admin can do everything a Teacher can. | Navigation shows "Owner or Admin (teacher + admin)" only. The pure-Admin dock is removed from the specs. |
+| 19 | Notes privacy | "Teachers don't see your notes" stays. A claim is being registered in the main checkout. | Copy unchanged. |
+| 20 | Extension signed out | On-device only. With no local model, ask the person to sign in; guest sign-in is allowed. | New "Sign in to explain this" state with Sign in and Continue as a guest. |
+| 21 | Android route | Firebase AI Logic Android SDK, not ML Kit. | Recorded for when Android is designed. |
+| 22 | Dark high contrast | After launch. | Only the light high-contrast theme ships at launch. |
 
-### Where I'd push back on the direction (designed as given)
+### Push-backs (both accepted)
 
 - **"Every AI result carries a badge."** I applied this to results produced at study time. Pack content written when the pack was built (pack hints, the three explanation levels) carries no badge, because nothing ran when the learner opened it. Badging it as "Cloud" would teach learners that hints cost cloud calls, which undercuts the thesis. The build-time origin is shown once, on the teacher's review panel ("Built once, for every learner"). If you want build-time content badged too, it's a one-line change in the specs.
 - **"Offline is a normal, calm state" and banners.** The v0 foundations asked for a banner on the first offline screen. I dropped it on study screens, where nothing is blocked, and kept the status chip. A banner every time the train enters a tunnel stops being calm. Banners remain where an action is blocked (building a pack, cloud extras).
+- Outcome: only results produced at study time carry a RunBadge. Build-time content shows its origin once, on the teacher's review panel. Study screens show no offline banner, only the status chip.
+
+## Open questions
+
+1. **Final palette confirmation.** Ink is provisional. Switching to Graphite changes only the theme block (`palette-alt.css` on the canvas shows it).
+2. **Name and logo.** "Learning OS" is kept for now. The logo is still a placeholder: a plain ink square with a highlighter stroke.

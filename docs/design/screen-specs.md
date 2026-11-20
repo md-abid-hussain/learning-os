@@ -1,6 +1,6 @@
 # Learning OS: Screen Specs
 
-**Date:** 2026-11-20 · **Status:** v1.1, for owner review
+**Date:** 2026-11-20 · **Status:** v1.2, owner decisions applied
 **Related:** [Design system and foundations](design-system.md) · [Design review](review.md) · [System design](../architecture/system-design.md) · [Feature map](../../design/feature-map.html)
 
 **Artifacts**
@@ -13,16 +13,18 @@ One section per screen. Each says who sees it, its route, its wave and priority,
 
 **Build on shadcn/ui.** Each screen's table has a "shadcn/ui" row with the install command (run in `apps/web`) and the hand-built pieces. The mapping from design-system components to shadcn bases is in [design-system.md §4.1](design-system.md#41-core-set-and-their-shadcnui-bases); the theme block to paste is in [§3.5](design-system.md#35-shadcnui-theme-paste-into-appswebsrcindexcss). Icons are `lucide-react`.
 
-**Overlays.** Where an acceptance criterion says native `<dialog>`, `showModal()` or the `popover` attribute, build it with the shadcn Radix component instead (Dialog, AlertDialog, Sheet, Drawer, Popover, DropdownMenu, Command): this decision came after the specs were drafted and takes precedence. The criterion is met when focus moves in and is contained, Escape closes, focus returns to the trigger, the background is inert, there is a visible Close, and destructive confirms autofocus the safe action.
+**Overlays.** Where an acceptance criterion says native `<dialog>`, `showModal()` or the `popover` attribute, build it with the shadcn Radix component instead (Dialog, AlertDialog, Sheet, Drawer, Popover, DropdownMenu, Command): the owner chose Radix overlays everywhere (decision 2), and this takes precedence over any older wording. The criterion is met when focus moves in and is contained, Escape closes, focus returns to the trigger, the background is inert, there is a visible Close, and destructive confirms autofocus the safe action.
 
-**Palette.** Boards and specs use the recommended Ink palette. If the owner picks the Graphite alternative (see the Palette decision page on the canvas), only the theme block changes; no screen spec changes.
+**Palette.** Boards and specs use the Ink palette (the owner's provisional choice; final confirmation is still open). If the owner picks the Graphite alternative (see the Palette decision page on the canvas), only the theme block changes; no screen spec changes.
 
 **Colour names.** Some specs mention colour tokens by their earlier names. Read them as: `surface` → `card`, `surface-2` → `muted`, `surface-3` → `muted-strong`, `surface-hover` → `accent`, `bg` → `background`, `text` → `foreground`, `text-muted` → `muted-foreground`, `border-control` → `input`, `focus` → `ring`, `danger` → `destructive`.
 
 
-1. Build with shadcn/ui and the theme block in design-system.md §3.5 (the app stylesheet). The design system artifact's `components/bundle.css` shows how every state looks; it is a reference, not a stylesheet to ship. Don't restyle components per screen.
+1. Build with shadcn/ui and the theme block in design-system.md §3.5 (the app stylesheet). The design system artifact's `components/bundle.css` shows how every state looks; it is a reference, not a stylesheet to ship. Don't restyle components per screen. The colour palette is Ink; it is provisional until the owner confirms it.
 2. Every AI call goes through `kernel.run` or `kernel.stream` (see [system design §2.3](../architecture/system-design.md)). Map the returned trace to a RunBadge: `target: device` → "On this device", `target: cloud` → "Cloud", `fellBack: true` → "Switched to cloud", queued job → "Will run when online".
-3. Test every screen in these conditions before calling it done: online with a ready local model; online with no local model (cloud only); offline with a local model; offline with no local model; workspace cloud allowance reached; phone width (390 px); 200% zoom; keyboard only; screen reader (NVDA or VoiceOver) for the live regions; dark and high-contrast themes; reduced motion.
+3. Build every overlay (dialogs, alert dialogs, sheets, menus, popovers and the Command palette) from the shadcn Radix components. Don't use native `<dialog>`, `showModal()` or the `popover` attribute.
+4. Phones use the phone web app, with no on-device model. Phone layouts show cloud and queued states only: RunBadge "Cloud" online, "Will run when online" offline.
+5. Test every screen in these conditions before calling it done: online with a ready local model; online with no local model (cloud only); offline with a local model; offline with no local model; workspace cloud allowance reached; phone width (390 px, cloud and queued only); 200% zoom; keyboard only; screen reader (NVDA or VoiceOver) for the live regions; dark theme and light high contrast (dark high contrast comes after launch); reduced motion.
 
 **Mastery to action (one rule, used by Pack home, Progress, Today and the concept map).** Level 0–1: "Learn". Level 2: "Practise". Level 3–4: "Review". Where a board shows a different label (W3-Progress), this rule wins.
 
@@ -34,7 +36,7 @@ The web app uses path routes scoped by workspace, `/w/:wid/...`; signed-out rout
 |---|---|
 | Sign in | `/sign-in`, email link landing `/sign-in/finish` |
 | Guest start | `/w/:wid/welcome` |
-| Join with a code | dialog on any route (`?join=1`), or the link `/join/:code` |
+| Join with an invite link | dialog on any route (`?join=1`), or the invite link `/join/:token` |
 | Today, Library, Snap & Solve, Notes, Planner, Progress | `/w/:wid/today`, `/library`, `/snap`, `/notes`, `/planner`, `/progress` |
 | Onboarding | `/w/:wid/onboarding/:step` (`device`, `goal`, `quick-check`, `start`) |
 | Pack home and tabs | `/w/:wid/packs/:packId` and `/learn/:conceptId`, `/practice/:setId?`, `/cards`, `/map`, `/listen` |
@@ -42,7 +44,8 @@ The web app uses path routes scoped by workspace, `/w/:wid/...`; signed-out rout
 | Pack Builder | `/w/:wid/builder/new`, `/builder/:packId/build`, `/builder/:packId/review/:itemType/:itemId`, publish `?publish=1` |
 | Teacher | `/w/:wid/home`, `/batches/:batchId?`, `/assignments` (`?assign=1`), `/insights?batch=&pack=`, `/tests`, `/tests/new`, `/tests/:testId/review` |
 | Learner tests | `/w/:wid/tests/:testId/take` (focus layout) |
-| Admin | `/w/:wid/members` (`?invite=1`), `/usage`, `/usage/lab`, `/policy`, `/plan` |
+| Admin | `/w/:wid/members` (`?invite=1`), `/usage`, `/usage/lab` (Hybrid Lab, reached from Usage), `/policy`, `/plan` |
+| Live rooms | host `/w/:wid/live/:roomId`, participant `/w/:wid/live/:roomId/play`, join link `/live/:token` |
 | Cloud extras | `/w/:wid/research`, `/viva/:packId`; Doubt chat is the panel `?panel=ask` on a Learn route |
 | Live rooms | Host `/w/:wid/live/:roomId`, participant `/w/:wid/live/:roomId/play`, join link `/live/:code` |
 | Extension | `apps/extension` side panel |
@@ -54,7 +57,7 @@ The web app uses path routes scoped by workspace, `/w/:wid/...`; signed-out rout
 | [S1.1](#s11-sign-in) | Sign in | 1 | Everyone who is signed out (no saved session on this device) | `W1-SignIn`, `W1-SignIn-Phone`, `W1-SignIn-States` (cells "Email link sent", "Link expired or used", "Google sign-in didn't finish", "Offline at first sign-in") |
 | [S1.2](#s12-keep-your-work-guest-upgrade) | Keep your work (guest upgrade) | 1 | Guests (anonymous accounts) | `W1-SignIn-States` (cells "Guest: keep your work", "Guest: account already exists") |
 | [S1.3](#s13-guest-start) | Guest start | 1 | Guests, in their Personal workspace (learner dock) | `W1-GuestStart` |
-| [S1.4](#s14-join-with-a-code) | Join with a code | 1 | Any signed-in person; signed-out people reach it through `/join/:code` after S1.1 | `W1-Join`, `W1-Join-Phone`, `W1-Join-States` |
+| [S1.4](#s14-join-with-an-invite-link) | Join with an invite link | 1 | Any signed-in person who opens an invite link, scans an invite QR code, or chooses "Join with an invite link"; signed-out people who open an invite link go through S1.1 first | `W1-Join` ("Join from an invite link · desktop"), `W1-Join-Phone`, `W1-Join-States` |
 | [S1.5](#s15-workspace-switcher) | Workspace switcher | 1 | Every signed-in person | `W1-Workspaces`, `W1-Workspaces-Phone`, `W1-Workspaces-States` |
 | [S1.6](#s16-today-first-run) | Today, first run | 1 | Learners (any workspace) with no plan yet: no assigned packs and no packs of their own | `W1-TodayEmpty`, `W1-TodayEmpty-Tablet`, `W1-TodayEmpty-Phone` |
 | [S1.7](#s17-command-palette) | Command palette | 1 | Every signed-in person, on every shell screen | `W1-Palette`, `W1-Palette-Phone`, `W1-Palette-States` |
@@ -85,7 +88,7 @@ The web app uses path routes scoped by workspace, `/w/:wid/...`; signed-out rout
 | [S4.4](#s44-insights) | Insights | 4 | Teacher, Admin, Owner | `W4-Insights`, `W4-Insights-Tablet`, `W4-Insights-Phone`, `W4-Insights-Dark`, `W4-Insights-States` |
 | [S4.5](#s45-test-builder) | Test builder | 4 | Teacher, Admin, Owner | `W4-TestBuilder` |
 | [S4.6](#s46-test-taking) | Test taking | 4 | Learner in a batch the test is scheduled for | `W4-TestTaking`, `W4-TestTaking-Phone`, `W4-TestTaking-States` |
-| [S4.7](#s47-review-flagged-answers) | Review flagged answers | 4 | Teacher of the batches the answers come from, Admin, Owner | `W4-TestReview` |
+| [S4.7](#s47-marks-to-confirm) | Marks to confirm | 4 | Teacher of the batches the answers come from, Admin, Owner | `W4-TestReview` |
 | [S4.8](#s48-usage-and-savings) | Usage and savings | 4 | Owner, Admin | `W4-Usage`, `W4-Usage-Phone`, `W4-Usage-States` |
 | [S4.9](#s49-members-and-invites) | Members and invites | 4 | Owner, Admin | `W4-Members`, `W4-Members-Phone`, `W4-Invite`, `W4-Members-States` |
 | [S4.10](#s410-policy) | Policy | 4 | Owner, Admin | `W4-Policy` |
@@ -100,10 +103,10 @@ The web app uses path routes scoped by workspace, `/w/:wid/...`; signed-out rout
 | [S6.2](#s62-doubt-chat) | Doubt chat | 6 | Learner (any workspace) | `W6-Doubt`; entry point "Ask about this" in the explain bar of `W3-Learn`; "Doubt chat, offline" and "Allowance reached" cells in `W6-States` |
 | [S6.3](#s63-research) | Research | 6 | Learner (any workspace, where workspace policy allows cloud use) | `W6-Research`, "Research, offline" and "Allowance reached" cells in `W6-States` |
 | [S6.4](#s64-voice-viva) | Voice viva | 6 | Learner (any workspace, online only) | `W6-Viva`, "Voice viva, offline" and "Viva feedback" cells in `W6-States` |
-| [S7.1](#s71-hybrid-lab) | Hybrid Lab | 7 | Workspace Owner and Admin (Usage app). Demo access for judges is undecided. | `W7-Lab`; the matching "Overview" tab is on `W4-Usage` |
-| [S7.2](#s72-chrome-extension-side-panel) | Chrome extension side panel | 7 | Anyone with the extension. Explain works signed out; Quiz me and Save to library need sign-in. | `W7-Extension`, `W7-Extension-States` |
-| [S7.3](#s73-android) | Android | 7 | Learner on Android | None |
-| [S7.4](#s74-live-rooms-live-group-quiz) | Live rooms: live group quiz | 7 | Host: Teacher (or Owner/Admin who teaches). Participants: Learners in the batch, and anyone in the workspace with the room code | `W7-Live-HostLobby`, `W7-Live-HostQuestion`, `W7-Live-HostReveal`, `W7-Live-HostFinal`, `W7-Live-Join`, `W7-Live-PLobby`, `W7-Live-PQuestion`, `W7-Live-PReveal`, `W7-Live-PFinal`, `W7-Live-States` |
+| [S7.1](#s71-hybrid-lab) | Hybrid Lab | 7 | Workspace Owner and Admin, through Usage. A demo and judging surface, not a customer feature. Demo access for judges is undecided. | `W7-Lab`; the entry link "How this was measured" sits under Measured speed on `W4-Usage` |
+| [S7.2](#s72-chrome-extension-side-panel) | Chrome extension side panel | 7 | Anyone with the extension. Signed out, Explain works on this device only. Quiz me and Save to library need sign-in; guest sign-in is allowed. | `W7-Extension`, `W7-Extension-States` |
+| [S7.3](#s73-android) | Android | 7 | Nobody yet. The Android app is not designed now. | None |
+| [S7.4](#s74-live-rooms-live-group-quiz) | Live rooms: live group quiz | 7 | Host: Teacher (or Owner/Admin who teaches). Participants: Learners in the batch (from Today), and anyone else who scans the room's QR code or opens its join link. Up to 40 people per room | `W7-Live-HostLobby`, `W7-Live-HostQuestion`, `W7-Live-HostReveal`, `W7-Live-HostFinal`, `W7-Live-Join`, `W7-Live-PLobby`, `W7-Live-PQuestion`, `W7-Live-PReveal`, `W7-Live-PFinal`, `W7-Live-States` |
 
 Screens not fully designed are listed in [review.md](review.md#not-fully-designed).
 
@@ -155,19 +158,19 @@ Screens not fully designed are listed in [review.md](review.md#not-fully-designe
 - Field label "Email", placeholder "you@example.com"
 - "Email me a sign-in link"
 - "Try as a guest"; under it: "Guests can keep everything by creating an account later."
-- "Have a code from your teacher? " followed by Link "Join with a code"
+- Invite line (small, centred, plain text, not a link): "Got an invite link from your teacher? Open it on this device to join."
 - Terms line (desktop): "By continuing you agree to the Terms and Privacy notice."
 
 **Keyboard**
-- Tab order: Continue with Google, Email, Email me a sign-in link, Try as a guest, Join with a code, then the terms line links.
+- Tab order: Continue with Google, Email, Email me a sign-in link, Try as a guest, then the terms line links. The invite line is text and has no Tab stop.
 - Enter in the Email field submits "Email me a sign-in link".
 - On a state card, focus moves to the card heading (or the Banner title when there is no heading); after "Use a different email", focus returns to the Email field with its previous value selected.
 
 **Acceptance criteria**
 - [ ] With no session, any app route redirects to `/sign-in` and keeps the original path to return to after sign-in.
-- [ ] After any successful sign-in the app opens a workspace: the user's `defaultWorkspaceId` if set, else their Personal workspace, at that role's first dock item (`/w/:wid/today` for learners, `/w/:wid/home` for teachers). If they arrived from `/join/:code`, the Join dialog (S1.4) opens on top with the code filled in.
+- [ ] After any successful sign-in the app opens a workspace: the user's `defaultWorkspaceId` if set, else their Personal workspace, at that role's first dock item (`/w/:wid/today` for learners, `/w/:wid/home` for teachers). If they arrived from an invite link (`/join/:token`), the confirm dialog "Join <workspace>?" (S1.4) opens on top.
 - [ ] "Try as a guest" signs in anonymously and opens S1.3 Guest start (`/w/:wid/welcome`) in a new Personal workspace.
-- [ ] "Join with a code" opens the Join dialog (S1.4) after sign-in; while signed out it first keeps the person on this screen and remembers that the dialog should open.
+- [ ] Opening an invite link while signed out shows this screen first and keeps the link; after any sign-in, including as a guest, the link is checked and S1.4 opens. The screen has no code field and no "Join" control.
 - [ ] The page has exactly one `main` landmark wrapping both columns, and one `h1` (the pitch headline); the card heading "Sign in" is an `h2`.
 - [ ] Email link sent: the address shown is the one typed; "Resend link" sends again and shows a Toast "Link sent again" (new, not on a board); "Use a different email" returns to Default.
 - [ ] `/sign-in/finish` with an expired or used link shows the warning state; "Send a new link" sends to the stored address (or asks for it if none is stored).
@@ -177,7 +180,7 @@ Screens not fully designed are listed in [review.md](review.md#not-fully-designe
 - [ ] State changes (email sent, errors, offline) are announced once through a polite live region; errors use `role="alert"`.
 - [ ] No AI runs on this screen, so no RunBadge appears.
 - [ ] Phone: the Card is full width with 16 px gutters, and the page scrolls vertically with no horizontal page scroll at 320 px width and at 200% zoom.
-- [ ] Under `pointer: coarse` every button, the Email field and the "Join with a code" link have a target at least 44 px tall.
+- [ ] Under `pointer: coarse` every button, the Email field and the terms links have a target at least 44 px tall.
 - [ ] Forced colours (Windows high contrast): the card edge, the field border, the focus ring and the Banner icon stay visible.
 - [ ] Reduced motion: no transitions between the default card and state cards.
 
@@ -226,10 +229,10 @@ Screens not fully designed are listed in [review.md](review.md#not-fully-designe
 - [ ] "Cancel" in "You already have an account" leaves the person signed in as the same guest with all data intact.
 - [ ] After linking, the guest Banner on S1.3 no longer renders and the account menu no longer offers "Create account".
 - [ ] Offline: both sign-in buttons are disabled and the offline Banner shows; going online enables them without closing the Dialog.
-- [ ] Both dialogs are native `<dialog>` elements opened with `showModal()`, with `aria-labelledby` pointing to the title; they carry no `role="dialog"` or `aria-modal` attributes (the native element provides both). The page behind is inert while open.
+- [ ] Both dialogs are shadcn Dialogs (Radix): the content has `role="dialog"`, `aria-modal="true"` and `aria-labelledby` pointing to the title, all set by Radix. Focus is trapped and the page behind is hidden from assistive technology and can't be clicked while open.
 - [ ] Focus returns to the opener on close.
 - [ ] "You already have an account" is not destructive (Cancel keeps everything), so focus starts on "Sign in and copy my work"; Escape equals Cancel.
-- [ ] Phone (below 600 px): shown as a Sheet with a visible Close button, opened the same way as a modal dialog, named by its heading.
+- [ ] Phone (below 600 px): shown as a shadcn Drawer (a Radix modal dialog) with a visible Close button, named by its heading.
 - [ ] Under `pointer: coarse` buttons and Close are at least 44 px; the Sheet's bottom padding includes the safe-area inset.
 - [ ] 320 px width and 200% zoom: the Dialog fits the viewport with 16 px gutters and its body scrolls; no horizontal page scroll.
 - [ ] Forced colours: the Dialog edge and button outlines stay visible.
@@ -249,7 +252,7 @@ Screens not fully designed are listed in [review.md](review.md#not-fully-designe
 **Layout regions**
 - Desktop: full shell (S1.9) with learner Dock (Today current), StatusBar with workspace "Personal · Owner" and ModelStatus chip in `checking`. Stage, top to bottom: guest Banner, page head, three cards in a 3-column grid, ModelStatus card (`checking`).
 - Tablet and narrow windows: same order; the card grid follows the stage width (container query on the stage): three columns at 880 px of stage width and above, two columns from 560 to 880 px (the third card wraps), one column below 560 px (no tablet board).
-- Phone: single column; cards stack; the Banner action stays inside the Banner (no phone board).
+- Phone: single column; cards stack; the Banner action stays inside the Banner (no phone board). Phones are web-app only and run no on-device model, so the ModelStatus card is replaced by the S1.6 phone card "Tutoring on this phone uses the cloud" (new placement, not on a board).
 
 **Components**: StatusBar, Dock, Banner (`info`, user icon), Card (interactive pack cards; dashed "add" card), Link, ModelStatus (card form), Icon.
 
@@ -281,68 +284,77 @@ Screens not fully designed are listed in [review.md](review.md#not-fully-designe
 - [ ] The cards contain no buttons or other nested interactive elements (one `<a>` per card); screen readers announce one name per card, for example "Linear equations, School algebra, 12 concepts".
 - [ ] The Banner renders only for anonymous accounts.
 - [ ] ModelStatus card and chip show the same state at all times; the card heading is an `h2` under the page `h1`.
-- [ ] Offline: the page renders from cache; "You're offline. On-device tutoring still works." is announced once through the shell's `#sr-status` live region.
+- [ ] Offline: the page renders from cache; "You're offline. On-device tutoring still works." is announced once through the shell's `#sr-status` live region. On a phone the announcement is the S1.9 phone copy instead.
+- [ ] Phone: no ModelStatus card and no "Checking this device…" state; the phone cloud card shows instead.
 - [ ] No AI result is on this screen, so no RunBadge.
 - [ ] The card grid reflows by stage width (880 px and 560 px container breakpoints), not by viewport width, so it also reflows when a side Panel narrows the stage.
 - [ ] Under `pointer: coarse` card targets and the Banner action are at least 44 px tall.
 - [ ] 320 px width and 200% zoom: one column, no horizontal page scroll.
 - [ ] Forced colours: card edges, the dashed add card outline and the focus ring stay visible.
 
-### S1.4 Join with a code
+### S1.4 Join with an invite link
 
 | | |
 |---|---|
-| Boards | `W1-Join`, `W1-Join-Phone`, `W1-Join-States` |
-| Who sees it | Any signed-in person; signed-out people reach it through `/join/:code` after S1.1 |
-| Route | Dialog on any route, opened by `?join=1` or the link `/join/:code` (signs in first if needed) |
+| Boards | `W1-Join` ("Join from an invite link · desktop"), `W1-Join-Phone`, `W1-Join-States` |
+| Who sees it | Any signed-in person who opens an invite link, scans an invite QR code, or chooses "Join with an invite link"; signed-out people who open an invite link go through S1.1 first |
+| Route | The invite link `/join/:token` (signs in first if needed) opens the confirm dialog over the person's current workspace. "Join with an invite link" is a dialog on any route, opened by `?join=1` |
 | Wave · priority | 1 · Must (from the feature map: Invites and roles) |
-| Purpose | Join a workspace and batch with a code from a teacher or admin, after seeing exactly what you're joining and who will see your progress. |
+| Purpose | Join a workspace and batch from an invite link or QR code that a teacher or admin shared, after seeing exactly what you're joining, who shared it and who will see your progress. There are no typed codes. |
 | shadcn/ui | `pnpm dlx shadcn@latest add dialog drawer button tooltip field input label form card avatar spinner sonner`. Hand-built: none (the workspace avatar square is `avatar` with square styling). |
 
 **Layout regions**
-- Desktop and tablet: Dialog centred over a scrim on top of the current screen (board shows Today first run underneath, whose last line reads "Your own notes become a pack in your Personal workspace. Have a code from your teacher? " + Link "Join with a code"). Head: title and Close IconButton. Body: Join code field (monospace, 0.08em letter spacing) with hint or error, then the preview Card (inset) once the code is valid. Footer: Cancel (ghost) and the primary action.
-- Phone: Sheet from the bottom with grabber, title and Close; field is 48 px tall at 16 px text; preview Card; one primary Button, large and full width ("Join Batch 8B"). No Cancel button (Close and swipe dismiss).
+- Desktop and tablet, confirm dialog: Dialog centred over a scrim on top of the current screen (board shows Today first run underneath, whose last line reads "Your own notes become a pack in your Personal workspace. Got an invite link from your teacher? Open it on this device to join."). Head: title "Join Bright Path Coaching?" and Close IconButton. Body: workspace Card (inset: avatar square, workspace name, what you join), then the source line (`tiny muted`). Footer: Cancel (ghost) and the primary action.
+- "Join with an invite link" dialog (from the workspace menu): head with title and Close; body with one paragraph, then the paste field with its hint; footer Cancel (ghost) and "Open link" (primary).
+- Error dialogs (link not valid, expired, used up): head with title and Close; body with one line; footer with one primary Button "Close".
+- "Already a member" dialog: title, one line, one primary Button; the board draws no Close IconButton.
+- Phone: Sheet from the bottom with grabber, title "Join Bright Path Coaching?" and Close; workspace Card; one primary Button, large and full width ("Join Batch 8B"). No Cancel button (Close and swipe dismiss). The phone board omits the source line; show it under the Card as on desktop (new placement, not on a board).
+- There is no code field in any layout.
 
-**Components**: Dialog, Sheet (phone), TextField, Button, IconButton, Card (inset), Toast. Screen-specific: workspace avatar square (`ws__avatar--org`).
+**Components**: Dialog, Sheet (phone), TextField, Button, IconButton, Card (inset), Spinner, Toast. Screen-specific: workspace avatar square (`ws__avatar--org`).
 
 **States**
 
 | State | Trigger | What shows (exact copy in quotes) |
 |---|---|---|
-| Empty | Dialog opens from the WorkspaceSwitcher, Today or sign-in | Field empty with placeholder "For example, 7KQ-4MX" and hint "Your teacher or admin gives you this code." (field `aria-describedby` points to the hint); footer "Cancel", "Check code". |
-| Prefilled | Opened from `/join/:code` | Field holds the code; the code is checked at once (goes to Checking). |
-| Checking | "Check code" pressed | "Check code" in loading state, label "Checking…" (new, not on a board). |
-| Not found | Code doesn't match any invite (or the invite is disabled) | Field `aria-invalid="true"` and `aria-describedby` pointing to the error; error (`role="alert"`, alert icon) "We couldn't find that code. Check it with your teacher and try again."; footer unchanged. |
-| Expired | Invite past its expiry date | As Not found, with error "This code has expired. Ask your teacher for a new one." |
-| Limit reached | Invite used its maximum times | As Not found, with error "This code has reached its limit. Ask your teacher for a new one." |
-| Valid (preview) | Code matches a valid invite | Preview Card: avatar "BR", "**Bright Path Coaching**", "You'll join Batch 8B as a Learner. Your teacher will see your progress in this workspace."; primary becomes "Join Batch 8B". |
+| Join with an invite link | "Join with an invite link" chosen from the workspace menu (S1.5) | Dialog title "Join with an invite link"; body "Open the invite link your teacher sent, or scan their QR code with this device's camera. It brings you straight here."; field label "Or paste the invite link", placeholder "https://learn.example/join/…", hint "Links come from your teacher or admin." (field `aria-describedby` points to the hint); footer "Cancel", "Open link". |
+| Checking | Invite link opened (from outside the app, a QR scan or "Open link") | "Open link" in loading state, label "Checking…" (new, not on a board). A link opened from outside the app shows a Spinner with "Checking the invite link…" (new, not on a board) until the next dialog opens. |
+| Confirm | Link matches a valid invite | Dialog title "Join Bright Path Coaching?"; Card: avatar "BR", "**Bright Path Coaching**", "You'll join Batch 8B as a Learner. Your teacher will see your progress in this workspace."; line "From an invite link shared by Riya Kapoor."; footer "Cancel" (ghost), "Join Batch 8B" (primary). |
+| Link not valid | Link doesn't match any invite, the invite was turned off, or the pasted text isn't an invite link | Dialog title "That invite link isn't valid"; body (`role="alert"`) "Check you opened the whole link, or ask your teacher to send it again."; Button "Close" (primary). |
+| Expired | Invite past its expiry date | Dialog title "This invite link has expired"; body (`role="alert"`) "Ask your teacher for a new link or QR code."; Button "Close". |
+| Used up | Invite used its maximum times | Dialog title "This invite link has been used up"; body (`role="alert"`) "Ask your teacher for a new link or QR code."; Button "Close". |
 | Joining | "Join Batch 8B" pressed | Primary in loading state; Cancel disabled. |
-| Already a member | Valid code for a batch you're in | Dialog title "You're already in Batch 8B"; body "Bright Path Coaching is in your workspace list."; one Button "Open Bright Path Coaching" (primary). |
+| Already a member | Valid link for a batch you're in | Dialog title "You're already in Batch 8B"; body "Bright Path Coaching is in your workspace list."; one Button "Open Bright Path Coaching" (primary). |
 | Joined | Join succeeded | Dialog closes, the app switches to the joined workspace, Toast (`role="status"`, check icon) "You joined Batch 8B at Bright Path Coaching". |
-| Offline | No connection when checking | Field hint replaced by "Checking a code needs the internet. Try again when you're online." (new, not on a board); "Check code" disabled. |
+| Offline | Invite link opened, or "Open link" pressed, with no connection | The "Join with an invite link" dialog shows with the link in the paste field; hint replaced by "Checking an invite link needs the internet. Try again when you're online." (new, not on a board); "Open link" disabled until the connection returns. |
 
 **Copy**
-- Title "Join with a code"; field label "Join code"; Close IconButton "Close".
-- Workspace name, batch and role in the preview and button come from the invite (`Join <batch>`; "You'll join <batch> as a <Role>. Your teacher will see your progress in this workspace.").
+- Workspace menu item: "Join with an invite link" (link icon). Close IconButton "Close".
+- Workspace, batch, role and sharer come from the invite: title "Join <workspace>?"; "You'll join <batch> as a <Role>. Your teacher will see your progress in this workspace."; "From an invite link shared by <name>."; primary "Join <batch>".
+- Invite links look like `https://learn.example/join/8B-…` (sample domain and token).
 
 **Keyboard**
-- Opening moves focus to the Join code field; Enter runs the visible primary action (Check code, then Join).
-- Escape closes the Dialog (or Sheet) and returns focus to the opener; Back closes it too (query parameter removed).
-- Editing the code after a valid preview clears the preview and the primary returns to "Check code".
+- "Join with an invite link" dialog: opening moves focus to the paste field; Enter runs "Open link".
+- Confirm dialog: focus starts on "Join Batch 8B" (new rule, not on a board); Tab reaches Cancel and Close.
+- Error dialogs: focus starts on "Close"; Enter or Escape closes.
+- Escape closes any of these dialogs (or the Sheet). Focus returns to the opener, or to `main#stage` when the dialog opened from a link. Back closes it too (query parameter removed).
 
 **Acceptance criteria**
-- [ ] The code is checked before joining; "Join" is never available without a visible preview naming workspace, batch and role.
-- [ ] Each invite failure shows its own error copy, never a raw error; `disabled` invites show the Not found copy.
+- [ ] No screen has a typed join code field. The only ways in are opening an invite link, scanning its QR code with the device's own camera (which opens the link), or pasting the link into "Or paste the invite link". The app has no QR scanner of its own.
+- [ ] The link is checked before joining; "Join <batch>" appears only in the confirm dialog, which names the workspace, batch, role and the person who shared the link.
+- [ ] Each invite failure opens its own dialog (not valid, expired, used up) with a "Close" button, never a raw error. A turned-off link shows the "not valid" copy.
+- [ ] Pasted text is trimmed; a link with or without `https://` is accepted (new, not on a board). Text that isn't an invite link opens "That invite link isn't valid". "Open link" is disabled while the field is empty (new, not on a board).
+- [ ] Opening an invite link while signed out goes to S1.1, keeps the link, and opens the confirm dialog after sign-in.
 - [ ] Joining creates the member document with role and batches copied from the invite, then switches to that workspace (`/w/:newWid/` + role home) and shows the Joined Toast.
-- [ ] "Open Bright Path Coaching" switches to that workspace without creating anything.
-- [ ] Input is case-insensitive and ignores spaces and hyphens when matching (new, not on a board).
-- [ ] Offline: "Check code" is disabled with the offline hint; nothing is queued.
-- [ ] The field's `aria-describedby` points to the hint while there is no error, and to the error while there is one; the error element has `role="alert"`, so it is announced once when it appears; the preview Card is announced politely when it appears.
-- [ ] The Dialog is a native `<dialog>` opened with `showModal()` and labelled by its title (`aria-labelledby`); it has no `role="dialog"` or `aria-modal` attributes. The page behind is inert.
-- [ ] Phone (below 600 px): the Sheet is a modal dialog named by its heading "Join with a code" (the board marks it `role="dialog" aria-modal="true" aria-labelledby`; built on a native `<dialog>` those attributes are implicit and are not added), with a visible Close; field at least 48 px tall with 16 px text. The Sheet's bottom padding includes the safe-area inset so the primary button clears the home indicator.
-- [ ] Under `pointer: coarse` the primary, Cancel and Close are at least 44 px.
-- [ ] 320 px width and 200% zoom: the Dialog or Sheet fits with no horizontal page scroll; the preview Card text wraps.
-- [ ] Forced colours: the field border, the error icon and text, and the preview Card edge stay visible.
+- [ ] "Open Bright Path Coaching" switches to that workspace without creating anything. Escape on that dialog keeps the current workspace.
+- [ ] Cancel or Close on the confirm dialog joins nothing and leaves the person where they were.
+- [ ] Offline: "Open link" is disabled with the offline hint; nothing is queued; the link stays in the field.
+- [ ] The paste field's `aria-describedby` points to the hint. Each error body has `role="alert"`, so it is announced once when its dialog opens. The confirm dialog is announced by its title and Card text.
+- [ ] Every dialog here is a shadcn Dialog (Radix): `role="dialog"`, `aria-modal="true"` and `aria-labelledby` on the title are set by Radix. Focus is trapped and the page behind is hidden from assistive technology while open.
+- [ ] Phone (below 600 px): the confirm Sheet is a shadcn Drawer (a Radix modal dialog) named by its heading "Join Bright Path Coaching?", with a visible Close. The paste field is at least 48 px tall with 16 px text. The Sheet's bottom padding includes the safe-area inset so the primary button clears the home indicator.
+- [ ] Under `pointer: coarse` the primary, Cancel, Close and the paste field are at least 44 px.
+- [ ] 320 px width and 200% zoom: every dialog or Sheet fits with no horizontal page scroll; the Card text and a long pasted link wrap.
+- [ ] Forced colours: the field border, the Card edge and the Close icon stay visible.
 - [ ] No AI runs here, so no RunBadge.
 
 ### S1.5 Workspace switcher
@@ -353,13 +365,13 @@ Screens not fully designed are listed in [review.md](review.md#not-fully-designe
 | Who sees it | Every signed-in person |
 | Route | Menu over any `/w/:wid/...` route; choosing a workspace navigates to `/w/:newWid/...` |
 | Wave · priority | 1 · Must (from the feature map: Workspaces: personal, group, organisation) |
-| Purpose | Show which workspace and role you're in, and switch between Personal, group and organisation workspaces, join one with a code, or create one. |
+| Purpose | Show which workspace and role you're in, and switch between Personal, group and organisation workspaces, join one with an invite link, or create one. |
 | shadcn/ui | `pnpm dlx shadcn@latest add dropdown-menu drawer avatar skeleton sonner button tooltip`. Hand-built: none (sidebar team-switcher pattern). |
 
 **Layout regions**
 - Desktop and tablet: the WorkspaceSwitcher button is the first item of the StatusBar (avatar square, name, role, up-down chevron). Its menu is a Popover anchored below it (board: 92 px from the left, 52 px from the top), medium shadow.
 - Phone: the StatusBar shows the avatar and the name only (no role line). Tapping it opens a Sheet titled "Workspaces" with Close, listing the same groups and actions (`role="menu"` named "Workspaces" inside the Sheet).
-- Menu order: section "Personal", section "Groups", section "Organisations", divider, "Join with a code", "Create a workspace". Empty sections are not shown.
+- Menu order: section "Personal", section "Groups", section "Organisations", divider, "Join with an invite link", "Create a workspace". Empty sections are not shown.
 
 **Components**: WorkspaceSwitcher, Popover, Sheet (phone), Skeleton, Toast, IconButton, Icon.
 
@@ -376,12 +388,12 @@ Screens not fully designed are listed in [review.md](review.md#not-fully-designe
 **Copy**
 - Section headings: "Personal", "Groups", "Organisations".
 - Item role lines (sample): "Owner · 1 pack" (Personal), "Teacher" (Maths study group), "Learner · Batch 8B" (Bright Path Coaching).
-- Actions: "Join with a code" (key icon), "Create a workspace" (plus icon).
+- Actions: "Join with an invite link" (link icon), "Create a workspace" (plus icon).
 - Phone Sheet title: "Workspaces"; Close IconButton "Close".
 
 **Keyboard**
 - Enter, Space or Down Arrow on the button opens the menu with focus on the current item; Up/Down move; Home/End jump; Enter selects; Escape closes and returns focus to the button.
-- "Join with a code" opens S1.4 (`?join=1`) and focus moves into the Dialog.
+- "Join with an invite link" opens the S1.4 "Join with an invite link" dialog (`?join=1`) and focus moves to its paste field.
 
 **Acceptance criteria**
 - [ ] Switching keeps the same app when the new role has it (for example Library to Library), else opens the new role's first dock item (new rule, not on a board).
@@ -390,8 +402,9 @@ Screens not fully designed are listed in [review.md](review.md#not-fully-designe
 - [ ] Offline: workspaces with no downloaded packs are disabled with the "Not on this device yet" line; workspaces with downloaded packs open from cache.
 - [ ] Couldn't open: the URL and Dock stay on the previous workspace and the error Toast is announced assertively.
 - [ ] "Create a workspace" opens the create flow (not designed on these boards; see review gaps).
-- [ ] Desktop and tablet: the menu uses the native `popover` attribute, anchored to the switcher button (`popovertarget`); light dismiss (click outside) and Escape close it and return focus to the button.
-- [ ] Phone (below 600 px): the Sheet is a modal dialog named by its heading "Workspaces" (native `<dialog>` with `showModal()`; the board's `role="dialog" aria-modal="true"` describes the same semantics and is not added to a native dialog), with a visible Close; its bottom padding includes the safe-area inset.
+- [ ] Desktop and tablet: the menu is a shadcn DropdownMenu (Radix), anchored to the switcher button; clicking outside and Escape close it and return focus to the button.
+- [ ] Phone (below 600 px): the Sheet is a shadcn Drawer (a Radix modal dialog, `role="dialog"`, `aria-modal="true"`, labelled by its heading "Workspaces"), with a visible Close; its bottom padding includes the safe-area inset.
+- [ ] The menu has no "Join with a code" item and no code field; "Join with an invite link" is the only join action.
 - [ ] Under `pointer: coarse` each menu item and Close is at least 44 px tall.
 - [ ] 320 px width and 200% zoom: the menu fits the viewport with 16 px gutters, names wrap instead of being cut off, no horizontal page scroll.
 - [ ] Forced colours: the current item keeps a visible outline and its check icon.
@@ -405,14 +418,14 @@ Screens not fully designed are listed in [review.md](review.md#not-fully-designe
 | Who sees it | Learners (any workspace) with no plan yet: no assigned packs and no packs of their own |
 | Route | `/w/:wid/today` |
 | Wave · priority | 1 · Must (from the feature map: Device readiness and model download; Adaptive daily plan) |
-| Purpose | Make the first open useful: start the on-device model download and offer a first pack (the sample chapter, own notes, or a code from a teacher). |
+| Purpose | Make the first open useful: start the on-device model download (desktop and tablet), say plainly that tutoring uses the cloud (phone), and offer a first pack (the sample chapter, own notes, or an invite link from a teacher). |
 | shadcn/ui | `pnpm dlx shadcn@latest add sidebar button tooltip badge kbd dropdown-menu popover drawer sonner card progress empty spinner`. Hand-built: StatusBar, phone bottom-bar Dock (from S1.9), ModelStatus (composed from `card`, `progress`, `badge`). |
 
 **Layout regions**
 - Desktop: full shell (learner Dock, Today current; StatusBar with ModelStatus chip "Set up offline tutoring"). Stage, capped at 960 px and left-aligned: page head ("Today" and the date), ModelStatus card, EmptyState.
 - Tablet portrait (834 × 1112): rail Dock; the StatusBar command trigger narrows to a 220 px basis; same stage order.
-- Phone (390 × 844): phone StatusBar (workspace name, search button, account), stage in one column, bottom bar Dock (Today, Library, Snap, Progress, More). The ModelStatus card shows in the stage; there is no model chip on phone.
-- One primary action per screen: while the ModelStatus card shows, "Get this device ready" is the only primary button; the EmptyState buttons are secondary and ghost.
+- Phone (390 × 844): phone StatusBar (workspace name, search button, account), stage in one column, bottom bar Dock (Today, Library, Snap, Progress, More). Phones use the phone web app and run no on-device model, so the stage shows the phone cloud card ("Tutoring on this phone uses the cloud", cloud icon, no buttons) in place of the ModelStatus card; there is no model chip and no download on phone.
+- One primary action per screen: on desktop and tablet, while the ModelStatus card shows, "Get this device ready" is the only primary button; the EmptyState buttons are secondary and ghost. The phone card has no button.
 
 **Components**: StatusBar, Dock, ModelStatus (card and chip), EmptyState, Button, Link, Icon. The EmptyState text has no highlight mark (the highlight is reserved for the learner's own highlights).
 
@@ -423,6 +436,7 @@ Screens not fully designed are listed in [review.md](review.md#not-fully-designe
 | Not set up | First run, model available, not downloaded | ModelStatus card (`section` labelled by its `h2`) heading "Set up offline tutoring", text "Download the on-device model once. It's a few gigabytes and can take a while. After that, hints, explanations and grading work without internet. You can keep using the app while it downloads.", Buttons "Get this device ready" (primary), "Not now" (ghost). |
 | Other device states | `kernel.status().device` | The card shows the matching S1.8 state with the same copy (Checking, Downloading, Paused, Ready once, Cloud only, Not enough space, Download stopped). |
 | Not now | "Not now" pressed | Card is removed from Today; the chip stays "Set up offline tutoring" and still opens S1.8. |
+| Phone | Opened on a phone (phone web app) | Card (`section` labelled by its `h2`, cloud icon) heading "Tutoring on this phone uses the cloud", text "Hints, explanations and grading need a connection here. Reading, cards and multiple-choice practice work offline once a pack is downloaded." No buttons. |
 | No plan yet | No packs | EmptyState (planner icon) heading "No study plan yet", text and actions as in Copy. |
 | Plan exists | First pack assigned or built | This screen is replaced by the full Today (Wave 3 spec). |
 
@@ -430,24 +444,25 @@ Screens not fully designed are listed in [review.md](review.md#not-fully-designe
 - Page head: "Today"; sub is the date, format "Thursday, 20 November" (weekday, day, month).
 - EmptyState heading "No study plan yet"; text "Your plan is built from your packs and what you've already mastered. It appears when your teacher assigns a pack or when you add your own notes."
 - Buttons, in this order: "Open the sample chapter" (secondary, pack icon), "Add your own notes" (ghost, plus icon).
-- Line under the buttons: "Your own notes become a pack in your Personal workspace. Have a code from your teacher? " + Link "Join with a code".
+- Line under the buttons (plain text, no link): "Your own notes become a pack in your Personal workspace. Got an invite link from your teacher? Open it on this device to join."
 
 **Keyboard**
-- Tab order: skip link ("Skip to content"), StatusBar, Dock, "Get this device ready", "Not now", "Open the sample chapter", "Add your own notes", "Join with a code".
+- Tab order: skip link ("Skip to content"), StatusBar, Dock, "Get this device ready", "Not now", "Open the sample chapter", "Add your own notes". Phone: the cloud card has no Tab stop, so Tab goes from the StatusBar to "Open the sample chapter".
 - After "Get this device ready", focus stays on the card, whose heading changes to the Downloading state.
 
 **Acceptance criteria**
 - [ ] "Get this device ready" starts the model download (`initializeDeviceModel`) and the card and chip switch to Downloading; the person can navigate away and the download continues.
 - [ ] "Not now" hides the card on Today for this device; the chip remains and opens `/settings/device`.
 - [ ] The Ready card shows once on Today after a finished download, then only the chip (S1.8).
-- [ ] "Add your own notes" opens S2.1 in the person's Personal workspace (switching workspace if the person is in a group or organisation workspace); "Open the sample chapter" opens the sample pack; "Join with a code" opens S1.4.
-- [ ] While the ModelStatus card shows, the screen has exactly one primary button ("Get this device ready"); "Open the sample chapter" is secondary and "Add your own notes" is ghost.
+- [ ] "Add your own notes" opens S2.1 in the person's Personal workspace (switching workspace if the person is in a group or organisation workspace); "Open the sample chapter" opens the sample pack. The invite line is plain text with no link or code field.
+- [ ] Phone: the phone cloud card shows instead of the ModelStatus card; there is no "Get this device ready", no download and no model chip. Its heading is an `h2` under the page `h1` "Today". The phone card is chosen by device (a phone), not by window width alone, so a narrow desktop window keeps the ModelStatus card (new rule, not on a board).
+- [ ] Desktop and tablet: while the ModelStatus card shows, the screen has exactly one primary button ("Get this device ready"); "Open the sample chapter" is secondary and "Add your own notes" is ghost.
 - [ ] The ModelStatus card heading is an `h2` under the page `h1` "Today"; the EmptyState heading "No study plan yet" is also an `h2`.
 - [ ] No AI result appears in the first-run state, so no RunBadge.
 - [ ] Offline: the page renders from cache; "Get this device ready" is disabled with the hint "Downloading needs the internet." (new, not on a board); the EmptyState actions that need nothing online still work.
 - [ ] No local model and cloud-only device: the card shows "This device will use cloud tutoring" (S1.8) instead of the set-up card.
 - [ ] ModelStatus progress changes are announced at 25% steps and on finish through the shell's `#sr-status` live region.
-- [ ] Under `pointer: coarse` all buttons and the link are at least 44 px tall.
+- [ ] Under `pointer: coarse` all buttons are at least 44 px tall.
 - [ ] The card and EmptyState respond to the stage width (container query): below 560 px of stage width their buttons stack and wrap their labels.
 - [ ] 320 px width and 200% zoom: the card and EmptyState reflow with no horizontal page scroll.
 - [ ] Phone: the bottom Dock and the StatusBar respect the safe-area insets (S1.9).
@@ -466,7 +481,7 @@ Screens not fully designed are listed in [review.md](review.md#not-fully-designe
 
 **Layout regions**
 - Desktop and tablet: modal palette over a scrim, aligned to the top with 96 px above it, large shadow. Rows: search row (search icon, input, mic IconButton), results listbox grouped under overline headings, footer with key hints.
-- Phone: full-screen page: search row 56 px tall with a back-arrow IconButton "Close", the input, and the mic IconButton; the list fills the rest. No footer.
+- Phone: full-screen page: search row 56 px tall with a back-arrow IconButton "Close", the input, and the mic IconButton; the list fills the rest. No footer. Phones run no on-device model, so AI rows carry RunHint "Uses the cloud" (board: "Quiz me on Linear equations").
 - Rows show where an action will run with a RunHint (glyph and words, not a button) at the row's end. RunBadge is never shown in the palette: RunBadge is only for results, RunHint is the pattern before an action runs.
 
 **Components**: CommandPalette, RunHint, IconButton, Icon. Kernel task: intent classification (`kernel.run`, light interactive task).
@@ -506,11 +521,12 @@ Screens not fully designed are listed in [review.md](review.md#not-fully-designe
 - [ ] Nothing that changes data runs from free text without the Confirm row and an explicit Enter.
 - [ ] Offline, a cloud-only action run with Enter is queued: it appears in the Waiting tasks list (S1.10) with the row's title, and its result later carries RunBadge "Cloud" (while waiting, "Will run when online").
 - [ ] Allowance reached (Kernel rule 7): cloud-only rows show the README copy "Your workspace has used this month's cloud allowance. On-device tutoring still works." as the note row and do not run.
-- [ ] The "Understanding" row appears within 400 ms of the pause; on a CPU-only device the on-device answer can take about 3 s, so the row stays until the result arrives.
+- [ ] The "Understanding" row appears within 0.4 s of the pause. The on-device answer targets 3 s on a capable device with the model warm, so the row stays until the result arrives.
+- [ ] Phone: every AI row shows RunHint "Uses the cloud", never "Runs on this device"; free text is understood in the cloud ("Understood in the cloud" state), and offline the "Can't understand offline" row shows. Queued results carry "Will run when online".
 - [ ] The input is a combobox with `aria-activedescendant` pointing to the selected option (each option has an id); the selected option's accessible name includes its hint and RunHint label; results are announced politely as "N results" (new, not on a board), not per keystroke.
 - [ ] Status rows ("Working out what you mean…", "We couldn't work that out…", the note rows) are not options: they sit in a `role="status"` line outside the listbox, so arrow keys never land on them.
 - [ ] Voice has a typed alternative (the input itself) and nothing runs by voice without Enter.
-- [ ] The palette is a native `<dialog>` opened with `showModal()` on desktop, tablet and phone, named "Command palette"; it has no `role="dialog"` or `aria-modal` attributes. Focus starts in the input, the page behind is inert, focus returns to the opener on close, and Back closes it.
+- [ ] The palette is a shadcn CommandDialog (Radix Dialog) on desktop, tablet and phone, named "Command palette"; `role="dialog"` and `aria-modal="true"` are set by Radix. Focus starts in the input, the page behind is hidden from assistive technology, focus returns to the opener on close, and Back closes it.
 - [ ] Phone: full-screen layout, Close is a visible button; the search row clears the top safe-area inset.
 - [ ] Under `pointer: coarse` every row, the mic and Close are at least 44 px tall.
 - [ ] 320 px width and 200% zoom: long row titles wrap, the RunHint moves under the title, no horizontal page scroll.
@@ -531,7 +547,7 @@ Screens not fully designed are listed in [review.md](review.md#not-fully-designe
 **Layout regions**
 - Desktop `/settings/device`: full shell (Dock: Settings current; ModelStatus chip "Getting ready · 42%"). Stage: Breadcrumb "Settings › This device", page head, ModelStatus card (full width), then a 2-column grid: "Stored on this device" Card and "Where AI runs" Card.
 - Tablet and narrow windows: same; the grid becomes one column below 560 px of stage width (container query on the stage) (no tablet board).
-- Phone: one column; StatusBar has no model chip, so the card is the only status display (no phone board).
+- Phone: one column; StatusBar has no model chip (no phone board). Phones use the phone web app and run no on-device model, so the page shows the S1.6 phone card "Tutoring on this phone uses the cloud" in place of the ModelStatus card, with no download (new placement, not on a board).
 - Onboarding device step (`W3-Onboard-Device`, specified with onboarding in S3.2): focus layout (no Dock), content 680 px centred: overline "Step 1 of 4" over a Progress bar at 25% (`role="progressbar"`, name "Setup progress"); h1 "Get this device ready"; sub "Hints, explanations and grading can run on this device, so they keep working offline. It's a one-time download of a few gigabytes."; a ModelStatus card, heading "This device can tutor offline", text "You can keep going while it downloads. The cloud answers until it finishes."; then a row with "Not now" (ghost) and "Get this device ready" (primary, large, arrow-right icon), the same labels as the S1.8 card.
 
 **Components**: ModelStatus (card and chip), Progress, Breadcrumb, Card, List, Button, RunBadge, Icon. Screen-specific: trace definition list (`dl.trace`).
@@ -544,8 +560,8 @@ Screens not fully designed are listed in [review.md](review.md#not-fully-designe
 | Not set up | Model available, not downloaded | Heading "Set up offline tutoring"; text "Download the on-device model once. It's a few gigabytes and can take a while. After that, hints, explanations and grading work without internet. You can keep using the app while it downloads."; Buttons "Get this device ready" (primary), "Not now" (ghost). Chip: download icon + "Set up offline tutoring". |
 | Downloading | After "Get this device ready" | Download icon; heading "Getting this device ready for offline tutoring"; text "You can keep studying. The cloud answers until this finishes."; Progress (`role="progressbar"`, label "Model download"); meta left "42% downloaded", right "Keep this tab open, or install the app". Chip: ring + "Getting ready · 42%". |
 | Paused | Connection lost mid-download | Clock icon; heading "Download paused"; text "You're offline. The download continues when you're back online."; Progress in queued tone; meta "63% downloaded". Chip: alert icon + "Download paused". |
-| Ready | Download finished (shown once on Today, then only the chip) | Device icon; heading "Offline tutoring is ready"; text "Hints, explanations and grading now run on this device, online or off. On-device answers are in English, German, Spanish, French and Japanese; other languages use the cloud." Chip: device icon + "Offline tutoring ready". |
-| Cloud only | Browser or hardware can't run the model | Cloud icon; heading "This device will use cloud tutoring"; text "Everything works while you're online. Offline tutoring needs a supported device: Chrome on a capable desktop or laptop, or a supported Android phone." Chip: cloud icon + "Cloud tutoring". |
+| Ready | Download finished (shown once on Today, then only the chip) | Device icon; heading "Offline tutoring is ready"; text "Hints, explanations and grading now run on this device, online or off. On-device answers are in English. Other languages use the cloud." Chip: device icon + "Offline tutoring ready". |
+| Cloud only | Browser or hardware can't run the model | Cloud icon; heading "This device will use cloud tutoring"; text "Everything works while you're online. Offline tutoring needs Chrome on a capable desktop or laptop." Chip: cloud icon + "Cloud tutoring". |
 | Not enough space | Storage quota too small | Alert icon; heading "Not enough storage space"; text "The on-device model needs a few gigabytes free. Free up space, then try again. Cloud tutoring works meanwhile."; Button "Try again" (small, refresh icon). Chip: as Paused tone with "Not enough space" (new, not on a board). |
 | Download stopped | Any other failure | Alert icon; heading "The download stopped"; text "Something interrupted it. Try again; it continues from where it stopped. Cloud tutoring works meanwhile."; Button "Try again" (small, refresh icon). Chip: "Download stopped" (new, not on a board). |
 
@@ -553,8 +569,8 @@ Screens not fully designed are listed in [review.md](review.md#not-fully-designe
 - Breadcrumb: "Settings", "This device".
 - Head "This device"; sub "What runs here, what's stored here, and what waits for a connection."
 - "Stored on this device" Card: rows "Linear equations" / "Version 2 · available offline" and "Audio lessons" / "2 lessons · available offline", each with Button "Remove" (small, ghost).
-- "Where AI runs" Card: "Short tasks like hints, explanations and grading run on this device when it's ready. Longer tasks, web research and audio use the cloud. Every result shows where it ran."; rows "Now": RunBadge "Cloud" + "until the download finishes"; "On-device languages": "English, German, Spanish, French, Japanese".
-- "Now" row in other states (new, not on a board): Ready: RunBadge "On this device" + "for short tasks"; Cloud only, Not set up, Not enough space, Download stopped: RunBadge "Cloud" + "for every task".
+- "Where AI runs" Card: "Short tasks like hints, explanations and grading run on this device when it's ready. Longer tasks, web research and audio use the cloud. Every result shows where it ran."; rows "Now": RunBadge "Cloud" + "until the download finishes"; "On-device languages": "English (other languages use the cloud)".
+- "Now" row in other states (new, not on a board): Ready: RunBadge "On this device" + "for short tasks"; Cloud only, Not set up, Not enough space, Download stopped: RunBadge "Cloud" + "for every task". Phone: RunBadge "Cloud" + "for every task" online, RunBadge "Will run when online" offline.
 - Chip accessible name: "<chip label>. Device settings".
 
 **Keyboard**
@@ -563,6 +579,8 @@ Screens not fully designed are listed in [review.md](review.md#not-fully-designe
 
 **Acceptance criteria**
 - [ ] The card and chip state come only from `kernel.status().device` plus download progress; both always agree.
+- [ ] Phone: no ModelStatus states, no download and no "On this device" RunBadge; the phone cloud card shows and the "Now" row reads "Cloud" online or "Will run when online" offline. No copy mentions an Android app or on-device tutoring on phones.
+- [ ] Ready card and "Where AI runs" name English as the only on-device language; a result in another language runs in the cloud with the reason "On-device answers are in English, so the cloud answered this one."
 - [ ] The download never blocks the app: every other route stays usable while Downloading, Paused or Checking.
 - [ ] During Downloading, AI results carry the RunBadge "Cloud" (Kernel rule 6) until Ready; after Ready, light interactive tasks carry "On this device" (rule 5).
 - [ ] Offline during download shows Paused; reconnecting resumes from the stopped point without user action.
@@ -599,10 +617,9 @@ Screens not fully designed are listed in [review.md](review.md#not-fully-designe
 - Desktop Dock, top to bottom: product mark (a link named "Home"), role apps, spacer, "Settings" at the bottom.
   - Learner: Today, Library, Snap & Solve, Notes, Planner, Progress.
   - Teacher: Home, Library, Pack Builder, Batches, Assignments, Tests, Insights.
-  - Admin: Members, Usage, Policy, Plan.
-  - Owner (or Admin who also teaches): the teacher set, a separator, then the admin set. This dense Dock hides its labels in windows 860 px tall or less (600 px wide or more); names stay as accessible text and tooltips, items stay 44 px tall.
+  - Owner and Admin: the teacher set, a separator, then the admin apps (Members, Usage, Policy, Plan). Each person has one role, and Owners and Admins can do everything a Teacher can, so there is no admin-only Dock. This dense Dock hides its labels in windows 860 px tall or less (600 px wide or more); names stay as accessible text and tooltips, items stay 44 px tall.
   - Personal workspace: the learner set; Library offers "Add sources".
-- Phone bar: Learner: Today, Library, Snap, Progress, More. Teacher: Home, Library, Batches, Insights, More. Admin: Members, Usage, Policy, More. Owner: Home, Insights, Usage, Members, More.
+- Phone bar: Learner: Today, Library, Snap, Progress, More. Teacher: Home, Library, Batches, Insights, More. Owner and Admin: Home, Insights, Usage, Members, More. There is no admin-only phone bar.
 - Phone More Sheet (learner, drawn): "Notes", "Planner", "Settings". Other roles: the role's remaining apps in Dock order, then "Settings" (new, not on a board).
 - Desktop StatusBar, left to right: WorkspaceSwitcher, command trigger, spacer, sync chip, QueueIndicator chip (only when above 0), ModelStatus chip, account button (avatar).
 - Phone StatusBar: WorkspaceSwitcher (name only), spacer, status chip (only when not normal, for example offline), search IconButton, account button.
@@ -615,7 +632,7 @@ Screens not fully designed are listed in [review.md](review.md#not-fully-designe
 |---|---|---|
 | Synced | All local events flushed | Sync chip: synced icon + "Synced". |
 | Syncing | Flush in progress | Sync chip: sync icon + "Syncing…". |
-| Offline | No connection | Sync chip in a neutral tone (never red): offline icon + "Offline". Announced once: "You're offline. On-device tutoring still works." Phone: status chip with offline icon and the text "Offline", or "2 waiting" when tasks wait; accessible name "Offline. Status details" or "Offline, 2 waiting. Status details". |
+| Offline | No connection | Sync chip in a neutral tone (never red): offline icon + "Offline". Announced once: "You're offline. On-device tutoring still works." On a phone, which has no on-device tutoring, the announcement is "You're offline. Reading, cards and multiple-choice practice still work." (new, not on a board). Phone: status chip with offline icon and the text "Offline", or "2 waiting" when tasks wait; accessible name "Offline. Status details" or "Offline, 2 waiting. Status details". |
 | Sync needs attention | Sync failed repeatedly | Sync chip: alert icon + "Sync needs attention". |
 | Offline popover | Offline chip pressed | Popover title "You're offline", text "On-device tutoring still works. Your progress is saved on this device and syncs when you're back online.", actions "Try to reconnect" (refresh icon), "See 2 waiting tasks" (clock icon, only when tasks wait; opens S1.10). |
 | Queue chip | Cloud tasks queued, running or parked | QueueIndicator chip, with full behaviour in S1.10: "2 waiting" (amber, clock), "Running 1 of 2" (blue, spinner), "1 needs attention" (red, alert; "2 need attention" for more than one). Hidden when the count is 0. |
@@ -642,17 +659,18 @@ Screens not fully designed are listed in [review.md](review.md#not-fully-designe
 
 **Acceptance criteria**
 - [ ] The Dock renders exactly the role's apps in the listed order; switching workspace never reorders items present in both roles.
-- [ ] Owner and Admin-who-teaches see the teacher set, a `role="separator"`, then the admin set; in windows 860 px tall or less the dense Dock shows icons only, with each name still exposed as text and as a tooltip.
+- [ ] Owner and Admin see the teacher set, a `role="separator"`, then the admin set; no role renders the admin apps alone, on desktop or phone; in windows 860 px tall or less the dense Dock shows icons only, with each name still exposed as text and as a tooltip.
 - [ ] The product mark in the desktop Dock is an `<a>` named "Home" (not an image) that opens the role's first Dock item.
 - [ ] Below 600 px the Dock is a bottom bar of four apps and More; More opens a Sheet with the remaining apps and Settings.
 - [ ] The skip link "Skip to content" is the first Tab stop on every shell page, is visible when focused, and moves focus to `main#stage`.
 - [ ] Every shell contains exactly one `#sr-status` element (`role="status"`, `aria-live="polite"`, visually hidden), present and empty at load. Sync, model and queue changes are announced through it; offline is announced once per change, never as an error.
 - [ ] The QueueIndicator renders only when the queue count is above 0 and its count is in its accessible name (S1.10).
-- [ ] The sync details, the queue list and the account menu are native `popover` elements anchored to their chip or button (`popovertarget`); they close on Escape and on light dismiss, and focus returns to the control that opened them. Menus inside them follow the menu pattern; other content is non-modal.
-- [ ] Every Sheet (More, Workspaces, Join, Waiting tasks, phone Panels) is a modal dialog named by its heading, with a visible Close: a native `<dialog>` opened with `showModal()` and `aria-labelledby` on the heading; the boards draw it as `role="dialog" aria-modal="true"`, which the native element provides, so those attributes are not added.
+- [ ] The sync details and the queue list are shadcn Popovers (Radix) and the account menu is a shadcn DropdownMenu (Radix), each anchored to its chip or button; they close on Escape and on a click outside, and focus returns to the control that opened them. Menus follow the menu pattern; other content is non-modal.
+- [ ] Every Sheet (More, Workspaces, Join, Waiting tasks, phone Panels) is a modal dialog named by its heading, with a visible Close: a shadcn Drawer or Sheet (Radix Dialog) with `role="dialog"`, `aria-modal="true"` and `aria-labelledby` on the heading, as the boards draw it.
 - [ ] Every AI result anywhere in the shell carries a RunBadge; pressing it opens the TraceDrawer (Panel on desktop, Sheet on phone) and Escape returns focus to the badge. Controls that will start an AI task carry a RunHint instead ("Uses the cloud" or "Runs on this device"), never a RunBadge.
 - [ ] The StatusBar `header` and Dock `nav` are landmarks; the Stage is the only `main`.
 - [ ] Emulated offline: the app shell loads from the service worker; the sync chip shows "Offline"; cloud tasks join the queue (S1.10) with RunBadge "Will run when online".
+- [ ] Phone (phone web app): no result carries RunBadge "On this device". AI results show "Cloud" online and "Will run when online" offline, and controls that start AI show RunHint "Uses the cloud".
 - [ ] Single-key shortcuts fire only while their component has focus; pressing a letter with focus in the StatusBar, the Dock or a text field triggers nothing.
 - [ ] Under `pointer: coarse` (any touch screen, not only phone widths) Dock items, chips, IconButtons, buttons, tabs and menu items are at least 44 px; RunBadges and citations keep their small visual and get a 44 px hit area. Fine pointers: targets at least 24 px.
 - [ ] Phone: on a device with a notch and a home indicator, the StatusBar content sits below the top safe-area inset and the Dock items sit above the bottom inset (check in a simulator with `viewport-fit=cover`).
@@ -709,12 +727,12 @@ Screens not fully designed are listed in [review.md](review.md#not-fully-designe
 
 **Acceptance criteria**
 - [ ] The chip renders only when the queue count is above 0; its count and state are in its visible text and its accessible name, and state is never shown by colour alone (each state has its own icon and words).
-- [ ] Desktop and tablet: the list is a native `popover` element anchored to the chip (`popovertarget`), non-modal; the page behind stays usable.
-- [ ] Phone: the Sheet is a modal dialog named by its heading (native `<dialog>` with `showModal()`, `aria-labelledby` on the h2; the board's `role="dialog" aria-modal="true"` is implicit and not added), with a visible Close; Back closes it.
+- [ ] Desktop and tablet: the list is a shadcn Popover (Radix) anchored to the chip, non-modal; the page behind stays usable.
+- [ ] Phone: the Sheet is a shadcn Drawer (Radix Dialog) named by its heading (`role="dialog"`, `aria-modal="true"`, `aria-labelledby` on the h2), with a visible Close; Back closes it.
 - [ ] Rows are listed first in, first out, and run in that order on reconnect; draining starts within seconds of the connection returning, without user action.
 - [ ] "Cancel" removes the job from the device's queue; it never runs and nothing is sent to the cloud for it.
 - [ ] Rate-limited tasks retry with exponential backoff up to 5 attempts; after the fifth failure the task is parked, the chip turns to "needs attention", and "Retry" re-queues it with the attempt count reset.
-- [ ] Only cloud tasks are queued. Tasks the device can run (hints, explanations, grading with a ready local model) never appear here.
+- [ ] Only cloud tasks are queued. Tasks the device can run (hints, explanations, grading with a ready local model) never appear here. On a phone there is no local model, so hints, explanations and grading asked for offline are cloud tasks and do appear here, with RunBadge "Will run when online".
 - [ ] Allowance reached: waiting tasks are kept, not run and not dropped; they run when the allowance resets or an admin raises it.
 - [ ] When a task finishes, its result carries RunBadge "Cloud"; the Toast's "Open" goes to that result (for example the Snap & Solve worked solution).
 - [ ] Count changes, cancellations and parked tasks are announced once through the shell's `#sr-status` live region; retries are not announced; the done Toast is announced politely.
@@ -740,7 +758,7 @@ Screens not fully designed are listed in [review.md](review.md#not-fully-designe
 - Desktop (board 1440 × 1180, stage scrolls): teacher shell, Dock "Pack Builder" current. Stage: Breadcrumb, page head, settings grid (Pack title across three columns, then Subject profile, Level, Language), "Sources" section (UploadDropzone, file list, Add a link), "What to include" section (2-column checkbox grid), footer Card (summary left; actions right: "Save draft", the RunHint "Uses the cloud", "Build pack"). Quick outline is a side Panel (380 px) beside the Stage when open.
 - The settings grid (3 columns) drops to 2 columns below 880 px and to 1 column below 560 px of stage width; the checkbox grid drops to 1 column below 560 px (container queries on the stage).
 - Tablet portrait: same stage; command trigger basis 200 px; no Panel drawn. Quick outline opens as a Panel over the Stage.
-- Phone (no board): one column; settings fields stack; Quick outline opens as a Sheet; footer actions stack full width with the RunHint above "Build pack".
+- Phone (no board): one column; settings fields stack; Quick outline opens as a Sheet; footer actions stack full width with the RunHint above "Build pack". Phones run no on-device model, so "Preview outline" carries RunHint "Uses the cloud" and the outline carries RunBadge "Cloud".
 
 **Components**: Breadcrumb, TextField, Select, UploadDropzone, List (file list), Checkbox, Card, Button, IconButton, Panel, Sheet (phone), StreamText, RunBadge (results only), RunHint, Banner, Icon.
 
@@ -757,7 +775,7 @@ Screens not fully designed are listed in [review.md](review.md#not-fully-designe
 | Quick outline done | Stream finished | Full list; footer left "From pages 1–9 only", right RunBadge "On this device". |
 | Quick outline stopped | "Stop" pressed | Partial list kept, muted; status "Stopped" with Button "Retry" (StreamText card copy). |
 | Quick outline in the cloud | Local model not ready, online (Kernel rule 6) | Status "Asking the cloud…"; RunBadge "Cloud"; intro "A short outline of the first section, so you can check we read your material right before the full build." (new, not on a board). |
-| Quick outline unavailable | Offline and no local model | "Preview outline" disabled; hint "Quick outline needs offline tutoring on this device, or a connection." (new, not on a board). |
+| Quick outline unavailable | Offline and no local model | "Preview outline" disabled; hint "Quick outline needs offline tutoring on this device, or a connection." (new, not on a board). On a phone: "Quick outline needs a connection on this phone." (new, not on a board). |
 | Offline | No connection | Card with Banner (`neutral`): title "Building a pack needs the internet", text "Your sources are saved here. Start the build now and it runs when you're back online."; row: RunBadge "Will run when online", Button "Build when online" (primary). |
 | Cloud allowance reached | Workspace over its advisory monthly limit | Card with Banner (`warning`): title "Your workspace has used this month's cloud allowance", text "This advisory limit pauses pack builds until it resets on 1 December. An admin can raise it. Learners can keep studying published packs."; row: Link "Ask an admin", "Build pack" disabled. (Date is sample data.) |
 | Draft saved | "Save draft" pressed | Toast "Draft saved" (new, not on a board); the pack appears under Library "Drafts" with "Draft · not built". |
@@ -768,7 +786,7 @@ Screens not fully designed are listed in [review.md](review.md#not-fully-designe
 - Field labels: "Pack title", "Subject profile", "Level", "Language" (sample values "Linear equations", "School maths", "Grade 8", "English").
 - Section "Sources": dropzone strings as above; Buttons "Choose files" and "Paste text" (ghost); field "Add a link", placeholder "https://", Button "Add link". Remove buttons: "Remove <file name>", "Remove link".
 - Section "What to include" (label, then sub-line): "Explanations at three levels" / "Simple, standard and deep" (checked, disabled); "Questions, hints and rubrics" / "Hints never give the final answer" (checked, disabled); "Diagrams" / "Drawn as clean line art" (checked); "Audio lessons" / "A narrated lesson and a two-teacher discussion" (unchecked); "Check facts and add references" / "Uses web search" (checked); "Check numeric answer keys" / "Runs the maths to confirm each answer" (checked).
-- Footer Card: "Ready to build"; "3 sources. Building uses the cloud once; this workspace has used 72% of this month's cloud allowance. You can leave this page; the build keeps going." (source count and percentage are sample data); Buttons "Save draft" (ghost), then RunHint "Uses the cloud" (cloud glyph and words, not a button), then "Build pack" (primary, large).
+- Footer Card: "Ready to build"; "3 sources. Building uses the cloud once. You can leave this page; the build keeps going." (source count is sample data; no allowance figure); Buttons "Save draft" (ghost), then RunHint "Uses the cloud" (cloud glyph and words, not a button), then "Build pack" (primary, large).
 - Quick outline Panel: heading "Quick outline"; Close "Close quick outline"; intro "A short outline of the first section, written on this device so you can check we read your material right before the full build."; footer note "The full build reads every page and writes the pack in the cloud, once. Every learner then uses that same pack."
 - Trigger Button: "Preview outline" (label taken from the states board trigger; placement not drawn, see review gaps).
 
@@ -785,11 +803,12 @@ Screens not fully designed are listed in [review.md](review.md#not-fully-designe
 - [ ] "Build pack" creates the pack draft, starts the build job and navigates to S2.2 (`/w/:wid/builder/:packId/build`).
 - [ ] Offline: "Build pack" is replaced by "Build when online"; pressing it queues the build (QueueIndicator count +1, RunBadge "Will run when online") and the build starts within seconds of reconnecting.
 - [ ] Allowance reached: "Build pack" is disabled and the Banner shows; studying published packs is unaffected.
-- [ ] Before the build, "Build pack" carries the RunHint "Uses the cloud" (not a RunBadge, not focusable, its text part of the button's description via `aria-describedby`); the allowance line shows this workspace's real share used this month.
+- [ ] Before the build, "Build pack" carries the RunHint "Uses the cloud" (not a RunBadge, not focusable, its text part of the button's description via `aria-describedby`).
+- [ ] Teachers never see allowance figures here: no share used, no task count and no money estimate. The only allowance copy is the "Cloud allowance reached" Banner, which has no numbers.
 - [ ] "Preview outline" carries a RunHint for the route it will use: "Runs on this device" when the local model is ready, "Uses the cloud" otherwise (new placement, not on a board). The finished outline carries a RunBadge.
-- [ ] Quick outline runs through `kernel.stream` on the extracted text of the first section only; the footer RunBadge matches the trace target; the first status line appears within 400 ms; on a CPU-only device the first words can take about 3 s.
+- [ ] Quick outline runs through `kernel.stream` on the extracted text of the first section only; the footer RunBadge matches the trace target; the first status line appears within 0.4 s; the first words appear within 3 s on a capable device with the model warm.
 - [ ] Quick outline output streams at on-device speed (about 40 characters a second) and is capped to the first section ("From pages 1–9 only" reflects the real page range).
-- [ ] If the pack Language is not English, German, Spanish, French or Japanese, Quick outline runs in the cloud with the README copy "On-device answers are in English, German, Spanish, French and Japanese, so the cloud answered this one." as the RunBadge reason.
+- [ ] If the pack Language is not English, Quick outline runs in the cloud with the copy "On-device answers are in English, so the cloud answered this one." as the RunBadge reason.
 - [ ] The Quick outline container is `aria-live="polite"` with `aria-busy="true"` while streaming and announces once when done.
 - [ ] File status changes are announced politely through `#sr-status`; each row error is linked to its remove button and row with `aria-describedby`.
 - [ ] Tablet: Panel opens over the Stage; phone: Sheet (modal dialog named "Quick outline", visible Close).
@@ -848,7 +867,7 @@ Screens not fully designed are listed in [review.md](review.md#not-fully-designe
 - [ ] Closing the tab and reopening Pack Builder resumes from the last checkpoint and shows the Resumed Toast.
 - [ ] Offline: the Banner shows, the running step shows "Paused" with RunBadge "Will run when online", and the build resumes on reconnect without user action.
 - [ ] Allowance reached mid-build: remaining steps pause with the S2.1 Banner (`warning`) "Your workspace has used this month's cloud allowance" / "This advisory limit pauses pack builds until it resets on 1 December. An admin can raise it. Learners can keep studying published packs." (reuse); finished sections are kept.
-- [ ] "Cancel build" opens a native `<dialog>` with `showModal()` (no `role="dialog"` or `aria-modal` attributes); "Keep building" has `autofocus`, so Enter right after opening never cancels; Escape equals "Keep building" and focus returns to "Cancel build".
+- [ ] "Cancel build" opens a shadcn AlertDialog (Radix): `role="alertdialog"`, labelled by its title and described by its text. "Keep building" (the AlertDialog Cancel) gets focus on open, so Enter right after opening never cancels; Escape equals "Keep building" and focus returns to "Cancel build".
 - [ ] "Review what's ready" opens S2.3 for the first finished concept while the build continues.
 - [ ] The Ready to review card's counts come from the assembled draft; "Review pack" opens S2.3 at the first item that needs review.
 - [ ] Step status changes are announced politely (one announcement per step change, not per detail update): the step list is `aria-live="polite"`, or the shell's `#sr-status` carries the change.
@@ -1040,7 +1059,7 @@ Screens not fully designed are listed in [review.md](review.md#not-fully-designe
 | Boards | `W2-Publish`, `W2-Publish-States` |
 | Who sees it | Teachers and Personal-workspace owners (publish); learners see the new-version Banner (S2.7) |
 | Route | Publish Dialog: `?publish=1` on a review route; Published card and Version history: pack page (route for the Versions tab is not in the route table; see review gaps) |
-| Wave · priority | 2 · Must (from the feature map: Publish and offline sync); versions: Should (Pack versions and update prompts); share link: Should (Sharing: private, workspace, copy by link) |
+| Wave · priority | 2 · Must (from the feature map: Publish and offline sync); versions: Should (Pack versions and update prompts); share by link: Should, off unless an owner allows it in Policy (Sharing: private, workspace, copy by link) |
 | Purpose | Publish an immutable version to the right people, saying who gets it and what happens next, then track delivery and start the next version. |
 | shadcn/ui | `pnpm dlx shadcn@latest add dialog drawer radio-group checkbox field input label form button card progress item alert badge sonner spinner tooltip`. Hand-built: none (the "Published" tag is `badge`; card-style radio options are a `radio-group` customisation). |
 
@@ -1056,23 +1075,23 @@ Screens not fully designed are listed in [review.md](review.md#not-fully-designe
 | State | Trigger | What shows (exact copy in quotes) |
 |---|---|---|
 | Blocked | "Publish…" while checks are unresolved | Dialog "Fix 2 things before publishing"; List with links "Q14 answer key didn't match the maths", "Word problems: no diagram" (chevron icons). Close IconButton "Close" (new, not on a board). |
-| Ready to publish | Checks clear, "Publish…" pressed | Dialog title "Publish version 1?"; meta "Linear equations · 12 concepts · 48 questions · 6 diagrams"; radio group and batches as in Copy; consequence "38 learners get version 1 the next time they sync. Published versions can't be edited; to change something later, publish version 2. Progress carries over between versions."; footer "Cancel" (ghost), "Publish to 2 batches" (primary). |
+| Ready to publish | Checks clear, "Publish…" pressed | Dialog title "Publish version 1?"; meta "Linear equations · 12 concepts · 48 questions · 6 diagrams"; radio group ("Batches I choose" checked by default; "Anyone with the link" disabled) and batches as in Copy; consequence "38 learners get version 1 the next time they sync. Published versions can't be edited; to change something later, publish version 2. Progress carries over between versions."; footer "Cancel" (ghost), "Publish to 2 batches" (primary). |
 | Publishing | After confirming | Body "Publishing version 1 to Batch 8A and Batch 8B…"; "Cancel" disabled; primary "Publishing…" with spinner, `aria-busy="true"`. |
 | Publish failed | Write failed | Banner (`danger`) in the Dialog: "That didn't work. Try again." (README copy); buttons enabled again. |
-| Published | Pack page after publishing | Card heading "Version 1 is published" + tag "Published" (check icon); text "Learners get it on their next sync. 12 of 38 have it on their devices so far."; Progress (32%); Buttons "Assign with a due date" (primary, small), "Copy share link" (small, link icon), "Edit as version 2" (small, ghost). |
+| Published | Pack page after publishing | Card heading "Version 1 is published" + tag "Published" (check icon); text "Learners get it on their next sync. 12 of 38 have it on their devices so far."; Progress (32%); Buttons "Assign with a due date" (primary, small), "Edit as version 2" (small, ghost). No "Copy share link" button. |
 | Version history | Pack page, Versions tab | List: "v2" / "Draft · Added word problems" / "Edited today by Riya Kapoor" + Button "Review"; "v1" / "Published 14 Nov" / "Batches 8A, 8B · 38 learners". |
-| Learner: new version | Learner opens Library after a newer version is published (here v2, which in the sample timeline is still a draft; this Banner belongs after a v2 publish) | Banner (`info`): "Version 2 of Linear equations is ready" / "It swaps in the next time you open the pack. Your progress carries over." |
-| Share by link | "Copy share link" pressed | Toast (`role="status"`, link icon) "Link copied. Anyone who opens it gets their own copy of version 1." |
+| Learner: new version | Learner opens Library after a publish (here v2, which in the sample timeline is still a draft; this Banner belongs after a v2 publish) | Banner (`info`): "Version 2 of Linear equations is ready" / "It swaps in the next time you open the pack. Your progress carries over." |
+| Share by link | Only when an owner allows sharing by link in Policy, and the teacher publishes with "Anyone with the link" | Toast (`role="status"`, link icon) "Link copied. Anyone who opens it gets their own copy of version 1." |
 
 **Copy**
-- Legend "Who gets it". Options (label / sub-line): "Only me" / "Only you can study it"; "Batches I choose" / "Learners get it on their devices and can study offline"; "Anyone with the link" / "They get their own copy".
+- Legend "Who gets it". Options (label / sub-line): "Only me" / "Only you can study it"; "Batches I choose" / "Learners get it on their devices and can study offline" (checked by default); "Anyone with the link" / "Turned off for this workspace. An owner can allow it in Policy." (disabled). When Policy › Features "Allow sharing packs by link" is on, the option is enabled and its sub-line reads "They get their own copy" (new, not on a board).
 - Batch rows: "Batch 8A" / "18 learners" (checked), "Batch 8B" / "20 learners" (checked), "Batch 9A" / "22 learners".
 - Field "What's in this version" with "(optional)"; placeholder "For example, Added word problems".
 - Primary label repeats the verb and target: "Publish to 2 batches" (count follows the checked batches). For "Only me": "Publish for me"; for "Anyone with the link": "Publish and copy link" (new, not on a board).
 
 **Keyboard**
-- Dialog opens with focus on the first radio of "Who gets it" (Dialog card: first focusable); focus is trapped; Escape cancels and returns focus to "Publish…".
-- Arrow keys change the radio choice; Space toggles batch checkboxes; Enter on the primary publishes.
+- Dialog opens with focus on the checked radio of "Who gets it" ("Batches I choose" by default); focus is trapped; Escape cancels and returns focus to "Publish…".
+- Arrow keys change the radio choice and skip the disabled "Anyone with the link"; Space toggles batch checkboxes; Enter on the primary publishes.
 
 **Acceptance criteria**
 - [ ] "Publish…" never opens the Ready Dialog while checks are unresolved; it opens the Blocked Dialog, whose items link to the items at fault.
@@ -1081,10 +1100,12 @@ Screens not fully designed are listed in [review.md](review.md#not-fully-designe
 - [ ] The consequence line's learner count equals the sum of checked batches' members; with no batch checked the primary is disabled.
 - [ ] Offline: the primary is disabled with hint "Publishing needs the internet." (new, not on a board); nothing half-publishes.
 - [ ] Published card: the device count updates as learners' devices report the version; progress bar has a text equivalent.
-- [ ] "Copy share link" writes a share token for this version and copies the link; the Toast is announced politely.
+- [ ] "Who gets it" defaults to "Batches I choose". With Policy › Features "Allow sharing packs by link" off (the default), "Anyone with the link" is a disabled radio whose reason is its sub-line (linked by `aria-describedby`), and the server refuses to create a share token.
+- [ ] With sharing by link allowed, publishing to "Anyone with the link" writes a share token for this version and copies the link; the Toast is announced politely.
+- [ ] The Published card has no "Copy share link" button.
 - [ ] Learners get the new version in the background and it swaps in at the next session start, never mid-session.
 - [ ] No AI runs in this Dialog, so no RunBadge.
-- [ ] The Blocked and Ready dialogs are native `<dialog>` elements opened with `showModal()` and labelled by their title; they carry no `role="dialog"` or `aria-modal` attributes. Escape cancels and focus returns to "Publish…".
+- [ ] The Blocked and Ready dialogs are shadcn Dialogs (Radix), labelled by their title; `role="dialog"` and `aria-modal="true"` are set by Radix. Escape cancels and focus returns to "Publish…".
 - [ ] The Published card's Progress uses the default tone (not the device tone) and has a text equivalent ("12 of 38 have it on their devices so far").
 - [ ] Phone (below 600 px): a full-height Sheet, modal and named by its title, with visible Close; footer buttons sit above the bottom safe-area inset.
 - [ ] Under `pointer: coarse` radio cards, batch checkboxes and buttons are at least 44 px.
@@ -1162,10 +1183,11 @@ Screens not fully designed are listed in [review.md](review.md#not-fully-designe
 Shared rules for every screen in this wave:
 
 - Every AI call goes through the Kernel (`kernel.run(task)` or `kernel.stream(task)`), which returns a trace. The trace's `target` drives the RunBadge: `device` shows "On this device", `cloud` shows "Cloud" ("Switched to cloud" when `fellBack` is true), and a task waiting in the job queue shows "Will run when online". Non-AI results (multiple-choice checks, pack text, pack hints, flashcard scheduling, mastery) carry no RunBadge.
-- RunBadge is only ever on a finished or queued result. A control that will use the cloud carries a RunHint beside it before it runs: a cloud glyph and "Uses the cloud" in muted text. Pressing a RunBadge opens the TraceDrawer ("Where this ran", see S3.6).
+- RunBadge is only ever on a finished or queued result, and only on results produced during study. A control that will use the cloud carries a RunHint beside it before it runs: a cloud glyph and "Uses the cloud" in muted text. Pressing a RunBadge opens the TraceDrawer ("Where this ran", see S3.6).
 - Routing follows system design §2.3: offline with a local model runs on the device; offline without one queues cloud work; no local model goes to the cloud fast model; workspace policy `privacy = device-only` never goes to the cloud; when the cloud allowance is used up, cloud features say so and device features keep working.
-- On-device output is only in English, German, Spanish, French and Japanese. A task in any other language goes to the cloud, and its result shows "On-device answers are in English, German, Spanish, French and Japanese, so the cloud answered this one." next to the Cloud badge.
-- StreamText reserves its height (120 px minimum) before the first word, shows a status line within 400 ms, streams with a Stop button, and announces once when done. On a CPU the first on-device word can take about 3 s, so the status line must never be replaced by an empty box or a bare spinner.
+- Phones use the phone web app, and there is no on-device tutoring on a phone. A phone always follows the no-local-model rules: AI tasks run in the cloud when online and wait in the queue when offline. Phone RunBadges read "Cloud" (online) or "Will run when online" (offline), never "On this device". Non-AI work (pack text, pack hints, multiple-choice checks, cards, mastery) still works offline on a phone once the pack is downloaded. There is no Android app design yet.
+- On-device output is in English only at launch. A task in any other language goes to the cloud, and its result shows "On-device answers are in English, so the cloud answered this one." next to the Cloud badge.
+- StreamText reserves its height (120 px minimum) before the first word, shows a status line within 400 ms, streams with a Stop button, and announces once when done. The target for the first on-device word is 3 s on a capable device with the model warm. Until the first word arrives, the status line must never be replaced by an empty box or a bare spinner.
 - Study events go to the local event log first (§3.2). Mastery, flashcard schedules and progress are derived on the device and work offline.
 - Error copy follows §3.8: a failure is shown as retrying, queued, switched, or needs your attention. Never show a raw error.
 - Voice: the product speaks as "we", never "I" ("We're not sure about this grade", "We read this as"). Results are impersonal.
@@ -1173,6 +1195,7 @@ Shared rules for every screen in this wave:
 - Pack sub-screens (Learn, Practice, Grade, Cards) carry a pack bar on desktop and tablet: a "Library" link, a "/" separator (hidden from screen readers), the pack title, the "Available offline" tick, then the pack's route tabs (Overview, Learn, Practice, Cards, Map, Listen) as a `<nav>` named "<pack title> sections". Route tabs are links; the current one has `aria-current="page"`. They never use `role="tab"`.
 - Layout responds to the stage, not the viewport: the stage is a size container (`container: stage / inline-size`). Two-column `split` grids collapse to one column below 880 px of stage width; below 560 px, grids go to one column and list rows wrap (title and meta on line 1, chip and button on line 2). Media queries are kept only for the shell switch below 600 px, `pointer: coarse`, `prefers-*` and `forced-colors`.
 - Touch: under `pointer: coarse` every button, tab, segmented option, MCQ option, ConceptChip and list row is at least 44 px tall and icon buttons are 44 × 44 px. RunBadge and citation chips keep their drawn size and get a 44 px hit area from a pseudo-element. Pointer-only targets are at least 24 px.
+- Overlays use shadcn/ui's Radix parts everywhere: `dialog` for blocking dialogs, `popover` and `dropdown-menu` for menus and the queue and sync details, and `sheet` or `drawer` for sheets. The acceptance criteria check behaviour, not native `<dialog>` or `popover`: focus moves into the overlay and stays inside a modal one, Escape closes it and returns focus to the opener, and the app behind a modal dialog or sheet can't be reached by Tab or a screen reader.
 - Live regions: the shell has one persistent polite status region (`role="status"`, `aria-live="polite"`) for sync, model and queue changes and for toasts. AI results sit in their own polite region and are announced once when finished.
 - Single-key shortcuts (E in the reader, A–D on multiple-choice options, 1–4 and Space on flashcards) work only while their component has focus. They never fire while focus is in a text field, the status bar or the dock.
 - Each screen's "shadcn/ui" row lists the install command (run in `apps/web`) for that screen's own parts and the hand-built components it also needs. The shell (Dock, StatusBar, QueueIndicator) comes from S1.9 and is not repeated.
@@ -1192,7 +1215,7 @@ Shared rules for every screen in this wave:
 - Desktop (`W3-Today`): status bar, learner dock with Today current, stage at the wide width. Stage content is a `split` grid: main column 2fr and aside 1fr, 24 px gap, top-aligned. Main column, top to bottom: page head (title "Today", subtitle date), "Today's plan" card, "From your teacher" section. Aside: progress card (Stat "Day streak", divider, pack name and MasteryMeter, "See progress" link), then the Snap & Solve promo card (interactive card link).
 - Desktop offline (`W3-Today-Offline`): the same page with the status bar showing the sync chip "Offline" and the queue chip "1 waiting". No banner.
 - Tablet (`W3-Today-Tablet`): same markup; the stage is narrower than 880 px, so the `split` grid collapses to one column and the aside cards follow "From your teacher". Rail dock stays. Command bar trigger narrows to 200 px.
-- Phone (`W3-Today-Phone`, offline): title "Today" with subtitle "Thursday, 20 November · 9-day streak" (the streak moves into the subtitle), then the plan card without the "Why this plan?" disclosure. Plan rows reflow below 560 px of stage width: lead icon, title and meta on the first line; the ConceptChip (indented to line up with the title) and the Start button (pushed to the end) on the second. Below the plan, in order: "From your teacher", the pack mastery card, the Snap & Solve card (stacked, not drawn on the board). Bottom dock with Today current. The status bar shows the offline chip "1 waiting".
+- Phone (`W3-Today-Phone`, offline): title "Today" with subtitle "Thursday, 20 November · 9-day streak" (the streak moves into the subtitle), then the plan card without the "Why this plan?" disclosure. On a phone the plan is built in the cloud, so offline the card shows the last plan with RunBadge "Will run when online" (the new plan waits for a connection). Plan rows reflow below 560 px of stage width: lead icon, title and meta on the first line; the ConceptChip (indented to line up with the title) and the Start button (pushed to the end) on the second. Below the plan, in order: "From your teacher", the pack mastery card, the Snap & Solve card (stacked, not drawn on the board). Bottom dock with Today current. The status bar shows the offline chip "1 waiting".
 
 **Components**: StatusBar, Dock, ModelStatus (chip), QueueIndicator, Card, List, ConceptChip (static, weak variant), Button, RunBadge, Stat, MasteryMeter, Skeleton, Toast, Tag, Link. Screen-specific: plan session row (status lead icon, title, meta, optional ConceptChip, Start button), "Why this plan?" disclosure (`<details>`).
 
@@ -1201,17 +1224,17 @@ Shared rules for every screen in this wave:
 | State | Trigger | What shows (exact copy in quotes) |
 |---|---|---|
 | Plan ready (device) | Plan built by the Kernel on the device | Card heading "Today's plan", meta "About 25 minutes · 1 of 3 done", RunBadge "On this device" at the end of the heading row. Ordered list of sessions. Done session: success-tinted check lead, row marked `data-done="true"` with the title in muted text (no opacity on the row), meta "Done at 7:40 am", no button. Next session: primary "Start". Later sessions: default "Start". A weak concept's chip shows an alert icon and the visible word "Weak" after the name. |
-| Building the plan | First open of the day, and after practice changes mastery | Card heading "Today's plan", status line with pulsing dots "Building today's plan on this device…", two text skeleton lines (second 70% wide). |
-| Built in the cloud | Device has no local model; plan task ran in the cloud | Same card with RunBadge "Cloud" and meta "About 25 minutes · 3 sessions". |
+| Building the plan | First open of the day, and after practice changes mastery | Card heading "Today's plan", status line with pulsing dots "Building today's plan on this device…" ("Asking the cloud…" on a phone or with no local model), two text skeleton lines (second 70% wide). |
+| Built in the cloud | Device has no local model, or a phone; plan task ran in the cloud | Same card with RunBadge "Cloud" and meta "About 25 minutes · 3 sessions". |
 | Done for today | All sessions complete | Success check icon, heading "Done for today", text "3 sessions, 26 minutes. Tomorrow's plan focuses on word problems.", button "Do a bit more: 5 cards". |
 | Nothing due | No packs need work today | Heading "Nothing due today", text "You're on track for Friday's test. Practise anything from your Library if you want to." |
 | Plan couldn't be built | Plan task failed after the Kernel's repair attempt | Heading "Today's plan", text "That didn't work. Your cards and practice are still in the Library.", buttons "Try again" (primary) and "Open Library" (ghost). |
 | Offline (desktop, tablet) | `navigator.onLine` false or Kernel `status().online` false | No banner. Status bar: sync chip "Offline" and queue chip "1 waiting" (the count is the queue length; the queue chip is hidden when nothing waits). The plan and every Start button are unchanged. |
 | Offline (phone) | Same | No banner. Status bar chip with the offline icon and "1 waiting" ("Offline" when nothing waits), named "Offline, 1 waiting. Status details". It opens the waiting-tasks sheet (`W1-Queue`). |
-| Offline, no local model, no plan for today yet | Plan task would need the cloud | Last built plan is shown with its original RunBadge, plus the line "This is your last plan. A new one will be built when you're back online." (new, not on a board). If there is no earlier plan, the "Plan couldn't be built" card shows with the first sentence replaced by "You're offline. This will run when you're back online." |
+| Offline, no local model, no plan for today yet | Plan task would need the cloud (always the case offline on a phone) | Last built plan is shown with its original RunBadge on desktop and tablet, and with RunBadge "Will run when online" on a phone (`W3-Today-Phone`), plus the line "This is your last plan. A new one will be built when you're back online." (new, not on a board). If there is no earlier plan, the "Plan couldn't be built" card shows with the first sentence replaced by "You're offline. This will run when you're back online." |
 | Cloud allowance reached, no local model | Kernel rule 7 blocks the cloud plan task | "Plan couldn't be built" card with the first sentence replaced by "Your workspace has used this month's cloud allowance." (new, not on a board); "Open Library" stays. |
 | Progress just synced | Back online after studying offline; event outbox flushed | Toast (`role="status"`) with synced icon: "Your offline study is synced. Your teacher can see it now." In a workspace with no teacher the second sentence is dropped (new rule). |
-| First run | No goal set and no packs | Not this board: Today shows the first-run layout from `W1-TodayEmpty`. |
+| First run | No goal set and no packs | Not this board: Today shows the first-run layout from `W1-TodayEmpty`. On a phone (`W1-TodayEmpty-Phone`) it includes the card "Tutoring on this phone uses the cloud" / "Hints, explanations and grading need a connection here. Reading, cards and multiple-choice practice work offline once a pack is downloaded." |
 
 **Copy**
 - Page title "Today"; subtitle is the long date, for example "Thursday, 20 November".
@@ -1230,8 +1253,8 @@ Shared rules for every screen in this wave:
 - Ctrl/Cmd+K opens the command palette (global).
 
 **Acceptance criteria**
-- [ ] The plan card shows exactly one RunBadge matching the plan task's trace target; "On this device" when built on the device, "Cloud" when the device has no local model.
-- [ ] Within 400 ms of a plan build starting, "Building today's plan on this device…" is visible and the card keeps its height (no layout shift when sessions arrive).
+- [ ] The plan card shows exactly one RunBadge matching the plan task's trace target; "On this device" when built on the device, "Cloud" when the device has no local model. On a phone it is never "On this device": "Cloud" online, "Will run when online" offline.
+- [ ] Within 400 ms of a plan build starting, "Building today's plan on this device…" ("Asking the cloud…" on a phone or with no local model) is visible and the card keeps its height (no layout shift when sessions arrive).
 - [ ] Start opens the right route: Learn session to `/w/:wid/packs/:packId/learn/:conceptId`, Practice session to `/w/:wid/packs/:packId/practice/:setId`, card review to `/w/:wid/packs/:packId/cards`.
 - [ ] Only the first not-done session has a primary Start button; done sessions have no button, show "Done at <time>", carry `data-done="true"`, and have no opacity applied (meta text keeps at least 4.5:1 contrast).
 - [ ] Concept chips in plan rows are static (not focusable). A weak chip shows the alert icon and the visible word "Weak", and the word is part of its accessible name (not colour alone).
@@ -1242,7 +1265,7 @@ Shared rules for every screen in this wave:
 - [ ] Live regions: after reconnecting, the synced toast appears once and is announced by the shell's polite status region; queue count changes are announced through the same region; the plan result is inside a polite live region and is announced once when it finishes building.
 - [ ] Reflow: at 320 px wide (and at 200% and 400% zoom on a 1280 px window) there is no horizontal page scroll. The `split` grid is one column below 880 px of stage width, and below 560 px each plan row wraps so the full title is visible (no ellipsis) and Start sits at the end of the second line.
 - [ ] Under `pointer: coarse` every Start button, teacher row and link is at least 44 px tall, and the plan RunBadge has a 44 px hit area from its pseudo-element while drawing at its normal size.
-- [ ] Phone: one column, bottom dock, no "Why this plan?". Tablet: one column, rail dock.
+- [ ] Phone: one column, bottom dock, no "Why this plan?". With the network off, the plan card shows the last plan with "Will run when online" and every Start for downloaded pack content still works. Tablet: one column, rail dock.
 - [ ] Under reduced motion the dots stop pulsing and skeleton shimmer stops.
 
 ### S3.2 Onboarding: device, goal and starting point
@@ -1259,11 +1282,11 @@ Shared rules for every screen in this wave:
 **Layout regions**
 - All sizes use the focus layout: status bar shown, no dock. Content column centred with a 24 px top margin: 680 px max for `device` and `quick-check`, 640 px for `goal`, 720 px for `start`. Top of every step: overline "Step N of 4" and a Progress bar (25%, 50%, 75%, 100%) with `role="progressbar"` and the name "Setup progress". Then an h1 and a muted lead. Bottom of every step: a row with a secondary action on the left and the step's primary action (large, right arrow) on the right.
 - Step order is fixed: 1 `device` → 2 `goal` → 3 `quick-check` → 4 `start`.
-- Step 1 `device` (`W3-Onboard-Device`): h1 "Get this device ready", lead, then the ModelStatus card in its current state. On the board it is a supported device not yet set up: device icon, h2 "This device can tutor offline" and a line under it. Bottom row: "Skip for now" (ghost) and "Download and continue" (primary, large). "Download and continue" starts the download and moves to step 2; "Skip for now" moves to step 2 without downloading. The status bar chip reads "Set up offline tutoring". If the device is unsupported, the S1.8 "This device will use cloud tutoring" card shows and the primary action is "Continue" (new label on this step, not on a board). If the model is already ready, step 1 is skipped and the overline still counts 4 steps.
+- Step 1 `device` (`W3-Onboard-Device`): h1 "Get this device ready", lead, then the ModelStatus card in its current state. On the board it is a supported device not yet set up: device icon, h2 "This device can tutor offline" and a line under it. Bottom row: "Not now" (ghost) and "Get this device ready" (primary, large). "Get this device ready" starts the download and moves to step 2; "Not now" moves to step 2 without downloading. The status bar chip reads "Set up offline tutoring". If the device is unsupported, the S1.8 "This device will use cloud tutoring" card shows and the primary action is "Continue" (new label on this step, not on a board). If the model is already ready, step 1 is skipped and the overline still counts 4 steps.
 - Step 2 `goal` (`W3-Onboard-Goal`): display heading, lead text, goal radio cards (fieldset), a `split-even` row of "Exam date" and "Time on a normal day", then the inline download status (ModelStatus downloading, compact) while the download runs. The status bar chip shows the same percent. Bottom row: "Back" (ghost, left arrow) and "Continue".
 - Step 3 `quick-check` (`W3-Onboard-QuickCheck`): h1 and lead, then one QuestionCard at a time in `test` mode (no hints, no feedback per question) with overline "Question n of 8" and a static ConceptChip. Up to 8 questions taken from the learner's assigned pack (or the first pack in Library), spread across its concepts. Multiple-choice is checked with no AI; short written answers are graded by the Kernel `grade` task. Bottom row: "I don't know yet" (ghost) and "Next" (primary, large). On question 8 the primary reads "See my starting point" (new, not on a board). The status bar chip keeps showing the download ("Getting ready · 31%" on the board).
 - Step 4 `start` (`W3-Onboard-Diagnostic`): heading, lead text, a card per pack with its RunBadge and a row per concept (name left, MasteryMeter right), the "Your first week" card, then "Retake the quick questions" (ghost) and "Start studying" (primary, large).
-- Phone: same steps, full-width column with 16 px margins, the two goal fields stack (one column below 560 px of stage width), buttons full width with the primary first. Tablet: same as desktop at its width.
+- Phone: same steps, full-width column with 16 px margins, the two goal fields stack (one column below 560 px of stage width), buttons full width with the primary first. A phone has no on-device tutoring, so step 1 offers no download: it shows the S1.8 "This device will use cloud tutoring" card ("Everything works while you're online. Offline tutoring needs Chrome on a capable desktop or laptop.") with primary "Continue" (new label on this step, not on a board), and the status bar chip reads "Cloud tutoring". The goal step has no download status. Written quick-check answers are graded in the cloud. Tablet: same as desktop at its width.
 
 **Components**: StatusBar, ModelStatus (card and chip), Progress, Radio (as selectable cards), TextField (date), Select, QuestionCard (test mode), MasteryMeter, Card, ConceptChip (static), RunBadge, Button, StreamText (status line while grading). RubricResult is not shown (grades feed the result only).
 
@@ -1271,8 +1294,8 @@ Shared rules for every screen in this wave:
 
 | State | Trigger | What shows (exact copy in quotes) |
 |---|---|---|
-| Device: not set up | Supported device, model not downloaded | As drawn on `W3-Onboard-Device`: card "This device can tutor offline" / "You can keep going while it downloads. The cloud answers until it finishes."; "Skip for now" and "Download and continue". |
-| Device: unsupported | Device can't run the on-device model | S1.8 "This device will use cloud tutoring" card; primary "Continue" (new label). |
+| Device: not set up | Supported device, model not downloaded | As drawn on `W3-Onboard-Device`: card "This device can tutor offline" / "You can keep going while it downloads. The cloud answers until it finishes."; "Not now" and "Get this device ready". |
+| Device: unsupported | Device can't run the on-device model, or any phone | S1.8 "This device will use cloud tutoring" card with "Everything works while you're online. Offline tutoring needs Chrome on a capable desktop or laptop."; primary "Continue" (new label). |
 | Device: already ready | Model ready | Step skipped; the learner lands on step 2. |
 | Goal: exam selected | Default | First radio card selected (selected card style), "Exam date" field shown. |
 | Goal: weekly habit selected | Learner picks "A steady weekly habit" | "Exam date" field hidden; "Time on a normal day" stays (new rule, not on a board). |
@@ -1282,13 +1305,13 @@ Shared rules for every screen in this wave:
 | Quick check: question | Step 3 | As drawn: overline "Question 2 of 8", ConceptChip, stem, options A to D; "I don't know yet" and "Next". |
 | Quick check: skipped | "I don't know yet" | The question is recorded as not known and the next one loads. |
 | Quick check: grading a written answer | Next on a written question | Status line "Checking against the rubric on this device…" (or "Asking the cloud…" when the trace target is cloud) while the next question loads; the learner is not blocked. |
-| Quick check: offline, no local model | Written answer can't be graded now | That answer is saved and counted as unanswered for the starting point; the start step lead text adds "Written answers will be checked when you're back online." (new, not on a board). |
+| Quick check: offline, no local model | Written answer can't be graded now (always the case offline on a phone) | That answer is saved and counted as unanswered for the starting point; the start step lead text adds "Written answers will be checked when you're back online." (new, not on a board). |
 | Starting point ready | Step 4 | Heading "Here's where you're starting", lead "From your 8 quick questions. Grading ran on this device. This is a starting point, not a score.", pack card with RunBadge "On this device". If any grade ran in the cloud, the badge is "Cloud" and the second sentence reads "Grading ran in the cloud." (new, not on a board). |
 | No questions answered | "I don't know yet" on every question | Concepts all show "Not started"; lead text "You skipped the quick questions, so everything starts at the beginning." (new, not on a board). |
 | No packs in workspace | Personal workspace with nothing in Library | `quick-check` is skipped and `start` shows only "Your first week" with "Add sources" guidance from the Library spec (new rule). |
 
 **Copy**
-- Device: overline "Step 1 of 4"; h1 "Get this device ready"; lead "Hints, explanations and grading can run on this device, so they keep working offline. It's a one-time download of a few gigabytes."; card heading "This device can tutor offline"; card text "You can keep going while it downloads. The cloud answers until it finishes."; buttons "Skip for now", "Download and continue".
+- Device: overline "Step 1 of 4"; h1 "Get this device ready"; lead "Hints, explanations and grading can run on this device, so they keep working offline. It's a one-time download of a few gigabytes."; card heading "This device can tutor offline"; card text "You can keep going while it downloads. The cloud answers until it finishes."; buttons "Not now", "Get this device ready".
 - Goal: overline "Step 2 of 4"; heading "What are you working towards?"; lead "We'll use this to plan each day. You can change it any time in Planner."; legend "My goal"; option 1 "An exam on a date" with "For example, your first-year physiology exam"; option 2 "A steady weekly habit" with "Keep up with lectures, no fixed date"; label "Exam date" (sample value "15 January 2027"); label "Time on a normal day" (sample "30 minutes"); buttons "Back", "Continue".
 - Select options for "Time on a normal day": "15 minutes", "20 minutes", "30 minutes", "45 minutes", "60 minutes" (new, not on a board; only "30 minutes" is drawn).
 - Quick check: overline "Step 3 of 4"; h1 "A few quick questions"; lead "8 questions to find your starting point. It isn't a test, and skipping is fine."; sample question "Stroke volume is the difference between which two volumes?" with options "End-diastolic and end-systolic volume", "Cardiac output and heart rate", "Venous return and preload", "Atrial and ventricular volume" and ConceptChip "Stroke volume"; buttons "I don't know yet", "Next".
@@ -1302,12 +1325,13 @@ Shared rules for every screen in this wave:
 **Acceptance criteria**
 - [ ] Steps run in the order device, goal, quick-check, start; the URL step segment changes and browser Back returns to the previous step with its values kept.
 - [ ] No dock renders on any onboarding step; the status bar does. Every step's progress bar has `role="progressbar"`, the right value and the name "Setup progress".
-- [ ] Leaving the device step never waits for the download; "Download and continue" starts it and moves on at once. The download continues in the background and the ModelStatus chip keeps updating on every step. Percent announcements happen at 25% steps only.
-- [ ] "Skip for now" moves to step 2 without starting a download, and the status bar chip keeps "Set up offline tutoring".
+- [ ] Leaving the device step never waits for the download; "Get this device ready" starts it and moves on at once. The download continues in the background and the ModelStatus chip keeps updating on every step. Percent announcements happen at 25% steps only.
+- [ ] "Not now" moves to step 2 without starting a download, and the status bar chip keeps "Set up offline tutoring".
 - [ ] Choosing "A steady weekly habit" hides the exam date field; the saved goal has no date.
 - [ ] Multiple-choice quick-check answers are checked with no Kernel call (no network request, no trace).
 - [ ] Written quick-check answers are graded through `kernel.run` with kind `grade`; the start step's pack card shows a RunBadge matching the trace(s).
-- [ ] With the network off and a ready local model, the quick check and the start step work fully, and the badge reads "On this device".
+- [ ] With the network off and a ready local model (not on a phone), the quick check and the start step work fully, and the badge reads "On this device".
+- [ ] Phone: step 1 shows "This device will use cloud tutoring" and "Continue" and starts no download; the status bar chip reads "Cloud tutoring"; the start step's badge is "Cloud", never "On this device".
 - [ ] With a device-only workspace and no local model, written questions are left out of the quick check (only multiple-choice is asked).
 - [ ] "Start studying" saves the goal and initial mastery as local events, builds the first plan, and lands on `/w/:wid/today`.
 - [ ] "Retake the quick questions" returns to `quick-check` question 1 and replaces the earlier starting point.
@@ -1363,7 +1387,7 @@ Shared rules for every screen in this wave:
 - [ ] Concept action buttons follow the level rule above and have accessible names that include the concept ("Learn Afterload").
 - [ ] No interactive element is nested inside another (the Continue card is a section with one Continue link).
 - [ ] No RunBadge appears on this screen (nothing on it is AI output).
-- [ ] Phone: four tabs plus "More" fit at 390 px without a scrollbar; Map and Listen are reachable from the More menu by touch and keyboard; the menu is a `popover`-attribute menu; concept rows show full concept names.
+- [ ] Phone: four tabs plus "More" fit at 390 px without a scrollbar; Map and Listen are reachable from the More menu by touch and keyboard; the menu is a shadcn `dropdown-menu` (Radix) with `role="menu"`; concept rows show full concept names.
 - [ ] Reflow: at 320 px wide and at 200% zoom the header stacks (mastery meter under the title) with no horizontal page scroll; the `split` grid is one column below 880 px of stage width.
 - [ ] Under `pointer: coarse` tabs, the More button, concept rows and the Continue button are at least 44 px tall.
 
@@ -1382,7 +1406,7 @@ Shared rules for every screen in this wave:
 - Desktop (`W3-Learn`): shell with side panel open (Notes). Stage uses the reader width (720 px max), left-aligned. Top to bottom: pack bar ("Library" / "Cardiac output and its regulation" / "Available offline", then route tabs with Learn current); toolbar row with the "Explanation level" segmented control on the left and two icon buttons ("Reader options", "Notes" pressed) on the right; the ReaderBlock (h1 concept title in the reading face, paragraphs, citation chips); the explain bar floats above the current selection; the explain StreamText block sits below the article; footer row with "Previous: Cardiac output" (ghost, left arrow) and "Practice this concept" (primary, right arrow).
 - Dark (`W3-Learn-Dark`): the same screen in the dark theme.
 - Notes panel (right, desktop beside the stage; tablet over the stage): heading "Notes on Stroke volume", close button; existing notes for this concept as inset cards (highlight in mark, note text, "Slide 13 · yesterday"); "New note" TextArea with mic; footer "Save note".
-- Phone (`W3-Learn-Phone`): a back link (ghost, small, left arrow) labelled with the pack title "Cardiac output and its regulation" replaces the pack bar; then the reader at 17 px, full width. Selecting text opens the explain sheet above the dock: a modal dialog with grabber, heading "Explain", Close button "Close explanation", a segmented control "Explain it" (Simpler, Example, Step by step, Analogy; the chosen one checked) that scrolls sideways if needed, and the StreamText inside it with no border. The level control, reader options and Notes button sit in a toolbar row under the back link (not drawn on the phone board). "Ask about this", Highlight and Note are offered in the sheet after the segmented control (not drawn on the phone board). The Notes panel opens as a Sheet.
+- Phone (`W3-Learn-Phone`): a back link (ghost, small, left arrow) labelled with the pack title "Cardiac output and its regulation" replaces the pack bar; then the reader at 17 px, full width. Selecting text opens the explain sheet above the dock: a modal dialog with grabber, heading "Explain", Close button "Close explanation", a segmented control "Explain it" (Simpler, Example, Step by step, Analogy; the chosen one checked) that scrolls sideways if needed, and the StreamText inside it with no border. On a phone every variant is written in the cloud: the status reads "Asking the cloud…" and the finished result carries RunBadge "Cloud" (as drawn); offline the request becomes the queued card. The level control, reader options and Notes button sit in a toolbar row under the back link (not drawn on the phone board). "Ask about this", Highlight and Note are offered in the sheet after the segmented control (not drawn on the phone board). The Notes panel opens as a Sheet.
 
 **Components**: Tabs (route tabs in the pack bar), Segmented control, IconButton, ReaderBlock, explain bar (ReaderBlock selection state), StreamText, RunBadge, Panel, Sheet, Popover, TextArea with DictationField mic, Button, Toast, Skeleton. Source panel: S5.6. Doubt chat: S6.2.
 
@@ -1395,16 +1419,16 @@ Shared rules for every screen in this wave:
 | Selection | Learner selects text, or presses E while focus is in the reader | Explain bar toolbar "Explain selection" with "Simpler", "Example", "Step by step", "Analogy", "Ask about this", "Highlight", "Note". |
 | Preparing | Within 400 ms of choosing a variant | StreamText with overline "Analogy · end-diastolic minus end-systolic volume" (variant name · selection) and status "Thinking on this device…" (or "Asking the cloud…" when routed to the cloud). Height reserved. |
 | Streaming | On-device output, about 40 characters a second | Text appends with a caret; footer "Writing on this device…" and "Stop". |
-| Done | Stream finished | Full text; RunBadge "On this device" at the end of the overline row; footer actions "Simpler", "Another analogy", "Save to notes" and "Close". The second action names the variant ("Another example", "Another analogy"; "Another step-by-step" is new, not on a board). |
-| Answered by the cloud | Pack or request language not supported on the device | Text in that language (`lang` set); footer "On-device answers are in English, German, Spanish, French and Japanese, so the cloud answered this one." and RunBadge "Cloud". |
+| Done | Stream finished | Full text; RunBadge "On this device" ("Cloud" on a phone, `W3-Learn-Phone`) at the end of the overline row; footer actions "Simpler", "Another analogy", "Save to notes" and "Close". The second action names the variant ("Another example", "Another analogy"; "Another step-by-step" is new, not on a board). |
+| Answered by the cloud | Pack or request language is not English | Text in that language (`lang` set); footer "On-device answers are in English, so the cloud answered this one." and RunBadge "Cloud". |
 | Switched to cloud | Trace `fellBack` true | RunBadge "Switched to cloud"; tooltip "This one was too long for your device, so the cloud handled it." |
 | Stopped | Learner pressed Stop or Escape | Partial text kept and muted; footer stop icon "Stopped" and "Retry". |
 | Failed | Kernel task failed | StreamText failed state: "That didn't work." with "Try again" (primary) and "Use the cloud" (hidden in a device-only workspace and when offline). |
 | Ask about this | "Ask about this" in the explain bar | Doubt chat panel (S6.2) opens at `?panel=ask` beside the reader (over the stage on tablet, Sheet on phone) with the selected passage as the question's context. Its states and copy are specified in S6.2. |
 | Offline, needs the cloud | Request that needs the cloud with no network (board example: diagram of a paragraph) | Card: "Diagram of this paragraph", RunBadge "Will run when online", "You're offline. This will run when you're back online.", "Cancel". The status bar queue chip counts it. |
-| Offline, no local model | Variant chosen with no network and no model | Same queued card titled with the variant name, for example "Analogy" (new title, card from the board). |
+| Offline, no local model | Variant chosen with no network and no model (always the case offline on a phone) | Same queued card titled with the variant name, for example "Analogy" (new title, card from the board). |
 | Allowance reached, no local model | Kernel rule 7 | In place of the stream: "Your workspace has used this month's cloud allowance." plus "The explanations in this pack still work." (second sentence new, not on a board). Level control stays usable. |
-| Device-only workspace, no local model | Policy forces device and nothing can run | Variant buttons in the explain bar are disabled with the tooltip "Your workspace keeps this on your device, and this device can't write explanations yet." (new, not on a board); Highlight and Note stay enabled. |
+| Device-only workspace, no local model | Policy forces device and nothing can run (always the case on a phone) | Variant buttons in the explain bar are disabled with the tooltip "Your workspace keeps this on your device, and this device can't write explanations yet." (new, not on a board); Highlight and Note stay enabled. |
 | Reader options | "Reader options" button | Popover: "Font" segmented ("Serif", "Sans"); "Text size" with "Smaller" and "Larger" outline icon buttons around the size number (sample "17"); "Line spacing" segmented ("Normal", "Relaxed", "Loose"); "Theme" segmented ("System", "Light", "Dark", "High contrast"). |
 | Highlight saved | "Highlight" in the explain bar | Selection gets the mark background; Toast "Highlighted and saved to Notes" with "Undo". |
 | Note from selection | "Note" in the explain bar | Notes panel opens (Sheet on phone) with the selection quoted at the top of "New note" and focus in the text area. |
@@ -1441,15 +1465,16 @@ Shared rules for every screen in this wave:
 - [ ] Live region: the stream container is `aria-live="polite"` with `aria-busy="true"` while streaming and is announced once when done, not per word.
 - [ ] Stop is reachable by Tab; Escape also stops; partial text is kept with "Stopped" and "Retry".
 - [ ] "Ask about this" opens `?panel=ask` with the selection as context, moves focus into the panel, and Back or Escape closes it with focus returned.
-- [ ] With the network off and a ready local model, all four variants work and badge "On this device".
+- [ ] With the network off and a ready local model (not on a phone), all four variants work and badge "On this device".
 - [ ] With the network off and no local model, a variant request becomes a queued card with "Will run when online" and a matching QueueIndicator entry; "Cancel" removes it.
+- [ ] Phone: no variant ever shows "On this device". Online the result badge is "Cloud"; offline the request is the queued card with "Will run when online".
 - [ ] Highlight saves a note locally (works offline), shows the toast, and "Undo" removes it.
 - [ ] "Save to notes" stores the variant text with its RunBadge target so Notes can show where it ran.
 - [ ] Reader options change font, size (16 to 22 px), line spacing (Normal, Relaxed, Loose) and theme immediately and persist (same settings as `/settings/reader`).
 - [ ] `W3-Learn-Dark`: in the dark theme, reader text, muted text, citation chips and RunBadges keep at least 4.5:1 contrast and focus rings stay visible on the explain bar.
 - [ ] E opens the explain bar only while focus is in the reader; typing "e" in the note text area or anywhere else never opens it.
 - [ ] Notes panel and source panel move focus into the panel on open and back to the opener on close; on phone both are Sheets.
-- [ ] Phone: the explain sheet is a modal dialog named "Explain" with a visible "Close explanation" button; the app behind it is `inert`; it also closes by swipe, the grabber and Escape; the variant choice is a radiogroup "Explain it" with `aria-checked`. The back link returns to the pack home.
+- [ ] Phone: the explain sheet is a modal dialog named "Explain" with a visible "Close explanation" button; the app behind it can't be reached by Tab or a screen reader; it also closes by swipe, the grabber and Escape; the variant choice is a radiogroup "Explain it" with `aria-checked`. The back link returns to the pack home.
 - [ ] Under `pointer: coarse` sheet buttons, segmented options and icon buttons are at least 44 px, and citation chips and RunBadges get a 44 px hit area from a pseudo-element while drawing at their normal size.
 - [ ] Reflow: the reader column stays at most 68 characters wide on desktop; at 320 px wide and at 200% zoom the text reflows with no horizontal page scroll, and the pack bar wraps (its tabs scroll inside their own row).
 - [ ] Under reduced motion the streaming caret stops blinking and the panel slides become fades.
@@ -1468,7 +1493,7 @@ Shared rules for every screen in this wave:
 **Layout regions**
 - Desktop: shell with the Hints side panel open. Stage 760 px max: pack bar ("Library" / "Linear equations" / "Available offline", route tabs with Practice current); row with h1 "Practice: <set or concept>" and the position "3 of 10" (tabular); Progress bar (share of questions answered, default tone); QuestionCard.
 - Hints panel (right; over the stage on tablet; Sheet on phone): heading "Hints", close button, intro text, HintLadder (pack hints), footnote.
-- Phone (`W3-Practice-Phone`, answered state): row with the set name (strong) and "3 of 10"; Progress; QuestionCard with 16 px padding; "Show a hint" opens the Hints Sheet. No pack bar or back control is drawn on the phone board.
+- Phone (`W3-Practice-Phone`, answered state): row with the set name (strong) and "3 of 10"; Progress; QuestionCard with 16 px padding; "Show a hint" opens the Hints Sheet. A back link (ghost, small, left arrow) labelled with the pack title, sample "Linear equations", replaces the pack bar.
 
 **Components**: Tabs (route tabs in the pack bar), Progress, QuestionCard (practice mode), ConceptChip (static), HintLadder (pack hints, no RunBadge), Panel, Sheet, Button, Link-style button, IconButton.
 
@@ -1513,7 +1538,7 @@ Shared rules for every screen in this wave:
 - [ ] Status is shown with icon and word, never colour alone.
 - [ ] The pack bar's "Practice" link has `aria-current="page"`; no element has `role="tab"`.
 - [ ] With the network off, the whole set works and events sync later.
-- [ ] Phone: hints open as a Sheet with the app behind it `inert`; focus returns to "Show a hint" when it closes. Under `pointer: coarse` options and buttons are at least 44 px tall.
+- [ ] Phone: hints open as a Sheet and the app behind it can't be reached by Tab or a screen reader; focus returns to "Show a hint" when it closes. Under `pointer: coarse` options and buttons are at least 44 px tall.
 - [ ] Reflow: at 320 px wide stems and options wrap, maths stays as text (KaTeX MathML), no horizontal page scroll.
 
 ### S3.6 Practice: written answer graded
@@ -1532,7 +1557,7 @@ Shared rules for every screen in this wave:
 - Before Check (QuestionCard component card): "Your answer" label, "Answer with" segmented ("Type", "Write", "Speak"), TextArea, "Check".
 - TraceDrawer (`W3-Trace`): opened from the rubric's RunBadge (which shows `aria-expanded="true"` while open). Desktop: a right side panel beside the stage; tablet: over the stage; phone: a Sheet. Heading "Where this ran", close button "Close", then a definition list.
 - Admin view (`W3-Trace-Admin`): the same drawer with the model, mode, estimated tokens and estimated cost rows.
-- Phone: same order, full width; RubricResult criteria stack; buttons full width.
+- Phone: same order, full width; RubricResult criteria stack; buttons full width. A phone grades written answers in the cloud: "Checking (cloud)" then "Graded in the cloud". Offline the answer becomes the queued "Grade" card. The "Not sure" and "Cloud check queued" states never appear on a phone. On desktop and tablet, practice grading stays on the device as described here; test marking is in the tests spec.
 
 **Components**: Tabs (route tabs in the pack bar), QuestionCard (written), DictationField / InkCanvas via the "Answer with" switcher (wave 5 specs), StreamText status line, RubricResult, RunBadge (md), TraceDrawer, Button, Tag, Toast.
 
@@ -1541,9 +1566,9 @@ Shared rules for every screen in this wave:
 | State | Trigger | What shows (exact copy in quotes) |
 |---|---|---|
 | Checking (device) | Check on a written answer | Answer locks; status line with dots "Checking against the rubric on this device…". |
-| Checking (cloud) | No local model | Status line "Asking the cloud…" (design-system copy table). |
+| Checking (cloud) | No local model, or a phone | Status line "Asking the cloud…" (design-system copy table). |
 | Graded on device | Kernel trace target device | Overline "Your answer"; score heading "3" "out of 4"; RunBadge "On this device" (md); criteria list with status icon, text, reason and points. The whole result is a polite live region (`role="status"`). |
-| Graded in the cloud | Device has no local model | Same with RunBadge "Cloud". |
+| Graded in the cloud | Device has no local model, or a phone | Same with RunBadge "Cloud". |
 | Switched to cloud | Answer too long for the device (trace `fellBack` true) | Same with RunBadge "Switched to cloud" (md), accessible name "Switched to cloud. Too long for this device. Show details"; tooltip "This one was too long for your device, so the cloud handled it." |
 | Not sure | Device reports low confidence | Caution row: "We're not sure about this grade. Check it with the cloud, or send it to your teacher." with "Check with the cloud" (cloud icon) and "Send to my teacher" (ghost). |
 | Cloud check queued | Low confidence while offline, after "Check with the cloud" | Caution row shows RunBadge "Will run when online" and "The cloud check will run when you're back online." |
@@ -1553,7 +1578,7 @@ Shared rules for every screen in this wave:
 | Device-only workspace | Policy keeps answers on the device and there is no local model | "Your workspace keeps answers on your device, and this device can't grade written answers. Your answer is saved for your teacher to mark." with warning Tag "Waiting for your teacher". |
 | Device-only workspace, low confidence | Policy device-only, device graded with low confidence | Caution row with only "Send to my teacher"; first sentence "We're not sure about this grade." plus "Send it to your teacher to check." (second sentence new, not on a board). |
 | Device-only workspace, answer too long | Policy device-only and the answer exceeds the device's limit | No switch to the cloud; the device-only message above shows (new rule, not on a board). |
-| Offline, no local model | Not device-only; grade needs the cloud | Queued card: "Grade", RunBadge "Will run when online", "You're offline. This will run when you're back online.", "Cancel" (StreamText queued pattern; new title). |
+| Offline, no local model | Not device-only; grade needs the cloud (always the case offline on a phone) | Queued card: "Grade", RunBadge "Will run when online", "You're offline. This will run when you're back online.", "Cancel" (StreamText queued pattern; new title). |
 | Allowance reached | "Check with the cloud" or cloud grading while over the limit | "Check with the cloud" is removed; line "Your workspace has used this month's cloud allowance." (copy table); "Send to my teacher" stays. With no local model the answer is saved for the teacher as in the device-only state. |
 | Where this ran: learner | RunBadge pressed (`W3-Trace`) | Drawer "Where this ran": "Ran on" with the RunBadge; "Why" "A short answer to grade, and this device's model is ready."; "First words after" "2.9 s"; "Finished after" "6.4 s"; "Your answer" "Stayed on this device"; footnote "Sample values." When the grade ran in the cloud, "Your answer" reads "Sent to the cloud to grade" (new, not on a board). |
 | Where this ran: admin | Owner or admin presses a RunBadge (`W3-Trace-Admin`) | The learner rows plus "Model" (mono, sample "gemini-3.5-flash-lite"), "Mode" "Prefer on device", "Tokens (est.)" "7,420 in · 610 out", "Cloud cost (est.)" "[est.] from the cost model". Board sample is a fell-back grade: "Ran on" "Switched to cloud", "Why" "The answer was longer than this device can take, so it moved to the cloud." |
@@ -1582,7 +1607,8 @@ Shared rules for every screen in this wave:
 - [ ] Output that fails validation is repaired once, then shows "Couldn't grade this one…" with no raw error.
 - [ ] Missed criteria create flashcards locally and the footer note says so.
 - [ ] Live region: the rubric is a polite live region (`role="status"`, `aria-live="polite"`) and is announced once, including the score; the RunBadge inside it is announced with the result.
-- [ ] TraceDrawer: pressing the RunBadge sets `aria-expanded="true"` on it and opens "Where this ran" (panel on desktop, Sheet on phone with the app behind it `inert`); learners see Ran on, Why, First words after, Finished after and Your answer; owners and admins also see Model, Mode, Tokens (est.) and Cloud cost (est.); every cost says "est."; Escape returns focus to the badge.
+- [ ] TraceDrawer: pressing the RunBadge sets `aria-expanded="true"` on it and opens "Where this ran" (panel on desktop, Sheet on phone with the app behind it out of reach of Tab and screen readers); learners see Ran on, Why, First words after, Finished after and Your answer; owners and admins also see Model, Mode, Tokens (est.) and Cloud cost (est.); every cost says "est."; Escape returns focus to the badge.
+- [ ] Phone: every grade's badge is "Cloud", never "On this device" or "Switched to cloud"; offline the answer is the queued "Grade" card with "Will run when online" and a QueueIndicator entry.
 - [ ] A typed answer is always available; Write and Speak are alternatives, never the only way.
 - [ ] With the cloud allowance reached, device grading still works and the cloud button is not offered.
 - [ ] Under `pointer: coarse` buttons are at least 44 px tall and the RunBadge has a 44 px hit area from its pseudo-element.
@@ -1601,7 +1627,7 @@ Shared rules for every screen in this wave:
 
 **Layout regions**
 - Desktop: stage 680 px max, centred. Pack bar ("Library" / "Cardiac output and its regulation" / "Available offline", route tabs with Cards current); row with h1 "Cards" and "4 of 12 due"; Progress bar in the default (primary) tone, not the device tone; FlashCard; rating row (four buttons) when the back is showing; footnote centred. The desktop board draws the back; the front uses the same layout as the phone (card section plus "Show answer" button).
-- Phone: row with "Cards" (strong) and "4 of 12"; Progress; FlashCard at least 420 px tall; full-width large "Show answer" button with key hint "Space" while the front shows; the rating row replaces it on the back. No pack bar or back control is drawn on the phone board.
+- Phone: row with "Cards" (strong) and "4 of 12"; Progress; FlashCard at least 420 px tall; full-width large "Show answer" button with key hint "Space" while the front shows; the rating row replaces it on the back. A back link (ghost, small, left arrow) labelled with the pack title, sample "Cardiac output and its regulation", replaces the pack bar.
 
 **Components**: Tabs (route tabs in the pack bar), Progress, FlashCard, Button (rating buttons with interval and key), EmptyState, Toast, Card.
 
@@ -1650,7 +1676,7 @@ Shared rules for every screen in this wave:
 | Who sees it | Learner (any workspace) |
 | Route | `/w/:wid/snap` (capture), `/w/:wid/snap/:snapId` (reading, hints, solution) |
 | Wave · priority | 3 · Must (Snap & Solve hint ladder; Worked solution with verification) |
-| Purpose | Photograph or type a homework question and get hints written on the device; the full worked solution uses the cloud only when the learner asks, and is checked by running the calculation. |
+| Purpose | Photograph or type a homework question and get hints written on the device (in the cloud on a phone); the full worked solution uses the cloud only when the learner asks, and is checked by running the calculation. |
 | shadcn/ui | `pnpm dlx shadcn@latest add button card badge tooltip alert field input label item sonner`. Hand-built: camera view, UploadDropzone (on `card` + file `input` + `item` + `progress`), HintLadder, StreamText, RunBadge variants, RunHint. |
 
 **Layout regions**
@@ -1658,7 +1684,8 @@ Shared rules for every screen in this wave:
 - Capture, desktop and tablet: not drawn. The stage shows an UploadDropzone for an image with "Take photo" (when a camera exists) and "Type the question" (new layout, not on a board).
 - Hints, desktop (`W3-Snap`): page head "Snap & Solve" with lead text and "New photo" (camera icon). Two columns (`grid-2`, one column below 560 px of stage width): left has the photo card and the "We read this as" card (overline, recognised question in the reading face, ConceptChip and pack name, RunBadge, and the "edit the question" link); right has a header row with h2 "Hints" and one RunBadge for the ladder at its end ("Writing on this device…" status in its place while a hint streams), then the HintLadder.
 - Worked solution, desktop (`W3-Snap-Solution`): the right column is replaced by a card: "Worked solution" heading with RunBadge "Cloud" (md), ordered steps in the reading face, success Tag for the code check, two buttons, footnote.
-- Phone (`W3-Snap-Phone`, offline): h1 "Snap & Solve", photo, row with the recognised question and its RunBadge, then the HintLadder. The ConceptChip, "That's not right: edit the question" and the Hints header with its RunBadge sit under the question row (not drawn on the phone board). The status bar shows the offline chip "1 waiting".
+- Phone (`W3-Snap-Phone`, offline): reading the photo and writing hints use the cloud on a phone, so offline the photo is queued. h1 "Snap & Solve", the photo, then a card with "Hints for this photo" and RunBadge "Will run when online", the text "You're offline. Reading the photo and writing hints use the cloud on this phone, so they'll run when you're back online." and "Cancel" (ghost, small). Under the card, the note "On a computer with offline tutoring set up, hints work offline." The status bar shows the offline chip "1 waiting".
+- Phone, online (not drawn): the desktop hints layout in one column. The read card and the Hints header carry RunBadge "Cloud", and the status lines read "Asking the cloud…".
 
 **Components**: Camera view (screen-specific), UploadDropzone, Card, ConceptChip, RunBadge, RunHint, HintLadder (device-written, one RunBadge on the Hints header), StreamText (status lines), Button, Tag, Banner, caution row (from RubricResult), QueueIndicator, Toast.
 
@@ -1666,7 +1693,7 @@ Shared rules for every screen in this wave:
 
 | State | Trigger | What shows (exact copy in quotes) |
 |---|---|---|
-| Reading the photo | After capture | Status "Reading the question on this device…" ("Asking the cloud…" with no local model). |
+| Reading the photo | After capture | Status "Reading the question on this device…" ("Asking the cloud…" with no local model or on a phone). |
 | Read | Kernel returns the question | "We read this as" card with the question, ConceptChip, pack name and RunBadge. |
 | Couldn't read it | Photo unreadable | "We couldn't read that photo clearly. Try again with the question flat and well lit, or type it." with "Take another photo" (camera icon) and "Type the question" (ghost, keyboard icon). |
 | No matching concept | Question isn't in any pack | "This doesn't match a concept in your packs. Hints still work, but it won't count toward your progress." with primary "Show hint 1". |
@@ -1677,10 +1704,11 @@ Shared rules for every screen in this wave:
 | Worked solution | Cloud returns and the code check agrees | Steps, RunBadge "Cloud", success Tag "Answer checked by running the calculation", "Add to my cards" (cards icon), "Try a similar question" (ghost), footnote. |
 | Couldn't confirm | Code check disagrees | Caution row "The worked answer and the calculation don't agree, so treat this solution with care and check it with your teacher." shown above the steps; no success Tag. |
 | Worked solution queued | "Show worked solution" while offline | End row shows RunBadge "Will run when online", "Worked solution will run when you're back online." and "Cancel"; the status bar chip counts it and the QueueIndicator lists it. When it finishes: Toast "Worked solution is ready" with "Open" (QueueIndicator copy). |
-| Cloud allowance reached | Worked solution while over the limit | Warning Banner "Worked solutions are paused until 1 December" / "Your workspace has used this month's cloud allowance. Hints on this device still work. Ask your teacher if you need a worked solution sooner." The sentence "Hints on this device still work." shows only when the local model is ready (new rule, from the copy review). |
-| No local model | Device can't run image input | Reading and hints run in the cloud; the read card and the Hints header show RunBadge "Cloud"; lead text unchanged. |
-| Offline, no local model | Nothing can run now | Queued card "Reading your photo" with RunBadge "Will run when online" and "You're offline. This will run when you're back online." (new title, card from the StreamText queued pattern). |
-| Device-only workspace | Policy device-only | End row text "Hints stop before the answer." only; no worked-solution button and no RunHint, plus "Your workspace keeps this on your device, so worked solutions are off." (new, not on a board). With no local model: "Your workspace keeps this on your device, and this device can't read photos yet." (new). |
+| Cloud allowance reached | Worked solution while over the limit | Warning Banner "Worked solutions are paused until 1 December" / "Your workspace has used this month's cloud allowance. Hints on this device still work. Ask your teacher if you need a worked solution sooner." The sentence "Hints on this device still work." shows only when the local model is ready, so never on a phone (new rule, from the copy review). |
+| No local model | Device can't run image input, or a phone | Reading and hints run in the cloud; the read card and the Hints header show RunBadge "Cloud"; lead text unchanged. |
+| Offline (phone) | Photo taken or question typed on a phone with no network (`W3-Snap-Phone`) | Card "Hints for this photo" with RunBadge "Will run when online", "You're offline. Reading the photo and writing hints use the cloud on this phone, so they'll run when you're back online." and "Cancel". Note under the card: "On a computer with offline tutoring set up, hints work offline." The status bar chip counts it and the QueueIndicator lists it. |
+| Offline, no local model | Desktop or tablet with nothing that can run now | Queued card "Reading your photo" with RunBadge "Will run when online" and "You're offline. This will run when you're back online." (new title, card from the StreamText queued pattern). |
+| Device-only workspace | Policy device-only | End row text "Hints stop before the answer." only; no worked-solution button and no RunHint, plus "Your workspace keeps this on your device, so worked solutions are off." (new, not on a board). With no local model (always the case on a phone): "Your workspace keeps this on your device, and this device can't read photos yet." (new). |
 
 **Copy**
 - Lead "Hints stop before the answer. The worked solution uses the cloud, only if you ask."; button "New photo".
@@ -1705,8 +1733,9 @@ Shared rules for every screen in this wave:
 - [ ] At most 3 hints; no hint states the final answer (checked on fixtures against the worked solution).
 - [ ] Before it runs, "Show worked solution" carries the RunHint "Uses the cloud" and no RunBadge. It runs only after it is pressed, as a cloud `solve` task with code execution; the result's badge is "Cloud".
 - [ ] When the code check disagrees, the caution row shows and "Answer checked by running the calculation" does not.
-- [ ] Offline: hints keep working on the device; the worked solution queues with "Will run when online", the status bar chip count goes up, it appears in the QueueIndicator, and it can be cancelled.
-- [ ] Allowance reached: the banner shows "Worked solutions are paused until 1 December" and hints still work; with no local model the "Hints on this device still work." sentence is not shown.
+- [ ] Phone: no RunBadge on this screen reads "On this device"; online, reading and hints badge "Cloud". With the network off, a new photo shows the "Hints for this photo" card with "Will run when online", the offline text and the note; the status bar chip count goes up, the QueueIndicator lists it, and "Cancel" removes both.
+- [ ] Offline on desktop or tablet with a ready local model: hints keep working on the device; the worked solution queues with "Will run when online", the status bar chip count goes up, it appears in the QueueIndicator, and it can be cancelled.
+- [ ] Allowance reached: the banner shows "Worked solutions are paused until 1 December" and hints still work; with no local model, and on any phone, the "Hints on this device still work." sentence is not shown.
 - [ ] Device-only workspace: no request leaves the device (no cloud traces), and neither the worked-solution button nor its RunHint renders.
 - [ ] "Add to my cards" creates a local flashcard and a plan event for the matched concept; disabled when there is no matching concept.
 - [ ] "Try a similar question" opens Practice for the matched concept in its pack (hidden when there is no match).
@@ -1789,7 +1818,7 @@ Shared rules for every screen in this wave:
 
 | State | Trigger | What shows (exact copy in quotes) |
 |---|---|---|
-| Default | Plan built | As drawn, RunBadge "On this device" (or "Cloud" with no local model). |
+| Default | Plan built | As drawn, RunBadge "On this device" (or "Cloud" with no local model or on a phone). |
 | Rebuilding | Morning, after practice, after a setting change | Status "Building today's plan on this device…" (Today copy) over skeleton day cards (new use). |
 | Rest on Sundays on | Toggle pressed | Button pressed (`aria-pressed="true"`, check icon); Sunday shows "Rest day"; plan rebuilds. |
 | Rearranging | "Ask the cloud to rearrange my week" | Status "Asking the cloud…"; result shows the proposed week with RunBadge "Cloud" and "Use this week" / "Keep my plan" (new, not on a board). Nothing changes until the learner confirms. |
@@ -1816,7 +1845,7 @@ Shared rules for every screen in this wave:
 - [ ] "Ask the cloud to rearrange my week" never applies changes without the learner confirming; the proposal carries a Cloud badge.
 - [ ] Offline, the rearrange request queues, the status bar chip count goes up, and it appears in the QueueIndicator.
 - [ ] Device-only workspace: the cloud button does not render.
-- [ ] The change goal dialog is a native `<dialog>` opened with `showModal()`: the page behind cannot be reached by Tab or a screen reader, Escape cancels, and focus returns to "Change goal".
+- [ ] The change goal dialog is a shadcn `dialog` (Radix): focus stays inside it, the page behind cannot be reached by Tab or a screen reader, Escape cancels, and focus returns to "Change goal".
 - [ ] Under `pointer: coarse` buttons are at least 44 px tall and the RunBadge has a 44 px hit area from its pseudo-element.
 - [ ] Reflow: below 880 px of stage width the week is a vertical list; at 320 px wide there is no horizontal page scroll.
 
@@ -1865,7 +1894,7 @@ Shared rules for every screen in this wave:
 - [ ] "Open Learn" opens the last concept the learner read, or the first concept of their first pack.
 - [ ] Live region: search results update as the learner types and the result count is announced politely.
 - [ ] Highlights keep the mark background and are not colour alone (the card also says it is a highlight to screen readers: "Highlight: …").
-- [ ] The New note dialog is a native `<dialog>` opened with `showModal()` on desktop and tablet; on phone it is a Sheet with the app behind it `inert`. Focus returns to "New note" on close.
+- [ ] The New note dialog is a shadcn `dialog` (Radix) on desktop and tablet and a Sheet on phone. In both, focus stays inside it and the app behind it can't be reached by Tab or a screen reader. Focus returns to "New note" on close.
 - [ ] Under `pointer: coarse` cards' actions, buttons and segmented options are at least 44 px, and citation chips have a 44 px hit area from a pseudo-element.
 - [ ] Phone: Notes is reached from More. Reflow: at 320 px wide there is no horizontal page scroll and the search field shrinks to the column.
 
@@ -1873,19 +1902,21 @@ Shared rules for every screen in this wave:
 
 Shared rules for every screen in this wave:
 
-- **Roles and dock.** Teacher sees the teacher dock set (Home, Library, Pack Builder, Batches, Assignments, Tests, Insights). Owner and Admin see the teacher set, a divider, then the admin set (Members, Usage, Policy, Plan), as the Dock card and the design-system README say. Learners never see these routes; a learner who opens one is sent to `/w/:wid/today`. Phone dock: Teacher uses `PHONE_NAV.teacher` (Home, Library, Batches, Insights, More); Owner and Admin use `PHONE_NAV.owner` (Home, Insights, Usage, Members, More). The rest of the apps sit in the More sheet.
-- **Dense owner dock.** The owner dock carries the class `dock--dense`. On windows at least 600 px wide and at most 860 px tall, its items hide their visible labels and stay at least 44 px tall; each label stays in the DOM as the item's accessible name and shows as a Tooltip on hover and focus. The teacher dock never goes dense.
+- **Roles and dock.** Each person has one role. Teacher sees the teacher dock set (Home, Library, Pack Builder, Batches, Assignments, Tests, Insights). Owner and Admin can do everything a Teacher can, so they see the teacher set, a divider, then the admin set (Members, Usage, Policy, Plan), as the Dock card and the design-system README say. There is no admin-only dock or phone bar: the admin set never shows on its own (`NAV.admin` and `PHONE_NAV.admin` are not used alone). Learners never see these routes; a learner who opens one is sent to `/w/:wid/today`. Phone dock: Teacher uses `PHONE_NAV.teacher` (Home, Library, Batches, Insights, More); Owner and Admin use `PHONE_NAV.owner` (Home, Insights, Usage, Members, More). The rest of the apps sit in the More sheet.
+- **Dense owner dock.** The Owner and Admin dock carries the class `dock--dense`. On windows at least 600 px wide and at most 860 px tall, its items hide their visible labels and stay at least 44 px tall; each label stays in the DOM as the item's accessible name and shows as a Tooltip on hover and focus. The teacher dock never goes dense.
 - **Workspace switcher label** on these boards: "Bright Path Coaching" with the role line "Teacher" or "Owner".
 - **Data.** Teacher-visible learner data comes only from `workspaces/{wid}/progress/{uid_pid}` (summary written by the learner's client: mastery per concept, counts, lastActive) and from `tests/{tid}/submissions/{uid}`. Never read `users/{uid}/events`, `users/{uid}/state` or `users/{uid}/notes`. Learners' notes are never shown to teachers.
-- **Offline.** All lists and dashboards read from the Firestore persistent cache, so they open offline with the last synced data and the StatusBar shows "Offline". Actions that change access or membership (join codes, invites, roles, removal, policy, scheduling a test, assigning) need the server to accept them. When offline these buttons stay enabled and pressing one shows a Toast: "You're offline. Try this again when you're back online." (new, not on a board).
-- **Confirmations.** Removing members, exiting a test, publishing and replacing a join code use a Dialog that states the consequence. Every Dialog is a native `<dialog>` opened with `showModal()`: focus is trapped, Escape cancels, and focus returns to the opener. Confirmations that end something (Remove, Exit test, Submit, New code) put `autofocus` on the safe action ("Cancel" or "Keep working"); other dialogs focus their first field.
+- **Allowance figures.** Teachers never see cloud allowance figures (use, limit or money). When the allowance is used up, a teacher sees only the allowance-reached copy on the action they tried. Money estimates appear only to Owners and Admins, on Usage, shown as `[est.]`.
+- **Phones.** The phone layout is the phone web app. Phones have no on-device tutoring or grading: AI work on a phone runs in the cloud online, or waits with "Will run when online" offline.
+- **Offline.** All lists and dashboards read from the Firestore persistent cache, so they open offline with the last synced data and the StatusBar shows "Offline". Actions that change access or membership (invite links, invites, roles, removal, policy, scheduling a test, assigning) need the server to accept them. When offline these buttons stay enabled and pressing one shows a Toast: "You're offline. Try this again when you're back online." (new, not on a board).
+- **Confirmations.** Removing members, exiting a test, publishing and replacing an invite link use a Dialog that states the consequence. Every Dialog is a shadcn (Radix) `dialog`, and every confirmation is a shadcn (Radix) `alert-dialog`: focus is trapped, the page behind is inert, Escape cancels, and focus returns to the opener. Confirmations that end something (Remove, Exit test, Submit, New link) put initial focus on the safe action ("Cancel" or "Keep working"); other dialogs focus their first field.
 - **Splits and container queries.** Two-column layouts use three classes: `split` (2 : 1, Usage), `split-side` (a 240 to 300 px list beside the detail, Batches and Review), `split-aside` (main beside a 280 to 360 px aside, Test builder). The stage is a size container (`container: stage / inline-size`). When the stage is narrower than 880 px, every split becomes one column and `grid-3` and `grid-4` become two columns. Below 560 px, `grid-2`, `grid-3` and `grid-4` become one column. Layout follows the stage width, not the viewport, so the dock or an open side Panel narrows it.
 - **Tables.** Every table sits in a `table-wrap` that scrolls inside itself, is focusable (`tabindex="0"`, `role="region"`, `aria-label` naming the table) with a visible focus ring, and keeps its header row sticky while the table scrolls. Tables that must stack on phone add `table--stack` and a `data-label` on every body cell; they stack into label and value rows when their wrap is under 520 px wide. (The boards draw the wrap without `tabindex`, `role` or `aria-label`; add them.)
 - **Touch.** Under `pointer: coarse`, buttons (including small ones), tabs, menu items, segmented options and icon buttons are at least 44 px; RunBadges keep their visual size and get a 44 px hit area.
 - **Forced colours.** Under `forced-colors: active`, selected states (segmented options, current dock item, selected rows) show a Highlight outline, progress bars and mastery segments draw in Highlight, and RunBadges, chips and Tags get a CanvasText border. No state may rely on a background or shadow alone.
 - **Skip link and announcements.** Every screen starts with a "Skip to content" link to the stage and has one polite live region (`#sr-status`) for status announcements.
 - **Building blocks.** The web app is built on shadcn/ui with `lucide-react` icons. Each screen's "shadcn/ui" row lists the install command (run in `apps/web`) and the hand-built components it also needs, following `SHADCN.md`. The shell pieces are the same on every docked screen: `sidebar` (desktop and tablet Dock), `button`, `badge`, `dropdown-menu`, `popover`, `kbd` (StatusBar), `command` (CommandPalette), `tooltip`, `drawer` (phone WorkspaceSwitcher and More), `sonner` (Toast). The StatusBar and the phone dock bar are hand-built.
-- **Sample data.** Names, counts, dates and percentages on the boards are sample data. Bracketed values (`[est.]`, `[AMOUNT]`, `[PLAN NAME]`, `[PRICE]`) are placeholders and must render as real values from their source, never as the bracket text, except `[PLAN NAME]` and `[PRICE]`, which stay as placeholders until billing is decided.
+- **Sample data.** Names, counts, dates and percentages on the boards are sample data. Bracketed values (`[est.]`, `[N]`, `[PLAN NAME]`, `[PRICE]`) are placeholders and must render as real values from their source, never as the bracket text, except `[PLAN NAME]` and `[PRICE]`, which stay as placeholders until billing is decided.
 
 ### S4.1 Teacher home
 
@@ -1909,10 +1940,10 @@ Shared rules for every screen in this wave:
 
 | State | Trigger | What shows (exact copy in quotes) |
 |---|---|---|
-| Default | Teacher has batches and activity | Three cards: overline "Needs you", title "4 answers to review", text "The device wasn't sure about these grades"; overline "Weak spot", title "Variables on both sides", text "Batch 8B · 14 of 20 below Practising"; overline "Built", title "Ratios and proportional reasoning", text "2 things to review before publishing". "This week" rows: batch name, "17 of 18 active", MasteryMeter with level name. "Coming up" rows: "Chapter 4 test · 8A, 8B" with "Friday 21 Nov · 36 of 38 downloaded"; "Linear equations due" with "Friday 28 Nov · 16 of 38 done". |
-| Card has nothing to show | No flagged answers, no weak concept, or no built pack waiting for review | That card is not rendered; remaining cards keep their order and fill the row left to right. (new, not on a board) |
+| Default | Teacher has batches and activity | Three cards: overline "Needs you", title "12 marks to confirm", text "Provisional marks on written test answers"; overline "Weak spot", title "Variables on both sides", text "Batch 8B · 14 of 20 below Practising"; overline "Built", title "Ratios and proportional reasoning", text "2 things to review before publishing". "This week" rows: batch name, "17 of 18 active", MasteryMeter with level name. "Coming up" rows: "Chapter 4 test · 8A, 8B" with "Friday 21 Nov · 36 of 38 downloaded"; "Linear equations due" with "Friday 28 Nov · 16 of 38 done". |
+| Card has nothing to show | No marks to confirm, no weak concept, or no built pack waiting for review | That card is not rendered; remaining cards keep their order and fill the row left to right. (new, not on a board) |
 | Loading | First open with an empty cache | Skeleton in the shape of the three cards and two sections, shown after 300 ms. |
-| No batches yet | Workspace has no batches the teacher belongs to | EmptyState: title "No batches yet", text "Create a batch and share its join code. Your batches' progress shows up here.", primary "Go to Batches" (new, not on a board). |
+| No batches yet | Workspace has no batches the teacher belongs to | EmptyState: title "No batches yet", text "Create a batch and share its invite link. Your batches' progress shows up here.", primary "Go to Batches" (new, not on a board). |
 | Offline | No network | Same content from cache; StatusBar shows "Offline". |
 
 **Copy**
@@ -1924,7 +1955,7 @@ Shared rules for every screen in this wave:
 - Ctrl K opens the command palette.
 
 **Acceptance criteria**
-- [ ] "Needs you" links to the review screen (S4.7) for the test with the most flagged answers; its count is the number of answers with an unreviewed device flag or a learner's request in tests and practice the teacher owns.
+- [ ] "Needs you" links to Marks to confirm (S4.7) for the test with the most marks left to confirm; its count is the number of written test answers in the teacher's tests whose mark counts and is not yet confirmed.
 - [ ] "Weak spot" links to `/w/:wid/insights?batch=<bid>&pack=<pid>` for the weakest concept found by the weak rule in S4.4; its meta reads "<Batch> · <n> of <total> below Practising".
 - [ ] "Built" links to the Pack Builder review of the newest pack that has finished building and is not yet published; its title is that pack's title and its meta counts items still flagged for review.
 - [ ] "This week" shows one row per batch the teacher teaches, with active learners this week ("<active> of <total> active") and a MasteryMeter of the batch's average level for its current assignment, with the level name visible.
@@ -1944,51 +1975,54 @@ Shared rules for every screen in this wave:
 | Who sees it | Teacher (batches they teach), Admin and Owner (all batches) |
 | Route | `/w/:wid/batches/:batchId?` (no id: select the first batch in the list) |
 | Wave · priority | 4 · Must (from the feature map: Invites and roles; Workspaces: personal, group, organisation) |
-| Purpose | List batches, show one batch's learners and progress, and manage the batch join code that lets learners join. |
-| shadcn/ui | `pnpm dlx shadcn@latest add sidebar button badge dropdown-menu popover kbd command tooltip drawer sonner item card tabs table avatar alert-dialog empty skeleton` · hand-built: StatusBar, phone dock bar, MasteryMeter |
+| Purpose | List batches, show one batch's learners and progress, and manage the batch invite link and QR code that let learners join. |
+| shadcn/ui | `pnpm dlx shadcn@latest add sidebar button badge dropdown-menu popover kbd command tooltip drawer sonner item card tabs table avatar dialog alert-dialog empty skeleton` · hand-built: StatusBar, phone dock bar, MasteryMeter, QR code image drawn from the link |
 
 **Layout regions**
-- Desktop: `split-side`: batch list (240 to 300 px) on the left, batch detail on the right (24 px gap). Left: heading "Batches" with a small "New batch" button, then a List of batches (icon, name, meta "18 learners · 2 packs"); the selected batch has `aria-current="true"` and the selected fill. Right: header with batch name (h2), subtitle ("Grade 8 maths · Tuesdays and Thursdays"), "Assign a pack" primary button and a "Batch actions" IconButton. Then the join code card. Then Tabs (Learners, Packs, Teachers, each with a count). Then the learners Table.
+- Desktop: `split-side`: batch list (240 to 300 px) on the left, batch detail on the right (24 px gap). Left: heading "Batches" with a small "New batch" button, then a List of batches (icon, name, meta "18 learners · 2 packs"); the selected batch has `aria-current="true"` and the selected fill. Right: header with batch name (h2), subtitle ("Grade 8 maths · Tuesdays and Thursdays"), "Assign a pack" primary button and a "Batch actions" IconButton. Then the invite link card: a 72 px QR thumbnail on the left, then label "Invite link", the link in mono and the meta line, with the four buttons on the right. Then Tabs (Learners, Packs, Teachers, each with a count). Then the learners Table.
 - Tablet: no board. Stage under 880 px: the split becomes one column, list above the detail.
 - Phone: no board. Same single column with the phone dock; the learners table uses `table--stack`, so each learner becomes a block of labelled rows (Learner, Linear equations, Last active, Device). (new, not on a board)
 
 **Components**: List, Button, IconButton, Card, Tabs (in-page tablist), Table, MasteryMeter, Dialog, Toast, Popover (menus), EmptyState.
 
-**Join code model.** Each code is an `invites/{code}` document whose ID is a 128-bit random value (knowing it is the capability), with `role` (Learner), `batchIds`, `expiresAt`, `maxUses`, `uses`, `disabled`. The card shows a short readable form in mono ("7KQ-4MX"). "Copy link" copies `https://<app host>/join/<full code>`. Typing the short form in the join dialog must resolve to the same invite; how the short form maps to the 128-bit code is an open gap (see gaps list).
+**Invite link model.** Learners join only by invite link or QR code; there is no typed short code. Each link is an `invites/{code}` document whose ID is a 128-bit random value (knowing it is the capability), with `role` (Learner), `batchIds`, `expiresAt`, `maxUses`, `uses`, `disabled`. The link is `https://<app host>/join/<full code>`. The card shows it shortened in mono ("learn.example/join/8B-…"). "Copy link" copies the full link; "Show QR code" shows the same link as a QR code.
 
 **States**
 
 | State | Trigger | What shows (exact copy in quotes) |
 |---|---|---|
-| Default | Batch selected, code active | Join code card: label "Join code", code "7KQ-4MX", meta "Learners join as Learner · expires 30 November · 20 of 30 uses", buttons "Copy link", "New code", "Turn off code". |
-| Link copied | Copy link | Toast: "Join link copied" (new, not on a board). |
-| New code confirm | New code | Dialog title "Make a new join code?", body "The code 7KQ-4MX stops working at once. Learners who already joined stay in Batch 8B.", buttons "Cancel" (autofocus) and "Make new code" (new, not on a board). |
-| Code turned off | Turn off code | Code shown struck through in muted text, meta "Turned off. Learners can't join with this code.", buttons "Turn on" and "New code" (new, not on a board). |
-| Code expired | `expiresAt` passed | Meta "Expired on 30 November. Make a new code to let more learners join.", button "New code" (new, not on a board). |
-| Code used up | `uses` equals `maxUses` | Meta "All 30 uses taken. Make a new code to let more learners join.", button "New code" (new, not on a board). |
-| No batches | Workspace has none | EmptyState in the detail area: title "No batches yet", text "A batch groups learners so you can assign packs and see their progress. Each batch gets its own join code.", primary "New batch" (new, not on a board). |
-| No learners | Batch has no members | Learners tab shows: "No learners yet. Share the join code to add them." (new, not on a board). |
+| Default | Batch selected, link active | Invite link card: QR thumbnail, label "Invite link", link "learn.example/join/8B-…", meta "Learners join as Learner · expires 30 November · 20 of 30 uses", buttons "Copy link", "Show QR code", "New link", "Turn off link". |
+| Link copied | Copy link | Toast: "Invite link copied" (new, not on a board). |
+| QR code | Show QR code | Dialog title "Join Batch 8B", a large QR code with the caption "Scan to join", the shortened link in mono, buttons "Copy link" and "Close" (new, not on a board). |
+| New link confirm | New link | Dialog title "Make a new invite link?", body "The current link and QR code stop working at once. Learners who already joined stay in Batch 8B.", buttons "Cancel" (initial focus) and "Make new link" (new, not on a board). |
+| Link turned off | Turn off link | Link shown struck through in muted text, QR thumbnail dimmed, meta "Turned off. Learners can't join with this link.", buttons "Turn on" and "New link" (new, not on a board). |
+| Link expired | `expiresAt` passed | Meta "Expired on 30 November. Make a new link to let more learners join.", button "New link" (new, not on a board). |
+| Link used up | `uses` equals `maxUses` | Meta "All 30 uses taken. Make a new link to let more learners join.", button "New link" (new, not on a board). |
+| No batches | Workspace has none | EmptyState in the detail area: title "No batches yet", text "A batch groups learners so you can assign packs and see their progress. Each batch gets its own invite link.", primary "New batch" (new, not on a board). |
+| No learners | Batch has no members | Learners tab shows: "No learners yet. Share the invite link or QR code to add them." (new, not on a board). |
 | Loading | Opening | Skeleton list rows on the left; skeleton card and 5 skeleton table rows on the right. |
-| Offline | No network | Cached data; Copy link still works; New code, Turn off code and Turn on show the shared offline Toast. |
+| Offline | No network | Cached data; Copy link and Show QR code still work; New link, Turn off link and Turn on show the shared offline Toast. |
 
 **Copy**
 - "Batches", "New batch", "Assign a pack", IconButton name "Batch actions".
 - Tabs: "Learners", "Packs", "Teachers" with mono count pills.
 - Learners table headers: "Learner", the current pack's title ("Linear equations"), "Last active", "Device", and a hidden "Actions" header. Row action IconButton name "Actions for <name>". The same header text is each cell's `data-label` (the actions cell has none).
 - Learners table region name: "Learners in Batch 8B" (new, not on a board).
+- QR images' accessible name: "QR code for the Batch 8B invite link" (new, not on a board).
 - Device column values: "Offline tutoring ready", "Cloud tutoring", "Not set up".
 - Last active values: "Today", "Yesterday", "3 days ago".
 
 **Keyboard**
-- Tab order: Skip to content, New batch, batch list links, Assign a pack, Batch actions, Copy link, New code, Turn off code, tablist (one stop; Left and Right move, Home and End jump), the table region (arrow keys scroll it), then the table's row action buttons.
+- Tab order: Skip to content, New batch, batch list links, Assign a pack, Batch actions, Copy link, Show QR code, New link, Turn off link, tablist (one stop; Left and Right move, Home and End jump), the table region (arrow keys scroll it), then the table's row action buttons.
 - Enter on a batch link changes the detail and moves focus to the batch name heading.
 - "Assign a pack" opens the Assign dialog (S4.3) over this route with `?assign=1`, with this batch preselected; Escape closes it and focus returns to the button.
 
 **Acceptance criteria**
-- [ ] The join code card never shows the full 128-bit code; Copy link writes the full join URL to the clipboard and shows the Toast.
-- [ ] "New code" opens the confirmation as a native `<dialog>` via `showModal()` with focus on "Cancel"; confirming sets `disabled` on the old invite and creates a new one with the same role and batch in one write batch.
-- [ ] "Turn off code" sets `disabled: true` without a dialog and the card switches to the turned-off state; "Turn on" reverses it.
-- [ ] Expired and used-up codes show their states without any user action.
+- [ ] No typed or short join code appears anywhere on the screen. The card shows the link shortened and never the full 128-bit code as text; Copy link writes the full invite link to the clipboard and shows the Toast.
+- [ ] "Show QR code" opens a shadcn (Radix) Dialog whose QR code encodes the same full link as Copy link; Escape or Close closes it and focus returns to "Show QR code".
+- [ ] "New link" opens the confirmation as a shadcn (Radix) AlertDialog with initial focus on "Cancel"; confirming sets `disabled` on the old invite and creates a new one with the same role and batch in one write batch; the old link and old QR code then fail to join.
+- [ ] "Turn off link" sets `disabled: true` without a dialog and the card switches to the turned-off state; "Turn on" reverses it.
+- [ ] Expired and used-up links show their states without any user action.
 - [ ] Learners table shows MasteryMeter with the level name for the column's pack, from the progress summary only.
 - [ ] Teachers see only batches whose `batchIds` include theirs; Admin and Owner see all.
 - [ ] Offline: the screen renders from cache; access-changing buttons show the offline Toast and change nothing.
@@ -2048,10 +2082,10 @@ Shared rules for every screen in this wave:
 - [ ] Only published versions are offered in Pack; the label reads "<title> · version <n>" ("Linear equations · version 1" on the board).
 - [ ] The confirm label updates as batches are checked, with learners in two batches counted once.
 - [ ] "On devices" counts learners whose device reports the assigned version downloaded; "Done" counts learners who met the goal. Done bars use the default progress tone whatever the due date.
-- [ ] Dictation in Message follows DictationField: typing always works; the status line is polite live; voice never submits the dialog.
-- [ ] The dialog is a native `<dialog>` opened with `showModal()`; focus is trapped, Escape closes it, and focus returns to the opener (the page button or the Batches button).
+- [ ] Dictation in Message follows DictationField: speech is transcribed in the cloud, so dictation needs a connection, and offline it shows the DictationField offline copy; typing always works; the status line is polite live; voice never submits the dialog.
+- [ ] The dialog is a shadcn (Radix) Dialog; focus is trapped, Escape closes it, and focus returns to the opener (the page button or the Batches button).
 - [ ] Back closes the dialog because it is opened with `?assign=1`.
-- [ ] No RunBadge on this screen; dictation clean-up shows "Cleaned up on this device." with its RunBadge inside the field as the DictationField card says.
+- [ ] No RunBadge on this screen except inside the Message field: finished dictation shows "Transcribed in the cloud, tidied up on this device." with the Cloud and On this device RunBadges, as the DictationField card says.
 - [ ] The table wrap is focusable with a region name and a sticky header row; with its wrap under 520 px the table stacks into labelled blocks (`table--stack`, `data-label` on each cell) with no sideways scroll.
 - [ ] Under `pointer: coarse` buttons, checkboxes and row action buttons are at least 44 px; checkboxes have their whole label as the target.
 - [ ] At 320 px the dialog becomes a Sheet with one-column fields and no horizontal scroll.
@@ -2087,16 +2121,16 @@ Shared rules for every screen in this wave:
 
 | State | Trigger | What shows (exact copy in quotes) |
 |---|---|---|
-| Default | Batch and pack chosen, data present | Stats: "Active this week" "17/20" note "3 haven't opened the pack"; "Average mastery" "1.9" note "Practising"; "Weak concepts" "2" note "Half the batch below Practising"; "Answers to review" "4" note "Device wasn't sure". Banner title "Variables on both sides and Word problems are weak", text "14 of 20 learners are below Practising. A short remedial pack targets just these two concepts.", RunHint "Uses the cloud", action "Make a remedial pack". |
+| Default | Batch and pack chosen, data present | Stats: "Active this week" "17/20" note "3 haven't opened the pack"; "Average mastery" "1.9" note "Practising"; "Weak concepts" "2" note "Half the batch below Practising"; "Marks to confirm" "12" note "Written test answers". Banner title "Variables on both sides and Word problems are weak", text "14 of 20 learners are below Practising. A short remedial pack targets just these two concepts.", RunHint "Uses the cloud", action "Make a remedial pack". |
 | No weak concepts | Weak rule finds none | Banner not shown; "Weak concepts" stat shows "0". |
 | No data yet | Pack assigned, nobody has practised | EmptyState: title "No practice yet", text "Mastery appears here after learners start this pack. 36 of 38 have it on their devices." |
-| Making a remedial pack | After Make a remedial pack | Card replaces the banner: heading "Remedial pack: 2 concepts", StepProgress: "Picking questions learners got wrong" (Done), "Writing new practice" with detail "Variables on both sides" (Running). No RunBadge while it runs (the board draws a Cloud RunBadge here; see the reconcile list). |
+| Making a remedial pack | After Make a remedial pack | Card replaces the banner: heading "Remedial pack: 2 concepts", StepProgress: "Picking questions learners got wrong" (Done), "Writing new practice" with detail "Variables on both sides" (Running), then the RunHint "Uses the cloud". No RunBadge while it runs. |
 | Remedial queued | Make a remedial pack while offline | Same card with the steps waiting, RunBadge "Will run when online" and the line "You're offline. This will run when you're back online." (design-system copy). |
 | Remedial ready | Build finished | Card: heading "Two weak concepts: extra practice", meta "2 concepts · 12 questions · draft", Cloud RunBadge (placement new, not on a board), buttons "Review and assign to Batch 8B" (primary) and "Discard". |
 | Allowance reached | Workspace cloud allowance used up | "Make a remedial pack" stays visible; pressing it shows inline under the banner: "Your workspace has used this month's cloud allowance. On-device tutoring still works." (design-system copy), and no job starts. |
 | Stale data | Some learners haven't synced | Neutral Banner: title "3 learners haven't synced since Monday", text "Their latest offline study shows up when they're next online." |
 | Cell focus | Keyboard on a heatmap cell | Focus ring on the cell; Tooltip "Meera Fernandes · Variables on both sides · 0 Not started. Press Enter for details." |
-| Learner drawer | Enter or click on a cell or learner | Panel titled with the learner's name: meta "Batch 8B · last active yesterday · 4 days this week"; section for the chosen concept with MasteryMeter and "5 attempts, 1 correct. Most often divides before collecting x terms."; "Recent answers" list ("Q14 · 5x − 4 = 2x + 5" / "Wrong · chose x = 1/3 · graded on Meera's device"; "Word problem 3 · written" / "Unsure · the device wasn't sure · needs your review" with "Review"); note "You see mastery, activity and answers for packs in this workspace. Learners' notes aren't shown to teachers."; footer "Assign extra practice". |
+| Learner drawer | Enter or click on a cell or learner | Panel titled with the learner's name: meta "Batch 8B · last active yesterday · 4 days this week"; section for the chosen concept with MasteryMeter and "5 attempts, 1 correct. Most often divides before collecting x terms."; "Recent answers" list ("Q14 · 5x − 4 = 2x + 5" / "Wrong · chose x = 1/3 · graded on Meera's device"; "Word problem 3 · written" / "Provisional mark · confirm before release" with "Review"); note "You see mastery, activity and answers for packs in this workspace. Learners' notes aren't shown to teachers."; footer "Assign extra practice". |
 | Loading | Opening Insights | Skeleton card (title and four text lines), after 300 ms. |
 
 **Copy**
@@ -2107,7 +2141,7 @@ Shared rules for every screen in this wave:
 - Weak column header: alert icon, the concept name, hidden text ", weak".
 - Cell names: "<Learner>, <Concept>, <n> <level name>", for example "Arjun Singh, Two-step equations, 1 Introduced"; not-opened cells "<Learner>, <Concept>, not opened".
 - Legend: "0 Not started", "1 Introduced", "2 Practising", "3 Secure", "4 Mastered", "– Not opened".
-- Drawer status words lead each answer's meta: "Wrong · …", "Unsure · …". The drawer names the learner and uses no pronouns ("graded on Meera's device").
+- Drawer status words lead each answer's meta: "Wrong · …", "Provisional mark · …". "Review" on a provisional row opens Marks to confirm (S4.7) at that answer. The drawer names the learner and uses no pronouns ("graded on Meera's device").
 - Phone: banner title "2 weak concepts", text "Variables on both sides, Word problems"; hint "Weakest concepts first. Tap a concept to see each learner."; row meta pattern "14 of 20 below Practising".
 - Drawer close IconButton "Close".
 - Export downloads a CSV of the visible heatmap (learner, concept, level). (new, not on a board)
@@ -2128,7 +2162,8 @@ Shared rules for every screen in this wave:
 - [ ] Desktop columns follow pack order; the phone list is sorted weakest first.
 - [ ] The heatmap meets the keyboard behaviour above, including Ctrl+Home and Ctrl+End, and Enter opening the drawer.
 - [ ] Data shown is limited to progress summaries and submissions; the drawer never shows notes.
-- [ ] The drawer's answer rows state their status in text ("Wrong", "Unsure") and the drawer contains no pronouns for the learner.
+- [ ] The drawer's answer rows state their status in text ("Wrong", "Provisional mark") and the drawer contains no pronouns for the learner.
+- [ ] The "Marks to confirm" stat counts written test answers in this batch and pack whose mark counts and is not yet confirmed; it matches the Teacher home "Needs you" count for the same tests.
 - [ ] The RunHint "Uses the cloud" sits immediately before "Make a remedial pack" in the banner (and above it on phone). No RunBadge shows before or during the job.
 - [ ] "Make a remedial pack" starts one cloud job; the finished draft shows a Cloud RunBadge; offline the card shows "Will run when online" and the job runs after reconnect; with the allowance used up it starts nothing and shows the allowance copy.
 - [ ] Step status changes are announced politely, one per step; the finished draft is announced once with its RunBadge.
@@ -2175,7 +2210,7 @@ Shared rules for every screen in this wave:
 
 **Copy**
 - Questions hint: "Pick concepts and a mix; questions come from the pack's question bank, so the test works offline."
-- Grading text: "Multiple choice is marked exactly. Written and worked answers are graded against the rubric on each learner's device when it can, otherwise in the cloud. Answers the device isn't sure about come to you."
+- Grading text: "Multiple-choice and numeric answers are marked exactly, with no AI. Written and worked answers get a provisional mark on each learner's device, and you confirm every mark that counts before results are released."
 - Extra time: label "Extra time"; value on the board "None for this batch · set per learner in Batches"; hint "Learners with extra time see “Your time: 50 minutes (extended)”."
 - Number field accessible name: "<Concept> count" (board); should also name the column, for example "Two-step equations, Short answer count" (see gaps).
 - Questions table region name: "Questions per concept" (new, not on a board).
@@ -2189,6 +2224,8 @@ Shared rules for every screen in this wave:
 - [ ] The total updates as counts change and equals the sum of all cells.
 - [ ] Saving writes `tests/{tid}` with `questionIds`, window and duration; questions are drawn only from the chosen pack version's bank, so the test needs no AI to build.
 - [ ] "Preview as a learner" opens the test-taking layout (S4.6) in a read-only preview that records nothing.
+- [ ] The Grading card text matches the board word for word. Multiple-choice and numeric questions carry an exact answer key and are marked with no AI; written and worked questions carry a rubric for the provisional on-device mark.
+- [ ] With "Show results to learners after the window closes" on, results are released only when the window has closed and the teacher has confirmed every written mark that counts (S4.7).
 - [ ] "Let learners answer by hand with a pen" only adds the Write option; the typed answer stays available whatever its value.
 - [ ] Extra time: the field shows the hint text exactly; a learner given extra time in Batches gets the extended duration on their device, and the test shows "Your time: <n> minutes (extended)" to that learner only (see S4.6).
 - [ ] No RunBadge on this screen (no AI runs while building).
@@ -2196,7 +2233,7 @@ Shared rules for every screen in this wave:
 - [ ] Container queries: Grading sits beside Questions when the stage is 880 px or wider and below it when narrower.
 - [ ] The questions table wrap is focusable with a region name and a sticky header row; at 320 px and 400% zoom the table scrolls inside its wrap and the page does not scroll sideways.
 - [ ] Under `pointer: coarse` number fields, checkboxes and buttons are at least 44 px tall.
-- [ ] The Schedule dialog is a native `<dialog>` opened with `showModal()`, focus starts on its first field and returns to "Schedule…".
+- [ ] The Schedule dialog is a shadcn (Radix) Dialog; focus starts on its first field and returns to "Schedule…".
 
 ### S4.6 Test taking
 
@@ -2206,19 +2243,19 @@ Shared rules for every screen in this wave:
 | Who sees it | Learner in a batch the test is scheduled for |
 | Route | `/w/:wid/tests/:testId/take` (focus layout, no dock) |
 | Wave · priority | 4 · Should (from the feature map: Tests and exams; Handwritten answer grading; Ink canvas) |
-| Purpose | Let a learner take a timed test fully offline, with answers saved on the device, graded on the device after submitting when it can, and scores and flags synced when online. |
+| Purpose | Let a learner take a timed test fully offline, with answers saved on the device, multiple-choice and numeric answers marked exactly, written answers given a provisional mark on the device, and everything synced to the teacher when online. |
 | shadcn/ui | `pnpm dlx shadcn@latest add button badge card item radio-group field textarea toggle-group alert alert-dialog spinner tooltip` · hand-built: test bar (title, sync chip, timer, Exit test), question navigator, InkCanvas; RunBadge is custom `badge` variants; RubricResult is `card` + `item` + `alert` |
 
 **Data and routing**
 - The test and its questions download before the window opens. Answers save to IndexedDB as the learner goes.
-- Grading after submit: multiple choice is marked exactly (no AI). Written and ink answers are graded against the rubric (task kind `grade`) on the device when it can, otherwise in the cloud (Test builder copy). Routing: local model ready uses rule 5 (`PREFER_ON_DEVICE`); offline uses rule 4 (device, or queued if there is no local model); no local model online uses rule 6 (`PREFER_IN_CLOUD`); allowance used up uses rule 7 (device only, else saved for the teacher). Low-confidence grades become flags for the teacher.
-- When Policy "Keep learners' answers on their devices" is on (off by default), grading is `privacy: device-only` (Kernel rule 2, `ONLY_ON_DEVICE`), and a device without a local model saves written and ink answers ungraded for the teacher to mark (Policy copy).
+- Marking after submit: multiple-choice and numeric answers are marked exactly against the answer key, with no AI, on every device. Written, worked and ink answers get a provisional mark against the rubric (task kind `grade`) on the device when it has a local model (Test builder copy). Test answers are never sent to the cloud for marking, so the cloud allowance and Policy "Keep learners' answers on their devices" change nothing on this screen. A device with no local model, which includes every phone (phone web app), saves written answers with no provisional mark, and the teacher marks them.
+- The teacher confirms every written mark that counts before results are released (S4.7). The learner sees no score until then.
 - Extra time: a learner given extra time (set per learner in Batches) gets the extended duration, synced with the test. The timer, the 5-minute warning and the automatic submit all use the extended duration.
-- `tests/{tid}/submissions/{uid}` gets answers, device grades and flags when online.
+- `tests/{tid}/submissions/{uid}` gets answers, exact marks and provisional marks (each with its grading trace) when online.
 
 **Layout regions**
 - Desktop (`W4-TestTaking`): focus layout, no dock. A test bar replaces the StatusBar: the test title "Chapter 4 test" on the left; on the right the sync chip ("Offline"), the timer "18:42" and a small ghost "Exit test". There is no workspace switcher, command bar, ModelStatus or account menu. Centred column, 820 px max. Header: overline "Chapter 4 test" and h1 "Question 7 of 20". Question navigator (`qnav`): a wrapping grid of 44 px buttons, one per question. QuestionCard: overline "Question 7 · short answer · 2 marks", ghost "Flag for review", stem in the reading face, "Your answer" label with a Type / Write segmented control, the answer field, hint "Saved on this device". Footer row: ghost "Previous" and primary "Next".
-- Phone (`W4-TestTaking-Phone`): the same test bar, no dock. Overline "Chapter 4 test" and a smaller h1 "Question 7 of 20" (18 px). The navigator grid wraps so all 20 buttons show, then the same QuestionCard and Previous / Next.
+- Phone (`W4-TestTaking-Phone`): the same test bar, no dock. Overline "Chapter 4 test" and a smaller h1 "Question 7 of 20" (18 px). The navigator grid wraps so all 20 buttons show, then the same QuestionCard and Previous / Next. The test still runs fully offline on a phone. Phones have no local model, so after submitting they use the no-local-model states below.
 - Tablet: no board. Desktop layout at full width; the navigator grid wraps to the column width.
 
 **Components**: test bar (screen-specific; uses the StatusBar sync chip), timer, Tag, QuestionCard (test mode), InkCanvas, TextArea, Radio (segmented "Answer with"), Button, Banner, Dialog (Submit, Exit test), RubricResult, RunBadge, Card.
@@ -2234,16 +2271,15 @@ Shared rules for every screen in this wave:
 | Flagged | Flag for review | Button pressed (`aria-pressed="true"`); navigator item shows the flag icon and its name adds ", flagged". |
 | Write | Write chosen | InkCanvas replaces the text field; "Type instead" stays in the canvas toolbar. Strokes autosave every 2 s. |
 | Time almost up | 5 minutes left | Warning Banner `role="status"`: title "5 minutes left", text "Answers save as you go. The test submits itself at 0:00." |
-| Exit test | Exit test | Dialog title "Exit the test?", body "Your answers so far are saved on this device. The timer keeps running while you're away, and the test submits itself at 0:00.", buttons "Keep working" (autofocus) and "Exit test" (new, not on a board). |
+| Exit test | Exit test | Dialog title "Exit the test?", body "Your answers so far are saved on this device. The timer keeps running while you're away, and the test submits itself at 0:00.", buttons "Keep working" (initial focus) and "Exit test" (new, not on a board). |
 | Submit | Next on the last question, or Submit | Dialog title "Submit your test?", body "You answered 19 of 20. Question 4 is flagged. You can't change answers after submitting.", buttons "Keep working" and "Submit test". |
 | Time up | Timer reaches 0:00 | Test submits itself with the answers saved so far, then shows the submitted state. No dialog. |
-| Grading | After submit | Status "Checking against the rubric on this device…" (design-system copy). |
-| Submitted offline | Submitted with no network | Card: success icon, "Submitted", "Your answers are graded on this device and saved. Your teacher gets them when you're back online.", RunBadge "On this device". |
-| Submitted online | Submitted with network | Same card with text "Your answers are graded on this device and sent to your teacher." and RunBadge "On this device" (new, not on a board). |
-| Submitted, graded in the cloud | No local model, online, answers allowed to leave the device | Card: "Submitted", "Your answers were graded in the cloud and sent to your teacher.", RunBadge "Cloud" (new, not on a board). |
-| Submitted, grading waits | No local model and offline | Card: "Submitted", "Your answers are saved on this device. They'll be graded and sent to your teacher when you're back online.", RunBadge "Will run when online" (new, not on a board). |
-| Submitted, teacher marks | No local model and answers must stay on devices, or the cloud allowance is used up | Card: "Submitted", "Your answers are saved. Your teacher will mark the written ones." No RunBadge for ungraded answers (new, not on a board). |
-| Results released | Window closed and results on | RubricResult: score "34" "out of 40", Tag "Reviewed by your teacher", text "Weakest: word problems. They're in tomorrow's plan." |
+| Marking | After submit, local model ready | Status "Checking against the rubric on this device…" (design-system copy). |
+| Submitted offline | Submitted with no network, local model ready | Card: success icon, "Submitted", "Your answers are saved on this device. Multiple-choice answers are marked now. Written answers get a provisional mark here, and your teacher confirms them. Your teacher gets everything when you're back online.", RunBadge "On this device". |
+| Submitted online | Submitted with network, local model ready | Same card with text "Your answers are sent to your teacher. Multiple-choice answers are marked now. Written answers get a provisional mark here, and your teacher confirms them." and RunBadge "On this device" (new, not on a board). |
+| Submitted, no local model, offline | No local model (every phone) and no network | Card: "Submitted", "Your answers are saved on this device. Multiple-choice answers are marked now. Your teacher marks the written ones. Your teacher gets everything when you're back online." No RunBadge (new, not on a board). |
+| Submitted, no local model, online | No local model (every phone) and network | Card: "Submitted", "Your answers are sent to your teacher. Multiple-choice answers are marked now. Your teacher marks the written ones." No RunBadge (new, not on a board). |
+| Results released | Window closed, results on, and the teacher has confirmed every written mark that counts | RubricResult: score "34" "out of 40", Tag "Reviewed by your teacher", text "Weakest: word problems. They're in tomorrow's plan." |
 
 **Copy**
 - Test bar: title "Chapter 4 test"; sync chip "Offline" (name "Offline. Sync details"); "Exit test".
@@ -2264,25 +2300,26 @@ Shared rules for every screen in this wave:
 - [ ] The test bar replaces the StatusBar: it shows only the test title, the sync chip, the timer and "Exit test"; no workspace switcher, command bar, ModelStatus, account menu or dock is in the DOM.
 - [ ] Each layout has exactly one h1 ("Question 7 of 20"), on phone as well as desktop.
 - [ ] The navigator is a `qnav` grid whose buttons are at least 44 × 44 px at every width; answered questions show a visible dot as well as the fill, so answered is not shown by fill alone; all 20 questions are reachable without sideways scroll at 320 px.
-- [ ] "Exit test" opens the Exit dialog as a native `<dialog>` via `showModal()` with `autofocus` on "Keep working"; Escape keeps working; confirming leaves to `/w/:wid/today` with answers saved; reopening the test before 0:00 resumes it with the timer still counting.
-- [ ] The Submit dialog is a native `<dialog>` via `showModal()` with `autofocus` on "Keep working".
+- [ ] "Exit test" opens the Exit dialog as a shadcn (Radix) AlertDialog with initial focus on "Keep working"; Escape keeps working; confirming leaves to `/w/:wid/today` with answers saved; reopening the test before 0:00 resumes it with the timer still counting.
+- [ ] The Submit dialog is a shadcn (Radix) AlertDialog with initial focus on "Keep working".
 - [ ] With the network off from download onward, the learner can start (within the window), answer, flag, submit and see the submitted state.
 - [ ] Every answer change is saved locally within 2 s and survives a reload; the hint reads "Saved on this device".
 - [ ] The timer counts down from the test duration, uses tabular numerals, has `role="timer"`, and does not announce every second; the 5-minute banner is announced once.
 - [ ] Extra time: for a learner with extra time, the before-the-window card reads "Your time: <n> minutes (extended)", the timer starts from the extended duration, the 5-minute banner shows 5 minutes before the extended end, and the test submits itself only at the extended 0:00. Learners without extra time see no "(extended)" text.
 - [ ] At 0:00 the test submits itself without a dialog.
-- [ ] Multiple choice is graded without AI; with a local model, written and ink answers are graded on the device and the submitted card shows the "On this device" RunBadge, announced once in the polite live region.
-- [ ] With no local model (emulate by disabling the on-device API): online grading shows "Cloud"; offline grading shows "Will run when online" and runs on reconnect.
-- [ ] With Policy keeping answers on devices and no local model, no cloud call is made; written answers are saved ungraded and the teacher-marks copy shows.
-- [ ] With the cloud allowance used up, grading uses the device if it can, otherwise answers are saved for the teacher; taking the test is never blocked.
-- [ ] Low-confidence grades sync as flags on the submission; scores and flags reach `submissions/{uid}` on reconnect.
+- [ ] Multiple-choice and numeric answers are marked exactly with no AI call, on every device and offline. With a local model, written and ink answers get a provisional mark on the device and the submitted card shows the "On this device" RunBadge, announced once in the polite live region.
+- [ ] No test answer is sent to the cloud for marking, online or offline, whatever the Policy settings or the allowance (check the network log).
+- [ ] With no local model (emulate by disabling the on-device API, and on every phone): written answers are saved with no provisional mark, the no-local-model submitted copy shows, and the card has no RunBadge.
+- [ ] Taking and submitting the test is never blocked by the cloud allowance.
+- [ ] The submitted card shows no score. Results show only after the window closes, results are on, and the teacher has confirmed every written mark that counts.
+- [ ] Exact marks, provisional marks and their grading traces reach `submissions/{uid}` on reconnect.
 - [ ] Write always has the typed alternative one press away; switching between Type and Write keeps both answers until submit, and the visible one is submitted.
 - [ ] Under `pointer: coarse` the Exit test button, Flag for review, Type and Write, Previous and Next are at least 44 px.
 - [ ] At 320 px and 400% zoom the test bar, question, answer field and buttons reflow with no sideways scroll.
 - [ ] Under forced colours the current navigator item, the answered dot and the checked Type or Write option stay visible.
 - [ ] Reduced motion removes the panel and dialog transitions.
 
-### S4.7 Review flagged answers
+### S4.7 Marks to confirm
 
 | | |
 |---|---|
@@ -2290,39 +2327,41 @@ Shared rules for every screen in this wave:
 | Who sees it | Teacher of the batches the answers come from, Admin, Owner |
 | Route | `/w/:wid/tests/:testId/review` |
 | Wave · priority | 4 · Should (from the feature map: Tests and exams; Low-confidence cloud regrade) |
-| Purpose | Let the teacher mark only the answers the learners' devices weren't sure about, and answers learners sent to them, with the device's suggested grade shown, and optionally ask the cloud to read hard handwriting. |
+| Purpose | Let the teacher confirm every written mark that counts before results are released, with the provisional mark from the learner's device shown when there is one, and optionally ask the cloud to read hard handwriting. Multiple-choice and numeric answers are already marked exactly and are not listed. |
 | shadcn/ui | `pnpm dlx shadcn@latest add sidebar button badge dropdown-menu popover kbd command tooltip drawer sonner breadcrumb toggle-group item card alert input-group textarea spinner empty` · hand-built: StatusBar, phone dock bar, InkCanvas (read-only), DictationField; RunBadge is custom `badge` variants |
 
 **Layout regions**
-- Desktop: wide stage. Breadcrumb "Tests / Chapter 4 test / Review". Page head: title "Answers to review", subtitle "Answers the devices weren't sure about, and answers learners sent to you. Everything else is marked." Under the head, a segmented filter "Show" with "All 6", "Tests 4" (selected) and "Practice 2". Then `split-side`: List of answers (learner name, meta "Q7 · Taxi fare"; current row `aria-current="true"` with the selected fill), and the review area.
-- Review area: QuestionCard in read-only form: overline "Q7 · 2 marks · answered by hand", stem, the learner's ink page (`role="img"`, name "Meera's handwritten answer"), and an inset card "Device read: 40 + 12k = 196 · k = 1? (second digit unclear)" (the bracketed part muted). Below, the rubric section: overline "Suggested grade" with the grade "1 of 2" under it and the "On this device" RunBadge beside it, caution row, "Your mark" segmented control (0, 1, 2, none selected) with the hint "Press 0, 1 or 2", "Feedback to Meera (optional)" with a mic, then "Ask the cloud to read it" (cloud icon) on the left and primary "Save and next" on the right.
+- Desktop: wide stage. Breadcrumb "Tests / Chapter 4 test / Review". Page head: title "Marks to confirm", subtitle "Written answers with a provisional mark from the learner's device. Confirm each one before results are released; multiple-choice answers are already marked." Under the head, a segmented filter "Show" with "All 6", "Tests 4" (selected) and "Practice 2". Then `split-side`: List of answers (learner name, meta "Q7 · Taxi fare"; current row `aria-current="true"` with the selected fill), and the review area.
+- Review area: QuestionCard in read-only form: overline "Q7 · 2 marks · answered by hand", stem, the learner's ink page (`role="img"`, name "Meera's handwritten answer"), and an inset card "Device read: 40 + 12k = 196 · k = 1? (second digit unclear)" (the bracketed part muted). Below, the rubric section: overline "Suggested grade" with the grade "1 of 2" under it and the "On this device" RunBadge beside it, caution row, "Your mark" segmented control (0, 1, 2, none selected) with the hint "Press 0, 1 or 2", "Feedback to Meera (optional)" with a mic, then "Ask the cloud to read it" followed by the RunHint "Uses the cloud" on the left and primary "Save and next" on the right.
 - Tablet: no board. Stage under 880 px: the split becomes one column, list above the review area.
-- Phone: no board. Reflows to one column by the shared rules; review on phone is not designed (see gaps).
+- Phone: no board. Reflows to one column by the shared rules; confirming marks on phone is not designed (see gaps).
 
-**Components**: Breadcrumb, Radio (segmented "Show" and "Marks"), List, QuestionCard (read-only), InkCanvas (read-only, Disabled state), Card (inset), RubricResult, RunBadge, DictationField, Button, EmptyState, Toast.
+**Components**: Breadcrumb, Radio (segmented "Show" and "Marks"), List, QuestionCard (read-only), InkCanvas (read-only, Disabled state), Card (inset), RubricResult, RunBadge, RunHint, DictationField, Button, EmptyState, Toast.
 
 **States**
 
 | State | Trigger | What shows (exact copy in quotes) |
 |---|---|---|
-| Default | Answers to review remain | As above. Suggested grade "1 of 2" with RunBadge "On this device". Caution row: "The device wasn't sure: the final number is hard to read." The marks control starts with nothing selected. |
+| Default | Marks left to confirm | As above. Suggested grade "1 of 2" with RunBadge "On this device". Caution row: "Provisional mark from the learner's device. The final number is hard to read, so check it before you confirm." The marks control starts with nothing selected. |
+| No provisional mark | The learner's device had no local model (every phone) | The "Suggested grade" block and its RunBadge are not shown; the caution row reads "No provisional mark. This learner's device couldn't mark written answers, so pick the mark yourself." (new, not on a board). |
 | Filter | A "Show" option chosen | The list shows all answers ("All 6"), test answers ("Tests 4") or answers learners sent from practice ("Practice 2"); counts are the number left in each source. |
 | No mark picked | Save and next with no mark selected | Field error under the marks control: "Pick a mark first." (new, not on a board). |
 | Typed answer | Answer was typed | The learner's text replaces the ink page and the "Device read" card; overline ends "answered by typing" (new, not on a board). |
 | Asking the cloud | Ask the cloud to read it | Button loading "Asking the cloud…"; when done the "Device read" card is replaced by "Cloud read: <text>" with a Cloud RunBadge (new wording for the result label, not on a board). |
 | Cloud read queued | Pressed while offline | RunBadge "Will run when online" next to the button and "You're offline. This will run when you're back online." (design-system copy). |
 | Cloud checks off | Policy "Allow cloud checks of unsure grades" is off (it is on by default, and turns off while answers stay on devices) | Button stays; pressing it shows the inline hint "Cloud checks are turned off in Policy." and nothing is sent (new, not on a board). |
-| Allowance reached | Cloud allowance used up | Pressing the button shows "Your workspace has used this month's cloud allowance. On-device tutoring still works." (design-system copy). |
-| Saved | Save and next | The answer leaves the list; the next one opens; filter counts update. Polite announcement "Mark saved. 3 left." (new, not on a board). |
-| All done | Last answer saved | EmptyState: title "All answers reviewed", text "Learners see their results when the test window closes.", primary "Back to Tests" (new, not on a board). |
-| Nothing to review | No flagged or sent answers | Same EmptyState with title "Nothing to review" (new, not on a board). |
+| Allowance reached | Cloud allowance used up | Pressing the button shows "Your workspace has used this month's cloud allowance. On-device tutoring still works." (design-system copy). No allowance figure is shown. |
+| Saved | Save and next | The mark is confirmed; the answer leaves the list; the next one opens; filter counts update. Polite announcement "Mark confirmed. 3 left." (new, not on a board). |
+| All done | Last mark confirmed | EmptyState: title "All marks confirmed", text "Learners see their results when the test window closes.", primary "Back to Tests" (new, not on a board). |
+| Nothing to confirm | No written answers left to confirm | Same EmptyState with title "Nothing to confirm" (new, not on a board). |
 
 **Copy**
 - Filter name "Show"; options "All <n>", "Tests <n>", "Practice <n>".
 - Suggested grade: overline "Suggested grade", value "<n> of <max>".
 - Marks control name "Marks"; label "Your mark"; hint "Press 0, 1 or 2".
 - Feedback label "Feedback to <first name>" with "(optional)"; sample value "Correct, 13 km. Write your final digit more clearly."; mic name "Dictate".
-- "Ask the cloud to read it", "Save and next".
+- "Ask the cloud to read it" with the RunHint "Uses the cloud", "Save and next".
+- Breadcrumb last item "Review" (board).
 
 **Keyboard**
 - Tab order: Skip to content, breadcrumb, Show (one stop, arrows change), list rows, ink page (focusable image for its name), marks (one stop, arrows change), feedback field, mic, Ask the cloud to read it, Save and next.
@@ -2331,15 +2370,17 @@ Shared rules for every screen in this wave:
 - After saving, focus moves to the next answer's overline heading.
 
 **Acceptance criteria**
-- [ ] Only answers with an unreviewed device flag, or that a learner sent to the teacher, are listed; everything else stays as the device graded it.
-- [ ] The suggested grade is printed as text ("1 of 2") beside its RunBadge, from the grading trace synced with the submission ("On this device" on the board, "Cloud" when the learner's device had no local model); a teacher's cloud read carries "Cloud"; a queued read carries "Will run when online".
+- [ ] Every written or worked test answer whose mark counts is listed until the teacher confirms it, whether or not it has a provisional mark; answers learners sent from practice are listed under "Practice". Multiple-choice and numeric answers are never listed.
+- [ ] No "device wasn't sure", "flagged" or "answers to review" wording appears on the screen.
+- [ ] The provisional mark is printed as text ("1 of 2") beside the "On this device" RunBadge, from the grading trace synced with the submission; when the learner's device had no local model, no suggested grade or RunBadge shows. A teacher's cloud read carries "Cloud"; a queued read carries "Will run when online".
+- [ ] "Ask the cloud to read it" has the RunHint "Uses the cloud" next to it before it runs.
 - [ ] The marks control is a radiogroup with no option checked on open; pressing 0, 1 or 2 outside a text field checks that mark; Save and next with no mark shows "Pick a mark first." and saves nothing.
 - [ ] The "Show" filter is a radiogroup; its counts match the list.
 - [ ] The device-read line reads "Device read: 40 + 12k = 196 · k = 1? (second digit unclear)" on the board's sample.
 - [ ] "Ask the cloud to read it" sends only this one answer image, only when Policy allows cloud checks, and counts against the cloud allowance.
-- [ ] "Save and next" writes the teacher's mark and feedback to the submission's teacher review; the learner later sees "Reviewed by your teacher".
-- [ ] Results become visible to learners only after the window closes when the test's results setting is on.
-- [ ] Dictation in feedback follows DictationField; typing always works.
+- [ ] "Save and next" writes the teacher's confirmed mark and feedback to the submission's teacher review; the learner later sees "Reviewed by your teacher". A provisional mark never counts until the teacher confirms it.
+- [ ] Results become visible to learners only when the window has closed, the test's results setting is on, and every written mark that counts in the test is confirmed.
+- [ ] Dictation in feedback follows DictationField (transcribed in the cloud, so it needs a connection); typing always works.
 - [ ] Offline: marks save to the Firestore cache and sync later; the cloud read queues.
 - [ ] Container queries: the list sits beside the review area when the stage is 880 px or wider and above it when narrower.
 - [ ] Under `pointer: coarse` each mark, each filter option, list rows and buttons are at least 44 px.
@@ -2352,31 +2393,31 @@ Shared rules for every screen in this wave:
 |---|---|
 | Boards | `W4-Usage`, `W4-Usage-Phone`, `W4-Usage-States` |
 | Who sees it | Owner, Admin |
-| Route | `/w/:wid/usage` (Overview tab); `/w/:wid/usage/lab` (Hybrid Lab tab, specified with `W7-Lab`) |
+| Route | `/w/:wid/usage`. The Hybrid Lab (`/w/:wid/usage/lab`, specified with `W7-Lab`) is reached only from the "How this was measured" link; Usage has no tabs. |
 | Wave · priority | 4 · Must (from the feature map: Cost and savings meter) |
-| Purpose | Show the estimated saving against cloud-only, how much AI ran on devices versus the cloud, how fast answers start on each, and how much of the advisory cloud allowance is used. |
-| shadcn/ui | `pnpm dlx shadcn@latest add sidebar button badge dropdown-menu popover kbd command tooltip drawer sonner select tabs card chart progress table alert skeleton` · hand-built: StatusBar, phone dock bar |
+| Purpose | Show the estimated saving against cloud-only, how many cloud tasks ran and what share ran on devices, how fast answers start on each, and how much of the advisory cloud allowance is used. |
+| shadcn/ui | `pnpm dlx shadcn@latest add sidebar button badge dropdown-menu popover kbd command tooltip drawer sonner select card chart progress table alert skeleton` · hand-built: StatusBar, phone dock bar |
 
 **Data and rules**
-- Counts come from Kernel traces rolled up into `users/{uid}/usage/{yyyymmdd}` and `workspaces/{wid}/usageByUser/{uid_yyyymm}`. The saving comes from the cost model applied to trace token estimates. `[est.]` placeholders are values from the cost model.
-- Counts and money are estimates and the page says so: the subtitle ends "estimated from task traces", the saving stat starts with "Estimated", and the footnote repeats it. Costs are not a bill.
-- Measured speed is measured, not estimated: median and 90th-percentile time to first word for on-device and cloud answers, from Firebase Performance Monitoring traces recorded on learners' devices.
+- The unit is cloud tasks plus the share that ran on devices. Counts come from Kernel traces rolled up into `users/{uid}/usage/{yyyymmdd}` and `workspaces/{wid}/usageByUser/{uid_yyyymm}`. The saving comes from the cost model applied to trace token estimates. `[est.]` placeholders are values from the cost model.
+- Money figures appear only to Owners and Admins (the only roles that open Usage), always marked `[est.]`. They are estimates from the cost model, not a bill. The subtitle ends "estimated from task traces", the saving stat starts with "Estimated", and the footnote says so.
+- Measured speed is measured, not estimated: median and 90th-percentile time to first word for on-device and cloud answers, from Firebase Performance Monitoring traces recorded on learners' devices. The target is 3 seconds or less on a capable device (board note).
 - The allowance is advisory: when it's used up, cloud features pause and on-device tutoring keeps working. It is not a billing cap.
-- The allowance meter is neutral (default progress tone) below the Policy "Tell me at" level, warning at or above it, and danger at 100% (from the design critique; only the neutral meter is on a board).
+- The allowance meter is neutral (default progress tone) below the Policy "Tell me at" level (80% by default), warning at or above it, and danger at 100%, when cloud features pause (only the neutral meter is on a board).
 
 **Layout regions**
-- Desktop: wide stage. Page head: title "Usage and savings", subtitle "Bright Path Coaching · November so far · estimated from task traces", Select "Period" ("This month", 180 px) and "Export" (download icon). Tabs "Overview" (selected) and "Hybrid Lab". Stat row (`grid-4`): the lead stat "Estimated saving vs cloud-only" spans 2 columns, then "AI tasks run on devices" and "Cloud tasks". Full-width "Measured speed" card below the chart row, with the on-device share beside the two speeds (`grid-3`). `split` 2 : 1: chart card "Where AI tasks ran, by day" (legend On devices / Cloud, stacked bars, "Show as a table" link) and "Cloud allowance" card. Full-width "By feature" Table with footnote.
+- Desktop: wide stage. Page head: title "Usage and savings", subtitle "Bright Path Coaching · November so far · estimated from task traces", Select "Period" ("This month", 180 px) and "Export" (download icon). No tabs. Stat row (`grid-4`): the lead stat "Estimated saving vs cloud-only" spans 2 columns, then "AI tasks run on devices" and "Cloud tasks". Full-width "Measured speed" card below the chart row, with the on-device share beside the two speeds (`grid-3`), then a row with the note on the left and the link "How this was measured" on the right. `split` 2 : 1: chart card "Where AI tasks ran, by day" (legend On devices / Cloud, stacked bars, "Show as a table" link) and "Cloud allowance" card. Full-width "By feature" Table with footnote.
 - Tablet: no board. Stage under 880 px: the stats go two across with the lead stat on its own full row; chart and allowance stack.
 - Phone (`W4-Usage-Phone`): title "Usage and savings", meta "November so far · estimates", two Stat cards ("On devices" "86%", "Cloud tasks" "590"), "Cloud allowance" card with the bar and "72% used" / "Resets 1 Dec". Nothing else.
 
-**Components**: Tabs (route tabs), Select, Button, Stat, Card, chart (stacked bars in the device and cloud colours), Link, Progress, Table, Banner, Skeleton.
+**Components**: Select, Button, Stat, Card, chart (stacked bars in the device and cloud colours), Link, Progress, Table, Banner, Skeleton.
 
 **States**
 
 | State | Trigger | What shows (exact copy in quotes) |
 |---|---|---|
 | Default | Data present | Stats: "Estimated saving vs cloud-only" "[est.]" note "If every task had run in the cloud · from the cost model" (lead, 2 columns); "AI tasks run on devices" "86%" note "3,620 of 4,210 tasks"; "Cloud tasks" "590" note "Pack builds 41% · worked solutions 33%". Allowance: neutral bar, "72% used", "Resets 1 December", "Change limit". |
-| Measured speed | Data present | Card "Measured speed" with "Performance Monitoring · last 7 days"; three stats: "Share run on devices" "86%" "of AI tasks this month"; "First words, on this device" "[p50]" "Median; slowest 10%: [p90]"; "First words, cloud" "[p50]" "Median; slowest 10%: [p90]"; note "Time from asking to the first word on screen, measured on learners' devices. Device speed depends on the hardware." Footnote under By feature: "Counts and costs are estimates from task traces and the cost model, not a bill. Speeds are measured by Performance Monitoring. Sample data." |
+| Measured speed | Data present | Card "Measured speed" with "Performance Monitoring · last 7 days"; three stats: "Share run on devices" "86%" "of AI tasks this month"; "First words, on this device" "[p50]" "Median; slowest 10%: [p90]"; "First words, cloud" "[p50]" "Median; slowest 10%: [p90]"; note "Time from asking to the first word on screen, measured on learners' devices. Device speed depends on the hardware. Target: 3 seconds or less on a capable device."; link "How this was measured". Footnote under By feature: "Counts are cloud tasks plus the share that ran on devices. Money figures, marked [est.], are estimates from the cost model, not a bill, and only owners and admins see them. Speeds are measured by Performance Monitoring. Sample data." |
 | Measured speed, too few answers | Fewer timed answers than the minimum sample for a route | That value shows "–" with note "Not enough answers yet" (new, not on a board; minimum sample is a gap). |
 | Approaching the limit | Allowance use reaches the Policy alert level (80% on the board) | Warning Banner at the top of the stage: title "80% of this month's cloud allowance is used", text "At this rate, it runs out around 26 November (estimated). Pack builds use the most.", action "Change limit". The meter turns to the warning tone. |
 | Limit reached | 100% used | Warning Banner: title "This month's cloud allowance is used up", text "Worked solutions, pack builds and research are paused until 1 December. Learners with offline tutoring set up still get hints, explanations and grading on their devices.", action "Change limit". The meter turns to the danger tone. |
@@ -2386,24 +2427,26 @@ Shared rules for every screen in this wave:
 | Offline | No network | Last synced figures from cache with the StatusBar "Offline"; Export still works. |
 
 **Copy**
-- Tabs: "Overview", "Hybrid Lab"; tab list name "Usage views".
+- Measured speed link: "How this was measured", to `/w/:wid/usage/lab`. The Lab page has a "Back to Usage" link (specified with `W7-Lab`).
 - Chart heading "Where AI tasks ran, by day"; legend "On devices", "Cloud"; chart accessible name generated from data, as the board: "Stacked bars of tasks per day for 20 days. On-device tasks are most of each day."
 - Measured speed: values are seconds with one decimal ("2.9 s"); empty value "–" with "Not enough answers yet" (new, not on a board).
 - Allowance heading "Cloud allowance"; text "Advisory monthly limit set in Policy. When it's used up, cloud features pause and on-device tutoring keeps working."; bar name "Cloud allowance used".
 - "By feature" headers: "Feature", "On devices", "Cloud", "Share on devices". Rows: "Grading written answers", "Hints (Snap & Solve)", "Explanations", "Daily plans", "Worked solutions", "Pack builds". Table region name "By feature" (new, not on a board).
-- Footnote: "All figures are estimates from task traces; costs come from the cost model and are not a bill. Sample data." Drop "Sample data." when showing real data.
+- Footnote: "Counts are cloud tasks plus the share that ran on devices. Money figures, marked [est.], are estimates from the cost model, not a bill, and only owners and admins see them. Speeds are measured by Performance Monitoring. Sample data." Drop "Sample data." when showing real data.
 - Period options: "This month", "Last month" (new, not on a board).
 - Export downloads a CSV of the By feature table and daily counts for the period (new, not on a board).
 
 **Keyboard**
-- Tab order: Skip to content, Period, Export, the Overview and Hybrid Lab tabs, (banner action when shown), Show as a table, Change limit, the By feature table region.
-- The tabs change route, so each is a link; Enter follows it and focus moves to the new page's h1.
+- Tab order: Skip to content, Period, Export, (banner action when shown), Show as a table, Change limit, How this was measured, the By feature table region.
+- "How this was measured" is a link; Enter opens the Lab and focus moves to its h1.
 - "Change limit" (card and banners) goes to `/w/:wid/policy` and focuses the "Monthly cloud allowance" field.
 
 **Acceptance criteria**
-- [ ] Tabs "Overview" and "Hybrid Lab" show on both routes as links in a `nav`; the current one has `aria-current="page"`.
+- [ ] Usage has no tablist and no "Overview" or "Hybrid Lab" tab. The only way to the Lab from Usage is the "How this was measured" link under Measured speed.
+- [ ] Usage opens only for Owners and Admins; a Teacher who opens `/w/:wid/usage` sees no figures and is sent to `/w/:wid/home` (new, not on a board). Teachers see no allowance or money figure anywhere.
+- [ ] Measured speed's note includes "Target: 3 seconds or less on a capable device." No 1.5 s target appears.
 - [ ] The lead stat is "Estimated saving vs cloud-only" and spans 2 columns; there is no separate cost stat. When the stat grid is one column, the lead stat spans that one column and causes no sideways scroll.
-- [ ] Every money figure is labelled "Estimated" and every count sits under the "estimated from task traces" subtitle or the phone "estimates" line; no figure is shown as exact cost.
+- [ ] Every money figure is labelled "Estimated" or marked `[est.]`, and every count sits under the "estimated from task traces" subtitle or the phone "estimates" line; no figure is shown as exact cost. Counts are in tasks, never in money.
 - [ ] `[est.]` stats render the cost model's value for the period, formatted in the workspace currency; they never render the bracket text in production.
 - [ ] Measured speed shows the median first-word time for on-device and for cloud answers over the selected period, read from Firebase Performance Monitoring; it is labelled measured, not estimated, and shows "–" with "Not enough answers yet" below the minimum sample. The chart and Measured speed are built with the shadcn `chart` component; values are never shown by colour alone.
 - [ ] The allowance bar has `role="progressbar"`, `aria-valuenow`, and the visible "<n>% used"; it is neutral below the alert level, warning at or above it, danger at 100%.
@@ -2414,9 +2457,9 @@ Shared rules for every screen in this wave:
 - [ ] Container queries: at 880 px of stage or wider the stats sit in one row (lead spanning 2 of 4 columns); below that they sit two across with the lead on its own row; below 560 px one column. Chart and allowance stack below 880 px.
 - [ ] The By feature wrap is focusable with a region name and a sticky header row; it uses `table--stack` with `data-label` on each cell and stacks when its wrap is under 520 px.
 - [ ] Phone shows only the two stats and the allowance card.
-- [ ] Under `pointer: coarse` tabs, Period, Export, Show as a table and Change limit are at least 44 px.
+- [ ] Under `pointer: coarse` Period, Export, Show as a table, Change limit and How this was measured are at least 44 px.
 - [ ] At 320 px and 400% zoom the page has no sideways scroll.
-- [ ] Under forced colours the allowance bar and the share bars draw in Highlight, and the selected tab is outlined.
+- [ ] Under forced colours the allowance bar and the share bars draw in Highlight.
 
 ### S4.9 Members and invites
 
@@ -2426,7 +2469,7 @@ Shared rules for every screen in this wave:
 | Who sees it | Owner, Admin |
 | Route | `/w/:wid/members`; invite dialog `?invite=1` |
 | Wave · priority | 4 · Must (from the feature map: Invites and roles; Organisation, plans and seats) |
-| Purpose | See everyone in the workspace, change roles, remove members, and invite teachers by email. Learners join with batch codes instead. |
+| Purpose | See everyone in the workspace, change roles, remove members, and invite teachers by email. Learners join with batch invite links and QR codes instead. |
 | shadcn/ui | `pnpm dlx shadcn@latest add sidebar button badge dropdown-menu popover kbd command tooltip drawer sonner tabs field label input table select avatar item dialog alert-dialog textarea alert empty skeleton` · hand-built: StatusBar, phone dock bar |
 
 **Layout regions**
@@ -2442,12 +2485,12 @@ Shared rules for every screen in this wave:
 | State | Trigger | What shows (exact copy in quotes) |
 |---|---|---|
 | Default | Members present | Rows: "Neha Iyer" Owner (role select disabled, no actions), "Riya Kapoor" Teacher "8A, 8B" "Today", "Vikram Shah" Teacher "9A" "Yesterday", "Arjun Singh" Learner "8B" "Today", "Meera Fernandes" Learner "8B" "Yesterday". Phone list metas: "Owner", "Teacher · 8A, 8B", "Teacher · 9A", "Learner · 8B", "Learner · 8B". |
-| Invite dialog | Invite teachers | Title "Invite teachers". Email addresses "vikram@brightpath.example, anita@brightpath.example", hint "Separate with commas. Each person gets a sign-in link." Role "Teacher". Batches (optional) "Batch 9A". Note "Learners join with a batch code instead. Find codes in Batches." Buttons "Cancel", "Send 2 invites". |
+| Invite dialog | Invite teachers | Title "Invite teachers". Email addresses "vikram@brightpath.example, anita@brightpath.example", hint "Separate with commas. Each person gets a sign-in link." Role "Teacher". Batches (optional) "Batch 9A". Note "Learners join with a batch invite link instead. Find the links in Batches." (new, not on a board; `W4-Invite` still reads "Learners join with a batch invite link or QR code instead. Find them in Batches.", which decision 13 retires). Buttons "Cancel", "Send 2 invites". |
 | Bad email | An address isn't valid | Field error "Check this address: <text>" (new, not on a board). |
 | Invite sent | After Send | Toast `role="status"` with mail icon: "2 invites sent. They expire in 7 days." |
 | Seats full | Invite past the seat count | Warning Banner (on the page, and inside the dialog when it would go past): title "All 80 seats are used", text "Remove inactive members or change plan to invite more." |
 | Role changed | A role Select changes | Toast "Riya Kapoor is now Admin." with "Undo" (new, not on a board). |
-| Remove member | Actions › Remove | Dialog title "Remove Meera Fernandes?", body "Meera loses access to Bright Path Coaching packs at the next sync. Meera's own notes stay with Meera. Progress summaries stay here for your records.", buttons "Cancel" (autofocus) and danger "Remove Meera". |
+| Remove member | Actions › Remove | Dialog title "Remove Meera Fernandes?", body "Meera loses access to Bright Path Coaching packs at the next sync. Meera's own notes stay with Meera. Progress summaries stay here for your records.", buttons "Cancel" (initial focus) and danger "Remove Meera". |
 | Removed | Remove confirmed | Toast "Meera Fernandes removed." (new, not on a board). |
 | No search results | Search matches no one | "No members match '<query>'." with "Clear search" (new, not on a board). |
 | Invites tab | Invites selected | Table of pending invites: Email, Role, Sent, Expires, actions "Resend" and "Cancel invite" (new, not on a board; see gaps). |
@@ -2464,15 +2507,16 @@ Shared rules for every screen in this wave:
 **Keyboard**
 - Tab order: Skip to content, Invite teachers, tablist (one stop; arrows move; Home and End), search, the table region, then per row: role select, actions button. Phone: Invite teachers, search, then each row's actions button.
 - Actions menu follows the menu pattern: Enter or Down opens, arrows move, Escape closes and returns focus to the button.
-- Remove dialog: focus starts on "Cancel" (`autofocus`); Escape cancels; focus returns to the row's actions button.
+- Remove dialog: focus starts on "Cancel"; Escape cancels; focus returns to the row's actions button.
 - Invite dialog: focus starts on Email addresses; Escape cancels; focus returns to "Invite teachers".
 
 **Acceptance criteria**
-- [ ] Each invite creates an `invites/{code}` document with a 128-bit random code, role, optional batches, `expiresAt`, `maxUses: 1`, and sends an email sign-in link carrying the code.
+- [ ] Each invite creates an `invites/{code}` document with a 128-bit random code, role, optional batches, `expiresAt`, `maxUses: 1`, and sends an email sign-in link carrying the code. The code is never shown or typed as text.
+- [ ] Each member has exactly one role. A member made Admin sees the teacher apps, a divider, then the admin apps after the change takes effect; no member ever sees the admin apps on their own.
 - [ ] The confirm label counts valid, distinct addresses.
 - [ ] Inviting past the seat count is blocked with the seats-full banner; nothing is sent.
 - [ ] The owner's role cannot be changed and the owner has no actions menu, on desktop and phone.
-- [ ] Remove opens a native `<dialog>` via `showModal()` with `autofocus` on "Cancel"; its body uses no pronouns; confirming deletes the member document; the person loses access on next sync; their notes are untouched; their progress summaries stay.
+- [ ] Remove opens a shadcn (Radix) AlertDialog with initial focus on "Cancel"; its body uses no pronouns; confirming deletes the member document; the person loses access on next sync; their notes are untouched; their progress summaries stay.
 - [ ] Role changes are written to `members/{uid}.role` and take effect through security rules on the member's next request.
 - [ ] Offline: role changes, removal and invites show the shared offline Toast and change nothing.
 - [ ] Toasts never take focus; the Undo action is reachable by keyboard.
@@ -2490,20 +2534,22 @@ Shared rules for every screen in this wave:
 | Who sees it | Owner, Admin |
 | Route | `/w/:wid/policy` |
 | Wave · priority | 4 · Must (from the feature map: AI budget and privacy policy) |
-| Purpose | Set the workspace's advisory cloud allowance, what may leave learners' devices, and which AI features are on. |
+| Purpose | Set the workspace's advisory cloud allowance, what may leave learners' devices, which AI features are on, and whether packs can be shared by link. |
 | shadcn/ui | `pnpm dlx shadcn@latest add sidebar button badge dropdown-menu popover kbd command tooltip drawer sonner card field label input select switch spinner` · hand-built: StatusBar, phone dock bar, always-on row (lucide `Lock` icon and text) |
 
 **Data and rules**
-- Stored in `workspaces/{wid}.policy`; devices apply it on their next sync. "Keep learners' answers on their devices" (off by default) sets grading tasks to `privacy: device-only` (Kernel rule 2). With it off, grading runs on the device when it can, otherwise in the cloud. "Allow cloud checks of unsure grades" (on by default) lets learners and teachers send a low-confidence grade to the cloud. The allowance drives Kernel rule 7.
-- On-device tutoring always keeps working when the allowance is used up. This is not a setting: the row is static text with a lock icon.
-- `[AMOUNT]` is decided later; the field shows the stored value, or is empty with no default until it's decided.
+- Stored in `workspaces/{wid}.policy`; devices apply it on their next sync. "Keep learners' answers on their devices" (off by default) sets grading tasks to `privacy: device-only` (Kernel rule 2). With it off, grading runs on the device when it can, otherwise in the cloud. "Allow cloud checks of unsure grades" (on by default) lets learners and teachers send a low-confidence grade to the cloud. Test answers are never marked in the cloud whatever these switches say (S4.6). The allowance drives Kernel rule 7.
+- The allowance is a count: "[N] cloud tasks a month". No money is shown on Policy. Use is tracked as cloud tasks plus the share that ran on devices (Usage).
+- At the "Tell me at" level (80% by default) Owners and Admins get the warning on Usage; at 100% cloud features pause. On-device tutoring always keeps working when the allowance is used up. This is not a setting: the row is static text with a lock icon.
+- `[N]` is decided later; the field shows the stored value, or is empty with no default until it's decided.
+- "Allow sharing packs by link" (off by default). While it is off, the Pack Builder publish dialog shows "Anyone with the link" disabled with "Turned off for this workspace. An owner can allow it in Policy." While it is on, teachers can publish a pack to anyone with the link, and each person who opens it gets their own copy.
 - Switches save immediately (Switch card): thumb spinner while saving, revert with a Toast if it fails.
 
 **Layout regions**
 - Desktop: standard stage (960 px). Page head: title "Policy", subtitle "Rules for AI in Bright Path Coaching. Changes apply on each device's next sync." Three cards stacked: "Cloud allowance", "Privacy", "Features".
-- Cloud allowance: `grid-2`: "Monthly cloud allowance" field (160 px input plus "AI tasks a month (estimated)") with hint; "Tell me at" Select. Then the always-on row: lock icon and text, no control.
+- Cloud allowance: `grid-2`: "Monthly cloud allowance" field (160 px input plus "cloud tasks a month") with hint; "Tell me at" Select. Then the always-on row: lock icon and text, no control.
 - Privacy: two switches and a note.
-- Features: five switch rows with the switch on the right.
+- Features: six switch rows with the switch on the right, "Allow sharing packs by link" first.
 - Tablet: no board. Same; the allowance columns stack when the stage is under 560 px.
 - Phone: no board. One column; switch rows keep label left, switch right. (new, not on a board)
 
@@ -2513,7 +2559,7 @@ Shared rules for every screen in this wave:
 
 | State | Trigger | What shows (exact copy in quotes) |
 |---|---|---|
-| Default | Open | Allowance "[AMOUNT]"; Tell me at "80% used"; always-on row "When it's used up, on-device tutoring keeps working" with lock icon. Privacy: "Keep learners' answers on their devices" off; "Allow cloud checks of unsure grades" on. Features: "Worked solutions in Snap & Solve" on, "Research with citations" off, "Voice viva" off, "Audio lessons" on, "Handwritten answers" on. |
+| Default | Open | Allowance "[N]" "cloud tasks a month"; Tell me at "80% used"; always-on row "When it's used up, on-device tutoring keeps working" with lock icon. Privacy: "Keep learners' answers on their devices" off; "Allow cloud checks of unsure grades" on. Features: "Allow sharing packs by link" off, "Worked solutions in Snap & Solve" on, "Research with citations" off, "Voice viva" off, "Audio lessons" on, "Handwritten answers" on. |
 | Answers kept on devices | "Keep learners' answers on their devices" turned on | "Allow cloud checks of unsure grades" turns off and is disabled; its sub line already says "Turns off while answers stay on devices." Turning the first switch off again enables the second and restores its previous value (spec decision). |
 | Allowance saved | Allowance field changed and left (blur or Enter) | Toast "Policy saved. Devices pick it up on their next sync." (new, not on a board). |
 | Save failed | Write rejected | Switch reverts; Toast `role="alert"`: "Couldn't save that setting. Check your connection and try again." (Toast card copy). |
@@ -2525,20 +2571,24 @@ Shared rules for every screen in this wave:
 - Keep answers sub line: "Off by default. When on, answers are graded only on devices, and devices without a local model save answers for a teacher to mark."
 - Cloud checks sub line: "When a device isn't sure about a grade, learners can ask the cloud to check it. Turns off while answers stay on devices."
 - Privacy note: "Study material isn't treated as private: packs live in the cloud so they can sync. Original files stay on the uploader's device."
+- Allowance unit: "cloud tasks a month".
+- Sharing switch: "Allow sharing packs by link" with sub line "Off by default. When on, teachers can publish a pack to anyone with the link; they get their own copy."
 - Feature sub lines: "Cloud", "Cloud", "Cloud, online only", "Built with packs", "On devices".
-- "Tell me at" options: only "80% used" is on the board; the other options are not designed (see gaps). Build the Select from a config list so options can be added without a layout change.
+- "Tell me at" options: only "80% used" is on the board and it is the confirmed default; the other options are not designed (see gaps). Build the Select from a config list so options can be added without a layout change.
 
 **Keyboard**
-- Tab order follows the cards top to bottom: Skip to content, allowance field, Tell me at, the two privacy switches, the five feature switches. The always-on row is text and takes no Tab stop. Space toggles a switch. Enter in the allowance field saves it.
+- Tab order follows the cards top to bottom: Skip to content, allowance field, Tell me at, the two privacy switches, the six feature switches (sharing first). The always-on row is text and takes no Tab stop. Space toggles a switch. Enter in the allowance field saves it.
 
 **Acceptance criteria**
 - [ ] Every switch saves on change with no Save button, shows the saving spinner, and reverts with the error Toast on failure.
 - [ ] The always-on row is static text with a lock icon: no switch, checkbox or focusable control, and its text is read in order by screen readers.
-- [ ] Defaults on a new workspace: "Keep learners' answers on their devices" (device-only grading) off, "Allow cloud checks of unsure grades" on.
+- [ ] Defaults on a new workspace: "Keep learners' answers on their devices" (device-only grading) off, "Allow cloud checks of unsure grades" on, "Allow sharing packs by link" off, "Tell me at" "80% used".
+- [ ] With "Allow sharing packs by link" off, the publish dialog's "Anyone with the link" option is disabled with "Turned off for this workspace. An owner can allow it in Policy."; turning it on enables that option after the teacher's next sync, and a person who opens a shared link gets their own copy.
 - [ ] While "Keep learners' answers on their devices" is on, "Allow cloud checks of unsure grades" is off and disabled; turning the first off enables the second and restores its previous value.
 - [ ] With answers kept on devices, no grading task leaves a learner's device (Kernel rule 2); devices with no local model save written answers for the teacher.
 - [ ] Turning a feature off hides or disables that feature for every member after their next sync.
-- [ ] The allowance label and hint say it is estimated and advisory; no currency or amount is shown until `[AMOUNT]` is decided.
+- [ ] The allowance field reads as a count with the unit "cloud tasks a month" and the hint says it is advisory; no currency or money figure appears on Policy; the field shows no default until `[N]` is decided.
+- [ ] At the "Tell me at" level the Usage warning banner shows; at 100% cloud features pause and on-device tutoring keeps working.
 - [ ] Offline: controls revert and show the offline Toast.
 - [ ] Under `pointer: coarse` switch rows and the allowance field are at least 44 px tall.
 - [ ] At 320 px and 400% zoom the allowance columns stack and nothing scrolls sideways.
@@ -2603,7 +2653,7 @@ Shared rules for every screen in this wave:
 - Graded (`W5-Ink-Graded`): two equal columns (`split-even`). Left: question card and the paper with a dashed ellipse in the danger colour around the first wrong line and the label "Line 3" beside it. Right: RubricResult.
 - Desktop: same as tablet landscape inside the desktop shell (not drawn separately).
 - Tablet portrait: not drawn. The `split-even` columns stay side by side until the stage is narrower than 560 px, then stack with the paper first and the card second.
-- Phone (`W5-Ink-Phone`): no question card; the stem alone in reading type at 16 px. Compact toolbar (Pen, Eraser, Undo, then "Type" on the right). Paper min height 440 px. "Check my working" is a full-width large primary button under the paper. Bottom dock.
+- Phone (`W5-Ink-Phone`): no question card; the stem alone in reading type at 16 px. Compact toolbar (Pen, Eraser, Undo, then "Type" on the right). Paper min height 440 px. "Check my working" is a full-width large primary button under the paper. Bottom dock. Phone is the phone web app with no on-device model: reading and grading run in the cloud (RunBadge "Cloud"); offline, the read is queued ("Will run when online") and typing is offered.
 
 **Components**: InkCanvas, QuestionCard, ConceptChip, RubricResult, RunBadge, StreamText (status line only), IconButton, Button, Select, TextArea, TextField. Screen-specific: read-back card (ordered list of editable line fields), first-wrong-step callout (`firstwrong` inside RubricResult), wrong-line ellipse overlay on the paper, caution row.
 
@@ -2667,7 +2717,7 @@ Shared rules for every screen in this wave:
 - [ ] At 320 px wide (and at 400% zoom of a 1280 px window) there is no horizontal page scroll: the toolbar wraps, the paper fits the stage width, and the read-back and graded columns stack (paper first) through the stage container query (`split-even` below 560 px of stage width), not a viewport media query.
 - [ ] With forced colours on, pressed tool and colour buttons keep a visible outline, strokes, the wrong-line ellipse and the "Line 3" label stay visible, RunBadges keep a border, and focus rings show.
 - [ ] Under reduced motion the reading spinner is replaced by static text and no transitions run.
-- [ ] Phone layout matches `W5-Ink-Phone`: stem only, compact toolbar, full-width "Check my working".
+- [ ] Phone layout matches `W5-Ink-Phone`: stem only, compact toolbar, full-width "Check my working". On phone, read-back and grade show only "Cloud" or "Will run when online", never "On this device".
 
 ### S5.2 Smart dictation
 
@@ -2677,66 +2727,71 @@ Shared rules for every screen in this wave:
 | Who sees it | Everyone (any role, any workspace), in any text field that takes free text. |
 | Route | No own route. Drawn on `/w/:wid/packs/:packId/practice/:setId?`; the same field behaviour applies in Notes, Doubt chat, Research and every TextField or TextArea. |
 | Wave · priority | 5 · Should (from the feature map: Smart dictation: speak, get clean text) |
-| Purpose | People speak instead of typing. Raw words appear as they speak, then the device tidies them using the open pack's vocabulary, with one-step undo back to the raw words. Spoken commands show as chips and never apply by themselves; voice never submits anything. |
-| shadcn/ui | `pnpm dlx shadcn@latest add button card badge tooltip toggle-group input-group textarea field label dropdown-menu progress spinner sonner`. Hand-built: DictationField (raw and clean text, struck-through fillers, level meter, command chip), long-recording card. |
+| Purpose | People speak instead of typing. Speech is transcribed in the cloud through Firebase AI Logic, then the device tidies the words using the open pack's vocabulary, with one-step undo back to the transcribed words. So dictation needs a connection. Offline, people type or record for later. The browser's own speech input is an optional switch, off unless the organisers approve it. Spoken commands show as chips and never apply by themselves; voice never submits anything. |
+| shadcn/ui | `pnpm dlx shadcn@latest add button card badge tooltip toggle-group input-group textarea field label dropdown-menu progress spinner sonner`. Hand-built: DictationField (transcribed and clean text, struck-through fillers, level meter, command chip), recorded-offline card. |
 
 **Layout regions**
 - Desktop (`W5-Dictation`): app shell, Library current. Stage max 760 px. Title row: h1 "Practice: Preload" and "2 of 6" (muted, tabular). QuestionCard: overline, static ConceptChip, stem, segmented control "Answer with" (Type, Write, Speak), then the DictationField (label "Your answer", editable box min height 140 px at 16 px text, mic button inside the box at the right, status line under the box). Card footer: hint on the left, "Check" (primary) on the right.
 - Tablet: not drawn. Same as desktop in the rail shell.
-- Phone (`W5-Dictation-Phone`): stem at 16 px, the DictationField, then a centred 72 px mic button with "Tap to stop" under it while listening. Bottom dock.
+- Phone (`W5-Dictation-Phone`): stem at 16 px, the DictationField (placeholder "Speak your answer. Your words appear when you stop." while listening, status "Listening… Tap the mic to stop."), then a centred 72 px mic button with "Tap to stop" under it while listening. Bottom dock. Phone is the phone web app with no on-device model, so clean-up also runs in the cloud and Done shows only "Cloud".
 
-**Components**: DictationField (wrapping TextField or TextArea), QuestionCard, ConceptChip, RunBadge, Button, Toast. Screen-specific: segmented control "Answer with" (`segmented` radiogroup), level meter, command chip (`cmdchip`), long-recording card.
+**Components**: DictationField (wrapping TextField or TextArea), QuestionCard, ConceptChip, RunBadge, Button, Toast. Screen-specific: segmented control "Answer with" (`segmented` radiogroup), level meter, command chip (`cmdchip`), recorded-offline card.
 
 **States**
 
 | State | Trigger | What shows (exact copy in quotes) |
 |---|---|---|
 | Idle | Field with dictation, not listening | Placeholder "Type, or hold Ctrl+Space to speak". Status: "Hold Ctrl+Space or press the mic to speak." Mic button outlined, name "Dictate". |
-| Listening | Holding Ctrl+Space, or mic pressed | Mic filled, `aria-pressed=true`, name "Stop dictating". Field ringed. Raw words stream in with a caret. Status with level meter: "Listening… Release Ctrl+Space or press the mic to stop." |
-| Cleaning up | Speech stopped | Raw words in muted italic, fillers struck through, replacements shown. Status with spinner: "Tidying this up on your device… Subject words come from this pack." |
-| Done | Clean-up finished | Clean text replaces raw. Status: RunBadge "On this device", "Cleaned up on this device." and link "Undo clean-up". |
-| Done in the cloud | No local model, or language not on device | Status: RunBadge "Cloud", "Cleaned up in the cloud." (new, not on a board), "Undo clean-up". For a language not on the device, the badge reason reads "On-device answers are in English, German, Spanish, French and Japanese, so the cloud answered this one." |
-| Raw words kept | Offline with no local model, allowance reached with no local model, or device-only policy with no local model | Raw words stay. Status: "Kept your words as spoken. Clean-up needs this device's model or the cloud." (new, not on a board). |
-| Undo clean-up | "Undo clean-up" pressed | Raw words return. Toast: "Raw words restored" with "Redo". Undo is offered for 10 s in the toast and from the field's menu after that. |
+| Listening | Holding Ctrl+Space, or mic pressed | Mic filled, `aria-pressed=true`, name "Stop dictating". Field ringed. No live words: placeholder "Speak your answer. Your words appear when you stop." Status with level meter: "Listening… Release Ctrl+Space or press the mic to stop." Phone status: "Listening… Tap the mic to stop." |
+| Transcribing | Speech stopped; audio sent to the cloud | Placeholder "Your words will appear here." Status with spinner: "Turning your speech into text…" |
+| Cleaning up | Transcript returned | Transcribed words in muted italic, fillers struck through, replacements shown. Status: RunBadge "Cloud", spinner, "Tidying this up on your device… Subject words come from this pack." |
+| Done | Clean-up finished | Clean text replaces the transcribed words. Status: RunBadges "Cloud" and "On this device", "Transcribed in the cloud, tidied up on this device." and link "Undo clean-up". |
+| Done in the cloud | No local model, phone, or a language other than English | Status: RunBadge "Cloud", "Transcribed and tidied up in the cloud." (new, not on a board), "Undo clean-up". For a language other than English, the badge reason reads "On-device answers are in English, so the cloud answered this one." |
+| Offline | Mic pressed with no connection | Placeholder "Type your answer". Mic name "Record for later". Status: "Dictation needs a connection to turn speech into text. Type for now, or record and we'll transcribe it when you're back online." |
+| Recorded offline | Recorded with no connection | Card "Recording, 0:42" (sample) with RunBadge "Will run when online", "Saved. It will be transcribed when you're back online." and "Delete recording". Back online, it goes through Transcribing, Cleaning up and Done. |
+| Cloud not available | Allowance reached, or workspace policy is device-only | Mic disabled, name "Dictation unavailable". Status: "Dictation needs the cloud, and it isn't available in this workspace right now. Type your answer instead." (new, not on a board). |
+| Undo clean-up | "Undo clean-up" pressed | Transcribed words return. Toast: "Raw words restored" with "Redo". Undo is offered for 10 s in the toast and from the field's menu after that. |
 | Command heard | Speech matched a command | Text unchanged. Chip in the status line: list icon, "Heard: “make that a list”", "Apply" (primary, small), "Cancel" (ghost, small). |
-| Long recording | Recording passes 60 s | Card "Lecture note, 6 minutes" (sample) with RunBadge "Cloud", text "This recording is long, so the cloud will transcribe it.", indeterminate progress bar. |
-| Long recording, offline | Over 60 s with no network | Same card with RunBadge "Will run when online", text "Saved. It will be transcribed when you're back online." |
-| Long recording, allowance reached | Over 60 s, allowance used | Card text "Saved. Your workspace has used this month's cloud allowance, so this recording can't be transcribed yet." (new, not on a board). |
 | Microphone off | Permission denied | Placeholder "Type your answer". Mic disabled, name "Dictation unavailable". Status with info icon: "The microphone is off for this site. Type instead, or allow the microphone in your browser settings." |
 
 **Copy**
 - Field label "Your answer" (`id="ans-l"`); status line `id="ans-status"`.
 - Segmented control "Answer with", in this order everywhere: "Type", "Write", "Speak".
 - Footer hint: "Nothing is submitted by voice. Press Check when you're ready."
+- Mic names: "Dictate", "Stop dictating", "Record for later", "Dictation unavailable".
 - Phone: "Tap to stop" under the large mic while listening.
-- Sample text: raw "so um preload is basically how stretched the the ventricle is before it squeezes and and more stretch means"; clean "Preload is how stretched the ventricle is before it contracts. More stretch means a stronger contraction, up to a limit (the Frank–Starling law)."
+- Browser speech input switch in Settings, shown only if the organisers approve it, off by default: "Use this browser's speech input" (new, not on a board).
+- Sample text: transcribed "so um preload is basically how stretched the the ventricle is before it squeezes and and more stretch means"; clean "Preload is how stretched the ventricle is before it contracts. More stretch means a stronger contraction, up to a limit (the Frank–Starling law)."
 
 **Keyboard**
 - Hold Ctrl+Space while focus is in a dictation field to talk; release to stop. The mic button toggles with Enter or Space, so no chord is needed.
-- Escape while listening stops listening and keeps the raw words (new, not on a board).
+- Escape while listening stops listening; what was recorded is transcribed as usual (new, not on a board).
 - Command chip: Tab reaches "Apply" then "Cancel"; Enter on "Apply" applies. Nothing applies without Apply or Enter.
-- "Undo clean-up" is a link in the status line, reachable by Tab; Ctrl+Z in the field after clean-up also restores the raw words.
+- "Undo clean-up" is a link in the status line, reachable by Tab; Ctrl+Z in the field after clean-up also restores the transcribed words.
 - Segmented "Answer with": arrow keys move between Type, Write and Speak.
 
 **Acceptance criteria**
 - [ ] Every TextField and TextArea that takes free text shows the mic button; the field still accepts typing at all times.
-- [ ] The answer field is a labelled, editable textbox: `role=textbox`, `aria-multiline=true`, `aria-labelledby="ans-l"` (the "Your answer" label) and `aria-describedby="ans-status"` (the status line). Raw and clean text can be edited by keyboard in every state. A native `<textarea>` with the same label and description meets this too.
+- [ ] The answer field is a labelled, editable textbox: `role=textbox`, `aria-multiline=true`, `aria-labelledby="ans-l"` (the "Your answer" label) and `aria-describedby="ans-status"` (the status line). Transcribed and clean text can be edited by keyboard in every state. A native `<textarea>` with the same label and description meets this too.
 - [ ] "Answer with" lists Type, Write, Speak in that order, here and on every screen that offers answer modes.
-- [ ] Raw words are visible while speaking and stay visible (struck-through fillers) during clean-up; clean text never replaces raw text without the cleaning state showing first.
+- [ ] No words appear while listening; the field shows "Speak your answer. Your words appear when you stop." After stopping, Transcribing shows, then the transcribed words stay visible (struck-through fillers) during clean-up; clean text never replaces them without the cleaning state showing first.
+- [ ] Every recording, short or long, is transcribed in the cloud through Firebase AI Logic. There is no length rule.
 - [ ] Clean-up is sent with the open pack's vocabulary; subject terms from the pack are spelled as in the pack.
-- [ ] Clean-up result shows RunBadge "On this device" when the local model ran it, "Cloud" when the cloud did.
-- [ ] Recordings over 60 s route to cloud transcription with the "Cloud" badge; offline they are saved and show "Will run when online"; nothing is lost when offline.
+- [ ] Done shows RunBadge "Cloud" for the transcription and "On this device" when the local model ran the clean-up. With no local model, on phone, or for a language other than English, clean-up runs in the cloud and only "Cloud" shows.
+- [ ] Offline, the mic becomes "Record for later". A recording is saved with "Will run when online", survives a reload, and is transcribed when the connection returns. "Delete recording" removes it. Nothing is lost offline.
+- [ ] Allowance reached or device-only policy: no audio is sent, the mic is disabled, the status explains, and typing works.
+- [ ] The browser speech input switch is off by default and hidden unless the organisers approve it. Turning it on changes only the transcript source; the states above stay the same.
 - [ ] Spoken commands only show a chip; the text changes only after "Apply" or Enter. "Cancel" removes the chip and leaves the text as it was.
 - [ ] Voice never submits a form: saying "check", "submit" or "send" does not press any button.
-- [ ] Mic button has `aria-pressed` and names "Dictate" / "Stop dictating"; the status line is `aria-live=polite` and announces listening, cleaning up and done once each.
+- [ ] Mic button has `aria-pressed` and names "Dictate" / "Stop dictating"; the status line is `aria-live=polite` and announces listening, transcribing, cleaning up and done once each.
 - [ ] Permission denied: mic disabled with name "Dictation unavailable", status explains, typing works.
-- [ ] Undo restores the raw words; the toast offers "Redo" for 10 s.
-- [ ] The field's menu (where "Undo clean-up" lives after the toast closes) is a `popover` menu, not a custom overlay; Escape closes it and returns focus to the field.
+- [ ] Undo restores the transcribed words; the toast offers "Redo" for 10 s.
+- [ ] The field's menu (where "Undo clean-up" lives after the toast closes) is the shadcn DropdownMenu (Radix); Escape closes it and returns focus to the field.
 - [ ] Under `pointer: coarse`, the mic button, segmented options, "Apply", "Cancel" and "Check" are at least 44 × 44 px; the phone mic stays 72 px.
 - [ ] At 320 px wide there is no horizontal page scroll: the segmented control, field, status line and command chip wrap inside the stage, which reflows by its container query, not a viewport media query.
 - [ ] With forced colours on, the listening mic and the selected "Answer with" option are marked by an outline or border, not only fill; struck-through fillers keep the strike line; RunBadges keep a border.
-- [ ] Under reduced motion the level meter and caret are static.
-- [ ] Raw speech recognition follows the outcome of the PLAN.md wave 5 open check (browser speech input acceptable or not). The UI states above do not change; only the raw-transcript source and its RunBadge do.
+- [ ] Under reduced motion the level meter and spinner are static.
+- [ ] Phone layout matches `W5-Dictation-Phone`: no live words while listening, "Listening… Tap the mic to stop.", and only "Cloud" or "Will run when online" badges.
 
 ### S5.3 Voice commands
 
@@ -2750,8 +2805,8 @@ Shared rules for every screen in this wave:
 | shadcn/ui | `pnpm dlx shadcn@latest add command button tooltip kbd`. Hand-built: listening status row with level meter, RunHint on option rows. |
 
 **Layout regions**
-- Desktop (`W5-Voice`): the current screen (Today in the board) under a scrim; palette dialog aligned to the top (96 px from the top). Search row: mic icon in place of the search icon, the input showing the live spoken words, mic icon button pressed at the right. Status row under the search row with level meter. Listbox with group "Best match". Footer line.
-- Tablet: same as desktop. Phone: the S1.7 phone palette (full screen) with the same listening row (not drawn).
+- Desktop (`W5-Voice`): the current screen (Today in the board) under a scrim; palette dialog aligned to the top (96 px from the top). Search row: mic icon in place of the search icon, the input showing the transcribed words, mic icon button ("Speak again") at the right. Status row under the search row: Cloud badge and "Your words were transcribed in the cloud." The board shows the Understood state. Listbox with group "Best match". Footer line.
+- Tablet: same as desktop. Phone: the S1.7 phone palette (full screen) with the same listening row (not drawn). Phone web has no on-device model, so understanding runs in the cloud ("Understood in the cloud…") and offline it shows the queued row.
 
 **Components**: CommandPalette, RunHint, IconButton. Screen-specific: listening status row with level meter.
 
@@ -2759,8 +2814,9 @@ Shared rules for every screen in this wave:
 
 | State | Trigger | What shows (exact copy in quotes) |
 |---|---|---|
-| Listening | Ctrl+Space held in the palette, or palette mic pressed | Input (name "Spoken command") fills with live words, e.g. "quiz me on chapter four". Mic button pressed, name "Stop listening". Status: "Listening… release Ctrl+Space when you're done." |
-| Understanding | Speech stopped | S1.7 Understanding row: "Working out what you mean…" |
+| Listening | Ctrl+Space held in the palette, or palette mic pressed | Input (name "Spoken command") stays empty; no live words (decision 15). Mic button pressed, name "Stop listening". Level meter and status: "Listening… release Ctrl+Space when you're done." |
+| Transcribing | Speech stopped | Speech goes to cloud transcription through Firebase AI Logic. Status: "Turning your speech into text…" (new, not on a board). Offline: "Voice commands need a connection. Type your command instead." (new, not on a board). |
+| Understanding | Transcript returned; input shows the words, e.g. "quiz me on chapter four" | S1.7 Understanding row: "Working out what you mean…" |
 | Understood | Classifier returned an action | Group "Best match". First option selected: "Quiz me on Linear equations" with "· Chapter 4 · 10 questions", hint RunHint "Runs on this device" and Enter key. Second option "Open Chapter 4: Linear equations", hint "Pack". Footer: "Understood on this device. Nothing runs until you press Enter or say “yes”." |
 | Understood in the cloud | No local model | Same rows; footer "Understood in the cloud. Nothing runs until you press Enter or say “yes”." (new, not on a board). |
 | Confirm a change | Matched action changes data | S1.7 confirm row, e.g. "Move 12 due cards to Friday?" with "Enter to confirm". |
@@ -2785,7 +2841,7 @@ Shared rules for every screen in this wave:
 - [ ] Intent classification runs on the device when the local model is ready (footer "Understood on this device…") and in the cloud otherwise.
 - [ ] Offline with no local model, free speech shows "Couldn't understand" or the queued row; exact matches to apps, packs and concepts still work with no AI.
 - [ ] The listening status line is `aria-live=polite`; the selected option's accessible name includes its hint.
-- [ ] The palette is a native `<dialog>` opened with `showModal()` (no `role=dialog`, `aria-modal` or hand-made focus trap); the page behind cannot be reached; focus stays in the input while listening and returns to the previous element on close.
+- [ ] The palette is the shadcn Command inside a Radix Dialog (`CommandDialog`), with no native `<dialog>` and no hand-made focus trap; the page behind cannot be reached; focus stays in the input while listening and returns to the previous element on close.
 - [ ] Under `pointer: coarse`, the mic button and every option row are at least 44 px tall.
 - [ ] At 320 px wide the palette fits the viewport with no horizontal scroll; long option text wraps.
 - [ ] With forced colours on, the selected option has a visible outline, the pressed mic is marked by more than fill, and RunHint glyph and text stay visible.
@@ -2805,7 +2861,7 @@ Shared rules for every screen in this wave:
 **Layout regions**
 - Desktop (`W5-TeachBack`): app shell, Library current. Stage max 820 px. Header: overline, page title (the prompt, h1), lead line. Card "Your explanation" with the explanation in reading type, a meta line on the left and "Edit" link on the right. Rubric section: heading "What you covered" with RunBadge (md), criteria list without points, then an inset card "One question for you" with the question and two buttons.
 - Prompt (`W5-TeachBack-States`): card with the prompt heading, segmented "Answer with" (Type, Write, Speak), "Start".
-- Tablet, phone: not drawn. Single column at every width; on phone the dock is at the bottom and buttons stack full width.
+- Tablet, phone: not drawn. Single column at every width; on phone the dock is at the bottom and buttons stack full width. On phone (phone web, no on-device model) the check runs in the cloud, as in "Checked in the cloud", and offline it is queued.
 
 **Components**: RubricResult (criteria list, no score), DictationField (Speak), InkCanvas (Write), TextArea (Type), StreamText (status line), RunBadge, MasteryMeter, Button, Link. Screen-specific: segmented control "Answer with" (`segmented` radiogroup).
 
@@ -2838,7 +2894,7 @@ Shared rules for every screen in this wave:
 - [ ] The check judges coverage only; reasons never comment on grammar, spelling or style, and never praise ("Covered." is the met reason).
 - [ ] Exactly one follow-up question is shown; "Skip" closes it without changing mastery.
 - [ ] RunBadge shows "On this device" or "Cloud" on the result; the checking line is in an `aria-live=polite` region and the result is announced once.
-- [ ] Offline with a local model, teach-back works fully; offline without one, the explanation is saved and queued.
+- [ ] Offline with a local model, teach-back works fully for Type and Write; Speak follows S5.2 offline (record for later). Offline without a local model, the explanation is saved and queued.
 - [ ] Mastery change is shown only when the learner model records it; the meter has a text label.
 - [ ] Under `pointer: coarse`, buttons, the "Edit" link and segmented options are at least 44 px tall.
 - [ ] At 320 px wide there is no horizontal page scroll; the segmented control and button rows wrap within the stage, which reflows by its container query.
@@ -2999,13 +3055,13 @@ Shared rules for every screen in this wave:
 | Who sees it | Learner (any workspace) |
 | Route | Side panel `?panel=ask` on `/w/:wid/packs/:packId/learn/:conceptId` |
 | Wave · priority | 6 · Should (from the feature map: Doubt chat) |
-| Purpose | Key-screen design. Learners ask questions about a passage they are reading. Each question sits on the page with the passage it is about, and is answered from the pack. The first answer runs on the device (single turn); the learner can ask the cloud for more, and follow-up questions stream from the cloud. It is not a chat thread. Still to decide in the build session: phone sheet layout, empty state, how questions on a page are kept and cleared, where "Save to notes" and "Make a card" put things, image questions, and the no-local-model offline copy. |
+| Purpose | Key-screen design. Learners ask questions about a passage they are reading. Every question is anchored to a passage and answered from the pack. Follow-ups stay in that passage's thread; a new passage starts a new thread. There is no free multi-turn chat. The first answer runs on the device (single turn); the learner can ask the cloud for more, and follow-ups stream from the cloud with that thread as context. Still to decide in the build session: phone sheet layout, empty state, how questions on a page are kept and cleared, where "Save to notes" and "Make a card" put things, image questions, and the no-local-model offline copy. |
 | shadcn/ui | `pnpm dlx shadcn@latest add button card badge tooltip input-group textarea scroll-area sheet drawer alert spinner`. Hand-built: Panel (`<aside>` with `scroll-area` on desktop), question-and-answer card with quoted passage, StreamText, RunHint, DictationField (the input), citation chips. |
 
 **Layout regions**
-- Desktop (`W6-Doubt`): Learn reader in the stage (left aligned, h1 "Preload"), the panel on the right. Panel head: h2 "Questions on this page", sub line "Answered from this pack", close button "Close". Body: one inset card per question. A question asked from a selection starts with the quoted passage, then the question as a small heading, then the answer in reading type (15 px) with citation chips, a row with "Save to notes" and "Make a card" (ghost, small) and the RunBadge, then "Ask the cloud for more" (small) with a RunHint beside it. A follow-up question gets its own card, with no quote, where the cloud answer streams with a caret, the status line and "Stop". Footer: one input with an "Ask" icon button.
-- Entry point: "Ask about this" in the Learn explain bar (S3.4, toolbar "Explain selection"), between "Analogy" and "Highlight".
-- Tablet: panel opens over the stage. Phone: Sheet (not drawn).
+- Desktop (`W6-Doubt`): Learn reader in the stage (left aligned, h1 "Preload"), the panel on the right. Panel head: h2 "Questions on this page", sub line "Answered from this pack", close button "Close". Body: one inset card per question. A question asked from a selection starts with the quoted passage, then the question as a small heading, then the answer in reading type (15 px) with citation chips, a row with "Save to notes" and "Make a card" (ghost, small) and the RunBadge, then "Ask the cloud for more" (small) with a RunHint beside it. A follow-up gets its own card in the same passage's thread, under the first card, with no quote, where the cloud answer streams with a caret, the status line and "Stop". Footer: one input for a follow-up about the current passage, with an "Ask" icon button.
+- Entry point: "Ask about this" in the Learn explain bar (S3.4, toolbar "Explain selection"), between "Analogy" and "Highlight". This is the only way to start a thread.
+- Tablet: panel opens over the stage. Phone: Sheet (not drawn). Phone web has no on-device model, so the first answer comes from the cloud, as in "No local model", and offline questions wait with "Will run when online".
 
 **Components**: Panel, StreamText, RunBadge, RunHint, ReaderBlock citation chips (S5.6), DictationField (the input), IconButton, Button, Card.
 
@@ -3016,6 +3072,8 @@ Shared rules for every screen in this wave:
 | Asked from a passage | "Ask about this" on a selection | Panel opens with a new card quoting the passage, e.g. “It's set mostly by how much blood returns to the heart (venous return).”, and focus in the input. |
 | Answering on the device | Question sent, local model ready | StreamText status "Thinking on this device…" (new for this screen; copy from `W7-Extension`), text streams in the card. |
 | Answered on the device | Device answer done | Answer with citation chip ("Slide 13"), "Save to notes", "Make a card", RunBadge "On this device". Under it "Ask the cloud for more" with RunHint "Uses the cloud". |
+| Follow-up | Question typed in the input while a passage thread is open | New card in that passage's thread, no quote. Online it goes to "Asking the cloud". |
+| No passage yet | Panel open with no passage thread | Input disabled. Text: "Select a passage, then choose Ask about this." (new, not on a board). |
 | Asking the cloud | "Ask the cloud for more" pressed, or a follow-up question sent online | StreamText: "Asking the cloud…" with "Stop"; text streams with a caret. |
 | Answered in the cloud | Cloud stream done | Answer with citation chips, "Save to notes", "Make a card", RunBadge "Cloud". |
 | No local model | Question sent with no local model, online | First answer streams from the cloud ("Asking the cloud…"), RunBadge "Cloud"; "Ask the cloud for more" is not shown (new, not on a board). |
@@ -3029,7 +3087,7 @@ Shared rules for every screen in this wave:
 - Panel title "Questions on this page"; sub line "Answered from this pack"; close button "Close".
 - Panel body name "Questions and answers". Each question starts with the screen-reader-only text "You asked: ".
 - Answer actions: "Save to notes", "Make a card", "Ask the cloud for more". RunHint: "Uses the cloud".
-- Input name "Ask about this passage", placeholder "Ask about this passage, or hold Ctrl+Space to speak". Send button "Ask".
+- Input name and placeholder "Ask a follow-up about this passage". Send button "Ask".
 - Entry point in the Learn explain bar: "Ask about this".
 
 **Keyboard**
@@ -3041,10 +3099,11 @@ Shared rules for every screen in this wave:
 **Acceptance criteria**
 - [ ] "Ask about this" in the Learn explain bar opens the panel, quotes the selected passage at the top of a new question card, and puts focus in the input.
 - [ ] The panel title is "Questions on this page" with the sub line "Answered from this pack"; questions render as cards on the page, not as left and right chat bubbles.
+- [ ] Every question belongs to a passage thread. The input's name and placeholder are "Ask a follow-up about this passage", and it adds to the current passage's thread only. With no passage thread, the input is disabled; nothing can be asked without a passage.
 - [ ] The first answer to a question runs on the device when the local model is ready and shows RunBadge "On this device"; it uses only the passage, the question and the pack (single turn).
 - [ ] "Ask the cloud for more" carries RunHint "Uses the cloud" before it runs; no RunBadge appears before a result exists.
 - [ ] "Ask the cloud for more" and follow-up questions stream from the cloud with that passage's questions as context, and the result shows RunBadge "Cloud".
-- [ ] With no local model, the first answer comes from the cloud with RunBadge "Cloud".
+- [ ] With no local model, and always on phone, the first answer comes from the cloud with RunBadge "Cloud".
 - [ ] Answers cite the pack with S5.6 chips; an answer with no pack support says so instead of guessing.
 - [ ] Waiting cloud answers run automatically when the network returns and replace the waiting line.
 - [ ] Allowance reached: no cloud request is sent; on-device answers still work when the local model is ready.
@@ -3158,56 +3217,57 @@ Shared rules for every screen in this wave:
 
 | | |
 |---|---|
-| Boards | `W7-Lab`; the matching "Overview" tab is on `W4-Usage` |
-| Who sees it | Workspace Owner and Admin (Usage app). Demo access for judges is undecided. |
-| Route | `/w/:wid/usage/lab`, the "Hybrid Lab" tab of Usage; "Overview" is `/w/:wid/usage`. |
+| Boards | `W7-Lab`; the entry link "How this was measured" sits under Measured speed on `W4-Usage` |
+| Who sees it | Workspace Owner and Admin, through Usage. A demo and judging surface, not a customer feature. Demo access for judges is undecided. |
+| Route | `/w/:wid/usage/lab`, reached from Usage (`/w/:wid/usage`) by the "How this was measured" link. Usage has no tabs. |
 | Wave · priority | 7 · Should (from the feature map: Hybrid Lab benchmark) |
-| Purpose | Key-screen design. Runs the same tasks on this device and in the cloud over a fixed corpus of 3 sample courses and shows each eval-threshold bar (grading agreement, handwriting, hints that give the answer, first on-device word when warm), the share of tasks on device, latency and estimated cost. Every number comes from a Lab run; nothing is typed in. Still to decide in the build session: the empty state before the first run (the board's banner shows placeholders), run progress and cancel, per-run detail, the export format for charts, the quiz-quality and Hydrogen vs Argon comparison views from PLAN.md §7, phone and tablet layouts. |
-| shadcn/ui | `pnpm dlx shadcn@latest add button card alert tabs table chart spinner`. "Overview" and "Hybrid Lab" are route links styled like `tabs`. Hand-built: below-target marker on stat tiles. |
+| Purpose | Key-screen design. A demo and judging page that shows how the figures on Usage were measured. It is not a customer feature. Runs the same tasks on this device and in the cloud over a fixed corpus of 3 sample courses and shows each eval-threshold bar (grading agreement, handwriting, hints that give the answer, first on-device word when warm), the share of tasks on device, latency and estimated cost. Every number comes from a Lab run; nothing is typed in. Still to decide in the build session: the empty state before the first run (the board's banner shows placeholders), run progress and cancel, per-run detail, the export format for charts, the quiz-quality and Hydrogen vs Argon comparison views from PLAN.md §7, phone and tablet layouts. |
+| shadcn/ui | `pnpm dlx shadcn@latest add button card alert table chart spinner`. Hand-built: below-target marker on stat tiles. |
 
 **Layout regions**
-- Desktop (`W7-Lab`): owner shell, Usage current. Stage wide. Page head "Hybrid Lab" with sub line and actions "Run benchmark" (primary, play icon) and "Export charts" (download icon). Under it the Usage tabs "Overview" and "Hybrid Lab" (Hybrid Lab current). Neutral banner. Six stat tiles in a four-column grid (two rows). Two columns: "Latency by task" grouped bar chart with a legend (On device, Cloud) and tasks Hint, Explain, Grade, Plan, Classify; "Runs" table (Corpus, Task, Status).
+- Desktop (`W7-Lab`): owner shell, Usage current. Stage wide. Page head "Hybrid Lab" with sub line and actions "Run benchmark" (primary, play icon) and "Export charts" (download icon). Under it a "Back to Usage" link (ghost, small). Neutral banner. Six stat tiles in a four-column grid (two rows). Two columns: "Latency by task" grouped bar chart with a legend (On device, Cloud) and tasks Hint, Explain, Grade, Plan, Classify; "Runs" table (Corpus, Task, Status).
 
-**Components**: Button, Tabs, Banner, Stat, Table. Screen-specific: page head, grouped bar chart in the device and cloud RunBadge colours, quality-bar note on tiles.
+**Components**: Button, Link, Banner, Stat, Table. Screen-specific: page head, grouped bar chart in the device and cloud RunBadge colours, quality-bar note on tiles.
 
 **States**
 
 | State | Trigger | What shows (exact copy in quotes) |
 |---|---|---|
-| No runs yet | First visit | Banner "Sample layout" / "Every number on this page comes from a Lab run. The values shown are placeholders until the first run." Tiles show "[run]"; chart bars faded. |
+| No runs yet | First visit | Banner "How the figures on Usage were measured" / "A demo and judging page, not a customer feature. Every number comes from a Lab run; placeholders until the first run." Tiles show "[run]"; chart bars faded. |
 | Running | "Run benchmark" pressed | Runs table rows "Waiting", "Running" (spinner), "Done". |
 | Results | Run finished | Tiles show measured values; chart draws measured bars. |
 
 **Copy**
 - Sub line: "The same tasks on this device and in the cloud, over a fixed set of 3 sample courses."
-- Tabs: "Overview", "Hybrid Lab".
-- Tiles (label / note): "Grading agreement" / "Device vs cloud, same answers · target 80% or more"; "Handwriting read correctly" / "Steps read right · target 85% or more"; "Hints that give the answer" / "Target 0%"; "First on-device word, warm" / "Target under 1.5 s"; "Tasks on device" / "Share of study interactions"; "Est. cloud cost per learner" / "Hybrid vs cloud-only".
+- Link: "Back to Usage". Entry link on Usage, under Measured speed: "How this was measured".
+- Tiles (label / note): "Grading agreement" / "Device vs cloud, same answers · target 80% or more"; "Handwriting read correctly" / "Steps read right · target 85% or more"; "Hints that give the answer" / "Target 0%"; "First on-device word, warm" / "Target 3 s or less"; "Tasks on device" / "Share of study interactions"; "Est. cloud cost per learner" / "Hybrid vs cloud-only".
 - Chart name: "Grouped bars: latency per task on device and in cloud. Placeholder shapes until a run."
-- Quality bars (from the `eval-thresholds` claim): on-device grading agrees with cloud grading at least 80% of the time; handwriting is read correctly at least 85% of the time; hints never give the final answer; the first on-device token arrives within 1.5 seconds when warm.
+- Quality bars (from the `eval-thresholds` claim): on-device grading agrees with cloud grading at least 80% of the time; handwriting is read correctly at least 85% of the time; hints never give the final answer; the first on-device word arrives within 3 seconds on a capable device when warm, with a status message within 0.4 seconds.
 
 **Keyboard**
-- Tab: "Run benchmark", "Export charts", the "Overview" and "Hybrid Lab" tabs, tiles, chart (one stop, accessible name), table.
+- Tab: "Run benchmark", "Export charts", "Back to Usage", tiles, chart (one stop, accessible name), table.
 
 **Acceptance criteria**
 - [ ] No number on the page is hard-coded; every value comes from a stored Lab run, and placeholders show until one exists.
-- [ ] Four tiles show the four `eval-thresholds` bars with these exact targets: grading agreement 80% or more, handwriting 85% or more, hints that give the answer 0%, first on-device word when warm under 1.5 s. A result below its bar is marked with an icon and a word, not colour alone.
-- [ ] "Overview" and "Hybrid Lab" are links to `/w/:wid/usage` and `/w/:wid/usage/lab`, the current one with `aria-current="page"`; the same tabs show on `W4-Usage`.
+- [ ] Four tiles show the four `eval-thresholds` bars with these exact targets: grading agreement 80% or more, handwriting 85% or more, hints that give the answer 0%, first on-device word when warm 3 s or less on a capable device. A result below its bar is marked with an icon and a word, not colour alone.
+- [ ] Usage has no "Overview" or "Hybrid Lab" tabs. Its "How this was measured" link under Measured speed opens `/w/:wid/usage/lab`, and "Back to Usage" returns to `/w/:wid/usage`.
+- [ ] The banner says the page is a demo and judging page, not a customer feature.
 - [ ] Every cost figure says "Est." or "estimated".
 - [ ] The chart has a text alternative (accessible name plus a data table or summary).
 - [ ] Device and cloud series use the RunBadge colour pair and are also told apart by legend text.
-- [ ] Under `pointer: coarse`, actions and tabs are at least 44 px.
+- [ ] Under `pointer: coarse`, actions and "Back to Usage" are at least 44 px.
 - [ ] At 320 px wide the tiles go to two columns under 880 px and one column under 560 px of stage width (container query), the chart and runs table stack, and the table scrolls inside its own focusable wrapper; the page itself has no horizontal scroll.
-- [ ] With forced colours on, the current tab's underline, the chart bars (told apart by legend text, not hue alone) and the below-target marker stay visible.
+- [ ] With forced colours on, the chart bars (told apart by legend text, not hue alone) and the below-target marker stay visible.
 
 ### S7.2 Chrome extension side panel
 
 | | |
 |---|---|
 | Boards | `W7-Extension`, `W7-Extension-States` |
-| Who sees it | Anyone with the extension. Explain works signed out; Quiz me and Save to library need sign-in. |
+| Who sees it | Anyone with the extension. Signed out, Explain works on this device only. Quiz me and Save to library need sign-in; guest sign-in is allowed. |
 | Route | `apps/extension` side panel (Chrome MV3), no routes |
 | Wave · priority | 7 · Should (from the feature map: Capture from any website) |
-| Purpose | Key-screen design. On any web page, the learner highlights text, then chooses Explain, Quiz me or Save to library from a small toolbar or the side panel. Uses the same account, workspaces and Kernel as the web app. Still to decide in the build session: whether the in-page toolbar is injected on every page, Quiz me flow inside the panel, workspace and pack choice when saving beyond Personal, offline behaviour, sign-in flow inside the panel, keyboard access to the in-page toolbar, and whether signed-out Explain may use the cloud. |
+| Purpose | Key-screen design. On any web page, the learner highlights text, then chooses Explain, Quiz me or Save to library from a small toolbar or the side panel. Uses the same account, workspaces and Kernel as the web app. Still to decide in the build session: whether the in-page toolbar is injected on every page, Quiz me flow inside the panel, workspace and pack choice when saving beyond Personal, offline behaviour, sign-in flow inside the panel, and keyboard access to the in-page toolbar. |
 | shadcn/ui | `pnpm dlx shadcn@latest add button card badge tooltip select toggle-group spinner`. Hand-built: in-page toolbar (`explain-bar`, injected into the host page), StreamText, side panel head. |
 
 **Layout regions**
@@ -3221,9 +3281,10 @@ Shared rules for every screen in this wave:
 | State | Trigger | What shows (exact copy in quotes) |
 |---|---|---|
 | Explaining | Explain chosen | StreamText "Thinking on this device…", then the answer with RunBadge "On this device". |
-| Not signed in | Side panel opened first time | "Sign in to save what you find" / "Explain works without an account. Sign in to quiz yourself and save to your library." with "Sign in". |
+| Not signed in | Side panel opened first time | "Sign in to save what you find" / "Explain works on this device without an account. Sign in, or continue as a guest, to quiz yourself and save to your library." with "Sign in". |
+| Signed out, no local model | Explain chosen, signed out, and this browser can't run the on-device model | "Sign in to explain this" / "This browser can't explain on the device. Sign in, or continue as a guest, and explanations use the cloud." with "Sign in" and "Continue as a guest". Nothing is sent to the cloud. |
 | Nothing selected | Panel open, no selection | "Highlight text on the page" / "Then choose Explain, Quiz me or Save to library. Or press Alt+E." |
-| Cloud only here | Browser without the on-device model | Answer with RunBadge "Cloud". |
+| Cloud only here | Signed in (or guest), browser without the on-device model | Answer with RunBadge "Cloud". |
 | Offline, no local model | No network and no model | "You're offline. This will run when you're back online." with RunBadge "Will run when online" (new for this screen; README copy). |
 
 **Copy**
@@ -3235,8 +3296,9 @@ Shared rules for every screen in this wave:
 - Alt+E explains the current selection. In the panel, Tab moves through the answer actions, Quiz "Start", "Save to", "Save". Escape stops streaming.
 
 **Acceptance criteria**
-- [ ] Every AI answer in the panel shows a RunBadge; Chrome without the on-device model shows "Cloud".
-- [ ] Signed out, Quiz me and Save to library ask for sign-in; Explain still works.
+- [ ] Every AI answer in the panel shows a RunBadge; signed in (or guest) on Chrome without the on-device model, it shows "Cloud".
+- [ ] Signed out, Explain runs on the device only and never calls the cloud. With no local model it shows "Sign in to explain this" with "Sign in" and "Continue as a guest"; after either, explanations use the cloud.
+- [ ] Signed out, Quiz me and Save to library ask for sign-in; guest sign-in is accepted.
 - [ ] Saving goes to the selected workspace pack and appears in the web app after sync.
 - [ ] Panel answers are `aria-live=polite`; the panel reflows at 200% zoom with no horizontal scroll.
 - [ ] With forced colours on, the page selection, the in-page toolbar's focus ring and the RunBadge border stay visible.
@@ -3246,16 +3308,16 @@ Shared rules for every screen in this wave:
 | | |
 |---|---|
 | Boards | None |
-| Who sees it | Learner on Android |
-| Route | Android app, no web routes |
-| Wave · priority | 7 · Could (from the feature map: Android app and share capture) |
-| Purpose | Not designed. The phone layouts of every screen in this document are the Android layouts. The only Android-specific addition is capture from the Material share sheet (share text, a link or an image into the app), which has no board. Still to decide in the build session: the share-target sheet and where captures land, Android on-device limits in the UI (shorter on-device answers, foreground only), and system back and notification behaviour. |
-| shadcn/ui | None of its own. Phone layouts use the components listed in each screen's row above; the share-target sheet is not designed. |
+| Who sees it | Nobody yet. The Android app is not designed now. |
+| Route | Future Android app, no web routes |
+| Wave · priority | 7 · Could (from the feature map: Android app and share capture). Not designed now. |
+| Purpose | Not designed now. Phones use the phone web app. The phone layouts in this document are phone web layouts and show cloud and queued states only, with no on-device tutoring. If an Android app is built later, its on-device route is the Firebase AI Logic Android SDK, not ML Kit. Share-sheet capture has no board. |
+| shadcn/ui | None. |
 
 **Layout regions**
-- Phone: the phone board of each screen (bottom dock, sheets for side panels). Tablet: the tablet layout of each screen. No Android-only layouts.
+- Phone: the phone web layout of each screen (bottom dock, sheets for side panels). No Android layouts.
 
-**Components**: Same design-system components as web. Not designed: Material share-sheet target.
+**Components**: None designed. Not designed: Material share-sheet target.
 
 **States**
 
@@ -3264,14 +3326,15 @@ Shared rules for every screen in this wave:
 | Share capture | Learner shares into the app from another app | Not designed. |
 
 **Copy**
-- None beyond the web screens.
+- Unsupported-device copy for phones and other devices without offline tutoring: "Everything works while you're online. Offline tutoring needs Chrome on a capable desktop or laptop."
 
 **Keyboard**
-- Same as the phone layouts; hardware keyboards follow the desktop shortcuts.
+- Same as the phone web layouts.
 
 **Acceptance criteria**
-- [ ] Every screen on Android matches its phone board.
-- [ ] Share-sheet capture is specified and reviewed before it is built.
+- [ ] No screen or copy promises on-device tutoring on Android phones.
+- [ ] On phone web, every AI result shows "Cloud" online or "Will run when online" offline; "On this device" never appears on a phone.
+- [ ] Any future Android work names the Firebase AI Logic Android SDK as the on-device route, not ML Kit, and is specified and reviewed before it is built.
 
 ## Wave 7 · Live rooms
 
@@ -3280,29 +3343,29 @@ Shared rules for every screen in this wave:
 | | |
 |---|---|
 | Boards | `W7-Live-HostLobby`, `W7-Live-HostQuestion`, `W7-Live-HostReveal`, `W7-Live-HostFinal`, `W7-Live-Join`, `W7-Live-PLobby`, `W7-Live-PQuestion`, `W7-Live-PReveal`, `W7-Live-PFinal`, `W7-Live-States` |
-| Who sees it | Host: Teacher (or Owner/Admin who teaches). Participants: Learners in the batch, and anyone in the workspace with the room code |
-| Route | Host `/w/:wid/live/:roomId` (focus layout); participant `/w/:wid/live/:roomId/play`; join link `/live/:code` (signs in first if needed). Started from Assignments, Batches or a pack's Practice tab ("Start a live quiz") |
+| Who sees it | Host: Teacher (or Owner/Admin who teaches). Participants: Learners in the batch (from Today), and anyone else who scans the room's QR code or opens its join link. Up to 40 people per room |
+| Route | Host `/w/:wid/live/:roomId` (focus layout); participant `/w/:wid/live/:roomId/play`; join link `/live/:token`, e.g. `learn.example/live/k7Qp…` (signs in first if needed; separate from workspace invite links at `/join/…`). Started from Assignments, Batches or a pack's Practice tab ("Start a live quiz") |
 | Wave · priority | 7 · Could (feature map: "Live group quiz"; approved by the owner on Firebase Realtime Database) |
 | Purpose | A teacher runs a timed multiple-choice quiz from a pack with the whole batch at once; everyone sees who's in the room, answers on their own device, and the results are saved as normal practice. |
 | shadcn/ui | `pnpm dlx shadcn@latest add button card avatar badge progress table item toggle-group select switch field input sonner alert-dialog` · Hand-built: presence grid, countdown ring, answer-distribution bars (or `chart`) |
 
-**How it works (Firebase).** Presence and room state live in Firebase Realtime Database: `/rooms/{roomId}` holds the question index, phase (`lobby`, `question`, `reveal`, `final`, `ended`), timer end time and host id; `/rooms/{roomId}/presence/{uid}` uses `onDisconnect()` to mark people away; answers go to `/rooms/{roomId}/answers/{q}/{uid}`. Questions come from the pack's question bank (multiple choice only), are marked exactly on the host's client, and nothing calls the Kernel, so no RunBadge appears anywhere on these screens. When the room ends, each participant's client writes their answers as ordinary study events to their own event log, so mastery and cards update as if they had practised alone. Rooms are deleted from Realtime Database 24 hours after they end. The free plan allows 100 simultaneous Realtime Database connections in total, across all rooms (new, not on a board).
+**How it works (Firebase).** Presence and room state live in Firebase Realtime Database: `/rooms/{roomId}` holds the question index, phase (`lobby`, `question`, `reveal`, `final`, `ended`), timer end time and host id; `/rooms/{roomId}/presence/{uid}` uses `onDisconnect()` to mark people away; answers go to `/rooms/{roomId}/answers/{q}/{uid}`. Questions come from the pack's question bank (multiple choice only), are marked exactly on the host's client, and nothing calls the Kernel, so no RunBadge appears anywhere on these screens. When the room ends, each participant's client writes their answers as ordinary study events to their own event log, so mastery and cards update as if they had practised alone. Rooms are deleted from Realtime Database 24 hours after they end. Joining is by Today, the join link or its QR code only; there is no typed room code. Each room holds up to 40 people. The free plan allows 100 simultaneous Realtime Database connections in total, across all rooms (new, not on a board); reaching it shows "Live rooms busy".
 
 **Layout regions**
-- Host desktop (focus layout, no dock): live bar (Live tag, quiz title and room code, sync chip or "N here", End room); stage with the lobby (`split`: code, QR and presence on the left; settings and Start on the right), the question (stem in the reading face at 35 px, 2 × 2 options, answers-in bar, Skip and Reveal), the reveal (distribution and explanation side by side), the final leaderboard (table, To review card, Saved to progress card, Close room).
+- Host desktop (focus layout, no dock): live bar (Live tag, quiz title, sync chip or "N here", End room); stage with the lobby (`split`: join link with Copy link, 160 px QR code and presence on the left; settings and Start on the right), the question (stem in the reading face at 35 px, 2 × 2 options, answers-in bar, Skip and Reveal), the reveal (distribution and explanation side by side), the final leaderboard (table, To review card, Saved to progress card, Close room).
 - Participant phone (focus layout, no dock): live bar (Live tag, title, people count or own rank); stage with the lobby, the question (stem, four full-width options, locked-in status), the reveal (result card, explanation), the final (rank, top 4, saved card, Back to Today).
 - Participant desktop and tablet use the same stage centred at 720 px.
-- Join: a "Live now" card at the top of Today, plus a room-code field.
+- Join: a "Live now" card at the top of Today for learners in the batch; anyone else uses the join link or QR code. No room-code field.
 
-**Components**: Button, Card, Avatar (presence), Badge (Live tag, Correct tag), Progress (answers in, distribution), Table (leaderboard), List (phone leaderboard), QuestionCard options, Select, Switch, TextField (room code), Toast, Banner, EmptyState, StatusBar sync chip, ConceptChip.
+**Components**: Button, Card, Avatar (presence), Badge (Live tag, Correct tag), Progress (answers in, distribution), Table (leaderboard), List (phone leaderboard), QuestionCard options, Select, Switch, QR code, Toast, Banner, EmptyState, StatusBar sync chip, ConceptChip.
 
 **States**
 
 | State | Trigger | What shows (exact copy in quotes) |
 |---|---|---|
-| Host lobby | Teacher starts a live quiz | "Live quiz · Batch 8B", title, "8 questions from Linear equations · 30 seconds each", "Room code" "482 913", "Learners join from Today or with the code at learn.example/join", QR code, "Who's here" with "**14** of 20 in Batch 8B", "Names appear as learners join. Learners who lose their connection stay in the list, marked “Reconnecting”.", Settings (Questions, Time per question, "Show names on the leaderboard" / "Off shows initials only"), "When the room ends, everyone's answers are saved as normal practice in their progress.", "Start quiz", "Close room" |
-| Join from Today | A live room is open for the learner's batch | Card: "Live now" · "Riya Kapoor" · "Live quiz: Two-step equations" · "14 people here" · "Join live quiz"; field "Or enter a room code", placeholder "482 913" |
-| Participant lobby | Joined before start | "Live quiz · Batch 8B", title, "You're in", "Waiting for Riya to start. 8 questions, 30 seconds each.", "**14** here", avatars and "and 6 more", "Leave room" |
+| Host lobby | Teacher starts a live quiz | "Live quiz · Batch 8B", title, "8 questions from Linear equations · 30 seconds each", "Join link" `learn.example/live/k7Qp…` (sample) with "Copy link", "Learners in Batch 8B see it on Today. Anyone else scans the QR code or opens the link.", 160 px QR code with "Scan to join", "Who's here" with "**14** of 20 in Batch 8B · up to 40 per room", "Names appear as learners join. Learners who lose their connection stay in the list, marked “Reconnecting”.", Settings (Questions, Time per question, "Show names on the leaderboard" / "Off shows initials only"), "When the room ends, everyone's answers are saved as normal practice in their progress.", "Start quiz", "Close room" |
+| Join from Today | A live room is open for the learner's batch | Card: "Live now" · "Riya Kapoor" · "Live quiz: Two-step equations" · "14 people here" · "Join live quiz". No code field |
+| Participant lobby | Joined before start, from Today, the link or the QR code | "Live quiz · Batch 8B", title, "You're in", "Waiting for Riya to start. 8 questions, 30 seconds each.", "**14** here", avatars and "and 6 more", "Leave room" |
 | Question (host) | Host presses Start quiz or Next question | "Question 3 of 8", countdown ring "0:18" (role `timer`), stem, options A–D, "**14** of 14 answered" with a bar, "Skip question", "Reveal answer" |
 | Question (participant) | Same | "Question 3 of 8", countdown, stem, options; after choosing: "Answer locked in. You can change it until the timer ends." |
 | Time's up, no answer | Timer ends before the participant answers | "Time's up" · "The answer was x = 6. You'll see this one again in your cards." |
@@ -3310,17 +3373,19 @@ Shared rules for every screen in this wave:
 | Reveal (participant) | Same | Correct: "Correct" · "+90 points · 3 in a row". Wrong: "Not this time" · "The answer was x = 6." (new, not on a board). Then the explanation and "Waiting for the next question…" |
 | Final (host) | Last reveal, then Next | "Live quiz finished", "14 learners · 8 questions · average 5.6 correct", leaderboard (Rank, Learner, Points, Correct), "To review" · "Fewer than half the room got these right:" with weak ConceptChips, "Assign extra practice", "Saved to progress" · "Everyone's answers count as practice for their mastery, the same as studying alone.", "Close room" |
 | Final (participant) | Same | "Live quiz finished", "You came 3rd", "690 points · 6 of 8 correct", top 4 with "(you)", "Saved to your progress" · "The 2 you missed are now in your cards.", "Back to Today" |
-| Live rooms at capacity | A connection is refused because the plan's simultaneous-connection limit is reached | "Live rooms are full right now" · "Up to 100 people can be connected to live rooms at the same time. Try again in a few minutes, or ask your teacher to send this quiz as practice instead." · "Try again" |
+| Live rooms busy | A connection is refused because the plan's total limit across all rooms is reached | "Live rooms are full right now" · "Up to 100 people can be connected to live rooms at the same time. Try again in a few minutes, or ask your teacher to send this quiz as practice instead." · "Try again" |
 | Host left | Host presence is away for more than 10 seconds | "Riya left the room" · "The quiz is paused. If Riya doesn't come back within 2 minutes, the room ends and your answers so far are saved to your progress." · "Leave room". The timer pauses. If the host returns, the question resumes with the remaining time |
 | Reconnecting | Participant's connection drops | Banner: "Reconnecting…" · "Your answers so far are safe. You'll rejoin at the current question." |
 | Offline | Opening a room with no network | "Live quizzes need the internet" · "Everyone answers together in real time. Practise this pack on your own until you're back online." · "Practise on my own" |
-| Code not found | Wrong or expired code | Field error: "We couldn't find that room. Check the code on your teacher's screen." |
+| Link not valid | Link to an ended or unknown room | Alert card: "This live quiz link isn't valid" · "The room may have ended. Ask your teacher to share the link or QR code again." |
+| Room is full | The 41st person joins a room | "This room is full" · "A live room holds up to 40 people. Ask your teacher to open a second room." |
 | Joined late | Joined after question 1 | "You joined at question 4 of 8. Earlier questions don't count against you." |
 | Room ended | Host closes the room | Toast: "Room ended. Your answers are saved to your progress." |
 | End room confirm | Host presses End room mid-quiz | AlertDialog (new, not on a board): "End the quiz now?" · "Answers so far are saved to everyone's progress. You can't reopen this room." · "Keep going" (autofocus) · "End quiz" |
 
 **Copy** (not already above)
-- Live bar: "Live", "Two-step equations · room 482 913", "End room"
+- Live bar: "Live", "Two-step equations", "End room" (no room number)
+- Host lobby: "Join link", "Copy link", "Scan to join"
 - Settings labels: "Questions", "Time per question"
 - Leaderboard caption (screen readers): "Leaderboard"
 
@@ -3336,12 +3401,15 @@ Shared rules for every screen in this wave:
 - [ ] Only the host (the room's `hostUid`) can change the phase or index. Security rules enforce this, and participants can write only their own answer and presence.
 - [ ] When the room ends, each participant's client writes its answers as study events (source `live`) to its own event log, and mastery and cards update. Offline participants write them on reconnect.
 - [ ] No Kernel call is made on these screens, and no RunBadge or RunHint is shown.
-- [ ] A refused connection at the plan's limit shows "Live rooms are full right now" with Try again. It never shows a blank screen or a raw error.
+- [ ] A refused connection at the plan's total limit shows the "Live rooms busy" state ("Live rooms are full right now" with Try again). It never shows a blank screen or a raw error.
+- [ ] A room admits at most 40 people. The 41st sees "This room is full" and is not added to presence.
+- [ ] There is no room-code field anywhere. Learners join from Today, the join link or the QR code, and the QR code opens the same `/live/…` link. An ended or unknown link shows "This live quiz link isn't valid".
+- [ ] Live join links use `/live/…` and never collide with workspace invite links at `/join/…`.
 - [ ] If the host is away for more than 10 seconds, every participant sees "Riya left the room" with the timer paused. After 2 minutes the room ends and answers are saved.
 - [ ] The correct option in the reveal is marked with an icon and the word "Correct", not colour alone. The distribution has a table view.
 - [ ] With "Show names on the leaderboard" off, the leaderboard shows initials only.
 - [ ] Host screens reflow at 1024 px and 834 px. Participant screens work at 320 px with options at least 56 px tall.
-- [ ] Every control is at least 44 px under `pointer: coarse`, and the room-code field uses `inputmode="numeric"`.
+- [ ] Every control is at least 44 px under `pointer: coarse`.
 - [ ] The countdown has `role="timer"`, and announcements at 10 and 5 seconds are polite. Reduced motion stops the ring animation, and the number keeps counting.
 - [ ] End room asks for confirmation (AlertDialog) with focus on "Keep going".
 - [ ] Rooms are deleted from Realtime Database 24 hours after they end.

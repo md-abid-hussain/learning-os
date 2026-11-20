@@ -108,16 +108,8 @@
       "anchor": "export const FIRST_TOKEN_TARGET_MS = 1500;",
       "line": 10,
       "block": "13177cf9d42e"
-    },
-    {
-      "id": "m12",
-      "kind": "text",
-      "path": "docs/design/screen-specs.md",
-      "rev": 1,
-      "anchor": "target 80% or more",
-      "line": 3183
     }
   ],
-  "next": 13,
+  "next": 12,
   "noCode": "No application code exists yet; thresholds will be constants in the Hybrid Lab runner. Nothing has been measured."
 }

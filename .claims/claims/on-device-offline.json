@@ -135,15 +135,7 @@
       "line": 7,
       "block": "202304ca7653",
       "note": "what the Kernel allows itself"
-    },
-    {
-      "id": "m15",
-      "kind": "text",
-      "path": "docs/design/screen-specs.md",
-      "rev": 1,
-      "anchor": "Offline tutoring needs a supported device: Chrome on a capable desktop or laptop, or a supported Android phone",
-      "line": 546
     }
   ],
-  "next": 16
+  "next": 15
 }
