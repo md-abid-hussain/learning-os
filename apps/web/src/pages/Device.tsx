@@ -3,6 +3,7 @@ import { deviceView, type DeviceView } from "@/ai/deviceView";
 import { useRuntime } from "@/ai/runtime";
 import { ModelStatus } from "@/components/ai/ModelStatus";
 import { RunBadge } from "@/components/ai/RunBadge";
+import { ShareMeter } from "@/components/ai/ShareMeter";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { Card, CardContent } from "@/components/ui/card";
 import { isPhoneDevice } from "@/lib/platform";
@@ -55,7 +56,14 @@ export function Device() {
 
       <PageHead title="This device" sub="What runs here, what's stored here, and what waits for a connection." />
 
-      <ModelStatus />
+      <ModelStatus showShare />
+
+      <Card className="gap-3 py-5">
+        <CardContent className="space-y-3 px-5">
+          <h2 className="font-display text-title-s font-semibold">Where your answers ran</h2>
+          <ShareMeter />
+        </CardContent>
+      </Card>
 
       <div className="grid grid-cols-1 gap-4 @min-[560px]/stage:grid-cols-2">
         <Card className="gap-3 py-5">
