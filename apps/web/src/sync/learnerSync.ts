@@ -55,6 +55,7 @@ let running: Running | null = null;
 export function startLearnerSync(db: Firestore, uid: string): void {
   if (running?.uid === uid) return;
   stopLearnerSync();
+  setSyncState("synced"); // nothing of the previous person's chip state carries over
   const { events, snapshots } = learnerStorage(uid);
   const deps: SyncDeps = {
     store: events,

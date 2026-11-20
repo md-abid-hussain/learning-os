@@ -47,7 +47,7 @@ export interface FirestoreTransportOptions {
   timeoutMs?: number;
   /** Sessions per page when downloading. Default 50. */
   pageSize?: number;
-  /** Most pages per download call. Default 10 (500 sessions). */
+  /** Most pages per download call. Default 100 (5,000 sessions): a cap that is hit leaves the download incomplete. */
   maxPages?: number;
   /** Told about downloaded documents that were skipped (wrong version or shape). */
   onSkipped?(info: { sessionId: string; reason: string }): void;
@@ -96,7 +96,7 @@ export function createFirestoreTransport(options: FirestoreTransportOptions): Sy
   const { db, uid } = options;
   const timeoutMs = options.timeoutMs ?? 20_000;
   const pageSize = options.pageSize ?? 50;
-  const maxPages = options.maxPages ?? 10;
+  const maxPages = options.maxPages ?? 100;
   const sessionRef = (id: string) => doc(db, "users", uid, "events", id);
 
   const uploads = new Map<string, Promise<void>>();
