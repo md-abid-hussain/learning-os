@@ -7,8 +7,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { NoAccess, NotFound } from "@/pages/States";
 import { Shell } from "@/shell/Shell";
 import { WorkspaceContext, useWorkspace as useWorkspaceState, type WorkspaceState } from "@/shell/WorkspaceContext";
-import { buildDock, canOpenApp, dockKind, homePath, type AppId } from "@/shell/nav";
+import { buildDock, canOpenApp, dockKind, homePath, rememberJoinLink, type AppId } from "@/shell/nav";
 import { useCurrentWorkspace } from "@/workspace/useWorkspace";
+import { MembershipProvider, useMemberships } from "@/workspace/MembershipProvider";
+import type { WorkspaceSummary } from "@/workspace/bootstrap";
 
 /** Signed-out people go to /sign-in, and come back to the page they asked for after signing in. */
 export function RequireAuth() {
@@ -16,9 +18,14 @@ export function RequireAuth() {
   const location = useLocation();
   if (status === "loading") return <Opening />;
   if (status === "signed-out") {
+    rememberJoinLink(location.pathname);
     return <Navigate to="/sign-in" replace state={{ from: location.pathname + location.search }} />;
   }
-  return <Outlet />;
+  return (
+    <MembershipProvider>
+      <Outlet />
+    </MembershipProvider>
+  );
 }
 
 export function Opening() {
@@ -49,19 +56,20 @@ export function ShellRoute({ children }: { children: ReactNode }) {
   const { wid } = useParams();
   const { user } = useAuth();
   const { workspace, loading, error } = useCurrentWorkspace();
+  const { groups } = useMemberships();
 
   const value = useMemo<WorkspaceState | null>(() => {
     if (!workspace || !user) return null;
     const kind = dockKind(workspace.role, workspace.type);
     return {
       workspace,
-      workspaces: [workspace],
+      workspaces: [...(workspace.type === "personal" ? [workspace] : [{ id: personalWorkspaceId(user.uid), name: "Personal", type: "personal" as const, role: "owner" as const }]), ...groups.filter((m) => m.id !== workspace.id).map(({ id, name, type, role }): WorkspaceSummary => ({ id, name, type, role })), ...(workspace.type === "personal" ? [] : [workspace])],
       kind,
       dock: buildDock(kind),
       admin: kind === "admin",
       personalId: workspace.type === "personal" ? workspace.id : personalWorkspaceId(user.uid),
     };
-  }, [workspace, user]);
+  }, [workspace, user, groups]);
 
   if (loading || !value) return <Opening />;
   const foreign = wid !== undefined && wid !== value.workspace.id;

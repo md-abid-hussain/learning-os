@@ -32,9 +32,9 @@ function deps(uid: string): PackStoreDeps {
   };
 }
 
-/** Publish a pack saved on this device to a workspace. */
-export const publishToWorkspace = (uid: string, workspaceId: string, packId: string, localVersion?: number): Promise<PublishResult> =>
-  publishPack(deps(uid), workspaceId, packId, { localVersion });
+/** Publish a pack saved on this device to a workspace: to every member, or (with `batchIds`) to those batches only. */
+export const publishToWorkspace = (uid: string, workspaceId: string, packId: string, localVersion?: number, batchIds?: string[]): Promise<PublishResult> =>
+  publishPack(deps(uid), workspaceId, packId, { localVersion, batchIds });
 
 /** "Get packs": download every new or updated published pack of a workspace. */
 export const getPacks = (uid: string, workspaceId: string): Promise<RefreshResult> => refreshPacks(deps(uid), workspaceId);

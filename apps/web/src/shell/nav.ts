@@ -18,6 +18,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { Role } from "@learning-os/schema";
+import { storage } from "@/lib/storage";
 
 export type AppId =
   | "today"
@@ -138,5 +139,21 @@ export function homePath(workspace: { id: string; role: Role; type: string }): s
 export function returnPath(from: string | undefined, workspaceId: string, fallback: string): string {
   if (!from) return fallback;
   if (from === "/settings" || from.startsWith("/settings/")) return from;
+  // An invite link belongs to no workspace you are in yet: after signing in, the person lands on it to join.
+  if (/^\/join\/[A-Za-z0-9_-]{16,64}\.[A-Za-z0-9_-]{22,64}$/.test(from)) return from;
   return from.startsWith(`/w/${workspaceId}/`) ? from : fallback;
 }
+
+const PENDING_JOIN = "learning-os:pending-join";
+const JOIN_PATH = /^\/join\/[A-Za-z0-9_-]{16,64}\.[A-Za-z0-9_-]{22,64}$/;
+
+/** Opened an invite link while signed out: keep it across sign-in (an email link opens in a new page, which loses router state). */
+export function rememberJoinLink(pathname: string): void {
+  if (JOIN_PATH.test(pathname)) storage.set(PENDING_JOIN, pathname);
+}
+/** The invite link to land on after signing in, if one was kept. Read only: the Join screen clears it once it has opened. */
+export function pendingJoinLink(): string | null {
+  const value = storage.get(PENDING_JOIN);
+  return value && JOIN_PATH.test(value) ? value : null;
+}
+export const clearJoinLink = (): void => storage.remove(PENDING_JOIN);
