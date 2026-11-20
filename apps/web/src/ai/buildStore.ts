@@ -8,13 +8,16 @@ import type { BuildState, CheckpointStore, SourceInput } from "@learning-os/pack
 const DB_NAME = "learning-os-pack-builder";
 const BUILDS = "builds";
 const SOURCES = "sources";
+const JOBS = "jobs";
 
 function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, 1);
+    const request = indexedDB.open(DB_NAME, 2);
     request.onupgradeneeded = () => {
-      request.result.createObjectStore(BUILDS, { keyPath: "buildId" });
-      request.result.createObjectStore(SOURCES);
+      const db = request.result;
+      if (!db.objectStoreNames.contains(BUILDS)) db.createObjectStore(BUILDS, { keyPath: "buildId" });
+      if (!db.objectStoreNames.contains(SOURCES)) db.createObjectStore(SOURCES);
+      if (!db.objectStoreNames.contains(JOBS)) db.createObjectStore(JOBS, { keyPath: "id" });
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
@@ -40,6 +43,7 @@ export const indexedDbCheckpointStore: CheckpointStore = {
   delete: async (id) => {
     await tx(BUILDS, "readwrite", (s) => s.delete(id));
     await tx(SOURCES, "readwrite", (s) => s.delete(id));
+    await tx(JOBS, "readwrite", (s) => s.delete(id));
   },
   list: async () => {
     const all = await tx<BuildState[]>(BUILDS, "readonly", (s) => s.getAll());
@@ -49,3 +53,31 @@ export const indexedDbCheckpointStore: CheckpointStore = {
 
 export const saveSources = (buildId: string, sources: SourceInput[]) => tx(SOURCES, "readwrite", (s) => s.put(sources, buildId)).then(() => undefined);
 export const loadSources = (buildId: string) => tx<SourceInput[] | undefined>(SOURCES, "readonly", (s) => s.get(buildId));
+
+/**
+ * What the teacher asked for, kept beside the build so the progress screen, the Library and a reload all know whose it is.
+ * `kind: "draft"` is a New pack form saved with "Save draft" (sources kept, nothing built); `"build"` is a started build,
+ * whose id is also the pack's id and the checkpoint's id.
+ */
+export interface BuilderJob {
+  id: string;
+  workspaceId: string;
+  kind: "draft" | "build";
+  title: string;
+  profileId: string;
+  level: string;
+  language: string;
+  tier: "standard" | "deep";
+  steps: { diagrams: boolean; verify: boolean };
+  createdAt: number;
+  updatedAt: number;
+}
+
+export const saveJob = (job: BuilderJob) => tx(JOBS, "readwrite", (s) => s.put(job)).then(() => undefined);
+export const loadJob = (id: string) => tx<BuilderJob | undefined>(JOBS, "readonly", (s) => s.get(id));
+export const deleteJob = async (id: string) => {
+  await tx(JOBS, "readwrite", (s) => s.delete(id));
+  await tx(SOURCES, "readwrite", (s) => s.delete(id));
+};
+export const listJobs = async (workspaceId: string): Promise<BuilderJob[]> =>
+  (await tx<BuilderJob[]>(JOBS, "readonly", (s) => s.getAll())).filter((j) => j.workspaceId === workspaceId).sort((a, b) => b.updatedAt - a.updatedAt);
