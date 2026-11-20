@@ -43,3 +43,10 @@ Notes:
 - Design consequence: many learners' devices will run the model on a CPU slower than this i9, so CPU speed is the realistic baseline. The Kernel should measure each device's on-device speed at onboarding and send interactive tasks to the cloud when the device is too slow.
 - Chrome warns when no output language is given. Supported output languages are `de`, `en`, `es`, `fr`, `ja`, so the Kernel must always pass an output language, and Hindi or other languages go to the cloud.
 - Requirements are Chrome's published hardware guidance for built-in AI, recalled from the Chrome docs; the hackathon docs only state Chrome 139+ on desktop.
+
+### S0 note: sampling mode and the two Chrome flags (2026-11-20)
+
+- The Gemma 4 preview in Chrome decodes faster only for sessions created with `samplingMode: "most-predictable"`. The app now asks for it on every on-device task (the Kernel's default; a task can ask for "balanced"), passed through the Firebase AI Logic SDK's on-device create options, which the SDK hands to `LanguageModel.create` unchanged. If a session cannot be created with it, the adapter retries once without it and stops asking for the rest of the page.
+- Two Chrome flags are involved: `chrome://flags/#gemma4-for-built-in-ai` (selects the Gemma 4 model) and `chrome://flags/#on-device-model-speculative-decoding` (the speed-up; Chrome 156 or later). Both are the owner's to set; the app cannot.
+- The Gemma 4 component `2026.11.3.1140` is installed on the dev PC.
+- Still open: whether the model runs on the CPU or the NVIDIA GPU (see the Warm speed rows above). The Kernel lab now has a sampling toggle and a tokens-per-second column to compare the two modes.

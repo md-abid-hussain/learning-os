@@ -4,6 +4,7 @@ const calls: { ai: unknown; params: any }[] = [];
 let streamChunks: any[] = [];
 let finalResponse: any = {};
 let lastRequest: any;
+let rejectGreedy = false;
 let active = 0;
 let peak = 0;
 
@@ -11,10 +12,11 @@ vi.mock("firebase/ai", () => ({
   InferenceMode: { PREFER_ON_DEVICE: "PREFER_ON_DEVICE", ONLY_ON_DEVICE: "ONLY_ON_DEVICE", PREFER_IN_CLOUD: "PREFER_IN_CLOUD", ONLY_IN_CLOUD: "ONLY_IN_CLOUD" },
   InferenceSource: { ON_DEVICE: "on_device", IN_CLOUD: "in_cloud" },
   Schema: class Schema {},
-  getGenerativeModel: (ai: unknown, params: unknown) => {
+  getGenerativeModel: (ai: unknown, params: any) => {
     calls.push({ ai, params });
     return {
       generateContentStream: async (request: unknown) => {
+        if (rejectGreedy && (params as any).onDeviceParams?.createOptions?.samplingMode) throw new Error("samplingMode is not supported");
         lastRequest = request;
         return {
           stream: (async function* () {
@@ -46,6 +48,7 @@ const cloudReq = (over: Record<string, unknown> = {}) => ({ mode: "ONLY_IN_CLOUD
 
 beforeEach(() => {
   calls.length = 0;
+  rejectGreedy = false;
   streamChunks = [chunk([{ text: "Hello" }], undefined), chunk([{ text: " world" }], { promptTokenCount: 11, candidatesTokenCount: 4, totalTokenCount: 15, thoughtsTokenCount: 2 })];
   finalResponse = { candidates: [{ content: { parts: [{ text: "Hello world" }] } }], functionCalls: () => undefined, text: () => "Hello world", usageMetadata: undefined };
 });
@@ -238,5 +241,62 @@ describe("model instance reuse", () => {
     controller.abort();
     await expect(adapter.generate(hybridReq({ signal: controller.signal }))).rejects.toThrow();
     await expect(adapter.generate(hybridReq())).resolves.toMatchObject({ text: "Hello world" });
+  });
+});
+
+describe("sampling mode", () => {
+  const dev = (over: Record<string, unknown> = {}) => ({ mode: "PREFER_ON_DEVICE" as const, modelClass: "device" as const, parts: [{ type: "text" as const, text: "Hi" }], ...over });
+  const createOptions = (i: number) => calls[i]!.params.onDeviceParams.createOptions;
+
+  it("passes samplingMode to the on-device create options only when most predictable is asked for", async () => {
+    const adapter = createFirebaseAdapter(defaultAi, () => DEFAULT_MODELS);
+    await adapter.generate(dev({ sampling: "most-predictable" }));
+    await adapter.generate(dev({ sampling: "balanced" }));
+    expect(createOptions(0).samplingMode).toBe("most-predictable");
+    expect(createOptions(1).samplingMode).toBeUndefined();
+    expect(createOptions(0).expectedOutputs).toBeDefined();
+  });
+
+  it("is part of the cache key for on-device runs, and not for cloud-only runs", async () => {
+    const adapter = createFirebaseAdapter(defaultAi, () => DEFAULT_MODELS);
+    await adapter.generate(dev({ sampling: "most-predictable" }));
+    await adapter.generate(dev({ sampling: "balanced" }));
+    await adapter.generate(dev({ sampling: "most-predictable" }));
+    expect(calls).toHaveLength(2);
+    calls.length = 0;
+    await adapter.generate(cloudReq({ sampling: "most-predictable" }));
+    await adapter.generate(cloudReq({ sampling: "balanced" }));
+    expect(calls).toHaveLength(1);
+  });
+
+  it("reports the mode an on-device run used, and none for the cloud", async () => {
+    const adapter = createFirebaseAdapter(defaultAi, () => DEFAULT_MODELS);
+    finalResponse.inferenceSource = "on_device";
+    expect((await adapter.generate(dev({ sampling: "most-predictable" }))).sampling).toBe("most-predictable");
+    finalResponse.inferenceSource = "in_cloud";
+    expect((await adapter.generate(cloudReq({ sampling: "most-predictable" }))).sampling).toBeUndefined();
+  });
+
+  it("retries once without it when the session cannot be created with it, remembers that, and never fails the request", async () => {
+    const adapter = createFirebaseAdapter(defaultAi, () => DEFAULT_MODELS);
+    finalResponse.inferenceSource = "on_device";
+    rejectGreedy = true;
+    const first = await adapter.generate(dev({ sampling: "most-predictable" }));
+    expect(first).toMatchObject({ text: "Hello world", sampling: "balanced" });
+    expect(calls).toHaveLength(2);
+    // Later requests do not ask again.
+    await adapter.generate(dev({ sampling: "most-predictable", parts: [{ type: "text", text: "Again" }] }));
+    expect(calls).toHaveLength(2);
+  });
+
+  it("an aborted request is not taken as a sign the option is unsupported", async () => {
+    const adapter = createFirebaseAdapter(defaultAi, () => DEFAULT_MODELS);
+    rejectGreedy = true;
+    const controller = new AbortController();
+    controller.abort();
+    await expect(adapter.generate(dev({ sampling: "most-predictable", signal: controller.signal }))).rejects.toThrow();
+    rejectGreedy = false;
+    await adapter.generate(dev({ sampling: "most-predictable" }));
+    expect(calls.at(-1)!.params.onDeviceParams.createOptions.samplingMode).toBe("most-predictable");
   });
 });
