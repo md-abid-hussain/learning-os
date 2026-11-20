@@ -1,0 +1,379 @@
+{
+  "schemaVersion": 1,
+  "id": "sample-math-8",
+  "title": "Linear equations",
+  "subjectProfile": "school-maths",
+  "level": "Class 8",
+  "language": "en",
+  "concepts": [
+    {
+      "id": "variables-expressions",
+      "title": "Variables and expressions",
+      "summary": "A letter stands for a number we do not know yet, and an expression combines letters and numbers.",
+      "prerequisites": [],
+      "explanations": {
+        "simple": "A **variable** is a letter, like $n$, that stands for a number we do not know yet.\n\nAn **expression** mixes numbers and variables. \"Five more than a number\" is $n + 5$. \"Twice a number\" is $2n$, which means $2 \\times n$.\n\nTo find the value of an expression, put the number in place of the letter and work it out.",
+        "standard": "A **variable** is a letter that stands for a number. We use one when the number is unknown, or when it can change.\n\nAn **expression** is a group of numbers, variables and operations, such as $3a - 4$. It has no equals sign, so it is not a statement that can be true or false.\n\nSome habits to keep:\n- $3a$ means $3 \\times a$. The multiplication sign is left out.\n- \"More than\" means add, \"less than\" means subtract, \"twice\" means multiply by 2.\n- To **evaluate** an expression, replace each variable with its value, then follow the order of operations: multiplication before addition or subtraction.\n\nFor example, when $a = 6$, the expression $3a - 4$ becomes $3 \\times 6 - 4 = 18 - 4 = 14$.",
+        "deep": "A **variable** stands for a number. A **term** is one part of an expression, joined to the others by $+$ or $-$. In $3a - 4$ the terms are $3a$ and $-4$. The number multiplying a variable is its **coefficient**, so the coefficient of $a$ is $3$; a number on its own is a **constant**.\n\nTranslating words into expressions is the skill that everything later depends on:\n\n| Words | Expression |\n|---|---|\n| a number plus 7 | $n + 7$ |\n| 7 less than a number | $n - 7$ |\n| twice a number | $2n$ |\n| a number divided by 3 | $\\frac{n}{3}$ |\n| five more than twice a number | $2n + 5$ |\n\nWatch the order in \"less than\": \"7 less than $n$\" is $n - 7$, not $7 - n$. When a phrase has two steps (\"twice a number, then five more\") build it in the same order the words are said.\n\nEvaluating means substituting. Put brackets around the number you substitute so that signs do not get lost: with $a = -2$, $3a - 4$ is $3(-2) - 4 = -10$."
+      }
+    },
+    {
+      "id": "one-step-equations",
+      "title": "Solving one-step equations",
+      "summary": "An equation is a balance: do the same thing to both sides to find the unknown number.",
+      "prerequisites": [
+        "variables-expressions"
+      ],
+      "explanations": {
+        "simple": "An **equation** says two things are equal, like $x + 3 = 7$. Think of a balance: both sides weigh the same.\n\nTo find $x$, do the same thing to both sides until $x$ is alone. Here, take away 3 from both sides, and you get $x = 4$.\n\nAdding is undone by subtracting. Multiplying is undone by dividing.",
+        "standard": "An **equation** is a statement that two expressions are equal. **Solving** it means finding the value of the variable that makes it true.\n\nThe rule: *whatever you do to one side, do to the other.* That keeps the balance. To get the variable alone, use the **inverse operation**:\n\n| The equation has | Undo it by |\n|---|---|\n| $x + 6 = 15$ | subtracting 6 from both sides |\n| $x - 6 = 15$ | adding 6 to both sides |\n| $6x = 15$ | dividing both sides by 6 |\n| $\\frac{x}{6} = 15$ | multiplying both sides by 6 |\n\nExample: $x + 7 = 12$. Subtract 7 from both sides: $x + 7 - 7 = 12 - 7$, so $x = 5$.\n\n**Check** by putting your answer back: $5 + 7 = 12$. It works.",
+        "deep": "An equation is true for some values of the variable and false for others. A **solution** is a value that makes it true. For $x + 7 = 12$ only one value works, so the equation has one solution.\n\nWhy \"do the same to both sides\" is allowed: if two quantities are equal, they stay equal after you add the same number to each, subtract it, multiply by it, or divide by it (not by zero). Each of those steps gives a new equation with the **same solution**, but simpler. We stop when the equation reads $x = \\text{a number}$.\n\nPick the inverse of the operation that is attached to $x$:\n- Addition and subtraction undo each other.\n- Multiplication and division undo each other.\n\nA common slip is to change only one side. Writing $x + 7 = 12 \\Rightarrow x = 12$ forgets the 7 on the right. Write each step on its own line, and keep the equals signs lined up.\n\nAlways **check**: substitute the solution into the original equation, not into your last line. If both sides match, the solution is right, and if a step went wrong the check will usually show it."
+      }
+    },
+    {
+      "id": "two-step-equations",
+      "title": "Solving two-step equations",
+      "summary": "Undo the adding or subtracting first, then the multiplying or dividing.",
+      "prerequisites": [
+        "one-step-equations"
+      ],
+      "explanations": {
+        "simple": "Some equations need two steps, like $3x + 5 = 20$.\n\nFirst undo the **add or subtract**: take 5 from both sides, so $3x = 15$.\nThen undo the **multiply or divide**: divide both sides by 3, so $x = 5$.\n\nAlways do the adding and subtracting first.",
+        "standard": "A **two-step equation** has the variable multiplied (or divided) and then something added (or subtracted), like $3x + 5 = 20$.\n\nThink of how $x$ was built: it was multiplied by 3, then 5 was added. To get $x$ back, **undo the steps in reverse order**:\n\n1. Subtract 5 from both sides: $3x = 15$.\n2. Divide both sides by 3: $x = 5$.\n\nSo the order is: first the addition or subtraction, then the multiplication or division.\n\nCheck: $3 \\times 5 + 5 = 20$. It works.\n\nWith a division, such as $\\frac{x}{2} + 3 = 8$, subtract 3 first to get $\\frac{x}{2} = 5$, then multiply both sides by 2.",
+        "deep": "A two-step equation has the form $ax + b = c$. Starting from $x$, the expression does two things in order: multiply by $a$, then add $b$. Solving reverses them:\n\n$$ax + b = c \\;\\Rightarrow\\; ax = c - b \\;\\Rightarrow\\; x = \\frac{c - b}{a}$$\n\nYou do not need to memorise that formula. Reverse the order of operations, one line per step, and apply each step to both sides.\n\nThree details cause most mistakes:\n1. **Signs.** For $4x - 7 = 21$, the \"$-7$\" is undone by **adding** 7 to both sides.\n2. **Dividing every term.** If you divide before moving the constant, divide the *whole* side: $\\frac{4x - 7}{4}$ is not $x - 7$. It is safer to remove the constant first.\n3. **Fractions.** In $\\frac{x}{2} + 3 = 8$ the variable is divided by 2. After subtracting 3, multiply both sides by 2.\n\nThe check always works: substitute your answer into the original equation and compare the two sides."
+      }
+    },
+    {
+      "id": "variables-both-sides",
+      "title": "Variables on both sides",
+      "summary": "Collect the variable terms on one side and the numbers on the other, then solve.",
+      "prerequisites": [
+        "two-step-equations"
+      ],
+      "explanations": {
+        "simple": "Sometimes $x$ is on both sides, like $5x - 4 = 2x + 5$.\n\nStep 1: move the $x$ terms to one side. Take away $2x$ from both sides.\nStep 2: move the plain numbers to the other side.\nStep 3: finish like a two-step equation.\n\nKeep the sides balanced at every step.",
+        "standard": "When the variable appears on both sides, first **collect the variable terms on one side**, then solve the two-step equation that is left.\n\nSolve $5x - 4 = 2x + 5$:\n\n1. Subtract $2x$ from both sides: $3x - 4 = 5$.\n2. Add 4 to both sides: $3x = 9$.\n3. Divide both sides by 3: $x = 3$.\n\nCheck in the *original* equation: left side $5 \\times 3 - 4 = 11$, right side $2 \\times 3 + 5 = 11$. They match.\n\nTip: move the smaller variable term, so the coefficient stays positive. Here that is $2x$.",
+        "deep": "An equation like $ax + b = cx + d$ has the variable on both sides. The idea is the same as before: each step keeps both sides equal, and we aim for $x$ alone.\n\n1. **Collect variable terms.** Subtract $cx$ from both sides to get $(a - c)x + b = d$.\n2. **Collect constants.** Subtract $b$ from both sides to get $(a - c)x = d - b$.\n3. **Divide** by $(a - c)$.\n\nIf you subtract the *larger* variable term instead, you get a negative coefficient. That still works, but it is easier to slip on signs.\n\nTwo special cases appear later. If the variable terms cancel and the numbers disagree (for example $x + 1 = x + 2$), no value of $x$ works. If both sides become identical, every value works. Both are rare in school problems.\n\nAlways check in the original equation. If the two sides do not match, find the step where a sign changed."
+      }
+    },
+    {
+      "id": "equation-word-problems",
+      "title": "Word problems with equations",
+      "summary": "Turn a story into an equation, solve it, and check that the answer makes sense in the story.",
+      "prerequisites": [
+        "two-step-equations"
+      ],
+      "explanations": {
+        "simple": "To solve a word problem:\n\n1. Choose a letter for the number you want to find.\n2. Write an equation that says what the story says.\n3. Solve it.\n4. Check the answer in the story.\n\nExample: a taxi charges a fixed fee plus a price for each kilometre. The kilometres are what we do not know, so call them $k$.",
+        "standard": "Word problems become easy once you follow the same four steps every time:\n\n1. **Define** a variable: \"Let $k$ be the number of kilometres.\"\n2. **Write** an equation from the story. A fixed fee of 30 plus 12 per kilometre gives a cost of $30 + 12k$.\n3. **Solve** it. If the ride cost 126, then $30 + 12k = 126$, so $12k = 96$ and $k = 8$.\n4. **Check** it in the story: 8 km costs $12 \\times 8 = 96$, plus the fee 30 is 126.\n\nWrite the answer as a sentence with its unit: \"The ride was 8 km.\"\n\nLook for the words that mean \"equals\": *is*, *total*, *altogether*, *costs*.",
+        "deep": "The hard part of a word problem is not the algebra; it is the translation. These habits help:\n\n- **Say what the letter means**, with its unit: \"Let $b$ be the brother's age in years.\"\n- **Express every other quantity using that one letter.** If Asha is 4 years older than twice her brother's age, then her age is $2b + 4$. Do not introduce a second letter unless you have a second equation.\n- **Find the sentence that gives the total or the equality.** \"Together their ages add up to 31\" gives $b + (2b + 4) = 31$.\n- **Solve**, collecting like terms first: $3b + 4 = 31$, so $3b = 27$ and $b = 9$.\n- **Answer the question that was asked.** The question may want Asha's age ($2b + 4 = 22$), not $b$.\n- **Check against the story**, not only the equation: ages 9 and 22 add up to 31, and 22 is 4 more than $2 \\times 9$.\n\nAn answer that is negative where a count is expected, or not a whole number where it should be, is a sign that the equation does not match the story."
+      }
+    }
+  ],
+  "questions": [
+    {
+      "id": "q-expr-translate",
+      "conceptIds": [
+        "variables-expressions"
+      ],
+      "type": "mcq",
+      "stem": "Which expression means \"five more than twice a number $n$\"?",
+      "options": [
+        "$2n + 5$",
+        "$5n + 2$",
+        "$2(n + 5)$",
+        "$n + 7$"
+      ],
+      "answer": "$2n + 5$",
+      "hintLadder": [
+        "Translate \"twice a number\" first. What do you do to $n$?",
+        "Then ask what \"five more than\" does to that result: does it add, subtract or multiply?",
+        "Build the expression in the same order as the words: the \"twice\" part first, then the \"five more\" part."
+      ]
+    },
+    {
+      "id": "q-expr-evaluate",
+      "conceptIds": [
+        "variables-expressions"
+      ],
+      "type": "numeric",
+      "stem": "Find the value of $3a - 4$ when $a = 6$.",
+      "answer": "14",
+      "hintLadder": [
+        "Replace $a$ with the number you are given.",
+        "$3a$ means $3 \\times a$. Do the multiplication before the subtraction.",
+        "Work out $3 \\times 6$ first, then take 4 away from that result."
+      ]
+    },
+    {
+      "id": "q-one-add",
+      "conceptIds": [
+        "one-step-equations"
+      ],
+      "type": "mcq",
+      "stem": "Solve $x + 7 = 12$.",
+      "options": [
+        "$x = 5$",
+        "$x = 19$",
+        "$x = -5$",
+        "$x = 7$"
+      ],
+      "answer": "$x = 5$",
+      "hintLadder": [
+        "Which operation is attached to $x$? Use the opposite operation on both sides.",
+        "Subtract 7 from both sides.",
+        "Check your choice: put it in place of $x$ in $x + 7$ and see whether you get 12."
+      ]
+    },
+    {
+      "id": "q-one-divide",
+      "conceptIds": [
+        "one-step-equations"
+      ],
+      "type": "numeric",
+      "stem": "Solve $\\frac{y}{4} = 9$. What is $y$?",
+      "answer": "36",
+      "hintLadder": [
+        "Here $y$ is divided by 4. Which operation undoes dividing?",
+        "Multiply both sides by 4.",
+        "Write it as $y = 9 \\times 4$ and work out the product."
+      ]
+    },
+    {
+      "id": "q-one-explain",
+      "conceptIds": [
+        "one-step-equations"
+      ],
+      "type": "short",
+      "stem": "Explain in one or two sentences why you subtract 6 from **both sides** to solve $x + 6 = 15$, and state the solution.",
+      "answer": "Subtracting 6 undoes the \"+ 6\", and doing it to both sides keeps the equation balanced, so $x = 9$.",
+      "hintLadder": [
+        "Think of the equation as a balance. What must you do if you change one side?",
+        "Which operation undoes \"+ 6\"?",
+        "After that step, what is left on the right-hand side?"
+      ],
+      "rubric": {
+        "criteria": [
+          {
+            "id": "both-sides",
+            "description": "Says the same operation must be done to both sides, so the equation stays balanced",
+            "marks": 1
+          },
+          {
+            "id": "inverse",
+            "description": "Says subtracting 6 undoes (is the inverse of) adding 6",
+            "marks": 1
+          },
+          {
+            "id": "solution",
+            "description": "States the solution x = 9",
+            "marks": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "q-two-numeric",
+      "conceptIds": [
+        "two-step-equations"
+      ],
+      "type": "numeric",
+      "stem": "Solve $3x + 4 = 19$. What is $x$?",
+      "answer": "5",
+      "hintLadder": [
+        "Undo the steps in reverse order. Which step comes last in building $3x + 4$?",
+        "Subtract 4 from both sides first.",
+        "You should now have the $x$ term equal to a number. Divide both sides by its coefficient."
+      ]
+    },
+    {
+      "id": "q-two-first-step",
+      "conceptIds": [
+        "two-step-equations"
+      ],
+      "type": "mcq",
+      "stem": "What is the best first step to solve $4x - 7 = 21$?",
+      "options": [
+        "Add 7 to both sides",
+        "Divide both sides by 4",
+        "Subtract 21 from both sides",
+        "Multiply both sides by 7"
+      ],
+      "answer": "Add 7 to both sides",
+      "hintLadder": [
+        "Undo the operations in reverse order. Which one was applied to $4x$ last?",
+        "The constant term is $-7$. Which operation cancels a subtraction?",
+        "Removing the constant first leaves $4x$ alone on one side, ready for one more step."
+      ]
+    },
+    {
+      "id": "q-two-fraction",
+      "conceptIds": [
+        "two-step-equations"
+      ],
+      "type": "numeric",
+      "stem": "Solve $\\frac{x}{2} + 3 = 8$. What is $x$?",
+      "answer": "10",
+      "hintLadder": [
+        "Remove the \"+ 3\" first, by doing the opposite to both sides.",
+        "You should now have $\\frac{x}{2}$ equal to a number. Which operation undoes dividing by 2?",
+        "Multiply both sides by 2, and check by substituting back."
+      ]
+    },
+    {
+      "id": "q-both-mcq",
+      "conceptIds": [
+        "variables-both-sides"
+      ],
+      "type": "mcq",
+      "stem": "Solve for $x$: $5x - 4 = 2x + 5$.",
+      "options": [
+        "$x = \\frac{1}{3}$",
+        "$x = 3$",
+        "$x = -3$",
+        "$x = 9$"
+      ],
+      "answer": "$x = 3$",
+      "hintLadder": [
+        "Get all the $x$ terms on one side first. What could you subtract from both sides?",
+        "Subtract $2x$ from both sides, then deal with the plain numbers.",
+        "You should reach an equation with one $x$ term equal to a number. Divide to finish, and check in the original equation."
+      ]
+    },
+    {
+      "id": "q-both-numeric",
+      "conceptIds": [
+        "variables-both-sides"
+      ],
+      "type": "numeric",
+      "stem": "Solve $7x + 2 = 4x + 14$. What is $x$?",
+      "answer": "4",
+      "hintLadder": [
+        "Collect the $x$ terms on one side: subtract the smaller one from both sides.",
+        "After that you have a two-step equation. Move the plain number away from the $x$ term.",
+        "Divide both sides by the coefficient of $x$ that is left."
+      ]
+    },
+    {
+      "id": "q-both-show",
+      "conceptIds": [
+        "variables-both-sides"
+      ],
+      "type": "short",
+      "stem": "Solve $6x - 3 = 2x + 9$ and show each step.",
+      "answer": "Subtract $2x$: $4x - 3 = 9$. Add 3: $4x = 12$. Divide by 4: $x = 3$.",
+      "hintLadder": [
+        "Start by moving the smaller $x$ term to the other side.",
+        "Write one step per line, doing the same to both sides each time.",
+        "Finish with a division, and check by substituting into the original equation."
+      ],
+      "rubric": {
+        "criteria": [
+          {
+            "id": "collect-x",
+            "description": "Collects the x terms on one side, for example 4x - 3 = 9",
+            "marks": 1
+          },
+          {
+            "id": "collect-numbers",
+            "description": "Collects the plain numbers on the other side, for example 4x = 12",
+            "marks": 1
+          },
+          {
+            "id": "solution",
+            "description": "Divides correctly and states x = 3",
+            "marks": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "q-word-taxi",
+      "conceptIds": [
+        "equation-word-problems"
+      ],
+      "type": "numeric",
+      "stem": "A taxi charges a fixed fee of ₹30 plus ₹12 for each kilometre. A ride cost ₹126. How many kilometres was the ride?",
+      "answer": "8",
+      "hintLadder": [
+        "Let $k$ be the number of kilometres. What is the cost of a ride of $k$ km, using the fee and the price per km?",
+        "Write an equation that sets that cost equal to 126.",
+        "Solve the two-step equation you wrote, then check it against the story."
+      ]
+    },
+    {
+      "id": "q-word-ages",
+      "conceptIds": [
+        "equation-word-problems"
+      ],
+      "type": "long",
+      "stem": "Asha is 4 years older than twice her brother's age. Together their ages add up to 31. Define a variable, write an equation, solve it, and check your answer in the story. How old is Asha?",
+      "answer": "Let $b$ be the brother's age. Asha is $2b + 4$. Then $b + 2b + 4 = 31$, so $3b = 27$ and $b = 9$. Asha is $2 \\times 9 + 4 = 22$. Check: $9 + 22 = 31$, and 22 is 4 more than $2 \\times 9$.",
+      "hintLadder": [
+        "Let a letter stand for the brother's age. How can you write Asha's age using the same letter?",
+        "The total of both ages is 31. Write that sentence as an equation.",
+        "Collect like terms, solve for the letter, then answer the question that was asked: whose age?"
+      ],
+      "rubric": {
+        "criteria": [
+          {
+            "id": "variable",
+            "description": "Defines a variable for the brother's age and writes Asha's age in terms of it (2b + 4)",
+            "marks": 1
+          },
+          {
+            "id": "equation",
+            "description": "Writes a correct equation for the total, b + 2b + 4 = 31",
+            "marks": 1
+          },
+          {
+            "id": "solve",
+            "description": "Solves correctly to find the brother's age",
+            "marks": 1
+          },
+          {
+            "id": "answer-check",
+            "description": "Gives Asha's age, and checks it against both facts in the story",
+            "marks": 1
+          }
+        ]
+      }
+    }
+  ],
+  "workedExamples": [
+    {
+      "id": "we-two-step",
+      "conceptIds": [
+        "two-step-equations"
+      ],
+      "problem": "Solve $2x + 9 = 25$.",
+      "steps": [
+        "Undo the addition first. Subtract 9 from both sides: $2x + 9 - 9 = 25 - 9$, so $2x = 16$.",
+        "Undo the multiplication. Divide both sides by 2: $x = 8$.",
+        "Check in the original equation: $2 \\times 8 + 9 = 25$. Both sides match."
+      ]
+    },
+    {
+      "id": "we-both-sides",
+      "conceptIds": [
+        "variables-both-sides"
+      ],
+      "problem": "Solve $8x - 5 = 3x + 10$.",
+      "steps": [
+        "Collect the $x$ terms. Subtract $3x$ from both sides: $5x - 5 = 10$.",
+        "Collect the numbers. Add 5 to both sides: $5x = 15$.",
+        "Divide both sides by 5: $x = 3$.",
+        "Check in the original equation: left $8 \\times 3 - 5 = 19$, right $3 \\times 3 + 10 = 19$."
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "id": "balance-one-step",
+      "conceptId": "one-step-equations",
+      "format": "svg",
+      "content": "<svg viewBox=\"0 0 320 190\" xmlns=\"http://www.w3.org/2000/svg\"><title>A balance with x and 3 on the left pan and 7 on the right pan</title><path d=\"M160 40 L160 150\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"4\"/><path d=\"M110 160 L210 160\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"6\" stroke-linecap=\"round\"/><path d=\"M40 50 L280 50\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"4\" stroke-linecap=\"round\"/><path d=\"M40 50 L20 110 M40 50 L60 110 M20 110 L60 110\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/><path d=\"M280 50 L260 110 M280 50 L300 110 M260 110 L300 110\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/><rect x=\"12\" y=\"84\" width=\"26\" height=\"26\" rx=\"3\" fill=\"#bfdbfe\" stroke=\"currentColor\" stroke-width=\"2\"/><text x=\"25\" y=\"103\" text-anchor=\"middle\" font-size=\"16\" font-weight=\"bold\" fill=\"#1f2937\">x</text><rect x=\"42\" y=\"84\" width=\"26\" height=\"26\" rx=\"3\" fill=\"#fde68a\" stroke=\"currentColor\" stroke-width=\"2\"/><text x=\"55\" y=\"103\" text-anchor=\"middle\" font-size=\"16\" fill=\"#1f2937\">3</text><rect x=\"252\" y=\"84\" width=\"56\" height=\"26\" rx=\"3\" fill=\"#fde68a\" stroke=\"currentColor\" stroke-width=\"2\"/><text x=\"280\" y=\"103\" text-anchor=\"middle\" font-size=\"16\" fill=\"#1f2937\">7</text><text x=\"160\" y=\"182\" text-anchor=\"middle\" font-size=\"16\" fill=\"currentColor\">x + 3 = 7: both pans weigh the same</text></svg>",
+      "alt": "A balance scale. The left pan holds a box marked x and a box marked 3. The right pan holds a box marked 7. The two pans balance, which shows that x + 3 = 7."
+    }
+  ]
+}

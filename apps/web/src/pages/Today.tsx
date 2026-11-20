@@ -67,12 +67,14 @@ export function Today() {
         </EmptyHeader>
         <EmptyContent>
           <div className="flex flex-wrap justify-center gap-2 @max-[559px]/stage:w-full @max-[559px]/stage:flex-col">
-            <Button asChild variant="secondary" className="pointer-coarse:h-11">
-              <Link to={`/w/${workspace.id}/packs/sample-math-8`}>
-                <Package aria-hidden />
-                Open the sample chapter
-              </Link>
-            </Button>
+            {workspace.type === "personal" && (
+              <Button asChild variant="secondary" className="pointer-coarse:h-11">
+                <Link to={`/w/${workspace.id}/packs/sample-math-8`}>
+                  <Package aria-hidden />
+                  Open the sample chapter
+                </Link>
+              </Button>
+            )}
             <Button asChild variant="ghost" className="pointer-coarse:h-11">
               <Link to={`/w/${personalId}/builder/new`}>
                 <Plus aria-hidden />

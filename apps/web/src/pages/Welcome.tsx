@@ -11,8 +11,7 @@ import { useWorkspace } from "@/shell/WorkspaceContext";
 import { Page, PageHead } from "./Page";
 
 const SAMPLES = [
-  { id: "sample-math-8", code: "Sample · Math 8", title: "Linear equations", meta: "School algebra · 12 concepts" },
-  { id: "sample-physiology", code: "Sample · Physiology", title: "Cardiac output and its regulation", meta: "Medical physiology · 9 concepts" },
+  { id: "sample-math-8", code: "Sample · Math 8", title: "Linear equations", meta: "School algebra · 5 concepts" },
 ] as const;
 
 const card = "flex h-full flex-col gap-2 rounded-lg border bg-card p-4 text-card-foreground outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background pointer-coarse:min-h-11";
