@@ -28,6 +28,7 @@ describe("rolling first-word time", () => {
   it("is unknown with no sample, and with one sample the device is not classified yet", () => {
     expect(typicalFirstWordMs([])).toBeNull();
     expect(speedOf([60_000])).toBe("unknown");
+    expect(speedOf([1000, 9500])).toBe("unknown");
   });
   it("one slow run among warm ones does not make a device slow", () => {
     expect(speedOf([2500, 2800, 12_000])).toBe("fast");

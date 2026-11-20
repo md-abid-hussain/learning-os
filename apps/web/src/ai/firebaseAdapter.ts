@@ -168,7 +168,9 @@ export function createFirebaseAdapter(ai: AI, models: () => ModelNames, options:
     /** Tail of the requests waiting on this instance. */
     tail: Promise<unknown>;
   }
-  const cache = new Map<string, Entry>();
+  const onDeviceCache = new Map<string, Entry>();
+  /** Cloud-only instances hold no session; they are cached apart so they can never push a warm on-device instance out. */
+  const cloudCache = new Map<string, Entry>();
   /** Instances that hold an on-device session. A schema is part of the key, so the cap bounds the held sessions. */
   const MAX_ENTRIES = 16;
 
@@ -194,6 +196,7 @@ export function createFirebaseAdapter(ai: AI, models: () => ModelNames, options:
   function entryFor(req: BuildReq, hasImage: boolean): Entry {
     const route = modelRoute(req.modelClass, models(), Boolean(creditsAi));
     const key = configKey(req, hasImage, route);
+    const cache = req.mode === "ONLY_IN_CLOUD" ? cloudCache : onDeviceCache;
     const hit = cache.get(key);
     if (hit) {
       // Most recently used goes last.

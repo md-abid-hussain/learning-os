@@ -10,7 +10,7 @@ import { storage } from "../lib/storage";
 export const SAMPLES_KEY = "learningOs.deviceFirstWord.v1";
 export const MAX_SAMPLES = 5;
 /** A device is classified (fast or slow) only once it has this many warm samples. */
-export const MIN_SAMPLES_TO_CLASSIFY = 2;
+export const MIN_SAMPLES_TO_CLASSIFY = 3;
 /** Long prompts take longer to read before the first word. Only short ones say how fast the device is. */
 export const MAX_INPUT_TOKENS_FOR_SAMPLE = 1500;
 
