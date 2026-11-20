@@ -1,0 +1,69 @@
+{
+  "id": "on-device-languages",
+  "desc": "At launch, on-device answers are produced in English only; requests in other languages are answered by the cloud, and the app says so plainly.",
+  "keywords": [
+    "answers are in english",
+    "other languages use the cloud",
+    "on-device languages",
+    "language not on device",
+    "english only"
+  ],
+  "rev": 2,
+  "history": [
+    {
+      "rev": 1,
+      "desc": "On-device answers are produced in English, German, Spanish, French and Japanese only; requests in other languages are answered by the cloud and say so.",
+      "at": "2026-11-20T11:52:40.232Z"
+    },
+    {
+      "rev": 2,
+      "desc": "At launch, on-device answers are produced in English only; requests in other languages are answered by the cloud, and the app says so plainly.",
+      "at": "2026-11-20T13:15:38.171Z",
+      "by": "user",
+      "why": "Owner decision 8: the launch language is English; other languages go via the cloud, and the app says so plainly."
+    }
+  ],
+  "mentions": [
+    {
+      "id": "m1",
+      "kind": "text",
+      "path": "docs/design/design-system.md",
+      "rev": 2,
+      "anchor": "On-device answers are in English, so the cloud answered this one.",
+      "line": 707
+    },
+    {
+      "id": "m2",
+      "kind": "text",
+      "path": "docs/design/design-system.md",
+      "rev": 2,
+      "anchor": "on-device answers are in English at launch; other languages use the cloud",
+      "line": 668
+    },
+    {
+      "id": "m3",
+      "kind": "text",
+      "path": "docs/design/screen-specs.md",
+      "rev": 2,
+      "anchor": "On-device output is in English only at launch.",
+      "line": 1189
+    },
+    {
+      "id": "m4",
+      "kind": "text",
+      "path": "docs/design/screen-specs.md",
+      "rev": 2,
+      "anchor": "name English as the only on-device language",
+      "line": 583
+    },
+    {
+      "id": "m5",
+      "kind": "text",
+      "path": "docs/design/review.md",
+      "rev": 2,
+      "anchor": "English at launch. Other languages use the cloud",
+      "line": 285
+    }
+  ],
+  "next": 6
+}
