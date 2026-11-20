@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { CalendarRange, Package, Plus } from "lucide-react";
 import { deviceView } from "@/ai/deviceView";
@@ -6,10 +6,15 @@ import { useRuntime } from "@/ai/runtime";
 import { ModelStatus } from "@/components/ai/ModelStatus";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia } from "@/components/ui/empty";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useViewport } from "@/lib/platform";
 import { storage } from "@/lib/storage";
+import { buildToday } from "@/study/today";
+import { useWorkspaceStudy } from "@/study/useWorkspaceStudy";
 import { useTitle } from "@/lib/useTitle";
 import { useWorkspace } from "@/shell/WorkspaceContext";
 import { Page, PageHead } from "./Page";
+import { TodayPlanView } from "./TodayPlan";
 
 const NOT_NOW_KEY = "learning-os:model-card-not-now";
 const READY_SHOWN_KEY = "learning-os:model-ready-shown";
@@ -38,11 +43,16 @@ export function Today() {
     if (view === "ready") storage.set(READY_SHOWN_KEY, "1");
   }, [view]);
 
+  const study = useWorkspaceStudy(workspace);
+  const phone = useViewport() === "phone";
+  // The plan is worked out when the screen opens and when the learner's packs or events change.
+  const plan = useMemo(() => (study.status === "ready" ? buildToday(study.inputs, Date.now()) : null), [study]);
+
   const showCard = view === "not-set-up" ? !notNow : view === "ready" ? !readyShown : true;
 
   return (
-    <Page>
-      <PageHead title="Today" sub={todayLabel()} />
+    <Page width={plan?.activity ? "wide" : "default"}>
+      <PageHead title="Today" sub={phone && plan?.activity && plan.streak.current > 0 ? `${todayLabel()} · ${plan.streak.current}-day streak` : todayLabel()} />
 
       {showCard && (
         <ModelStatus
@@ -55,6 +65,16 @@ export function Today() {
         />
       )}
 
+      {study.status === "loading" && (
+        <div role="status" className="space-y-3">
+          <p className="sr-only">Building today's plan…</p>
+          <Skeleton className="h-40 w-full" />
+        </div>
+      )}
+
+      {plan?.activity && <TodayPlanView plan={plan} workspaceId={workspace.id} phone={phone} />}
+
+      {study.status !== "loading" && !plan?.activity && (
       <Empty className="rounded-lg border bg-card">
         <EmptyHeader>
           <EmptyMedia variant="icon">
@@ -87,6 +107,7 @@ export function Today() {
           </p>
         </EmptyContent>
       </Empty>
+      )}
     </Page>
   );
 }
