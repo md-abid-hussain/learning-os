@@ -13,14 +13,22 @@ export const StudyEventSchema = z.object({
   questionId: z.string().optional(),
   type: z.enum(["explained", "answered", "hint_used", "card_reviewed", "solution_viewed"]),
   outcome: z.enum(["correct", "partial", "incorrect", "none"]).default("none"),
+  /** How sure the grader (on-device model or rules) is of its grade, 0 to 1. It is not the learner's own confidence. */
   confidence: z.number().min(0).max(1).optional(),
+  /** Flashcard button pressed on a card_reviewed event: 1 Again, 2 Hard, 3 Good, 4 Easy. */
+  rating: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]).optional(),
   durationMs: z.number().int().nonnegative().optional(),
 });
 export type StudyEvent = z.infer<typeof StudyEventSchema>;
 
-/** Total order used for replay, so every device derives the same state. */
+/** Compare by UTF-16 code unit. Unlike localeCompare, every device gives the same answer. */
+function compareText(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/** Total order used for replay, so every device derives the same state. Locale independent. */
 export function compareEvents(a: StudyEvent, b: StudyEvent): number {
-  return a.ts - b.ts || a.deviceId.localeCompare(b.deviceId) || a.id.localeCompare(b.id);
+  return a.ts - b.ts || compareText(a.deviceId, b.deviceId) || compareText(a.id, b.id);
 }
 
 /** Merge event lists from several devices: de-duplicate by id, then order deterministically. */

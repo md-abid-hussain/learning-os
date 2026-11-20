@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   CHUNK_MAX_BYTES,
   PackSchema,
+  StudyEventSchema,
+  compareEvents,
   ROLES,
   assembleChunks,
   chunkItems,
@@ -158,5 +160,24 @@ describe("events", () => {
 
   it("drops duplicates by id", () => {
     expect(mergeEvents([ev("a", 10, "laptop")], [ev("a", 10, "laptop")])).toHaveLength(1);
+  });
+
+  it("breaks ties by code unit, not by locale: uppercase sorts before lowercase, underscore before letters", () => {
+    const events = [ev("a", 5, "dev"), ev("B", 5, "dev"), ev("_x", 5, "dev"), ev("c", 5, "Dev2")];
+    // localeCompare would put "a" before "B"; code units put "B" (66) before "_" (95) before "a" (97)
+    expect(mergeEvents(events).map((e) => `${e.deviceId}:${e.id}`)).toEqual([
+      "Dev2:c",
+      "dev:B",
+      "dev:_x",
+      "dev:a",
+    ]);
+    expect(compareEvents(ev("a", 1, "x"), ev("a", 1, "x"))).toBe(0);
+  });
+
+  it("accepts a flashcard rating of 1 to 4 and rejects anything else", () => {
+    const base = { ...ev("r", 1, "d"), type: "card_reviewed" as const };
+    for (const rating of [1, 2, 3, 4]) expect(StudyEventSchema.safeParse({ ...base, rating }).success).toBe(true);
+    for (const rating of [0, 5, 2.5, "3"]) expect(StudyEventSchema.safeParse({ ...base, rating }).success).toBe(false);
+    expect(StudyEventSchema.safeParse(base).success).toBe(true);
   });
 });
