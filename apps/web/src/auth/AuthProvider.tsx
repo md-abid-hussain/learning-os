@@ -21,7 +21,8 @@ import { AuthError, classify } from "./errors";
 
 export { AuthError, type AuthFailure } from "./errors";
 import { storage } from "../lib/storage";
-import { ensurePersonalWorkspace, type WorkspaceSummary } from "../workspace/bootstrap";
+import { flushLearnerSync, startLearnerSync, stopLearnerSync } from "../sync/learnerSync";
+import { openPersonalWorkspace, WorkspaceOpenError, type WorkspaceSummary } from "../workspace/bootstrap";
 
 const EMAIL_KEY = "learning-os:email-for-sign-in";
 
@@ -29,8 +30,10 @@ interface AuthState {
   status: "loading" | "signed-out" | "signed-in";
   user: User | null;
   workspace: WorkspaceSummary | null;
-  /** Set when the personal workspace could not be created or read (for example rules not deployed yet). */
-  workspaceError: string | null;
+  /** Set when the personal workspace could not be created or read (for example rules not deployed yet). Never raw SDK text. */
+  workspaceError: WorkspaceOpenError["reason"] | null;
+  /** Try to open the workspace again (after "Try again" or when the connection returns). */
+  retryWorkspace(): void;
   signInWithGoogle(): Promise<void>;
   continueAsGuest(): Promise<void>;
   /** Email the person a sign-in link. With `keepGuestWork`, opening the link links the guest account. */
@@ -54,7 +57,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [status, setStatus] = useState<AuthState["status"]>(services ? "loading" : "signed-out");
   const [workspace, setWorkspace] = useState<WorkspaceSummary | null>(null);
-  const [workspaceError, setWorkspaceError] = useState<string | null>(null);
+  const [workspaceError, setWorkspaceError] = useState<WorkspaceOpenError["reason"] | null>(null);
+  const [attempt, setAttempt] = useState(0);
   // Linking a guest keeps the same user object, so a counter tells React that it changed.
   const [version, setVersion] = useState(0);
 
@@ -70,17 +74,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setWorkspaceError(null);
       if (!next) return;
       try {
-        const opened = await ensurePersonalWorkspace(services.db, next);
+        const opened = await openPersonalWorkspace(services.db, next);
         if (mine === latest) setWorkspace(opened);
       } catch (error) {
-        if (mine === latest) setWorkspaceError(error instanceof Error ? error.message : "Could not open your workspace.");
+        if (mine === latest) setWorkspaceError(error instanceof WorkspaceOpenError ? error.reason : "unreachable");
       }
     });
     return () => {
       latest++;
       unsubscribe();
     };
-  }, [services]);
+  }, [services, attempt]);
+
+  // Learner sync runs for as long as someone is signed in, whatever screen they are on.
+  const uid = user?.uid;
+  useEffect(() => {
+    if (!services || !uid) return;
+    startLearnerSync(services.db, uid);
+    return stopLearnerSync;
+  }, [services, uid]);
+
+  // The workspace could not be opened while offline: try again when the connection comes back.
+  useEffect(() => {
+    if (workspaceError === null) return;
+    const retry = () => setAttempt((n) => n + 1);
+    addEventListener("online", retry);
+    return () => removeEventListener("online", retry);
+  }, [workspaceError]);
 
   const refresh = useCallback(async () => {
     await services?.auth.currentUser?.reload();
@@ -101,6 +121,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       workspace,
       workspaceError,
+      retryWorkspace: () => setAttempt((n) => n + 1),
       signInWithGoogle: () => run(async () => void (auth && (await signInWithPopup(auth, new GoogleAuthProvider())))),
       continueAsGuest: () => run(async () => void (auth && (await signInAnonymously(auth)))),
       sendEmailLink: (email, options) =>
@@ -141,6 +162,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signOutUser: () =>
         run(async () => {
           if (!auth) return;
+          // Hand the last study session to the server while the rules still know who this is. Bounded, never throws.
+          await flushLearnerSync();
           await signOut(auth);
           // Nothing of this person's stays behind for the next one on this device.
           storage.remove(EMAIL_KEY);

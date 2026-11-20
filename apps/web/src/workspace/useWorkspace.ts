@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { personalWorkspaceId } from "@learning-os/schema";
 import { useAuth } from "@/auth/AuthProvider";
+import type { WorkspaceOpenError } from "./bootstrap";
 import { storage } from "@/lib/storage";
 import type { WorkspaceSummary } from "./bootstrap";
 
@@ -21,7 +22,7 @@ function devRole(workspace: WorkspaceSummary): WorkspaceSummary {
  * read (rules not deployed to this project yet, for example) the app still opens, on an unsynced Personal
  * workspace with the same id, and `error` says why.
  */
-export function useCurrentWorkspace(): { workspace: WorkspaceSummary | null; loading: boolean; error: string | null } {
+export function useCurrentWorkspace(): { workspace: WorkspaceSummary | null; loading: boolean; error: WorkspaceOpenError["reason"] | null } {
   const { user, workspace, workspaceError, status } = useAuth();
   return useMemo(() => {
     if (status !== "signed-in" || !user) return { workspace: null, loading: status === "loading", error: null };

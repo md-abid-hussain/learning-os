@@ -69,7 +69,7 @@ export function ShellRoute({ children }: { children: ReactNode }) {
   return (
     <WorkspaceContext value={value}>
       <Shell>
-        {error && <Banner tone="warning" title="Your workspace couldn't be opened" text={`Nothing will sync yet. (${error})`} />}
+        {error && <Banner tone="warning" title="Your workspace couldn't be opened" text={error === "denied" ? "Your account can't reach its data yet, so nothing will sync." : "Nothing will sync until the connection is back. Studying still works."} />}
         {foreign ? <NoAccess home={homePath(value.workspace)} /> : children}
       </Shell>
     </WorkspaceContext>
