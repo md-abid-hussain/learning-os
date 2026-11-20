@@ -40,6 +40,7 @@ export function SignInFinish() {
     setConfirmError(null);
     try {
       await auth.completeEmailLink(window.location.href, typed, { linkGuest: keep });
+      if (keep) toast("Your work is saved to your account");
       setView("done");
     } catch (error) {
       const failure = error instanceof AuthError ? error.failure : "other";

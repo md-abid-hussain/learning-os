@@ -5,8 +5,16 @@ let timer: ReturnType<typeof setTimeout> | undefined;
  * here so a screen reader hears each change once. The text is cleared first so a repeat is announced again.
  */
 export function announce(message: string) {
-  const region = document.getElementById("sr-status");
-  if (!region) return;
+  let region = document.getElementById("sr-status");
+  if (!region) {
+    // Screens outside the shell (sign-in) have no #sr-status: make the one polite region here, hidden from sight only.
+    region = document.createElement("div");
+    region.id = "sr-status";
+    region.setAttribute("role", "status");
+    region.setAttribute("aria-live", "polite");
+    region.className = "sr-only";
+    document.body.append(region);
+  }
   region.textContent = "";
   clearTimeout(timer);
   timer = setTimeout(() => {

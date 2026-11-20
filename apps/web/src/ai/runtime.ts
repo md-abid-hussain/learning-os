@@ -132,7 +132,9 @@ function syncQueue() {
 
 const queue: JobQueue = {
   add: async (job) => {
-    jobs.set(job.id, job);
+    // The caller's AbortSignal belongs to the screen that asked. A queued job outlives that screen, so it must not keep a
+    // signal that gets aborted on unmount or re-run: it would fail on every drain and block the queue.
+    jobs.set(job.id, { ...job, task: { ...job.task, signal: undefined } });
     syncQueue();
   },
   all: async () => [...jobs.values()],
@@ -251,6 +253,8 @@ async function drainQueue() {
   syncQueue();
   try {
     await k.drain();
+  } catch {
+    // A failed run leaves its job queued; the next reconnect tries again. It must not become an unhandled rejection.
   } finally {
     draining = false;
     syncQueue();

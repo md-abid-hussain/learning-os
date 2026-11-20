@@ -360,7 +360,11 @@
 
 /* Forced colours (Windows high contrast): keep the current item, focus ring and selection visible. */
 @media (forced-colors: active) {
+  /* Tailwind's outline-none removes the outline and the ring is a box-shadow, which forced colours drops: draw a real outline. */
   :focus-visible {
+    outline-style: solid;
+    outline-width: 2px;
+    outline-offset: 2px;
     outline-color: Highlight;
   }
   [data-active="true"],

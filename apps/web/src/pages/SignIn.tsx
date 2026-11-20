@@ -44,6 +44,17 @@ export function SignIn() {
   const emailRef = useRef<HTMLInputElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const [retrying, setRetrying] = useState(false);
+  const offlineTitleRef = useRef<HTMLDivElement>(null);
+  const failureRef = useRef<HTMLParagraphElement>(null);
+
+  const isOffline = !runtime.online;
+  // A state card replaces the one that had focus: move focus to the new card's title or message so it is announced.
+  useEffect(() => {
+    if (isOffline) offlineTitleRef.current?.focus();
+  }, [isOffline]);
+  useEffect(() => {
+    if (view === "google-failed" || view === "email-failed") failureRef.current?.focus();
+  }, [view]);
 
   // Where to go after a successful sign-in: the page they came for, else their workspace.
   const from = (location.state as { from?: string } | null)?.from;
@@ -115,7 +126,9 @@ export function SignIn() {
       <div className="space-y-4">
         <Alert variant="neutral" role="status">
           <CloudOff />
-          <AlertTitle className="line-clamp-none font-semibold">You're offline</AlertTitle>
+          <AlertTitle ref={offlineTitleRef} tabIndex={-1} className="line-clamp-none font-semibold outline-none">
+            You're offline
+          </AlertTitle>
           <AlertDescription>
             Signing in needs the internet the first time. After that, the app opens offline and your downloaded packs work on this device.
           </AlertDescription>
@@ -150,13 +163,13 @@ export function SignIn() {
         </div>
 
         {view === "google-failed" && (
-          <p role="alert" className="flex items-start gap-2 text-body text-destructive">
+          <p ref={failureRef} tabIndex={-1} role="alert" className="flex items-start gap-2 text-body text-destructive">
             <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
             Sign-in didn't finish. Try again, or use an email link instead.
           </p>
         )}
         {view === "email-failed" && (
-          <p role="alert" className="flex items-start gap-2 text-body text-destructive">
+          <p ref={failureRef} tabIndex={-1} role="alert" className="flex items-start gap-2 text-body text-destructive">
             <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
             That didn't work. Try again.
           </p>
