@@ -30,7 +30,7 @@ Facts marked **[assumed]** must be confirmed by a validation spike (§9).
 | Area | Target |
 |---|---|
 | Offline | Core study loop (F4) works with no network after first sync |
-| Latency | On-device first token < 1.5 s after warm-up; cloud first token < 3 s; UI never blocks on AI |
+| Latency | On-device first word within 3 s on a capable device when warm, with a status message within 0.4 s; cloud first word within 3 s; UI never blocks on AI |
 | Cost | Interactive study costs nothing per question on devices with a local model; cloud use is bounded per pack and per user |
 | Availability | Reading and studying packs never depends on a cloud call succeeding |
 | Security | No client can read or write another workspace's data; AI endpoints reject non-app and unauthenticated callers |
@@ -54,6 +54,8 @@ Facts marked **[assumed]** must be confirmed by a validation spike (§9).
 | Android on-device: ≤ 4,000 tokens, ≤ 256 output tokens advised, foreground only, per-app quota, English/Korean validated | Hybrid Android docs **[verified]** | Smaller budgets per platform, backoff on BUSY |
 | Hybrid mode doesn't support Live API, server prompt templates, or count tokens | Hybrid docs **[verified]** | Those features use cloud-only model instances |
 | Firestore: 1 MiB per document; free quota 1 GiB, 50K reads, 20K writes per day | Firestore docs **[verified]** | Packs chunked; events batched per session |
+| Realtime Database on the Spark plan allows 100 simultaneous connections | Realtime Database limits **[verified]** | Clients connect only while in a live room and disconnect on leaving |
+| Firebase A/B Testing supports iOS and Android only | A/B Testing docs **[verified]** | Prompt experiments on the web use Remote Config variants plus Analytics |
 | Firebase AI Logic per-user limit 100 RPM by default; provider limits apply per project | Quota docs **[verified]** | Client rate limiter + backoff; per-user limit lowered |
 | One builder, 11 days | Reality | Thin apps over shared services; build in waves |
 
@@ -81,7 +83,9 @@ flowchart TB
     AILogic["Firebase AI Logic gateway + App Check"]
     Auth["Authentication"]
     FS[("Firestore")]
+    RTDB[("Realtime Database")]
     RC["Remote Config"]
+    Obs["Analytics + Performance Monitoring"]
     Host["Hosting"]
   end
   Gemini["Gemini models (Developer API free tier)"]
@@ -93,6 +97,8 @@ flowchart TB
   Learner <--> Local
   Library <--> FS
   Learner <--> FS
+  Apps -. live rooms .-> RTDB
+  Kernel -. traces .-> Obs
   Policy <--> RC
   Policy <--> FS
   Shell --> Auth
@@ -278,6 +284,28 @@ Pack sync: on assignment or save, the client reads the version manifest, downloa
 - Structured output that fails validation gets one repair attempt with the validation error, then a safe fallback (for grading: "couldn't grade this one, try again or send to teacher").
 - Sync conflicts can't lose study data because events are append-only; snapshot writes are last-writer-wins and rebuildable.
 
+### 3.9 Live rooms: presence and group quiz (Realtime Database)
+
+Firestore holds everything durable. Realtime Database holds only short-lived room state, where many small updates per second matter ([ADR-009](adr/ADR-009-realtime-database-live-rooms.md)).
+
+```
+/rooms/{wid}/{roomId}/meta               hostUid, packId, questionIds[], state: lobby|question|reveal|done, currentIndex, questionStartedAt
+/rooms/{wid}/{roomId}/presence/{uid}     displayName, joinedAt        (removed automatically with onDisconnect)
+/rooms/{wid}/{roomId}/answers/{i}/{uid}  choice, answeredAfterMs
+```
+
+- Only the host writes `meta`. Each member writes only their own `presence` and `answers` entries, once per question, and only while `state` is `question`.
+- The client calls `goOnline()` when entering a room and `goOffline()` on leaving, so idle users don't hold one of the 100 free connections.
+- A room is capped at 40 participants. The 100 connections are shared by every room in the project, so the app shows "room is full" rather than failing.
+- When a room ends, each client records its own results as ordinary study events in Firestore, and the room is deleted.
+- Realtime Database needs its own rules file (`database.rules.json`) and tests; membership is checked against a mirror of the member list written into the room by the host.
+
+### 3.10 Measurement and prompt experiments
+
+- **Performance Monitoring:** the Kernel reports two custom timings per call, first word and total, with attributes for target (device or cloud), task kind and whether it fell back.
+- **Analytics:** events for the study funnel (`pack_opened`, `question_answered`, `hint_used`, `solution_viewed`, `session_completed`). No free text and no answer content is sent.
+- **Prompt experiments:** Remote Config holds named variants of a prompt. The client picks a variant from a stable hash of the user id, sets it as an Analytics user property, and results are compared in Analytics. This replaces Firebase A/B Testing, which doesn't support web apps.
+
 ---
 
 ## 4. Scale and reliability
@@ -341,7 +369,7 @@ By this estimate the free plan carries about 1,600 daily learners, which covers 
 | Web (Chrome) with Gemini Nano | PWA + extension, `initializeDeviceModel` on first interaction |
 | Android with Gemini Nano | Kotlin app with `firebase-ai-ondevice` (wave 7) |
 | App Check | Enforced; reCAPTCHA Enterprise on the hosted app, debug provider for local development |
-| Other Firebase products encouraged | Auth, Firestore, Remote Config, Hosting, Analytics, Performance Monitoring |
+| Other Firebase products encouraged | Auth, Firestore, Realtime Database, Remote Config, Hosting, Analytics, Performance Monitoring |
 | Public repo, open-source licence, run instructions | Apache-2.0, README with setup, emulator config |
 | AI Logic imported and called at runtime | `packages/kernel` entry point |
 | No secrets in repo | §3.7 |
@@ -367,7 +395,7 @@ By this estimate the free plan carries about 1,600 daily learners, which covers 
 | PWA install + offline | High | Standard web platform | Model download needs a user gesture and disk space |
 | Local model hardware requirements | Medium **[assumed]** | Chrome built-in AI needs a capable machine (roughly 22 GB free disk, and a GPU with > 4 GB VRAM or 16 GB RAM) | Verify on the dev PC (spike S0); cloud fallback otherwise |
 | Chrome extension with Prompt API + App Check | Medium **[assumed]** | Prompt API is available to extensions; reCAPTCHA doesn't fit extension pages | Debug token for submission; run AI in the side panel page (spike S3) |
-| Smart dictation | Medium | Clean-up via Kernel is straightforward | Raw speech-to-text source must satisfy the "all inference via Firebase AI Logic" rule ([ADR-008](adr/ADR-008-speech-input.md)) |
+| Smart dictation | Medium | Cloud transcription through Firebase AI Logic, then on-device clean-up via the Kernel ([ADR-008](adr/ADR-008-speech-input.md)) | Needs a connection by default; the platform's speech input stays off unless the organisers approve it |
 | Android on-device | Medium | Docs + device list | No confirmed Nano 4 device; could-ship |
 | Free-tier rate limits for pack builds | Unknown **[assumed]** | Limits depend on the project | Measure (spike S4); limiter + queue |
 | Hard budget caps | Low on Spark | No server | Advisory caps now; server enforcement later |

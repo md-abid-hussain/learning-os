@@ -15,3 +15,5 @@ coverage/
 firebase-config.json
 # Emulator output
 firestore-debug.log
+# Worktrees of side sessions
+.claude/worktrees/

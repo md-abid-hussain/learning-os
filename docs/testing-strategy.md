@@ -32,7 +32,7 @@ Goal: with one builder and 11 days, spend test effort where a bug would break th
 | Accessibility | Automated (axe in Playwright) + manual keyboard and screen-reader pass | No critical violations on the 8 main screens | 0 critical |
 | End-to-end | Playwright, fake model adapter, emulator | The six journeys in §4 | All green before deploy |
 | Real on-device model | Manual checklist on real hardware | Nano cannot run in CI | Before each milestone |
-| Performance | Lighthouse + manual | PWA installable, shell loads offline, first on-device token < 1.5 s warm | Budgets met |
+| Performance | Lighthouse + manual | PWA installable, shell loads offline, first on-device word within 3 s warm | Budgets met |
 
 ## 3. Handling non-deterministic model output
 

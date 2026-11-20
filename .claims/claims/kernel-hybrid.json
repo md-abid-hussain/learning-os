@@ -70,15 +70,10 @@
       "id": "m7",
       "kind": "text",
       "path": "docs/architecture/adr/ADR-008-speech-input.md",
-      "rev": 0,
-      "anchor": "the platform's speech input produces the raw transcript",
+      "rev": 1,
+      "anchor": "the recording is transcribed by cloud Gemini through Firebase AI Logic",
       "line": 12,
-      "note": "CONFLICT: The raw speech-to-text for dictation comes from the platform's speech input, outside Firebase AI Logic. Waiting for the hackathon organisers to confirm whether this is allowed. | open question, user chose to leave flagged",
-      "ack": {
-        "sig": "b5f139fcd48d",
-        "note": "conflict registered, awaiting the user's decision: The raw speech-to-text for dictation comes from the platform's speech input, outside Firebase AI Logic. Waiting for the hackathon organisers to confirm whether this is allowed.",
-        "at": "2026-11-19T18:15:05.897Z"
-      }
+      "note": "open question, user chose to leave flagged"
     },
     {
       "id": "m8",

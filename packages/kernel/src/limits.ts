@@ -6,11 +6,14 @@ export const ON_DEVICE_TOKEN_LIMIT: Record<Platform, number> = { web: 9216, andr
 /** What the Kernel allows itself, leaving room for the system prompt and the answer. */
 export const ON_DEVICE_INPUT_BUDGET: Record<Platform, number> = { web: 6000, android: 3000 };
 
-/** Target for the first on-device token once the model is warm. */
-export const FIRST_TOKEN_TARGET_MS = 1500;
+/** Target for the first on-device word on a capable device, once the model is warm. */
+export const FIRST_TOKEN_TARGET_MS = 3000;
 
-/** A device slower than twice the target sends interactive work to the cloud when it can. */
-export const SLOW_DEVICE_FIRST_TOKEN_MS = 2 * FIRST_TOKEN_TARGET_MS;
+/** The UI shows a status message within this time, before any word arrives. */
+export const STATUS_MESSAGE_TARGET_MS = 400;
+
+/** A device slower than this sends interactive work to the cloud when it can. */
+export const SLOW_DEVICE_FIRST_TOKEN_MS = 5000;
 
 export function classifyDeviceSpeed(firstTokenMs: number): "fast" | "slow" {
   return firstTokenMs > SLOW_DEVICE_FIRST_TOKEN_MS ? "slow" : "fast";

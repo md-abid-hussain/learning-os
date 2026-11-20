@@ -1,18 +1,17 @@
 # ADR-008: Speech input for smart dictation
 
-**Status:** Proposed (needs organiser confirmation)
+**Status:** Accepted (2026-11-20)
 **Date:** 2026-11-19
-**Deciders:** Project owner; hackathon organisers for the rules question
+**Deciders:** Project owner
 
 ## Context
 Smart dictation turns speech into clean, formatted text. It needs (1) a raw transcript and (2) a clean-up pass. The hackathon requires that the app's AI inference runs through Firebase AI Logic. Firebase hybrid inference does not support audio input on-device; audio falls back to the cloud. Browsers and Android provide built-in speech recognition as an input method.
 
 ## Decision
-Two paths behind one `Dictation` service:
-- **Short dictation (default):** the platform's speech input produces the raw transcript; the Kernel cleans it up on-device through Firebase AI Logic, using the pack's vocabulary. Works offline where the platform's recognition does.
-- **Long or high-accuracy audio:** the recording is sent to cloud Gemini (audio input) through Firebase AI Logic, which transcribes and cleans in one call.
-
-If organisers say platform speech input doesn't satisfy the rule, switch the default to the cloud path and keep on-device clean-up as the second stage.
+One `Dictation` service:
+- **Short dictation (default):** the recording is transcribed by cloud Gemini through Firebase AI Logic; the Kernel cleans it up on-device through Firebase AI Logic, using the pack's vocabulary. Dictation therefore needs a connection.
+- **Long recordings:** cloud Gemini (audio input) transcribes and cleans in one call.
+- **Optional, off by default:** the platform's speech input can supply the raw words, which would let short dictation work offline. It stays off behind a Remote Config switch unless the hackathon organisers confirm that it is allowed.
 
 ## Options Considered
 
@@ -50,14 +49,14 @@ If organisers say platform speech input doesn't satisfy the rule, switch the def
 **Cons:** A model outside Firebase AI Logic, which the rules exclude.
 
 ## Trade-off Analysis
-Option A gives the best experience and the strongest on-device story, with Option B as both the long-audio path and the compliance fallback. Option C is ruled out by the hackathon rules.
+Option A gives the best experience and works offline, but it depends on how the organisers read the rule that all AI inference goes through Firebase AI Logic. Option B is clearly within that rule, so it is the default for a judged submission; the valuable AI step, the clean-up, still runs on-device. Option A is kept as a switch. Option C is ruled out by the hackathon rules.
 
 ## Consequences
 - Easier: dictation in every text field through one service.
-- Harder: handling platform differences in speech recognition.
+- Harder: short dictation doesn't work offline by default, so the field needs a clear offline state.
 - Revisit: if Firebase hybrid inference adds on-device audio input.
 
 ## Action Items
-1. [ ] Ask in the hackathon Discord whether platform speech input is acceptable for the raw transcript
-2. [ ] `Dictation` service with both paths and a Remote Config switch for the default
+1. [ ] Optional: ask in the hackathon Discord whether platform speech input is acceptable for the raw transcript
+2. [ ] `Dictation` service with cloud transcription as the default and a Remote Config switch, off by default, for platform speech input
 3. [ ] Clean-up prompt with pack vocabulary injection and command detection (enum output)

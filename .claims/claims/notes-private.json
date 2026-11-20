@@ -1,0 +1,57 @@
+{
+  "id": "notes-private",
+  "desc": "A learner's personal notes and highlights are visible only to that learner; teachers, admins and other members of a workspace cannot see them.",
+  "keywords": [
+    "notes",
+    "highlights",
+    "only the learner",
+    "teachers don't see",
+    "private notes"
+  ],
+  "rev": 1,
+  "history": [
+    {
+      "rev": 1,
+      "desc": "A learner's personal notes and highlights are visible only to that learner; teachers, admins and other members of a workspace cannot see them.",
+      "at": "2026-11-20T12:10:15.062Z"
+    }
+  ],
+  "mentions": [
+    {
+      "id": "m1",
+      "kind": "text",
+      "path": "design/feature-map.html",
+      "rev": 1,
+      "note": "who can see personal notes and highlights",
+      "anchor": "<td>Only the learner</td>",
+      "line": 216
+    },
+    {
+      "id": "m2",
+      "kind": "text",
+      "path": "docs/architecture/system-design.md",
+      "rev": 1,
+      "note": "why progress summaries are a separate document",
+      "anchor": "without exposing the learner's private notes or raw event log",
+      "line": 220
+    },
+    {
+      "id": "m3",
+      "kind": "text",
+      "path": "docs/testing-strategy.md",
+      "rev": 1,
+      "note": "rules test matrix",
+      "anchor": "teacher can read summaries but not notes or raw events",
+      "line": 27
+    },
+    {
+      "id": "m4",
+      "kind": "text",
+      "path": "PLAN.md",
+      "rev": 1,
+      "anchor": "notes and progress belong to the learner",
+      "line": 103
+    }
+  ],
+  "next": 5
+}

@@ -8,7 +8,7 @@
 The web app is the primary surface and must be an installable, offline-capable PWA, share code with a Chrome extension, and be built quickly by one person with AI coding assistance. It is hosted on Firebase Hosting (static) because Firebase App Hosting for SSR frameworks needs Blaze.
 
 ## Decision
-TypeScript monorepo (pnpm workspaces). React + Vite single-page app with `vite-plugin-pwa` (Workbox). State with Zustand; local data with Dexie (IndexedDB); validation with Zod; styling with CSS variables for tokens plus Tailwind utilities; Radix primitives for accessible components. Supporting libraries: KaTeX (formulas), Mermaid and DOMPurify (diagrams), `perfect-freehand` (ink), `ts-fsrs` (scheduling), pdf.js (PDF splitting). Tests: Vitest, Playwright, Firebase Emulator Suite.
+TypeScript monorepo (pnpm workspaces). React + Vite single-page app with `vite-plugin-pwa` (Workbox). State with Zustand; local data with Dexie (IndexedDB); validation with Zod; styling with CSS variables for tokens plus Tailwind utilities; shadcn/ui components (Radix primitives, themed through those variables) as the single UI library, with lucide icons. Components shadcn/ui doesn't cover (ink canvas, dictation field, streaming text, hint ladder, flashcard, mastery meter, concept map) are built by hand on the same tokens. Supporting libraries: KaTeX (formulas), Mermaid and DOMPurify (diagrams), `perfect-freehand` (ink), `ts-fsrs` (scheduling), pdf.js (PDF splitting). Tests: Vitest, Playwright, Firebase Emulator Suite.
 
 ## Options Considered
 
