@@ -33,9 +33,13 @@ Write tests with the code. Logic that merges, orders or replays data gets proper
 
 `pnpm install --frozen-lockfile`, `pnpm test`, `pnpm typecheck`, plus `pnpm build` if `apps/web` changed and `pnpm run test:rules` if `firestore.rules`, `tests/rules` or `packages/schema/src/docs.ts` changed.
 
-### 3. Review once, then fix
+### 3. Review only what is risky, once, then fix
 
-Reviews are the most expensive part of a session, so do one good one.
+Reviews are the most expensive part of a session. Most pull requests do not need one.
+
+**A review is required only when the pull request changes one of these:** `firestore.rules` or the document schemas; sign-in, tokens or App Check handling; sync, merge or replay logic (the learner model, the Firestore transport, the pack store); the Kernel's routing; or the code that grades answers and checks hints. For everything else (screens, components, styling, prompts, documentation, configuration) skip the review: the gate, plus one walk of the changed screens in the browser, is enough. Say in the pull request that no review was needed and why.
+
+When a review is required, do one good one:
 
 - **One review, by one fresh subagent**, covering every row below that applies in a single pass. Not one reviewer per skill, and not in your own context: give it the diff (`git diff origin/main...HEAD`), the design documents that govern the change and the checks below, and not your summary of the code. You wrote the code against your own understanding of it; a reader without that understanding finds what you cannot.
 - Tell the reviewer to check the change **against the system design and decision records**, to verify each finding by reading the code, and to sort findings into the two groups below.
