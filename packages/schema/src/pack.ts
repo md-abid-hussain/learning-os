@@ -90,6 +90,8 @@ export const PackSchema = z
     questions: z.array(QuestionSchema).default([]),
     workedExamples: z.array(WorkedExampleSchema).default([]),
     diagrams: z.array(DiagramSchema).default([]),
+    /** Where the content was written: the cloud builder (also what a pack without this field is) or a small on-device model. */
+    builtOn: z.enum(["cloud", "device"]).optional(),
   })
   .superRefine((pack, ctx) => {
     const conceptIds = new Set(pack.concepts.map((c) => c.id));
