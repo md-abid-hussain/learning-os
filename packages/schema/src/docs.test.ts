@@ -65,13 +65,19 @@ describe("user documents", () => {
   });
 
   const event = { v: 1, id: "e1", ts: 1, deviceId: "d1", packId: "p1", conceptId: "c1", type: "answered", outcome: "correct" };
-  it("event batch: 1 to 300 events, count must match", () => {
-    ok(EventBatchSchema, { schemaVersion: 1, deviceId: "d1", events: [event], eventCount: 1, createdAt: server });
-    bad(EventBatchSchema, { schemaVersion: 1, deviceId: "d1", events: [], eventCount: 0, createdAt: server });
-    bad(EventBatchSchema, { schemaVersion: 1, deviceId: "d1", events: [event], eventCount: 2, createdAt: server });
+  it("event batch: 1 to 300 events, count must match, times in order", () => {
+    const batch = { schemaVersion: 1, deviceId: "d1", startedAt: 1, endedAt: 2, events: [event], eventCount: 1, createdAt: server };
+    ok(EventBatchSchema, batch);
+    ok(EventBatchSchema, { ...batch, events: [{ ...event, type: "card_reviewed", rating: 3 }] });
+    bad(EventBatchSchema, { ...batch, events: [{ ...event, type: "card_reviewed", rating: 5 }] });
+    bad(EventBatchSchema, { ...batch, events: [], eventCount: 0 });
+    bad(EventBatchSchema, { ...batch, eventCount: 2 });
+    bad(EventBatchSchema, { ...batch, startedAt: 5, endedAt: 2 });
+    const { startedAt: _s, ...noStart } = batch;
+    bad(EventBatchSchema, noStart);
     const many = Array.from({ length: LIMITS.eventsPerSession + 1 }, (_, i) => ({ ...event, id: `e${i}` }));
-    bad(EventBatchSchema, { schemaVersion: 1, deviceId: "d1", events: many, eventCount: many.length, createdAt: server });
-    bad(EventBatchSchema, { schemaVersion: 1, deviceId: "d1", events: [{ ...event, type: "cheated" }], eventCount: 1, createdAt: server });
+    bad(EventBatchSchema, { ...batch, events: many, eventCount: many.length });
+    bad(EventBatchSchema, { ...batch, events: [{ ...event, type: "cheated" }] });
   });
 
   it("state, note and usage", () => {
@@ -151,10 +157,27 @@ describe("workspace documents", () => {
     bad(ShareDocSchema, { ...share, pid: "Algebra" });
   });
 
-  it("progress summary and its id", () => {
-    const progress = { uid: "u1", packId: "algebra-1", mastery: { c1: 0.5 }, counts: { answered: 3 }, lastActive: ts, updatedAt: server };
+  const concept = { level: 2, score: 0.5, attempts: 3, correct: 2, partial: 0, incorrect: 1, hintsUsed: 0, lastSeen: 5 };
+  const progress = {
+    uid: "u1",
+    v: 1,
+    modelVersion: 1,
+    packId: "algebra-1",
+    asOf: 10,
+    mastery: { c1: concept },
+    counts: { events: 3, attempts: 3 },
+    lastActive: 5,
+    updatedAt: server,
+  };
+  it("progress summary has the learner model's ProgressSummary shape, and its id", () => {
     ok(ProgressDocSchema, progress);
+    ok(ProgressDocSchema, { ...progress, lastActive: null, mastery: { c1: { ...concept, lastSeen: null } } });
     bad(ProgressDocSchema, { ...progress, notes: "private" });
+    bad(ProgressDocSchema, { ...progress, lastActive: ts });
+    bad(ProgressDocSchema, { ...progress, v: 2 });
+    bad(ProgressDocSchema, { ...progress, mastery: { c1: { ...concept, level: 5 } } });
+    bad(ProgressDocSchema, { ...progress, mastery: { c1: { ...concept, answer: "x" } } });
+    bad(ProgressDocSchema, { ...progress, counts: Object.fromEntries(Array.from({ length: 21 }, (_, i) => [`k${i}`, i])) });
     expect(progressDocId("u1", "algebra-1")).toBe("u1_algebra-1");
   });
 });

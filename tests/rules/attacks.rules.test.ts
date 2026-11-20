@@ -732,7 +732,7 @@ describe("progress summaries", () => {
     await assertFails(setDoc(at("wrongkey"), progressData("lena", "asgpack")));
     await assertFails(setDoc(at("lena_nopack"), progressData("lena", "nopack")));
     await assertFails(setDoc(at("lena_drfpack"), progressData("lena", "drfpack"))); // a draft pack she cannot see
-    await assertSucceeds(setDoc(at("lena_pubpack"), progressData("lena", "pubpack", { lastActive: Timestamp.fromMillis(Date.now() + 60_000) }))); // small clock skew
+    await assertSucceeds(setDoc(at("lena_pubpack"), progressData("lena", "pubpack", { lastActive: Date.now() + 60_000 }))); // small clock skew
     await assertFails(setDoc(at("lena_asgpack"), progressData("lena", "asgpack", { updatedAt: past() })));
   });
 
@@ -740,10 +740,14 @@ describe("progress summaries", () => {
     await assertFails(updateDoc(at("lena_pubpack"), { uid: "liam", updatedAt: serverTimestamp() }));
     await assertFails(updateDoc(at("lena_pubpack"), { packId: "asgpack", updatedAt: serverTimestamp() }));
     await assertFails(updateDoc(at("lena_pubpack"), { notes: "private", updatedAt: serverTimestamp() }));
-    await assertFails(updateDoc(at("lena_pubpack"), { lastActive: future(3), updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(at("lena_pubpack"), { lastActive: Date.now() + 3 * 86_400_000, updatedAt: serverTimestamp() }));
     await assertFails(updateDoc(at("lena_pubpack"), { counts: Object.fromEntries(Array.from({ length: 21 }, (_, i) => [`k${i}`, i])), updatedAt: serverTimestamp() }));
     await assertFails(updateDoc(at("lena_pubpack"), { mastery: Object.fromEntries(Array.from({ length: 2001 }, (_, i) => [`c${i}`, 0])), updatedAt: serverTimestamp() }));
     await assertFails(updateDoc(at("lena_pubpack"), { mastery: "high", updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(at("lena_pubpack"), { asOf: Date.now() + 3 * 86_400_000, updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(at("lena_pubpack"), { v: 2, updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(at("lena_pubpack"), { lastActive: serverTimestamp(), updatedAt: serverTimestamp() }));
+    await assertSucceeds(updateDoc(at("lena_pubpack"), { lastActive: null, updatedAt: serverTimestamp() }));
   });
 
   it("staff in the workspace read summaries; other learners, outsiders, guests and visitors cannot", async () => {
@@ -788,6 +792,11 @@ describe("private user data", () => {
     await assertFails(setDoc(at("session-0006"), eventsData(2, { createdAt: past() })));
     await assertFails(setDoc(at("session-0007"), eventsData(2, { extra: 1 })));
     await assertFails(setDoc(at("session-0008"), eventsData(2, { deviceId: "" })));
+    await assertFails(setDoc(at("session-0010"), eventsData(2, { startedAt: 10, endedAt: 5 })));
+    const { startedAt: _omitted, ...noStart } = eventsData(2);
+    await assertFails(setDoc(at("session-0011"), noStart));
+    await assertFails(setDoc(at("s_" + "x".repeat(199)), eventsData(2)));
+    await assertSucceeds(setDoc(at("s_" + "x".repeat(198)), eventsData(2)));
     await assertFails(setDoc(at("session-0009"), eventsData(2, { schemaVersion: 2 })));
     await assertFails(setDoc(at("s1"), eventsData(2))); // id too short
     await assertFails(setDoc(at("session 10"), eventsData(2)));

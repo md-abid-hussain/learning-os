@@ -161,12 +161,16 @@ export const assignmentData = (over: Record<string, unknown> = {}) => ({
   createdAt: serverTimestamp(),
   ...over,
 });
+/** A progress summary document: the learner model's ProgressSummary plus uid and updatedAt. */
 export const progressData = (uid: string, packId = "pubpack", over: Record<string, unknown> = {}) => ({
   uid,
+  v: 1,
+  modelVersion: 1,
   packId,
-  mastery: { c1: 0.5 },
-  counts: { answered: 3 },
-  lastActive: Timestamp.now(),
+  asOf: Date.now(),
+  mastery: { c1: { level: 1, score: 0.5, attempts: 3, correct: 2, partial: 0, incorrect: 1, hintsUsed: 0, lastSeen: Date.now() } },
+  counts: { events: 3, attempts: 3, correct: 2, partial: 0, incorrect: 1, hintsUsed: 0, solutionsViewed: 0, cardReviews: 0, cardsDue: 0, activeDays: 1, conceptsStarted: 1, conceptsSecure: 0 },
+  lastActive: Date.now(),
   updatedAt: serverTimestamp(),
   ...over,
 });
@@ -196,6 +200,8 @@ export const deviceData = (over: Record<string, unknown> = {}) => ({
 export const eventsData = (count = 2, over: Record<string, unknown> = {}) => ({
   schemaVersion: 1,
   deviceId: "d1",
+  startedAt: 0,
+  endedAt: count,
   events: Array.from({ length: count }, (_, i) => ({ v: 1, id: `e${i}`, ts: i, deviceId: "d1", packId: "pubpack", conceptId: "c1", type: "answered", outcome: "correct" })),
   eventCount: count,
   createdAt: serverTimestamp(),

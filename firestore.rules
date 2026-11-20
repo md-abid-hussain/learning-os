@@ -14,7 +14,8 @@ rules_version = '2';
 //
 // users/{uid}                       displayName?, defaultWorkspaceId?, settings?, createdAt, updatedAt   (owner only)
 // users/{uid}/devices/{deviceId}    name?, platform?, capabilities (map), lastSeen, createdAt            (owner only)
-// users/{uid}/events/{sessionId}    schemaVersion, deviceId, events (1..300), eventCount, createdAt      (owner only, APPEND-ONLY)
+// users/{uid}/events/{sessionId}    schemaVersion, deviceId, startedAt, endedAt (epoch ms), events (1..300), eventCount,
+//                                   createdAt  (owner only, APPEND-ONLY; the id is the learner model's session id)
 // users/{uid}/state/{wid~packId}    packId, workspaceId, version, concepts, cards, eventWatermark, schemaVersion, updatedAt (owner only)
 // users/{uid}/notes/{noteId}        kind, body, packId?, conceptId?, workspaceId?, anchor?, createdAt, updatedAt
 //                                   Personal notes are readable and writable by their author only. Nobody else,
@@ -39,7 +40,8 @@ rules_version = '2';
 //                                   Immutable once published; an Owner/Admin can only retire it. Never deleted.
 // .../versions/{v}/chunks/{c}       type, index, payload (Bytes, 1 byte .. 900 KB), bytes, checksum, createdAt
 // workspaces/{wid}/assignments/{aid}  packId, version, batchIds, dueAt?, createdBy, createdAt
-// workspaces/{wid}/progress/{uid_pid} uid, packId, mastery, counts, lastActive, updatedAt  (learner writes own; staff read)
+// workspaces/{wid}/progress/{uid_pid} the learner model's ProgressSummary (v, modelVersion, packId, asOf, mastery, counts,
+//                                   lastActive; epoch ms) + uid + updatedAt  (learner writes own; staff read)
 //
 // shares/{token}                    wid, pid, version, createdBy, createdAt  (copy-by-link; token is the capability)
 //
@@ -329,13 +331,18 @@ service cloud.firestore {
     }
 
     function isValidProgress(data) {
-      return hasRequiredFields(['uid', 'packId', 'mastery', 'counts', 'lastActive', 'updatedAt']) &&
-             hasOnlyAllowedFields(['uid', 'packId', 'mastery', 'counts', 'lastActive', 'updatedAt']) &&
+      // The learner model's ProgressSummary (v, modelVersion, packId, asOf, mastery, counts, lastActive,
+      // times in epoch milliseconds) plus the owner's uid and the server write time.
+      return hasRequiredFields(['uid', 'v', 'modelVersion', 'packId', 'asOf', 'mastery', 'counts', 'lastActive', 'updatedAt']) &&
+             hasOnlyAllowedFields(['uid', 'v', 'modelVersion', 'packId', 'asOf', 'mastery', 'counts', 'lastActive', 'updatedAt']) &&
              isStr(data.uid, 1, 128) &&
+             data.v == 1 &&
+             isBoundedInt(data.modelVersion, 1, 1000) &&
              isIdStr(data.packId) &&
+             isBoundedInt(data.asOf, 0, request.time.toMillis() + 300000) &&
              isBoundedMap(data.mastery, 2000) &&
              isBoundedMap(data.counts, 20) &&
-             data.lastActive is timestamp && data.lastActive <= request.time + duration.value(5, 'm') &&
+             (data.lastActive == null || isBoundedInt(data.lastActive, 0, request.time.toMillis() + 300000)) &&
              data.updatedAt is timestamp;
     }
 
@@ -377,10 +384,12 @@ service cloud.firestore {
 
     // One document per study session: at most 300 events (ADR-004).
     function isValidEventBatch(data) {
-      return hasRequiredFields(['schemaVersion', 'deviceId', 'events', 'eventCount', 'createdAt']) &&
-             hasOnlyAllowedFields(['schemaVersion', 'deviceId', 'events', 'eventCount', 'createdAt']) &&
+      return hasRequiredFields(['schemaVersion', 'deviceId', 'startedAt', 'endedAt', 'events', 'eventCount', 'createdAt']) &&
+             hasOnlyAllowedFields(['schemaVersion', 'deviceId', 'startedAt', 'endedAt', 'events', 'eventCount', 'createdAt']) &&
              data.schemaVersion == 1 &&
              isStr(data.deviceId, 1, 64) &&
+             isBoundedInt(data.startedAt, 0, 9007199254740991) &&
+             isBoundedInt(data.endedAt, 0, 9007199254740991) && data.endedAt >= data.startedAt &&
              data.events is list && data.events.size() >= 1 && data.events.size() <= 300 &&
              data.eventCount == data.events.size() &&
              data.createdAt is timestamp;
@@ -459,7 +468,7 @@ service cloud.firestore {
       match /events/{sessionId} {
         allow read: if isOwner(uid);
         allow create: if isOwner(uid) &&
-                         sessionId.matches('^[A-Za-z0-9_-]{8,64}$') &&
+                         sessionId.matches('^[A-Za-z0-9_.-]{8,200}$') &&
                          isValidEventBatch(request.resource.data) &&
                          isNow(request.resource.data.createdAt);
         allow update, delete: if false;

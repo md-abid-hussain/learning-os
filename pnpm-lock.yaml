@@ -181,6 +181,13 @@ importers:
         version: 4.6.7
 
   tests/rules:
+    dependencies:
+      '@learning-os/learner-model':
+        specifier: workspace:*
+        version: link:../../packages/learner-model
+      '@learning-os/schema':
+        specifier: workspace:*
+        version: link:../../packages/schema
     devDependencies:
       '@firebase/rules-unit-testing':
         specifier: ^6.0.0

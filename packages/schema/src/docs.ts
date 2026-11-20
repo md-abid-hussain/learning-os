@@ -145,16 +145,25 @@ export const DeviceSchema = z.strictObject({
 });
 export type Device = z.infer<typeof DeviceSchema>;
 
-/** users/{uid}/events/{sessionId}: one append-only batch, at most 300 events. */
+/**
+ * users/{uid}/events/{sessionId}: one append-only batch, at most 300 events. The document id is the
+ * learner model's session id (letters, digits, `_`, `.` and `-`, up to 200 characters). A document can be
+ * created once: writing the same id again is refused, so a retried upload must first check that the
+ * document exists and treat that as "already uploaded".
+ */
 export const EventBatchSchema = z
   .strictObject({
     schemaVersion: z.literal(EVENT_SCHEMA_VERSION),
     deviceId: z.string().min(1).max(64),
+    /** Epoch milliseconds of the first and last event. */
+    startedAt: z.number().int().nonnegative(),
+    endedAt: z.number().int().nonnegative(),
     events: z.array(StudyEventSchema).min(1).max(LIMITS.eventsPerSession),
     eventCount: boundedInt(1, LIMITS.eventsPerSession),
     createdAt: TimestampValueSchema,
   })
-  .refine((batch) => batch.eventCount === batch.events.length, { path: ["eventCount"], message: "eventCount must equal events.length" });
+  .refine((batch) => batch.eventCount === batch.events.length, { path: ["eventCount"], message: "eventCount must equal events.length" })
+  .refine((batch) => batch.endedAt >= batch.startedAt, { path: ["endedAt"], message: "endedAt must not be before startedAt" });
 export type EventBatch = z.infer<typeof EventBatchSchema>;
 
 export const STATE_SCHEMA_VERSION = 1;
@@ -417,13 +426,33 @@ export const AssignmentDocSchema = z.strictObject({
 });
 export type AssignmentDoc = z.infer<typeof AssignmentDocSchema>;
 
-/** workspaces/{wid}/progress/{uid_pid}: the teacher-visible summary written by the learner. */
+/** One concept in a progress summary (same shape as `ConceptSummary` in `@learning-os/learner-model`). */
+export const ConceptSummarySchema = z.strictObject({
+  level: z.number().int().min(0).max(4),
+  score: z.number().min(0).max(1),
+  attempts: z.number().int().nonnegative(),
+  correct: z.number().int().nonnegative(),
+  partial: z.number().int().nonnegative(),
+  incorrect: z.number().int().nonnegative(),
+  hintsUsed: z.number().int().nonnegative(),
+  lastSeen: z.number().int().nonnegative().nullable(),
+});
+
+/**
+ * workspaces/{wid}/progress/{uid_pid}: the teacher-visible summary written by the learner.
+ * It is the learner model's `ProgressSummary` (v, modelVersion, packId, asOf, mastery, counts,
+ * lastActive; times in epoch milliseconds) plus the owner's `uid` and the server write time.
+ * Write it as `{ ...summarise(state, now), uid, updatedAt: serverTimestamp() }`.
+ */
 export const ProgressDocSchema = z.strictObject({
   uid: uid(),
+  v: z.literal(1),
+  modelVersion: boundedInt(1, 1000),
   packId: packLocalId(),
-  mastery: z.record(z.string(), z.unknown()).refine((m) => Object.keys(m).length <= LIMITS.masteryEntries, "too many concepts"),
-  counts: z.record(z.string(), z.unknown()).refine((m) => Object.keys(m).length <= LIMITS.progressCounts, "too many counters"),
-  lastActive: TimestampValueSchema,
+  asOf: z.number().int().nonnegative(),
+  mastery: z.record(z.string(), ConceptSummarySchema).refine((m) => Object.keys(m).length <= LIMITS.masteryEntries, "too many concepts"),
+  counts: z.record(z.string(), z.number().int().nonnegative()).refine((m) => Object.keys(m).length <= LIMITS.progressCounts, "too many counters"),
+  lastActive: z.number().int().nonnegative().nullable(),
   updatedAt: TimestampValueSchema,
 });
 export type ProgressDoc = z.infer<typeof ProgressDocSchema>;
