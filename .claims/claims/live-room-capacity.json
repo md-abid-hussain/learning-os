@@ -58,5 +58,6 @@
       "line": 280
     }
   ],
-  "next": 5
+  "next": 5,
+  "noCode": "Live rooms are not built yet. The 40-per-room cap will be a constant in the room service, and the 100-connection limit is Firebase's own free-plan limit."
 }
