@@ -1,31 +1,57 @@
 rules_version = '2';
 
 // ===============================================================
-// Assumed Data Model (wave 1: accounts and personal workspaces)
+// Assumed Data Model  (PROTOTYPE: needs the owner's review before it is relied on)
 // ===============================================================
 //
-// Collection: workspaces
-// Document ID: "p_" + <owner uid> for a personal workspace (the only kind that exists so far)
-// Fields:
-//   - name: string (required, 1..80 chars)
-//   - type: string (required, must be 'personal'; immutable)
-//   - ownerUid: string (required, the creator's uid; immutable)
-//   - plan: string (required, must be 'free'; immutable)
-//   - createdAt: timestamp (required, server time at creation; immutable)
+// Roles live in membership documents (no custom claims, no server): owner > admin > teacher > learner.
+// "Staff" below means owner, admin or teacher. Owner and Admin can do everything a Teacher can.
+// "Guest" means an anonymous sign-in. Guests can only use the personal workspace bootstrap and
+// their own users/{uid} documents; they cannot create, join or share anything else.
+// Every document's shape is also described by the Zod schemas in packages/schema/src/docs.ts.
+// Timestamps named createdAt / updatedAt / joinedAt / publishedAt / lastSeen are server time
+// (request.time); the client sends serverTimestamp().
 //
-// Collection: workspaces/{wid}/members
-// Document ID: <member uid>
-// Fields:
-//   - role: string (required, one of owner | admin | teacher | learner; immutable for now)
-//   - batchIds: list (required, empty for a personal workspace)
-//   - joinedAt: timestamp (required, server time at creation; immutable)
+// users/{uid}                       displayName?, defaultWorkspaceId?, settings?, createdAt, updatedAt   (owner only)
+// users/{uid}/devices/{deviceId}    name?, platform?, capabilities (map), lastSeen, createdAt            (owner only)
+// users/{uid}/events/{sessionId}    schemaVersion, deviceId, startedAt, endedAt (epoch ms), events (1..300), eventCount,
+//                                   createdAt  (owner only, APPEND-ONLY; the id is the learner model's session id)
+// users/{uid}/state/{wid~packId}    packId, workspaceId, snapshot (the learner model's Snapshot), cursor?, schemaVersion,
+//                                   updatedAt (owner only)
+// users/{uid}/notes/{noteId}        kind, body, packId?, conceptId?, workspaceId?, anchor?, createdAt, updatedAt
+//                                   Personal notes are readable and writable by their author only. Nobody else,
+//                                   including a workspace's owner, admins and teachers, can read them.
+// users/{uid}/usage/{yyyymmdd}      deviceCalls, cloudCalls, inTokensEst, outTokensEst, costEstMicros, updatedAt
 //
-// A personal workspace and its owner's membership document are created together in one
-// batch on first sign-in. Roles live in membership documents, not in custom claims,
-// because the app has no server.
+// workspaces/{wid}                  name, type (personal|group|org; immutable), plan ('free'; immutable), ownerUid,
+//                                   createdAt (immutable), policy? {allowLinkSharing, deviceOnly}, closedAt?
+//                                   The document is never deleted. The Owner of a group/org workspace closes it
+//                                   (closedAt == request.time, final): after that nobody counts as a member.
+//                                   Personal workspace id is 'p_' + uid. Group/org ids are random (16..64 chars).
+// workspaces/{wid}/members/{uid}    role, batchIds (<= 20), joinedAt, uid? (== doc id; enables the collection-group
+//                                   "my workspaces" query), inviteCode?, displayName?
+// workspaces/{wid}/invites/{code}   role (admin|teacher|learner), batchIds, expiresAt, maxUses, uses, disabled,
+//                                   createdBy, createdAt, workspaceName. The 128-bit code is the capability.
+// workspaces/{wid}/batches/{bid}    name, courseIds, createdBy, createdAt
+// workspaces/{wid}/sources/{sid}    title, kind, outline, pageCount?, mimeType?, sizeBytes?, createdBy, createdAt, updatedAt  (staff only)
+// workspaces/{wid}/packs/{pid}      title, subjectProfile, level, language, currentVersion, visibility
+//                                   (draft|assigned|published|archived), assignedBatchIds, createdBy, createdAt, updatedAt
+// .../packs/{pid}/versions/{v}      manifest: version, status (draft|published|retired), schemaVersion, counts, chunkIds,
+//                                   conceptIndex, checksum?, publishedAt?, retiredAt?, createdBy, createdAt.
+//                                   Immutable once published; an Owner/Admin can only retire it. Never deleted.
+// .../versions/{v}/chunks/{c}       type, index, payload (Bytes, 1 byte .. 900 KB), bytes, checksum, createdAt
+// workspaces/{wid}/assignments/{aid}  packId, version, batchIds, dueAt?, createdBy, createdAt
+// workspaces/{wid}/progress/{uid_pid} the learner model's ProgressSummary (v, modelVersion, packId, asOf, mastery, counts,
+//                                   lastActive; epoch ms) + uid + updatedAt  (learner writes own; staff read)
 //
-// Everything else (group and organisation workspaces, invites, packs, progress, user
-// documents) is denied until the feature that needs it is built and its rules are tested.
+// shares/{token}                    wid, pid, version, createdBy, createdAt  (copy-by-link; token is the capability)
+//
+// NOT covered by rules yet (denied by default): workspaces/{wid}/tests, .../tests/{tid}/submissions,
+// workspaces/{wid}/usageByUser. Their shape is not settled in the design.
+//
+// Rules cannot loop over lists or maps, so list elements and map values are only bounded by the
+// size of the collection and by Firestore's 1 MiB document limit; the element shapes are validated
+// by the client schemas, and readers must treat them as untrusted.
 //
 // ===============================================================
 
@@ -38,6 +64,17 @@ service cloud.firestore {
 
     function isAuthenticated() {
       return request.auth != null;
+    }
+
+    // Anonymous sign-in (a guest). Account linking later keeps the same uid. Guests can still write
+    // their own users/{uid} documents without a volume limit (see the PR: App Check and a write cap are
+    // needed before any deploy).
+    function isGuest() {
+      return isAuthenticated() && request.auth.token.firebase.sign_in_provider == 'anonymous';
+    }
+
+    function isSignedInUser() {
+      return isAuthenticated() && !isGuest();
     }
 
     function isOwner(userId) {
@@ -56,6 +93,45 @@ service cloud.firestore {
       return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
     }
 
+    function changedFieldsAreOnly(fields) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
+    }
+
+    function isStr(value, minLen, maxLen) {
+      return value is string && value.size() >= minLen && value.size() <= maxLen;
+    }
+
+    // Lowercase id used inside packs (matches PackSchema ids).
+    function isIdStr(value) {
+      return value is string && value.matches('^[a-z0-9][a-z0-9_-]{0,63}$');
+    }
+
+    // Random token used for invite codes and share tokens: at least 22 URL-safe characters (128 bits).
+    function isToken(value) {
+      return value is string && value.matches('^[A-Za-z0-9_-]{22,64}$');
+    }
+
+    function isSha256Hex(value) {
+      return value is string && value.matches('^[a-f0-9]{64}$');
+    }
+
+    function isBoundedInt(value, minV, maxV) {
+      return value is int && value >= minV && value <= maxV;
+    }
+
+    function isBoundedList(value, maxSize) {
+      return value is list && value.size() <= maxSize;
+    }
+
+    function isBoundedMap(value, maxSize) {
+      return value is map && value.size() <= maxSize;
+    }
+
+    // Server-set time: the client must send serverTimestamp().
+    function isNow(value) {
+      return value is timestamp && value == request.time;
+    }
+
     function workspacePath(wid) {
       return /databases/$(database)/documents/workspaces/$(wid);
     }
@@ -64,12 +140,43 @@ service cloud.firestore {
       return /databases/$(database)/documents/workspaces/$(wid)/members/$(uid);
     }
 
+    function invitePath(wid, code) {
+      return /databases/$(database)/documents/workspaces/$(wid)/invites/$(code);
+    }
+
+    function packPath(wid, pid) {
+      return /databases/$(database)/documents/workspaces/$(wid)/packs/$(pid);
+    }
+
+    function versionPath(wid, pid, v) {
+      return /databases/$(database)/documents/workspaces/$(wid)/packs/$(pid)/versions/$(v);
+    }
+
+    // A closed workspace (see "Workspaces" below) is gone for everyone: membership no longer counts.
+    function isWorkspaceOpen(wid) {
+      return !('closedAt' in get(workspacePath(wid)).data);
+    }
+
     function isMember(wid) {
-      return isAuthenticated() && exists(memberPath(wid, request.auth.uid));
+      return isAuthenticated() && exists(memberPath(wid, request.auth.uid)) && isWorkspaceOpen(wid);
+    }
+
+    function memberData(wid) {
+      return get(memberPath(wid, request.auth.uid)).data;
     }
 
     function hasRole(wid, roles) {
-      return isMember(wid) && get(memberPath(wid, request.auth.uid)).data.role in roles;
+      return isMember(wid) && memberData(wid).role in roles;
+    }
+
+    // Teacher, Admin or Owner. Guests (anonymous sign-in) are never staff, so they cannot create
+    // content or fill the project's storage; they keep only their personal bootstrap and users/{uid}.
+    function isStaff(wid) {
+      return isSignedInUser() && hasRole(wid, ['owner', 'admin', 'teacher']);
+    }
+
+    function isAdminUp(wid) {
+      return isSignedInUser() && hasRole(wid, ['owner', 'admin']);
     }
 
     // A personal workspace id is derived from its owner's uid, so nobody else can claim it.
@@ -77,26 +184,372 @@ service cloud.firestore {
       return wid == 'p_' + uid;
     }
 
+    // Group and organisation ids are random and can never collide with a personal id
+    // ('p_' prefix), so nobody can squat on another user's personal workspace id.
+    function isGroupWorkspaceId(wid) {
+      return wid.matches('^[A-Za-z0-9_-]{16,64}$') && !wid.matches('^p_.*');
+    }
+
+    function linkSharingAllowed(wid) {
+      return isWorkspaceOpen(wid) &&
+             get(workspacePath(wid)).data.get('policy', {}).get('allowLinkSharing', false) == true;
+    }
+
+    // After the write, learners in these batches can read the pack (published to everyone, or
+    // assigned to a list that includes every one of the batches). Keeps assignments readable.
+    function packAudienceCovers(wid, packId, batchIds) {
+      let pack = getAfter(packPath(wid, packId)).data;
+      return pack.visibility == 'published' ||
+             (pack.visibility == 'assigned' && pack.assignedBatchIds.hasAll(batchIds));
+    }
+
+    // Can the signed-in member read this pack document (data = the pack's fields)?
+    function canReadPack(wid, pack) {
+      return isStaff(wid) ||
+             (isMember(wid) &&
+              (pack.visibility == 'published' ||
+               (pack.visibility == 'assigned' && pack.assignedBatchIds.hasAny(memberData(wid).batchIds))));
+    }
+
     // ===============================================================
     // Domain Validators (used by every create and update)
     // ===============================================================
 
+    function isValidPolicy(policy) {
+      return policy is map &&
+             policy.keys().hasOnly(['allowLinkSharing', 'deviceOnly']) &&
+             policy.keys().hasAll(['allowLinkSharing', 'deviceOnly']) &&
+             policy.allowLinkSharing is bool &&
+             policy.deviceOnly is bool;
+    }
+
     function isValidWorkspace(data) {
       return hasRequiredFields(['name', 'type', 'ownerUid', 'plan', 'createdAt']) &&
-             hasOnlyAllowedFields(['name', 'type', 'ownerUid', 'plan', 'createdAt']) &&
-             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
-             data.type == 'personal' &&
+             hasOnlyAllowedFields(['name', 'type', 'ownerUid', 'plan', 'createdAt', 'policy', 'closedAt']) &&
+             isStr(data.name, 1, 80) &&
+             data.type in ['personal', 'group', 'org'] &&
              data.plan == 'free' &&
-             data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+             isStr(data.ownerUid, 1, 128) &&
+             data.createdAt is timestamp &&
+             (!('policy' in data) || isValidPolicy(data.policy)) &&
+             (!('closedAt' in data) || data.closedAt is timestamp);
+    }
+
+    function isValidMember(data, uid) {
+      return hasRequiredFields(['role', 'batchIds', 'joinedAt']) &&
+             hasOnlyAllowedFields(['role', 'batchIds', 'joinedAt', 'uid', 'inviteCode', 'displayName']) &&
+             data.role in ['owner', 'admin', 'teacher', 'learner'] &&
+             isBoundedList(data.batchIds, 20) &&
+             data.joinedAt is timestamp &&
+             (!('uid' in data) || data.uid == uid) &&
+             (!('inviteCode' in data) || isToken(data.inviteCode)) &&
+             (!('displayName' in data) || isStr(data.displayName, 1, 80));
+    }
+
+    function isValidInvite(data) {
+      return hasRequiredFields(['role', 'batchIds', 'expiresAt', 'maxUses', 'uses', 'disabled', 'createdBy', 'createdAt', 'workspaceName']) &&
+             hasOnlyAllowedFields(['role', 'batchIds', 'expiresAt', 'maxUses', 'uses', 'disabled', 'createdBy', 'createdAt', 'workspaceName']) &&
+             data.role in ['admin', 'teacher', 'learner'] &&
+             isBoundedList(data.batchIds, 20) &&
+             data.expiresAt is timestamp &&
+             isBoundedInt(data.maxUses, 1, 1000) &&
+             isBoundedInt(data.uses, 0, 1000) && data.uses <= data.maxUses &&
+             data.disabled is bool &&
+             isStr(data.createdBy, 1, 128) &&
+             data.createdAt is timestamp &&
+             isStr(data.workspaceName, 1, 80);
+    }
+
+    function isValidBatch(data) {
+      return hasRequiredFields(['name', 'courseIds', 'createdBy', 'createdAt']) &&
+             hasOnlyAllowedFields(['name', 'courseIds', 'createdBy', 'createdAt']) &&
+             isStr(data.name, 1, 80) &&
+             isBoundedList(data.courseIds, 50) &&
+             isStr(data.createdBy, 1, 128) &&
              data.createdAt is timestamp;
     }
 
-    function isValidMember(data) {
-      return hasRequiredFields(['role', 'batchIds', 'joinedAt']) &&
-             hasOnlyAllowedFields(['role', 'batchIds', 'joinedAt']) &&
-             data.role in ['owner', 'admin', 'teacher', 'learner'] &&
-             data.batchIds is list && data.batchIds.size() == 0 &&
-             data.joinedAt is timestamp;
+    function isValidSource(data) {
+      return hasRequiredFields(['title', 'kind', 'outline', 'createdBy', 'createdAt', 'updatedAt']) &&
+             hasOnlyAllowedFields(['title', 'kind', 'outline', 'pageCount', 'mimeType', 'sizeBytes', 'createdBy', 'createdAt', 'updatedAt']) &&
+             isStr(data.title, 1, 200) &&
+             data.kind in ['pdf', 'image', 'audio', 'text', 'url'] &&
+             isBoundedList(data.outline, 2000) &&
+             (!('pageCount' in data) || isBoundedInt(data.pageCount, 0, 5000)) &&
+             (!('mimeType' in data) || isStr(data.mimeType, 1, 100)) &&
+             (!('sizeBytes' in data) || isBoundedInt(data.sizeBytes, 0, 2000000000)) &&
+             isStr(data.createdBy, 1, 128) &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidPack(data) {
+      return hasRequiredFields(['title', 'subjectProfile', 'level', 'language', 'currentVersion', 'visibility', 'assignedBatchIds', 'createdBy', 'createdAt', 'updatedAt']) &&
+             hasOnlyAllowedFields(['title', 'subjectProfile', 'level', 'language', 'currentVersion', 'visibility', 'assignedBatchIds', 'createdBy', 'createdAt', 'updatedAt']) &&
+             isStr(data.title, 1, 120) &&
+             isStr(data.subjectProfile, 1, 40) &&
+             isStr(data.level, 1, 40) &&
+             isStr(data.language, 2, 16) &&
+             isBoundedInt(data.currentVersion, 0, 99999) &&
+             data.visibility in ['draft', 'assigned', 'published', 'archived'] &&
+             isBoundedList(data.assignedBatchIds, 50) &&
+             isStr(data.createdBy, 1, 128) &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp &&
+             // A pack can only be shared with learners once it has a published version.
+             (data.visibility == 'draft' || data.currentVersion >= 1);
+    }
+
+    // v is the version document id (a positive integer without leading zeros).
+    function isValidVersion(data, v) {
+      return hasRequiredFields(['version', 'status', 'schemaVersion', 'conceptCount', 'questionCount', 'chunkIds', 'conceptIndex', 'createdBy', 'createdAt']) &&
+             hasOnlyAllowedFields(['version', 'status', 'schemaVersion', 'conceptCount', 'questionCount', 'chunkIds', 'conceptIndex', 'checksum', 'publishedAt', 'retiredAt', 'createdBy', 'createdAt']) &&
+             data.version is int && data.version == int(v) &&
+             data.schemaVersion == 1 &&
+             isBoundedInt(data.conceptCount, 0, 2000) &&
+             isBoundedInt(data.questionCount, 0, 20000) &&
+             isBoundedList(data.chunkIds, 500) &&
+             isBoundedList(data.conceptIndex, 2000) &&
+             isStr(data.createdBy, 1, 128) &&
+             data.createdAt is timestamp &&
+             (!('checksum' in data) || isSha256Hex(data.checksum)) &&
+             // draft: no publish fields. published: checksum and publishedAt. retired: those plus retiredAt.
+             ((data.status == 'draft' && !('publishedAt' in data) && !('retiredAt' in data)) ||
+              (data.status == 'published' && 'checksum' in data && data.get('publishedAt', null) is timestamp && !('retiredAt' in data)) ||
+              (data.status == 'retired' && 'checksum' in data && data.get('publishedAt', null) is timestamp && data.get('retiredAt', null) is timestamp));
+    }
+
+    function isValidChunk(data) {
+      return hasRequiredFields(['type', 'index', 'payload', 'bytes', 'checksum', 'createdAt']) &&
+             hasOnlyAllowedFields(['type', 'index', 'payload', 'bytes', 'checksum', 'createdAt']) &&
+             data.type in ['concepts', 'questions', 'examples', 'diagrams', 'audio'] &&
+             isBoundedInt(data.index, 0, 9999) &&
+             data.payload is bytes && data.payload.size() >= 1 && data.payload.size() <= 921600 &&
+             data.bytes is int && data.bytes == data.payload.size() &&
+             isSha256Hex(data.checksum) &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidAssignment(data) {
+      return hasRequiredFields(['packId', 'version', 'batchIds', 'createdBy', 'createdAt']) &&
+             hasOnlyAllowedFields(['packId', 'version', 'batchIds', 'dueAt', 'createdBy', 'createdAt']) &&
+             isIdStr(data.packId) &&
+             isBoundedInt(data.version, 1, 99999) &&
+             data.batchIds is list && data.batchIds.size() >= 1 && data.batchIds.size() <= 50 &&
+             (!('dueAt' in data) || data.dueAt is timestamp) &&
+             isStr(data.createdBy, 1, 128) &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidProgress(data) {
+      // The learner model's ProgressSummary (v, modelVersion, packId, asOf, mastery, counts, lastActive,
+      // times in epoch milliseconds) plus the owner's uid and the server write time.
+      return hasRequiredFields(['uid', 'v', 'modelVersion', 'packId', 'asOf', 'mastery', 'counts', 'lastActive', 'updatedAt']) &&
+             hasOnlyAllowedFields(['uid', 'v', 'modelVersion', 'packId', 'asOf', 'mastery', 'counts', 'lastActive', 'updatedAt']) &&
+             isStr(data.uid, 1, 128) &&
+             data.v == 1 &&
+             isBoundedInt(data.modelVersion, 1, 1000) &&
+             isIdStr(data.packId) &&
+             isBoundedInt(data.asOf, 0, 9007199254740991) &&
+             isBoundedMap(data.mastery, 2000) &&
+             isBoundedMap(data.counts, 20) &&
+             (data.lastActive == null || isBoundedInt(data.lastActive, 0, 9007199254740991)) &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidShare(data) {
+      return hasRequiredFields(['wid', 'pid', 'version', 'createdBy', 'createdAt']) &&
+             hasOnlyAllowedFields(['wid', 'pid', 'version', 'createdBy', 'createdAt']) &&
+             isStr(data.wid, 1, 140) &&
+             isIdStr(data.pid) &&
+             isBoundedInt(data.version, 1, 99999) &&
+             isStr(data.createdBy, 1, 128) &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidUserProfile(data) {
+      return hasRequiredFields(['createdAt', 'updatedAt']) &&
+             hasOnlyAllowedFields(['displayName', 'defaultWorkspaceId', 'settings', 'createdAt', 'updatedAt']) &&
+             (!('displayName' in data) || isStr(data.displayName, 1, 80)) &&
+             (!('defaultWorkspaceId' in data) || isStr(data.defaultWorkspaceId, 1, 140)) &&
+             (!('settings' in data) || isBoundedMap(data.settings, 30)) &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidDevice(data) {
+      return hasRequiredFields(['capabilities', 'lastSeen', 'createdAt']) &&
+             hasOnlyAllowedFields(['name', 'platform', 'capabilities', 'lastSeen', 'createdAt']) &&
+             (!('name' in data) || isStr(data.name, 1, 80)) &&
+             (!('platform' in data) || isStr(data.platform, 1, 40)) &&
+             data.capabilities is map &&
+             data.capabilities.keys().hasOnly(['localModel', 'modelName', 'contextTokens', 'supportsImages', 'supportsAudio']) &&
+             data.capabilities.get('localModel', 'none') in ['none', 'downloading', 'ready', 'unavailable'] &&
+             isStr(data.capabilities.get('modelName', 'x'), 1, 80) &&
+             isBoundedInt(data.capabilities.get('contextTokens', 0), 0, 10000000) &&
+             data.capabilities.get('supportsImages', false) is bool &&
+             data.capabilities.get('supportsAudio', false) is bool &&
+             data.lastSeen is timestamp &&
+             data.createdAt is timestamp;
+    }
+
+    // One document per study session: at most 300 events (ADR-004).
+    function isValidEventBatch(data) {
+      return hasRequiredFields(['schemaVersion', 'deviceId', 'startedAt', 'endedAt', 'events', 'eventCount', 'createdAt']) &&
+             hasOnlyAllowedFields(['schemaVersion', 'deviceId', 'startedAt', 'endedAt', 'events', 'eventCount', 'createdAt']) &&
+             data.schemaVersion == 1 &&
+             isStr(data.deviceId, 1, 64) &&
+             isBoundedInt(data.startedAt, 0, 9007199254740991) &&
+             isBoundedInt(data.endedAt, 0, 9007199254740991) && data.endedAt >= data.startedAt &&
+             data.events is list && data.events.size() >= 1 && data.events.size() <= 300 &&
+             data.eventCount == data.events.size() &&
+             data.createdAt is timestamp;
+    }
+
+    // order key of the last event in a snapshot: null before any event
+    function isValidWatermark(w) {
+      return w == null ||
+             (w is map && w.keys().hasOnly(['ts', 'deviceId', 'id']) && w.keys().hasAll(['ts', 'deviceId', 'id']));
+    }
+
+    // The learner model's Snapshot (format 1) of one pack's derived state, bounded.
+    function isValidSnapshot(s, packId) {
+      return s is map &&
+             s.keys().hasOnly(['format', 'modelVersion', 'packId', 'eventWatermark', 'eventCount', 'state']) &&
+             s.keys().hasAll(['format', 'modelVersion', 'packId', 'eventWatermark', 'eventCount', 'state']) &&
+             s.format == 1 &&
+             isBoundedInt(s.modelVersion, 1, 1000) &&
+             s.packId == packId &&
+             isBoundedInt(s.eventCount, 0, 1000000000) &&
+             isValidWatermark(s.eventWatermark) &&
+             s.state is map &&
+             s.state.keys().hasOnly(['modelVersion', 'packId', 'config', 'concepts', 'cards', 'days', 'eventCount', 'eventWatermark', 'recentIds']) &&
+             s.state.keys().hasAll(['modelVersion', 'packId', 'config', 'concepts', 'cards', 'days', 'eventCount', 'eventWatermark', 'recentIds']) &&
+             s.state.packId == packId &&
+             isBoundedMap(s.state.config, 10) &&
+             isBoundedMap(s.state.concepts, 2000) &&
+             isBoundedMap(s.state.cards, 5000) &&
+             isBoundedMap(s.state.days, 4000) &&
+             isBoundedList(s.state.recentIds, 500) &&
+             isValidWatermark(s.state.eventWatermark);
+    }
+
+    function isValidState(data) {
+      return hasRequiredFields(['packId', 'workspaceId', 'snapshot', 'schemaVersion', 'updatedAt']) &&
+             hasOnlyAllowedFields(['packId', 'workspaceId', 'snapshot', 'cursor', 'schemaVersion', 'updatedAt']) &&
+             isIdStr(data.packId) &&
+             isStr(data.workspaceId, 1, 140) &&
+             isValidSnapshot(data.snapshot, data.packId) &&
+             (!('cursor' in data) || data.cursor == null || isStr(data.cursor, 1, 200)) &&
+             data.schemaVersion == 1 &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidNote(data) {
+      return hasRequiredFields(['kind', 'body', 'createdAt', 'updatedAt']) &&
+             hasOnlyAllowedFields(['kind', 'body', 'packId', 'conceptId', 'workspaceId', 'anchor', 'createdAt', 'updatedAt']) &&
+             data.kind in ['note', 'highlight'] &&
+             isStr(data.body, 0, 20000) &&
+             (!('packId' in data) || isIdStr(data.packId)) &&
+             (!('conceptId' in data) || isIdStr(data.conceptId)) &&
+             (!('workspaceId' in data) || isStr(data.workspaceId, 1, 140)) &&
+             (!('anchor' in data) || isStr(data.anchor, 1, 500)) &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidUsage(data) {
+      return hasRequiredFields(['deviceCalls', 'cloudCalls', 'inTokensEst', 'outTokensEst', 'costEstMicros', 'updatedAt']) &&
+             hasOnlyAllowedFields(['deviceCalls', 'cloudCalls', 'inTokensEst', 'outTokensEst', 'costEstMicros', 'updatedAt']) &&
+             isBoundedInt(data.deviceCalls, 0, 1000000000) &&
+             isBoundedInt(data.cloudCalls, 0, 1000000000) &&
+             isBoundedInt(data.inTokensEst, 0, 1000000000) &&
+             isBoundedInt(data.outTokensEst, 0, 1000000000) &&
+             isBoundedInt(data.costEstMicros, 0, 1000000000) &&
+             data.updatedAt is timestamp;
+    }
+
+    // ===============================================================
+    // Users: a user's own documents. Nobody else can read or write them,
+    // whatever their role in any workspace.
+    // ===============================================================
+
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid) &&
+                       isValidUserProfile(request.resource.data) &&
+                       isNow(request.resource.data.createdAt) &&
+                       isNow(request.resource.data.updatedAt);
+      allow update: if isOwner(uid) &&
+                       isValidUserProfile(request.resource.data) &&
+                       areImmutableFieldsUnchanged(['createdAt']) &&
+                       isNow(request.resource.data.updatedAt);
+      allow delete: if isOwner(uid);
+
+      match /devices/{deviceId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) &&
+                         deviceId.matches('^[A-Za-z0-9_-]{1,64}$') &&
+                         isValidDevice(request.resource.data) &&
+                         isNow(request.resource.data.createdAt) &&
+                         isNow(request.resource.data.lastSeen);
+        allow update: if isOwner(uid) &&
+                         isValidDevice(request.resource.data) &&
+                         areImmutableFieldsUnchanged(['createdAt']) &&
+                         isNow(request.resource.data.lastSeen);
+        allow delete: if isOwner(uid);
+      }
+
+      // Append-only: a session batch can be created once and is never changed or removed.
+      match /events/{sessionId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) &&
+                         sessionId.matches('^[A-Za-z0-9_.-]{5,200}$') &&
+                         isValidEventBatch(request.resource.data) &&
+                         isNow(request.resource.data.createdAt);
+        allow update, delete: if false;
+      }
+
+      // Document id is workspaceId + '~' + packId: pack ids are only unique inside one workspace.
+      match /state/{key} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) &&
+                         isValidState(request.resource.data) &&
+                         key == request.resource.data.workspaceId + '~' + request.resource.data.packId &&
+                         isNow(request.resource.data.updatedAt);
+        allow update: if isOwner(uid) &&
+                         isValidState(request.resource.data) &&
+                         areImmutableFieldsUnchanged(['packId', 'workspaceId']) &&
+                         isNow(request.resource.data.updatedAt);
+        allow delete: if isOwner(uid);
+      }
+
+      // Personal notes and highlights: visible only to their author.
+      match /notes/{noteId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) &&
+                         noteId.matches('^[A-Za-z0-9_-]{1,64}$') &&
+                         isValidNote(request.resource.data) &&
+                         isNow(request.resource.data.createdAt) &&
+                         isNow(request.resource.data.updatedAt);
+        allow update: if isOwner(uid) &&
+                         isValidNote(request.resource.data) &&
+                         areImmutableFieldsUnchanged(['createdAt']) &&
+                         isNow(request.resource.data.updatedAt);
+        allow delete: if isOwner(uid);
+      }
+
+      match /usage/{day} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) &&
+                         day.matches('^[0-9]{8}$') &&
+                         isValidUsage(request.resource.data) &&
+                         isNow(request.resource.data.updatedAt);
+        allow update: if isOwner(uid) &&
+                         isValidUsage(request.resource.data) &&
+                         isNow(request.resource.data.updatedAt);
+        allow delete: if isOwner(uid);
+      }
     }
 
     // ===============================================================
@@ -107,21 +560,59 @@ service cloud.firestore {
       // Members can read their workspace.
       allow read: if isMember(wid);
 
-      // First sign-in: a user creates their own personal workspace, and the same batch
-      // must also create their owner membership document.
+      // First sign-in (personal) or "create a group/organisation": the creator becomes Owner,
+      // and the same batch must also create their owner membership document.
+      // Group and organisation workspaces need a signed-in, non-guest user.
       allow create: if isAuthenticated() &&
-                       isPersonalWorkspaceOf(wid, request.auth.uid) &&
                        isValidWorkspace(request.resource.data) &&
                        request.resource.data.ownerUid == request.auth.uid &&
-                       request.resource.data.createdAt == request.time &&
-                       getAfter(memberPath(wid, request.auth.uid)).data.role == 'owner';
+                       isNow(request.resource.data.createdAt) &&
+                       !('closedAt' in request.resource.data) &&
+                       getAfter(memberPath(wid, request.auth.uid)).data.role == 'owner' &&
+                       ((isPersonalWorkspaceOf(wid, request.auth.uid) && request.resource.data.type == 'personal') ||
+                        (isSignedInUser() && isGroupWorkspaceId(wid) && request.resource.data.type in ['group', 'org']));
 
-      // Only the owner can rename the workspace. Ownership, type, plan and creation time never change.
-      allow update: if hasRole(wid, ['owner']) &&
+      // Owner and Admin manage settings (name, policy). Type, plan and creation time never change.
+      // Ownership changes only through a transfer, which only the current Owner can do.
+      allow update: if isAuthenticated() &&
                        isValidWorkspace(request.resource.data) &&
-                       areImmutableFieldsUnchanged(['type', 'ownerUid', 'plan', 'createdAt']);
+                       areImmutableFieldsUnchanged(['type', 'plan', 'createdAt']) &&
+                       (isSettingsUpdate(wid) || isOwnershipTransfer(wid) || isClosing(wid));
 
+      // A workspace document is never hard-deleted: deleting it would leave members, invites and
+      // content behind that keep working, and would let a stranger re-create the same id as Owner.
+      // The Owner "deletes" a group/organisation workspace by closing it (below), which is final.
       allow delete: if false;
+
+      function isSettingsUpdate(wid) {
+        return hasRole(wid, ['owner', 'admin']) &&
+               request.resource.data.ownerUid == resource.data.ownerUid &&
+               !('closedAt' in request.resource.data);
+      }
+
+      // Closing (the Owner's delete): one-way and final. Afterwards nobody counts as a member, new
+      // joins and shares are refused, and the id can never be re-created. Remove content first if
+      // the storage should be freed: after closing, nobody can reach it through the rules.
+      function isClosing(wid) {
+        return resource.data.type != 'personal' &&
+               hasRole(wid, ['owner']) &&
+               resource.data.ownerUid == request.auth.uid &&
+               changedFieldsAreOnly(['closedAt']) &&
+               isNow(request.resource.data.closedAt);
+      }
+
+      // Transfer: the Owner hands over to an existing Admin, and the same batch demotes the Owner
+      // to Admin and promotes that Admin to Owner (the member rules check the other half).
+      function isOwnershipTransfer(wid) {
+        return resource.data.type != 'personal' &&
+               hasRole(wid, ['owner']) &&
+               resource.data.ownerUid == request.auth.uid &&
+               changedFieldsAreOnly(['ownerUid']) &&
+               request.resource.data.ownerUid != request.auth.uid &&
+               get(memberPath(wid, request.resource.data.ownerUid)).data.role == 'admin' &&
+               getAfter(memberPath(wid, request.resource.data.ownerUid)).data.role == 'owner' &&
+               getAfter(memberPath(wid, request.auth.uid)).data.role == 'admin';
+      }
 
       // ===============================================================
       // Members
@@ -129,21 +620,413 @@ service cloud.firestore {
 
       match /members/{uid} {
         // A user can read their own membership. Staff of the workspace can read its members.
-        allow read: if isOwner(uid) || hasRole(wid, ['owner', 'admin', 'teacher']);
+        allow read: if isOwner(uid) || isStaff(wid);
 
-        // The only membership a user can create is "owner" of their own personal workspace,
-        // in the same batch that creates that workspace. Joining other workspaces arrives
-        // with invites.
-        allow create: if isOwner(uid) &&
-                         isPersonalWorkspaceOf(wid, uid) &&
-                         isValidMember(request.resource.data) &&
-                         request.resource.data.role == 'owner' &&
-                         request.resource.data.joinedAt == request.time &&
-                         getAfter(workspacePath(wid)).data.ownerUid == uid;
+        // Three ways to create a membership, and no other:
+        //  1. the creator's owner membership, in the batch that creates the workspace;
+        //  2. joining with a valid invite, with exactly the invite's role;
+        //  3. (nothing else: nobody can pick their own role.)
+        allow create: if isOwnerBootstrap(wid, uid) || isInviteJoin(wid, uid);
 
-        // Roles cannot be changed or removed yet, so nobody can escalate their own access.
-        allow update, delete: if false;
+        // Update: your own display name; an Owner/Admin changing someone else's role or batches;
+        // or the two halves of an ownership transfer.
+        allow update: if isSelfProfileUpdate(uid) || isRoleManagement(wid, uid) || isTransferMemberUpdate(wid, uid);
+
+        // Delete: Owner/Admin remove other members (never themselves, never the Owner). The Owner's
+        // own membership is never deleted; closing the workspace ends it.
+        allow delete: if isMemberRemoval(wid, uid);
+
+        function isOwnerBootstrap(wid, uid) {
+          return isOwner(uid) &&
+                 !exists(workspacePath(wid)) &&
+                 ((isPersonalWorkspaceOf(wid, uid)) ||
+                  (isSignedInUser() && isGroupWorkspaceId(wid) && request.resource.data.get('uid', null) == uid)) &&
+                 isValidMember(request.resource.data, uid) &&
+                 request.resource.data.role == 'owner' &&
+                 request.resource.data.batchIds.size() == 0 &&
+                 !('inviteCode' in request.resource.data) &&
+                 isNow(request.resource.data.joinedAt) &&
+                 getAfter(workspacePath(wid)).data.ownerUid == uid;
+        }
+
+        function isInviteJoin(wid, uid) {
+          return isOwner(uid) && isSignedInUser() &&
+                 isValidMember(request.resource.data, uid) &&
+                 request.resource.data.get('uid', null) == uid &&
+                 'inviteCode' in request.resource.data &&
+                 request.resource.data.role != 'owner' &&
+                 isNow(request.resource.data.joinedAt) &&
+                 isUsableInviteFor(wid, request.resource.data.inviteCode);
+        }
+
+        // The invite exists, is enabled, unexpired and not exhausted; the member gets exactly its
+        // role and batches; and the same batch increments its use count by one.
+        function isUsableInviteFor(wid, code) {
+          let invite = get(invitePath(wid, code)).data;
+          let creator = get(memberPath(wid, invite.createdBy)).data;
+          return isWorkspaceOpen(wid) &&
+                 // The creator must still hold the authority to issue this invite: an Owner any role, an
+                 // Admin teacher or learner, a Teacher learner invites for batches they still belong to.
+                 // Removing or demoting someone therefore switches off their invites (a removed member's
+                 // document no longer exists, so the read fails and the join is refused).
+                 (creator.role == 'owner' ||
+                  (creator.role == 'admin' && invite.role in ['teacher', 'learner']) ||
+                  (creator.role == 'teacher' && invite.role == 'learner' && invite.batchIds.size() >= 1 &&
+                   creator.batchIds.hasAll(invite.batchIds))) &&
+                 invite.disabled == false &&
+                 invite.expiresAt > request.time &&
+                 invite.uses < invite.maxUses &&
+                 request.resource.data.role == invite.role &&
+                 request.resource.data.batchIds == invite.batchIds &&
+                 getAfter(invitePath(wid, code)).data.uses == invite.uses + 1;
+        }
+
+        function isSelfProfileUpdate(uid) {
+          return isOwner(uid) &&
+                 isValidMember(request.resource.data, uid) &&
+                 changedFieldsAreOnly(['displayName']);
+        }
+
+        // Owner may change any non-owner member; an Admin may only move members between
+        // Teacher and Learner. Nobody changes their own role, the Owner's role, or sets 'owner'.
+        function isRoleManagement(wid, uid) {
+          let caller = get(memberPath(wid, request.auth.uid)).data;
+          return isAuthenticated() &&
+                 uid != request.auth.uid &&
+                 isValidMember(request.resource.data, uid) &&
+                 changedFieldsAreOnly(['role', 'batchIds']) &&
+                 resource.data.role != 'owner' &&
+                 request.resource.data.role != 'owner' &&
+                 (caller.role == 'owner' ||
+                  (caller.role == 'admin' &&
+                   resource.data.role in ['teacher', 'learner'] &&
+                   request.resource.data.role in ['teacher', 'learner']));
+        }
+
+        function isTransferMemberUpdate(wid, uid) {
+          let before = get(workspacePath(wid)).data;
+          let after = getAfter(workspacePath(wid)).data;
+          return isAuthenticated() &&
+                 isValidMember(request.resource.data, uid) &&
+                 changedFieldsAreOnly(['role']) &&
+                 before.ownerUid == request.auth.uid &&
+                 after.ownerUid != before.ownerUid &&
+                 ((uid == before.ownerUid && resource.data.role == 'owner' && request.resource.data.role == 'admin') ||
+                  (uid == after.ownerUid && resource.data.role == 'admin' && request.resource.data.role == 'owner'));
+        }
+
+        function isMemberRemoval(wid, uid) {
+          let caller = get(memberPath(wid, request.auth.uid)).data;
+          return isAuthenticated() &&
+                 uid != request.auth.uid &&
+                 resource.data.role != 'owner' &&
+                 (caller.role == 'owner' ||
+                  (caller.role == 'admin' && resource.data.role in ['teacher', 'learner']));
+        }
       }
+
+      // ===============================================================
+      // Invites (the 128-bit code is the capability)
+      // ===============================================================
+
+      match /invites/{code} {
+        // Anyone signed in (not a guest) who knows the code can fetch that one invite, to join.
+        // Listing is for the people who manage invites: Owner and Admin all, a Teacher only their own.
+        allow get: if isSignedInUser();
+        // Admin and teacher invites are never visible to an Admin or Teacher below the Owner (an
+        // Admin can only see and manage teacher and learner invites), so a pending admin link is
+        // seen by the Owner only. Query with where('role', 'in', ['teacher', 'learner']) as an Admin.
+        allow list: if canManageInvite(wid);
+
+        // Owner: any role but owner. Admin: teacher or learner. Teacher: learner invites only,
+        // limited to batches the teacher belongs to. Never in a personal workspace.
+        allow create: if isSignedInUser() &&
+                         isToken(code) &&
+                         isValidInvite(request.resource.data) &&
+                         request.resource.data.createdBy == request.auth.uid &&
+                         isNow(request.resource.data.createdAt) &&
+                         request.resource.data.uses == 0 &&
+                         request.resource.data.disabled == false &&
+                         // Staff invites are single-use, so an invite code seen later (for example on a
+                         // member document) can not admit a second person.
+                         (request.resource.data.role == 'learner' || request.resource.data.maxUses == 1) &&
+                         request.resource.data.expiresAt > request.time &&
+                         request.resource.data.expiresAt <= request.time + duration.value(90, 'd') &&
+                         get(workspacePath(wid)).data.type in ['group', 'org'] &&
+                         request.resource.data.workspaceName == get(workspacePath(wid)).data.name &&
+                         ((hasRole(wid, ['owner']) && request.resource.data.role in ['admin', 'teacher', 'learner']) ||
+                          (hasRole(wid, ['admin']) && request.resource.data.role in ['teacher', 'learner']) ||
+                          (hasRole(wid, ['teacher']) &&
+                           request.resource.data.role == 'learner' &&
+                           request.resource.data.batchIds.size() >= 1 &&
+                           memberData(wid).batchIds.hasAll(request.resource.data.batchIds)));
+
+        // Disable or re-enable (managers), or consume one use while joining (the joiner).
+        allow update: if isInviteSwitch(wid) || isInviteUse(wid, code);
+
+        allow delete: if canManageInvite(wid);
+
+        // Owner: every invite. Admin: teacher and learner invites. Teacher: their own invites.
+        function canManageInvite(wid) {
+          return isSignedInUser() &&
+                 (hasRole(wid, ['owner']) ||
+                  (hasRole(wid, ['admin']) && resource.data.role in ['teacher', 'learner']) ||
+                  (hasRole(wid, ['teacher']) && resource.data.role == 'learner' && resource.data.createdBy == request.auth.uid));
+        }
+
+        // A Teacher can only switch their own invite off; switching one back on is for Owner and Admin.
+        function isInviteSwitch(wid) {
+          return isValidInvite(request.resource.data) &&
+                 changedFieldsAreOnly(['disabled']) &&
+                 canManageInvite(wid) &&
+                 (request.resource.data.disabled == true || !hasRole(wid, ['teacher']));
+        }
+
+        // A non-member may add exactly one use, and only together with their own membership
+        // document created in the same batch from this invite.
+        function isInviteUse(wid, code) {
+          return isSignedInUser() &&
+                 isValidInvite(request.resource.data) &&
+                 changedFieldsAreOnly(['uses']) &&
+                 request.resource.data.uses == resource.data.uses + 1 &&
+                 resource.data.disabled == false &&
+                 resource.data.expiresAt > request.time &&
+                 resource.data.uses < resource.data.maxUses &&
+                 !exists(memberPath(wid, request.auth.uid)) &&
+                 existsAfter(memberPath(wid, request.auth.uid)) &&
+                 getAfter(memberPath(wid, request.auth.uid)).data.inviteCode == code &&
+                 getAfter(memberPath(wid, request.auth.uid)).data.role == resource.data.role;
+        }
+      }
+
+      // ===============================================================
+      // Batches
+      // ===============================================================
+
+      match /batches/{bid} {
+        // Staff read all batches; others read only the batches they belong to.
+        allow read: if isStaff(wid) || (isMember(wid) && bid in memberData(wid).batchIds);
+        allow create: if isStaff(wid) &&
+                         bid.matches('^[A-Za-z0-9_-]{1,64}$') &&
+                         isValidBatch(request.resource.data) &&
+                         request.resource.data.createdBy == request.auth.uid &&
+                         isNow(request.resource.data.createdAt);
+        allow update: if isStaff(wid) &&
+                         isValidBatch(request.resource.data) &&
+                         areImmutableFieldsUnchanged(['createdBy', 'createdAt']);
+        allow delete: if isStaff(wid);
+      }
+
+      // ===============================================================
+      // Sources: extracted outlines only (staff). Original files stay on the uploader's device.
+      // ===============================================================
+
+      match /sources/{sid} {
+        allow read: if isStaff(wid);
+        allow create: if isStaff(wid) &&
+                         sid.matches('^[A-Za-z0-9_-]{1,64}$') &&
+                         isValidSource(request.resource.data) &&
+                         request.resource.data.createdBy == request.auth.uid &&
+                         isNow(request.resource.data.createdAt) &&
+                         isNow(request.resource.data.updatedAt);
+        allow update: if isStaff(wid) &&
+                         isValidSource(request.resource.data) &&
+                         areImmutableFieldsUnchanged(['createdBy', 'createdAt']) &&
+                         isNow(request.resource.data.updatedAt);
+        allow delete: if isStaff(wid);
+      }
+
+      // ===============================================================
+      // Packs, immutable versions and chunks
+      // ===============================================================
+
+      match /packs/{pid} {
+        // Staff read every pack; a learner reads packs published to the workspace, or assigned to
+        // one of their batches. (Read assigned packs by id: a list query can't prove batch overlap.)
+        allow read: if canReadPack(wid, resource.data);
+
+        // A pack starts as a private draft with no version.
+        allow create: if isStaff(wid) &&
+                         isIdStr(pid) &&
+                         isValidPack(request.resource.data) &&
+                         request.resource.data.createdBy == request.auth.uid &&
+                         isNow(request.resource.data.createdAt) &&
+                         isNow(request.resource.data.updatedAt) &&
+                         request.resource.data.currentVersion == 0 &&
+                         request.resource.data.visibility == 'draft';
+
+        // currentVersion can only move forward, to a version that is published after this write.
+        allow update: if isStaff(wid) &&
+                         isValidPack(request.resource.data) &&
+                         areImmutableFieldsUnchanged(['createdBy', 'createdAt']) &&
+                         isNow(request.resource.data.updatedAt) &&
+                         (request.resource.data.currentVersion == resource.data.currentVersion ||
+                          (request.resource.data.currentVersion > resource.data.currentVersion &&
+                           getAfter(versionPath(wid, pid, string(request.resource.data.currentVersion))).data.status == 'published'));
+
+        // Only a pack that never had a published version can be deleted (currentVersion only ever goes
+        // up). Anything else is archived (visibility 'archived'), so its id can't be re-created and
+        // pointed at the old published versions, which are never deleted.
+        allow delete: if isStaff(wid) && resource.data.currentVersion == 0;
+
+        match /versions/{v} {
+          allow read: if isStaff(wid) ||
+                         (resource.data.status == 'published' && canReadPack(wid, get(packPath(wid, pid)).data));
+
+          // A new version is always a draft of an existing pack.
+          allow create: if isStaff(wid) &&
+                           v.matches('^[1-9][0-9]{0,4}$') &&
+                           existsAfter(packPath(wid, pid)) &&
+                           isValidVersion(request.resource.data, v) &&
+                           request.resource.data.status == 'draft' &&
+                           request.resource.data.createdBy == request.auth.uid &&
+                           isNow(request.resource.data.createdAt);
+
+          // Only a draft can change, and publishing (draft -> published) is final: a published
+          // version can never be edited or un-published. The one later change is an Owner/Admin
+          // retiring it (published -> retired), which frees its chunks for deletion.
+          allow update: if (isStaff(wid) &&
+                            resource.data.status == 'draft' &&
+                            isValidVersion(request.resource.data, v) &&
+                            areImmutableFieldsUnchanged(['version', 'createdBy', 'createdAt']) &&
+                            (request.resource.data.status == 'draft' ||
+                             // Publishing must move the pack to this version in the same batch, so a published
+                             // version always belongs to a pack that has a current version.
+                             (request.resource.data.status == 'published' &&
+                              isNow(request.resource.data.publishedAt) &&
+                              getAfter(packPath(wid, pid)).data.currentVersion >= int(v)))) ||
+                           isVersionRetirement(wid, pid, v);
+
+          // Only drafts are ever deleted. A published or retired version document stays forever, so its
+          // number can not be reused for different content.
+          allow delete: if isStaff(wid) && resource.data.status == 'draft';
+
+          function isVersionRetirement(wid, pid, v) {
+            return isAdminUp(wid) &&
+                   resource.data.status == 'published' &&
+                   request.resource.data.status == 'retired' &&
+                   isValidVersion(request.resource.data, v) &&
+                   changedFieldsAreOnly(['status', 'retiredAt']) &&
+                   isNow(request.resource.data.retiredAt) &&
+                   get(packPath(wid, pid)).data.currentVersion != int(v);
+          }
+
+          match /chunks/{c} {
+            allow read: if isStaff(wid) ||
+                           (get(versionPath(wid, pid, v)).data.status == 'published' &&
+                            canReadPack(wid, get(packPath(wid, pid)).data));
+
+            // Chunks can only be added to, and edited in, a draft version (checked after the batch, so a
+            // version and its chunks can be created together, and a chunk can't ride along with publishing).
+            allow create: if isStaff(wid) &&
+                             c.matches('^[a-z0-9][a-z0-9_-]{0,63}$') &&
+                             getAfter(versionPath(wid, pid, v)).data.status == 'draft' &&
+                             isValidChunk(request.resource.data) &&
+                             isNow(request.resource.data.createdAt);
+            allow update: if isStaff(wid) &&
+                             get(versionPath(wid, pid, v)).data.status == 'draft' &&
+                             getAfter(versionPath(wid, pid, v)).data.status == 'draft' &&
+                             isValidChunk(request.resource.data) &&
+                             areImmutableFieldsUnchanged(['createdAt']);
+            // Draft chunks: staff. Chunks of a retired version: Owner or Admin (frees quota).
+            // Chunks of a published version are never deleted.
+            allow delete: if (isStaff(wid) && !exists(versionPath(wid, pid, v))) ||
+                             (isStaff(wid) &&
+                              get(versionPath(wid, pid, v)).data.status == 'draft' &&
+                              (!existsAfter(versionPath(wid, pid, v)) ||
+                               getAfter(versionPath(wid, pid, v)).data.status == 'draft')) ||
+                             (isAdminUp(wid) && get(versionPath(wid, pid, v)).data.status == 'retired');
+          }
+        }
+      }
+
+      // ===============================================================
+      // Assignments
+      // ===============================================================
+
+      match /assignments/{aid} {
+        allow read: if isStaff(wid) ||
+                       (isMember(wid) && resource.data.batchIds.hasAny(memberData(wid).batchIds));
+        // Only a published version can be assigned.
+        allow create: if isStaff(wid) &&
+                         aid.matches('^[A-Za-z0-9_-]{1,64}$') &&
+                         isValidAssignment(request.resource.data) &&
+                         request.resource.data.createdBy == request.auth.uid &&
+                         isNow(request.resource.data.createdAt) &&
+                         packAudienceCovers(wid, request.resource.data.packId, request.resource.data.batchIds) &&
+                         get(versionPath(wid, request.resource.data.packId, string(request.resource.data.version))).data.status == 'published';
+        allow update: if isStaff(wid) &&
+                         isValidAssignment(request.resource.data) &&
+                         packAudienceCovers(wid, request.resource.data.packId, request.resource.data.batchIds) &&
+                         areImmutableFieldsUnchanged(['packId', 'version', 'createdBy', 'createdAt']);
+        allow delete: if isStaff(wid);
+      }
+
+      // ===============================================================
+      // Progress summaries: written by the learner for themselves, read by staff.
+      // Raw events and notes are NOT here and stay private under users/{uid}.
+      // ===============================================================
+
+      match /progress/{key} {
+        allow read: if isStaff(wid) ||
+                       (isMember(wid) && resource.data.uid == request.auth.uid);
+        allow create: if isMember(wid) &&
+                         isValidProgress(request.resource.data) &&
+                         request.resource.data.uid == request.auth.uid &&
+                         key == request.auth.uid + '_' + request.resource.data.packId &&
+                         canReadPack(wid, get(packPath(wid, request.resource.data.packId)).data) &&
+                         isNow(request.resource.data.updatedAt);
+        allow update: if isMember(wid) &&
+                         resource.data.uid == request.auth.uid &&
+                         isValidProgress(request.resource.data) &&
+                         areImmutableFieldsUnchanged(['uid', 'packId']) &&
+                         isNow(request.resource.data.updatedAt);
+        // The learner can erase their own summary; Owner and Admin can clear any (for example when
+        // removing a member or retiring a pack).
+        allow delete: if isAdminUp(wid) || (isMember(wid) && resource.data.uid == request.auth.uid);
+      }
+    }
+
+    // "My workspaces": collection-group query on members where uid == the caller's uid.
+    // Each result is only the caller's own membership document.
+    match /{path=**}/members/{memberUid} {
+      allow read: if isAuthenticated() && resource.data.get('uid', null) == request.auth.uid;
+    }
+
+    // ===============================================================
+    // Copy-by-link shares (the token is the capability; there is no listing)
+    // ===============================================================
+
+    match /shares/{token} {
+      // Signed-in, non-guest users who hold the token, while the workspace still allows link sharing.
+      allow get: if isSignedInUser() && linkSharingAllowed(resource.data.wid);
+
+      // Teachers and above, only when the workspace policy allows link sharing, and only for a
+      // published version.
+      allow create: if isSignedInUser() &&
+                       isToken(token) &&
+                       isValidShare(request.resource.data) &&
+                       request.resource.data.createdBy == request.auth.uid &&
+                       isNow(request.resource.data.createdAt) &&
+                       isStaff(request.resource.data.wid) &&
+                       linkSharingAllowed(request.resource.data.wid) &&
+                       get(versionPath(request.resource.data.wid, request.resource.data.pid, string(request.resource.data.version))).data.status == 'published';
+
+      // Owner and Admin can find a workspace's links (query where wid == ...) to revoke them.
+      allow list: if isAdminUp(resource.data.wid);
+
+      allow update: if false;
+
+      // The creator (while still staff) or an Owner/Admin can revoke a link.
+      allow delete: if isSignedInUser() &&
+                       ((resource.data.createdBy == request.auth.uid && isStaff(resource.data.wid)) ||
+                        isAdminUp(resource.data.wid));
+    }
+
+    // Everything else is denied, including workspaces/{wid}/tests, tests/{tid}/submissions and
+    // workspaces/{wid}/usageByUser until their rules are written and tested.
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }

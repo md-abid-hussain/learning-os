@@ -150,9 +150,10 @@ describe("after bootstrap", () => {
     await assertFails(deleteDoc(doc(db(ALICE), "workspaces", `p_${ALICE}`)));
   });
 
-  it("denies collections that have no rules yet", async () => {
+  it("denies collections and shapes that have no rules", async () => {
+    // (users/{uid} has rules of its own now; see matrix.rules.test.ts and attacks.rules.test.ts.)
     await assertFails(setDoc(doc(db(ALICE), "users", ALICE), { name: "Alice" }));
-    await assertFails(getDoc(doc(db(ALICE), "users", ALICE)));
+    await assertFails(getDoc(doc(db(ALICE), "tests", "t1")));
     await assertFails(setDoc(doc(db(ALICE), "workspaces", `p_${ALICE}`, "packs", "p1"), { title: "x" }));
     await assertFails(getDoc(doc(db(ALICE), "shares", "token")));
   });
