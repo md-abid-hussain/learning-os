@@ -1,141 +1,133 @@
 import { useState } from "react";
-import { KernelError, type CloudNeed, type Trace } from "@learning-os/kernel";
-import { getKernel, refreshQueue, useRuntime } from "../ai/runtime";
-
-const WHERE: Record<Trace["target"], { className: string; label: string }> = {
-  device: { className: "chip chip-device", label: "On this device" },
-  cloud: { className: "chip chip-cloud", label: "Cloud" },
-};
-
-const REJECT_COPY: Record<string, string> = {
-  NEEDS_LOCAL_MODEL: "This needs the on-device model, which isn't ready on this device yet.",
-  TOO_LARGE_FOR_DEVICE: "This is too long for the on-device model and isn't allowed to leave the device.",
-  CLOUD_LIMIT_REACHED: "Your workspace has used its cloud allowance. On-device tutoring still works.",
-  OFFLINE: "You're offline and this can't wait in the queue.",
-  NEEDS_CLOUD_BUT_DEVICE_ONLY: "This needs the cloud, but your workspace keeps this content on the device.",
-};
+import type { CloudNeed, Task } from "@learning-os/kernel";
+import { getKernel, useRuntime } from "@/ai/runtime";
+import { useKernelRun } from "@/ai/useKernelRun";
+import { REASON_SHORT } from "@/components/ai/labels";
+import { RunBadge, RunHint } from "@/components/ai/RunBadge";
+import { StreamText } from "@/components/ai/StreamText";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Field, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Textarea } from "@/components/ui/textarea";
+import { Page, PageHead } from "@/pages/Page";
+import { seconds } from "@/components/ai/labels";
+import { useTitle } from "@/lib/useTitle";
 
 type Mode = "auto" | "device-only" | "cloud";
 
-/** Wave 1 check: one prompt through the Kernel, on-device or in the cloud, with its trace. */
+const MODES: { value: Mode; label: string }[] = [
+  { value: "auto", label: "Let the Kernel decide" },
+  { value: "device-only", label: "Keep on this device" },
+  { value: "cloud", label: "Force the cloud" },
+];
+
+/**
+ * Developer-only route: send one prompt through the Kernel and see where it ran and why. It is not a customer
+ * screen (the Hybrid Lab for judges is a separate, later screen), so it carries no design-spec copy.
+ */
 export function KernelLab() {
+  useTitle("Kernel lab");
   const runtime = useRuntime();
+  const { state, run, stop } = useKernelRun();
   const [prompt, setPrompt] = useState("Explain osmosis in two sentences.");
   const [mode, setMode] = useState<Mode>("auto");
-  const [answer, setAnswer] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-  const [last, setLast] = useState<Trace | null>(null);
 
-  async function run() {
-    const kernel = getKernel();
-    if (!kernel) return;
-    setBusy(true);
-    setAnswer("");
-    setMessage(null);
-    setLast(null);
-    try {
-      const needs: CloudNeed[] | undefined = mode === "cloud" ? ["long-output"] : undefined;
-      const result = await kernel.run(
-        { kind: "probe", parts: [{ type: "text", text: prompt }], privacy: mode === "device-only" ? "device-only" : "any", needs },
-        (chunk) => setAnswer((text) => text + chunk),
-      );
-      if (result.status === "queued") {
-        setMessage("You're offline. This will run when you're back online.");
-        await refreshQueue();
-      } else {
-        setAnswer(result.text);
-        setLast(result.trace);
-      }
-    } catch (error) {
-      setMessage(
-        error instanceof KernelError
-          ? (REJECT_COPY[error.code] ?? "That can't run right now.")
-          : `That didn't work: ${error instanceof Error ? error.message : "unknown error"}`,
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const planned = getKernel()?.plan({
-    kind: "probe",
-    parts: [{ type: "text", text: prompt }],
-    privacy: mode === "device-only" ? "device-only" : "any",
-    needs: mode === "cloud" ? ["long-output"] : undefined,
-  });
+  const task = (): Task => {
+    const needs: CloudNeed[] | undefined = mode === "cloud" ? ["long-output"] : undefined;
+    return { kind: "probe", parts: [{ type: "text", text: prompt }], privacy: mode === "device-only" ? "device-only" : "any", needs };
+  };
+  const planned = getKernel()?.plan(task());
+  const busy = state.status === "preparing" || state.status === "streaming";
 
   return (
-    <div className="stack">
-      <div>
-        <h1>Kernel lab</h1>
-        <p className="muted">Send one prompt through the scheduler and see where it ran and why.</p>
-      </div>
+    <Page>
+      <PageHead title="Kernel lab" sub="Developer only. Send one prompt through the scheduler and see where it ran and why." />
 
-      <div className="card stack">
-        <label htmlFor="lab-prompt"><strong>Prompt</strong></label>
-        <textarea id="lab-prompt" className="prompt" value={prompt} onChange={(e) => setPrompt(e.target.value)} />
-        <fieldset className="row" style={{ border: 0, padding: 0, margin: 0 }}>
-          <legend className="muted" style={{ padding: 0, marginBottom: 6 }}>Routing</legend>
-          {(["auto", "device-only", "cloud"] as Mode[]).map((value) => (
-            <label key={value} className="row" style={{ gap: 6 }}>
-              <input type="radio" name="lab-mode" checked={mode === value} onChange={() => setMode(value)} />
-              {value === "auto" ? "Let the Kernel decide" : value === "device-only" ? "Keep on this device" : "Force the cloud"}
-            </label>
-          ))}
-        </fieldset>
-        <div className="row">
-          <button type="button" className="btn btn-primary" onClick={run} disabled={busy || !prompt.trim()}>
-            {busy ? "Running…" : "Run"}
-          </button>
-          {planned && (
-            <span className="mono muted">
-              plan: {planned.action === "run" ? `${planned.target} · ${planned.mode} · ${planned.reason}` : `${planned.action} · ${planned.reason}`}
-            </span>
-          )}
-        </div>
-      </div>
+      <Card className="py-0">
+        <CardContent className="space-y-4 p-5">
+          <Field>
+            <FieldLabel htmlFor="lab-prompt">Prompt</FieldLabel>
+            <Textarea id="lab-prompt" value={prompt} onChange={(event) => setPrompt(event.target.value)} className="min-h-24" />
+          </Field>
 
-      <div className="card stack" aria-live="polite" aria-busy={busy}>
-        <div className="row">
-          <h2>Answer</h2>
-          {last && <span className={WHERE[last.target].className} role="status">{WHERE[last.target].label}</span>}
-          {last?.fellBack && <span className="chip">switched from {last.plannedTarget}</span>}
-        </div>
-        {busy && !answer && <p className="muted">{planned?.action === "run" && planned.target === "device" ? "Thinking on this device…" : "Asking the cloud…"}</p>}
-        {message && <p className="notice">{message}</p>}
-        <p className="answer">{answer}</p>
-        {last && (
-          <p className="mono muted">
-            {last.mode} · {last.reason} · first word {last.firstChunkMs ?? "n/a"} ms · total {last.latencyMs} ms · ~{last.inTokensEst} in / ~{last.outTokensEst} out tokens
-          </p>
-        )}
-      </div>
+          <FieldSet>
+            <FieldLegend variant="label">Routing</FieldLegend>
+            <RadioGroup value={mode} onValueChange={(value) => setMode(value as Mode)} className="flex flex-wrap gap-x-6 gap-y-2">
+              {MODES.map(({ value, label }) => (
+                <div key={value} className="flex items-center gap-2 pointer-coarse:min-h-11">
+                  <RadioGroupItem value={value} id={`lab-mode-${value}`} />
+                  <label htmlFor={`lab-mode-${value}`} className="text-body">
+                    {label}
+                  </label>
+                </div>
+              ))}
+            </RadioGroup>
+          </FieldSet>
 
-      <div className="card stack">
-        <h2>Recent traces</h2>
-        {runtime.traces.length === 0 ? (
-          <p className="muted">Nothing has run yet. Each run adds a row showing where it ran, why, and how long it took.</p>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button onClick={() => void run(task())} disabled={busy || !prompt.trim()} className="pointer-coarse:h-11">
+              Run
+            </Button>
+            {planned && planned.action === "run" && <RunHint target={planned.target} />}
+            {planned && (
+              <span className="font-mono text-caption text-muted-foreground">
+                plan: {planned.action === "run" ? `${planned.target} · ${planned.mode} · ${planned.reason}` : `${planned.action} · ${planned.reason}`}
+              </span>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      <section aria-labelledby="lab-answer" className="space-y-2">
+        <h2 id="lab-answer" className="font-display text-title-s font-semibold">
+          Answer
+        </h2>
+        {state.status === "idle" ? (
+          <p className="text-body text-muted-foreground">Nothing has run yet. Run a prompt to see its answer here.</p>
         ) : (
-          <div className="table-wrap">
-            <table>
-              <thead><tr><th>Ran on</th><th>Mode</th><th>Reason</th><th>First word</th><th>Total</th><th>Tokens out</th></tr></thead>
-              <tbody>
-                {runtime.traces.map((t) => (
-                  <tr key={t.taskId}>
-                    <td><span className={WHERE[t.target].className}>{WHERE[t.target].label}</span></td>
-                    <td className="mono">{t.mode}</td>
-                    <td className="mono">{t.reason}</td>
-                    <td className="mono">{t.firstChunkMs ?? "n/a"} ms</td>
-                    <td className="mono">{t.latencyMs} ms</td>
-                    <td className="mono">~{t.outTokensEst}</td>
-                  </tr>
+          <StreamText state={state} onStop={stop} onRetry={() => void run(task())} />
+        )}
+      </section>
+
+      <section aria-labelledby="lab-traces" className="space-y-2">
+        <h2 id="lab-traces" className="font-display text-title-s font-semibold">
+          Recent traces
+        </h2>
+        {runtime.traces.length === 0 ? (
+          <p className="text-body text-muted-foreground">Each run adds a row showing where it ran, why, and how long it took.</p>
+        ) : (
+          <div className="overflow-x-auto rounded-lg border bg-card">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Ran on</TableHead>
+                  <TableHead>Mode</TableHead>
+                  <TableHead>Reason</TableHead>
+                  <TableHead className="text-right">First word</TableHead>
+                  <TableHead className="text-right">Total</TableHead>
+                  <TableHead className="text-right">Tokens out</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {runtime.traces.map((trace) => (
+                  <TableRow key={trace.taskId}>
+                    <TableCell>
+                      <RunBadge target={trace.target} fellBack={trace.fellBack} reason={REASON_SHORT[trace.reason]} trace={trace} />
+                    </TableCell>
+                    <TableCell className="font-mono text-caption">{trace.mode}</TableCell>
+                    <TableCell className="font-mono text-caption">{trace.reason}</TableCell>
+                    <TableCell className="text-right font-mono text-caption tabular-nums">{seconds(trace.firstChunkMs)}</TableCell>
+                    <TableCell className="text-right font-mono text-caption tabular-nums">{seconds(trace.latencyMs)}</TableCell>
+                    <TableCell className="text-right font-mono text-caption tabular-nums">~{trace.outTokensEst}</TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         )}
-      </div>
-    </div>
+      </section>
+    </Page>
   );
 }

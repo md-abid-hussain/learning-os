@@ -1,15 +1,29 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
+  EmailAuthProvider,
   GoogleAuthProvider,
+  isSignInWithEmailLink,
+  linkWithCredential,
   linkWithPopup,
   onAuthStateChanged,
+  sendSignInLinkToEmail,
   signInAnonymously,
+  signInWithCredential,
+  signInWithEmailLink,
   signInWithPopup,
   signOut,
+  type AuthCredential,
   type User,
 } from "firebase/auth";
+import { clearSessionState } from "../ai/runtime";
 import { getServices } from "../firebase";
+import { AuthError, classify } from "./errors";
+
+export { AuthError, type AuthFailure } from "./errors";
+import { storage } from "../lib/storage";
 import { ensurePersonalWorkspace, type WorkspaceSummary } from "../workspace/bootstrap";
+
+const EMAIL_KEY = "learning-os:email-for-sign-in";
 
 interface AuthState {
   status: "loading" | "signed-out" | "signed-in";
@@ -19,8 +33,17 @@ interface AuthState {
   workspaceError: string | null;
   signInWithGoogle(): Promise<void>;
   continueAsGuest(): Promise<void>;
-  /** Turn a guest into a full account and keep everything they did. */
-  upgradeGuest(): Promise<void>;
+  /** Email the person a sign-in link. With `keepGuestWork`, opening the link links the guest account. */
+  sendEmailLink(email: string, options?: { keepGuestWork?: boolean }): Promise<void>;
+  /** The address the link was sent to from this device, if it was. */
+  storedEmail(): string | null;
+  isEmailLink(href: string): boolean;
+  /** Finish an email-link sign-in. Asks for the address when it was not stored on this device. */
+  completeEmailLink(href: string, email: string, options?: { linkGuest?: boolean }): Promise<void>;
+  /** Turn a guest into a full account and keep everything they did (Firebase account linking). */
+  upgradeWithGoogle(): Promise<void>;
+  /** Sign in to the account a guest tried to link, then bring the guest's work across. */
+  signInAndCopyGuestWork(credential: AuthCredential): Promise<void>;
   signOutUser(): Promise<void>;
 }
 
@@ -29,40 +52,103 @@ const AuthContext = createContext<AuthState | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const services = getServices();
   const [user, setUser] = useState<User | null>(null);
-  const [status, setStatus] = useState<AuthState["status"]>("loading");
+  const [status, setStatus] = useState<AuthState["status"]>(services ? "loading" : "signed-out");
   const [workspace, setWorkspace] = useState<WorkspaceSummary | null>(null);
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
+  // Linking a guest keeps the same user object, so a counter tells React that it changed.
+  const [version, setVersion] = useState(0);
 
   useEffect(() => {
     if (!services) return;
-    return onAuthStateChanged(services.auth, async (next) => {
+    // Each auth change gets a number; a slow workspace bootstrap from an earlier change must not overwrite a later one.
+    let latest = 0;
+    const unsubscribe = onAuthStateChanged(services.auth, async (next) => {
+      const mine = ++latest;
       setUser(next);
       setStatus(next ? "signed-in" : "signed-out");
       setWorkspace(null);
       setWorkspaceError(null);
       if (!next) return;
       try {
-        setWorkspace(await ensurePersonalWorkspace(services.db, next));
+        const opened = await ensurePersonalWorkspace(services.db, next);
+        if (mine === latest) setWorkspace(opened);
       } catch (error) {
-        setWorkspaceError(error instanceof Error ? error.message : "Could not open your workspace.");
+        if (mine === latest) setWorkspaceError(error instanceof Error ? error.message : "Could not open your workspace.");
       }
     });
+    return () => {
+      latest++;
+      unsubscribe();
+    };
+  }, [services]);
+
+  const refresh = useCallback(async () => {
+    await services?.auth.currentUser?.reload();
+    setVersion((value) => value + 1);
   }, [services]);
 
   const value = useMemo<AuthState>(() => {
     const auth = services?.auth;
-    const google = new GoogleAuthProvider();
+    const run = async <T,>(action: () => Promise<T>): Promise<T> => {
+      try {
+        return await action();
+      } catch (error) {
+        throw classify(error);
+      }
+    };
     return {
       status,
       user,
       workspace,
       workspaceError,
-      signInWithGoogle: async () => void (auth && (await signInWithPopup(auth, google))),
-      continueAsGuest: async () => void (auth && (await signInAnonymously(auth))),
-      upgradeGuest: async () => void (auth?.currentUser && (await linkWithPopup(auth.currentUser, google))),
-      signOutUser: async () => void (auth && (await signOut(auth))),
+      signInWithGoogle: () => run(async () => void (auth && (await signInWithPopup(auth, new GoogleAuthProvider())))),
+      continueAsGuest: () => run(async () => void (auth && (await signInAnonymously(auth)))),
+      sendEmailLink: (email, options) =>
+        run(async () => {
+          if (!auth) return;
+          const url = new URL("/sign-in/finish", location.origin);
+          if (options?.keepGuestWork) url.searchParams.set("keep", "1");
+          await sendSignInLinkToEmail(auth, email, { url: url.toString(), handleCodeInApp: true });
+          storage.set(EMAIL_KEY, email);
+        }),
+      storedEmail: () => storage.get(EMAIL_KEY),
+      isEmailLink: (href) => (auth ? isSignInWithEmailLink(auth, href) : false),
+      completeEmailLink: (href, email, options) =>
+        run(async () => {
+          if (!auth) return;
+          if (options?.linkGuest && auth.currentUser?.isAnonymous) {
+            await linkWithCredential(auth.currentUser, EmailAuthProvider.credentialWithLink(email, href));
+            await refresh();
+          } else {
+            await signInWithEmailLink(auth, email, href);
+          }
+          storage.remove(EMAIL_KEY);
+        }),
+      upgradeWithGoogle: () =>
+        run(async () => {
+          if (!auth?.currentUser) return;
+          await linkWithPopup(auth.currentUser, new GoogleAuthProvider());
+          await refresh();
+        }),
+      signInAndCopyGuestWork: (credential) =>
+        run(async () => {
+          if (!auth) return;
+          // Nothing a guest can make is stored yet (packs, progress and notes arrive in later waves), so
+          // there is nothing to copy. The copy step belongs here, between reading the guest's data and
+          // signing in, and it must only ever write into the existing account's Personal workspace.
+          await signInWithCredential(auth, credential);
+        }),
+      signOutUser: () =>
+        run(async () => {
+          if (!auth) return;
+          await signOut(auth);
+          // Nothing of this person's stays behind for the next one on this device.
+          storage.remove(EMAIL_KEY);
+          clearSessionState();
+        }),
     };
-  }, [services, status, user, workspace, workspaceError]);
+    // `version` is a dependency on purpose: linking keeps the same user object, so the counter is what changes.
+  }, [services, status, user, workspace, workspaceError, refresh, version]);
 
   return <AuthContext value={value}>{children}</AuthContext>;
 }

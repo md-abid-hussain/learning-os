@@ -47,9 +47,9 @@
       "kind": "text",
       "path": "PLAN.md",
       "rev": 1,
-      "note": "demo script",
       "anchor": "Console: batch mastery by learner",
-      "line": 245
+      "line": 245,
+      "note": "demo script"
     },
     {
       "id": "m5",
@@ -98,7 +98,16 @@
       "rev": 1,
       "anchor": "Original files stay on the uploader's device. Outlines and packs sync through the cloud. Not treated as private.",
       "line": 214
+    },
+    {
+      "id": "m11",
+      "kind": "text",
+      "path": "apps/web/src/pages/SignIn.tsx",
+      "rev": 1,
+      "note": "sign-in pitch",
+      "anchor": "Saved on this device first, then synced to your account.",
+      "line": 27
     }
   ],
-  "next": 11
+  "next": 12
 }

@@ -63,7 +63,25 @@
       "rev": 2,
       "anchor": "English at launch. Other languages use the cloud",
       "line": 285
+    },
+    {
+      "id": "m6",
+      "kind": "text",
+      "path": "apps/web/src/components/ai/ModelStatus.tsx",
+      "rev": 2,
+      "note": "model status, ready",
+      "anchor": "On-device answers are in English. Other languages use the cloud.",
+      "line": 55
+    },
+    {
+      "id": "m7",
+      "kind": "text",
+      "path": "apps/web/src/pages/Device.tsx",
+      "rev": 2,
+      "note": "device page, languages row",
+      "anchor": "English (other languages use the cloud)",
+      "line": 84
     }
   ],
-  "next": 6
+  "next": 8
 }

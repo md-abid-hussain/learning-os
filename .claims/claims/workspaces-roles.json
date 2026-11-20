@@ -103,10 +103,28 @@
       "kind": "text",
       "path": "docs/design/design-system.md",
       "rev": 1,
-      "note": "navigation by role",
       "anchor": "one role per person",
-      "line": 38
+      "line": 38,
+      "note": "navigation by role"
+    },
+    {
+      "id": "m11",
+      "kind": "text",
+      "path": "apps/web/src/pages/Today.tsx",
+      "rev": 1,
+      "note": "Today, first run",
+      "anchor": "Your own notes become a pack in your Personal workspace.",
+      "line": 84
+    },
+    {
+      "id": "m12",
+      "kind": "text",
+      "path": "README.md",
+      "rev": 1,
+      "note": "setup steps",
+      "anchor": "Enable Authentication (Google, Anonymous and Email link)",
+      "line": 45
     }
   ],
-  "next": 11
+  "next": 13
 }
