@@ -187,6 +187,7 @@ describe("packs, versions and chunks", () => {
   it("pack: sharing needs a published version", () => {
     ok(PackDocSchema, pack);
     ok(PackDocSchema, { ...pack, visibility: "published", currentVersion: 1 });
+    ok(PackDocSchema, { ...pack, visibility: "archived", currentVersion: 1 });
     bad(PackDocSchema, { ...pack, visibility: "published", currentVersion: 0 });
     bad(PackDocSchema, { ...pack, visibility: "secret" });
     bad(PackDocSchema, { ...pack, title: "x".repeat(121) });
@@ -206,6 +207,7 @@ describe("packs, versions and chunks", () => {
     bad(PackVersionDocSchema, { ...published, retiredAt: server });
     bad(PackVersionDocSchema, { ...version, retiredAt: server });
     bad(PackVersionDocSchema, { ...version, chunkIds: Array.from({ length: 501 }, (_, i) => `c${i}`) });
+    bad(PackVersionDocSchema, { ...version, chunkIds: ["Bad Id"] });
   });
 
   it("chunk: payload is bytes of 1 byte to 900 KB and the byte count must match", () => {

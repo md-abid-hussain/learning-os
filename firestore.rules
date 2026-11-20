@@ -34,7 +34,7 @@ rules_version = '2';
 // workspaces/{wid}/batches/{bid}    name, courseIds, createdBy, createdAt
 // workspaces/{wid}/sources/{sid}    title, kind, outline, pageCount?, mimeType?, sizeBytes?, createdBy, createdAt, updatedAt  (staff only)
 // workspaces/{wid}/packs/{pid}      title, subjectProfile, level, language, currentVersion, visibility
-//                                   (draft|assigned|published), assignedBatchIds, createdBy, createdAt, updatedAt
+//                                   (draft|assigned|published|archived), assignedBatchIds, createdBy, createdAt, updatedAt
 // .../packs/{pid}/versions/{v}      manifest: version, status (draft|published|retired), schemaVersion, counts, chunkIds,
 //                                   conceptIndex, checksum?, publishedAt?, retiredAt?, createdBy, createdAt.
 //                                   Immutable once published; an Owner/Admin can only retire it. Never deleted.
@@ -65,7 +65,9 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // Anonymous sign-in (a guest). Account linking later keeps the same uid.
+    // Anonymous sign-in (a guest). Account linking later keeps the same uid. Guests can still write
+    // their own users/{uid} documents without a volume limit (see the PR: App Check and a write cap are
+    // needed before any deploy).
     function isGuest() {
       return isAuthenticated() && request.auth.token.firebase.sign_in_provider == 'anonymous';
     }
@@ -280,7 +282,7 @@ service cloud.firestore {
              isStr(data.level, 1, 40) &&
              isStr(data.language, 2, 16) &&
              isBoundedInt(data.currentVersion, 0, 99999) &&
-             data.visibility in ['draft', 'assigned', 'published'] &&
+             data.visibility in ['draft', 'assigned', 'published', 'archived'] &&
              isBoundedList(data.assignedBatchIds, 50) &&
              isStr(data.createdBy, 1, 128) &&
              data.createdAt is timestamp &&
@@ -627,6 +629,9 @@ service cloud.firestore {
         function isUsableInviteFor(wid, code) {
           let invite = get(invitePath(wid, code)).data;
           return isWorkspaceOpen(wid) &&
+                 // The person who made the invite must still be staff: removing or demoting them
+                 // switches off their invites too (a removed member's document no longer exists).
+                 get(memberPath(wid, invite.createdBy)).data.role in ['owner', 'admin', 'teacher'] &&
                  invite.disabled == false &&
                  invite.expiresAt > request.time &&
                  invite.uses < invite.maxUses &&
@@ -816,9 +821,10 @@ service cloud.firestore {
                           (request.resource.data.currentVersion > resource.data.currentVersion &&
                            getAfter(versionPath(wid, pid, string(request.resource.data.currentVersion))).data.status == 'published'));
 
-        // Owner and Admin delete any pack; a Teacher only a pack that never had a published version
-        // (currentVersion only ever goes up, so un-publishing a pack does not make it deletable).
-        allow delete: if isAdminUp(wid) || (isStaff(wid) && resource.data.currentVersion == 0);
+        // Only a pack that never had a published version can be deleted (currentVersion only ever goes
+        // up). Anything else is archived (visibility 'archived'), so its id can't be re-created and
+        // pointed at the old published versions, which are never deleted.
+        allow delete: if isStaff(wid) && resource.data.currentVersion == 0;
 
         match /versions/{v} {
           allow read: if isStaff(wid) ||
@@ -877,7 +883,9 @@ service cloud.firestore {
                              areImmutableFieldsUnchanged(['createdAt']);
             // Draft chunks: staff. Chunks of a retired version: Owner or Admin (frees quota).
             // Chunks of a published version are never deleted.
-            allow delete: if (isStaff(wid) && get(versionPath(wid, pid, v)).data.status == 'draft') ||
+            allow delete: if (isStaff(wid) &&
+                              get(versionPath(wid, pid, v)).data.status == 'draft' &&
+                              getAfter(versionPath(wid, pid, v)).data.status == 'draft') ||
                              (isAdminUp(wid) && get(versionPath(wid, pid, v)).data.status == 'retired');
           }
         }

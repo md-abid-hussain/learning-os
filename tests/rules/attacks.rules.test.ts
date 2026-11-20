@@ -402,6 +402,16 @@ describe("creating invites", () => {
     );
   });
 
+  it("removing or demoting a Teacher switches off the invites they made", async () => {
+    await assertSucceeds(join("pam", INV_B1, { member: { batchIds: ["b1"] } }));
+    await assertSucceeds(updateDoc(doc(adam(), ws("members/tessa")), { role: "learner" }));
+    await assertFails(join("quinn", INV_B1, { member: { batchIds: ["b1"] }, uses: 2 }));
+    await assertSucceeds(updateDoc(doc(olive(), ws("members/tessa")), { role: "teacher" }));
+    await assertSucceeds(join("quinn", INV_B1, { member: { batchIds: ["b1"] }, uses: 2 }));
+    await assertSucceeds(deleteDoc(doc(adam(), ws("members/tessa"))));
+    await assertFails(join("rita", INV_B1, { member: { batchIds: ["b1"] }, uses: 3 }));
+  });
+
   it("a Teacher can only invite learners to their own batches", async () => {
     await assertSucceeds(create(tessa(), { createdBy: "tessa", batchIds: ["b1"] }));
     await assertFails(create(tessa(), { createdBy: "tessa", batchIds: [] }));
@@ -516,7 +526,25 @@ describe("packs, immutable versions and chunks", () => {
     await assertFails(deleteDoc(doc(tessa(), ws("packs/pubpack"))));
     // A pack that never had a version can be deleted by its Teacher; an Admin can delete any.
     await assertSucceeds(deleteDoc(doc(tessa(), ws("packs/drfpack"))));
-    await assertSucceeds(deleteDoc(doc(adam(), ws("packs/pubpack"))));
+    // Nobody deletes a pack that had a published version, so its id cannot be re-created and pointed at the old content.
+    await assertFails(deleteDoc(doc(adam(), ws("packs/pubpack"))));
+    await assertFails(deleteDoc(doc(olive(), ws("packs/pubpack"))));
+  });
+
+  it("archives a pack instead: learners lose it, staff keep it, the id stays taken", async () => {
+    await assertSucceeds(updateDoc(doc(tessa(), ws("packs/pubpack")), { visibility: "archived", updatedAt: serverTimestamp() }));
+    await assertFails(getDoc(doc(lena(), ws("packs/pubpack"))));
+    await assertFails(getDoc(doc(lena(), ws("packs/pubpack/versions/1"))));
+    await assertSucceeds(getDoc(doc(tessa(), ws("packs/pubpack"))));
+    await assertFails(setDoc(doc(adam(), ws("packs/pubpack")), packData({ createdBy: "adam" }))); // existing id: an update, and not a valid one
+  });
+
+  it("a chunk cannot be deleted in the same batch that publishes its version", async () => {
+    const batch = writeBatch(tessa());
+    batch.update(doc(tessa(), ws("packs/pubpack/versions/2")), { status: "published", publishedAt: serverTimestamp(), checksum: HEX });
+    batch.delete(doc(tessa(), ws("packs/pubpack/versions/2/chunks/concepts-0")));
+    await assertFails(batch.commit());
+    await assertSucceeds(deleteDoc(doc(tessa(), ws("packs/pubpack/versions/2/chunks/concepts-0"))));
   });
 
   it("a published version number can never be reused: versions are retired, not deleted, and chunks go only after retiring", async () => {

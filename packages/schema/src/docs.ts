@@ -12,7 +12,8 @@ import { EVENT_SCHEMA_VERSION, StudyEventSchema } from "./events";
  * rejected by them. The rules cannot look inside lists and maps, so the element shapes (for example
  * the events in a session batch) are checked here only, and readers must validate what they read.
  *
- * Objects are strict: unknown fields are rejected, like the rules do.
+ * Documents are strict objects: unknown fields are rejected, like the rules do. The events inside a session
+ * batch are validated with `StudyEventSchema`, which strips unknown keys instead.
  */
 
 // ---------------------------------------------------------------- limits (mirrored in firestore.rules)
@@ -301,7 +302,7 @@ export const SourceDocSchema = z.strictObject({
 });
 export type SourceDoc = z.infer<typeof SourceDocSchema>;
 
-export const PACK_VISIBILITIES = ["draft", "assigned", "published"] as const;
+export const PACK_VISIBILITIES = ["draft", "assigned", "published", "archived"] as const;
 
 /**
  * workspaces/{wid}/packs/{pid}
@@ -340,7 +341,7 @@ export const PackVersionDocSchema = z
     schemaVersion: z.literal(1),
     conceptCount: boundedInt(0, 2000),
     questionCount: boundedInt(0, 20000),
-    chunkIds: z.array(z.string().min(1).max(64)).max(LIMITS.chunkIds),
+    chunkIds: z.array(z.string().regex(/^[a-z0-9][a-z0-9_-]{0,63}$/)).max(LIMITS.chunkIds),
     conceptIndex: z.array(z.unknown()).max(LIMITS.conceptIndex),
     checksum: sha256Hex().optional(),
     publishedAt: TimestampValueSchema.optional(),

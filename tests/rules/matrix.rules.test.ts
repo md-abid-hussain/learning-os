@@ -229,7 +229,12 @@ describe("workspaces/{wid}/packs/{pid}", () => {
     STAFF,
   );
   matrix("delete a draft pack", (db) => deleteDoc(doc(db, ws("packs/drfpack"))), STAFF);
-  matrix("delete a published pack", (db) => deleteDoc(doc(db, ws("packs/pubpack"))), ADMINS);
+  matrix("delete a published pack", (db) => deleteDoc(doc(db, ws("packs/pubpack"))), []);
+  matrix(
+    "archive a published pack (update)",
+    (db) => updateDoc(doc(db, ws("packs/pubpack")), { visibility: "archived", updatedAt: serverTimestamp() }),
+    STAFF,
+  );
 });
 
 describe("workspaces/{wid}/packs/{pid}/versions/{v}", () => {
