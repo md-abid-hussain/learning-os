@@ -4,29 +4,52 @@ import {
   createKernel,
   type DeviceState,
   type Env,
+  type JobQueue,
   type Kernel,
+  type QueuedJob,
+  type Task,
   type Trace,
 } from "@learning-os/kernel";
 import { getServices } from "../firebase";
+import { announce } from "../lib/live";
+import { isPhoneDevice } from "../lib/platform";
 import { createFirebaseAdapter, DEFAULT_MODELS, type FirebaseAdapter } from "./firebaseAdapter";
 
 export type DeviceStatus = "checking" | "unsupported" | "downloadable" | "downloading" | "ready";
+export type SyncState = "synced" | "syncing" | "attention";
+
+/** One cloud task waiting on this device. The Kernel's queue holds the work; this is what the UI shows of it. */
+export interface QueueItem {
+  id: string;
+  title: string;
+  /** "<source app> · added <time>" */
+  meta: string;
+  status: "waiting" | "running" | "attention";
+  queuedAt: number;
+}
 
 export interface RuntimeState {
   device: DeviceStatus;
+  /** Why the last download did not finish, when it did not. Cleared by the next attempt. */
+  deviceError: "space" | "stopped" | null;
   downloadProgress: number;
   deviceSpeed: Env["deviceSpeed"];
   online: boolean;
+  sync: SyncState;
   queued: number;
+  queue: QueueItem[];
   traces: Trace[];
 }
 
 let state: RuntimeState = {
   device: "checking",
+  deviceError: null,
   downloadProgress: 0,
   deviceSpeed: "unknown",
   online: navigator.onLine,
+  sync: "synced",
   queued: 0,
+  queue: [],
   traces: [],
 };
 const listeners = new Set<() => void>();
@@ -45,8 +68,14 @@ export function useRuntime(): RuntimeState {
   );
 }
 
+/** Sync is reported by whatever flushes local events to the account; until that exists it stays "synced". */
+export function setSyncState(sync: SyncState) {
+  set({ sync });
+}
+
 const toKernelDevice = (status: DeviceStatus): DeviceState =>
-  status === "ready" ? "ready" : status === "downloading" ? "downloading" : "unavailable";
+  // A phone runs the phone web app with no on-device model, whatever the browser reports.
+  isPhoneDevice ? "unavailable" : status === "ready" ? "ready" : status === "downloading" ? "downloading" : "unavailable";
 
 /** What the Kernel sees. Workspace policy and budget arrive with workspace settings in wave 4. */
 function currentEnv(): Env {
@@ -60,6 +89,70 @@ function currentEnv(): Env {
   };
 }
 
+// --- Waiting tasks ---------------------------------------------------------------------------
+
+const jobs = new Map<string, QueuedJob>();
+let draining = false;
+
+function describe(task: Task): { title: string; source: string } {
+  const text = task.parts.find((part) => part.type === "text");
+  const snippet = text?.type === "text" ? text.text.trim().replace(/\s+/g, " ").slice(0, 48) : "";
+  switch (task.kind) {
+    case "solve":
+      return { title: `Worked solution: ${snippet}`, source: "Snap & Solve" };
+    case "grade":
+      return { title: "Cloud check of your answer", source: "Practice" };
+    case "research":
+      return { title: `Research: ${snippet}`, source: "Research" };
+    case "probe":
+      return { title: `Kernel lab: ${snippet}`, source: "Kernel lab" };
+    default:
+      return { title: snippet || "Cloud task", source: "Study" };
+  }
+}
+
+const clock = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
+
+function syncQueue() {
+  const all = [...jobs.values()].sort((a, b) => a.queuedAt - b.queuedAt);
+  const queue = all.map<QueueItem>((job, index) => {
+    const { title, source } = describe(job.task);
+    return {
+      id: job.id,
+      title,
+      meta: `${source} · added ${clock.format(job.queuedAt).toLowerCase()}`,
+      status: draining && index === 0 ? "running" : "waiting",
+      queuedAt: job.queuedAt,
+    };
+  });
+  const before = state.queued;
+  set({ queue, queued: queue.length });
+  if (queue.length > before) announce(`${queue.length} ${queue.length === 1 ? "task" : "tasks"} waiting`);
+}
+
+const queue: JobQueue = {
+  add: async (job) => {
+    // The caller's AbortSignal belongs to the screen that asked. A queued job outlives that screen, so it must not keep a
+    // signal that gets aborted on unmount or re-run: it would fail on every drain and block the queue.
+    jobs.set(job.id, { ...job, task: { ...job.task, signal: undefined } });
+    syncQueue();
+  },
+  all: async () => [...jobs.values()],
+  remove: async (id) => {
+    jobs.delete(id);
+    syncQueue();
+  },
+};
+
+/** Cancel a waiting task: it never runs and nothing is sent to the cloud for it. */
+export async function cancelQueued(id: string): Promise<void> {
+  const item = state.queue.find((entry) => entry.id === id);
+  await queue.remove(id);
+  if (item) announce(`Cancelled: ${item.title}`);
+}
+
+// --- The Kernel ------------------------------------------------------------------------------
+
 let adapter: FirebaseAdapter | null = null;
 let kernel: Kernel | null = null;
 
@@ -72,6 +165,7 @@ export function getKernel(): Kernel | null {
   kernel = createKernel({
     adapter,
     env: currentEnv,
+    queue,
     onTrace: (trace) => {
       const patch: Partial<RuntimeState> = { traces: [trace, ...state.traces].slice(0, 50) };
       // The first streamed on-device answer tells us how fast this device really is.
@@ -94,6 +188,7 @@ interface LanguageModelGlobal {
  * Firebase AI Logic; this only tells the UI whether the device can tutor locally.
  */
 export async function refreshDeviceStatus(): Promise<void> {
+  if (isPhoneDevice) return set({ device: "unsupported" });
   const api = (globalThis as { LanguageModel?: LanguageModelGlobal }).LanguageModel;
   if (!api) return set({ device: "unsupported" });
   try {
@@ -107,27 +202,99 @@ export async function refreshDeviceStatus(): Promise<void> {
   }
 }
 
-/** Start the on-device model download. Call from a click: Chrome requires a user gesture. */
+/** Below this much free quota the on-device model (a few gigabytes) cannot be stored. */
+const MODEL_SPACE_NEEDED_BYTES = 3 * 1024 ** 3;
+
+async function lackedSpace(): Promise<boolean> {
+  try {
+    const { quota, usage } = await navigator.storage.estimate();
+    return quota !== undefined && usage !== undefined && quota - usage < MODEL_SPACE_NEEDED_BYTES;
+  } catch {
+    return false;
+  }
+}
+
+/** Start or resume the on-device model download. Call from a click: Chrome requires a user gesture. */
 export async function prepareDevice(): Promise<void> {
   getKernel();
   if (!adapter) return;
-  set({ device: "downloading", downloadProgress: 0 });
+  let lastStep = 0;
+  set({ device: "downloading", deviceError: null, downloadProgress: 0 });
   try {
-    await adapter.prepareDevice((fraction) => set({ downloadProgress: fraction }));
+    await adapter.prepareDevice((fraction) => {
+      set({ downloadProgress: fraction });
+      // Announce at 25% steps, not on every percent.
+      const step = Math.floor(fraction * 4);
+      if (step > lastStep && step < 4) announce(`Getting this device ready: ${step * 25}%`);
+      lastStep = Math.max(lastStep, step);
+    });
     set({ device: "ready", downloadProgress: 1 });
+    announce("Offline tutoring is ready");
   } catch {
+    set({ deviceError: (await lackedSpace()) ? "space" : "stopped" });
     await refreshDeviceStatus();
   }
 }
 
-export async function refreshQueue(): Promise<void> {
-  const k = getKernel();
-  if (k) set({ queued: await k.queued() });
+/** Sign-out on a shared device: nothing one person queued or traced may carry over to the next. */
+export function clearSessionState(): void {
+  jobs.clear();
+  set({ traces: [], queue: [], queued: 0, deviceSpeed: "unknown" });
 }
 
-addEventListener("online", async () => {
+export function refreshQueue(): void {
+  syncQueue();
+}
+
+async function drainQueue() {
+  const k = getKernel();
+  if (!k || jobs.size === 0) return;
+  draining = true;
+  syncQueue();
+  try {
+    await k.drain();
+  } catch {
+    // A failed run leaves its job queued; the next reconnect tries again. It must not become an unhandled rejection.
+  } finally {
+    draining = false;
+    syncQueue();
+  }
+}
+
+addEventListener("online", () => {
   set({ online: true });
-  await getKernel()?.drain();
-  await refreshQueue();
+  announce("You're back online.");
+  void drainQueue();
 });
-addEventListener("offline", () => set({ online: false }));
+addEventListener("offline", () => {
+  set({ online: false });
+  announce(
+    isPhoneDevice
+      ? "You're offline. Reading, cards and multiple-choice practice still work."
+      : "You're offline. On-device tutoring still works.",
+  );
+});
+
+/**
+ * "Try to reconnect": the browser only fires `online` when its own state changes, so ask the network directly.
+ * Resolves with whether the app could reach its own server.
+ */
+export async function checkConnection(): Promise<boolean> {
+  try {
+    await fetch(`${location.origin}/icon.svg`, { cache: "no-store", method: "HEAD" });
+    if (!state.online) {
+      set({ online: true });
+      announce("You're back online.");
+      void drainQueue();
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Development only: lets a developer (or a browser test) put the runtime in any state to see every screen state.
+// `__learningOs.set({ device: "downloadable" })`. Removed from production builds.
+if (import.meta.env.DEV) {
+  (globalThis as Record<string, unknown>).__learningOs = { set, syncQueue, jobs };
+}

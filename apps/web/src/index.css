@@ -1,0 +1,389 @@
+/* apps/web/src/index.css — Learning OS theme for shadcn/ui (Tailwind v4). Generated from docs/design tokens; edit the tokens, not this block. */
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  --radius: 0.75rem;
+  --background: oklch(0.985 0.002 268);
+  --foreground: oklch(0.165 0.011 268);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.165 0.011 268);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.165 0.011 268);
+  --primary: oklch(0.53 0.2 275);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.968 0.004 268);
+  --secondary-foreground: oklch(0.21 0.013 268);
+  --muted: oklch(0.968 0.004 268);
+  --muted-foreground: oklch(0.446 0.018 268);
+  --accent: oklch(0.968 0.004 268);
+  --accent-foreground: oklch(0.21 0.013 268);
+  --destructive: oklch(0.42 0.14 27);
+  --border: oklch(0.929 0.007 268);
+  --input: oklch(0.64 0.016 268);
+  --ring: oklch(0.53 0.2 275);
+  --chart-1: oklch(0.55 0.16 255);
+  --chart-2: oklch(0.66 0.17 45);
+  --chart-3: oklch(0.62 0.13 165);
+  --chart-4: oklch(0.76 0.156 80);
+  --chart-5: oklch(0.62 0.16 330);
+  --sidebar: oklch(1 0 0);
+  --sidebar-foreground: oklch(0.446 0.018 268);
+  --sidebar-primary: oklch(0.53 0.2 275);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.97 0.014 275);
+  --sidebar-accent-foreground: oklch(0.46 0.18 275);
+  --sidebar-border: oklch(0.929 0.007 268);
+  --sidebar-ring: oklch(0.53 0.2 275);
+  /* Product tokens */
+  --destructive-foreground: oklch(1 0 0);
+  --muted-strong: oklch(0.929 0.007 268);
+  --disabled-foreground: oklch(0.64 0.016 268);
+  --primary-soft: oklch(0.97 0.014 275);
+  --primary-soft-foreground: oklch(0.46 0.18 275);
+  --primary-hover: oklch(0.46 0.18 275);
+  --inverse: oklch(0.21 0.013 268);
+  --inverse-foreground: oklch(0.985 0.002 268);
+  --inverse-accent: oklch(0.87 0.063 275);
+  --mark: oklch(0.925 0.158 100);
+  --selection: oklch(0.955 0.08 100);
+  --success: oklch(0.52 0.094 180);
+  --success-soft: oklch(0.97 0.03 180);
+  --warning: oklch(0.52 0.106 85);
+  --warning-soft: oklch(0.97 0.03 85);
+  --destructive-soft: oklch(0.97 0.014 27);
+  --success-foreground: oklch(1 0 0);
+  --inverse-hover: oklch(0.279 0.015 268);
+  --chart-device: oklch(0.62 0.112 180);
+  --chart-cloud: oklch(0.48 0.15 255);
+  --info: oklch(0.46 0.12 250);
+  --info-soft: oklch(0.97 0.014 250);
+  --run-device: oklch(0.52 0.094 180);
+  --run-device-bg: oklch(0.97 0.03 180);
+  --run-cloud: oklch(0.46 0.12 250);
+  --run-cloud-bg: oklch(0.97 0.014 250);
+  --run-queued: oklch(0.52 0.106 85);
+  --run-queued-bg: oklch(0.97 0.03 85);
+  --mastery-0: oklch(0.968 0.004 268);
+  --mastery-1: oklch(0.88 0.06 305);
+  --mastery-2: oklch(0.76 0.11 305);
+  --mastery-3: oklch(0.56 0.15 305);
+  --mastery-4: oklch(0.44 0.15 305);
+  --mastery-0-ink: oklch(0.165 0.011 268);
+  --mastery-1-ink: oklch(0.165 0.011 268);
+  --mastery-2-ink: oklch(0.165 0.011 268);
+  --mastery-3-ink: oklch(1 0 0);
+  --mastery-4-ink: oklch(1 0 0);
+  --paper: oklch(1 0 0);
+  --paper-rule: oklch(0.929 0.007 268);
+  --pen: oklch(0.165 0.011 268);
+  --scrim: oklch(0.21 0.013 268 / 0.45);
+}
+
+/* High contrast: an added light theme, chosen in Settings › Reader › Theme. The app sets class="contrast" on <html> (never together with .dark). */
+.contrast {
+  --background: oklch(1 0 0);
+  --foreground: oklch(0 0 0);
+  --card-foreground: oklch(0 0 0);
+  --popover-foreground: oklch(0 0 0);
+  --primary: oklch(0.39 0.15 275);
+  --muted-foreground: oklch(0.279 0.015 268);
+  --destructive: oklch(0.36 0.12 27);
+  --border: oklch(0.554 0.018 268);
+  --input: oklch(0.21 0.013 268);
+  --ring: oklch(0 0 0);
+  --sidebar-foreground: oklch(0.279 0.015 268);
+  --sidebar-accent-foreground: oklch(0.32 0.115 275);
+  --primary-soft-foreground: oklch(0.32 0.115 275);
+  --success: oklch(0.4 0.1 180);
+  --warning: oklch(0.4 0.09 85);
+  --info: oklch(0.38 0.11 250);
+  --run-device: oklch(0.4 0.1 180);
+  --run-cloud: oklch(0.38 0.11 250);
+  --run-queued: oklch(0.4 0.09 85);
+}
+
+.dark {
+  --background: oklch(0.165 0.012 268);
+  --foreground: oklch(0.965 0.004 268);
+  --card: oklch(0.205 0.012 268);
+  --card-foreground: oklch(0.965 0.004 268);
+  --popover: oklch(0.245 0.012 268);
+  --popover-foreground: oklch(0.965 0.004 268);
+  --primary: oklch(0.74 0.12 275);
+  --primary-foreground: oklch(0.165 0.012 268);
+  --secondary: oklch(0.27 0.012 268);
+  --secondary-foreground: oklch(0.965 0.004 268);
+  --muted: oklch(0.255 0.012 268);
+  --muted-foreground: oklch(0.73 0.014 268);
+  --accent: oklch(0.27 0.012 268);
+  --accent-foreground: oklch(0.965 0.004 268);
+  --destructive: oklch(0.74 0.12 27);
+  --border: oklch(0.31 0.012 268);
+  --input: oklch(0.53 0.016 268);
+  --ring: oklch(0.74 0.12 275);
+  --chart-1: oklch(0.62 0.14 255);
+  --chart-2: oklch(0.62 0.15 45);
+  --chart-3: oklch(0.62 0.12 165);
+  --chart-4: oklch(0.66 0.13 80);
+  --chart-5: oklch(0.6 0.14 330);
+  --sidebar: oklch(0.205 0.012 268);
+  --sidebar-foreground: oklch(0.73 0.014 268);
+  --sidebar-primary: oklch(0.74 0.12 275);
+  --sidebar-primary-foreground: oklch(0.165 0.012 268);
+  --sidebar-accent: oklch(0.3 0.06 275);
+  --sidebar-accent-foreground: oklch(0.85 0.074 275);
+  --sidebar-border: oklch(0.31 0.012 268);
+  --sidebar-ring: oklch(0.74 0.12 275);
+  /* Product tokens */
+  --destructive-foreground: oklch(0.165 0.012 268);
+  --muted-strong: oklch(0.31 0.012 268);
+  --disabled-foreground: oklch(0.5 0.012 268);
+  --primary-soft: oklch(0.3 0.06 275);
+  --primary-soft-foreground: oklch(0.85 0.074 275);
+  --primary-hover: oklch(0.8 0.1 275);
+  --inverse: oklch(0.93 0.006 268);
+  --inverse-foreground: oklch(0.2 0.012 268);
+  --inverse-accent: oklch(0.46 0.17 275);
+  --mark: oklch(0.43 0.08 100);
+  --selection: oklch(0.36 0.06 100);
+  --success: oklch(0.86 0.1 180);
+  --success-soft: oklch(0.29 0.045 180);
+  --warning: oklch(0.82 0.1 85);
+  --warning-soft: oklch(0.29 0.045 85);
+  --destructive-soft: oklch(0.29 0.045 27);
+  --success-foreground: oklch(0.165 0.012 268);
+  --inverse-hover: oklch(0.86 0.006 268);
+  --chart-device: oklch(0.86 0.1 180);
+  --chart-cloud: oklch(0.72 0.12 250);
+  --info: oklch(0.72 0.1 250);
+  --info-soft: oklch(0.29 0.045 250);
+  --run-device: oklch(0.86 0.1 180);
+  --run-device-bg: oklch(0.29 0.045 180);
+  --run-cloud: oklch(0.72 0.1 250);
+  --run-cloud-bg: oklch(0.29 0.045 250);
+  --run-queued: oklch(0.82 0.1 85);
+  --run-queued-bg: oklch(0.29 0.045 85);
+  --mastery-0: oklch(0.255 0.012 268);
+  --mastery-1: oklch(0.36 0.07 305);
+  --mastery-2: oklch(0.5 0.11 305);
+  --mastery-3: oklch(0.66 0.12 305);
+  --mastery-4: oklch(0.82 0.09 305);
+  --mastery-0-ink: oklch(0.965 0.004 268);
+  --mastery-1-ink: oklch(0.965 0.004 268);
+  --mastery-2-ink: oklch(0.965 0.004 268);
+  --mastery-3-ink: oklch(0.165 0.012 268);
+  --mastery-4-ink: oklch(0.165 0.012 268);
+  --paper: oklch(0.205 0.012 268);
+  --paper-rule: oklch(0.31 0.012 268);
+  --pen: oklch(0.965 0.004 268);
+  --scrim: oklch(0 0 0 / 0.6);
+}
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 8px);
+  --radius-md: calc(var(--radius) - 4px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Sora", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Source Serif 4", Georgia, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  /* Type scale (1.2 from 14) as Tailwind text utilities */
+  --text-caption: 12px; --text-caption--line-height: 16px;
+  --text-body: 14px; --text-body--line-height: 21px;
+  --text-body-l: 17px; --text-body-l--line-height: 26px;
+  --text-title-s: 17px; --text-title-s--line-height: 24px;
+  --text-title-m: 20px; --text-title-m--line-height: 28px;
+  --text-title-l: 24px; --text-title-l--line-height: 32px;
+  --text-stat: 29px; --text-stat--line-height: 36px;
+  --text-display: 35px; --text-display--line-height: 42px;
+  --text-reader: 17px; --text-reader--line-height: 28px;
+  /* Elevation and motion */
+  --shadow-popover: 0 8px 24px oklch(0.21 0.013 268 / 0.12);
+  --shadow-dialog: 0 24px 64px oklch(0.21 0.013 268 / 0.18);
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --animate-duration-fast: 120ms; --animate-duration-panel: 200ms; --animate-duration-page: 320ms;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-muted-strong: var(--muted-strong);
+  --color-disabled-foreground: var(--disabled-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-soft-foreground: var(--primary-soft-foreground);
+  --color-primary-hover: var(--primary-hover);
+  --color-inverse: var(--inverse);
+  --color-inverse-foreground: var(--inverse-foreground);
+  --color-inverse-accent: var(--inverse-accent);
+  --color-mark: var(--mark);
+  --color-selection: var(--selection);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-success-foreground: var(--success-foreground);
+  --color-inverse-hover: var(--inverse-hover);
+  --color-chart-device: var(--chart-device);
+  --color-chart-cloud: var(--chart-cloud);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-run-device: var(--run-device);
+  --color-run-device-bg: var(--run-device-bg);
+  --color-run-cloud: var(--run-cloud);
+  --color-run-cloud-bg: var(--run-cloud-bg);
+  --color-run-queued: var(--run-queued);
+  --color-run-queued-bg: var(--run-queued-bg);
+  --color-mastery-0: var(--mastery-0);
+  --color-mastery-1: var(--mastery-1);
+  --color-mastery-2: var(--mastery-2);
+  --color-mastery-3: var(--mastery-3);
+  --color-mastery-4: var(--mastery-4);
+  --color-mastery-0-ink: var(--mastery-0-ink);
+  --color-mastery-1-ink: var(--mastery-1-ink);
+  --color-mastery-2-ink: var(--mastery-2-ink);
+  --color-mastery-3-ink: var(--mastery-3-ink);
+  --color-mastery-4-ink: var(--mastery-4-ink);
+  --color-paper: var(--paper);
+  --color-paper-rule: var(--paper-rule);
+  --color-pen: var(--pen);
+}
+
+@layer base {
+  * { @apply border-border outline-ring; }
+  body { @apply bg-background text-foreground; }
+}
+
+/*
+ * App base. Everything above is the generated theme block (single source of colour, radius and chart
+ * variables); everything below only wires fonts, focus, motion and touch targets to it.
+ */
+
+/* Fonts are self-hosted (@fontsource) so the shell loads offline. Variable builds, so only the named weights are used. */
+@theme inline {
+  --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Sora Variable", "Sora", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Source Serif 4 Variable", "Source Serif 4", Georgia, serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace;
+  --shadow-dialog: 0 24px 64px oklch(0.21 0.013 268 / 0.18);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  body {
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 21px;
+    -webkit-font-smoothing: antialiased;
+  }
+  /* Focus ring: 2 px solid ring colour with a 2 px offset, on every surface. */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  /* The Stage takes focus from the skip link, and each page's h1 after navigation; neither needs a ring. */
+  main:focus,
+  h1:focus,
+  h2:focus {
+    outline: none;
+  }
+  /* Overlay scrims come from the theme. */
+  [data-slot="dialog-overlay"],
+  [data-slot="sheet-overlay"],
+  [data-slot="drawer-overlay"] {
+    background-color: var(--scrim);
+  }
+  /* Elevation: popovers and menus use shadow-popover, dialogs and sheets shadow-dialog. */
+  [data-slot="popover-content"],
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="tooltip-content"] {
+    box-shadow: var(--shadow-popover);
+  }
+  [data-slot="dialog-content"],
+  [data-slot="sheet-content"],
+  [data-slot="drawer-content"] {
+    box-shadow: var(--shadow-dialog);
+  }
+  /* Tooltips are the inverse surface. */
+  [data-slot="tooltip-content"] {
+    background-color: var(--inverse);
+    color: var(--inverse-foreground);
+  }
+}
+
+/* Touch targets: 44 px under a coarse pointer, whatever the screen width. */
+@media (pointer: coarse) {
+  [role="menuitem"],
+  [role="menuitemradio"],
+  [role="menuitemcheckbox"],
+  [cmdk-item],
+  [role="tab"],
+  [data-slot="radio-group-item"] {
+    min-height: 44px;
+  }
+}
+
+/* Forced colours (Windows high contrast): keep the current item, focus ring and selection visible. */
+@media (forced-colors: active) {
+  /* Tailwind's outline-none removes the outline and the ring is a box-shadow, which forced colours drops: draw a real outline. */
+  :focus-visible {
+    outline-style: solid;
+    outline-width: 2px;
+    outline-offset: 2px;
+    outline-color: Highlight;
+  }
+  [data-active="true"],
+  [aria-current="page"],
+  [data-selected="true"],
+  [data-state="checked"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
+/* Reduced motion removes movement everywhere; fades stay under 120 ms. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
