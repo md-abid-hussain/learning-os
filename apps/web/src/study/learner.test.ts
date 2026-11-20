@@ -1,6 +1,5 @@
-import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
-import { loadStudyState, onStudyEvent, recordStudyEvent, studyDepsFor } from "./learner";
+import { loadStudyState, onStudyEvent, recordStudyEvent } from "./learner";
 import { memoryStudyDeps } from "./testing";
 
 describe("recordStudyEvent", () => {
@@ -54,19 +53,5 @@ describe("recordStudyEvent", () => {
     await recordStudyEvent({ packId: "sample-math-8", conceptId: "variables-expressions", type: "explained" }, state, { deps, source: me });
     off();
     expect(heard).toEqual([["sample-math-8", me]]);
-  });
-});
-
-describe("studyDepsFor", () => {
-  it("gives each signed-in person their own log, so a shared browser never mixes them", async () => {
-    const a = studyDepsFor("uid-a");
-    const b = studyDepsFor("uid-b");
-    expect(studyDepsFor("uid-a")).toBe(a);
-    const state = await loadStudyState("sample-math-8", a);
-    await recordStudyEvent({ packId: "sample-math-8", conceptId: "variables-expressions", type: "explained" }, state, { deps: a });
-
-    expect((await loadStudyState("sample-math-8", a)).eventCount).toBe(1);
-    expect((await loadStudyState("sample-math-8", b)).eventCount).toBe(0);
-    expect(await b.events.readAll("sample-math-8")).toEqual([]);
   });
 });

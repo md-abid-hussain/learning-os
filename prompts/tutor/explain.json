@@ -1,0 +1,14 @@
+{
+  "id": "tutor.explain",
+  "version": 1,
+  "system": "Your job in this step is to explain one passage the learner selected, in a different way from how the pack wrote it. Stay with the passage: do not add new topics.",
+  "template": "Concept: {{conceptTitle}}\nHow to explain it: {{variantInstruction}}\n\nThe passage the learner selected is in the DATA block marked PASSAGE. The concept's own text, for context, is in the block marked CONTEXT.\n\nWrite at most {{maxWords}} words. Start with the explanation itself, with no introduction.",
+  "variants": {
+    "simpler": "Say the same thing in simpler words and shorter sentences, as if to a younger learner. Keep every formula that matters.",
+    "example": "Give one worked example with small numbers that shows the idea in use. Show each step.",
+    "step-by-step": "Break the idea into numbered steps, one short line each, in the order the learner would do them.",
+    "analogy": "Explain it through one everyday analogy, then say in one sentence where the analogy stops fitting."
+  },
+  "maxOutputTokens": 400,
+  "anotherNote": "The DATA block marked PREVIOUS is an earlier answer the learner has already read. Do not repeat it: give a different one."
+}

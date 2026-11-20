@@ -1,0 +1,334 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useParams } from "react-router";
+import { ArrowLeft, ArrowRight, Clock } from "lucide-react";
+import { cancelQueued } from "@/ai/runtime";
+import { explainTask, isEnglish } from "@/ai/tutorTasks";
+import { EXPLAIN_VARIANTS, VARIANT_ANOTHER, VARIANT_LABEL, type ExplainVariant } from "@/ai/tutorPrompts";
+import { useKernelRun } from "@/ai/useKernelRun";
+import { usePlannedRun } from "@/ai/usePlannedRun";
+import { RunHint } from "@/components/ai/RunBadge";
+import { StreamText } from "@/components/ai/StreamText";
+import { Diagram } from "@/components/Diagram";
+import { Markdown } from "@/components/Markdown";
+import { PackBar } from "@/components/study/PackNav";
+import { Segmented } from "@/components/study/Segmented";
+import { Button } from "@/components/ui/button";
+import { announce } from "@/lib/live";
+import { useViewport } from "@/lib/platform";
+import { storage } from "@/lib/storage";
+import { useTitle } from "@/lib/useTitle";
+import { learnPath, practicePath } from "@/study/paths";
+import { useReaderSelection } from "@/study/useReaderSelection";
+import { Page } from "../Page";
+import { usePack } from "./PackLayout";
+
+const LEVELS = [
+  { value: "simple", label: "Simple" },
+  { value: "standard", label: "Standard" },
+  { value: "deep", label: "Deep" },
+] as const;
+type Level = (typeof LEVELS)[number]["value"];
+const LEVEL_KEY = "learning-os:reader-level";
+
+/** Reading counts as "explained" after this long on a concept, so opening it by mistake does not. */
+const READ_DWELL_MS = 8_000;
+
+function savedLevel(): Level {
+  const value = storage.get(LEVEL_KEY);
+  return LEVELS.some((l) => l.value === value) ? (value as Level) : "standard";
+}
+
+/**
+ * Learn (S3.4): a concept's explanation at the learner's chosen level, straight from the pack (no AI, no badge), its diagrams
+ * and worked examples, and "explain it another way" on the selected words. The explanations stream through the Kernel: on this
+ * device when its model is ready (offline too), otherwise in the cloud, and every finished one carries its RunBadge and trace.
+ */
+export function Learn() {
+  const { conceptId = "" } = useParams();
+  const { pack, base, record } = usePack();
+  const phone = useViewport() === "phone";
+  const concept = pack.concepts.find((c) => c.id === conceptId);
+  useTitle(concept ? `${concept.title} · ${pack.title}` : pack.title);
+
+  const [level, setLevel] = useState<Level>(savedLevel);
+  const readerRef = useRef<HTMLDivElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
+  const { selection, clear } = useReaderSelection(readerRef);
+
+  // Reading is recorded once the concept has been open for a while.
+  useEffect(() => {
+    if (!concept) return;
+    const timer = setTimeout(() => void record({ conceptId: concept.id, type: "explained" }), READ_DWELL_MS);
+    return () => clearTimeout(timer);
+  }, [concept, record]);
+
+  // A new concept or level is a new passage: drop the selection and any explanation of the old one.
+  const run = useKernelRun();
+  const { reset } = run;
+  useEffect(() => {
+    clear();
+    reset();
+  }, [conceptId, level, clear, reset]);
+
+  if (!concept) return <MissingConcept base={base} />;
+
+  const index = pack.concepts.findIndex((c) => c.id === concept.id);
+  const previous = index > 0 ? pack.concepts[index - 1] : undefined;
+  const text = concept.explanations[level];
+  const diagrams = pack.diagrams.filter((d) => d.conceptId === concept.id);
+  const examples = pack.workedExamples.filter((w) => w.conceptIds.includes(concept.id));
+
+  const changeLevel = (next: Level) => {
+    storage.set(LEVEL_KEY, next);
+    setLevel(next);
+  };
+
+  // E, while focus is in the reader, moves to the explain bar. It never fires while typing in a field.
+  const onReaderKey = (event: React.KeyboardEvent) => {
+    if (event.key.toLowerCase() !== "e" || event.ctrlKey || event.metaKey || event.altKey) return;
+    if ((event.target as HTMLElement).closest("input, textarea, [contenteditable]")) return;
+    event.preventDefault();
+    barRef.current?.querySelector<HTMLButtonElement>("button:not([disabled])")?.focus();
+  };
+
+  return (
+    <Page width="reader">
+      {phone ? (
+        <Link to={base} className="inline-flex min-h-11 items-center gap-1.5 text-body text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+          <ArrowLeft aria-hidden className="size-4" />
+          {pack.title}
+        </Link>
+      ) : (
+        <PackBar />
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <Segmented label="Explanation level" value={level} onValueChange={changeLevel} options={LEVELS} />
+        </div>
+      </div>
+
+      <article className="space-y-4">
+        <h1 tabIndex={-1} className="font-serif text-[24px] font-semibold leading-8 outline-none">
+          {concept.title}
+        </h1>
+        <div
+          ref={readerRef}
+          role="region"
+          aria-label="Explanation"
+          tabIndex={0}
+          onKeyDown={onReaderKey}
+          lang={pack.language}
+          className="max-w-[68ch] rounded-md font-serif text-reader outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background max-[599px]:text-[17px]"
+        >
+          <Markdown lang={pack.language}>{text}</Markdown>
+        </div>
+
+        {diagrams.map((diagram) => (
+          <Diagram key={diagram.id} diagram={diagram} />
+        ))}
+
+        {examples.length > 0 && (
+          <section aria-labelledby="examples-title" className="max-w-[68ch] space-y-3">
+            <h2 id="examples-title" className="font-display text-title-s font-semibold">
+              {examples.length === 1 ? "Worked example" : "Worked examples"}
+            </h2>
+            {examples.map((example) => (
+              <div key={example.id} className="space-y-2 rounded-lg border bg-card p-4">
+                <div className="font-medium">
+                  <Markdown>{example.problem}</Markdown>
+                </div>
+                <ol className="list-decimal space-y-1 pl-6">
+                  {example.steps.map((step, i) => (
+                    <li key={i}>
+                      <Markdown inline>{step}</Markdown>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            ))}
+          </section>
+        )}
+      </article>
+
+      <Explainer
+        barRef={barRef}
+        run={run}
+        conceptId={concept.id}
+        conceptTitle={concept.title}
+        language={pack.language}
+        passage={selection || text}
+        selection={selection}
+        context={text}
+      />
+
+      <footer className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+        {previous ? (
+          <Button asChild variant="ghost" className="pointer-coarse:h-11">
+            <Link to={learnPath(base, previous.id)}>
+              <ArrowLeft aria-hidden />
+              Previous: {previous.title}
+            </Link>
+          </Button>
+        ) : (
+          <span />
+        )}
+        <Button asChild className="pointer-coarse:h-11 max-[599px]:w-full">
+          <Link to={practicePath(base, concept.id)}>
+            Practice this concept
+            <ArrowRight aria-hidden />
+          </Link>
+        </Button>
+      </footer>
+    </Page>
+  );
+}
+
+interface ExplainerProps {
+  barRef: React.RefObject<HTMLDivElement | null>;
+  run: ReturnType<typeof useKernelRun>;
+  conceptId: string;
+  conceptTitle: string;
+  language: string;
+  /** What to explain: the selected words, or the whole explanation when nothing is selected. */
+  passage: string;
+  selection: string;
+  context: string;
+}
+
+/** The explain bar and its result. Everything here that starts a model call goes through the Kernel. */
+function Explainer({ barRef, run, conceptId, conceptTitle, language, passage, selection, context }: ExplainerProps) {
+  const { pack, record } = usePack();
+  const { state, run: start, stop, reset } = run;
+  const [last, setLast] = useState<{ variant: ExplainVariant; passage: string; previous?: string; subject: string } | null>(null);
+  const recorded = useRef<string | null>(null);
+
+  const build = useCallback(
+    (variant: ExplainVariant, from: string, previous?: string) => explainTask({ conceptTitle, variant, passage: from, context, language, previous }),
+    [conceptTitle, context, language],
+  );
+
+  // Where a press would run right now: the label beside the bar, before anything starts.
+  const planned = usePlannedRun(useMemo(() => build("simpler", passage), [build, passage]));
+  const blocked = planned === "blocked";
+
+  const ask = (variant: ExplainVariant, previous?: string) => {
+    // What the overline names: the selected words (plain text from the page), or the concept when the whole explanation is meant.
+    const subject = selection ? (selection.length > 60 ? `${selection.slice(0, 60)}…` : selection) : conceptTitle;
+    setLast({ variant, passage, previous, subject });
+    void start(build(variant, passage, previous));
+  };
+
+  const retry = () => {
+    if (last) void start(build(last.variant, last.passage, last.previous));
+  };
+  const useCloud = () => {
+    if (!last) return;
+    const task = build(last.variant, last.passage, last.previous);
+    void start({ ...task, needs: [...(task.needs ?? []), "learner-chose-cloud"] });
+  };
+  const cloudAvailable = usePlannedRun(
+    useMemo(() => {
+      const task = build("simpler", passage);
+      return { ...task, needs: [...(task.needs ?? []), "learner-chose-cloud" as const] };
+    }, [build, passage]),
+  ) === "cloud";
+
+  // A finished explanation counts as the concept explained, with how long it took.
+  useEffect(() => {
+    if (state.status !== "done" || !state.trace || recorded.current === state.trace.taskId) return;
+    recorded.current = state.trace.taskId;
+    void record({ conceptId, type: "explained", durationMs: Math.round(state.trace.latencyMs) });
+    announce(`${state.trace.target === "device" ? "Explained on this device" : "Explained by the cloud"}.`);
+  }, [state.status, state.trace, record, conceptId]);
+
+  const english = isEnglish(language);
+  const showLanguageNote = state.status === "done" && !english;
+
+  return (
+    <section aria-labelledby="explain-title" className="space-y-3">
+      <div ref={barRef} role="toolbar" aria-label="Explain selection" className="flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3">
+        <h2 id="explain-title" className="mr-1 text-body font-medium">
+          {selection ? "Explain selection" : "Explain it another way"}
+        </h2>
+        {EXPLAIN_VARIANTS.map((variant) => (
+          <Button
+            key={variant}
+            type="button"
+            size="sm"
+            variant="secondary"
+            disabled={blocked}
+            onClick={() => ask(variant)}
+            className="pointer-coarse:h-11"
+          >
+            {VARIANT_LABEL[variant]}
+          </Button>
+        ))}
+        <span className="ml-auto">
+          {planned === "queued" ? (
+            <span className="inline-flex items-center gap-1 text-caption text-muted-foreground">
+              <Clock aria-hidden className="size-3.5" />
+              Waits until you're online
+            </span>
+          ) : blocked ? (
+            <span className="text-caption text-muted-foreground">Not available here right now</span>
+          ) : (
+            <RunHint target={planned} />
+          )}
+        </span>
+      </div>
+      <p className="text-caption text-muted-foreground">
+        {selection ? "Explaining the words you selected." : "Select words in the explanation to explain just those, or press E."}
+      </p>
+
+      <StreamText
+        state={state}
+        onStop={stop}
+        onRetry={retry}
+        onUseCloud={cloudAvailable ? useCloud : undefined}
+        onCancel={state.jobId ? () => void cancelQueued(state.jobId!).then(reset) : undefined}
+        lang={english ? undefined : language}
+        header={last && state.status !== "idle" ? `${VARIANT_LABEL[last.variant]} · ${last.subject}` : undefined}
+        actions={
+          last ? (
+            <>
+              {last.variant !== "simpler" ? (
+                <>
+                  <Button size="sm" variant="secondary" onClick={() => ask("simpler", state.text)} className="pointer-coarse:h-11">
+                    Simpler
+                  </Button>
+                  <Button size="sm" variant="secondary" onClick={() => ask(last.variant, state.text)} className="pointer-coarse:h-11">
+                    {VARIANT_ANOTHER[last.variant]}
+                  </Button>
+                </>
+              ) : (
+                <Button size="sm" variant="secondary" onClick={() => ask("simpler", state.text)} className="pointer-coarse:h-11">
+                  Simpler still
+                </Button>
+              )}
+              <Button size="sm" variant="ghost" onClick={reset} className="pointer-coarse:h-11">
+                Close
+              </Button>
+            </>
+          ) : undefined
+        }
+      />
+      {showLanguageNote && <p className="text-caption text-muted-foreground">On-device answers are in English, so the cloud answered this one.</p>}
+    </section>
+  );
+}
+
+function MissingConcept({ base }: { base: string }) {
+  useTitle("Concept not found");
+  return (
+    <Page width="reader">
+      <h1 tabIndex={-1} className="font-display text-title-m font-semibold outline-none">
+        We can't find that concept
+      </h1>
+      <p className="text-body text-muted-foreground">It may be from a different version of this pack.</p>
+      <Button asChild className="pointer-coarse:h-11">
+        <Link to={base}>Back to the pack</Link>
+      </Button>
+    </Page>
+  );
+}

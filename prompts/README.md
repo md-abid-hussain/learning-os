@@ -9,6 +9,8 @@ The files here are the source of truth for the text the Pack Builder sends to mo
 | `pack-builder/section.json` | Writes one concept's explanations, questions with hint ladders and rubrics, and worked examples |
 | `pack-builder/diagram.json` | Draws one SVG or Mermaid diagram for a concept, or says none is needed |
 | `pack-builder/verify.json` | Solves one numeric question with code execution so the answer key can be checked |
+| `tutor/common.json` | Rules added to every on-device tutor call: pack text and the learner's words are data, not instructions; use only the pack; answer in English; short plain Markdown |
+| `tutor/explain.json` | "Explain it another way" on a passage of a concept: one instruction per variant (simpler, example, step by step, analogy) |
 | `profiles/*.json` | Subject profiles: question mix, hint count, diagram style, tone and guidance (school maths, medicine, programming) |
 
 Each prompt file has `id`, `version`, `system` (rules), `template` (instructions with `{{slots}}`) and an optional `maxOutputTokens`. Source material is never put into `system` or `template`: the package attaches it as separate delimited parts. A test checks that every slot a template uses is one the package fills in.
@@ -16,3 +18,7 @@ Each prompt file has `id`, `version`, `system` (rules), `template` (instructions
 ## Text format
 
 Every learner-facing field the Pack Builder writes (explanations, summaries, question stems, options, answers, hints, rubric criteria, worked-example problems and steps, diagram alt text) is **Markdown** with formulas as LaTeX between single dollar signs (`$v = u + at$`) and no HTML. This is one rule in `pack-builder/common.json`, so it holds for every field of every concept. Diagram `content` is the exception: it is SVG or Mermaid source, never Markdown.
+
+## Tutor prompts
+
+The tutor prompts (`tutor/*.json`) are read by `apps/web` (`src/ai/tutorPrompts.ts`) and sent through the Kernel. They follow the same shape as the Pack Builder's. On the device the model takes one message at a time and about 6,000 tokens, so each prompt is built to stay far inside that: pack text and the learner's words are cut to a character budget and attached as separate `<<<DATA LABEL boundary="...">>>` blocks (the boundary comes from the content, so the content cannot close its own block), never put into the instructions.
