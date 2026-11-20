@@ -98,28 +98,37 @@
       "kind": "text",
       "path": "docs/design/design-system.md",
       "rev": 1,
-      "note": "DictationField",
       "anchor": "transcribed in the cloud through Firebase AI Logic",
-      "line": 685
+      "line": 685,
+      "note": "DictationField"
     },
     {
       "id": "m11",
       "kind": "text",
       "path": "docs/design/screen-specs.md",
       "rev": 1,
-      "note": "Dictation purpose",
       "anchor": "transcribed in the cloud through Firebase AI Logic",
-      "line": 2730
+      "line": 2730,
+      "note": "Dictation purpose"
     },
     {
       "id": "m12",
       "kind": "text",
       "path": "docs/design/screen-specs.md",
       "rev": 1,
-      "note": "Android route",
       "anchor": "Firebase AI Logic Android SDK, not ML Kit",
-      "line": 3314
+      "line": 3314,
+      "note": "Android route"
+    },
+    {
+      "id": "m13",
+      "kind": "text",
+      "path": "apps/web/src/pages/Device.tsx",
+      "rev": 1,
+      "note": "device page",
+      "anchor": "Short tasks like hints, explanations and grading run on this device when it's ready. Longer tasks, web research and audio use the cloud. Every result shows where it ran.",
+      "line": 72
     }
   ],
-  "next": 13
+  "next": 14
 }

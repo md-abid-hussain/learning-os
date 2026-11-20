@@ -4,7 +4,7 @@
   "description": "A learning workspace where the cloud prepares course material once and your device tutors offline.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f6f7f9",
-  "theme_color": "#2f4fd8",
+  "background_color": "#f9fafb",
+  "theme_color": "#f9fafb",
   "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
 }
