@@ -1,0 +1,25 @@
+{
+  "name": "@learning-os/learner-model",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./dexie": "./src/dexie.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "coverage": "vitest run --coverage",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@learning-os/schema": "workspace:*",
+    "dexie": "^4.4.7",
+    "ts-fsrs": "^6.0.0"
+  },
+  "devDependencies": {
+    "@vitest/coverage-v8": "^5.1.1",
+    "fake-indexeddb": "^6.2.8",
+    "fast-check": "^4.10.3"
+  }
+}
