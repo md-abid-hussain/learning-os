@@ -11,6 +11,8 @@ The files here are the source of truth for the text the Pack Builder sends to mo
 | `pack-builder/verify.json` | Solves one numeric question with code execution so the answer key can be checked |
 | `tutor/common.json` | Rules added to every on-device tutor call: pack text and the learner's words are data, not instructions; use only the pack; answer in English; short plain Markdown |
 | `tutor/explain.json` | "Explain it another way" on a passage of a concept: one instruction per variant (simpler, example, step by step, analogy) |
+| `tutor/hint.json` | One hint for a wrong numeric answer. The model sees the answer key so it does not mislead, and the app checks its hint against the key in code before showing it |
+| `tutor/grade.json` | Grades a written answer against the pack's rubric: marks and a reason per criterion, one feedback sentence naming the first thing wrong, and a confidence from 0 to 1 |
 | `profiles/*.json` | Subject profiles: question mix, hint count, diagram style, tone and guidance (school maths, medicine, programming) |
 
 Each prompt file has `id`, `version`, `system` (rules), `template` (instructions with `{{slots}}`) and an optional `maxOutputTokens`. Source material is never put into `system` or `template`: the package attaches it as separate delimited parts. A test checks that every slot a template uses is one the package fills in.

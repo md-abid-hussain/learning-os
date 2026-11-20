@@ -2,6 +2,8 @@ import type { Part } from "@learning-os/kernel";
 import { z } from "zod";
 import common from "../../../../prompts/tutor/common.json";
 import explain from "../../../../prompts/tutor/explain.json";
+import grade from "../../../../prompts/tutor/grade.json";
+import hint from "../../../../prompts/tutor/hint.json";
 
 /**
  * Tutor prompts are data (ADR-005): `prompts/tutor/*.json` is the source of truth and nothing here hard-codes prompt text.
@@ -27,6 +29,8 @@ const ExplainFileSchema = PromptFileSchema.extend({
 
 export const COMMON = PromptFileSchema.parse(common);
 export const EXPLAIN = ExplainFileSchema.parse(explain);
+export const HINT = PromptFileSchema.extend({ template: z.string().min(1) }).parse(hint);
+export const GRADE = PromptFileSchema.extend({ template: z.string().min(1) }).parse(grade);
 
 export const EXPLAIN_VARIANTS = ["simpler", "example", "step-by-step", "analogy"] as const;
 export type ExplainVariant = (typeof EXPLAIN_VARIANTS)[number];
@@ -143,5 +147,58 @@ ${EXPLAIN.anotherNote}` : text },
       ...(previous ? [dataPart("PREVIOUS", clip(previous, EXPLAIN_LIMITS.previous))] : []),
     ],
     maxOutputTokens: EXPLAIN.maxOutputTokens ?? 400,
+  };
+}
+
+// ------------------------------------------------------------------ hints and grading
+
+/** Characters of each part sent with a hint or grade request. A written answer is not cut short: if it is too long for the
+ * device, the Kernel moves the task to the cloud, which is what the screen then says. */
+export const HINT_LIMITS = { stem: 2_400, attempt: 600, earlier: 1_200, key: 1_200, maxWords: 45 } as const;
+export const GRADE_LIMITS = { stem: 3_000, rubric: 3_000, reference: 3_000, answer: 40_000 } as const;
+
+export interface HintInput {
+  questionType: string;
+  stem: string;
+  attempt: string;
+  earlierHints: string[];
+  /** For the model only, so its hint does not mislead. The code checks the result against it before it is shown. */
+  answerKey: string;
+}
+
+export function buildHint(input: HintInput): ExplainRequest {
+  const text = renderTemplate(HINT.template, { questionType: cleanLine(input.questionType, 20), maxWords: HINT_LIMITS.maxWords });
+  return {
+    system: [COMMON.system, HINT.system].join(String.fromCharCode(10, 10)),
+    parts: [
+      { type: "text", text },
+      dataPart("QUESTION", clip(input.stem, HINT_LIMITS.stem)),
+      dataPart("ATTEMPT", clip(input.attempt, HINT_LIMITS.attempt)),
+      dataPart("EARLIER HINTS", clip(input.earlierHints.length ? input.earlierHints.map((h, i) => `${i + 1}. ${h}`).join(String.fromCharCode(10)) : "(none)", HINT_LIMITS.earlier)),
+      dataPart("ANSWER KEY", clip(input.answerKey, HINT_LIMITS.key)),
+    ],
+    maxOutputTokens: HINT.maxOutputTokens ?? 120,
+  };
+}
+
+export interface GradeInput {
+  stem: string;
+  rubric: readonly { id: string; description: string; marks: number }[];
+  reference: string;
+  answer: string;
+}
+
+export function buildGrade(input: GradeInput): ExplainRequest {
+  const rubric = input.rubric.map((c) => `${c.id} | ${c.marks} ${c.marks === 1 ? "mark" : "marks"} | ${c.description}`).join(String.fromCharCode(10));
+  return {
+    system: [COMMON.system, GRADE.system].join(String.fromCharCode(10, 10)),
+    parts: [
+      { type: "text", text: GRADE.template },
+      dataPart("QUESTION", clip(input.stem, GRADE_LIMITS.stem)),
+      dataPart("RUBRIC", clip(rubric, GRADE_LIMITS.rubric)),
+      dataPart("REFERENCE", clip(input.reference, GRADE_LIMITS.reference)),
+      dataPart("ANSWER", clip(input.answer, GRADE_LIMITS.answer)),
+    ],
+    maxOutputTokens: GRADE.maxOutputTokens ?? 700,
   };
 }

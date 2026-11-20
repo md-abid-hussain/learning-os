@@ -66,6 +66,7 @@ const STUBS: { app: AppId; path: string }[] = [
 // opened, as separate files that the service worker caches with the rest of the shell, so they still open offline.
 const PackLayout = lazy(() => import("@/pages/pack/PackLayout").then((m) => ({ default: m.PackLayout })));
 const PackHome = lazy(() => import("@/pages/pack/PackHome").then((m) => ({ default: m.PackHome })));
+const Practice = lazy(() => import("@/pages/pack/Practice").then((m) => ({ default: m.Practice })));
 const Learn = lazy(() => import("@/pages/pack/Learn").then((m) => ({ default: m.Learn })));
 const KernelLab = lazy(() => import("@/views/KernelLab").then((m) => ({ default: m.KernelLab })));
 
@@ -89,7 +90,6 @@ function Later({ children }: { children: ReactNode }) {
 
 /** The screens under a pack that are built in the following pull requests of wave 3 (Learn is built). */
 const PACK_SCREENS = [
-  { path: "practice/:setId?", title: "Practice" },
   { path: "cards", title: "Cards" },
 ];
 
@@ -129,6 +129,7 @@ export function App() {
         <Route path="/w/:wid/packs/:packId" element={inShell("library", <Later><PackLayout /></Later>)}>
           <Route index element={<Later><PackHome /></Later>} />
           <Route path="learn/:conceptId" element={<Later><Learn /></Later>} />
+          <Route path="practice/:setId?" element={<Later><Practice /></Later>} />
           {PACK_SCREENS.map(({ path, title }) => (
             <Route key={path} path={path} element={<NotBuilt title={title} wave="the next release" />} />
           ))}

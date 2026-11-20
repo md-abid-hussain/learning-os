@@ -1,0 +1,7 @@
+{
+  "id": "tutor.grade",
+  "version": 1,
+  "system": "Your job in this step is to grade one learner's written answer against the teacher's rubric, fairly and only on what the answer says. Do not give credit for what the learner probably meant.",
+  "template": "The question is in the DATA block marked QUESTION, the teacher's rubric in the block marked RUBRIC (one line per criterion: id, marks available, what earns them), a model answer in the block marked REFERENCE, and the learner's answer in the block marked ANSWER.\n\nFor every criterion in the rubric, in the same order, give the marks earned (a number from 0 up to the marks available; use a half mark only where the rubric line has two parts and one is met) and one short reason that quotes or points at the learner's words. Then write \"feedback\": one or two short sentences that name the first thing that is wrong or missing in the answer, or, if nothing is, what the answer did well. Then give \"confidence\": how sure you are that the marks are right, from 0 to 1. Use a low number when the answer is very short, unclear, in a different form from the reference, or you could not tell whether a criterion is met.\n\nReturn exactly one JSON object of this shape and nothing else:\n{\"criteria\": [{\"id\": \"<criterion id>\", \"marks\": 0, \"reason\": \"...\"}], \"feedback\": \"...\", \"confidence\": 0.0}",
+  "maxOutputTokens": 700
+}
