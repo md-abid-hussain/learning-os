@@ -150,7 +150,11 @@ importers:
         specifier: ^8.3.8
         version: 8.3.8(@types/node@26.6.6)
 
-  packages/kernel: {}
+  packages/kernel:
+    dependencies:
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
 
   packages/learner-model:
     dependencies:

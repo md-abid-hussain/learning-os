@@ -1,14 +1,71 @@
 import { estimateTextTokens, estimateTokens } from "./limits";
+import {
+  DEFAULT_BUCKETS,
+  DEFAULT_RETRY,
+  createTokenBucket,
+  realSleep,
+  withRetry,
+  type BucketConfig,
+  type RetryOptions,
+  type Sleep,
+  type TokenBucket,
+} from "./ratelimit";
 import { route } from "./router";
-import type { Decision, Env, GenerateRequest, ModelAdapter, Part, RejectCode, TaskSpec, Trace } from "./types";
+import type {
+  CloudNeed,
+  CodeExecutionResult,
+  Decision,
+  Env,
+  FunctionCall,
+  FunctionDeclaration,
+  GenerateRequest,
+  GroundingSource,
+  ModelAdapter,
+  ModelClass,
+  Part,
+  RejectCode,
+  TaskSpec,
+  Trace,
+  Turn,
+} from "./types";
 
 export interface Task extends Omit<TaskSpec, "inputTokensEst"> {
+  /** The new user message. */
   parts: Part[];
+  /** Earlier turns of a conversation (cloud only; implies the "chat" need). */
+  history?: Turn[];
   system?: string;
   schema?: unknown;
+  /** Local functions the model may call (cloud only; implies "tools.functions"). */
+  functions?: FunctionDeclaration[];
+  /** Model-side code execution (cloud only; implies "tools.code"). */
+  codeExecution?: boolean;
+  /** Google Search grounding (cloud only; implies "tools.search"). */
+  searchGrounding?: boolean;
   maxOutputTokens?: number;
   inputTokensEst?: number;
   signal?: AbortSignal;
+}
+
+/**
+ * What a task needs from the cloud, from its content as well as its explicit `needs`.
+ * A caller who forgets to declare a PDF or a tool still gets routed correctly.
+ */
+export function deriveNeeds(task: Task): CloudNeed[] {
+  const needs = new Set<CloudNeed>(task.needs ?? []);
+  const scan = (parts: Part[]) => {
+    for (const part of parts) {
+      if (part.type === "file") needs.add(part.mimeType === "application/pdf" ? "pdf" : "audio");
+      if (part.type === "functionCall" || part.type === "functionResponse") needs.add("tools.functions");
+    }
+  };
+  scan(task.parts);
+  for (const turn of task.history ?? []) scan(turn.parts);
+  if (task.history && task.history.length > 0) needs.add("chat");
+  if (task.functions && task.functions.length > 0) needs.add("tools.functions");
+  if (task.codeExecution) needs.add("tools.code");
+  if (task.searchGrounding) needs.add("tools.search");
+  return [...needs];
 }
 
 export class KernelError extends Error {
@@ -21,9 +78,17 @@ export class KernelError extends Error {
   }
 }
 
-export type RunResult =
-  | { status: "done"; text: string; trace: Trace }
-  | { status: "queued"; jobId: string; reason: string };
+export interface DoneResult {
+  status: "done";
+  text: string;
+  trace: Trace;
+  functionCalls?: FunctionCall[];
+  groundingSources?: GroundingSource[];
+  codeExecutions?: CodeExecutionResult[];
+  usage: { inTokens: number; outTokens: number; thoughtTokens?: number; totalTokens?: number };
+}
+
+export type RunResult = DoneResult | { status: "queued"; jobId: string; reason: string };
 
 export interface QueuedJob {
   id: string;
@@ -54,6 +119,13 @@ export interface KernelOptions {
   onTrace?: (trace: Trace) => void;
   now?: () => number;
   newId?: () => string;
+  /**
+   * Pacing for cloud calls. Buckets default to `DEFAULT_BUCKETS`; retry defaults to a 2 s base, a 60 s cap
+   * and 5 attempts. Pass `false` to switch either off.
+   */
+  limits?: { buckets?: Partial<Record<ModelClass, BucketConfig>> | false; retry?: RetryOptions | false };
+  sleep?: Sleep;
+  random?: () => number;
 }
 
 export interface Kernel {
@@ -62,6 +134,8 @@ export interface Kernel {
   run(task: Task, onChunk?: (text: string) => void): Promise<RunResult>;
   /** Run everything that was queued while offline. Returns the number completed. */
   drain(): Promise<number>;
+  /** Remove a queued job. Returns false if it was not queued (already run or unknown). */
+  cancel(jobId: string): Promise<boolean>;
   queued(): Promise<number>;
 }
 
@@ -69,15 +143,27 @@ export function createKernel(options: KernelOptions): Kernel {
   const queue = options.queue ?? memoryQueue();
   const now = options.now ?? (() => Date.now());
   const newId = options.newId ?? (() => crypto.randomUUID());
+  const sleep = options.sleep ?? realSleep;
+  const random = options.random ?? Math.random;
+  const retry = options.limits?.retry === false ? false : (options.limits?.retry ?? DEFAULT_RETRY);
+  const bucketConfig = options.limits?.buckets === false ? {} : (options.limits?.buckets ?? DEFAULT_BUCKETS);
+  const buckets = new Map<ModelClass, TokenBucket>();
+  const bucketFor = (modelClass: ModelClass): TokenBucket | undefined => {
+    const config = bucketConfig[modelClass];
+    if (!config) return undefined;
+    let bucket = buckets.get(modelClass);
+    if (!bucket) buckets.set(modelClass, (bucket = createTokenBucket(config, { now, sleep })));
+    return bucket;
+  };
 
   const spec = (task: Task): TaskSpec => ({
     kind: task.kind,
-    needs: task.needs,
+    needs: deriveNeeds(task),
     privacy: task.privacy,
     urgency: task.urgency,
     chunkable: task.chunkable,
     queueIfOffline: task.queueIfOffline,
-    inputTokensEst: task.inputTokensEst ?? estimateTokens(task.parts, task.system),
+    inputTokensEst: task.inputTokensEst ?? estimateTokens(task.parts, task.system, task.history),
   });
 
   const plan = (task: Task) => route(spec(task), options.env());
@@ -91,14 +177,27 @@ export function createKernel(options: KernelOptions): Kernel {
       modelClass: decision.modelClass,
       system: task.system,
       parts: task.parts,
+      history: task.history,
       schema: task.schema,
+      functions: task.functions,
+      codeExecution: task.codeExecution,
+      searchGrounding: task.searchGrounding,
       maxOutputTokens: task.maxOutputTokens,
       signal: task.signal,
     };
-    const result = await options.adapter.generate(request, (chunk) => {
-      if (firstChunkMs === null) firstChunkMs = now() - startedAt;
-      onChunk?.(chunk);
-    });
+    const bucket = bucketFor(decision.modelClass);
+    // Each attempt takes a token from the class's bucket.
+    const paced = async () => {
+      await bucket?.acquire(task.signal);
+      return options.adapter.generate(request, (chunk) => {
+        if (firstChunkMs === null) firstChunkMs = now() - startedAt;
+        onChunk?.(chunk);
+      });
+    };
+    // A retry after text has reached the user would show that text twice, so none is attempted then.
+    const { value: result, attempts } = retry
+      ? await withRetry(paced, { retry, random, sleep, signal: task.signal, canRetry: () => firstChunkMs === null })
+      : { value: await paced(), attempts: 1 };
     const trace: Trace = {
       taskId,
       kind: task.kind,
@@ -114,9 +213,24 @@ export function createKernel(options: KernelOptions): Kernel {
       latencyMs: now() - startedAt,
       inTokensEst: result.inTokens ?? spec(task).inputTokensEst,
       outTokensEst: result.outTokens ?? estimateTextTokens(result.text),
+      attempts,
     };
     options.onTrace?.(trace);
-    return { status: "done" as const, text: result.text, trace };
+    const done: DoneResult = {
+      status: "done",
+      text: result.text,
+      trace,
+      usage: {
+        inTokens: trace.inTokensEst,
+        outTokens: trace.outTokensEst,
+        ...(result.thoughtTokens !== undefined ? { thoughtTokens: result.thoughtTokens } : {}),
+        ...(result.totalTokens !== undefined ? { totalTokens: result.totalTokens } : {}),
+      },
+      ...(result.functionCalls?.length ? { functionCalls: result.functionCalls } : {}),
+      ...(result.groundingSources?.length ? { groundingSources: result.groundingSources } : {}),
+      ...(result.codeExecutions?.length ? { codeExecutions: result.codeExecutions } : {}),
+    };
+    return done;
   }
 
   async function run(task: Task, onChunk?: (text: string) => void): Promise<RunResult> {
@@ -130,9 +244,13 @@ export function createKernel(options: KernelOptions): Kernel {
     return execute(task, decision, onChunk);
   }
 
-  async function drain(): Promise<number> {
+  let draining: Promise<number> | undefined;
+
+  async function drainOnce(): Promise<number> {
     let completed = 0;
     for (const job of await queue.all()) {
+      // The list was read before earlier jobs ran. A job cancelled meanwhile must not run.
+      if (!(await queue.all()).some((queued) => queued.id === job.id)) continue;
       const decision = plan(job.task);
       if (decision.action !== "run") continue; // still offline or over the limit: leave it queued
       await execute(job.task, decision);
@@ -142,5 +260,19 @@ export function createKernel(options: KernelOptions): Kernel {
     return completed;
   }
 
-  return { plan, run, drain, queued: async () => (await queue.all()).length };
+  // Two overlapping drains (a reconnect event firing twice) would run every job twice, so they share one pass.
+  function drain(): Promise<number> {
+    draining ??= drainOnce().finally(() => {
+      draining = undefined;
+    });
+    return draining;
+  }
+
+  async function cancel(jobId: string): Promise<boolean> {
+    const present = (await queue.all()).some((job) => job.id === jobId);
+    if (present) await queue.remove(jobId);
+    return present;
+  }
+
+  return { plan, run, drain, cancel, queued: async () => (await queue.all()).length };
 }
