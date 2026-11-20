@@ -1,0 +1,119 @@
+{
+  "id": "scope-counts",
+  "desc": "The feature map has 16 journeys, 60 features and 6 resource pools; the build order has seven waves, with waves 1–4 as the core product; the product has 14 apps.",
+  "keywords": [
+    "journeys",
+    "features",
+    "waves",
+    "apps",
+    "resource pools",
+    "build order"
+  ],
+  "rev": 1,
+  "history": [
+    {
+      "rev": 1,
+      "desc": "The feature map has 16 journeys, 60 features and 6 resource pools; the build order has seven waves, with waves 1–4 as the core product; the product has 14 apps.",
+      "at": "2026-11-19T18:15:06.089Z"
+    }
+  ],
+  "mentions": [
+    {
+      "id": "m1",
+      "kind": "text",
+      "path": "design/feature-map.html",
+      "rev": 1,
+      "anchor": "<h3>16 journeys</h3>",
+      "line": 172
+    },
+    {
+      "id": "m2",
+      "kind": "text",
+      "path": "design/feature-map.html",
+      "rev": 1,
+      "anchor": "<h3>60 features</h3>",
+      "line": 173
+    },
+    {
+      "id": "m3",
+      "kind": "text",
+      "path": "design/feature-map.html",
+      "rev": 1,
+      "anchor": "<h3>6 resource pools</h3>",
+      "line": 174
+    },
+    {
+      "id": "m4",
+      "kind": "text",
+      "path": "design/feature-map.html",
+      "rev": 1,
+      "anchor": "Every feature ranked into seven waves.",
+      "line": 261
+    },
+    {
+      "id": "m5",
+      "kind": "code",
+      "path": "design/feature-map.html",
+      "rev": 1,
+      "note": "16 entries",
+      "anchor": "const JOURNEYS = [",
+      "line": 291,
+      "block": "edb2909f2636"
+    },
+    {
+      "id": "m6",
+      "kind": "code",
+      "path": "design/feature-map.html",
+      "rev": 1,
+      "note": "60 rows",
+      "anchor": "const F = [",
+      "line": 402,
+      "block": "28243a8af9cd"
+    },
+    {
+      "id": "m7",
+      "kind": "code",
+      "path": "design/feature-map.html",
+      "rev": 1,
+      "note": "6 entries",
+      "anchor": "const POOLS = [",
+      "line": 465,
+      "block": "c9ce781cade1"
+    },
+    {
+      "id": "m8",
+      "kind": "code",
+      "path": "design/feature-map.html",
+      "rev": 1,
+      "note": "7 entries",
+      "anchor": "const WAVES = [",
+      "line": 536,
+      "block": "d697959498b0"
+    },
+    {
+      "id": "m9",
+      "kind": "text",
+      "path": "PLAN.md",
+      "rev": 1,
+      "anchor": "Waves 1–4 are the product, wave 5 is the differentiator, 6–7 as time allows.",
+      "line": 277
+    },
+    {
+      "id": "m10",
+      "kind": "text",
+      "path": "PLAN.md",
+      "rev": 1,
+      "anchor": "Scope (14 apps)",
+      "line": 265
+    },
+    {
+      "id": "m11",
+      "kind": "text",
+      "path": "docs/architecture/adr/ADR-003-kernel-routing.md",
+      "rev": 1,
+      "anchor": "Poor: logic duplicated in 14 apps",
+      "line": 31
+    }
+  ],
+  "next": 12
+}

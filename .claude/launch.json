@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "web", "runtimeExecutable": "cmd", "runtimeArgs": ["/c", "pnpm", "--filter", "@learning-os/web", "dev"], "port": 5173 }
+  ]
+}

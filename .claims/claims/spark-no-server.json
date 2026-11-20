@@ -1,0 +1,129 @@
+{
+  "id": "spark-no-server",
+  "desc": "The product runs on Firebase's free Spark plan with no application server; cloud budget limits are advisory and applied by the app; App Check is enforced, with reCAPTCHA Enterprise on the hosted app and the debug provider only for local development.",
+  "keywords": [
+    "spark",
+    "no server",
+    "cloud functions",
+    "budget cap",
+    "capped",
+    "app check",
+    "free tier",
+    "debug provider"
+  ],
+  "rev": 1,
+  "history": [
+    {
+      "rev": 1,
+      "desc": "The product runs on Firebase's free Spark plan with no application server; cloud budget limits are advisory and applied by the app; App Check is enforced, with reCAPTCHA Enterprise on the hosted app and the debug provider only for local development.",
+      "at": "2026-11-19T18:15:05.794Z"
+    }
+  ],
+  "mentions": [
+    {
+      "id": "m1",
+      "kind": "text",
+      "path": "docs/architecture/system-design.md",
+      "rev": 1,
+      "anchor": "There is no application server.",
+      "line": 102
+    },
+    {
+      "id": "m2",
+      "kind": "text",
+      "path": "docs/architecture/system-design.md",
+      "rev": 1,
+      "anchor": "Advisory caps now; server enforcement later",
+      "line": 373
+    },
+    {
+      "id": "m3",
+      "kind": "text",
+      "path": "docs/architecture/system-design.md",
+      "rev": 1,
+      "anchor": "App Check enforced (reCAPTCHA Enterprise on web, Play Integrity on Android)",
+      "line": 268
+    },
+    {
+      "id": "m4",
+      "kind": "text",
+      "path": "docs/architecture/system-design.md",
+      "rev": 1,
+      "anchor": "Enforced; reCAPTCHA Enterprise on the hosted app, debug provider for local development",
+      "line": 343
+    },
+    {
+      "id": "m5",
+      "kind": "text",
+      "path": "docs/architecture/adr/ADR-001-client-only-spark.md",
+      "rev": 1,
+      "anchor": "No application server. Clients call Firebase AI Logic, Firestore, Auth and Remote Config directly.",
+      "line": 11
+    },
+    {
+      "id": "m6",
+      "kind": "text",
+      "path": "docs/architecture/adr/ADR-001-client-only-spark.md",
+      "rev": 1,
+      "anchor": "Harder: budget caps are advisory; long builds depend on an open tab.",
+      "line": 53
+    },
+    {
+      "id": "m7",
+      "kind": "text",
+      "path": "PLAN.md",
+      "rev": 1,
+      "anchor": "**Spark-compatible core:** no Cloud Functions needed",
+      "line": 190
+    },
+    {
+      "id": "m8",
+      "kind": "text",
+      "path": "PLAN.md",
+      "rev": 1,
+      "anchor": "Small per learner; advisory limits per institution via Remote Config",
+      "line": 28
+    },
+    {
+      "id": "m9",
+      "kind": "text",
+      "path": "PLAN.md",
+      "rev": 1,
+      "anchor": "enforced; reCAPTCHA Enterprise on the hosted app (judges can't use debug tokens), debug provider for local development only.",
+      "line": 184
+    },
+    {
+      "id": "m10",
+      "kind": "text",
+      "path": "design/feature-map.html",
+      "rev": 1,
+      "anchor": "No Cloud Functions or Cloud Storage on Spark",
+      "line": 470
+    },
+    {
+      "id": "m11",
+      "kind": "text",
+      "path": "design/feature-map.html",
+      "rev": 1,
+      "anchor": "So every Must feature runs on the free tier and on-device.",
+      "line": 268
+    },
+    {
+      "id": "m12",
+      "kind": "text",
+      "path": "design/feature-map.html",
+      "rev": 1,
+      "anchor": "Advisory limits per plan. The app switches cloud features to on-device-only when a limit is reached.",
+      "line": 368
+    },
+    {
+      "id": "m13",
+      "kind": "text",
+      "path": "README.md",
+      "rev": 1,
+      "anchor": "The app runs on Firebase's free Spark plan with no application server.",
+      "line": 14
+    }
+  ],
+  "next": 14
+}

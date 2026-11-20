@@ -1,0 +1,104 @@
+{
+  "id": "privacy-stance",
+  "desc": "Study material is not treated as private; progress is saved on the device first, synced to the learner's account, and visible to the teachers of the workspace; on-device-only handling is a workspace policy option, not the default; original source files stay on the uploader's device.",
+  "keywords": [
+    "private",
+    "privately",
+    "aggregate",
+    "device-only",
+    "teacher-visible",
+    "not treated as private"
+  ],
+  "rev": 1,
+  "history": [
+    {
+      "rev": 1,
+      "desc": "Study material is not treated as private; progress is saved on the device first, synced to the learner's account, and visible to the teachers of the workspace; on-device-only handling is a workspace policy option, not the default; original source files stay on the uploader's device.",
+      "at": "2026-11-19T18:15:05.634Z"
+    }
+  ],
+  "mentions": [
+    {
+      "id": "m1",
+      "kind": "text",
+      "path": "PLAN.md",
+      "rev": 1,
+      "anchor": "Teachers of the workspace a pack came from can see their learners' progress.",
+      "line": 97
+    },
+    {
+      "id": "m2",
+      "kind": "text",
+      "path": "PLAN.md",
+      "rev": 1,
+      "anchor": "Study material is not treated as private: packs live in the cloud and can be shared, while original files stay on the uploader's device.",
+      "line": 104
+    },
+    {
+      "id": "m3",
+      "kind": "text",
+      "path": "PLAN.md",
+      "rev": 1,
+      "anchor": "workspace policy can require on-device only for learner answers; the default allows cloud",
+      "line": 83
+    },
+    {
+      "id": "m4",
+      "kind": "text",
+      "path": "PLAN.md",
+      "rev": 1,
+      "note": "demo script",
+      "anchor": "Console: batch mastery by learner",
+      "line": 245
+    },
+    {
+      "id": "m5",
+      "kind": "text",
+      "path": "docs/architecture/system-design.md",
+      "rev": 1,
+      "anchor": "Progress is local-first, syncs across a learner's devices, and is visible to the workspace's teachers",
+      "line": 22
+    },
+    {
+      "id": "m6",
+      "kind": "text",
+      "path": "docs/architecture/system-design.md",
+      "rev": 1,
+      "anchor": "teacher-visible summary: mastery per concept, counts, lastActive",
+      "line": 204
+    },
+    {
+      "id": "m7",
+      "kind": "text",
+      "path": "docs/architecture/system-design.md",
+      "rev": 1,
+      "anchor": "workspace policy can force device-only",
+      "line": 152
+    },
+    {
+      "id": "m8",
+      "kind": "text",
+      "path": "docs/architecture/adr/ADR-002-media-storage.md",
+      "rev": 1,
+      "anchor": "Original source files are not uploaded: they stay on the uploader's device (OPFS)",
+      "line": 11
+    },
+    {
+      "id": "m9",
+      "kind": "text",
+      "path": "design/feature-map.html",
+      "rev": 1,
+      "anchor": "The learner, and the teachers of the workspace the pack came from",
+      "line": 217
+    },
+    {
+      "id": "m10",
+      "kind": "text",
+      "path": "design/feature-map.html",
+      "rev": 1,
+      "anchor": "Original files stay on the uploader's device. Outlines and packs sync through the cloud. Not treated as private.",
+      "line": 214
+    }
+  ],
+  "next": 11
+}

@@ -1,0 +1,79 @@
+{
+  "id": "platforms",
+  "desc": "The web app and installable desktop app in Chrome come first, then the Chrome extension, then Android if time allows; iOS is roadmap only; native desktop apps don't qualify; the submission commits to Web/Chrome.",
+  "keywords": [
+    "pwa",
+    "chrome extension",
+    "android",
+    "ios",
+    "native desktop",
+    "platform selected"
+  ],
+  "rev": 1,
+  "history": [
+    {
+      "rev": 1,
+      "desc": "The web app and installable desktop app in Chrome come first, then the Chrome extension, then Android if time allows; iOS is roadmap only; native desktop apps don't qualify; the submission commits to Web/Chrome.",
+      "at": "2026-11-19T18:15:06.223Z"
+    }
+  ],
+  "mentions": [
+    {
+      "id": "m1",
+      "kind": "text",
+      "path": "PLAN.md",
+      "rev": 1,
+      "anchor": "Native desktop apps don't qualify.",
+      "line": 54
+    },
+    {
+      "id": "m2",
+      "kind": "text",
+      "path": "PLAN.md",
+      "rev": 1,
+      "anchor": "| Roadmap | iOS | Needs a Mac. Pack format and prompts are platform-neutral already. |",
+      "line": 57
+    },
+    {
+      "id": "m3",
+      "kind": "text",
+      "path": "PLAN.md",
+      "rev": 1,
+      "anchor": "Could-ship: Voice Viva, Planner actions, Android.",
+      "line": 265
+    },
+    {
+      "id": "m4",
+      "kind": "text",
+      "path": "PLAN.md",
+      "rev": 1,
+      "anchor": "platform selected: Web/Chrome (add Android only if the Android app ships)",
+      "line": 296
+    },
+    {
+      "id": "m5",
+      "kind": "text",
+      "path": "PLAN.md",
+      "rev": 1,
+      "anchor": "across web and desktop app, plus the extension and Android if they ship",
+      "line": 255
+    },
+    {
+      "id": "m6",
+      "kind": "text",
+      "path": "docs/architecture/system-design.md",
+      "rev": 1,
+      "anchor": "Platforms: Web (Chrome), Android, iOS only; native desktop apps don't qualify",
+      "line": 48
+    },
+    {
+      "id": "m7",
+      "kind": "text",
+      "path": "docs/architecture/system-design.md",
+      "rev": 1,
+      "anchor": "Kotlin app with `firebase-ai-ondevice` (wave 7)",
+      "line": 342
+    }
+  ],
+  "next": 8
+}

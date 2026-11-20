@@ -1,0 +1,149 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model (wave 1: accounts and personal workspaces)
+// ===============================================================
+//
+// Collection: workspaces
+// Document ID: "p_" + <owner uid> for a personal workspace (the only kind that exists so far)
+// Fields:
+//   - name: string (required, 1..80 chars)
+//   - type: string (required, must be 'personal'; immutable)
+//   - ownerUid: string (required, the creator's uid; immutable)
+//   - plan: string (required, must be 'free'; immutable)
+//   - createdAt: timestamp (required, server time at creation; immutable)
+//
+// Collection: workspaces/{wid}/members
+// Document ID: <member uid>
+// Fields:
+//   - role: string (required, one of owner | admin | teacher | learner; immutable for now)
+//   - batchIds: list (required, empty for a personal workspace)
+//   - joinedAt: timestamp (required, server time at creation; immutable)
+//
+// A personal workspace and its owner's membership document are created together in one
+// batch on first sign-in. Roles live in membership documents, not in custom claims,
+// because the app has no server.
+//
+// Everything else (group and organisation workspaces, invites, packs, progress, user
+// documents) is denied until the feature that needs it is built and its rules are tested.
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function workspacePath(wid) {
+      return /databases/$(database)/documents/workspaces/$(wid);
+    }
+
+    function memberPath(wid, uid) {
+      return /databases/$(database)/documents/workspaces/$(wid)/members/$(uid);
+    }
+
+    function isMember(wid) {
+      return isAuthenticated() && exists(memberPath(wid, request.auth.uid));
+    }
+
+    function hasRole(wid, roles) {
+      return isMember(wid) && get(memberPath(wid, request.auth.uid)).data.role in roles;
+    }
+
+    // A personal workspace id is derived from its owner's uid, so nobody else can claim it.
+    function isPersonalWorkspaceOf(wid, uid) {
+      return wid == 'p_' + uid;
+    }
+
+    // ===============================================================
+    // Domain Validators (used by every create and update)
+    // ===============================================================
+
+    function isValidWorkspace(data) {
+      return hasRequiredFields(['name', 'type', 'ownerUid', 'plan', 'createdAt']) &&
+             hasOnlyAllowedFields(['name', 'type', 'ownerUid', 'plan', 'createdAt']) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.type == 'personal' &&
+             data.plan == 'free' &&
+             data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidMember(data) {
+      return hasRequiredFields(['role', 'batchIds', 'joinedAt']) &&
+             hasOnlyAllowedFields(['role', 'batchIds', 'joinedAt']) &&
+             data.role in ['owner', 'admin', 'teacher', 'learner'] &&
+             data.batchIds is list && data.batchIds.size() == 0 &&
+             data.joinedAt is timestamp;
+    }
+
+    // ===============================================================
+    // Workspaces
+    // ===============================================================
+
+    match /workspaces/{wid} {
+      // Members can read their workspace.
+      allow read: if isMember(wid);
+
+      // First sign-in: a user creates their own personal workspace, and the same batch
+      // must also create their owner membership document.
+      allow create: if isAuthenticated() &&
+                       isPersonalWorkspaceOf(wid, request.auth.uid) &&
+                       isValidWorkspace(request.resource.data) &&
+                       request.resource.data.ownerUid == request.auth.uid &&
+                       request.resource.data.createdAt == request.time &&
+                       getAfter(memberPath(wid, request.auth.uid)).data.role == 'owner';
+
+      // Only the owner can rename the workspace. Ownership, type, plan and creation time never change.
+      allow update: if hasRole(wid, ['owner']) &&
+                       isValidWorkspace(request.resource.data) &&
+                       areImmutableFieldsUnchanged(['type', 'ownerUid', 'plan', 'createdAt']);
+
+      allow delete: if false;
+
+      // ===============================================================
+      // Members
+      // ===============================================================
+
+      match /members/{uid} {
+        // A user can read their own membership. Staff of the workspace can read its members.
+        allow read: if isOwner(uid) || hasRole(wid, ['owner', 'admin', 'teacher']);
+
+        // The only membership a user can create is "owner" of their own personal workspace,
+        // in the same batch that creates that workspace. Joining other workspaces arrives
+        // with invites.
+        allow create: if isOwner(uid) &&
+                         isPersonalWorkspaceOf(wid, uid) &&
+                         isValidMember(request.resource.data) &&
+                         request.resource.data.role == 'owner' &&
+                         request.resource.data.joinedAt == request.time &&
+                         getAfter(workspacePath(wid)).data.ownerUid == uid;
+
+        // Roles cannot be changed or removed yet, so nobody can escalate their own access.
+        allow update, delete: if false;
+      }
+    }
+  }
+}

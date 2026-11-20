@@ -1,0 +1,141 @@
+{
+  "id": "on-device-offline",
+  "desc": "Capable devices tutor for free and offline with on-device Gemini Nano (desktop Chrome 139+ with enough hardware, or a supported Android device); other devices use the cloud automatically; on-device input is limited to about 9K tokens on web and 4,000 on Android.",
+  "keywords": [
+    "offline",
+    "gemini nano",
+    "chrome 139",
+    "9k tokens",
+    "4,000 tokens",
+    "every device",
+    "local model"
+  ],
+  "rev": 1,
+  "history": [
+    {
+      "rev": 1,
+      "desc": "Capable devices tutor for free and offline with on-device Gemini Nano (desktop Chrome 139+ with enough hardware, or a supported Android device); other devices use the cloud automatically; on-device input is limited to about 9K tokens on web and 4,000 on Android.",
+      "at": "2026-11-19T18:15:05.710Z"
+    }
+  ],
+  "mentions": [
+    {
+      "id": "m1",
+      "kind": "text",
+      "path": "PLAN.md",
+      "rev": 1,
+      "anchor": "Capable devices then tutor for free and offline; other devices use the cloud automatically.",
+      "line": 4
+    },
+    {
+      "id": "m2",
+      "kind": "text",
+      "path": "design/feature-map.html",
+      "rev": 1,
+      "anchor": "Capable devices then tutor for free and offline, and other devices use the cloud automatically.",
+      "line": 120
+    },
+    {
+      "id": "m3",
+      "kind": "text",
+      "path": "design/feature-map.html",
+      "rev": 1,
+      "anchor": "No cost per question, and works offline",
+      "line": 466
+    },
+    {
+      "id": "m4",
+      "kind": "text",
+      "path": "docs/architecture/system-design.md",
+      "rev": 1,
+      "anchor": "Core study loop (F4) works with no network after first sync",
+      "line": 32
+    },
+    {
+      "id": "m5",
+      "kind": "text",
+      "path": "docs/architecture/system-design.md",
+      "rev": 1,
+      "anchor": "Interactive study costs nothing per question on devices with a local model",
+      "line": 34
+    },
+    {
+      "id": "m6",
+      "kind": "text",
+      "path": "docs/architecture/system-design.md",
+      "rev": 1,
+      "anchor": "Web on-device: Chrome desktop 139+, single-turn, text + JPEG/PNG in, text/JSON out, ~9K tokens, no tools",
+      "line": 53
+    },
+    {
+      "id": "m7",
+      "kind": "text",
+      "path": "docs/architecture/system-design.md",
+      "rev": 1,
+      "anchor": "Android on-device: ≤ 4,000 tokens, ≤ 256 output tokens advised",
+      "line": 54
+    },
+    {
+      "id": "m8",
+      "kind": "text",
+      "path": "docs/architecture/system-design.md",
+      "rev": 1,
+      "anchor": "roughly 22 GB free disk, and a GPU with > 4 GB VRAM or 16 GB RAM",
+      "line": 368,
+      "note": "hardware requirement, recalled not verified"
+    },
+    {
+      "id": "m9",
+      "kind": "text",
+      "path": "docs/architecture/adr/ADR-003-kernel-routing.md",
+      "rev": 1,
+      "anchor": "Kernel must track SDK and platform limits (web ~9K tokens, Android 4K).",
+      "line": 53
+    },
+    {
+      "id": "m10",
+      "kind": "text",
+      "path": "docs/validation/spikes.md",
+      "rev": 1,
+      "anchor": "| Chrome | 139 or later | 158.0.8127.36 | Pass |",
+      "line": 20
+    },
+    {
+      "id": "m11",
+      "kind": "text",
+      "path": "README.md",
+      "rev": 1,
+      "anchor": "Capable devices then tutor for free and offline; other devices use the cloud automatically.",
+      "line": 3
+    },
+    {
+      "id": "m12",
+      "kind": "text",
+      "path": "README.md",
+      "rev": 1,
+      "anchor": "On-device tutoring needs Chrome 139 or later on a desktop computer with enough memory for the local model.",
+      "line": 15
+    },
+    {
+      "id": "m13",
+      "kind": "code",
+      "path": "packages/kernel/src/limits.ts",
+      "rev": 1,
+      "anchor": "export const ON_DEVICE_TOKEN_LIMIT: Record<Platform, number> = { web: 9216, android: 4000 };",
+      "line": 4,
+      "block": "6cf9302abee4",
+      "note": "documented on-device input limits"
+    },
+    {
+      "id": "m14",
+      "kind": "code",
+      "path": "packages/kernel/src/limits.ts",
+      "rev": 1,
+      "anchor": "export const ON_DEVICE_INPUT_BUDGET: Record<Platform, number> = { web: 6000, android: 3000 };",
+      "line": 7,
+      "block": "202304ca7653",
+      "note": "what the Kernel allows itself"
+    }
+  ],
+  "next": 15
+}

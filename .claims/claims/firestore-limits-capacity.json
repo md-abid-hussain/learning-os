@@ -1,0 +1,148 @@
+{
+  "id": "firestore-limits-capacity",
+  "desc": "Firestore allows 1 MiB per document, so packs are stored in chunks of at most 900 KB; the free plan gives 1 GiB, 50K reads and 20K writes per day, estimated to carry about 1,600 daily learners and about 500 packs with audio; the move to a paid plan is planned at about 1,000 daily learners.",
+  "keywords": [
+    "1 mib",
+    "900 kb",
+    "1 gib",
+    "50k reads",
+    "20k writes",
+    "daily learners",
+    "500 packs"
+  ],
+  "rev": 1,
+  "history": [
+    {
+      "rev": 1,
+      "desc": "Firestore allows 1 MiB per document, so packs are stored in chunks of at most 900 KB; the free plan gives 1 GiB, 50K reads and 20K writes per day, estimated to carry about 1,600 daily learners and about 500 packs with audio; the move to a paid plan is planned at about 1,000 daily learners.",
+      "at": "2026-11-19T18:15:06.327Z"
+    }
+  ],
+  "mentions": [
+    {
+      "id": "m1",
+      "kind": "text",
+      "path": "docs/architecture/system-design.md",
+      "rev": 1,
+      "anchor": "Firestore: 1 MiB per document; free quota 1 GiB, 50K reads, 20K writes per day",
+      "line": 56
+    },
+    {
+      "id": "m2",
+      "kind": "text",
+      "path": "docs/architecture/system-design.md",
+      "rev": 1,
+      "anchor": "**Chunks ≤ 900 KB** leave headroom under the 1 MiB document limit.",
+      "line": 213
+    },
+    {
+      "id": "m3",
+      "kind": "text",
+      "path": "docs/architecture/system-design.md",
+      "rev": 1,
+      "anchor": "| 50,000 | ~1,600 daily learners |",
+      "line": 292
+    },
+    {
+      "id": "m4",
+      "kind": "text",
+      "path": "docs/architecture/system-design.md",
+      "rev": 1,
+      "anchor": "| 20,000 | ~3,300 daily learners |",
+      "line": 291,
+      "note": "write quota headroom; reads are the binding limit"
+    },
+    {
+      "id": "m5",
+      "kind": "text",
+      "path": "docs/architecture/system-design.md",
+      "rev": 1,
+      "anchor": "| 1 GiB | ~500 packs with audio |",
+      "line": 295
+    },
+    {
+      "id": "m6",
+      "kind": "text",
+      "path": "docs/architecture/system-design.md",
+      "rev": 1,
+      "anchor": "By this estimate the free plan carries about 1,600 daily learners",
+      "line": 299
+    },
+    {
+      "id": "m7",
+      "kind": "text",
+      "path": "docs/architecture/system-design.md",
+      "rev": 1,
+      "anchor": "> ~1,000 daily learners or media-heavy packs",
+      "line": 312,
+      "note": "move-to-paid trigger"
+    },
+    {
+      "id": "m8",
+      "kind": "text",
+      "path": "docs/architecture/adr/ADR-001-client-only-spark.md",
+      "rev": 1,
+      "anchor": "Good to roughly 1,600 daily learners by estimate (Firestore free quota)",
+      "line": 20
+    },
+    {
+      "id": "m9",
+      "kind": "text",
+      "path": "docs/architecture/adr/ADR-001-client-only-spark.md",
+      "rev": 1,
+      "anchor": "beyond about 1,000 daily learners",
+      "line": 54
+    },
+    {
+      "id": "m10",
+      "kind": "text",
+      "path": "docs/architecture/adr/ADR-002-media-storage.md",
+      "rev": 1,
+      "anchor": "Firestore documents are limited to 1 MiB, and the free quota is 1 GiB stored, 50K reads and 20K writes per day.",
+      "line": 8
+    },
+    {
+      "id": "m11",
+      "kind": "text",
+      "path": "docs/architecture/adr/ADR-002-media-storage.md",
+      "rev": 1,
+      "anchor": "each at most 900 KB",
+      "line": 11
+    },
+    {
+      "id": "m12",
+      "kind": "text",
+      "path": "docs/architecture/adr/ADR-002-media-storage.md",
+      "rev": 1,
+      "anchor": "~500 packs with audio in 1 GiB",
+      "line": 20
+    },
+    {
+      "id": "m13",
+      "kind": "text",
+      "path": "docs/testing-strategy.md",
+      "rev": 1,
+      "anchor": "Split/reassemble round-trip, 900 KB bound, corrupted chunk detected",
+      "line": 25
+    },
+    {
+      "id": "m14",
+      "kind": "text",
+      "path": "PLAN.md",
+      "rev": 1,
+      "anchor": "packs (chunked into subcollections to stay under 1 MiB per document)",
+      "line": 186
+    },
+    {
+      "id": "m15",
+      "kind": "code",
+      "path": "packages/schema/src/pack.ts",
+      "rev": 1,
+      "anchor": "export const CHUNK_MAX_BYTES = 900 * 1024;",
+      "line": 6,
+      "block": "ceface55eded",
+      "note": "chunk size constant"
+    }
+  ],
+  "next": 16
+}

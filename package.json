@@ -1,0 +1,17 @@
+{
+  "name": "learning-os",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.3.4",
+  "scripts": {
+    "dev": "pnpm --filter @learning-os/web dev",
+    "build": "pnpm --filter @learning-os/web build",
+    "test": "pnpm -r --if-present test",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test:rules": "npx -y firebase-tools@latest emulators:exec --only firestore --project demo-learning-os \"pnpm --filter @learning-os/rules-tests test:rules\""
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.1"
+  }
+}

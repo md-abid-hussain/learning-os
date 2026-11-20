@@ -1,0 +1,10 @@
+{
+  "name": "Learning OS",
+  "short_name": "Learning OS",
+  "description": "A learning workspace where the cloud prepares course material once and your device tutors offline.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f6f7f9",
+  "theme_color": "#2f4fd8",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

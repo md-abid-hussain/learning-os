@@ -1,0 +1,103 @@
+{
+  "id": "cost-scales-with-content",
+  "desc": "The cloud builds each Learning Pack once and capable devices tutor locally, so AI cost grows mainly with the amount of content, not the number of students; per-learner cloud use is small.",
+  "keywords": [
+    "cost",
+    "per chapter",
+    "pack once",
+    "unit economics",
+    "% on-device",
+    "student count"
+  ],
+  "rev": 1,
+  "history": [
+    {
+      "rev": 1,
+      "desc": "The cloud builds each Learning Pack once and capable devices tutor locally, so AI cost grows mainly with the amount of content, not the number of students; per-learner cloud use is small.",
+      "at": "2026-11-19T18:15:05.334Z"
+    }
+  ],
+  "mentions": [
+    {
+      "id": "m1",
+      "kind": "text",
+      "path": "PLAN.md",
+      "rev": 1,
+      "anchor": "AI tutoring whose cost grows mainly with your course material, not with your student count.",
+      "line": 3,
+      "note": "headline"
+    },
+    {
+      "id": "m2",
+      "kind": "text",
+      "path": "PLAN.md",
+      "rev": 1,
+      "anchor": "Packs are the unit of cost: generated once, used by every learner in the batch.",
+      "line": 152
+    },
+    {
+      "id": "m3",
+      "kind": "text",
+      "path": "PLAN.md",
+      "rev": 1,
+      "anchor": "AI tutoring whose cost grows mainly with your content, not your student count.",
+      "line": 241,
+      "note": "demo script pitch"
+    },
+    {
+      "id": "m4",
+      "kind": "text",
+      "path": "PLAN.md",
+      "rev": 1,
+      "anchor": "cost scales mainly with content, not students",
+      "line": 257,
+      "note": "judging map"
+    },
+    {
+      "id": "m5",
+      "kind": "text",
+      "path": "design/feature-map.html",
+      "rev": 1,
+      "anchor": "AI cost grows mainly with content, not with students.",
+      "line": 120,
+      "note": "page thesis"
+    },
+    {
+      "id": "m6",
+      "kind": "text",
+      "path": "docs/architecture/system-design.md",
+      "rev": 1,
+      "anchor": "Pack build: ≈ 10–14 cloud calls per chapter, paid once and shared by the whole batch.",
+      "line": 297
+    },
+    {
+      "id": "m7",
+      "kind": "text",
+      "path": "docs/architecture/system-design.md",
+      "rev": 1,
+      "anchor": "3 study sessions, 60 AI interactions, 90% on-device where a local model exists",
+      "line": 287,
+      "note": "design assumption, unmeasured"
+    },
+    {
+      "id": "m8",
+      "kind": "text",
+      "path": "docs/architecture/system-design.md",
+      "rev": 1,
+      "anchor": "~6 (10% of interactions)",
+      "line": 294,
+      "note": "per-learner cloud calls"
+    },
+    {
+      "id": "m9",
+      "kind": "text",
+      "path": "README.md",
+      "rev": 1,
+      "note": "README pitch",
+      "anchor": "AI cost grows mainly with the amount of content, not the number of students.",
+      "line": 5
+    }
+  ],
+  "next": 10,
+  "noCode": "No application code exists yet; the on-device share and cloud-call figures are design assumptions until the Hybrid Lab measures them."
+}

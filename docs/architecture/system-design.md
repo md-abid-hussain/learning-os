@@ -1,0 +1,398 @@
+# Learning OS: System Design
+
+**Status:** Proposed · **Date:** 2026-11-19 · **Scope:** #BuildHybridAI 2026 submission, designed to grow into a startup product
+**Related:** [ADRs](adr/) · [Testing strategy](../testing-strategy.md) · [Design system](../design/design-system.md) · [Feature map](../../design/feature-map.html) · [Plan](../../PLAN.md)
+
+Facts marked **[verified]** were checked against the hackathon rules/FAQ and Firebase docs on Nov 18–19, 2026.
+Facts marked **[assumed]** must be confirmed by a validation spike (§9).
+
+---
+
+## 1. Requirements
+
+### 1.1 Functional requirements
+
+| ID | Requirement |
+|---|---|
+| F1 | One account, many workspaces (Personal, Group, Organisation) with roles Owner, Admin, Teacher, Learner |
+| F2 | Turn source material (PDF, slides, images, audio, video, URL, text) into a versioned **Learning Pack** |
+| F3 | Packs sync to every member device and work fully offline |
+| F4 | On-device tutoring: explain, practice, rubric grading, hints, plans, handwriting reading, dictation clean-up |
+| F5 | Cloud on demand: worked solutions, verification, chat, research, audio lessons, voice practice |
+| F6 | Progress is local-first, syncs across a learner's devices, and is visible to the workspace's teachers |
+| F7 | Teachers assign packs, run tests, and see batch mastery; admins see cost and savings |
+| F8 | Any subject and level through subject profiles |
+| F9 | Every AI call is routed and traced by one scheduler (the Kernel) |
+| F10 | Sharing: private, workspace, copy-by-link; published pack versions are immutable |
+
+### 1.2 Non-functional requirements
+
+| Area | Target |
+|---|---|
+| Offline | Core study loop (F4) works with no network after first sync |
+| Latency | On-device first token < 1.5 s after warm-up; cloud first token < 3 s; UI never blocks on AI |
+| Cost | Interactive study costs nothing per question on devices with a local model; cloud use is bounded per pack and per user |
+| Availability | Reading and studying packs never depends on a cloud call succeeding |
+| Security | No client can read or write another workspace's data; AI endpoints reject non-app and unauthenticated callers |
+| Portability | Pack format and prompts are platform-neutral (web, Android, later iOS) |
+| Accessibility | WCAG 2.1 AA for the web app |
+| Operability | Model names, prompts, budgets and feature flags change without a release |
+
+### 1.3 Constraints
+
+| Constraint | Source | Design consequence |
+|---|---|---|
+| All AI inference must run through Firebase AI Logic | Hackathon FAQ **[verified]** | No direct calls to other model APIs; Kernel wraps only the Firebase AI Logic SDK |
+| Both on-device and cloud inference must be used; hybrid quality is judged | Rules **[verified]** | Kernel uses all four inference modes, visible traces |
+| App Check is enforced for Firebase AI Logic (since Nov 2, 2026) | Docs **[verified]** | App Check initialised before any AI call; debug provider in dev |
+| Platforms: Web (Chrome), Android, iOS only; native desktop apps don't qualify | FAQ **[verified]** | Desktop = installable PWA |
+| Public repo, open-source licence, no secrets or debug tokens committed | Rules **[verified]** | Config via env files excluded from git; secret scanning before push |
+| Judging Dec 10–16, after quota accounts expire | Rules + quota form **[verified]** | Every Must feature runs on free tier + on-device |
+| Spark plan: no Cloud Functions, no Cloud Storage | Storage FAQ **[verified]** | Client-only architecture, media in Firestore chunks ([ADR-001](adr/ADR-001-client-only-spark.md), [ADR-002](adr/ADR-002-media-storage.md)) |
+| Linking billing makes all Gemini Developer API use pay-as-you-go | Pricing docs **[verified]** | Stay on Spark for the main project |
+| Web on-device: Chrome desktop 139+, single-turn, text + JPEG/PNG in, text/JSON out, ~9K tokens, no tools | Hybrid web docs **[verified]** | On-device prompts budgeted to ≤ 6K tokens; chat and tools are cloud-only |
+| Android on-device: ≤ 4,000 tokens, ≤ 256 output tokens advised, foreground only, per-app quota, English/Korean validated | Hybrid Android docs **[verified]** | Smaller budgets per platform, backoff on BUSY |
+| Hybrid mode doesn't support Live API, server prompt templates, or count tokens | Hybrid docs **[verified]** | Those features use cloud-only model instances |
+| Firestore: 1 MiB per document; free quota 1 GiB, 50K reads, 20K writes per day | Firestore docs **[verified]** | Packs chunked; events batched per session |
+| Firebase AI Logic per-user limit 100 RPM by default; provider limits apply per project | Quota docs **[verified]** | Client rate limiter + backoff; per-user limit lowered |
+| One builder, 11 days | Reality | Thin apps over shared services; build in waves |
+
+---
+
+## 2. High-level design
+
+### 2.1 Component diagram
+
+```mermaid
+flowchart TB
+  subgraph Client["Client (web PWA · extension · Android)"]
+    Shell["OS shell: launcher, command palette, status bar"]
+    Apps["Apps: Pack Builder, Study, Snap & Solve, Answer Check, Ink, Dictation, Planner, Console ..."]
+    subgraph Services["OS services"]
+      Kernel["Kernel: router, rate limiter, job queue, traces"]
+      Library["Library: pack store, versions, sync"]
+      Learner["Learner model: event log, mastery, scheduling"]
+      Policy["Policy: workspace settings, budgets, flags"]
+    end
+    Local[("IndexedDB + OPFS: packs, events outbox, queue, media")]
+    Nano["On-device model (Chrome Prompt API / ML Kit)"]
+  end
+  subgraph Firebase["Firebase (Spark plan)"]
+    AILogic["Firebase AI Logic gateway + App Check"]
+    Auth["Authentication"]
+    FS[("Firestore")]
+    RC["Remote Config"]
+    Host["Hosting"]
+  end
+  Gemini["Gemini models (Developer API free tier)"]
+
+  Shell --> Apps --> Services
+  Kernel --> Nano
+  Kernel --> AILogic --> Gemini
+  Library <--> Local
+  Learner <--> Local
+  Library <--> FS
+  Learner <--> FS
+  Policy <--> RC
+  Policy <--> FS
+  Shell --> Auth
+  Host -. serves .-> Client
+```
+
+There is no application server. Clients talk to Firebase directly; Firestore Security Rules are the authorisation layer and Firebase AI Logic is the AI gateway ([ADR-001](adr/ADR-001-client-only-spark.md)).
+
+### 2.2 Primary data flows
+
+**A. Material → pack (teacher, online)**
+```mermaid
+sequenceDiagram
+  participant T as Teacher client
+  participant K as Kernel
+  participant G as Gemini (cloud)
+  participant F as Firestore
+  T->>K: build(sources, subject profile)
+  K->>G: outline (structured output)
+  G-->>K: concepts + source refs
+  loop per section, rate-limited
+    K->>G: explanations, questions, hints, rubrics
+    G-->>K: JSON
+  end
+  K->>G: diagrams as SVG · verify numeric keys (code execution) · audio (TTS)
+  K->>T: validated draft (Zod, 1 repair retry)
+  T->>F: write version manifest + chunks, then publish
+```
+
+**B. Study (learner, offline-capable)**
+```mermaid
+sequenceDiagram
+  participant L as Learner client
+  participant K as Kernel
+  participant N as On-device model
+  participant F as Firestore
+  L->>K: grade(answer, rubric)  [privacy: any, size: small]
+  K->>N: ONLY_ON_DEVICE / PREFER_ON_DEVICE
+  N-->>K: {score, per-step marks, confidence}
+  K-->>L: result + trace (ran on-device, 0 cost)
+  L->>L: append study event to local log
+  Note over L,F: when online
+  L->>F: flush session events, update progress summary
+```
+
+**C. Cloud task while offline:** the Kernel puts the task in the persistent job queue, the UI shows "queued", and the queue drains on reconnect.
+
+### 2.3 Kernel contract
+
+```ts
+type RunTarget = 'device' | 'cloud';
+interface Task<TOut> {
+  kind: TaskKind;                    // 'explain' | 'grade' | 'hint' | 'solve' | 'pack.outline' | ...
+  input: Part[];                     // text and inline image/audio/pdf parts
+  schema?: Schema;                   // structured output
+  needs?: Array<'tools.search' | 'tools.code' | 'tools.functions' | 'chat' | 'pdf' | 'audio' | 'video' | 'long-output'>;
+  privacy?: 'device-only' | 'any';   // workspace policy can force device-only
+  urgency?: 'interactive' | 'background';
+  queueIfOffline?: boolean;
+}
+interface Trace { taskId: string; kind: TaskKind; target: RunTarget; mode: InferenceMode; model: string;
+  reason: RouteReason; latencyMs: number; inTokensEst: number; outTokensEst: number; costEst: number; fellBack: boolean; }
+interface Kernel {
+  run<T>(task: Task<T>): Promise<{ output: T; trace: Trace }>;
+  stream(task: Task<string>): AsyncIterable<string> & { trace: Promise<Trace> };
+  status(): { device: 'ready' | 'downloading' | 'unavailable'; online: boolean; queued: number };
+}
+```
+
+**Routing rules, in order** ([ADR-003](adr/ADR-003-kernel-routing.md)):
+
+| # | Condition | Route | SDK mode |
+|---|---|---|---|
+| 1 | Task needs tools, chat, PDF/audio/video, or long output | Cloud; queue if offline | `ONLY_IN_CLOUD` |
+| 2 | `privacy = device-only` (task or workspace policy) | Device; fail with a clear message if no local model | `ONLY_ON_DEVICE` |
+| 3 | Input exceeds the platform token budget | Chunk for device if the task is chunkable, else cloud | per chunk |
+| 4 | Offline | Device if available, else queue | `ONLY_ON_DEVICE` |
+| 5 | Light interactive task, local model ready | Device, SDK falls back to cloud on failure | `PREFER_ON_DEVICE` |
+| 6 | Local model not ready or unavailable | Cloud fast model | `PREFER_IN_CLOUD` |
+| 7 | Cloud budget for this user/workspace exhausted | Device only; cloud features show "limit reached" | `ONLY_ON_DEVICE` |
+
+Model instances are created once per configuration (the SDK requires a separate instance per mode): `deviceOnly`, `hybridLight`, `cloudFast` (`gemini-3.5-flash-lite`), `cloudSmart` (`gemini-4-hydrogen`), `cloudTools`, `tts`, `live`, and template models for Pack Builder. All model names come from Remote Config.
+
+---
+
+## 3. Deep dive
+
+### 3.1 Data model (Firestore)
+
+```
+users/{uid}                              profile, settings, defaultWorkspaceId
+users/{uid}/devices/{deviceId}           capabilities (local model state), lastSeen
+users/{uid}/events/{sessionId}           append-only batch of study events for one session (≤ 300 events)
+users/{uid}/state/{packId}               derived snapshot: mastery per concept, card schedules, eventWatermark
+users/{uid}/notes/{noteId}               personal notes and highlights
+users/{uid}/usage/{yyyymmdd}             trace counters: device calls, cloud calls, token and cost estimates
+
+workspaces/{wid}                         name, type: personal|group|org, plan, policy, ownerUid
+workspaces/{wid}/members/{uid}           role: owner|admin|teacher|learner, batchIds[], inviteCode
+workspaces/{wid}/invites/{code}          role, batchIds[], expiresAt, maxUses, uses, disabled
+workspaces/{wid}/batches/{bid}           name, courseIds[]
+workspaces/{wid}/sources/{sid}           metadata + extracted outline (original file stays on the uploader's device)
+workspaces/{wid}/packs/{pid}             title, subjectProfile, level, language, currentVersion, visibility
+workspaces/{wid}/packs/{pid}/versions/{v}            manifest: concept index, counts, chunk list, checksum, publishedAt
+workspaces/{wid}/packs/{pid}/versions/{v}/chunks/{c} type: concepts|questions|examples|diagrams|audio; payload (map or Bytes ≤ 900 KB)
+workspaces/{wid}/assignments/{aid}       packId, version, batchIds[], dueAt
+workspaces/{wid}/tests/{tid}             questionIds[], window, duration
+workspaces/{wid}/tests/{tid}/submissions/{uid}       answers, device grades, flags, teacher review
+workspaces/{wid}/progress/{uid_pid}      teacher-visible summary: mastery per concept, counts, lastActive
+workspaces/{wid}/usageByUser/{uid_yyyymm}            per-user monthly counters for the cost meter
+shares/{token}                           { wid, pid, version } for copy-by-link
+```
+
+Design notes:
+- **Roles without custom claims.** Custom claims need the Admin SDK (a server). Rules instead read `workspaces/{wid}/members/{request.auth.uid}`. This costs one extra document read per rule evaluation.
+- **Invites without a server.** The invite code is the document ID (128-bit random), so knowing it is the capability. A user may create their own member document only if it copies role and batches from a valid, unexpired invite; `getAfter()` checks that `uses` was incremented in the same batch.
+- **Packs are immutable per version.** Editing creates `versions/{v+1}`. Concept and question IDs are stable across versions so progress carries over.
+- **Chunks ≤ 900 KB** leave headroom under the 1 MiB document limit. Audio is stored as Firestore `Bytes` (no base64 overhead).
+- **Teacher-visible progress is a separate document** written by the learner's client, so rules can grant teachers read access to summaries without exposing the learner's private notes or raw event log.
+
+### 3.2 Learner state: event-sourced, local-first ([ADR-004](adr/ADR-004-event-sourced-learner-state.md))
+
+- Every interaction appends an event: `{id, ts, deviceId, packId, conceptId, questionId?, type, outcome, confidence, durationMs}`.
+- Events are written to an IndexedDB outbox first, then flushed in one document per session.
+- Mastery and flashcard schedules (FSRS) are **derived** by replaying events in `(ts, deviceId, id)` order. Replaying is deterministic, so two devices that studied offline converge to the same state after sync.
+- `users/{uid}/state/{packId}` is a cached snapshot with an `eventWatermark`; a device loads the snapshot and replays only newer sessions.
+
+### 3.3 Local storage and caching
+
+| Data | Store | Why |
+|---|---|---|
+| Pack chunks, by `packId@version` | IndexedDB (Dexie) | Large, immutable, explicit eviction; integrity checked by checksum |
+| Audio and source files | OPFS | Binary, streamed playback, not counted against Firestore cache |
+| Small synced docs (workspace, members, assignments, progress) | Firestore persistent cache (multi-tab) | Built-in offline reads and queued writes |
+| Events outbox, job queue, traces | IndexedDB | Must survive reloads and offline periods |
+| App shell and assets | Service worker (Workbox precache) | PWA opens offline |
+| Remote Config values | Remote Config local cache + bundled defaults | Works on first offline launch |
+
+Pack sync: on assignment or save, the client reads the version manifest, downloads missing chunks, verifies the checksum, then marks the pack available offline. A new version downloads in the background and swaps in at the next session start.
+
+### 3.4 Job queue and rate limiting
+
+- Persistent queue in IndexedDB with states `queued → running → done | failed | cancelled`, idempotency key per job, and a Web Lock so only one tab runs jobs.
+- Token-bucket limiter per model class. On `429` or `503`: exponential backoff with jitter (2 s base, 60 s cap, 5 attempts), then the job is parked and surfaced to the user.
+- Pack builds are multi-step jobs with checkpointing after every step, so a closed tab resumes where it stopped.
+
+### 3.5 Pack Builder pipeline
+
+| Step | Model / tool | Output | Failure handling |
+|---|---|---|---|
+| Ingest | Local: pdf.js page split, image downscale, audio duration check | Parts ≤ 20 MB per request | Reject oversize with a clear message; split by pages |
+| Outline | `gemini-4-hydrogen`, structured output, server prompt template | Concepts with source page refs | Retry once with schema error fed back |
+| Sections (parallel, limited) | `gemini-4-hydrogen` | Explanations ×3 levels, questions, hint ladders, rubrics, worked examples | Per-section retry; failed sections flagged for the teacher |
+| Diagrams | `gemini-4-hydrogen` writes SVG/Mermaid ([ADR-006](adr/ADR-006-diagrams-as-code.md)) | Sanitised SVG | Drop diagram on invalid output |
+| Verify | Code execution | Numeric answer keys confirmed or flagged | Flag, never silently change |
+| Audio | `gemini-3.8-flash-tts` | Audio encoded to Opus in the browser, chunked | Skip audio; pack still valid |
+| References | Google Search grounding | Citations | Optional step |
+| Assemble | Local: Zod validation, IDs, checksum | Draft version | Block publish on validation errors |
+| Review + publish | Teacher | Immutable version | n/a |
+
+### 3.6 Prompts and configuration ([ADR-005](adr/ADR-005-prompt-management.md))
+
+- **Hybrid and on-device prompts:** Remote Config (JSON per task kind: system text, template, schema ID, token budget). Server prompt templates aren't supported in hybrid mode.
+- **Cloud-only Pack Builder prompts:** server prompt templates (Preview), referenced by template ID from Remote Config.
+- **Subject profiles:** Remote Config JSON presets (question mix, tools, tone, level defaults).
+- Repo `prompts/` is the source of truth; a script deploys the Remote Config template.
+
+### 3.7 Security
+
+| Threat | Control |
+|---|---|
+| Cross-workspace data access | Firestore rules keyed on membership and role; emulator tests cover the full role × collection matrix |
+| Abuse of the Gemini quota | App Check enforced (reCAPTCHA Enterprise on web, Play Integrity on Android), authenticated-users-only mode for AI Logic, per-user rate limit lowered from 100 RPM, API key restricted by HTTP referrer and API allowlist |
+| Prompt injection via uploaded material | Source text is always passed as delimited data; tool use is limited to an allowlist of local functions; pack output is schema-validated; no model output is executed |
+| Malicious SVG or Markdown in packs | DOMPurify with an SVG profile; no scripts, external references or event handlers; rendered in a sandboxed container |
+| Leaked secrets in a public repo | `.env*` and debug tokens git-ignored; secret scan before each push; only public Firebase config in client code |
+| Invite code guessing | 128-bit random codes, expiry, max uses, disable switch |
+| Guest abuse | Anonymous auth with tighter cloud limits; upgrade via account linking keeps data |
+
+### 3.8 Error handling
+
+- Every AI failure maps to one of: *retrying*, *queued for later*, *switched to on-device*, *needs your attention*. The UI never shows a raw error.
+- Structured output that fails validation gets one repair attempt with the validation error, then a safe fallback (for grading: "couldn't grade this one, try again or send to teacher").
+- Sync conflicts can't lose study data because events are append-only; snapshot writes are last-writer-wins and rebuildable.
+
+---
+
+## 4. Scale and reliability
+
+### 4.1 Load estimates
+
+Assumptions per active learner per day: 3 study sessions, 60 AI interactions, 90% on-device where a local model exists.
+
+| Resource | Per learner / day | Free quota | Headroom |
+|---|---|---|---|
+| Firestore writes | ~6 (3 session event docs, progress summary, usage, state) | 20,000 | ~3,300 daily learners |
+| Firestore reads | ~30 (membership checks, assignments, manifests) | 50,000 | ~1,600 daily learners |
+| Pack download | ~10 reads once per pack version per device | included above | n/a |
+| Cloud AI calls | ~6 (10% of interactions) | project rate limits **[assumed]** | measure in spike S4 |
+| Stored data | Pack ≈ 0.4 MB text + diagrams, ≈ 2 MB with 5 min audio | 1 GiB | ~500 packs with audio |
+
+Pack build: ≈ 10–14 cloud calls per chapter, paid once and shared by the whole batch. For a batch of 200 learners that is < 0.1 cloud calls per learner for the content itself.
+
+By this estimate the free plan carries about 1,600 daily learners, which covers the hackathon demo and a pilot. Beyond that, see §4.3.
+
+### 4.2 Reliability
+
+- **Study never depends on the network:** packs, the on-device model and the event log are all local.
+- **Graceful degradation ladder:** local model → cloud fast model → queued → deterministic fallback (multiple-choice grading, flashcards and reading need no AI at all).
+- **Kill switches** in Remote Config per app and per model.
+- **Monitoring:** AI monitoring in the Firebase console for cloud calls; client traces aggregated to `usage` documents for on-device calls (the console can't see those); Performance Monitoring for latency in the field.
+
+### 4.3 Growth path (what changes at scale)
+
+| Trigger | Change |
+|---|---|
+| > ~1,000 daily learners or media-heavy packs | Move to Blaze; media to Cloud Storage; revisit Gemini billing or use Agent Platform |
+| Need hard budget enforcement and audit | Cloud Functions callable proxy or per-tenant quotas; server-side usage ledger |
+| Long pack builds, lecture video | Server-side build workers (Cloud Run jobs) instead of the teacher's tab |
+| Large organisations | Custom claims for roles (fewer rule reads), SSO, per-tenant Firestore databases |
+| Search across many packs | Embeddings and vector search (not available through Firebase AI Logic today) |
+| Dashboards over thousands of learners | Scheduled server aggregation instead of client-side sums |
+
+---
+
+## 5. Trade-off analysis
+
+| Decision | We gain | We give up | Mitigation |
+|---|---|---|---|
+| Client-only on Spark | Zero cost, no backend to build, fits the hackathon | Hard server-side enforcement of budgets; builds need an open tab | App Check + auth-only + per-user limits; resumable jobs |
+| Media in Firestore chunks | Stays on the free plan | Awkward for large media; 1 GiB ceiling | Opus audio, SVG diagrams, storage abstraction to swap in Cloud Storage |
+| Kernel pre-routes before the SDK's own fallback | Privacy classes, chunking, budgets, queueing, traces | More code than plain `PREFER_ON_DEVICE` | Table-driven router with exhaustive unit tests |
+| Event-sourced progress | Lossless multi-device merge | Replay cost, more complex than a counter | Snapshots with watermark |
+| Diagrams as code | Free tier, crisp, editable, small | Less illustrative than generated images | Image diagrams for demo packs while credits last |
+| Prompts in Remote Config | Change without release, shared across platforms | Prompts are visible to clients | Pack Builder prompts in server templates |
+| Membership-doc roles | No server needed | Extra rule reads | Cache membership client-side; claims later |
+
+---
+
+## 6. Hackathon requirement traceability
+
+| Requirement | Where it is met |
+|---|---|
+| Gen AI app built with Firebase AI Logic | Kernel wraps only the Firebase AI Logic SDK (web and Android) |
+| Hybrid inference: on-device + cloud | Routing rules §2.3; traces and badges on every result |
+| Web (Chrome) with Gemini Nano | PWA + extension, `initializeDeviceModel` on first interaction |
+| Android with Gemini Nano | Kotlin app with `firebase-ai-ondevice` (wave 7) |
+| App Check | Enforced; reCAPTCHA Enterprise on the hosted app, debug provider for local development |
+| Other Firebase products encouraged | Auth, Firestore, Remote Config, Hosting, Analytics, Performance Monitoring |
+| Public repo, open-source licence, run instructions | Apache-2.0, README with setup, emulator config |
+| AI Logic imported and called at runtime | `packages/kernel` entry point |
+| No secrets in repo | §3.7 |
+| Hosted project URL | Firebase Hosting, installable PWA |
+| Works during judging without paid credits | Must features use free tier and on-device only |
+
+---
+
+## 7. Feasibility
+
+| Capability | Feasibility | Basis | Risk and fallback |
+|---|---|---|---|
+| On-device text, streaming, JSON/enum output (web) | High | Hybrid web docs | Quality varies by task; rubric-anchored prompts |
+| On-device image input (photos of questions) | High | Hybrid web docs (JPEG/PNG) | Dense pages may exceed budget; crop/downscale |
+| Handwriting reading on-device | Medium **[assumed]** | Image input is supported; accuracy unknown | Cloud read when confidence is low (spike S2) |
+| Rubric grading on-device | Medium **[assumed]** | Small model, but rubric and answer key are supplied | Low-confidence items go to cloud or teacher (spike S1) |
+| Pack generation from PDF/audio/video | High | Cloud multimodal, 1M context, structured output | 20 MB request limit; split inputs |
+| Server prompt templates | High (Preview) | Docs | Fall back to client prompts from Remote Config |
+| Search grounding, code execution, function calling, chat | High, cloud only | Models page | Not available on-device; routed by rule 1 |
+| TTS audio lessons | High | TTS models are free tier | Browser-side Opus encoding needed (spike S5) |
+| Voice viva (Live API) | Medium | Free preview model; not usable in hybrid | Could-ship; cloud-only instance |
+| Image diagrams, Argon/Carbon | High until ~Nov 23 | Quota account | Not a runtime dependency |
+| PWA install + offline | High | Standard web platform | Model download needs a user gesture and disk space |
+| Local model hardware requirements | Medium **[assumed]** | Chrome built-in AI needs a capable machine (roughly 22 GB free disk, and a GPU with > 4 GB VRAM or 16 GB RAM) | Verify on the dev PC (spike S0); cloud fallback otherwise |
+| Chrome extension with Prompt API + App Check | Medium **[assumed]** | Prompt API is available to extensions; reCAPTCHA doesn't fit extension pages | Debug token for submission; run AI in the side panel page (spike S3) |
+| Smart dictation | Medium | Clean-up via Kernel is straightforward | Raw speech-to-text source must satisfy the "all inference via Firebase AI Logic" rule ([ADR-008](adr/ADR-008-speech-input.md)) |
+| Android on-device | Medium | Docs + device list | No confirmed Nano 4 device; could-ship |
+| Free-tier rate limits for pack builds | Unknown **[assumed]** | Limits depend on the project | Measure (spike S4); limiter + queue |
+| Hard budget caps | Low on Spark | No server | Advisory caps now; server enforcement later |
+
+---
+
+## 8. What to revisit as the system grows
+
+1. Server-side components (budget enforcement, pack build workers, aggregation).
+2. Media storage (Cloud Storage) and the Gemini billing model once on Blaze.
+3. Roles via custom claims and SSO for organisations.
+4. Semantic search over packs.
+5. On-device model quality per platform, as Nano versions change (Hybrid Lab re-run).
+6. Privacy modes per region (data residency), once selling to schools.
+
+---
+
+## 9. Validation spikes (before building on an assumption)
+
+| ID | Question | Pass criterion | Time box |
+|---|---|---|---|
+| S0 | Does the dev PC run the local model in Chrome? | `initializeDeviceModel` completes; text and image prompts answer | 1 h |
+| S1 | Is on-device rubric grading good enough? | ≥ 80% agreement with cloud grades on 40 sample answers | 3 h |
+| S2 | Can the local model read handwriting? | ≥ 85% of steps read correctly on 15 handwritten pages | 2 h |
+| S3 | Do the SDK and App Check work in an installed PWA and an extension side panel? | On-device and cloud calls succeed in both | 2 h |
+| S4 | What are the real free-tier limits? | A 30-page PDF builds a pack without manual retries | 2 h |
+| S5 | Can TTS audio be encoded and chunked in the browser? | 5-minute lesson stored in ≤ 3 chunks and plays offline | 2 h |
+| S6 | Do membership-based rules and invites hold? | Emulator tests for the role matrix pass | 3 h |

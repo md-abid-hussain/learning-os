@@ -1,0 +1,115 @@
+{
+  "id": "eval-thresholds",
+  "desc": "Quality bars: on-device grading agrees with cloud grading at least 80% of the time, handwriting is read correctly at least 85% of the time, hints never give the final answer, and the first on-device token arrives within 1.5 seconds when warm.",
+  "keywords": [
+    "80% agreement",
+    "85%",
+    "handwriting",
+    "hints",
+    "1.5 s",
+    "hybrid lab",
+    "threshold"
+  ],
+  "rev": 1,
+  "history": [
+    {
+      "rev": 1,
+      "desc": "Quality bars: on-device grading agrees with cloud grading at least 80% of the time, handwriting is read correctly at least 85% of the time, hints never give the final answer, and the first on-device token arrives within 1.5 seconds when warm.",
+      "at": "2026-11-19T18:15:06.701Z"
+    }
+  ],
+  "mentions": [
+    {
+      "id": "m1",
+      "kind": "text",
+      "path": "docs/architecture/system-design.md",
+      "rev": 1,
+      "anchor": "≥ 80% agreement with cloud grades on 40 sample answers",
+      "line": 393
+    },
+    {
+      "id": "m2",
+      "kind": "text",
+      "path": "docs/architecture/system-design.md",
+      "rev": 1,
+      "anchor": "≥ 85% of steps read correctly on 15 handwritten pages",
+      "line": 394
+    },
+    {
+      "id": "m3",
+      "kind": "text",
+      "path": "docs/architecture/system-design.md",
+      "rev": 1,
+      "anchor": "On-device first token < 1.5 s after warm-up; cloud first token < 3 s",
+      "line": 33
+    },
+    {
+      "id": "m4",
+      "kind": "text",
+      "path": "docs/testing-strategy.md",
+      "rev": 1,
+      "anchor": "| On-device rubric grading vs cloud | Agreement within 1 mark | ≥ 80% |",
+      "line": 45
+    },
+    {
+      "id": "m5",
+      "kind": "text",
+      "path": "docs/testing-strategy.md",
+      "rev": 1,
+      "anchor": "| Handwriting reading | Steps read correctly | ≥ 85% |",
+      "line": 46
+    },
+    {
+      "id": "m6",
+      "kind": "text",
+      "path": "docs/testing-strategy.md",
+      "rev": 1,
+      "anchor": "| Hint ladder | Hints that reveal the final answer | 0% |",
+      "line": 47
+    },
+    {
+      "id": "m7",
+      "kind": "text",
+      "path": "docs/testing-strategy.md",
+      "rev": 1,
+      "anchor": "first on-device token < 1.5 s warm",
+      "line": 35
+    },
+    {
+      "id": "m8",
+      "kind": "text",
+      "path": "docs/design/design-system.md",
+      "rev": 1,
+      "anchor": "Hints never give the final answer; grades always say why.",
+      "line": 200
+    },
+    {
+      "id": "m9",
+      "kind": "text",
+      "path": "PLAN.md",
+      "rev": 1,
+      "anchor": "hint ladder (hints never give the final answer)",
+      "line": 122
+    },
+    {
+      "id": "m10",
+      "kind": "text",
+      "path": "design/feature-map.html",
+      "rev": 1,
+      "anchor": "Up to three hints. Hints never give the final answer.",
+      "line": 336
+    },
+    {
+      "id": "m11",
+      "kind": "code",
+      "path": "packages/kernel/src/limits.ts",
+      "rev": 1,
+      "note": "first-token target",
+      "anchor": "export const FIRST_TOKEN_TARGET_MS = 1500;",
+      "line": 10,
+      "block": "13177cf9d42e"
+    }
+  ],
+  "next": 12,
+  "noCode": "No application code exists yet; thresholds will be constants in the Hybrid Lab runner. Nothing has been measured."
+}

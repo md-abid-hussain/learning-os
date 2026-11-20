@@ -1,0 +1,551 @@
+<title>Learning OS Feature Map</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one working column, tab bar on top; journeys = list + step rail, features = filterable table */
+:root{
+  --bg:#f6f7f9; --surface:#ffffff; --fg:#151a22; --muted:#5b6473; --line:#dde1e8; --accent:#2f4fd8; --accent-soft:#e7ecfd;
+  --dev:#11795a; --dev-bg:#dff3ea; --cloud:#1f5fbf; --cloud-bg:#e2ecfb; --paid:#9a5b00; --paid-bg:#fbeed6;
+  --fb:#b4410f; --fb-bg:#fde6da; --local:#4b5563; --local-bg:#eceef2;
+  --must:#151a22; --should:#5b6473; --could:#8a93a3;
+  --display:"Sora",ui-sans-serif,system-ui,sans-serif; --body:"Inter",ui-sans-serif,system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f1218; --surface:#161b23; --fg:#e7eaf0; --muted:#9aa3b2; --line:#2a313d; --accent:#7f97ff; --accent-soft:#1d2540;
+  --dev:#5fd3a6; --dev-bg:#123227; --cloud:#7fb0ff; --cloud-bg:#14243d; --paid:#f2b45a; --paid-bg:#352711;
+  --fb:#ff9a6b; --fb-bg:#3a1f14; --local:#b6bdc9; --local-bg:#222833;
+  --must:#e7eaf0; --should:#9aa3b2; --could:#6c7584; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f1218; --surface:#161b23; --fg:#e7eaf0; --muted:#9aa3b2; --line:#2a313d; --accent:#7f97ff; --accent-soft:#1d2540;
+  --dev:#5fd3a6; --dev-bg:#123227; --cloud:#7fb0ff; --cloud-bg:#14243d; --paid:#f2b45a; --paid-bg:#352711;
+  --fb:#ff9a6b; --fb-bg:#3a1f14; --local:#b6bdc9; --local-bg:#222833;
+  --must:#e7eaf0; --should:#9aa3b2; --could:#6c7584; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.55}
+.wrap{max-width:1120px;margin:0 auto;padding-block:28px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:28px}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0}
+h1{font-size:clamp(26px,4vw,36px);font-weight:700;letter-spacing:-.01em}
+h2{font-size:22px;font-weight:600}
+h3{font-size:16px;font-weight:600}
+p{margin:0}
+.lede{color:var(--muted);max-width:68ch}
+.eyebrow{font:500 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+header{display:flex;flex-direction:column;gap:10px}
+.thesis{font-family:var(--display);font-size:clamp(17px,2.2vw,20px);font-weight:500;max-width:60ch}
+nav.tabs{display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--line);position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);z-index:5;padding-block:8px 0}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+nav.tabs a{font:500 14px/1 var(--body);color:var(--muted);text-decoration:none;padding:10px 12px;border-bottom:2px solid transparent;margin-bottom:-1px}
+nav.tabs a[aria-current="page"]{color:var(--fg);border-color:var(--accent)}
+nav.tabs a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+section.view{display:flex;flex-direction:column;gap:22px}
+.legend{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;font:500 12px/1 var(--mono);padding:5px 8px;border-radius:999px;white-space:nowrap}
+.chip::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.r-dev{color:var(--dev);background:var(--dev-bg)} .r-cloud{color:var(--cloud);background:var(--cloud-bg)}
+.r-paid{color:var(--paid);background:var(--paid-bg)} .r-fb{color:var(--fb);background:var(--fb-bg)} .r-local{color:var(--local);background:var(--local-bg)}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:20px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.persona h3{margin-bottom:4px}.persona p{color:var(--muted);font-size:14px}
+.persona .tag{font:500 11px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:8px;display:block}
+.mermaid-box{overflow-x:auto}
+/* journeys */
+.jgrid{display:grid;grid-template-columns:280px minmax(0,1fr);gap:18px;align-items:start}
+@media (max-width:760px){.jgrid{grid-template-columns:minmax(0,1fr)}}
+.jlist{display:flex;flex-direction:column;gap:4px}
+.jlist button{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:8px;border:1px solid transparent}
+.jlist button:hover{background:var(--surface)}
+.jlist button[aria-selected="true"]{background:var(--surface);border-color:var(--line)}
+.jlist .jt{font-weight:600;font-size:14px}.jlist .jp{font:12px/1.3 var(--mono);color:var(--muted)}
+.jhead{display:flex;flex-direction:column;gap:6px;margin-bottom:16px}
+.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;counter-reset:s}
+.steps li{counter-increment:s;display:grid;grid-template-columns:32px minmax(0,1fr);gap:12px;padding-bottom:16px;position:relative}
+.steps li::before{content:counter(s);font:600 12px/26px var(--mono);text-align:center;width:26px;height:26px;border-radius:50%;background:var(--accent-soft);color:var(--accent)}
+.steps li::after{content:"";position:absolute;left:12.5px;top:30px;bottom:2px;width:1px;background:var(--line)}
+.steps li:last-child::after{display:none}
+.step-body{display:flex;flex-direction:column;gap:4px;min-width:0}
+.step-top{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.step-title{font-weight:600}
+.step-d{color:var(--muted);font-size:14px}
+.svc{font:12px/1.4 var(--mono);color:var(--muted)}
+.why{border-left:3px solid var(--accent);padding:8px 12px;background:var(--accent-soft);border-radius:0 8px 8px 0;font-size:14px}
+/* features */
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.filters button{all:unset;cursor:pointer;font:500 12px/1 var(--mono);padding:7px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.filters button[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.filters input{font:14px var(--body);padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--fg);min-width:0;flex:1 1 200px}
+.count{font:12px var(--mono);color:var(--muted)}
+.tablebox{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;min-width:860px;font-size:14px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:500 11px/1.2 var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);background:var(--bg);position:sticky;top:0}
+tr:last-child td{border-bottom:0}
+td .svc{display:block;margin-top:3px}
+.prio{font:600 12px var(--mono)}.p-Must{color:var(--must)}.p-Should{color:var(--should)}.p-Could{color:var(--could)}
+.after{color:var(--muted);font-size:13px}
+/* credits */
+.pools{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.pool{display:flex;flex-direction:column;gap:8px}
+.pool .meta{font:12px var(--mono);color:var(--muted)}
+.pool ul{margin:0;padding-left:18px;font-size:14px;display:flex;flex-direction:column;gap:3px}
+.verdict{font-size:14px;font-weight:500}
+.timeline{overflow-x:auto}
+.tl{position:relative;min-width:760px;height:150px}
+.tl-axis{position:absolute;left:0;right:0;top:92px;height:2px;background:var(--line)}
+.tl-band{position:absolute;top:56px;height:26px;border-radius:6px;font:500 11px/26px var(--mono);padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tl-mark{position:absolute;top:84px;display:flex;flex-direction:column;align-items:flex-start;gap:4px;transform:translateX(-1px)}
+.tl-mark::before{content:"";width:2px;height:18px;background:var(--fg)}
+.tl-mark span{font:11px/1.25 var(--mono);color:var(--muted);max-width:110px}
+.tl-mark b{color:var(--fg);font-weight:600}
+.callout{display:flex;flex-direction:column;gap:6px;border:1px solid var(--paid);background:var(--paid-bg);border-radius:10px;padding:16px}
+.callout strong{color:var(--fg)}
+/* process */
+.phases{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.phase{display:grid;grid-template-columns:120px minmax(0,1fr);gap:16px}
+@media (max-width:640px){.phase{grid-template-columns:minmax(0,1fr)}}
+.phase .when{font:500 12px/1.4 var(--mono);color:var(--muted)}
+.phase .state{font:600 11px var(--mono);text-transform:uppercase;letter-spacing:.06em}
+.st-now{color:var(--dev)}.st-next{color:var(--accent)}.st-later{color:var(--muted)}
+.skills{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.skills code{font:12px var(--mono);background:var(--local-bg);color:var(--local);padding:3px 7px;border-radius:5px}
+.out{font-size:14px;color:var(--muted)}
+.wl{margin:8px 0 0;padding-left:18px;font-size:14px;display:flex;flex-direction:column;gap:3px}
+footer{font-size:13px;color:var(--muted)}
+@media (prefers-reduced-motion:no-preference){.steps li{animation:none}}
+</style>
+
+<div class="wrap">
+  <header>
+    <span class="eyebrow">#BuildHybridAI 2026 · product discovery</span>
+    <h1>Learning OS feature map</h1>
+    <p class="thesis">The cloud prepares each piece of course material once. Capable devices then tutor for free and offline, and other devices use the cloud automatically. AI cost grows mainly with content, not with students.</p>
+    <p class="lede">Every feature, user journey and resource we could put into the product, with where each step runs and what pays for it. This is the input for validation and the full system and product design.</p>
+    <div class="legend" aria-label="Where a step runs">
+      <span class="chip r-dev">On-device (Nano)</span>
+      <span class="chip r-cloud">Cloud, free tier</span>
+      <span class="chip r-paid">Cloud, quota credits</span>
+      <span class="chip r-fb">Firebase service</span>
+      <span class="chip r-local">Local logic, no AI</span>
+    </div>
+  </header>
+
+  <nav class="tabs" aria-label="Sections">
+    <a href="#overview" data-view="overview">Overview</a>
+    <a href="#journeys" data-view="journeys">Journeys</a>
+    <a href="#access" data-view="access">Content &amp; access</a>
+    <a href="#features" data-view="features">All features</a>
+    <a href="#build" data-view="build">Build order</a>
+    <a href="#credits" data-view="credits">Credits &amp; resources</a>
+    <a href="#process" data-view="process">Design process</a>
+  </nav>
+
+  <section class="view" id="v-overview">
+    <div class="panel">
+      <h2>The core loop</h2>
+      <p class="lede" style="margin-top:6px">One loop connects every app. Material becomes a pack once, devices do the tutoring, and progress syncs to the learner's account and their teacher's dashboard.</p>
+      <div class="mermaid-box" style="margin-top:14px">
+<pre class="mermaid">
+flowchart LR
+  T["Teacher or learner adds material"] --> C["Cloud builds Learning Pack once"]
+  C --> P[("Pack cached on every device")]
+  P --> D["On-device tutor: hints, quizzes, grading"]
+  D --> M["Progress saved on the device first"]
+  M --> A["Syncs to the learner account"]
+  A --> V["Teacher dashboard"]
+  V -- "remedial pack" --> C
+  D -. "beyond the pack, tools, no local model" .-> X["Cloud on demand, budget-capped"]
+  X -.-> D
+</pre>
+      </div>
+    </div>
+
+    <div>
+      <h2 style="margin-bottom:12px">Who it serves</h2>
+      <div class="grid2">
+        <div class="panel persona"><span class="tag">Buyer</span><h3>Institution admin</h3><p>Coaching centre owner, school IT lead, company training manager. Buys seats, sets the AI budget and privacy rules, wants proof of savings.</p></div>
+        <div class="panel persona"><span class="tag">Content owner</span><h3>Teacher or tutor</h3><p>Uploads their own notes, slides and lectures. Wants packs that follow their syllabus, and to see where the batch is weak without reading every answer.</p></div>
+        <div class="panel persona"><span class="tag">Daily user</span><h3>Learner</h3><p>Any level: school, exam prep, university, certification, language, workplace. Wants help that works on a train, at night, without judgement.</p></div>
+        <div class="panel persona"><span class="tag">Growth channel</span><h3>Independent learner</h3><p>Uploads their own book on the free plan, then invites their tutor. That tutor's centre becomes a paying institution.</p></div>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="panel"><h3>16 journeys</h3><p class="out" style="margin-top:6px">From institution setup to the Hybrid Lab benchmark. Open the Journeys tab to walk through each one step by step.</p></div>
+      <div class="panel"><h3>60 features</h3><p class="out" style="margin-top:6px">Each tagged Must, Should or Could, with what happens after the quota credits run out.</p></div>
+      <div class="panel"><h3>6 resource pools</h3><p class="out" style="margin-top:6px">On-device, free tier, quota account, Sprint 3, Firebase no-cost limits, Google Cloud trial. Judging happens after the credits expire.</p></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-journeys" hidden>
+    <div class="jgrid">
+      <div class="jlist" role="tablist" aria-label="Journeys" id="jlist"></div>
+      <div class="panel" id="jdetail" role="tabpanel"></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-access" hidden>
+    <div class="panel">
+      <h2>One account, many workspaces</h2>
+      <p class="lede" style="margin-top:6px">Everything belongs to a workspace. A person signs in once and can be in several: their own, a study group, and their institution. The same apps work in all three, which is what lets one product serve a single learner or a large centre.</p>
+    </div>
+    <div class="grid2">
+      <div class="panel persona"><span class="tag">Created automatically</span><h3>Personal workspace</h3><p>One person. They upload their own books and notes, build packs and study. Free plan. Nobody else sees anything unless they share it.</p></div>
+      <div class="panel persona"><span class="tag">Invite by link</span><h3>Group workspace</h3><p>A study group, or one tutor with a class. Members share packs. In a peer group everyone can add material; in a class the tutor controls it.</p></div>
+      <div class="panel persona"><span class="tag">Paid seats</span><h3>Organisation workspace</h3><p>A coaching centre, school, university department or company. Contains batches, many teachers, budgets and reports.</p></div>
+    </div>
+
+    <div>
+      <h2 style="margin-bottom:12px">Roles</h2>
+      <div class="tablebox"><table>
+        <thead><tr><th>Role</th><th>Can do</th><th>Typical person</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Owner</strong></td><td>Everything, plus billing, deleting the workspace and transferring ownership</td><td>Centre owner, or you in your personal workspace</td></tr>
+          <tr><td><strong>Admin</strong></td><td>Members, batches, AI budget, feature settings, reports</td><td>Academic head, training manager</td></tr>
+          <tr><td><strong>Teacher</strong></td><td>Add material, build and edit packs, publish, assign, create tests, see their batches' progress</td><td>Teacher, tutor, group organiser</td></tr>
+          <tr><td><strong>Learner</strong></td><td>Study assigned and shared packs, add personal notes, take tests, see their own progress</td><td>Student, trainee</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+
+    <div>
+      <h2 style="margin-bottom:12px">Who controls what</h2>
+      <div class="tablebox"><table>
+        <thead><tr><th>Content</th><th>Belongs to</th><th>Who can change it</th><th>Who can see it</th><th>Stored and synced</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Source material</strong><span class="svc">PDFs, slides, recordings, links</span></td><td>The workspace it was added to</td><td>The person who added it, teachers, admins</td><td>Teachers; learners if published</td><td>Original files stay on the uploader's device. Outlines and packs sync through the cloud. Not treated as private.</td></tr>
+          <tr><td><strong>Learning Packs</strong><span class="svc">concepts, questions, hints, audio, diagrams</span></td><td>The workspace</td><td>Teachers. Each publish is a new version.</td><td>Everyone the pack is assigned or shared to</td><td>Cloud, cached on every device for offline use</td></tr>
+          <tr><td><strong>Personal notes and highlights</strong></td><td>The learner</td><td>The learner</td><td>Only the learner</td><td>Learner's account, all their devices</td></tr>
+          <tr><td><strong>Progress</strong><span class="svc">study history, mastery, flashcard schedule</span></td><td>The learner</td><td>Created by studying</td><td>The learner, and the teachers of the workspace the pack came from</td><td>Saved on the device first, then synced to the learner's account</td></tr>
+          <tr><td><strong>Test submissions</strong></td><td>The learner and the workspace</td><td>Teacher can grade and comment</td><td>The learner and their teachers</td><td>Cloud</td></tr>
+          <tr><td><strong>Settings, budgets, prompts</strong></td><td>The workspace</td><td>Owner and admins</td><td>Admins</td><td>Cloud</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+
+    <div class="grid2">
+      <div class="panel"><h3>Sharing levels for a pack</h3><p class="out" style="margin-top:6px"><strong style="color:var(--fg)">Private</strong> only me. <strong style="color:var(--fg)">Workspace</strong> everyone in it, or chosen batches. <strong style="color:var(--fg)">Link</strong> anyone with the link can copy it into their own workspace. <strong style="color:var(--fg)">Public library</strong> comes later.</p></div>
+      <div class="panel"><h3>Versions</h3><p class="out" style="margin-top:6px">A published pack never changes underneath a learner. Edits create a new version, learners are offered the update, and their progress carries over because concepts and questions keep the same IDs.</p></div>
+      <div class="panel"><h3>Sign-in</h3><p class="out" style="margin-top:6px">Google or an email link. A new visitor can start as a guest, try a sample pack, and keep everything when they create an account.</p></div>
+      <div class="panel"><h3>Sync across devices</h3><p class="out" style="margin-top:6px">Sign in on any device and packs download for offline use. Studying is recorded as a log of events, so a laptop and a tablet used offline both merge into the account without overwriting each other.</p></div>
+    </div>
+
+    <div>
+      <h2 style="margin-bottom:6px">Any subject, any level</h2>
+      <p class="lede" style="margin-bottom:12px">The pack format is the same for everyone. A subject profile adjusts how packs are built: question types, tools and tone. Profiles are settings, so new fields can be added without releasing a new app.</p>
+      <div class="grid2">
+        <div class="panel persona"><h3>Engineering and sciences</h3><p>Numeric and derivation questions, formulas rendered properly, answers verified by running the calculation.</p></div>
+        <div class="panel persona"><h3>Medicine and life sciences</h3><p>Clinical case questions, image-based questions, mnemonics, high-volume recall with spaced repetition.</p></div>
+        <div class="panel persona"><h3>School</h3><p>Simpler explanation levels, more hints, shorter sessions, chapter tests matched to the textbook.</p></div>
+        <div class="panel persona"><h3>Law, business, humanities</h3><p>Essay and short-answer questions graded against rubrics, case summaries, argument practice.</p></div>
+        <div class="panel persona"><h3>Languages</h3><p>Vocabulary and grammar drills, listening from generated audio, speaking practice by voice.</p></div>
+        <div class="panel persona"><h3>Programming and workplace training</h3><p>Code questions checked by running them, policy and product knowledge, certification practice.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="v-features" hidden>
+    <div class="filters" role="group" aria-label="Filter features">
+      <input id="q" type="search" placeholder="Search features, apps, models" aria-label="Search features">
+    </div>
+    <div class="filters" role="group" aria-label="Filter by where it runs" id="fRuns"></div>
+    <div class="filters" role="group" aria-label="Filter by priority" id="fPrio"></div>
+    <span class="count" id="count"></span>
+    <div class="tablebox">
+      <table>
+        <thead><tr><th>Feature</th><th>App</th><th>For</th><th>Runs</th><th>Priority</th><th>After quota credits end</th></tr></thead>
+        <tbody id="ftable"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="view" id="v-build" hidden>
+    <p class="lede">Every feature ranked into seven waves. Each wave leaves a working product, so the build can stop after any wave and still be submitted. Waves 1 to 4 are the product. Wave 5 is what makes it stand out. Waves 6 and 7 are added as time allows.</p>
+    <ol class="phases" id="waves"></ol>
+  </section>
+
+  <section class="view" id="v-credits" hidden>
+    <div class="callout">
+      <strong>The rule that shapes the design</strong>
+      <span>Judges test between Dec 10 and Dec 16, after every quota account has expired. So every Must feature runs on the free tier and on-device. Quota credits produce assets and evidence (diagrams, deep packs, benchmark results), never runtime dependencies.</span>
+    </div>
+
+    <div class="panel timeline" aria-label="Credit timeline">
+      <h3 style="margin-bottom:6px">Timeline, IST</h3>
+      <div class="tl" id="tl"></div>
+    </div>
+
+    <div class="pools" id="pools"></div>
+  </section>
+
+  <section class="view" id="v-process" hidden>
+    <p class="lede">The standard path from discovery to build, with the skills and plugins we'll use at each step. Each step produces a document or artifact you review before the next one starts.</p>
+    <ol class="phases" id="phases"></ol>
+  </section>
+
+  <footer>Sources: hackathon rules and FAQ, Firebase AI Logic hybrid docs (web, Android, iOS), models and pricing pages, ML Kit GenAI device list, quota request form. Checked Nov 18–19, 2026.</footer>
+</div>
+
+<script>
+const RUN = {dev:["r-dev","On-device"],cloud:["r-cloud","Cloud free"],paid:["r-paid","Quota credits"],fb:["r-fb","Firebase"],local:["r-local","Local logic"]};
+const chip = r => `<span class="chip ${RUN[r][0]}">${RUN[r][1]}</span>`;
+
+const JOURNEYS = [
+ {id:"setup",t:"Institution setup",p:"Admin",why:"Turns a buyer into a running organisation in minutes, with privacy and budget rules set before any learner joins.",steps:[
+  ["Sign up with Google","Admin creates an account.","fb","Firebase Auth"],
+  ["Create organisation and plan","Name, seats, plan tier.","fb","Firestore"],
+  ["Set AI budget and privacy policy","Monthly cloud budget limit (advisory), what may leave a learner's device, which features are on.","fb","Firestore + Remote Config"],
+  ["Invite teachers","Email link invites with teacher role.","fb","Auth email link + Firestore rules"],
+  ["Create batches and courses","Group learners and attach courses.","fb","Firestore"],
+  ["Share learner join code","One code or link per batch.","fb","Firestore"]]},
+ {id:"sync",t:"Sign in and sync across devices",p:"Any user",why:"One account works everywhere. Material and progress follow the person, not the device.",steps:[
+  ["Sign in","Google or email link. Guests can try a sample pack and keep it when they sign up.","fb","Firebase Auth, account linking"],
+  ["Pick a workspace","Personal, a study group, or an institution. Switch at any time.","fb","Firestore"],
+  ["Packs download","Assigned and saved packs are cached for offline use.","fb","Firestore + IndexedDB cache"],
+  ["Device prepares its local model","Each device downloads its on-device model once.","dev","initializeDeviceModel"],
+  ["Study on any device","Each session is recorded as study events, online or offline.","local","Event log"],
+  ["Progress merges","Events from every device combine without overwriting each other.","fb","Firestore"]]},
+ {id:"pack",t:"Material to Learning Pack",p:"Teacher",why:"The one place the cloud does heavy work. Its cost is paid once per chapter and shared by the whole batch.",steps:[
+  ["Add sources","PDF, slides, photos of notes, lecture audio or video, a URL, or pasted text.","local","File input, drag and drop"],
+  ["Instant outline preview","Short outline of a pasted section before the full build.","dev","Gemini Nano, streaming"],
+  ["Build the pack","Concepts, three explanation levels, question bank, hint ladders, rubrics, worked examples.","cloud","gemini-4-hydrogen, multimodal input, 1M context, structured output, server prompt template"],
+  ["Deep mode for hard subjects","Higher-quality pack for complex material.","paid","gemini-4-argon"],
+  ["Concept diagrams","One clear diagram per key concept, written as code.","cloud","gemini-4-hydrogen writes SVG or Mermaid"],
+  ["Illustrated diagrams","Optional pictures for key concepts while quota credits last.","paid","Nano Banana 2.1 image generation"],
+  ["Audio lessons","Narrated lesson and a two-teacher discussion per chapter.","cloud","gemini-3.8-flash-tts, multi-speaker"],
+  ["Fact check and references","Checks claims and adds sources.","cloud","Google Search grounding"],
+  ["Verify numeric answer keys","Runs the maths to confirm answers.","cloud","Code execution"],
+  ["Teacher review","Edit any item, regenerate one question, approve.","cloud","gemini-4-hydrogen"],
+  ["Publish to batches","Pack syncs to every learner device and is cached for offline use.","fb","Firestore + IndexedDB cache"]]},
+ {id:"onboard",t:"Learner onboarding",p:"Learner",why:"Gets the on-device model ready before the learner needs it offline.",steps:[
+  ["Join with code","Learner joins a batch.","fb","Firebase Auth"],
+  ["Device readiness check","Is a local model available? Start the download and show progress.","dev","initializeDeviceModel"],
+  ["Set goal and date","Exam date or weekly hours.","local","Learner model"],
+  ["Diagnostic quiz","Short quiz built from the pack, graded on the device.","dev","Gemini Nano, JSON output"],
+  ["Baseline mastery","Per-concept starting levels.","local","Learner model"],
+  ["First study plan","Plan for the first week.","dev","Gemini Nano"]]},
+ {id:"daily",t:"Daily study loop",p:"Learner",why:"The highest-volume journey, so it runs on the device. This is where the cost savings come from.",steps:[
+  ["Open today's plan","What to study today and why.","local","Learner model"],
+  ["Learn a concept","Read, then ask for simpler, an example, or step by step.","dev","Gemini Nano, streaming"],
+  ["Practice","Multiple choice graded instantly, written answers graded against the rubric.","dev","Gemini Nano, JSON output"],
+  ["Low-confidence grade","If the device is unsure and policy allows, a cloud check is queued.","cloud","gemini-4-hydrogen"],
+  ["Mistakes become flashcards","Spaced repetition schedules reviews.","local","FSRS scheduling"],
+  ["Progress updates","Saved on the device first, then synced to the learner's account.","local","Learner model"],
+  ["Plan adapts","Tomorrow's plan shifts to weak concepts.","dev","Gemini Nano"]]},
+ {id:"snap",t:"Snap & Solve a doubt",p:"Learner",why:"Hints stay private and free on the device. The cloud is used only when the learner is truly stuck.",steps:[
+  ["Photo of the question","From camera or screenshot.","dev","Gemini Nano, image input"],
+  ["Match to a pack concept","Links the doubt to the syllabus.","dev","Gemini Nano, enum output"],
+  ["Hint ladder","Up to three hints. Hints never give the final answer.","dev","Gemini Nano"],
+  ["Full worked solution","Only when the learner asks for it.","cloud","gemini-4-hydrogen with thinking"],
+  ["Verify the answer","Runs the calculation.","cloud","Code execution"],
+  ["Follow-up questions","Conversation about the solution.","cloud","Multi-turn chat"],
+  ["Save to mistakes","Feeds flashcards and the plan.","local","Learner model"]]},
+ {id:"offline",t:"Studying offline",p:"Learner",why:"The demo moment: airplane mode on, tutoring continues.",steps:[
+  ["Connection drops","Learner keeps studying.","local","Kernel connectivity check"],
+  ["On-device features continue","Explain, practice, grading, hints, flashcards from cached packs.","dev","Gemini Nano"],
+  ["Cloud requests wait","Full solutions and research go into a queue.","local","Kernel job queue"],
+  ["Back online","Queue runs and results appear.","cloud","gemini-4-hydrogen"],
+  ["Progress syncs","Study done offline merges into the learner's account.","fb","Firestore offline persistence"]]},
+ {id:"extras",t:"Listen, research, voice practice",p:"Learner",why:"Online features that only the cloud can provide, each clearly labelled.",steps:[
+  ["Listen to a lesson","Plays cached audio, offline too.","local","Cached TTS audio"],
+  ["Research a topic","Answer with citations, saved to the library.","cloud","Google Search grounding"],
+  ["Voice viva","Spoken oral exam with feedback.","cloud","Live API"],
+  ["Results feed mastery","Viva and research update the plan.","local","Learner model"]]},
+ {id:"assess",t:"Tests and exams",p:"Teacher + Learner",why:"Grading happens on the device, so results are instant and work offline. The teacher reviews only what the device was unsure about.",steps:[
+  ["Create a test","Pick concepts and question mix from the pack.","local","Pack question bank"],
+  ["Schedule for a batch","Time window and duration.","fb","Firestore"],
+  ["Learner takes the test","Works offline once downloaded.","local","Cached test"],
+  ["On-device grading","Multiple choice exact, written answers against the rubric.","dev","Gemini Nano, JSON output"],
+  ["Scores sync","Plus flags for answers the device was unsure about.","fb","Firestore"],
+  ["Teacher reviews flagged answers","Submitted answers the device was unsure about.","cloud","gemini-4-hydrogen, or Argon while credits last"]]},
+ {id:"insights",t:"Teacher insights",p:"Teacher",why:"Teachers see where the batch is weak at a glance and act on it in one click.",steps:[
+  ["Batch mastery heatmap","Concepts by learners.","fb","Firestore"],
+  ["Weak concept detection","Concepts below threshold across the batch.","local","Aggregation"],
+  ["One-click remedial pack","Short extra pack for weak concepts.","cloud","gemini-4-hydrogen"],
+  ["Assign and track","Pushes to the batch, mastery tracked.","fb","Firestore"]]},
+ {id:"econ",t:"Cost and budget control",p:"Admin",why:"The proof for the buyer: what ran on-device and what it saved.",steps:[
+  ["Every AI call is traced","Where it ran, why, latency, estimated cost.","local","Kernel traces"],
+  ["Usage dashboard","Share on-device, cloud calls, cost per learner.","fb","Firestore aggregates"],
+  ["Savings vs cloud-only","Estimated cost if every call had gone to the cloud.","local","Cost model"],
+  ["Budget limits and alerts","Advisory limits per plan. The app switches cloud features to on-device-only when a limit is reached.","fb","Remote Config"]]},
+ {id:"indie",t:"Independent learner to paying centre",p:"Independent learner",why:"The growth loop that brings institutions in.",steps:[
+  ["Sign up free","No institution needed.","fb","Firebase Auth"],
+  ["Upload own book or notes","Personal pack, limited cloud budget.","cloud","gemini-4-hydrogen"],
+  ["Same study loop","Everything above, on-device.","dev","Gemini Nano"],
+  ["Invite my tutor","Tutor gets a free teacher trial.","fb","Firestore"],
+  ["Tutor's centre buys seats","Institution plan.","fb","Firestore"]]},
+ {id:"capture",t:"Capture from anywhere",p:"Learner",why:"Brings learning material from any website or app into the library.",steps:[
+  ["Highlight text on any page","Chrome extension, or Android share.","local","Extension / share target"],
+  ["Explain it now","Instant explanation on the device.","dev","Gemini Nano"],
+  ["Quiz me on this","Three quick questions.","dev","Gemini Nano, JSON output"],
+  ["Save to library","Becomes part of a personal pack.","fb","Firestore"]]},
+ {id:"ink",t:"Answer by hand with a stylus",p:"Learner",why:"Most exams are answered by hand. The device reads and grades the page, so it works offline and costs nothing. Pages it can't read can be sent to the cloud.",steps:[
+  ["Open the ink canvas","Write with a stylus, finger or mouse. Strokes respond to pressure.","local","Pointer Events, canvas"],
+  ["Write the working","Steps, formulas and sketches, as on paper.","local","Ink canvas"],
+  ["Device reads the page","Handwriting becomes text and numbered steps.","dev","Gemini Nano, image input"],
+  ["Graded against the rubric","Marks per step, with the first wrong step pointed out.","dev","Gemini Nano, JSON output"],
+  ["Hard-to-read page","If the device is unsure, a cloud read is queued.","cloud","gemini-4-hydrogen, image input"],
+  ["Sketch becomes a clean diagram","Optional: tidy a rough sketch into a proper diagram.","cloud","Hydrogen writes SVG"]]},
+ {id:"dictate",t:"Smart dictation",p:"Any user",why:"Speaking is faster than typing. The device turns rambling speech into clean, formatted text that spells subject terms correctly.",steps:[
+  ["Hold the mic key and speak","Works in any text field in the OS.","local","Platform speech input"],
+  ["Raw transcript appears","Including fillers, repeats and mistakes.","local","Speech recognition"],
+  ["Device cleans it up","Removes fillers, fixes grammar, formats lists and steps, and uses the pack's vocabulary for technical terms.","dev","Gemini Nano, streaming"],
+  ["Spoken commands","“Make that a list”, “quiz me on chapter 3”, “open my plan”.","dev","Gemini Nano, enum output"],
+  ["Long recordings","Lectures and long answers are transcribed in the cloud.","cloud","gemini-3.5-flash-lite, audio input"]]},
+ {id:"lab",t:"Hybrid Lab benchmark",p:"Team / judges",why:"Numbers that prove the thesis, published in the README.",steps:[
+  ["Load the test corpus","Three sample courses at different levels.","local","Corpus"],
+  ["Grade on device and in cloud","Same answers through both.","dev","Gemini Nano vs gemini-4-hydrogen"],
+  ["Quality comparison","Pack quality, Hydrogen vs Argon.","paid","gemini-4-argon"],
+  ["Latency and token limits","Behaviour at and past the on-device limit.","dev","Gemini Nano"],
+  ["Cost per learner","Hybrid vs cloud-only baseline.","local","Cost model"],
+  ["Charts for the README","Exported results.","local","Lab report"]]}
+];
+
+const F = [
+ ["Organisation, plans and seats","Console","Admin","fb","Auth, Firestore","Must",""],
+ ["AI budget and privacy policy","Console","Admin","fb","Firestore, Remote Config","Must",""],
+ ["Invites and roles","Console","Admin, Teacher","fb","Auth email link, Firestore rules","Must",""],
+ ["Source upload: PDF, slides, images, audio, video, URL","Pack Builder","Teacher","cloud","Hydrogen multimodal, URL context","Must",""],
+ ["Instant outline preview","Pack Builder","Teacher","dev","Gemini Nano","Should",""],
+ ["Pack generation","Pack Builder","Teacher","cloud","Hydrogen, structured output, server prompt templates","Must",""],
+ ["Deep mode packs","Pack Builder","Teacher","paid","gemini-4-argon","Could","Falls back to Hydrogen with high thinking"],
+ ["Illustrated image diagrams","Pack Builder","Teacher","paid","Nano Banana 2.1","Should","Demo packs keep their images; new packs use SVG diagrams"],
+ ["Audio lessons and two-teacher discussions","Listen","Teacher, Learner","cloud","gemini-3.8-flash-tts multi-speaker","Should",""],
+ ["Fact check and references","Pack Builder","Teacher","cloud","Google Search grounding","Should",""],
+ ["Answer-key verification","Pack Builder","Teacher","cloud","Code execution","Should",""],
+ ["Review and regenerate items","Pack Builder","Teacher","cloud","Hydrogen","Must",""],
+ ["Publish and offline sync","Library","All","fb","Firestore, IndexedDB","Must",""],
+ ["Device readiness and model download","Onboarding","Learner","dev","initializeDeviceModel","Must",""],
+ ["Diagnostic quiz","Study","Learner","dev","Gemini Nano JSON","Should",""],
+ ["Explain variants","Explain","Learner","dev","Gemini Nano streaming","Must",""],
+ ["Practice with rubric grading","Answer Check","Learner","dev","Gemini Nano JSON","Must",""],
+ ["Low-confidence cloud regrade","Answer Check","Learner","cloud","Hydrogen","Should","Argon used while credits last, Hydrogen after"],
+ ["Flashcards and spaced repetition","Study","Learner","local","FSRS","Must",""],
+ ["Learner model (mastery)","OS service","Learner","local","Local-first, synced via Firestore","Must",""],
+ ["Sign-in: Google, email link, guest upgrade","OS service","All","fb","Firebase Auth, account linking","Must",""],
+ ["Workspaces: personal, group, organisation","OS service","All","fb","Firestore, security rules","Must",""],
+ ["Cross-device sync of packs and progress","OS service","All","fb","Firestore offline persistence, event log","Must",""],
+ ["Subject profiles for any discipline","Pack Builder","Teacher, Learner","fb","Remote Config presets","Must",""],
+ ["Sharing: private, workspace, copy by link","Library","All","fb","Firestore","Should",""],
+ ["Pack versions and update prompts","Library","Teacher, Learner","fb","Firestore","Should",""],
+ ["Personal notes and highlights","Study","Learner","local","Synced via Firestore","Should",""],
+ ["Adaptive daily plan","Planner","Learner","dev","Gemini Nano","Must",""],
+ ["Planner actions","Planner","Learner","cloud","Function calling","Could",""],
+ ["Snap & Solve hint ladder","Snap & Solve","Learner","dev","Gemini Nano image input","Must",""],
+ ["Worked solution with verification","Snap & Solve","Learner","cloud","Hydrogen thinking, code execution","Must",""],
+ ["Doubt chat","Doubt Chat","Learner","cloud","Multi-turn chat","Should",""],
+ ["Inference scheduler and traces","Kernel","All","local","Kernel","Must",""],
+ ["Offline job queue","Kernel","All","local","Kernel","Must",""],
+ ["Research with citations","Research","Learner","cloud","Google Search grounding","Should",""],
+ ["Voice viva","Voice Viva","Learner","cloud","Live API","Could",""],
+ ["Tests and exams","Assess","Teacher, Learner","dev","Gemini Nano grading, Firestore","Should",""],
+ ["Batch mastery dashboard","Console","Teacher","fb","Firestore aggregates","Must",""],
+ ["Remedial mini-pack","Console","Teacher","cloud","Hydrogen","Should",""],
+ ["Cost and savings meter","Console","Admin","local","Traces, cost model","Must",""],
+ ["Prompt store, model names, kill switches","OS service","Team","fb","Remote Config","Must",""],
+ ["App Check protection","OS service","All","fb","App Check","Must",""],
+ ["Capture from any website","Extension","Learner","dev","Gemini Nano in Chrome","Should",""],
+ ["Android app and share capture","Android","Learner","dev","Gemini Nano via ML Kit","Could",""],
+ ["Hybrid Lab benchmark","Lab","Team, judges","paid","Nano vs Hydrogen vs Argon","Should","Argon runs done in the credit window; results kept"],
+ ["Free plan and invite-a-tutor","Growth","Independent learner","fb","Auth, Firestore","Should",""],
+ ["Product analytics and performance","OS service","Team","fb","Analytics, Performance Monitoring","Could",""],
+ ["Diagrams as code (SVG, Mermaid)","Pack Builder","Teacher, Learner","cloud","Hydrogen writes SVG or Mermaid","Must",""],
+ ["Ink canvas: write and draw with stylus, finger or mouse","Ink","Learner, Teacher","local","Pointer Events, canvas","Should",""],
+ ["Handwritten answer grading","Answer Check","Learner","dev","Gemini Nano image input","Should",""],
+ ["Diagram labelling questions","Study","Learner","dev","Gemini Nano image input","Could",""],
+ ["Sketch to clean diagram","Ink","Learner, Teacher","cloud","Hydrogen writes SVG; Nano Banana while credits last","Could","SVG route keeps working; image route stops"],
+ ["Smart dictation: speak, get clean text","Dictation","All","dev","Speech input, Gemini Nano cleanup with pack vocabulary","Should",""],
+ ["Command palette and voice commands","OS shell","All","dev","Gemini Nano intent routing","Should",""],
+ ["Teach-back mode","Study","Learner","dev","Gemini Nano JSON","Should",""],
+ ["Concept map coloured by mastery","Study","Learner","local","Pack prerequisite graph","Should",""],
+ ["Source citations: jump to the page","Study","Learner","local","Pack source references","Should",""],
+ ["Record a lecture, get a pack","Pack Builder","Teacher","cloud","Hydrogen audio input","Could",""],
+ ["Printable worksheets and export","Console","Teacher","local","Local rendering","Could",""],
+ ["Live group quiz","Group","Teacher, Learner","fb","Firestore realtime","Could",""]
+];
+
+const POOLS = [
+ {t:"On-device models",meta:"Free · unlimited · hardware-dependent",c:"r-dev",items:["Gemini Nano in desktop Chrome and supported Android devices","All interactive tutoring: explain, hints, grading, quizzes, plans","No cost per question, and works offline"],v:"Carries the daily study loop. This is the product's cost advantage."},
+ {t:"Gemini free tier (your own project)",meta:"Free · rate-limited · permanent",c:"r-cloud",items:["gemini-4-hydrogen, gemini-3.8-flash, gemini-3.5-flash-lite","TTS (3.8 Flash and Flash-Lite), Live API","Search grounding, URL context, code execution, function calling"],v:"Runs pack building and every cloud feature during judging. Rate limits handled with backoff and caching."},
+ {t:"Quota account (Sprint 2)",meta:"Paid models · ~Nov 19–23 · separate Google account",c:"r-paid",items:["Nano Banana image models (diagrams)","gemini-4-argon and gemini-4-carbon","Higher rate limits for bulk generation"],v:"Use it to generate demo-pack diagrams and deep packs, and to run the Argon comparison. Copy every output into your own project."},
+ {t:"Quota account (Sprint 3)",meta:"Request by Nov 25, 11:30 PM IST · arrives Nov 27",c:"r-paid",items:["Same paid models for about 4 more days","Projects without an account get priority","Not guaranteed"],v:"Worth requesting to cover final demo recording. Plan as if it won't arrive."},
+ {t:"Firebase no-cost limits",meta:"Spark plan · permanent",c:"r-fb",items:["Authentication, Firestore, Hosting, Remote Config","App Check, Analytics, Performance Monitoring","No Cloud Functions or Cloud Storage on Spark"],v:"Enough for the whole product. Packs are stored as chunked Firestore documents, media kept small."},
+ {t:"Google Cloud free trial",meta:"$300 · only if your account is eligible · needs a card",c:"r-local",items:["Cannot pay for Gemini Developer API usage","Could fund Blaze-only services: Cloud Storage, Cloud Functions","Optional"],v:"Not needed for the plan. Keep as a fallback if large media storage becomes essential."}
+];
+
+const MARKS = [["Nov 19","Quota account active",0],["~Nov 23","Quota ends",4],["Nov 25","Sprint 3 request, 11:30 PM",6],["Nov 27","Sprint 3 account",8],["Dec 1, 3:30 AM","Submission deadline",12],["Dec 10–16","Judging, free tier only",21],["Dec 21","Winners",32]];
+
+const PHASES = [
+ ["Now","st-now","1. Feature discovery","Personas, journeys, feature inventory and resource map. This page.",[],"Feature map (this page)"],
+ ["Next","st-next","2. Validation","Test the riskiest assumptions before designing around them: on-device grading quality against rubrics, pack generation from a real PDF, Nano in an installed PWA and an extension, free-tier rate limits, Firestore size limits for packs.",["engineering:testing-strategy","firebase-ai-logic-basics","modern-web-guidance"],"Spike results and go/no-go per assumption"],
+ ["Next","st-next","3. System design","Architecture, Kernel routing rules, data model, sync and offline model, security rules, cost model, scaling plan, with an ADR for each major decision.",["engineering:system-design","engineering:architecture","firebase-firestore","firestore-rules-creation","firebase-security-rules-auditor","firebase-remote-config-basics"],"System design doc and ADRs"],
+ ["Next","st-next","4. Product design","Information architecture, screen flows, design system (tokens and components), screen mockups, copy, accessibility review, design critique.",["design:design-system","design:ux-copy","design:accessibility-review","design:design-critique","Design System artifact","Design artifact"],"Design system and screen designs"],
+ ["Later","st-later","5. Build","Monorepo, Kernel, Pack Builder, learner apps, console, extension, Android. Code review and testing at each milestone.",["firebase-basics","firebase-auth-basics","firebase-hosting-basics","modern-web-guidance:chrome-extensions","engineering:code-review","engineering:testing-strategy"],"Working product"],
+ ["Later","st-later","6. Launch","Deploy checklist, README and docs, demo video script, Devpost write-up.",["engineering:deploy-checklist","engineering:documentation"],"Submission"]
+];
+
+// journeys
+const jlist = document.getElementById("jlist"), jdetail = document.getElementById("jdetail");
+function renderJourney(j){
+  [...jlist.children].forEach(b=>b.setAttribute("aria-selected", b.dataset.id===j.id?"true":"false"));
+  const runs = [...new Set(j.steps.map(s=>s[2]))].map(chip).join("");
+  jdetail.innerHTML = `<div class="jhead"><span class="eyebrow">${j.p}</span><h2>${j.t}</h2><div class="legend">${runs}</div></div>
+   <ol class="steps">${j.steps.map(s=>`<li><div class="step-body"><div class="step-top"><span class="step-title">${s[0]}</span>${chip(s[2])}</div><span class="step-d">${s[1]}</span><span class="svc">${s[3]}</span></div></li>`).join("")}</ol>
+   <p class="why">${j.why}</p>`;
+}
+JOURNEYS.forEach((j,i)=>{
+  const b=document.createElement("button"); b.type="button"; b.setAttribute("role","tab"); b.dataset.id=j.id; b.id="j-"+j.id;
+  b.innerHTML=`<span class="jt">${j.t}</span><span class="jp">${j.p} · ${j.steps.length} steps</span>`;
+  b.addEventListener("click",()=>{renderJourney(j); try{localStorage.setItem("lo-j",j.id)}catch(e){}});
+  jlist.appendChild(b);
+});
+let startJ = JOURNEYS.find(j=>j.id==="pack"); try{const s=localStorage.getItem("lo-j"); const f=JOURNEYS.find(j=>j.id===s); if(f) startJ=f;}catch(e){}
+renderJourney(startJ);
+
+// features
+const state={runs:new Set(),prio:new Set(),q:""};
+const fRuns=document.getElementById("fRuns"), fPrio=document.getElementById("fPrio");
+Object.keys(RUN).forEach(k=>{const b=document.createElement("button");b.type="button";b.textContent=RUN[k][1];b.setAttribute("aria-pressed","false");b.onclick=()=>{state.runs.has(k)?state.runs.delete(k):state.runs.add(k);b.setAttribute("aria-pressed",state.runs.has(k));renderF()};fRuns.appendChild(b)});
+["Must","Should","Could"].forEach(k=>{const b=document.createElement("button");b.type="button";b.textContent=k;b.setAttribute("aria-pressed","false");b.onclick=()=>{state.prio.has(k)?state.prio.delete(k):state.prio.add(k);b.setAttribute("aria-pressed",state.prio.has(k));renderF()};fPrio.appendChild(b)});
+document.getElementById("q").addEventListener("input",e=>{state.q=e.target.value.toLowerCase();renderF()});
+function renderF(){
+  const rows=F.filter(f=>(!state.runs.size||state.runs.has(f[3]))&&(!state.prio.size||state.prio.has(f[5]))&&(!state.q||f.join(" ").toLowerCase().includes(state.q)));
+  document.getElementById("ftable").innerHTML=rows.map(f=>`<tr><td><strong>${f[0]}</strong><span class="svc">${f[4]}</span></td><td>${f[1]}</td><td>${f[2]}</td><td>${chip(f[3])}</td><td><span class="prio p-${f[5]}">${f[5]}</span></td><td class="after">${f[6]||"Unaffected"}</td></tr>`).join("") || `<tr><td colspan="6">No features match these filters.</td></tr>`;
+  const m=F.filter(f=>f[5]==="Must").length;
+  document.getElementById("count").textContent=`${rows.length} of ${F.length} features · ${m} Must`;
+}
+renderF();
+
+// credits
+document.getElementById("pools").innerHTML=POOLS.map(p=>`<div class="panel pool"><span class="chip ${p.c}" style="align-self:flex-start">${p.meta}</span><h3>${p.t}</h3><ul>${p.items.map(i=>`<li>${i}</li>`).join("")}</ul><p class="verdict">${p.v}</p></div>`).join("");
+(function(){
+  const tl=document.getElementById("tl"), span=33, pct=d=>(d/span*100).toFixed(2)+"%";
+  const band=(a,b,cls,txt,top)=>`<div class="tl-band ${cls}" style="top:${top}px;left:${pct(a)};width:calc(${pct(b-a)} - 2px)">${txt}</div>`;
+  let h=`<div class="tl-axis"></div>`
+    +band(0,12,"r-dev","Build window",24)
+    +band(12,33,"r-cloud","Free tier + on-device keep the app running",24)
+    +band(0,4,"r-paid","Quota S2",56)
+    +band(8,12,"r-paid","Quota S3?",56)
+    +band(21,27,"r-local","Judging",56);
+  h+=MARKS.map(m=>`<div class="tl-mark" style="left:${pct(m[2])}"><span><b>${m[0]}</b><br>${m[1]}</span></div>`).join("");
+  tl.innerHTML=h;
+})();
+
+// process
+document.getElementById("phases").innerHTML=PHASES.map(p=>`<li class="panel phase"><div class="when"><span class="state ${p[1]}">${p[0]}</span></div><div><h3>${p[2]}</h3><p class="out" style="margin-top:4px">${p[3]}</p>${p[4].length?`<div class="skills">${p[4].map(s=>`<code>${s}</code>`).join("")}</div>`:""}<p class="out" style="margin-top:8px"><strong style="color:var(--fg)">Output:</strong> ${p[5]}</p></div></li>`).join("");
+
+// build order
+const WAVES = [
+ ["st-now","Core product","Foundations","Nothing else works without these.",["Sign-in, workspaces and roles","App shell: launcher, navigation, design system","Kernel: inference scheduler, traces, offline queue","Pack format and subject profiles","App Check, Remote Config prompt store"],"A signed-in user sees their workspace, and a test prompt runs on-device and in the cloud with a trace."],
+ ["st-now","Core product","Material to pack","The one place the cloud does heavy work. Built early so the quota credits (until about Nov 23) can be used for image diagrams, deep packs and the three demo packs.",["Source upload: PDF, slides, images, audio, URL","Pack generation with review and regenerate","Diagrams as code (SVG, Mermaid) on the free tier","Image diagrams and deep mode with quota credits","Publish, versions, offline sync to devices"],"A real PDF becomes a published pack that opens on a second device."],
+ ["st-now","Core product","Study loop","The highest-volume journey and the heart of the demo. Runs on the device.",["Device readiness and model download","Explain variants","Practice with on-device rubric grading","Flashcards and spaced repetition","Learner model, adaptive plan, cross-device sync","Snap & Solve: hint ladder, then worked solution with verification"],"A learner completes a full study session in airplane mode and the progress syncs when back online."],
+ ["st-now","Core product","Teacher and admin value","What the buyer pays for.",["Batches and assignment","Batch mastery dashboard","Cost and savings meter","Tests and exams","Remedial mini-pack","Sharing by link"],"A teacher assigns a pack, sees where the batch is weak, and the admin sees what ran on-device and what it saved."],
+ ["st-next","Differentiators","Natural input","Pen and voice, handled by the device. This is what other entries won't have.",["Ink canvas with stylus, finger or mouse","Handwritten answer grading on the device","Smart dictation with on-device clean-up","Command palette and voice commands","Teach-back mode","Concept map coloured by mastery, source citations"],"A handwritten answer is graded offline, and a spoken answer becomes clean text on the device."],
+ ["st-later","If time allows","Cloud extras","Online features that only the cloud can provide.",["Listen: audio lessons and two-teacher discussions","Doubt chat","Research with citations","Voice viva","Record a lecture, get a pack","Sketch to clean diagram, diagram labelling questions"],"Each works online and is clearly labelled as a cloud feature."],
+ ["st-later","If time allows","Reach and proof","More surfaces, and the numbers behind the pitch.",["Hybrid Lab benchmark and charts (Argon runs captured during wave 2)","Chrome extension: capture from any website","Android app","Printable worksheets, live group quiz, free plan growth loop"],"The README shows measured results, and the product runs on more than one platform."]
+];
+document.getElementById("waves").innerHTML=WAVES.map((w,i)=>`<li class="panel phase"><div class="when"><span class="state ${w[0]}">Wave ${i+1}</span><br>${w[1]}</div><div><h3>${w[2]}</h3><p class="out" style="margin-top:4px">${w[3]}</p><ul class="wl">${w[4].map(x=>`<li>${x}</li>`).join("")}</ul><p class="out" style="margin-top:8px"><strong style="color:var(--fg)">Done when:</strong> ${w[5]}</p></div></li>`).join("");
+
+// routing
+const views=["overview","journeys","access","features","build","credits","process"];
+function show(){const v=views.includes(location.hash.slice(1))?location.hash.slice(1):"overview";views.forEach(x=>document.getElementById("v-"+x).hidden=x!==v);document.querySelectorAll("nav.tabs a").forEach(a=>a.dataset.view===v?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"))}
+addEventListener("hashchange",show); show();
+</script>

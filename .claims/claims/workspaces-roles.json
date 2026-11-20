@@ -1,0 +1,103 @@
+{
+  "id": "workspaces-roles",
+  "desc": "One account can belong to many workspaces (Personal, Group, Organisation) with four roles: Owner, Admin, Teacher, Learner; sign-in is Google or email link, with a guest mode that upgrades.",
+  "keywords": [
+    "workspace",
+    "owner",
+    "admin",
+    "teacher",
+    "learner",
+    "guest",
+    "sign-in",
+    "roles"
+  ],
+  "rev": 1,
+  "history": [
+    {
+      "rev": 1,
+      "desc": "One account can belong to many workspaces (Personal, Group, Organisation) with four roles: Owner, Admin, Teacher, Learner; sign-in is Google or email link, with a guest mode that upgrades.",
+      "at": "2026-11-19T18:15:06.864Z"
+    }
+  ],
+  "mentions": [
+    {
+      "id": "m1",
+      "kind": "text",
+      "path": "PLAN.md",
+      "rev": 1,
+      "anchor": "**Roles:** Owner, Admin, Teacher, Learner.",
+      "line": 102
+    },
+    {
+      "id": "m2",
+      "kind": "text",
+      "path": "PLAN.md",
+      "rev": 1,
+      "anchor": "**Sign-in:** Google, email link, guest mode that upgrades via account linking.",
+      "line": 107
+    },
+    {
+      "id": "m3",
+      "kind": "text",
+      "path": "PLAN.md",
+      "rev": 1,
+      "anchor": "roles (owner / admin / teacher / learner) via Firestore membership docs.",
+      "line": 185
+    },
+    {
+      "id": "m4",
+      "kind": "text",
+      "path": "docs/architecture/system-design.md",
+      "rev": 1,
+      "anchor": "One account, many workspaces (Personal, Group, Organisation) with roles Owner, Admin, Teacher, Learner",
+      "line": 17
+    },
+    {
+      "id": "m5",
+      "kind": "text",
+      "path": "docs/architecture/system-design.md",
+      "rev": 1,
+      "anchor": "role: owner|admin|teacher|learner, batchIds[], inviteCode",
+      "line": 194
+    },
+    {
+      "id": "m6",
+      "kind": "text",
+      "path": "design/feature-map.html",
+      "rev": 1,
+      "anchor": "<h2>One account, many workspaces</h2>",
+      "line": 187
+    },
+    {
+      "id": "m7",
+      "kind": "code",
+      "path": "packages/schema/src/roles.ts",
+      "rev": 1,
+      "anchor": "export const ROLES = [\"owner\", \"admin\", \"teacher\", \"learner\"] as const;",
+      "line": 4,
+      "block": "d56428888563",
+      "note": "the four roles"
+    },
+    {
+      "id": "m8",
+      "kind": "code",
+      "path": "packages/schema/src/roles.ts",
+      "rev": 1,
+      "anchor": "export const WORKSPACE_TYPES = [\"personal\", \"group\", \"org\"] as const;",
+      "line": 8,
+      "block": "b4caf900c35b",
+      "note": "workspace types"
+    },
+    {
+      "id": "m9",
+      "kind": "code",
+      "path": "firestore.rules",
+      "rev": 1,
+      "note": "roles enforced by the security rules",
+      "anchor": "data.role in ['owner', 'admin', 'teacher', 'learner'] &&",
+      "line": 97,
+      "block": "a5124680ad7d"
+    }
+  ],
+  "next": 10
+}

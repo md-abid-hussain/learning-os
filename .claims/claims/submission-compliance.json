@@ -1,0 +1,81 @@
+{
+  "id": "submission-compliance",
+  "desc": "The repository is public under Apache-2.0, the web app targets WCAG 2.1 AA, and the demo video is at most 3 minutes.",
+  "keywords": [
+    "apache-2.0",
+    "licence",
+    "license",
+    "wcag 2.1 aa",
+    "demo video",
+    "3 min"
+  ],
+  "rev": 1,
+  "history": [
+    {
+      "rev": 1,
+      "desc": "The repository is public under Apache-2.0, the web app targets WCAG 2.1 AA, and the demo video is at most 3 minutes.",
+      "at": "2026-11-19T18:15:07.018Z"
+    }
+  ],
+  "mentions": [
+    {
+      "id": "m1",
+      "kind": "text",
+      "path": "PLAN.md",
+      "rev": 1,
+      "anchor": "LICENSE (Apache-2.0), README.md",
+      "line": 220
+    },
+    {
+      "id": "m2",
+      "kind": "text",
+      "path": "PLAN.md",
+      "rev": 1,
+      "anchor": "Public GitHub repo, Apache-2.0 license visible in About",
+      "line": 293
+    },
+    {
+      "id": "m3",
+      "kind": "text",
+      "path": "PLAN.md",
+      "rev": 1,
+      "anchor": "Demo video ≤3 min on YouTube (public, English)",
+      "line": 295
+    },
+    {
+      "id": "m4",
+      "kind": "text",
+      "path": "docs/architecture/system-design.md",
+      "rev": 1,
+      "anchor": "Apache-2.0, README with setup, emulator config",
+      "line": 345
+    },
+    {
+      "id": "m5",
+      "kind": "text",
+      "path": "docs/architecture/system-design.md",
+      "rev": 1,
+      "anchor": "WCAG 2.1 AA for the web app",
+      "line": 38
+    },
+    {
+      "id": "m6",
+      "kind": "text",
+      "path": "docs/design/design-system.md",
+      "rev": 1,
+      "anchor": "## 7. Accessibility requirements (WCAG 2.1 AA)",
+      "line": 203
+    },
+    {
+      "id": "m7",
+      "kind": "text",
+      "path": "README.md",
+      "rev": 1,
+      "note": "licence not yet present as a file",
+      "anchor": "Apache-2.0. The `LICENSE` file is added before the repository is published.",
+      "line": 54
+    }
+  ],
+  "next": 8,
+  "noCode": "Requirements, not settings: licence, accessibility level and video length are not set by code."
+}

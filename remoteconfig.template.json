@@ -1,0 +1,24 @@
+{
+  "parameters": {
+    "model_cloud_fast": {
+      "defaultValue": { "value": "gemini-3.5-flash-lite" },
+      "description": "Fast cloud model: fallback for interactive tasks.",
+      "valueType": "STRING"
+    },
+    "model_cloud_smart": {
+      "defaultValue": { "value": "gemini-4-hydrogen" },
+      "description": "Smart cloud model: pack building, worked solutions, chat.",
+      "valueType": "STRING"
+    },
+    "model_cloud_tools": {
+      "defaultValue": { "value": "gemini-4-hydrogen" },
+      "description": "Cloud model used with tools (search grounding, code execution, function calling).",
+      "valueType": "STRING"
+    },
+    "model_tts": {
+      "defaultValue": { "value": "gemini-3.8-flash-tts" },
+      "description": "Text-to-speech model for audio lessons.",
+      "valueType": "STRING"
+    }
+  }
+}

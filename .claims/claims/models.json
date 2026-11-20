@@ -1,0 +1,142 @@
+{
+  "id": "models",
+  "desc": "Cloud work uses gemini-4-hydrogen (smart), gemini-3.5-flash-lite (fast) and gemini-3.8-flash-tts (audio); gemini-4-argon and the image models are used only while quota credits last; model names come from Remote Config; diagrams are SVG or Mermaid by default.",
+  "keywords": [
+    "gemini-4-hydrogen",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash-tts",
+    "gemini-4-argon",
+    "nano banana",
+    "diagrams",
+    "image generation"
+  ],
+  "rev": 1,
+  "history": [
+    {
+      "rev": 1,
+      "desc": "Cloud work uses gemini-4-hydrogen (smart), gemini-3.5-flash-lite (fast) and gemini-3.8-flash-tts (audio); gemini-4-argon and the image models are used only while quota credits last; model names come from Remote Config; diagrams are SVG or Mermaid by default.",
+      "at": "2026-11-19T18:15:06.547Z"
+    }
+  ],
+  "mentions": [
+    {
+      "id": "m1",
+      "kind": "text",
+      "path": "PLAN.md",
+      "rev": 1,
+      "anchor": "Cloud `gemini-4-hydrogen` / `gemini-3.8-flash` / `gemini-3.5-flash-lite`",
+      "line": 166
+    },
+    {
+      "id": "m2",
+      "kind": "text",
+      "path": "PLAN.md",
+      "rev": 1,
+      "anchor": "`gemini-4-argon` (quota)",
+      "line": 178
+    },
+    {
+      "id": "m3",
+      "kind": "text",
+      "path": "PLAN.md",
+      "rev": 1,
+      "anchor": "diagrams as SVG/Mermaid (image diagrams while credits last)",
+      "line": 120
+    },
+    {
+      "id": "m4",
+      "kind": "text",
+      "path": "docs/architecture/system-design.md",
+      "rev": 1,
+      "anchor": "`cloudFast` (`gemini-3.5-flash-lite`), `cloudSmart` (`gemini-4-hydrogen`)",
+      "line": 177
+    },
+    {
+      "id": "m5",
+      "kind": "text",
+      "path": "docs/architecture/system-design.md",
+      "rev": 1,
+      "anchor": "All model names come from Remote Config.",
+      "line": 177
+    },
+    {
+      "id": "m6",
+      "kind": "text",
+      "path": "docs/architecture/system-design.md",
+      "rev": 1,
+      "anchor": "| Audio | `gemini-3.8-flash-tts` |",
+      "line": 251
+    },
+    {
+      "id": "m7",
+      "kind": "text",
+      "path": "docs/architecture/adr/ADR-006-diagrams-as-code.md",
+      "rev": 1,
+      "anchor": "The default diagram path is text: `gemini-4-hydrogen` writes SVG or Mermaid",
+      "line": 11
+    },
+    {
+      "id": "m8",
+      "kind": "text",
+      "path": "docs/validation/spikes.md",
+      "rev": 1,
+      "anchor": "The model downloaded before the test was `v3Nano` (GPU build, 4.07 GB).",
+      "line": 34
+    },
+    {
+      "id": "m9",
+      "kind": "text",
+      "path": "design/feature-map.html",
+      "rev": 1,
+      "anchor": "gemini-4-hydrogen, gemini-3.8-flash, gemini-3.5-flash-lite",
+      "line": 467
+    },
+    {
+      "id": "m10",
+      "kind": "text",
+      "path": "design/feature-map.html",
+      "rev": 1,
+      "anchor": "gemini-4-argon and gemini-4-carbon",
+      "line": 468
+    },
+    {
+      "id": "m11",
+      "kind": "text",
+      "path": "design/feature-map.html",
+      "rev": 1,
+      "anchor": "gemini-4-hydrogen writes SVG or Mermaid",
+      "line": 311
+    },
+    {
+      "id": "m12",
+      "kind": "code",
+      "path": "apps/web/src/ai/firebaseAdapter.ts",
+      "rev": 1,
+      "anchor": "cloudFast: \"gemini-3.5-flash-lite\",",
+      "line": 20,
+      "block": "f4c07e3cd0c6",
+      "note": "bundled default"
+    },
+    {
+      "id": "m13",
+      "kind": "code",
+      "path": "apps/web/src/ai/firebaseAdapter.ts",
+      "rev": 1,
+      "anchor": "cloudSmart: \"gemini-4-hydrogen\",",
+      "line": 21,
+      "block": "3f865af0f2db",
+      "note": "bundled default"
+    },
+    {
+      "id": "m14",
+      "kind": "code",
+      "path": "remoteconfig.template.json",
+      "rev": 1,
+      "anchor": "\"defaultValue\": { \"value\": \"gemini-3.8-flash-tts\" },",
+      "line": 19,
+      "block": "a3aea764aa47",
+      "note": "Remote Config default for audio"
+    }
+  ],
+  "next": 15
+}

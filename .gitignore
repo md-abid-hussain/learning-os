@@ -1,0 +1,17 @@
+node_modules/
+dist/
+coverage/
+.firebase/
+*.log
+# Local configuration and secrets: never commit
+.env
+.env.*
+!.env.example
+# claimkeeper local state
+.claims/local/
+# Duplicate skill copies written by the Firebase CLI for other coding tools
+.agents/
+# Written by `firebase init`; the web app reads its config from apps/web/.env.local instead
+firebase-config.json
+# Emulator output
+firestore-debug.log

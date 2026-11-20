@@ -1,0 +1,59 @@
+# ADR-003: A Kernel routes every AI call
+
+**Status:** Proposed
+**Date:** 2026-11-19
+**Deciders:** Project owner
+
+## Context
+The Firebase AI Logic SDK offers four inference modes and falls back automatically in the two "prefer" modes. The product also needs things the SDK doesn't decide: workspace privacy policy, per-platform token budgets and chunking, cloud budgets, queueing while offline, and a trace of where each call ran. Judges score how effectively hybrid inference is used.
+
+## Decision
+All apps call one service, `kernel.run(task)` / `kernel.stream(task)`. The Kernel applies an ordered rule table (system design §2.3) to pick a target and an SDK mode, then delegates to a pre-built model instance. It records a trace for every call. In the light-task case it uses `PREFER_ON_DEVICE` so the SDK's own fallback still applies.
+
+## Options Considered
+
+### Option A: Kernel with explicit rule table over SDK modes
+| Dimension | Assessment |
+|-----------|------------|
+| Complexity | Medium |
+| Cost | n/a |
+| Scalability | New task kinds are one table entry |
+| Team familiarity | High |
+
+**Pros:** One place for policy, budgets, chunking, queueing and traces; testable without a model; makes hybrid behaviour visible.
+**Cons:** More code than calling the SDK directly; must be kept in sync with SDK capabilities.
+
+### Option B: Each feature picks an SDK mode itself
+| Dimension | Assessment |
+|-----------|------------|
+| Complexity | Low at first, high later |
+| Cost | n/a |
+| Scalability | Poor: logic duplicated in 14 apps |
+| Team familiarity | High |
+
+**Pros:** Fastest start.
+**Cons:** No shared traces, budgets or offline queue; inconsistent behaviour.
+
+### Option C: `PREFER_ON_DEVICE` everywhere
+| Dimension | Assessment |
+|-----------|------------|
+| Complexity | Lowest |
+| Cost | Unpredictable cloud use |
+| Scalability | n/a |
+| Team familiarity | High |
+
+**Pros:** Trivial.
+**Cons:** Tools and chat don't fall back automatically; no privacy classes; weak hybrid story.
+
+## Trade-off Analysis
+Option A costs about a day and pays back in every app, in the cost meter and in the Hybrid Lab. Options B and C would undercut the Technological Implementation score, and the cost meter depends on traces.
+
+## Consequences
+- Easier: adding apps, measuring savings, changing policy through Remote Config.
+- Harder: Kernel must track SDK and platform limits (web ~9K tokens, Android 4K).
+- Revisit: when the SDK adds on-device chat or tools, relax rule 1.
+
+## Action Items
+1. [ ] Implement the router as a pure function `route(task, env) → decision` with table-driven tests
+2. [ ] Model adapters behind an interface (real SDK, fake for tests)
+3. [ ] Trace schema and `usage` aggregation

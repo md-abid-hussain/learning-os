@@ -1,0 +1,87 @@
+import { ON_DEVICE_INPUT_BUDGET } from "./limits";
+import type { Decision, Env, InferenceMode, ModelClass, RouteReason, TaskSpec } from "./types";
+
+const run = (
+  target: "device" | "cloud",
+  mode: InferenceMode,
+  modelClass: ModelClass,
+  reason: RouteReason,
+  chunked = false,
+): Decision => ({ action: "run", target, mode, modelClass, reason, chunked });
+
+/**
+ * Decide where a task runs. Pure and synchronous: every rule is covered by a table test.
+ * Rules are checked in order and the first match wins.
+ */
+export function route(task: TaskSpec, env: Env): Decision {
+  const needs = task.needs ?? [];
+  const needsCloud = needs.length > 0;
+  const deviceOnly = task.privacy === "device-only" || env.policyDeviceOnly;
+  const deviceReady = env.device === "ready";
+  const cloudAllowed = !env.cloudBudgetExhausted;
+  const canQueue = task.queueIfOffline !== false;
+  const tooLarge = task.inputTokensEst > ON_DEVICE_INPUT_BUDGET[env.platform];
+
+  // 0. Contradiction: the task cannot run on the device, and may not leave it.
+  if (needsCloud && deviceOnly) {
+    return { action: "reject", code: "NEEDS_CLOUD_BUT_DEVICE_ONLY", reason: "policy-device-only" };
+  }
+
+  // 1. Capabilities the on-device model lacks (tools, chat, PDF, audio, video, long output).
+  if (needsCloud) {
+    if (!cloudAllowed) return { action: "reject", code: "CLOUD_LIMIT_REACHED", reason: "cloud-limit-reached" };
+    if (!env.online) {
+      return canQueue ? { action: "queue", reason: "offline" } : { action: "reject", code: "OFFLINE", reason: "offline" };
+    }
+    const usesTools = needs.some((n) => n.startsWith("tools."));
+    return run("cloud", "ONLY_IN_CLOUD", usesTools ? "cloudTools" : "cloudSmart", "needs-cloud-capability");
+  }
+
+  // 2. Input must stay on the device (task setting or workspace policy).
+  if (deviceOnly) {
+    if (!deviceReady) return { action: "reject", code: "NEEDS_LOCAL_MODEL", reason: "policy-device-only" };
+    if (tooLarge && !task.chunkable) {
+      return { action: "reject", code: "TOO_LARGE_FOR_DEVICE", reason: "policy-device-only" };
+    }
+    return run("device", "ONLY_ON_DEVICE", "device", "policy-device-only", tooLarge);
+  }
+
+  // 3. Input larger than the on-device budget.
+  if (tooLarge) {
+    if (deviceReady && task.chunkable) {
+      const mode = env.online && cloudAllowed ? "PREFER_ON_DEVICE" : "ONLY_ON_DEVICE";
+      return run("device", mode, "device", "chunked-for-device", true);
+    }
+    if (!cloudAllowed) return { action: "reject", code: "CLOUD_LIMIT_REACHED", reason: "cloud-limit-reached" };
+    if (!env.online) {
+      return canQueue ? { action: "queue", reason: "offline" } : { action: "reject", code: "OFFLINE", reason: "offline" };
+    }
+    return run("cloud", "ONLY_IN_CLOUD", "cloudSmart", "too-large-for-device");
+  }
+
+  // 4. Offline: the device is the only option.
+  if (!env.online) {
+    if (deviceReady) return run("device", "ONLY_ON_DEVICE", "device", "offline");
+    return canQueue ? { action: "queue", reason: "offline" } : { action: "reject", code: "OFFLINE", reason: "offline" };
+  }
+
+  // 5. Cloud allowance used up: on-device tutoring keeps working.
+  if (!cloudAllowed) {
+    if (deviceReady) return run("device", "ONLY_ON_DEVICE", "device", "cloud-limit-reached");
+    return { action: "reject", code: "CLOUD_LIMIT_REACHED", reason: "cloud-limit-reached" };
+  }
+
+  // 6. Local model ready.
+  if (deviceReady) {
+    // A device measured as slow sends interactive work to the cloud, and falls back to itself.
+    if (env.deviceSpeed === "slow" && (task.urgency ?? "interactive") === "interactive") {
+      return run("cloud", "PREFER_IN_CLOUD", "cloudFast", "device-too-slow");
+    }
+    // The SDK falls back to the cloud by itself if the local run fails.
+    return run("device", "PREFER_ON_DEVICE", "device", "local-model-ready");
+  }
+
+  // 7. No usable local model right now.
+  if (env.device === "downloading") return run("cloud", "PREFER_IN_CLOUD", "cloudFast", "local-model-not-ready");
+  return run("cloud", "ONLY_IN_CLOUD", "cloudFast", "no-local-model");
+}
