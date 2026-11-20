@@ -272,6 +272,31 @@ describe("failure handling", () => {
     expect(second.report.flags).toEqual([]);
   });
 
+  it("does not hand out the old pack when a retry pauses", async () => {
+    const h = setup({ breakSection: (title) => title === "Stroke volume" });
+    const first = await h.builder.start({ sources: [textSource()], options: options() });
+    expect(first.built).toBeDefined();
+    h.env.current = { ...h.env.current, online: false };
+    const second = await h.builder.resume("build-1", [textSource()], { retry: "failed" });
+    expect(second.status).toBe("paused");
+    expect(second.built).toBeUndefined();
+    expect((await h.store.load("build-1"))?.pack).toBeUndefined();
+  });
+
+  it("keeps saving checkpoints after one save fails", async () => {
+    const store = memoryCheckpointStore();
+    let failures = 1;
+    const saved: number[] = [];
+    const flaky = { ...store, save: async (s: BuildState) => { if (s.steps.outline.status === "running" && failures-- > 0) throw new Error("disk full"); saved.push(s.updatedAt); return store.save(s); } };
+    const h = setup({}, {}, flaky);
+    // The failed save surfaces to the caller instead of being swallowed...
+    await expect(h.builder.start({ sources: [textSource()], options: options() })).rejects.toThrow("disk full");
+    // ...and does not poison the next build's saves.
+    const again = await h.builder.start({ sources: [textSource()], options: options(), buildId: "second" });
+    expect(again.status).toBe("complete");
+    expect(saved.length).toBeGreaterThan(5);
+  });
+
   it("fails the build when the outline cannot be read, and says why", async () => {
     const h = setup({ titles: [] });
     const outcome = await h.builder.start({ sources: [textSource()], options: options() });
@@ -462,7 +487,9 @@ describe("answer keys", () => {
     const noCode = setup({ codeRuns: 0 });
     const a = await noCode.builder.start({ sources: [textSource()], options: options() });
     expect(Object.values(a.state.verification).every((v) => v.status === "unverified" && /run code/.test(v.reason ?? ""))).toBe(true);
-    expect(a.status).toBe("complete");
+    // Checks that were switched on but confirmed nothing are not a clean result.
+    expect(a.status).toBe("complete-with-flags");
+    expect(a.report.flags).toContainEqual(expect.objectContaining({ code: "answer-key-unverified", severity: "warning" }));
 
     const words = setup({ numericAnswer: "about right" });
     const b = await words.builder.start({ sources: [textSource()], options: options() });

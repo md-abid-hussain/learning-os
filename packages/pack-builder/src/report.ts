@@ -58,6 +58,10 @@ export function collectFlags(state: BuildState): Flag[] {
       });
     }
   }
+  const checks = Object.values(state.verification);
+  if (state.steps.verify.status === "done" && checks.length > 0 && !checks.some((c) => c.status === "confirmed")) {
+    derived.push({ code: "answer-key-unverified", severity: "warning", step: "verify", message: "None of the numeric answers could be checked, so the answer keys are as the model wrote them. Check them before publishing." });
+  }
   return [...state.flags, ...derived];
 }
 

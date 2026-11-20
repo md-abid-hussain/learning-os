@@ -181,15 +181,17 @@ export function createPackBuilder(deps: PackBuilderDeps): PackBuilder {
       state.updatedAt = now();
       state.elapsedMs = baseElapsed + (state.updatedAt - runStart);
       deps.onEvent?.({ type: "checkpoint", state });
-      saving = saving.then(() => store.save(state));
-      return saving;
+      // One failed save must not make every later checkpoint fail too: the chain starts fresh after it.
+      const write = saving.then(() => store.save(state));
+      saving = write.catch(() => {});
+      return write;
     };
     const emit = (event: BuildEvent) => deps.onEvent?.(event);
     const outcome = (): BuildOutcome => ({
       status: state.status,
       state,
       report: buildReport(state, deps.modelNames),
-      ...(state.pack && state.checksum ? { built: { pack: state.pack, checksum: state.checksum } } : {}),
+      ...((state.status === "complete" || state.status === "complete-with-flags") && state.pack && state.checksum ? { built: { pack: state.pack, checksum: state.checksum } } : {}),
     });
 
     const tierNeeds: CloudNeed[] = state.options.tier === "deep" ? ["deep"] : [];
@@ -478,6 +480,9 @@ export function createPackBuilder(deps: PackBuilderDeps): PackBuilder {
       const redo = ids.filter((id) => state.sections[id]?.status === "failed");
       for (const id of redo) state.sections[id] = { conceptId: id, status: "pending", attempts: 0 };
       if (redo.length > 0) {
+        // The old pack no longer matches the sections; it must not be handed out if this run pauses.
+        delete state.pack;
+        delete state.checksum;
         // Later steps must look at the new sections too.
         for (const id of ["sections", "diagrams", "verify", "assemble"] as StepId[]) if (state.steps[id].status === "done" || state.steps[id].status === "skipped") state.steps[id] = emptyStep();
       }
@@ -541,7 +546,10 @@ export function createPackBuilder(deps: PackBuilderDeps): PackBuilder {
     }
 
     const flags = buildReport(state).flags;
-    state.status = flags.some((f) => f.severity !== "info") ? "complete-with-flags" : "complete";
+    // Checks that were switched on but confirmed nothing are not a clean result.
+    const checks = Object.values(state.verification);
+    const nothingChecked = state.steps.verify.status === "done" && checks.length > 0 && !checks.some((c) => c.status === "confirmed");
+    state.status = nothingChecked || flags.some((f) => f.severity !== "info") ? "complete-with-flags" : "complete";
     await checkpoint();
     return outcome();
   }

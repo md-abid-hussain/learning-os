@@ -89,6 +89,15 @@ describe("buildMaterial", () => {
     await expect(buildMaterial([{ kind: "text", id, text: "x" }], limits())).rejects.toMatchObject({ code: "BAD_SOURCE_ID" });
   });
 
+  it("rejects a part that fits the limit only before the instructions are added", async () => {
+    await expect(buildMaterial([{ kind: "pdf", id: "b", parts: [{ pageFrom: 1, pageTo: 5, base64: b64(990) }] }], limits({ maxRequestBytes: 1000 }))).rejects.toMatchObject({ code: "PART_TOO_LARGE" });
+  });
+
+  it("rejects the same PDF page range twice", async () => {
+    const part = { pageFrom: 1, pageTo: 5, base64: b64(10) };
+    await expect(buildMaterial([{ kind: "pdf", id: "b", parts: [part, part] }], limits())).rejects.toMatchObject({ code: "BAD_PAGES" });
+  });
+
   it("splits long text into units", async () => {
     const text = Array.from({ length: 10 }, (_, i) => `Paragraph ${i} ${"word ".repeat(20)}`).join("\n\n");
     const material = await buildMaterial([{ kind: "text", id: "t", text }], limits({ maxTextCharsPerUnit: 300 }));

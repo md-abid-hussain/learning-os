@@ -117,13 +117,16 @@ export async function buildMaterial(sources: SourceInput[], limits: BuildLimits)
           throw new IngestError("BAD_PAGES", `Source "${source.id}" has a PDF part with a bad page range (${part.pageFrom}-${part.pageTo}).`);
         }
         const id = `${source.id}-p${part.pageFrom}-${part.pageTo}`;
+        if (bodies.has(id)) throw new IngestError("BAD_PAGES", `Source "${source.id}" has the same PDF page range twice (${part.pageFrom}-${part.pageTo}).`);
         units.push({ id, sourceId: source.id, label: `pages ${part.pageFrom} to ${part.pageTo}`, bytes: base64Bytes(part.base64), pageFrom: part.pageFrom, pageTo: part.pageTo });
         bodies.set(id, { sourceId: source.id, body: [{ type: "file", mimeType: "application/pdf", base64: part.base64 }] });
       }
     }
   }
 
-  const tooBig = units.find((u) => u.bytes > limits.maxRequestBytes);
+  // Leave a little room for the instructions that travel with the material.
+  const room = limits.maxRequestBytes - Math.min(512 * 1024, Math.floor(limits.maxRequestBytes * 0.05));
+  const tooBig = units.find((u) => u.bytes > room);
   if (tooBig) {
     throw new IngestError(
       "PART_TOO_LARGE",
@@ -131,8 +134,6 @@ export async function buildMaterial(sources: SourceInput[], limits: BuildLimits)
     );
   }
 
-  // Leave a little room for the instructions that travel with the material.
-  const room = limits.maxRequestBytes - Math.min(512 * 1024, Math.floor(limits.maxRequestBytes * 0.05));
   const batches: string[][] = [];
   let current: string[] = [];
   let size = 0;

@@ -15,7 +15,7 @@ const SVG_ELEMENTS = new Set([
 ]);
 
 const SVG_ATTRIBUTES = new Set([
-  "id", "class", "viewBox", "width", "height", "x", "y", "x1", "y1", "x2", "y2", "cx", "cy", "r", "rx", "ry",
+  "id", "viewBox", "width", "height", "x", "y", "x1", "y1", "x2", "y2", "cx", "cy", "r", "rx", "ry",
   "d", "points", "transform", "fill", "fill-opacity", "fill-rule", "stroke", "stroke-width", "stroke-opacity",
   "stroke-linecap", "stroke-linejoin", "stroke-dasharray", "stroke-dashoffset", "opacity", "font-family",
   "font-size", "font-weight", "font-style", "text-anchor", "dominant-baseline", "letter-spacing", "dx", "dy",
@@ -39,6 +39,8 @@ const XMLNS_VALUES: Record<string, string> = {
 };
 
 const MAX_ELEMENTS = 800;
+/** <use> can be nested to expand exponentially, so a drawing gets only a few. */
+const MAX_USE = 20;
 const MAX_DEPTH = 24;
 
 const fail = (reason: string): DiagramCheck => ({ ok: false, reason });
@@ -83,6 +85,7 @@ export function validateSvg(input: string): DiagramCheck {
   const stack: string[] = [];
   let pos = 0;
   let elements = 0;
+  let uses = 0;
   let closedRoot = false;
 
   while (pos < svg.length) {
@@ -113,6 +116,7 @@ export function validateSvg(input: string): DiagramCheck {
     const name = nameMatch[1]!;
     if (!SVG_ELEMENTS.has(name)) return fail(`The element <${name}> is not allowed.`);
     elements += 1;
+    if (name === "use" && (uses += 1) > MAX_USE) return fail(`The SVG has more than ${MAX_USE} <use> elements.`);
     if (elements > MAX_ELEMENTS) return fail(`The SVG has more than ${MAX_ELEMENTS} elements.`);
 
     let rest = body.slice(name.length);
@@ -137,7 +141,8 @@ export function validateSvg(input: string): DiagramCheck {
       } else {
         // Entities are decoded by the browser after our checks, so "u&#114l(" would hide a url(. A drawing has no
         // reason to put one in an attribute value, so any "&" there is refused.
-        if (value.includes("&")) return fail(`The attribute "${attr}" contains an entity (&), which is not allowed in attribute values.`);
+        // The same goes for CSS escapes ("=rl(" is "url("), which browsers decode inside style and paint attributes.
+        if (/[&\\]/.test(value) || value.includes("/*")) return fail(`The attribute "${attr}" contains an entity, escape or comment, which is not allowed in attribute values.`);
         const bad = dangerousValue(value);
         if (bad) return fail(`The attribute "${attr}" contains ${bad}.`);
         if (attr === "style") {

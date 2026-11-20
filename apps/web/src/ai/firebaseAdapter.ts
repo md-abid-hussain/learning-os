@@ -14,7 +14,7 @@ export interface ModelNames {
   cloudFast: string;
   cloudSmart: string;
   cloudTools: string;
-  /** The deepest model, for hard problems and deep pack builds. Falls back to `cloudSmart` when not set. */
+  /** The deepest model, for hard problems and deep pack builds. Required for that tier: there is no silent fallback to another model. */
   cloudDeep?: string;
 }
 
