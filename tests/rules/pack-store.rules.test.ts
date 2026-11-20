@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Bytes, collection, doc, getDoc, getDocs, setDoc, serverTimestamp } from "firebase/firestore";
+import { Bytes, collection, doc, getDoc, getDocs, setDoc, serverTimestamp, updateDoc } from "firebase/firestore";
 import { PackSchema, sha256HexOf, type Pack } from "@learning-os/schema";
 import { MemoryPackRepository } from "../../apps/web/src/packs/memoryRepository";
 import { PackStoreError, downloadPack, listRemotePacks, publishPack, refreshPacks, versionChecksum, type PackStoreDeps } from "../../apps/web/src/packs/cloudStore";
@@ -122,6 +122,40 @@ describe("publishPack", () => {
     const reader = learner();
     await downloadPack(reader, W, pack.id);
     expect((await reader.repo.get(W, pack.id))?.pack.title).toBe("Edited title");
+  });
+
+  it("keeps a pack assigned to batches assigned, and refuses an archived pack", async () => {
+    const { deps, pack } = await published();
+    await publishPack(deps, W, pack.id);
+    await environment().withSecurityRulesDisabled(async (context) => {
+      await updateDoc(doc(context.firestore(), `workspaces/${W}/packs/${pack.id}`), { visibility: "assigned", assignedBatchIds: ["b1"] });
+    });
+    await publishPack(deps, W, pack.id);
+    const after = (await getDoc(doc(dbFor("owner"), `workspaces/${W}/packs/${pack.id}`))).data()!;
+    expect(after).toMatchObject({ visibility: "assigned", assignedBatchIds: ["b1"], currentVersion: 2 });
+    await environment().withSecurityRulesDisabled(async (context) => {
+      await updateDoc(doc(context.firestore(), `workspaces/${W}/packs/${pack.id}`), { visibility: "archived" });
+    });
+    await expect(publishPack(deps, W, pack.id)).rejects.toMatchObject({ code: "stale" });
+  });
+
+  it("the unpublished build the publish started from is replaced by the cloud copy", async () => {
+    const { deps, pack } = await published();
+    await publishPack(deps, W, pack.id); // server version 1
+    await deps.repo.save(W, PackSchema.parse({ ...sample, title: "Build 2" }), { version: 5, origin: "local" });
+    const result = await publishPack(deps, W, pack.id, { localVersion: 5 });
+    expect(result).toMatchObject({ version: 2, localSaved: true });
+    expect(await deps.repo.get(W, pack.id, 5)).toBeNull();
+    expect((await deps.repo.get(W, pack.id))).toMatchObject({ version: 2, origin: "cloud" });
+  });
+
+  it("a direct download never replaces this device's own unpublished copy", async () => {
+    const { deps, pack } = await published();
+    await publishPack(deps, W, pack.id);
+    const reader = learner();
+    await reader.repo.save(W, PackSchema.parse({ ...sample, title: "Mine" }), { version: 1, origin: "local" });
+    await expect(downloadPack(reader, W, pack.id)).rejects.toMatchObject({ code: "stale" });
+    expect((await reader.repo.get(W, pack.id))?.pack.title).toBe("Mine");
   });
 
   it("a learner and a guest cannot publish, and nothing is saved locally as published", async () => {

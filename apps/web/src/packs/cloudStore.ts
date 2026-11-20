@@ -109,6 +109,8 @@ export interface PublishResult {
   packId: string;
   version: number;
   chunks: number;
+  /** False when the version was published but could not be saved on this device (run Get packs to fetch it). */
+  localSaved: boolean;
 }
 
 /**
@@ -158,6 +160,8 @@ export async function publishPack(deps: PackStoreDeps, workspaceId: string, pack
   try {
     // The server's view of the pack decides the version number, never the local one.
     const existing = await bounded(getDocFromServer(packRef), timeoutMs);
+    const existingVisibility = existing.exists() ? (existing.get("visibility") as string | undefined) : undefined;
+    if (existingVisibility === "archived") throw new PackStoreError("stale", "That pack was archived.");
     const currentVersion = existing.exists() ? ((existing.get("currentVersion") as number | undefined) ?? 0) : 0;
     const version = currentVersion + 1;
     const versionRef = doc(packRef, "versions", String(version));
@@ -214,12 +218,21 @@ export async function publishPack(deps: PackStoreDeps, workspaceId: string, pack
     // Step 2: publish the version and move the pack to it, in one commit.
     const publish = writeBatch(db);
     publish.update(versionRef, { status: "published", checksum, publishedAt: serverTimestamp() });
-    publish.update(packRef, { ...meta, currentVersion: version, visibility: "published", updatedAt: serverTimestamp() });
+    // A pack already assigned to batches stays assigned: publishing a version never widens who can see it.
+    publish.update(packRef, { ...meta, currentVersion: version, visibility: existingVisibility === "assigned" ? "assigned" : "published", updatedAt: serverTimestamp() });
     await bounded(publish.commit(), timeoutMs);
 
-    await repo.save(workspaceId, pack, { version, origin: "cloud" });
-    deps.onStored?.({ workspaceId, packId, version });
-    return { packId, version, chunks: built.length };
+    // From here the version is on the server. A failure to save it locally must not read as "not published".
+    let localSaved = true;
+    try {
+      await repo.save(workspaceId, pack, { version, origin: "cloud" });
+      // The row the publish started from was an unpublished build: the cloud copy replaces it.
+      if (options.localVersion !== undefined && options.localVersion !== version) await repo.delete(workspaceId, packId, options.localVersion);
+      deps.onStored?.({ workspaceId, packId, version });
+    } catch {
+      localSaved = false;
+    }
+    return { packId, version, chunks: built.length, localSaved };
   } catch (error) {
     throw wrap(error);
   }
@@ -300,6 +313,9 @@ export async function downloadPack(deps: PackStoreDeps, workspaceId: string, pac
     if (!packSnap.exists()) throw new PackStoreError("missing", "That pack is not in this workspace.");
     const wanted = version ?? ((packSnap.get("currentVersion") as number | undefined) ?? 0);
     if (wanted < 1) throw new PackStoreError("missing", "That pack has no published version.");
+    // Never replace a build of this person's own that was not published: it has the same pack id by chance or by edit.
+    const own = await deps.repo.get(workspaceId, packId);
+    if (own !== null && own.origin !== "cloud") throw new PackStoreError("stale", "This device has its own copy of that pack.");
 
     const versionRef = doc(packRef, "versions", String(wanted));
     const versionSnap = await bounded(getDocFromServer(versionRef), timeoutMs);
