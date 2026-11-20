@@ -14,7 +14,11 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Spinner } from "@/components/ui/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import { useAuth } from "@/auth/AuthProvider";
 import { creditsProjectId } from "@/firebase";
+import { messageFor, publishToWorkspace } from "@/packs/cloud";
+import { getPackRepository } from "@/packs/store";
+import { useWorkspace } from "@/shell/WorkspaceContext";
 import { readPdf } from "@/lib/pdf";
 import { useTitle } from "@/lib/useTitle";
 import { Page, PageHead } from "@/pages/Page";
@@ -78,6 +82,31 @@ export function PackBuilderLab() {
   const [outcome, setOutcome] = useState<BuildOutcome | null>(null);
   const [saved, setSaved] = useState<{ buildId: string; title: string; status: string; updatedAt: number }[]>([]);
   const abort = useRef<AbortController | null>(null);
+  const { user } = useAuth();
+  const { workspace } = useWorkspace();
+  const [publishing, setPublishing] = useState(false);
+  const [published, setPublished] = useState<string | null>(null);
+  const [publishError, setPublishError] = useState<string | null>(null);
+
+  /** Save the built pack on this device, then write it to the current workspace as its next version. */
+  async function publish(pack: Pack) {
+    if (!user) return;
+    setPublishing(true);
+    setPublished(null);
+    setPublishError(null);
+    try {
+      // Saved above any version already on this device, so the newest local copy is the one just built.
+      const repo = getPackRepository();
+      const version = ((await repo.get(workspace.id, pack.id))?.version ?? 0) + 1;
+      await repo.save(workspace.id, pack, { origin: "local", version });
+      const result = await publishToWorkspace(user.uid, workspace.id, pack.id, version);
+      setPublished(`Published to ${workspace.name} as version ${result.version} (${result.chunks} ${result.chunks === 1 ? "chunk" : "chunks"}).`);
+    } catch (e) {
+      setPublishError(messageFor(e));
+    } finally {
+      setPublishing(false);
+    }
+  }
 
   const refreshSaved = useCallback(() => void indexedDbCheckpointStore.list().then(setSaved).catch(() => setSaved([])), []);
   useEffect(refreshSaved, [refreshSaved]);
@@ -395,6 +424,12 @@ export function PackBuilderLab() {
               </Button>
             )}
             {pack && (
+              <Button onClick={() => void publish(pack)} disabled={publishing || busy} className="pointer-coarse:h-11">
+                {publishing && <Spinner aria-hidden />}
+                Publish to this workspace
+              </Button>
+            )}
+            {pack && (
               <Button variant="outline" onClick={() => download(`${pack.id}.pack.json`, pack)} className="pointer-coarse:h-11">
                 Download pack (.pack.json)
               </Button>
@@ -409,6 +444,11 @@ export function PackBuilderLab() {
           </div>
         </section>
       )}
+
+      <div role="status" className="text-body">
+        {published && <p>{published}</p>}
+        {publishError && <p className="text-destructive">{publishError}</p>}
+      </div>
 
       {pack && <PackPreview pack={pack} checksum={outcome?.built?.checksum} />}
 
