@@ -10,6 +10,8 @@ export class StructuredOutputError extends Error {
     public issues: string,
     public rawText: string,
     public attempts: number,
+    /** The model calls that were made, so callers can still count their tokens. */
+    public runs: DoneResult[] = [],
   ) {
     super(`Structured output failed (${code}) after ${attempts} attempts: ${issues}`);
     this.name = "StructuredOutputError";
@@ -106,7 +108,7 @@ export async function runStructured<T>(kernel: Kernel, task: Task, schema: ZodTy
   if (second.status === "queued") return second;
   const secondCheck = check(second.text, schema);
   if (secondCheck.ok) return done(secondCheck.value, true, [first, second]);
-  throw new StructuredOutputError(secondCheck.code, secondCheck.issues, second.text, 2);
+  throw new StructuredOutputError(secondCheck.code, secondCheck.issues, second.text, 2, [first, second]);
 }
 
 function done<T>(value: T, repaired: boolean, runs: DoneResult[]): StructuredResult<T> {

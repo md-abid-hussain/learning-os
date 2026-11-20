@@ -2,6 +2,7 @@ import { estimateTextTokens, estimateTokens } from "./limits";
 import {
   DEFAULT_BUCKETS,
   DEFAULT_RETRY,
+  abortError,
   createTokenBucket,
   realSleep,
   withRetry,
@@ -188,6 +189,7 @@ export function createKernel(options: KernelOptions): Kernel {
     const bucket = bucketFor(decision.modelClass);
     // Each attempt takes a token from the class's bucket.
     const paced = async () => {
+      if (task.signal?.aborted) throw abortError();
       await bucket?.acquire(task.signal);
       return options.adapter.generate(request, (chunk) => {
         if (firstChunkMs === null) firstChunkMs = now() - startedAt;
