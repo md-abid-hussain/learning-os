@@ -44,6 +44,17 @@ export interface RuntimeState {
   traces: Trace[];
 }
 
+/** While a run is unmetered (the Hybrid Lab), its traces are listed but not counted in the share meter. */
+let unmetered = 0;
+export async function runUnmetered<T>(work: () => Promise<T>): Promise<T> {
+  unmetered += 1;
+  try {
+    return await work();
+  } finally {
+    unmetered -= 1;
+  }
+}
+
 let speedSamples = loadSamples();
 /** True once the model has answered in this page load (the warm-up or a real run). Earlier runs may be cold starts. */
 let deviceWarm = false;
@@ -180,7 +191,7 @@ export function getKernel(): Kernel | null {
         if (trace.target === "device") deviceWarm = true;
         return;
       }
-      recordTrace(trace);
+      if (unmetered === 0) recordTrace(trace);
       const patch: Partial<RuntimeState> = { traces: [trace, ...state.traces].slice(0, 50) };
       // Speed comes from warm runs only: the first run after a page load may be a cold start.
       if (isSample(trace, deviceWarm)) {

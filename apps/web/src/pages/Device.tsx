@@ -7,6 +7,7 @@ import { RunBadge } from "@/components/ai/RunBadge";
 import { ShareMeter } from "@/components/ai/ShareMeter";
 import { WhatRunsWhere } from "@/components/ai/WhatRunsWhere";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { isPhoneDevice } from "@/lib/platform";
 import { useTitle } from "@/lib/useTitle";
@@ -78,6 +79,9 @@ export function Device() {
         <CardContent className="space-y-3 px-5">
           <h2 className="font-display text-title-s font-semibold">What runs where</h2>
           <WhatRunsWhere />
+          <Button asChild variant="outline" className="pointer-coarse:h-11">
+            <Link to="/settings/hybrid-lab">Open the Hybrid Lab</Link>
+          </Button>
         </CardContent>
       </Card>
 

@@ -67,6 +67,7 @@ const STUBS: { app: AppId; path: string }[] = [
 const PackLayout = lazy(() => import("@/pages/pack/PackLayout").then((m) => ({ default: m.PackLayout })));
 const PackHome = lazy(() => import("@/pages/pack/PackHome").then((m) => ({ default: m.PackHome })));
 const Practice = lazy(() => import("@/pages/pack/Practice").then((m) => ({ default: m.Practice })));
+const HybridLab = lazy(() => import("@/pages/HybridLab").then((m) => ({ default: m.HybridLab })));
 const AddNotes = lazy(() => import("@/pages/AddNotes").then((m) => ({ default: m.AddNotes })));
 const Cards = lazy(() => import("@/pages/pack/Cards").then((m) => ({ default: m.Cards })));
 const Learn = lazy(() => import("@/pages/pack/Learn").then((m) => ({ default: m.Learn })));
@@ -149,6 +150,7 @@ export function App() {
 
         <Route path="/settings" element={<Navigate to="/settings/device" replace />} />
         <Route path="/settings/device" element={inShell(null, <Device />)} />
+        <Route path="/settings/hybrid-lab" element={inShell(null, <Later><HybridLab /></Later>)} />
         <Route path="/settings/*" element={inShell(null, <NotBuilt title="Settings" wave="a later wave" />)} />
 
         <Route path="/w/:wid/*" element={inShell(null, <WorkspaceNotFound />)} />

@@ -124,6 +124,8 @@ export type GradeResult =
 export interface GradeOptions {
   /** The learner chose the cloud (for example to check a grade the device was unsure of). */
   cloud?: boolean;
+  /** Keep the answer on the device whatever happens (the Hybrid Lab measures the device on its own). */
+  privacy?: "device-only";
   signal?: AbortSignal;
   language: string;
 }
@@ -142,6 +144,7 @@ export function gradeTask(question: Question, answer: string, options: GradeOpti
     // A grade has no screen to come back to if it waits in the queue, so offline it stops and the answer is kept instead.
     queueIfOffline: false,
     signal: options.signal,
+    ...(options.privacy ? { privacy: options.privacy } : {}),
     ...(needs.length > 0 ? { needs } : {}),
     // Asked for the cloud (or the setting did): the device was unsure, so the policy moves it, and says why in the trace.
     ...(options.cloud ? { escalation: "low-confidence" as const } : {}),
