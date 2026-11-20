@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { ChevronRight } from "lucide-react";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
+import { Markdown } from "@/components/Markdown";
 import { MasteryMeter } from "@/components/study/MasteryMeter";
 import { usePackTabs } from "@/components/study/PackNav";
 import { OfflineTick, PackTabs } from "@/components/study/PackTabs";
@@ -126,7 +127,9 @@ function WideRow({ base, row }: { base: string; row: ConceptRow }) {
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 pointer-coarse:min-h-11">
       <div className="min-w-0 flex-1 space-y-0.5">
         <p className="font-medium">{row.concept.title}</p>
-        <p className="text-caption text-muted-foreground">{row.concept.summary}</p>
+        <div className="text-caption text-muted-foreground">
+          <Markdown inline>{row.concept.summary}</Markdown>
+        </div>
       </div>
       <div className="flex items-center gap-4 @max-[559px]/stage:w-full @max-[559px]/stage:justify-between">
         <MasteryMeter compact level={row.mastery.level} of={row.concept.title} />

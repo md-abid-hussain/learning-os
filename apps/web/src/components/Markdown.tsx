@@ -69,8 +69,10 @@ const COMPONENTS: Components = {
   td: ({ node: _node, ...props }) => <td {...props} className="border-b px-3 py-1.5" />,
   a: ({ node: _node, href, children, ...props }) => {
     // A link the safe-protocol filter emptied (javascript:, data:), or a page-internal one, is shown as plain text or kept in the page.
+    // Only web, mail and in-page links are links: a protocol-relative (//host), relative or unusual address is shown as text.
     if (!href) return <>{children}</>;
-    const external = /^https?:|^mailto:/i.test(href);
+    const external = /^https?:\/\/|^mailto:/i.test(href);
+    if (!external && !href.startsWith("#")) return <>{children}</>;
     return (
       <a
         {...props}
@@ -82,6 +84,8 @@ const COMPONENTS: Components = {
       </a>
     );
   },
+  // A formula KaTeX could not read keeps its source text but not the parser's message in a tooltip.
+  span: ({ node: _node, title: _title, ...props }) => <span {...props} />,
   // No image is fetched from a pack: say what it shows instead.
   img: ({ node: _node, alt }) => (alt ? <span className="italic text-muted-foreground">[{alt}]</span> : null),
 };

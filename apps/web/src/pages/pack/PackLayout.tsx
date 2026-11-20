@@ -10,6 +10,7 @@ import { usePackRecord } from "@/packs/store";
 import type { StoredPack } from "@/packs/repository";
 import { packBase } from "@/study/paths";
 import { usePackState } from "@/study/usePackState";
+import { useStudyDeps } from "@/study/useStudyDeps";
 import { useWorkspace } from "@/shell/WorkspaceContext";
 import { useTitle } from "@/lib/useTitle";
 import { Page } from "../Page";
@@ -47,7 +48,7 @@ export function PackLayout() {
   const { packId = "" } = useParams();
   const { workspace } = useWorkspace();
   const record = usePackRecord(workspace, packId);
-  const study = usePackState(packId);
+  const study = usePackState(packId, useStudyDeps());
 
   const stored = record.load.status === "ready" ? record.load.value : null;
   const ready = record.load.status === "ready" && study.status === "ready" && stored !== null;

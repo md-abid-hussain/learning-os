@@ -51,9 +51,17 @@ describe("Markdown", () => {
     const bad = html("[click me](javascript:alert(1)) and [data](data:text/html;base64,AAAA)");
     expect(bad).not.toContain("<a");
     expect(bad).toContain("click me");
-    const page = html("[top](#top) and [other](/library)");
+    const page = html("[top](#top) and [other](/library) and [slash](//evil.test/a) and [irc](irc://x)");
     expect(page).toContain('href="#top"');
     expect(page).not.toContain("target=");
+    expect(page).not.toContain('href="//evil.test/a"');
+    expect(page).not.toContain("irc:");
+    expect(page).toContain("slash");
+  });
+
+  it("does not show the parser's message when a formula cannot be read", () => {
+    expect(html("$\\frac{1$")).not.toContain("ParseError");
+    expect(html("$\\badmacro$")).not.toContain("ParseError");
   });
 
   it("limits how large a formula can be", () => {

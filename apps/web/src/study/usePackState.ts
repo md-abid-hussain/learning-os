@@ -8,13 +8,15 @@ export type StudyStateLoad = { status: "loading"; state: null } | { status: "rea
  * A pack's derived learner state (mastery, cards, streak input), loaded from the local log. `record` writes an event
  * and updates the state at once; another screen's events reload it. Works offline: nothing here uses the network.
  */
-export function usePackState(packId: string, deps?: StudyDeps) {
+export function usePackState(packId: string, deps: StudyDeps) {
   const [loaded, setLoad] = useState<{ packId: string; load: StudyStateLoad }>({ packId, load: { status: "loading", state: null } });
   const [tick, setTick] = useState(0);
   // Another pack is a new load: its screens must not show, or record into, the previous pack's state.
   const load: StudyStateLoad = loaded.packId === packId ? loaded.load : { status: "loading", state: null };
   const latest = useRef<PackState | null>(null);
   const me = useRef({});
+  const currentPack = useRef(packId);
+  currentPack.current = packId;
   // Two events recorded close together must each build on the other's result, so they run one after another.
   const chain = useRef<Promise<unknown>>(Promise.resolve());
 
@@ -47,8 +49,11 @@ export function usePackState(packId: string, deps?: StudyDeps) {
       const run = async (): Promise<StudyEvent> => {
         const current = latest.current ?? (await loadStudyState(packId, deps));
         const { event, state } = await recordStudyEvent({ ...input, packId }, current, { deps, source: me.current });
-        latest.current = state;
-        setLoad({ packId, load: { status: "ready", state } });
+        // The learner may have moved to another pack while this was being written; the event is saved either way.
+        if (currentPack.current === packId) {
+          latest.current = state;
+          setLoad({ packId, load: { status: "ready", state } });
+        }
         return event;
       };
       const next = chain.current.then(run, run);

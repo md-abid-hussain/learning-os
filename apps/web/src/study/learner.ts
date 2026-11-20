@@ -23,24 +23,26 @@ export interface StudyDeps {
   newId?: () => string;
 }
 
-let deps: StudyDeps | null = null;
+const byUser = new Map<string, StudyDeps>();
 const listeners = new Set<(packId: string, source: unknown) => void>();
 
-/** The device's event log and snapshots (IndexedDB). Sync reads the same log; nothing here talks to Firestore. */
-export function studyDeps(): StudyDeps {
+/**
+ * The event log and snapshots of one signed-in person on this device (IndexedDB). Each person has their own database, so
+ * someone who signs in on a shared browser never sees, or later uploads, another person's study events. Sync reads the
+ * same log; nothing here talks to Firestore.
+ */
+export function studyDepsFor(uid: string): StudyDeps {
+  let deps = byUser.get(uid);
   if (!deps) {
-    const { events, snapshots } = openDexieStorage();
+    const { events, snapshots } = openDexieStorage(`learning-os-learner-model:${uid}`);
     deps = { events, snapshots, clock: systemClock, deviceId: getDeviceId };
+    byUser.set(uid, deps);
   }
   return deps;
 }
 
-export function setStudyDeps(next: StudyDeps | null): void {
-  deps = next;
-}
-
 /** Current state of a pack from the local log. */
-export function loadStudyState(packId: string, use: StudyDeps = studyDeps()): Promise<PackState> {
+export function loadStudyState(packId: string, use: StudyDeps): Promise<PackState> {
   return loadPackState({ store: use.events, snapshots: use.snapshots }, packId);
 }
 
@@ -56,9 +58,9 @@ export interface Recorded {
 export async function recordStudyEvent(
   input: EventInput,
   current: PackState,
-  options: { deps?: StudyDeps; source?: unknown } = {},
+  options: { deps: StudyDeps; source?: unknown },
 ): Promise<Recorded> {
-  const use = options.deps ?? studyDeps();
+  const use = options.deps;
   const event = await recordEvent(
     { store: use.events, clock: use.clock, deviceId: use.deviceId(), newId: use.newId },
     input,
