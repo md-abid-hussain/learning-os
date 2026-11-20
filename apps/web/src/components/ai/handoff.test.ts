@@ -48,6 +48,8 @@ describe("What runs where", () => {
     const hint = policyRows().find((r) => r.what === TASK_PROFILES.hint.label)!;
     expect(hint.moves.join(" ")).not.toMatch(/unsure/);
     const quick = policyRows().find((r) => r.what === TASK_PROFILES["pack.quick"].label)!;
-    expect(quick.moves.join(" ")).not.toMatch(/unusable|slow|unsure/);
+    expect(quick.moves).toEqual([]); // never leaves the device
+    const tidy = policyRows().find((r) => r.what === TASK_PROFILES.cleanup.label)!;
+    expect(tidy.moves.join(" ")).not.toMatch(/input is too long/); // long notes are split on the device
   });
 });

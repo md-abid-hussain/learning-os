@@ -39,6 +39,8 @@ export interface TaskProfile {
    * consistency, not speed (it made no measurable speed difference on the owner's GPU).
    */
   sampling: SamplingMode;
+  /** Never leaves the device (the notes stay here), whatever its size. Shown as "Never" in "What runs where". */
+  staysOnDevice: boolean;
   /** The reasons this kind of task may move to the cloud, besides being too large or needing a cloud capability. */
   escalatesOn: readonly EscalationReason[];
 }
@@ -59,6 +61,7 @@ const device = (
   deviceInputTokens: WEB_BUDGET,
   deviceOutputTokens: 700,
   sampling: "most-predictable",
+  staysOnDevice: false,
   escalatesOn: ["invalid-output", "no-first-word"],
   ...over,
 });
@@ -72,6 +75,7 @@ const cloud = (kind: TaskKind, label: string, summary: string, over: Partial<Omi
   deviceInputTokens: 0,
   deviceOutputTokens: 0,
   sampling: "most-predictable",
+  staysOnDevice: false,
   escalatesOn: [],
   ...over,
 });
@@ -90,10 +94,11 @@ export const TASK_PROFILES: Record<TaskKind, TaskProfile> = {
   "pack.quick": device("pack.quick", "Quick packs from short notes", "Turns short notes into a pack, step by step, on this device.", {
     deviceOutputTokens: 1500,
     // Quick packs are device-only (the notes never leave), so these steps never move.
+    staysOnDevice: true,
     escalatesOn: [],
   }),
   probe: device("probe", "Kernel lab", "A developer's test prompt.", { deviceOutputTokens: 700 }),
-  warmup: device("warmup", "Loading the model", "A tiny run that keeps the model ready.", { deviceOutputTokens: 8, urgency: "background", escalatesOn: [] }),
+  warmup: device("warmup", "Loading the model", "A tiny run that keeps the model ready.", { deviceOutputTokens: 8, urgency: "background", staysOnDevice: true, escalatesOn: [] }),
 
   solve: cloud("solve", "Worked solutions", "Long step-by-step solutions to photographed problems.", { urgency: "interactive" }),
   chat: cloud("chat", "Conversations", "Multi-turn chat, which the device cannot hold.", { urgency: "interactive" }),

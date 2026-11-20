@@ -245,6 +245,38 @@ describe("escalation through the Kernel", () => {
     expect(quick.calls).toHaveLength(1);
   });
 
+  it("never shows text from a device attempt it gave up on, even if the SDK keeps streaming after the abort", async () => {
+    const chunks: string[] = [];
+    let calls = 0;
+    const adapter: ModelAdapter = {
+      async generate(req, onChunk) {
+        calls += 1;
+        if (req.mode === "ONLY_IN_CLOUD") {
+          onChunk?.("cloud answer");
+          return { text: "cloud answer", source: "cloud" };
+        }
+        // A device attempt that ignores the abort and writes late.
+        await new Promise((r) => setTimeout(r, 60));
+        onChunk?.("stale device text");
+        return { text: "stale device text", source: "device" };
+      },
+    };
+    const kernel = createKernel({ adapter, env: () => testEnv(), limits: { buckets: false, retry: false }, firstWordLimitMs: 20 });
+    const result = await kernel.run({ kind: "explain", parts: [{ type: "text", text: "x" }] }, (c) => chunks.push(c));
+    await new Promise((r) => setTimeout(r, 80));
+    expect(result.status === "done" && result.trace.reason).toBe("escalated-no-first-word");
+    expect(chunks.join("")).toBe("cloud answer");
+    expect(calls).toBe(2);
+  });
+
+  it("gives a structured task longer than a streamed one before calling it stuck", async () => {
+    const w = world([good], 50);
+    const kernel = createKernel({ adapter: w.adapter, env: () => testEnv(), limits: { buckets: false, retry: false }, firstWordLimitMs: 20 });
+    const result = await kernel.run({ kind: "grade", parts: [{ type: "text", text: "x" }], schema: {} });
+    expect(result.status === "done" && result.trace.target).toBe("device");
+    expect(w.calls).toHaveLength(1);
+  });
+
   it("stops watching when the person stops the task", async () => {
     const w = world(["never"]);
     const controller = new AbortController();

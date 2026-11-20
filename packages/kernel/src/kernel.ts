@@ -227,12 +227,17 @@ export function createKernel(options: KernelOptions): Kernel {
     };
     // A device run that could still move to the cloud is watched: no first word in time means it moves.
     const watched = decision.target === "device" && canEscalate(task, "no-first-word").escalate;
+    // A structured answer can take long to start on a slow device, so it gets more time before it counts as stuck.
+    const limitMs = task.schema ? firstWordLimitMs * 3 : firstWordLimitMs;
+    let abandoned = false;
     const bucket = bucketFor(decision.modelClass);
     // Each attempt takes a token from the class's bucket.
     const paced = async () => {
       if (task.signal?.aborted) throw abortError();
       await bucket?.acquire(task.signal);
       const onText = (chunk: string) => {
+        // Text from a device attempt that was given up on must never reach the screen next to the cloud answer.
+        if (abandoned) return;
         if (firstChunkMs === null) firstChunkMs = now() - startedAt;
         onChunk?.(chunk);
       };
@@ -244,9 +249,10 @@ export function createKernel(options: KernelOptions): Kernel {
       const late = new Promise<never>((_, reject) => {
         timer = setTimeout(() => {
           if (firstChunkMs !== null) return;
+          abandoned = true;
           attempt.abort();
           reject(new NoFirstWord());
-        }, firstWordLimitMs);
+        }, limitMs);
       });
       try {
         return await Promise.race([options.adapter.generate({ ...request, signal: attempt.signal }, onText), late]);

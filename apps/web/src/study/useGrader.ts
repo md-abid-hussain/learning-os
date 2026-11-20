@@ -61,7 +61,10 @@ export function useGrader(question: Question, language: string) {
       try {
         const result = await gradeAnswer(kernel, question, answer, { language, signal: controller.signal });
         if (controller.signal.aborted) return null;
-        if (result.status === "stayed") return null; // only a cloud check can stay
+        if (result.status === "stayed") {
+          setUi({ status: "idle" }); // only a cloud check can stay; a plain grade never does
+          return null;
+        }
         if (result.status === "queued") {
           // Written grading never waits in the queue (its result has no screen to come back to), so this is not expected.
           setUi({ status: "unavailable", why: "offline" });

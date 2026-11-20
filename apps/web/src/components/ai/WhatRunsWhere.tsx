@@ -26,8 +26,9 @@ export function policyRows(profiles: Record<string, TaskProfile> = TASK_PROFILES
     if (HIDDEN.has(profile.kind) || rows.has(profile.label)) continue;
     const onDevice = profile.start === "device";
     const moves: string[] = [];
-    if (onDevice) {
-      moves.push(profile.chunkable ? "the notes are very long (they are split into pieces first)" : "the input is too long for this device");
+    if (onDevice && !profile.staysOnDevice) {
+      // Long input to a chunkable kind is split on the device, so size alone never moves it.
+      if (!profile.chunkable) moves.push("the input is too long for this device");
       for (const reason of profile.escalatesOn) moves.push(ESCALATION_WORDS[reason]);
     }
     rows.set(profile.label, { what: profile.label, summary: profile.summary, starts: onDevice ? "On this device" : "The cloud", moves });
