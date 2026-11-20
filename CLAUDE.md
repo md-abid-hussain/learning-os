@@ -29,40 +29,48 @@ You own your task from start to merge. The coordinator session steps in only whe
 
 Write tests with the code. Logic that merges, orders or replays data gets property tests. Pure packages keep the coverage thresholds in their `vitest.config.ts`.
 
-### 2. Gate (must be green before every review and before merge)
+### 2. Gate (green before the review and before merge)
 
 `pnpm install --frozen-lockfile`, `pnpm test`, `pnpm typecheck`, plus `pnpm build` if `apps/web` changed and `pnpm run test:rules` if `firestore.rules`, `tests/rules` or `packages/schema/src/docs.ts` changed.
 
-### 3. Review and fix, at most 3 cycles
+### 3. Review once, then fix
 
-One cycle is: review, fix every "fix before merge" finding, run the gate again.
+Reviews are the most expensive part of a session, so do one good one.
 
-- **The review runs in a fresh subagent, not in your own context.** Give it the diff (`git diff origin/main...HEAD`), the design documents that govern the change, and the checks below. Do not give it your summary of what the code does. You wrote the code against your own understanding of it; a reader without that understanding finds what you cannot.
-- Tell the reviewer to check the change **against the system design and decision records**, not only for internal bugs, and to verify each finding by reading the code before keeping it.
-- A finding is "fix before merge" when a user, a teacher or another package can hit it, when it breaks a hard rule, or when it contradicts the design. Everything else is a follow-up.
-- Stop reviewing when a cycle returns no "fix before merge" finding.
-- The third cycle is the last review. If it returns "fix before merge" findings and you fix every one with small, local changes and the gate is green, merge: there is no fourth review. Say in the pull request that the cycle 3 fixes were not re-reviewed and list them. Stop and report only if a cycle 3 finding cannot be fixed, or its fix is a redesign rather than a local change.
+- **One review, by one fresh subagent**, covering every row below that applies in a single pass. Not one reviewer per skill, and not in your own context: give it the diff (`git diff origin/main...HEAD`), the design documents that govern the change and the checks below, and not your summary of the code. You wrote the code against your own understanding of it; a reader without that understanding finds what you cannot.
+- Tell the reviewer to check the change **against the system design and decision records**, to verify each finding by reading the code, and to sort findings into the two groups below.
+- **"Fix before merge" means only:** it loses or corrupts someone's data; it leaks data between people or workspaces, or exposes a secret; the main thing the pull request adds does not work; or it breaks a hard rule or contradicts a decision record.
+- **Everything else is a follow-up** (polish, accessibility refinements, rare edge cases, hardening): file it, do not fix it now. A full accessibility pass happens once before submission; in an ordinary pull request, make what you add reachable by keyboard and labelled, and move on.
+- Fix the "fix before merge" findings, run the gate, and merge. **No second review**, with one exception: if your fixes changed security rules, sign-in or token handling, or sync and merge logic by more than a few lines, run one more review limited to the diff of those fixes. Never a third.
+- If a "fix before merge" finding cannot be fixed with a local change, stop and report (section 5).
 
-Which reviews to run, by what the change touches (run every row that applies):
+What the one review covers, by what the change touches:
 
-| The change touches | Reviews to run each cycle |
+| The change touches | The review checks |
 |---|---|
-| Any code | `code-review` skill at high effort on the diff |
-| `packages/*` logic (schema, kernel, learner model, pack pipeline) | Check against the system design section and decision record for that area. Confirm tests cover failure paths (offline, partial sync, bad input), not only the happy path |
-| `apps/web` screens and components | `design:accessibility-review` on the changed screens. Compare states and wording with the screen spec. Walk the changed screens in the browser preview in emulator mode and read the console. Build for production and confirm no dev-only code, emulator setting or debug token is in the output |
-| `firestore.rules`, document schemas | `firebase-security-rules-auditor` on the final rules (re-run after every fix; merge needs 4 of 5 or better and no major finding open) and the `security-review` skill. Every rule change has an emulator test that fails without it |
-| Sign-in, tokens, App Check, anything a stranger can reach | `security-review` skill |
-| AI calls, prompts, the Pack Builder, agents | Confirm every call goes through the Kernel and Firebase AI Logic, read the `firebase-ai-logic-basics` skill for the API you use, test with a fake model adapter (structure, not wording), and state what was run against a real model and what was not |
+| Any code | `code-review` skill at medium effort on the diff |
+| `packages/*` logic (schema, kernel, learner model, pack pipeline) | The system design section and decision record for that area; tests for failure paths (offline, partial sync, bad input), not only the happy path |
+| `apps/web` screens and components | States and wording against the screen spec. You (not the reviewer) walk the changed screens once in the browser preview and read the console. If you touched `firebase.ts`, env handling or dev-only routes, build for production and confirm no dev-only code, emulator setting or debug token is in the output |
+| `firestore.rules`, document schemas | `firebase-security-rules-auditor` once, on the final rules after your fixes (merge needs 4 of 5 or better and no major finding open). Every rule change has an emulator test that fails without it |
+| Sign-in, tokens, App Check, anything a stranger can reach | The `security-review` checklist, inside the same review |
+| AI calls, prompts, the Pack Builder, agents | Every call goes through the Kernel and Firebase AI Logic; tests use a fake model adapter (structure, not wording); the pull request states what ran against a real model and what did not |
 | Product wording | `claimkeeper:claims` skill; no wording may contradict a tracked claim; new places listed under "Claims to register" |
+
+Keeping usage down:
+
+- Keep pull requests small: one feature slice, aiming for under about 1,500 changed lines not counting the lockfile and generated files. Review cost grows with the diff, so split a large task into pull requests you merge one after another.
+- Run the gate twice per pull request, before the review and before the merge, not after every edit. While editing, run only the tests of the package you are changing.
+- Search with grep and read files yourself; spawn a subagent only for the review.
+- Do not end a turn just to say you are waiting. Keep reports to the final one.
 
 ### 4. Merge it yourself
 
 Merge when all of these hold:
 
 1. The gate is green on the final commit.
-2. The last review cycle returned no "fix before merge" finding.
+2. Every "fix before merge" finding from the review is fixed.
 3. Your branch contains the latest `main`. Merge `origin/main` into it; if `pnpm-lock.yaml` conflicts, take either side, run `pnpm install`, and commit the result. Run the gate again afterwards.
-4. The pull request's checks pass and its description says: what changed, what you ran, what you could not verify (for example a real model, a screen reader, a real device), the review cycles and what each found, and the follow-ups you left.
+4. The pull request's checks pass and its description says: what changed, what you ran, what you could not verify (for example a real model, a screen reader, a real device), what the review found, and the follow-ups you left.
 
 Then squash-merge: `gh pr merge <number> --squash --match-head-commit <sha>`. Do not delete branches.
 
@@ -70,7 +78,7 @@ After merging: mark the task's Linear issue Done with the pull request link and 
 
 ### 5. When to stop and report instead of merging
 
-- A cycle 3 finding cannot be fixed with a small, local change, or the gate cannot be made green.
+- A "fix before merge" finding cannot be fixed with a small, local change, or the gate cannot be made green.
 - The fix needs a product or design decision the documents do not settle. Say what the options are and which you recommend.
 - You would have to change another session's area, redesign a shared contract, or resolve a conflict with `main` that is not mechanical.
 - A tracked claim's meaning would change, or the change makes a published number untrue (capacity, limits, speed).

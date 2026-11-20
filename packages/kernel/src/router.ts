@@ -1,5 +1,5 @@
 import { ON_DEVICE_INPUT_BUDGET } from "./limits";
-import type { Decision, Env, InferenceMode, ModelClass, RouteReason, TaskSpec } from "./types";
+import type { CloudNeed, Decision, Env, InferenceMode, ModelClass, RouteReason, TaskSpec } from "./types";
 
 const run = (
   target: "device" | "cloud",
@@ -8,6 +8,12 @@ const run = (
   reason: RouteReason,
   chunked = false,
 ): Decision => ({ action: "run", target, mode, modelClass, reason, chunked });
+
+/** The deep model wins over the tools model, which wins over the smart model. */
+function cloudClassFor(needs: CloudNeed[]): ModelClass {
+  if (needs.includes("deep")) return "cloudDeep";
+  return needs.some((n) => n.startsWith("tools.")) ? "cloudTools" : "cloudSmart";
+}
 
 /**
  * Decide where a task runs. Pure and synchronous: every rule is covered by a table test.
@@ -33,8 +39,7 @@ export function route(task: TaskSpec, env: Env): Decision {
     if (!env.online) {
       return canQueue ? { action: "queue", reason: "offline" } : { action: "reject", code: "OFFLINE", reason: "offline" };
     }
-    const usesTools = needs.some((n) => n.startsWith("tools."));
-    return run("cloud", "ONLY_IN_CLOUD", usesTools ? "cloudTools" : "cloudSmart", "needs-cloud-capability");
+    return run("cloud", "ONLY_IN_CLOUD", cloudClassFor(needs), "needs-cloud-capability");
   }
 
   // 2. Input must stay on the device (task setting or workspace policy).
@@ -56,7 +61,7 @@ export function route(task: TaskSpec, env: Env): Decision {
     if (!env.online) {
       return canQueue ? { action: "queue", reason: "offline" } : { action: "reject", code: "OFFLINE", reason: "offline" };
     }
-    return run("cloud", "ONLY_IN_CLOUD", "cloudSmart", "too-large-for-device");
+    return run("cloud", "ONLY_IN_CLOUD", cloudClassFor(needs), "too-large-for-device");
   }
 
   // 4. Offline: the device is the only option.
