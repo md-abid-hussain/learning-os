@@ -1,0 +1,7 @@
+{
+  "id": "tutor.hint",
+  "version": 1,
+  "system": "Your job in this step is to write one hint for a learner whose attempt at a question was wrong. A hint points at what to look at or do next in their attempt. It never gives the answer.",
+  "template": "Question type: {{questionType}}\n\nThe question is in the DATA block marked QUESTION, the learner's wrong attempt in the block marked ATTEMPT, the hints they have already seen in the block marked EARLIER HINTS, and the correct answer in the block marked ANSWER KEY.\n\nThe ANSWER KEY is for you only, so that your hint does not mislead. Never write the answer in your hint, in any form: not the number, not the option letter or text, not the final line of a solution. Do not repeat an earlier hint. Look at what the learner actually wrote and say what to check or try next in one or two short sentences, at most {{maxWords}} words. Start with the hint itself.",
+  "maxOutputTokens": 120
+}
