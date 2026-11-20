@@ -9,6 +9,40 @@ export interface WorkspaceSummary {
   role: Role;
 }
 
+/** Why the workspace could not be opened. The person sees a fixed sentence, never the SDK's text. */
+export class WorkspaceOpenError extends Error {
+  constructor(
+    readonly reason: "denied" | "unreachable",
+    options?: { cause?: unknown },
+  ) {
+    super(`Could not open the workspace (${reason}).`, options);
+    this.name = "WorkspaceOpenError";
+  }
+}
+
+/** The SDK waits a long time before it gives up on an unreachable server; a person should not. */
+export const WORKSPACE_DEADLINE_MS = 6_000;
+
+function failure(error: unknown): WorkspaceOpenError {
+  const code = (error as { code?: string } | null)?.code;
+  return new WorkspaceOpenError(code === "permission-denied" ? "denied" : "unreachable", { cause: error });
+}
+
+/** Open the person's personal workspace, or fail fast with a `WorkspaceOpenError`. */
+export async function openPersonalWorkspace(db: Firestore, user: User, deadlineMs = WORKSPACE_DEADLINE_MS): Promise<WorkspaceSummary> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new WorkspaceOpenError("unreachable")), deadlineMs);
+  });
+  try {
+    return await Promise.race([ensurePersonalWorkspace(db, user), deadline]);
+  } catch (error) {
+    throw error instanceof WorkspaceOpenError ? error : failure(error);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * Every account owns one personal workspace. It is created on first sign-in, in one batch with
  * the owner's membership document, so the security rules can check both together.

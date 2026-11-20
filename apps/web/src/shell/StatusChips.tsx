@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { CircleAlert, Clock, Cloud, CloudCheck, CloudOff, RefreshCw } from "lucide-react";
 import { checkConnection, useRuntime } from "@/ai/runtime";
+import { useAuth } from "@/auth/AuthProvider";
 import { QueueSheet, queueChip } from "@/components/ai/QueueIndicator";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Spinner } from "@/components/ui/spinner";
 import { isPhoneDevice } from "@/lib/platform";
+import { requestSync } from "@/sync/learnerSync";
 
 const chipButton =
   "rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
@@ -50,21 +52,46 @@ function OfflineDetails({ waiting, onSeeQueue, onClose, showHeading = true }: { 
   );
 }
 
+/** What the "needs attention" popover says. Fixed sentences: the SDK's own text never reaches the screen. */
+function AttentionDetails({ workspaceFailed, onRetry }: { workspaceFailed: boolean; onRetry(): void }) {
+  return (
+    <div className="space-y-3">
+      <div>
+        <h2 id="attention-details-title" className="font-display text-title-s font-semibold">
+          Sync needs attention
+        </h2>
+        <p className="text-body text-muted-foreground">
+          {workspaceFailed
+            ? "Your workspace couldn't be opened, so nothing is syncing. Your progress is saved on this device."
+            : "Some of your progress hasn't reached your account yet. It's saved on this device and we'll keep trying."}
+        </p>
+      </div>
+      <Button variant="ghost" size="sm" onClick={onRetry} className="-ml-2 pointer-coarse:h-11">
+        <RefreshCw aria-hidden />
+        Try again
+      </Button>
+    </div>
+  );
+}
+
 /**
  * The sync chip: Synced, Syncing…, Offline, or Sync needs attention. Offline is shown calmly on a neutral
- * fill, never red. Only the offline chip has details to open.
+ * fill, never red. The offline and attention chips open details.
  */
 export function SyncChip({ onSeeQueue }: { onSeeQueue(): void }) {
   const { online, sync, queued } = useRuntime();
+  const { workspaceError, retryWorkspace } = useAuth();
   const [open, setOpen] = useState(false);
+  // A workspace that failed to open means nothing is syncing, whatever the last sync round said.
+  const attention = online && (workspaceError !== null || sync === "attention");
 
   const state = !online
     ? { label: "Offline", icon: <CloudOff aria-hidden className="size-4" />, variant: "neutral" as const }
-    : sync === "syncing"
+    : attention
+      ? { label: "Sync needs attention", icon: <CircleAlert aria-hidden className="size-4" />, variant: "warning" as const }
+      : sync === "syncing"
       ? { label: "Syncing…", icon: <Spinner aria-hidden className="size-4 motion-reduce:animate-none" />, variant: "neutral" as const }
-      : sync === "attention"
-        ? { label: "Sync needs attention", icon: <CircleAlert aria-hidden className="size-4" />, variant: "warning" as const }
-        : { label: "Synced", icon: <CloudCheck aria-hidden className="size-4" />, variant: "neutral" as const };
+      : { label: "Synced", icon: <CloudCheck aria-hidden className="size-4" />, variant: "neutral" as const };
 
   const chip = (
     <Badge variant={state.variant} className="h-8 gap-1.5 border px-3 text-caption pointer-coarse:h-11">
@@ -73,7 +100,7 @@ export function SyncChip({ onSeeQueue }: { onSeeQueue(): void }) {
     </Badge>
   );
 
-  if (online) return <span aria-label={`${state.label}. Sync status`}>{chip}</span>;
+  if (online && !attention) return <span aria-label={`${state.label}. Sync status`}>{chip}</span>;
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -82,15 +109,26 @@ export function SyncChip({ onSeeQueue }: { onSeeQueue(): void }) {
           {chip}
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" aria-labelledby="offline-details-title" className="w-[min(380px,calc(100vw-2rem))]">
-        <OfflineDetails
-          waiting={queued}
-          onClose={() => setOpen(false)}
-          onSeeQueue={() => {
-            setOpen(false);
-            onSeeQueue();
-          }}
-        />
+      <PopoverContent align="end" aria-labelledby={attention ? "attention-details-title" : "offline-details-title"} className="w-[min(380px,calc(100vw-2rem))]">
+        {attention ? (
+          <AttentionDetails
+            workspaceFailed={workspaceError !== null}
+            onRetry={() => {
+              setOpen(false);
+              if (workspaceError !== null) retryWorkspace();
+              void requestSync({ force: true });
+            }}
+          />
+        ) : (
+          <OfflineDetails
+            waiting={queued}
+            onClose={() => setOpen(false)}
+            onSeeQueue={() => {
+              setOpen(false);
+              onSeeQueue();
+            }}
+          />
+        )}
       </PopoverContent>
     </Popover>
   );
@@ -101,7 +139,31 @@ export function SyncChip({ onSeeQueue }: { onSeeQueue(): void }) {
  * the waiting count and opens the waiting-tasks sheet.
  */
 export function PhoneStatusChip({ open, onOpenChange }: { open: boolean; onOpenChange(open: boolean): void }) {
-  const { online, queue, queued } = useRuntime();
+  const { online, queue, queued, sync } = useRuntime();
+  const { workspaceError, retryWorkspace } = useAuth();
+  const attention = online && queued === 0 && (workspaceError !== null || sync === "attention");
+  if (attention) {
+    return (
+      <>
+        <button type="button" aria-label="Sync needs attention. Details" onClick={() => onOpenChange(true)} className={chipButton}>
+          <Badge variant="warning" className="h-11 gap-1.5 border px-3 text-caption">
+            <CircleAlert aria-hidden className="size-4" />
+            Sync needs attention
+          </Badge>
+        </button>
+        <QueueSheet open={open} onOpenChange={onOpenChange}>
+          <AttentionDetails
+            workspaceFailed={workspaceError !== null}
+            onRetry={() => {
+              onOpenChange(false);
+              if (workspaceError !== null) retryWorkspace();
+              void requestSync({ force: true });
+            }}
+          />
+        </QueueSheet>
+      </>
+    );
+  }
   if (online && queued === 0) return null;
   const chip = queued > 0 ? queueChip(queue) : null;
   const label = chip && !online ? `${queued} waiting` : (chip?.label ?? "Offline");
