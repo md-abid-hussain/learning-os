@@ -2,9 +2,11 @@ import { Link } from "react-router";
 import { deviceView, type DeviceView } from "@/ai/deviceView";
 import { firstWordSentence } from "@/ai/deviceSpeed";
 import { useRuntime } from "@/ai/runtime";
+import { devPanelEnabled } from "@/ai/startSwitches";
 import { ModelStatus } from "@/components/ai/ModelStatus";
 import { RunBadge } from "@/components/ai/RunBadge";
 import { ShareMeter } from "@/components/ai/ShareMeter";
+import { StartSwitchesPanel } from "@/components/ai/StartSwitchesPanel";
 import { WhatRunsWhere } from "@/components/ai/WhatRunsWhere";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
@@ -84,6 +86,15 @@ export function Device() {
           </Button>
         </CardContent>
       </Card>
+
+      {devPanelEnabled() && (
+        <Card className="gap-3 py-5">
+          <CardContent className="space-y-3 px-5">
+            <h2 className="font-display text-title-s font-semibold">Developer: where tasks start</h2>
+            <StartSwitchesPanel />
+          </CardContent>
+        </Card>
+      )}
 
       <div className="grid grid-cols-1 gap-4 @min-[560px]/stage:grid-cols-2">
         <Card className="gap-3 py-5">

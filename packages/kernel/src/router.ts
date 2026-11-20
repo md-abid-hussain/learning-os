@@ -1,5 +1,6 @@
 import { ON_DEVICE_INPUT_BUDGET } from "./limits";
-import { escalationDecision, profileOf } from "./policy";
+import { effectiveProfile, isForcedToCloud, startFor } from "./overrides";
+import { escalationDecision } from "./policy";
 import type { CloudNeed, Decision, Env, InferenceMode, ModelClass, RouteReason, TaskSpec } from "./types";
 
 const run = (
@@ -21,20 +22,23 @@ function cloudClassFor(needs: CloudNeed[]): ModelClass {
  * Rules are checked in order and the first match wins.
  */
 export function route(task: TaskSpec, env: Env): Decision {
-  const profile = profileOf(task.kind);
+  const profile = effectiveProfile(task.kind, env);
+  const forcedToCloud = isForcedToCloud(task.kind, env);
+  // A switch to the device lifts the table's "cloud only"; the task's own needs (chat, tools, PDF) still force the cloud.
+  const tableCloud = profile.start === "cloud";
   // A task re-run for an escalation goes where the policy says, or (when the policy forbids it) routes as usual.
   if (task.escalation) {
     const moved = escalationDecision(task, env, task.escalation);
     if (moved.escalate) return moved.decision;
   }
   // A kind that is cloud-only by policy needs the cloud like a PDF does; a screen never says so.
-  const needs: CloudNeed[] = profile.start === "cloud" ? [...(task.needs ?? []), "cloud-first"] : (task.needs ?? []);
+  const needs: CloudNeed[] = tableCloud ? [...(task.needs ?? []), "cloud-first"] : (task.needs ?? []);
   const needsCloud = needs.length > 0;
   const deviceOnly = task.privacy === "device-only" || env.policyDeviceOnly;
   const deviceReady = env.device === "ready";
   const cloudAllowed = !env.cloudBudgetExhausted;
   const canQueue = task.queueIfOffline !== false;
-  const budget = profile.start === "device" ? Math.min(ON_DEVICE_INPUT_BUDGET[env.platform], profile.deviceInputTokens) : ON_DEVICE_INPUT_BUDGET[env.platform];
+  const budget = !tableCloud ? Math.min(ON_DEVICE_INPUT_BUDGET[env.platform], profile.deviceInputTokens) : ON_DEVICE_INPUT_BUDGET[env.platform];
   const tooLarge = task.inputTokensEst > budget;
   const chunkable = task.chunkable ?? profile.chunkable;
   const urgency = task.urgency ?? profile.urgency;
@@ -51,6 +55,12 @@ export function route(task: TaskSpec, env: Env): Decision {
       return canQueue ? { action: "queue", reason: "offline" } : { action: "reject", code: "OFFLINE", reason: "offline" };
     }
     return run("cloud", "ONLY_IN_CLOUD", cloudClassFor(needs), "needs-cloud-capability");
+  }
+
+  // 1b. A runtime switch sent this kind to the cloud. It is a preference, not a need: when the cloud cannot be used
+  // (offline, allowance used up, input that must stay here) the task routes as usual, which means the device.
+  if (forcedToCloud && !deviceOnly && env.online && cloudAllowed) {
+    return run("cloud", "ONLY_IN_CLOUD", cloudClassFor(needs) === "cloudSmart" ? "cloudFast" : cloudClassFor(needs), "set-to-cloud");
   }
 
   // 2. Input must stay on the device (task setting or workspace policy).
