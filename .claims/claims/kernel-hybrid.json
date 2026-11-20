@@ -63,8 +63,8 @@
       "kind": "text",
       "path": "docs/design/design-system.md",
       "rev": 1,
-      "anchor": "Every AI result carries a small badge: on-device, cloud, or queued.",
-      "line": 11
+      "anchor": "Every AI result carries a RunBadge: On this device, Cloud, or Will run when online.",
+      "line": 17
     },
     {
       "id": "m7",

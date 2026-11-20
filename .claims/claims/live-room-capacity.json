@@ -1,0 +1,45 @@
+{
+  "id": "live-room-capacity",
+  "desc": "Live rooms run on Firebase Realtime Database on the free plan, which allows 100 simultaneous connections in total across all rooms; when that is reached, people see a 'live rooms are full' state and can retry.",
+  "keywords": [
+    "100 simultaneous",
+    "100 people",
+    "live rooms are full",
+    "realtime database connections"
+  ],
+  "rev": 1,
+  "history": [
+    {
+      "rev": 1,
+      "desc": "Live rooms run on Firebase Realtime Database on the free plan, which allows 100 simultaneous connections in total across all rooms; when that is reached, people see a 'live rooms are full' state and can retry.",
+      "at": "2026-11-20T11:52:40.334Z"
+    }
+  ],
+  "mentions": [
+    {
+      "id": "m1",
+      "kind": "text",
+      "path": "docs/design/screen-specs.md",
+      "rev": 1,
+      "anchor": "The free plan allows 100 simultaneous Realtime Database connections in total, across all rooms",
+      "line": 3288
+    },
+    {
+      "id": "m2",
+      "kind": "text",
+      "path": "docs/design/screen-specs.md",
+      "rev": 1,
+      "anchor": "Up to 100 people can be connected to live rooms at the same time",
+      "line": 3312
+    },
+    {
+      "id": "m3",
+      "kind": "text",
+      "path": "docs/design/review.md",
+      "rev": 1,
+      "anchor": "The free plan allows 100 simultaneous Realtime Database connections in total, across all rooms and not per room",
+      "line": 249
+    }
+  ],
+  "next": 4
+}

@@ -1,0 +1,37 @@
+{
+  "id": "on-device-languages",
+  "desc": "On-device answers are produced in English, German, Spanish, French and Japanese only; requests in other languages are answered by the cloud and say so.",
+  "keywords": [
+    "english, german, spanish, french and japanese",
+    "other languages use the cloud",
+    "on-device languages",
+    "language not on device"
+  ],
+  "rev": 1,
+  "history": [
+    {
+      "rev": 1,
+      "desc": "On-device answers are produced in English, German, Spanish, French and Japanese only; requests in other languages are answered by the cloud and say so.",
+      "at": "2026-11-20T11:52:40.232Z"
+    }
+  ],
+  "mentions": [
+    {
+      "id": "m1",
+      "kind": "text",
+      "path": "docs/design/design-system.md",
+      "rev": 1,
+      "anchor": "On-device answers are in English, German, Spanish, French and Japanese, so the cloud answered this one",
+      "line": 664
+    },
+    {
+      "id": "m2",
+      "kind": "text",
+      "path": "docs/design/screen-specs.md",
+      "rev": 1,
+      "anchor": "On-device answers are in English, German, Spanish, French and Japanese; other languages use the cloud",
+      "line": 545
+    }
+  ],
+  "next": 3
+}
