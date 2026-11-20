@@ -27,7 +27,8 @@ export function PackHome() {
   const phone = useViewport() === "phone";
   useTitle(pack.title);
 
-  const now = Date.now();
+  // Mastery fades with time, so it is worked out again whenever the screen is opened or an event arrives.
+  const now = useMemo(() => Date.now(), [state]);
   const rows = useMemo(() => conceptRows(pack, state, now), [pack, state, now]);
   const target = useMemo(() => continueTarget(pack, state, now), [pack, state, now]);
   const targetRow = rows.find((row) => row.concept.id === target.conceptId) ?? rows[0]!;

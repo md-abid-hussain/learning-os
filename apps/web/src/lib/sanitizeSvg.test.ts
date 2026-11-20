@@ -58,4 +58,24 @@ describe("sanitizeSvg", () => {
     expect(sanitizeSvg("")).toBe("");
     expect(sanitizeSvg("<script>alert(1)</script>")).toBe("");
   });
+
+  it("keeps the words in labels and the title, and drops text that sits inside forbidden elements", () => {
+    const out = sanitizeSvg(wrap('<title>A balance</title><desc>Two pans</desc><text x="1" y="2">x + 3 <tspan>= 7</tspan></text><script>steal()</script><style>rect{fill:red}</style>'));
+    expect(out).toContain("<title>A balance</title>");
+    expect(out).toContain("<desc>Two pans</desc>");
+    expect(out).toMatch(/<text[^>]*>x \+ 3 <tspan>= 7<\/tspan><\/text>/);
+    expect(out).not.toMatch(/steal|rect\{fill/);
+  });
+
+  it("points a url(#id) inside a style attribute at the prefixed id too", () => {
+    const out = sanitizeSvg(wrap('<defs><linearGradient id="g"/></defs><rect width="1" height="1" style="fill:url(#g)"/>'), "p2-");
+    expect(out).toMatch(/style="fill:\s*url\(#p2-g\)"/);
+  });
+
+  it("refuses a drawing larger than the Pack Builder would make", () => {
+    expect(sanitizeSvg(wrap("<g></g>".repeat(900)))).toBe("");
+    expect(sanitizeSvg(wrap('<symbol id="s"/>' + '<use href="#s"/>'.repeat(21)))).toBe("");
+    expect(sanitizeSvg(wrap('<text>' + "a".repeat(70_000) + "</text>"))).toBe("");
+    expect(sanitizeSvg(wrap('<symbol id="s"/>' + '<use href="#s"/>'.repeat(20)))).toContain("<use");
+  });
 });

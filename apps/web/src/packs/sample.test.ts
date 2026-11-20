@@ -65,5 +65,8 @@ describe("the sample pack", () => {
     expect(clean).toContain("<svg");
     expect(clean).toContain("<rect");
     expect(clean).toContain("<text");
+    // The labels survive: the box with x, the 3, the 7 and the caption.
+    expect(clean).toMatch(/>x<\/text>/);
+    expect(clean).toContain("x + 3 = 7: both pans weigh the same");
   });
 });

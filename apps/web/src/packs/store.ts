@@ -7,7 +7,7 @@ import { ensureSamplePack } from "./seed";
 let repository: PackRepository | null = null;
 const changeListeners = new Set<() => void>();
 
-/** The one pack cache of this device. Falls back to memory where IndexedDB is blocked (some private windows). */
+/** The one pack cache of this device. Uses memory where the browser has no IndexedDB at all. */
 export function getPackRepository(): PackRepository {
   repository ??= typeof indexedDB === "undefined" ? new MemoryPackRepository() : openPackRepository();
   return repository;
@@ -26,8 +26,10 @@ export function notifyPacksChanged(): void {
 
 const seeded = new Map<string, Promise<void>>();
 
-/** Add the sample chapter to a workspace once per session of the app (and once ever per workspace). Never throws. */
-function seedWorkspace(workspaceId: string): Promise<void> {
+/** Add the sample chapter to a Personal workspace once per session of the app (and once ever per workspace). Never throws. */
+function seedWorkspace(workspaceId: string, type: string): Promise<void> {
+  // A teacher's, group's or organisation's library holds only what was published to it.
+  if (type !== "personal") return Promise.resolve();
   let pending = seeded.get(workspaceId);
   if (!pending) {
     pending = ensureSamplePack(getPackRepository(), workspaceId).catch(() => {
@@ -42,13 +44,15 @@ function seedWorkspace(workspaceId: string): Promise<void> {
 type Load<T> = { status: "loading" } | { status: "ready"; value: T } | { status: "error" };
 
 function useStored<T>(read: () => Promise<T>, key: string): { load: Load<T>; reload(): void } {
-  const [load, setLoad] = useState<Load<T>>({ status: "loading" });
+  const [state, setState] = useState<{ key: string; load: Load<T> }>({ key, load: { status: "loading" } });
   const [tick, setTick] = useState(0);
+  // Another pack or workspace is a new load: until it arrives, nothing of the previous one is shown.
+  const load: Load<T> = state.key === key ? state.load : { status: "loading" };
   useEffect(() => {
     let live = true;
     read().then(
-      (value) => live && setLoad({ status: "ready", value }),
-      () => live && setLoad({ status: "error" }),
+      (value) => live && setState({ key, load: { status: "ready", value } }),
+      () => live && setState({ key, load: { status: "error" } }),
     );
     return () => {
       live = false;
@@ -66,17 +70,17 @@ function useStored<T>(read: () => Promise<T>, key: string): { load: Load<T>; rel
 }
 
 /** Packs of a workspace on this device. */
-export function usePackList(workspaceId: string) {
+export function usePackList(workspace: { id: string; type: string }) {
   return useStored<PackSummary[]>(async () => {
-    await seedWorkspace(workspaceId);
-    return getPackRepository().list(workspaceId);
-  }, `list:${workspaceId}`);
+    await seedWorkspace(workspace.id, workspace.type);
+    return getPackRepository().list(workspace.id);
+  }, `list:${workspace.id}`);
 }
 
 /** The newest version of one pack on this device; `value` is null when it is not saved here. */
-export function usePackRecord(workspaceId: string, packId: string) {
+export function usePackRecord(workspace: { id: string; type: string }, packId: string) {
   return useStored<StoredPack | null>(async () => {
-    await seedWorkspace(workspaceId);
-    return getPackRepository().get(workspaceId, packId);
-  }, `pack:${workspaceId}:${packId}`);
+    await seedWorkspace(workspace.id, workspace.type);
+    return getPackRepository().get(workspace.id, packId);
+  }, `pack:${workspace.id}:${packId}`);
 }

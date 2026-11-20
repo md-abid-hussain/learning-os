@@ -273,7 +273,7 @@ Pack sync: on assignment or save, the client reads the version manifest, downloa
 | Cross-workspace data access | Firestore rules keyed on membership and role; emulator tests cover the full role × collection matrix |
 | Abuse of the Gemini quota | App Check enforced (reCAPTCHA Enterprise on web, Play Integrity on Android), authenticated-users-only mode for AI Logic, per-user rate limit lowered from 100 RPM, API key restricted by HTTP referrer and API allowlist |
 | Prompt injection via uploaded material | Source text is always passed as delimited data; tool use is limited to an allowlist of local functions; pack output is schema-validated; no model output is executed |
-| Malicious SVG or Markdown in packs | DOMPurify with an SVG profile; no scripts, external references or event handlers; rendered in a sandboxed container |
+| Malicious SVG or Markdown in packs | DOMPurify with an SVG profile; no scripts, external references or event handlers; sanitised again at render time (the same allowlist, ids prefixed per drawing, size limits) and rendered inline so it follows the light and dark themes; no frame or image sandbox |
 | Leaked secrets in a public repo | `.env*` and debug tokens git-ignored; secret scan before each push; only public Firebase config in client code |
 | Invite code guessing | 128-bit random codes, expiry, max uses, disable switch |
 | Guest abuse | Anonymous auth with tighter cloud limits; upgrade via account linking keeps data |

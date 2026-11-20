@@ -46,7 +46,7 @@ export function PackProvider({ value, children }: { value: PackContextValue; chi
 export function PackLayout() {
   const { packId = "" } = useParams();
   const { workspace } = useWorkspace();
-  const record = usePackRecord(workspace.id, packId);
+  const record = usePackRecord(workspace, packId);
   const study = usePackState(packId);
 
   const stored = record.load.status === "ready" ? record.load.value : null;
@@ -60,7 +60,13 @@ export function PackLayout() {
     [ready, study.state, study.record, stored, workspace.id],
   );
 
-  if (record.load.status === "error" || study.status === "error") return <PackProblem kind="error" onRetry={record.reload} />;
+  if (record.load.status === "error" || study.status === "error") return <PackProblem
+        kind="error"
+        onRetry={() => {
+          record.reload();
+          study.reload();
+        }}
+      />;
   if (record.load.status === "ready" && stored === null) return <PackProblem kind="missing" />;
   if (!value) return <PackLoading />;
   return (

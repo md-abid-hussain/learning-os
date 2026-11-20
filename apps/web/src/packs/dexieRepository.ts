@@ -37,9 +37,10 @@ export class DexiePackRepository implements PackRepository {
 
   async list(workspaceId: string): Promise<PackSummary[]> {
     const rows = await this.db.summaries.where("workspaceId").equals(workspaceId).toArray();
-    // `newestSummaries` takes stored packs; a summary row is enough to pick the newest version of each.
+    // A summary row is enough to pick the newest version of each pack. A damaged row is skipped, not shown.
     const newest = new Map<string, PackSummary>();
     for (const row of rows) {
+      if (typeof row.title !== "string" || typeof row.packId !== "string" || typeof row.version !== "number") continue;
       const current = newest.get(row.packId);
       if (!current || row.version > current.version) newest.set(row.packId, row);
     }

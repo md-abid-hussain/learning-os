@@ -9,7 +9,10 @@ export type StudyStateLoad = { status: "loading"; state: null } | { status: "rea
  * and updates the state at once; another screen's events reload it. Works offline: nothing here uses the network.
  */
 export function usePackState(packId: string, deps?: StudyDeps) {
-  const [load, setLoad] = useState<StudyStateLoad>({ status: "loading", state: null });
+  const [loaded, setLoad] = useState<{ packId: string; load: StudyStateLoad }>({ packId, load: { status: "loading", state: null } });
+  const [tick, setTick] = useState(0);
+  // Another pack is a new load: its screens must not show, or record into, the previous pack's state.
+  const load: StudyStateLoad = loaded.packId === packId ? loaded.load : { status: "loading", state: null };
   const latest = useRef<PackState | null>(null);
   const me = useRef({});
   // Two events recorded close together must each build on the other's result, so they run one after another.
@@ -22,10 +25,11 @@ export function usePackState(packId: string, deps?: StudyDeps) {
         (state) => {
           if (!live) return;
           latest.current = state;
-          setLoad({ status: "ready", state });
+          setLoad({ packId, load: { status: "ready", state } });
         },
-        () => live && setLoad({ status: "error", state: null }),
+        () => live && setLoad({ packId, load: { status: "error", state: null } }),
       );
+    latest.current = null;
     void reload();
     const off = onStudyEvent((changed, source) => {
       if (changed === packId && source !== me.current) void reload();
@@ -34,7 +38,9 @@ export function usePackState(packId: string, deps?: StudyDeps) {
       live = false;
       off();
     };
-  }, [packId, deps]);
+  }, [packId, deps, tick]);
+
+  const reload = useCallback(() => setTick((n) => n + 1), []);
 
   const record = useCallback(
     (input: Omit<EventInput, "packId">): Promise<StudyEvent> => {
@@ -42,7 +48,7 @@ export function usePackState(packId: string, deps?: StudyDeps) {
         const current = latest.current ?? (await loadStudyState(packId, deps));
         const { event, state } = await recordStudyEvent({ ...input, packId }, current, { deps, source: me.current });
         latest.current = state;
-        setLoad({ status: "ready", state });
+        setLoad({ packId, load: { status: "ready", state } });
         return event;
       };
       const next = chain.current.then(run, run);
@@ -52,5 +58,5 @@ export function usePackState(packId: string, deps?: StudyDeps) {
     [packId, deps],
   );
 
-  return { ...load, record };
+  return { ...load, record, reload };
 }

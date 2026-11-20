@@ -2,6 +2,7 @@ import { Link } from "react-router";
 import { Hammer, Library as LibraryIcon, Package, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia } from "@/components/ui/empty";
+import { Skeleton } from "@/components/ui/skeleton";
 import { OfflineTick } from "@/components/study/PackTabs";
 import { useTitle } from "@/lib/useTitle";
 import { usePackList } from "@/packs/store";
@@ -20,8 +21,9 @@ export function Library() {
   const teacher = kind !== "learner";
   const addSources = `/w/${teacher ? workspace.id : personalId}/builder/new`;
   const sample = `/w/${workspace.id}/packs/sample-math-8`;
-  const { load } = usePackList(workspace.id);
+  const { load, reload } = usePackList(workspace);
   const packs = load.status === "ready" ? load.value : [];
+  const isPersonal = workspace.type === "personal";
 
   return (
     <Page width="wide">
@@ -60,7 +62,28 @@ export function Library() {
         </ul>
       )}
 
-      {packs.length === 0 && (
+      {load.status === "loading" && (
+        <div role="status" className="space-y-3">
+          <p className="sr-only">Opening your packs…</p>
+          <Skeleton className="h-28 w-full" />
+        </div>
+      )}
+
+      {load.status === "error" && (
+        <Empty className="rounded-lg border bg-card">
+          <EmptyHeader>
+            <h2 className="font-display text-title-s font-semibold">We couldn't open your packs</h2>
+            <EmptyDescription>They are stored in this browser, and it wouldn't open them. Try again.</EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Button onClick={reload} className="pointer-coarse:h-11">
+              Try again
+            </Button>
+          </EmptyContent>
+        </Empty>
+      )}
+
+      {load.status === "ready" && packs.length === 0 && (
       <Empty className="rounded-lg border bg-card">
         <EmptyHeader>
           <EmptyMedia variant="icon">{teacher ? <Hammer aria-hidden /> : <LibraryIcon aria-hidden />}</EmptyMedia>
@@ -79,12 +102,14 @@ export function Library() {
                 {teacher ? "Add sources" : "Add your own notes"}
               </Link>
             </Button>
-            <Button asChild variant="ghost" className="pointer-coarse:h-11">
-              <Link to={sample}>
-                <Package aria-hidden />
-                {teacher ? "Open a sample pack" : "Open the sample chapter"}
-              </Link>
-            </Button>
+            {isPersonal && (
+              <Button asChild variant="ghost" className="pointer-coarse:h-11">
+                <Link to={sample}>
+                  <Package aria-hidden />
+                  {teacher ? "Open a sample pack" : "Open the sample chapter"}
+                </Link>
+              </Button>
+            )}
           </div>
         </EmptyContent>
       </Empty>

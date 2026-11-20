@@ -47,8 +47,23 @@ describe("Markdown", () => {
     expect(good).toContain('target="_blank"');
   });
 
+  it("shows a link whose address was refused as plain text, and keeps page links in the page", () => {
+    const bad = html("[click me](javascript:alert(1)) and [data](data:text/html;base64,AAAA)");
+    expect(bad).not.toContain("<a");
+    expect(bad).toContain("click me");
+    const page = html("[top](#top) and [other](/library)");
+    expect(page).toContain('href="#top"');
+    expect(page).not.toContain("target=");
+  });
+
+  it("limits how large a formula can be", () => {
+    const out = html("$\\rule{99999em}{99999em}$");
+    expect(out).toContain('width="10em"');
+    expect(out).not.toContain('width="99999em"');
+  });
+
   it("renders text that is still arriving without throwing", () => {
-    const answer = "A **bold** step: $x = \frac{1}{2}$ and `code` then\n\n```\nfence";
+    const answer = "A **bold** step: $x = \\frac{1}{2}$ and `code` then\n\n```\nfence";
     for (let end = 0; end <= answer.length; end += 1) {
       expect(() => html(answer.slice(0, end))).not.toThrow();
     }
@@ -56,7 +71,7 @@ describe("Markdown", () => {
     expect(html("an **unfinished")).toContain("**unfinished");
     expect(html("a half $x_{ formula")).toContain("$x_{");
     // A formula KaTeX cannot read is shown, not thrown.
-    expect(() => html("$\frac{1}$ and $\badmacro$")).not.toThrow();
+    expect(() => html("$\\frac{1}$ and $\\badmacro$")).not.toThrow();
   });
 
   it("demotes headings below the page's own h1", () => {

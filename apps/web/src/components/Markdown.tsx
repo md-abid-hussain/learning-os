@@ -29,6 +29,9 @@ const REHYPE: Options["rehypePlugins"] = [
       strict: "ignore",
       trust: false,
       errorColor: "currentColor",
+      // A formula cannot be made wider than a few lines of text, or run a macro bomb.
+      maxSize: 10,
+      maxExpand: 1000,
     },
   ],
 ];
@@ -64,9 +67,21 @@ const COMPONENTS: Components = {
   ),
   th: ({ node: _node, ...props }) => <th {...props} className="border-b px-3 py-1.5 font-semibold" />,
   td: ({ node: _node, ...props }) => <td {...props} className="border-b px-3 py-1.5" />,
-  a: ({ node: _node, href, ...props }) => (
-    <a {...props} href={href} target="_blank" rel="noopener noreferrer nofollow" className="text-primary underline underline-offset-2" />
-  ),
+  a: ({ node: _node, href, children, ...props }) => {
+    // A link the safe-protocol filter emptied (javascript:, data:), or a page-internal one, is shown as plain text or kept in the page.
+    if (!href) return <>{children}</>;
+    const external = /^https?:|^mailto:/i.test(href);
+    return (
+      <a
+        {...props}
+        href={href}
+        {...(external ? { target: "_blank", rel: "noopener noreferrer nofollow" } : {})}
+        className="text-primary underline underline-offset-2"
+      >
+        {children}
+      </a>
+    );
+  },
   // No image is fetched from a pack: say what it shows instead.
   img: ({ node: _node, alt }) => (alt ? <span className="italic text-muted-foreground">[{alt}]</span> : null),
 };

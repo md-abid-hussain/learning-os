@@ -7,7 +7,14 @@ import createDOMPurify from "dompurify";
  * image, foreignObject, animation or event handler, and no reference that leaves the drawing.
  */
 
+/** The Pack Builder's own limits (packages/pack-builder/src/diagrams.ts), applied again at render time. */
+const MAX_CHARS = 60_000;
+const MAX_ELEMENTS = 800;
+/** <use> can be nested to expand exponentially, so a drawing gets only a few. */
+const MAX_USE = 20;
+
 const TAGS = [
+  "#text",
   "svg", "g", "defs", "title", "desc", "path", "rect", "circle", "ellipse", "line", "polyline", "polygon", "text", "tspan",
   "marker", "linearGradient", "radialGradient", "stop", "use", "symbol", "clipPath",
 ];
@@ -39,6 +46,11 @@ function unsafeValue(value: string): boolean {
   return false;
 }
 
+/** Point every url(#shape) at this drawing's own prefixed ids. */
+function prefixRefs(value: string): string {
+  return value.replace(/url\(\s*['"]?#([^)'"\s]+)['"]?\s*\)/gi, (_m, id: string) => `url(#${prefix}${id})`);
+}
+
 type Purifier = ReturnType<typeof createDOMPurify>;
 let purifier: Purifier | null = null;
 let prefix = "";
@@ -65,13 +77,13 @@ function instance(): Purifier {
             const colon = declaration.indexOf(":");
             return colon > 0 && STYLE_PROPERTIES.has(declaration.slice(0, colon).trim().toLowerCase()) && !unsafeValue(declaration.slice(colon + 1));
           });
-        if (kept.length > 0) node.setAttribute("style", kept.join("; "));
+        if (kept.length > 0) node.setAttribute("style", prefixRefs(kept.join("; ")));
         else node.removeAttribute("style");
       } else if (unsafeValue(value)) {
         node.removeAttribute(name);
       } else if (/url\(/i.test(value)) {
         // url(#shape) points inside the drawing: keep it pointing at this drawing's own ids.
-        node.setAttribute(name, value.replace(/url\(\s*['"]?#([^)'"\s]+)['"]?\s*\)/gi, (_m, id: string) => `url(#${prefix}${id})`));
+        node.setAttribute(name, prefixRefs(value));
       }
     }
   });
@@ -85,6 +97,7 @@ function instance(): Purifier {
  * and the page itself) cannot capture each other's ids.
  */
 export function sanitizeSvg(svg: string, idPrefix = "dg-"): string {
+  if (svg.length > MAX_CHARS) return "";
   const purify = instance();
   prefix = idPrefix;
   const clean = purify.sanitize(svg, {
@@ -96,5 +109,8 @@ export function sanitizeSvg(svg: string, idPrefix = "dg-"): string {
     ALLOW_ARIA_ATTR: false,
     KEEP_CONTENT: false,
   });
-  return /^\s*<svg[\s>]/i.test(clean) ? clean : "";
+  if (!/^\s*<svg[\s>]/i.test(clean)) return "";
+  // A drawing with more shapes than the builder allows is not one it made: show the description instead.
+  if ((clean.match(/<\w/g) ?? []).length > MAX_ELEMENTS || (clean.match(/<use[\s>]/gi) ?? []).length > MAX_USE) return "";
+  return clean;
 }
