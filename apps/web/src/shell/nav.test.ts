@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allowedApps, buildDock, canOpenApp, dockKind, homePath } from "./nav";
+import { allowedApps, buildDock, canOpenApp, dockKind, homePath, returnPath } from "./nav";
 
 const ids = (apps: { id: string }[]) => apps.map((app) => app.id);
 
@@ -58,6 +58,17 @@ describe("dock by role", () => {
     expect(canOpenApp("batches", personal, "personal")).toBe(false);
     expect(canOpenApp("builder", "learner", "org")).toBe(false);
     expect(canOpenApp("builder", "teacher", "org")).toBe(true);
+  });
+
+  it("returns to the page asked for only inside the workspace that was just opened", () => {
+    const home = "/w/p_b/today";
+    expect(returnPath("/w/p_b/library", "p_b", home)).toBe("/w/p_b/library");
+    expect(returnPath("/settings/device", "p_b", home)).toBe("/settings/device");
+    // A different person signed in after a sign-out: the old workspace's page would only say "No access".
+    expect(returnPath("/w/p_a/today", "p_b", home)).toBe(home);
+    expect(returnPath("/w/p_bb/today", "p_b", home)).toBe(home);
+    expect(returnPath("//evil.example/w/p_b/", "p_b", home)).toBe(home);
+    expect(returnPath(undefined, "p_b", home)).toBe(home);
   });
 
   it("lands people on their role's first dock item", () => {

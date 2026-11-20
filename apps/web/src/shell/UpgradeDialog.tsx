@@ -38,10 +38,12 @@ export function UpgradeDialog() {
     }
   }, [open]);
 
-  if (!auth.user?.isAnonymous && step !== "linking" && step !== "copying") {
-    if (open) queueMicrotask(() => setOpen(false));
-    return null;
-  }
+  // Once the person is no longer a guest the dialog has nothing to say. Closing is an effect, not a render-time call.
+  const finished = !auth.user?.isAnonymous && step !== "linking" && step !== "copying";
+  useEffect(() => {
+    if (finished && open) setOpen(false);
+  }, [finished, open, setOpen]);
+  if (finished) return null;
 
   async function google() {
     setFailure(null);

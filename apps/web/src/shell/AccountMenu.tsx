@@ -46,7 +46,7 @@ export function AccountMenu({ user, onCreateAccount, onSignOut }: Props) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label="Account and settings" className="size-11 rounded-full">
+        <Button variant="ghost" size="icon" data-focus-fallback aria-label="Account and settings" className="size-11 rounded-full">
           <Avatar className="size-8">
             <AvatarFallback className="bg-primary-soft text-caption font-semibold text-primary-soft-foreground">{initials(user)}</AvatarFallback>
           </Avatar>

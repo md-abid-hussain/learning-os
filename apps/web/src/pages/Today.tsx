@@ -49,6 +49,8 @@ export function Today() {
           onNotNow={() => {
             storage.set(NOT_NOW_KEY, "1");
             setNotNow(true);
+            // The card (and the button that was focused) is gone: land on the page heading.
+            setTimeout(() => document.querySelector<HTMLElement>("#stage h1")?.focus(), 0);
           }}
         />
       )}

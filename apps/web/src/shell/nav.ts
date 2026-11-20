@@ -129,3 +129,14 @@ export const APP_BY_ID = APPS;
 export function homePath(workspace: { id: string; role: Role; type: string }): string {
   return `/w/${workspace.id}/${buildDock(dockKind(workspace.role, workspace.type)).first.path}`;
 }
+
+/**
+ * Where to go after signing in: the page the person came for, but only when it belongs to the workspace they just
+ * opened (or is a settings page). After a sign-out and a different person signing in, the old person's
+ * workspace path must not be followed; that would only end on "No access".
+ */
+export function returnPath(from: string | undefined, workspaceId: string, fallback: string): string {
+  if (!from) return fallback;
+  if (from === "/settings" || from.startsWith("/settings/")) return from;
+  return from.startsWith(`/w/${workspaceId}/`) ? from : fallback;
+}

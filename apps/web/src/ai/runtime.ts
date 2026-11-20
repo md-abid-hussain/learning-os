@@ -234,6 +234,12 @@ export async function prepareDevice(): Promise<void> {
   }
 }
 
+/** Sign-out on a shared device: nothing one person queued or traced may carry over to the next. */
+export function clearSessionState(): void {
+  jobs.clear();
+  set({ traces: [], queue: [], queued: 0, deviceSpeed: "unknown" });
+}
+
 export function refreshQueue(): void {
   syncQueue();
 }

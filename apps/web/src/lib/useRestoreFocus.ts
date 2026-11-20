@@ -12,6 +12,10 @@ export function useRestoreFocus() {
   }
   return (event: Event) => {
     event.preventDefault();
-    opener.current?.focus();
+    const saved = opener.current;
+    // The opener can be gone by now (a menu item that closed as it opened this overlay): fall back to the control marked
+    // `data-focus-fallback` (the account button), and with no opener at all (a shortcut from the page body) to the Stage.
+    const target = saved?.isConnected ? saved : saved ? document.querySelector<HTMLElement>("[data-focus-fallback]") : document.getElementById("stage");
+    target?.focus();
   };
 }

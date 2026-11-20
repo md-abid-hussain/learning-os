@@ -15,6 +15,7 @@ import {
   type AuthCredential,
   type User,
 } from "firebase/auth";
+import { clearSessionState } from "../ai/runtime";
 import { getServices } from "../firebase";
 import { AuthError, classify } from "./errors";
 
@@ -55,7 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [workspace, setWorkspace] = useState<WorkspaceSummary | null>(null);
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
   // Linking a guest keeps the same user object, so a counter tells React that it changed.
-  const [, setVersion] = useState(0);
+  const [version, setVersion] = useState(0);
 
   useEffect(() => {
     if (!services) return;
@@ -137,9 +138,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           // signing in, and it must only ever write into the existing account's Personal workspace.
           await signInWithCredential(auth, credential);
         }),
-      signOutUser: () => run(async () => void (auth && (await signOut(auth)))),
+      signOutUser: () =>
+        run(async () => {
+          if (!auth) return;
+          await signOut(auth);
+          // Nothing of this person's stays behind for the next one on this device.
+          storage.remove(EMAIL_KEY);
+          clearSessionState();
+        }),
     };
-  }, [services, status, user, workspace, workspaceError, refresh]);
+    // `version` is a dependency on purpose: linking keeps the same user object, so the counter is what changes.
+  }, [services, status, user, workspace, workspaceError, refresh, version]);
 
   return <AuthContext value={value}>{children}</AuthContext>;
 }

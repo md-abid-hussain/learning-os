@@ -1,4 +1,4 @@
-import type { ComponentType } from "react";
+import { useEffect, useRef, type ComponentType } from "react";
 import { Link } from "react-router";
 import { CircleAlert, Clock, Cloud, Cpu, Download, RefreshCw } from "lucide-react";
 import { deviceView, type DeviceView } from "@/ai/deviceView";
@@ -153,8 +153,19 @@ export function ModelStatus({ className, onNotNow, onStart }: ModelStatusProps) 
   const view = deviceView(runtime);
   const copy = COPY[view];
   const Icon = copy.icon;
-  const start = onStart ?? (() => void prepareDevice());
   const headingId = `model-status-${view}`;
+  // A button here (Get this device ready, Try again) disappears when the state changes. Focus stays on the card by moving
+  // to the new heading, instead of dropping to the page.
+  const refocus = useRef(false);
+  useEffect(() => {
+    if (!refocus.current) return;
+    refocus.current = false;
+    document.getElementById(headingId)?.focus();
+  }, [headingId]);
+  const start = () => {
+    refocus.current = true;
+    (onStart ?? (() => void prepareDevice()))();
+  };
 
   return (
     <section aria-labelledby={headingId} className={cn("rounded-lg border bg-card p-5 text-card-foreground", className)}>
@@ -213,7 +224,7 @@ export function ModelStatus({ className, onNotNow, onStart }: ModelStatusProps) 
           )}
 
           {(view === "no-space" || view === "stopped") && (
-            <Button size="sm" variant="secondary" onClick={() => void prepareDevice()} className="pointer-coarse:h-11">
+            <Button size="sm" variant="secondary" onClick={start} className="pointer-coarse:h-11">
               <RefreshCw aria-hidden />
               Try again
             </Button>

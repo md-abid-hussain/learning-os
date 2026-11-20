@@ -11,7 +11,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { announce } from "@/lib/live";
 import { useTitle } from "@/lib/useTitle";
 import { Opening } from "@/routes/guards";
-import { homePath } from "@/shell/nav";
+import { homePath, returnPath } from "@/shell/nav";
 import { ProductMark } from "@/shell/ProductMark";
 import { useCurrentWorkspace } from "@/workspace/useWorkspace";
 import { toast } from "sonner";
@@ -49,7 +49,7 @@ export function SignIn() {
   const from = (location.state as { from?: string } | null)?.from;
   if (auth.status === "signed-in" && workspace) {
     if (guestStart) return <Navigate to={`/w/${workspace.id}/welcome`} replace />;
-    return <Navigate to={from && from.startsWith("/w/") ? from : homePath(workspace)} replace />;
+    return <Navigate to={returnPath(from, workspace.id, homePath(workspace))} replace />;
   }
 
   // Between a successful sign-in and the workspace being ready the buttons must not be live again.
@@ -62,7 +62,8 @@ export function SignIn() {
     try {
       await auth.signInWithGoogle();
     } catch (error) {
-      setView(error instanceof AuthError && error.failure === "offline" ? "default" : "google-failed");
+      // Offline shows the offline card on its own; any other failure, including a network error while the browser still reports online, says so.
+      setView(error instanceof AuthError && error.failure === "offline" && !runtime.online ? "default" : "google-failed");
     } finally {
       setBusy(null);
     }

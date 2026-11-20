@@ -12,7 +12,7 @@ const chipButton =
   "rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
 /** What the offline popover and the phone status sheet say. */
-function OfflineDetails({ waiting, onSeeQueue, onClose }: { waiting: number; onSeeQueue(): void; onClose(): void }) {
+function OfflineDetails({ waiting, onSeeQueue, onClose, showHeading = true }: { waiting: number; onSeeQueue(): void; onClose(): void; showHeading?: boolean }) {
   const [trying, setTrying] = useState(false);
   async function reconnect() {
     setTrying(true);
@@ -23,7 +23,11 @@ function OfflineDetails({ waiting, onSeeQueue, onClose }: { waiting: number; onS
   return (
     <div className="space-y-3">
       <div>
-        <h2 className="font-display text-title-s font-semibold">You're offline</h2>
+        {showHeading && (
+          <h2 id="offline-details-title" className="font-display text-title-s font-semibold">
+            You're offline
+          </h2>
+        )}
         <p className="text-body text-muted-foreground">
           {isPhoneDevice
             ? "Reading, cards and multiple-choice practice still work. Your progress is saved on this device and syncs when you're back online."
@@ -78,7 +82,7 @@ export function SyncChip({ onSeeQueue }: { onSeeQueue(): void }) {
           {chip}
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-[min(380px,calc(100vw-2rem))]">
+      <PopoverContent align="end" aria-labelledby="offline-details-title" className="w-[min(380px,calc(100vw-2rem))]">
         <OfflineDetails
           waiting={queued}
           onClose={() => setOpen(false)}
@@ -111,7 +115,7 @@ export function PhoneStatusChip({ open, onOpenChange }: { open: boolean; onOpenC
         </Badge>
       </button>
       <QueueSheet open={open} onOpenChange={onOpenChange}>
-        <OfflineDetails waiting={queued} onSeeQueue={() => {}} onClose={() => onOpenChange(false)} />
+        <OfflineDetails showHeading={false} waiting={queued} onSeeQueue={() => {}} onClose={() => onOpenChange(false)} />
       </QueueSheet>
     </>
   );

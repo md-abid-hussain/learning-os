@@ -1,4 +1,5 @@
-import { useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, type ReactNode } from "react";
+import { useLocation } from "react-router";
 import { Camera, FlaskConical, Hammer, Monitor, Download } from "lucide-react";
 import { deviceView } from "@/ai/deviceView";
 import { prepareDevice, useRuntime } from "@/ai/runtime";
@@ -13,6 +14,8 @@ import { DesktopDock, PhoneDock } from "./Dock";
 import { StatusBar } from "./StatusBar";
 import { UpgradeDialog } from "./UpgradeDialog";
 import { useWorkspace } from "./WorkspaceContext";
+
+let lastPath: string | null = null;
 
 /**
  * The one shell for every role: skip link and the shared live region first, then the StatusBar across the
@@ -53,6 +56,16 @@ export function Shell({ children }: { children: ReactNode }) {
     }
     return [...doing, ...go];
   }, [workspace.id, dock, view, personalId]);
+
+  // After navigating to another page, focus lands on its heading so a keyboard or screen-reader user starts there.
+  // The first load and overlay-only changes (?palette=1) keep focus where it is.
+  const { pathname } = useLocation();
+  useEffect(() => {
+    // Each route renders its own Shell, so the last path is kept outside the component to survive that remount.
+    const changed = lastPath !== null && lastPath !== pathname;
+    lastPath = pathname;
+    if (changed) setTimeout(() => document.querySelector<HTMLElement>("#stage h1")?.focus(), 0);
+  }, [pathname]);
 
   const focusStage = (event: React.MouseEvent) => {
     event.preventDefault();

@@ -59,7 +59,7 @@ export function QueueList({ variant, onEmpty }: { variant: "popover" | "sheet"; 
   return (
     <div className="space-y-3">
       <div>
-        {variant === "popover" && <h2 className="font-display text-title-s font-semibold">{heading(queue.length)}</h2>}
+        {variant === "popover" && <h2 id="queue-popover-title" className="font-display text-title-s font-semibold">{heading(queue.length)}</h2>}
         <p className="text-body text-muted-foreground">{intro}</p>
       </div>
       <ul ref={list} className="divide-y rounded-lg border">
@@ -127,7 +127,7 @@ export function QueueIndicator({ open, onOpenChange }: QueueIndicatorProps) {
           </Badge>
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-[min(380px,calc(100vw-2rem))]">
+      <PopoverContent align="end" aria-labelledby="queue-popover-title" className="w-[min(380px,calc(100vw-2rem))]">
         <QueueList variant="popover" onEmpty={() => onOpenChange(false)} />
       </PopoverContent>
     </Popover>
