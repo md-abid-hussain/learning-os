@@ -5,9 +5,9 @@ export const EVENT_SCHEMA_VERSION = 1;
 /** One learner interaction. Events are append-only; mastery is derived by replaying them. */
 export const StudyEventSchema = z.object({
   v: z.literal(EVENT_SCHEMA_VERSION),
-  id: z.string().min(1),
+  id: z.string().min(1).max(64),
   ts: z.number().int().nonnegative(),
-  deviceId: z.string().min(1),
+  deviceId: z.string().min(1).max(64),
   packId: z.string().min(1),
   conceptId: z.string().min(1),
   questionId: z.string().optional(),

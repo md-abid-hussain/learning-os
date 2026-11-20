@@ -86,7 +86,8 @@ export interface DoneResult {
   functionCalls?: FunctionCall[];
   groundingSources?: GroundingSource[];
   codeExecutions?: CodeExecutionResult[];
-  usage: { inTokens: number; outTokens: number; thoughtTokens?: number; totalTokens?: number };
+  /** `estimated` is true when the SDK gave no counts and these are the Kernel's estimate. */
+  usage: { inTokens: number; outTokens: number; estimated: boolean; thoughtTokens?: number; totalTokens?: number };
 }
 
 export type RunResult = DoneResult | { status: "queued"; jobId: string; reason: string };
@@ -216,6 +217,7 @@ export function createKernel(options: KernelOptions): Kernel {
       inTokensEst: result.inTokens ?? spec(task).inputTokensEst,
       outTokensEst: result.outTokens ?? estimateTextTokens(result.text),
       attempts,
+      tokensEstimated: result.inTokens === undefined || result.outTokens === undefined,
     };
     options.onTrace?.(trace);
     const done: DoneResult = {
@@ -225,6 +227,7 @@ export function createKernel(options: KernelOptions): Kernel {
       usage: {
         inTokens: trace.inTokensEst,
         outTokens: trace.outTokensEst,
+        estimated: trace.tokensEstimated === true,
         ...(result.thoughtTokens !== undefined ? { thoughtTokens: result.thoughtTokens } : {}),
         ...(result.totalTokens !== undefined ? { totalTokens: result.totalTokens } : {}),
       },

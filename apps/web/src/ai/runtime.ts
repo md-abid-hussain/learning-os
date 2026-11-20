@@ -10,7 +10,7 @@ import {
   type Task,
   type Trace,
 } from "@learning-os/kernel";
-import { getServices } from "../firebase";
+import { getCreditsAI, getServices } from "../firebase";
 import { announce } from "../lib/live";
 import { isPhoneDevice } from "../lib/platform";
 import { createFirebaseAdapter, DEFAULT_MODELS, type FirebaseAdapter } from "./firebaseAdapter";
@@ -161,7 +161,7 @@ export function getKernel(): Kernel | null {
   if (kernel) return kernel;
   const services = getServices();
   if (!services) return null;
-  adapter = createFirebaseAdapter(services.ai, () => DEFAULT_MODELS);
+  adapter = createFirebaseAdapter(services.ai, () => DEFAULT_MODELS, { creditsAi: getCreditsAI() ?? undefined });
   kernel = createKernel({
     adapter,
     env: currentEnv,
@@ -176,6 +176,12 @@ export function getKernel(): Kernel | null {
     },
   });
   return kernel;
+}
+
+/** Which project and model each cloud class uses right now. Null until Firebase is configured. */
+export function getModelRoutes() {
+  getKernel();
+  return adapter?.routes() ?? null;
 }
 
 type Availability = "available" | "downloadable" | "downloading" | "unavailable";

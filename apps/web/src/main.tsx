@@ -11,6 +11,7 @@ import { AuthProvider } from "./auth/AuthProvider";
 import { Toaster } from "./components/ui/sonner";
 import { TooltipProvider } from "./components/ui/tooltip";
 import { ThemeProvider } from "./lib/theme";
+import { UpdatePrompt } from "./pwa/UpdatePrompt";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
@@ -22,6 +23,7 @@ createRoot(document.getElementById("root")!).render(
           </AuthProvider>
         </BrowserRouter>
         <Toaster position="bottom-center" />
+        <UpdatePrompt />
       </TooltipProvider>
     </ThemeProvider>
   </StrictMode>,

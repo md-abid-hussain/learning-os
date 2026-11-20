@@ -53,6 +53,7 @@ export function Shell({ children }: { children: ReactNode }) {
     }
     if (DEV_ROUTES) {
       doing.push({ id: "kernel-lab", group: "Do", label: "Open Kernel lab", hint: "Developer", icon: FlaskConical, keywords: ["test", "prompt", "trace"], to: `${base}/dev/kernel` });
+      doing.push({ id: "pack-builder-lab", group: "Do", label: "Open Pack Builder lab", hint: "Developer", icon: FlaskConical, keywords: ["pack", "build", "pdf", "export"], to: `${base}/dev/pack-builder` });
     }
     return [...doing, ...go];
   }, [workspace.id, dock, view, personalId]);

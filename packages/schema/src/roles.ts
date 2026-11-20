@@ -16,6 +16,7 @@ export function hasAtLeast(role: Role, min: Role): boolean {
   return RANK[role] >= RANK[min];
 }
 
+/** @deprecated Older, looser shape (numeric times, other plans). Use `WorkspaceDocSchema` from docs.ts, which matches the security rules. */
 export const WorkspaceSchema = z.object({
   name: z.string().min(1).max(80),
   type: WorkspaceTypeSchema,
@@ -25,6 +26,7 @@ export const WorkspaceSchema = z.object({
 });
 export type Workspace = z.infer<typeof WorkspaceSchema>;
 
+/** @deprecated Older, looser shape (numeric times). Use `MemberDocSchema` from docs.ts, which matches the security rules. */
 export const MemberSchema = z.object({
   role: RoleSchema,
   batchIds: z.array(z.string()).default([]),

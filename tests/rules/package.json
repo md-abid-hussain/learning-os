@@ -10,5 +10,9 @@
     "@firebase/rules-unit-testing": "^6.0.0",
     "firebase": "^13.4.0",
     "vitest": "^5.1.1"
+  },
+  "dependencies": {
+    "@learning-os/learner-model": "workspace:*",
+    "@learning-os/schema": "workspace:*"
   }
 }

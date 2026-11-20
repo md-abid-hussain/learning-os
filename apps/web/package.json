@@ -10,6 +10,7 @@
     "typecheck": "tsc -p tsconfig.json",
     "dev:emu": "vite --mode emulators",
     "dev:emulators": "cd ../.. && npx -y firebase-tools@latest emulators:exec --only auth,firestore --project demo-learning-os --ui \"pnpm --filter @learning-os/web dev:emu\"",
+    "icons": "node scripts/generate-icons.mjs",
     "test": "vitest run"
   },
   "dependencies": {
@@ -19,6 +20,7 @@
     "@fontsource-variable/source-serif-4": "^5.3.1",
     "@learning-os/kernel": "workspace:*",
     "@learning-os/learner-model": "workspace:*",
+    "@learning-os/pack-builder": "workspace:*",
     "@learning-os/schema": "workspace:*",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
@@ -28,6 +30,7 @@
     "firebase": "^13.4.0",
     "katex": "^0.19.1",
     "lucide-react": "^1.76.0",
+    "pdfjs-dist": "6.5.438",
     "radix-ui": "^1.8.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -42,6 +45,7 @@
     "vaul": "^1.1.2"
   },
   "devDependencies": {
+    "@resvg/resvg-js": "^2.6.2",
     "@tailwindcss/vite": "^4.3.5",
     "@types/katex": "^0.16.8",
     "@types/node": "^26.6.6",
@@ -52,6 +56,8 @@
     "jsdom": "^31.0.1",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
-    "vite": "^8.3.8"
+    "vite": "^8.3.8",
+    "vite-plugin-pwa": "^2.0.0",
+    "workbox-window": "^7.4.1"
   }
 }

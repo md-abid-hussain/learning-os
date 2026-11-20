@@ -2,6 +2,8 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
 import { defineConfig, loadEnv } from "vite";
+import { VitePWA } from "vite-plugin-pwa";
+import { pwaOptions } from "./pwa.config";
 
 export default defineConfig(({ command, mode }) => {
   // A production build must never point at local emulators. Fail the build loudly instead of shipping a broken deploy.
@@ -17,7 +19,7 @@ export default defineConfig(({ command, mode }) => {
     }
   }
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: [react(), tailwindcss(), VitePWA(pwaOptions)],
     resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
     // Hidden: maps are generated for debugging but not referenced from the bundle, so hosting does not serve them by link.
     build: { target: "esnext", sourcemap: "hidden" },

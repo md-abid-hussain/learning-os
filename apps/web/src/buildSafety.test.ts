@@ -21,4 +21,22 @@ describe("production bundle safety", () => {
       expect(text, file).not.toMatch(/import\.meta\.env\s*\)/);
     }
   });
+
+  // The credits project (paid models) is a development convenience with a secret debug token. Its variables may be read in one
+  // place, and only behind `import.meta.env.DEV`, so a production build removes them and what they hold.
+  it("reads the credits project's variables only in firebase.ts and only behind import.meta.env.DEV", () => {
+    for (const file of sources(join(import.meta.dirname))) {
+      const text = readFileSync(file, "utf8");
+      if (file.endsWith("firebase.ts") || file.endsWith("vite-env.d.ts")) continue;
+      expect(text, file).not.toContain("VITE_QUOTA_");
+    }
+    const firebase = readFileSync(join(import.meta.dirname, "firebase.ts"), "utf8");
+    const reads = firebase.split("\n").filter((line) => line.includes("import.meta.env.VITE_QUOTA_"));
+    expect(reads.length).toBeGreaterThan(0);
+    // Each read sits inside a block or expression that starts with the DEV guard.
+    expect(firebase).toMatch(/const creditsConfig = import\.meta\.env\.DEV\s*\?\s*\{/);
+    expect(firebase).toMatch(/creditsProjectId: string \| undefined = import\.meta\.env\.DEV \? import\.meta\.env\.VITE_QUOTA_FIREBASE_PROJECT_ID/);
+    const outsideGuards = reads.filter((line) => !/VITE_QUOTA_FIREBASE_(API_KEY|AUTH_DOMAIN|PROJECT_ID|APP_ID|MESSAGING_SENDER_ID)/.test(line));
+    expect(outsideGuards).toEqual([]);
+  });
 });
