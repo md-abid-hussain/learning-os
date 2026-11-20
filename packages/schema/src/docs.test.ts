@@ -24,6 +24,8 @@ import {
   decodeChunkPayload,
   encodeChunkPayload,
   newToken,
+  newWorkspaceId,
+  buildChunkFields,
   progressDocId,
   sha256HexOf,
   stateDocId,
@@ -81,10 +83,24 @@ describe("user documents", () => {
   });
 
   it("state, note and usage", () => {
-    const state = { packId: "algebra-1", workspaceId: "p_a", version: 1, concepts: {}, cards: {}, eventWatermark: { ts: 5, id: "e1" }, schemaVersion: 1, updatedAt: server };
+    const key = { ts: 5, deviceId: "d1", id: "e1" };
+    const snap = (packId: string) => ({
+      format: 1,
+      modelVersion: 1,
+      packId,
+      eventWatermark: key,
+      eventCount: 1,
+      state: { modelVersion: 1, packId, config: { tzOffsetMinutes: 0 }, concepts: {}, cards: {}, days: {}, eventCount: 1, eventWatermark: key, recentIds: ["e1"] },
+    });
+    const state = { packId: "algebra-1", workspaceId: "p_a", snapshot: snap("algebra-1"), schemaVersion: 1, updatedAt: server };
     ok(LearnerStateSchema, state);
+    ok(LearnerStateSchema, { ...state, cursor: "12" });
+    ok(LearnerStateSchema, { ...state, snapshot: { ...snap("algebra-1"), eventWatermark: null, state: { ...snap("algebra-1").state, eventWatermark: null } } });
     bad(LearnerStateSchema, { ...state, packId: "Algebra" });
-    bad(LearnerStateSchema, { ...state, version: 0 });
+    bad(LearnerStateSchema, { ...state, snapshot: snap("other") });
+    bad(LearnerStateSchema, { ...state, snapshot: { ...snap("algebra-1"), format: 2 } });
+    bad(LearnerStateSchema, { ...state, snapshot: { ...snap("algebra-1"), extra: 1 } });
+    bad(LearnerStateSchema, { ...state, version: 1 });
     ok(NoteSchema, { kind: "note", body: "remember this", createdAt: server, updatedAt: server });
     bad(NoteSchema, { kind: "note", body: "x".repeat(LIMITS.noteBody + 1), createdAt: server, updatedAt: server });
     bad(NoteSchema, { kind: "shout", body: "", createdAt: server, updatedAt: server });
@@ -231,6 +247,21 @@ describe("packs, versions and chunks", () => {
     expect(await sha256HexOf(new TextEncoder().encode("abc"))).toBe("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
     expect(chunkTypeForKind("workedExamples")).toBe("examples");
     expect(chunkTypeForKind("concepts")).toBe("concepts");
+  });
+});
+
+describe("chunk and id helpers", () => {
+  it("buildChunkFields computes the real payload size and checksum", async () => {
+    const items = [{ a: 1 }];
+    const fields = await buildChunkFields("concepts", 0, items);
+    expect(fields.bytes).toBe(9); // {"a":1} wrapped in a list: [{"a":1}]
+    expect(fields.payload.length).toBe(fields.bytes);
+    expect(fields.checksum).toMatch(/^[a-f0-9]{64}$/);
+    ok(ChunkDocSchema, { ...fields, createdAt: server });
+  });
+
+  it("newWorkspaceId never starts with p_ and is a valid group workspace id", () => {
+    for (let i = 0; i < 200; i += 1) ok(GroupWorkspaceIdSchema, newWorkspaceId());
   });
 });
 

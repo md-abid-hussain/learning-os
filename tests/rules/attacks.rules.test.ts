@@ -47,7 +47,9 @@ import {
   past,
   profileData,
   progressData,
+  seedMember,
   shareData,
+  snapshotData,
   sourceData,
   stateData,
   useRulesEnvironment,
@@ -119,6 +121,10 @@ describe("creating a group workspace", () => {
     await assertFails(create("carol", "p_carol", wsData({ ownerUid: "carol" }), memberData("owner", { uid: "carol" })));
     await assertFails(create("carol", "short", wsData({ ownerUid: "carol" }), memberData("owner", { uid: "carol" })));
     await assertFails(create("carol", id, wsData({ ownerUid: "carol", type: "personal" }), memberData("owner", { uid: "carol" })));
+  });
+
+  it("refuses a workspace that is created already closed", async () => {
+    await assertFails(create("carol", id, wsData({ ownerUid: "carol", closedAt: serverTimestamp() }), memberData("owner", { uid: "carol" })));
   });
 
   it("refuses forged time, a paid plan, extra fields, bad policy and oversize names", async () => {
@@ -412,6 +418,67 @@ describe("creating invites", () => {
     await assertFails(join("rita", INV_B1, { member: { batchIds: ["b1"] }, uses: 3 }));
   });
 
+  describe("an invite stops working when its creator loses the authority to issue it", () => {
+    const useAdminInvite = (uid: string) => {
+      const db = dbOf(uid);
+      const batch = writeBatch(db);
+      batch.set(doc(db, ws(`members/${uid}`)), memberData("admin", { uid, inviteCode: INV_ADMIN }));
+      batch.update(doc(db, ws(`invites/${INV_ADMIN}`)), { uses: 1 });
+      return batch.commit();
+    };
+    const transfer = () => {
+      const batch = writeBatch(olive());
+      batch.update(doc(olive(), "workspaces", W), { ownerUid: "adam" });
+      batch.update(doc(olive(), ws("members/adam")), { role: "owner" });
+      batch.update(doc(olive(), ws("members/olive")), { role: "admin" });
+      return batch.commit();
+    };
+
+    it("an ex-Owner's pending admin invite is dead after the ownership transfer", async () => {
+      await assertSucceeds(transfer());
+      await assertFails(useAdminInvite("mallory"));
+    });
+
+    it("a demoted ex-Owner cannot switch the invite back on, and an Admin cannot either", async () => {
+      await assertSucceeds(transfer());
+      await assertSucceeds(updateDoc(doc(adam(), ws(`invites/${INV_ADMIN}`)), { disabled: true }));
+      await assertSucceeds(updateDoc(doc(adam(), ws("members/olive")), { role: "teacher" }));
+      await assertFails(updateDoc(doc(olive(), ws(`invites/${INV_ADMIN}`)), { disabled: false }));
+      await assertFails(useAdminInvite("mallory"));
+    });
+
+    it("a demoted Admin's teacher invite stops admitting teachers", async () => {
+      await assertSucceeds(create(adam(), { createdBy: "adam", role: "teacher", maxUses: 1 }, "InviteByAdminAAAAAAAAA"));
+      await assertSucceeds(updateDoc(doc(olive(), ws("members/adam")), { role: "teacher" }));
+      const db = dbOf("quinn");
+      const batch = writeBatch(db);
+      batch.set(doc(db, ws("members/quinn")), memberData("teacher", { uid: "quinn", inviteCode: "InviteByAdminAAAAAAAAA" }));
+      batch.update(doc(db, ws("invites/InviteByAdminAAAAAAAAA")), { uses: 1 });
+      await assertFails(batch.commit());
+    });
+
+    it("a Teacher moved out of a batch can no longer admit learners into it", async () => {
+      await assertSucceeds(join("pam", INV_B1, { member: { batchIds: ["b1"] } }));
+      await assertSucceeds(updateDoc(doc(adam(), ws("members/tessa")), { batchIds: ["b2"] }));
+      await assertFails(join("quinn", INV_B1, { member: { batchIds: ["b1"] }, uses: 2 }));
+      await assertSucceeds(updateDoc(doc(adam(), ws("members/tessa")), { batchIds: ["b1", "b2"] }));
+      await assertSucceeds(join("quinn", INV_B1, { member: { batchIds: ["b1"] }, uses: 2 }));
+    });
+
+    it("a Teacher can switch their own invite off but not back on, and cannot touch staff invites", async () => {
+      await assertSucceeds(updateDoc(doc(tessa(), ws(`invites/${INV_B1}`)), { disabled: true }));
+      await assertFails(updateDoc(doc(tessa(), ws(`invites/${INV_B1}`)), { disabled: false }));
+      await assertSucceeds(updateDoc(doc(adam(), ws(`invites/${INV_B1}`)), { disabled: false }));
+      await assertSucceeds(join("pam", INV_B1, { member: { batchIds: ["b1"] } }));
+    });
+
+    it("a member who has joined cannot burn further uses of the invite", async () => {
+      await assertSucceeds(join("otto", INV_LEARNER));
+      await assertFails(updateDoc(doc(otto(), ws(`invites/${INV_LEARNER}`)), { uses: 2 }));
+      await assertFails(updateDoc(doc(lena(), ws(`invites/${INV_LEARNER}`)), { uses: 1 }));
+    });
+  });
+
   it("a Teacher can only invite learners to their own batches", async () => {
     await assertSucceeds(create(tessa(), { createdBy: "tessa", batchIds: ["b1"] }));
     await assertFails(create(tessa(), { createdBy: "tessa", batchIds: [] }));
@@ -539,9 +606,57 @@ describe("packs, immutable versions and chunks", () => {
     await assertFails(setDoc(doc(adam(), ws("packs/pubpack")), packData({ createdBy: "adam" }))); // existing id: an update, and not a valid one
   });
 
+  it("publishing must move the pack to that version in the same batch, so a published version never outlives its pack's record", async () => {
+    const publish = { status: "published", publishedAt: serverTimestamp(), checksum: HEX };
+    await assertFails(updateDoc(doc(tessa(), ws("packs/pubpack/versions/2")), publish));
+    // A draft pack with a draft version 1: publishing alone is refused, so the pack can never be deleted afterwards.
+    const batch = writeBatch(tessa());
+    batch.set(doc(tessa(), ws("packs/np")), packData({ createdBy: "tessa" }));
+    batch.set(doc(tessa(), ws("packs/np/versions/1")), versionData(1, { createdBy: "tessa" }));
+    await assertSucceeds(batch.commit());
+    await assertFails(updateDoc(doc(tessa(), ws("packs/np/versions/1")), publish));
+    const both = writeBatch(tessa());
+    both.update(doc(tessa(), ws("packs/np/versions/1")), publish);
+    both.update(doc(tessa(), ws("packs/np")), { currentVersion: 1, visibility: "published", updatedAt: serverTimestamp() });
+    await assertSucceeds(both.commit());
+    await assertFails(deleteDoc(doc(tessa(), ws("packs/np"))));
+  });
+
+  it("a chunk left behind by a deleted draft version can still be cleaned up", async () => {
+    await assertSucceeds(deleteDoc(doc(tessa(), ws("packs/pubpack/versions/2"))));
+    await assertSucceeds(deleteDoc(doc(tessa(), ws("packs/pubpack/versions/2/chunks/concepts-0"))));
+    await assertFails(deleteDoc(doc(lena(), ws("packs/pubpack/versions/1/chunks/concepts-0")))); // other chunks are still guarded
+  });
+
+  it("immutable fields stay fixed on versions, chunks, batches and sources", async () => {
+    await assertFails(updateDoc(doc(tessa(), ws("packs/pubpack/versions/2")), { createdAt: serverTimestamp() }));
+    await assertFails(updateDoc(doc(tessa(), ws("packs/pubpack/versions/2")), { createdBy: "tessa" }));
+    await assertFails(updateDoc(doc(tessa(), ws("packs/pubpack/versions/2/chunks/concepts-0")), { createdAt: serverTimestamp() }));
+    await assertFails(updateDoc(doc(tessa(), ws("batches/b1")), { createdAt: serverTimestamp() }));
+    await assertFails(updateDoc(doc(tessa(), ws("sources/s1")), { createdAt: serverTimestamp(), updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(doc(tessa(), ws("sources/s1")), { createdBy: "tessa", updatedAt: serverTimestamp() }));
+    await assertSucceeds(updateDoc(doc(tessa(), ws("sources/s1")), { title: "Edited", updatedAt: serverTimestamp() }));
+  });
+
+  it("an assignment must target batches the pack is shared with", async () => {
+    // asgpack is assigned to b1 only: assigning it to b2 would give b2 an assignment they cannot open.
+    await assertFails(setDoc(doc(tessa(), ws("assignments/a9")), assignmentData({ createdBy: "tessa", packId: "asgpack", batchIds: ["b2"] })));
+    await assertFails(setDoc(doc(tessa(), ws("assignments/a9")), assignmentData({ createdBy: "tessa", packId: "asgpack", batchIds: ["b1", "b2"] })));
+    await assertSucceeds(setDoc(doc(tessa(), ws("assignments/a9")), assignmentData({ createdBy: "tessa", packId: "asgpack", batchIds: ["b1"] })));
+    // Sharing the pack with b2 in the same batch makes the assignment valid.
+    const batch = writeBatch(tessa());
+    batch.update(doc(tessa(), ws("packs/asgpack")), { assignedBatchIds: ["b1", "b2"], updatedAt: serverTimestamp() });
+    batch.set(doc(tessa(), ws("assignments/a10")), assignmentData({ createdBy: "tessa", packId: "asgpack", batchIds: ["b2"] }));
+    await assertSucceeds(batch.commit());
+    await assertSucceeds(getDoc(doc(dbFor("learner2"), ws("packs/asgpack"))));
+    // An archived or draft pack cannot be assigned.
+    await assertFails(setDoc(doc(tessa(), ws("assignments/a11")), assignmentData({ createdBy: "tessa", packId: "drfpack", batchIds: ["b1"] })));
+  });
+
   it("a chunk cannot be deleted in the same batch that publishes its version", async () => {
     const batch = writeBatch(tessa());
     batch.update(doc(tessa(), ws("packs/pubpack/versions/2")), { status: "published", publishedAt: serverTimestamp(), checksum: HEX });
+    batch.update(doc(tessa(), ws("packs/pubpack")), { currentVersion: 2, updatedAt: serverTimestamp() });
     batch.delete(doc(tessa(), ws("packs/pubpack/versions/2/chunks/concepts-0")));
     await assertFails(batch.commit());
     await assertSucceeds(deleteDoc(doc(tessa(), ws("packs/pubpack/versions/2/chunks/concepts-0"))));
@@ -768,11 +883,13 @@ describe("progress summaries", () => {
     await assertFails(updateDoc(at("lena_pubpack"), { uid: "liam", updatedAt: serverTimestamp() }));
     await assertFails(updateDoc(at("lena_pubpack"), { packId: "asgpack", updatedAt: serverTimestamp() }));
     await assertFails(updateDoc(at("lena_pubpack"), { notes: "private", updatedAt: serverTimestamp() }));
-    await assertFails(updateDoc(at("lena_pubpack"), { lastActive: Date.now() + 3 * 86_400_000, updatedAt: serverTimestamp() }));
+    // A device whose clock runs fast still syncs: the times in a summary are the device's, not server time.
+    await assertSucceeds(updateDoc(at("lena_pubpack"), { lastActive: Date.now() + 3_600_000, asOf: Date.now() + 3_600_000, updatedAt: serverTimestamp() }));
     await assertFails(updateDoc(at("lena_pubpack"), { counts: Object.fromEntries(Array.from({ length: 21 }, (_, i) => [`k${i}`, i])), updatedAt: serverTimestamp() }));
     await assertFails(updateDoc(at("lena_pubpack"), { mastery: Object.fromEntries(Array.from({ length: 2001 }, (_, i) => [`c${i}`, 0])), updatedAt: serverTimestamp() }));
     await assertFails(updateDoc(at("lena_pubpack"), { mastery: "high", updatedAt: serverTimestamp() }));
-    await assertFails(updateDoc(at("lena_pubpack"), { asOf: Date.now() + 3 * 86_400_000, updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(at("lena_pubpack"), { asOf: -1, updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(at("lena_pubpack"), { asOf: 1.5, updatedAt: serverTimestamp() }));
     await assertFails(updateDoc(at("lena_pubpack"), { v: 2, updatedAt: serverTimestamp() }));
     await assertFails(updateDoc(at("lena_pubpack"), { lastActive: serverTimestamp(), updatedAt: serverTimestamp() }));
     await assertSucceeds(updateDoc(at("lena_pubpack"), { lastActive: null, updatedAt: serverTimestamp() }));
@@ -871,8 +988,26 @@ describe("private user data", () => {
     await assertFails(setDoc(state(`${X}~asgpack`), stateData({ packId: "asgpack", workspaceId: W })));
     await assertFails(setDoc(state("algebra"), stateData({ packId: "other" })));
     await assertFails(setDoc(state("algebra"), stateData({ updatedAt: past() })));
-    await assertFails(setDoc(state("algebra"), stateData({ cards: Object.fromEntries(Array.from({ length: 5001 }, (_, i) => [`k${i}`, 0])) })));
-    await assertFails(setDoc(state("algebra"), stateData({ eventWatermark: { evil: 1 } })));
+    // The snapshot is the learner model's, bounded.
+    const at2 = `${W}~asgpack`;
+    const many = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`k${i}`, 0]));
+    const asg = (over: Record<string, unknown> = {}, stateOver: Record<string, unknown> = {}) =>
+      stateData({ packId: "asgpack", snapshot: snapshotData("asgpack", over, stateOver) });
+    await assertSucceeds(setDoc(state(at2), asg({ eventWatermark: null, eventCount: 0 }, { eventWatermark: null, eventCount: 0, concepts: {}, recentIds: [] })));
+    await assertSucceeds(setDoc(state(at2), { ...asg(), cursor: "c-12" }));
+    await assertFails(setDoc(state(at2), { ...asg(), cursor: "x".repeat(201) }));
+    await assertFails(setDoc(state(at2), asg({}, { cards: many(5001) })));
+    await assertFails(setDoc(state(at2), asg({}, { concepts: many(2001) })));
+    await assertFails(setDoc(state(at2), asg({}, { days: many(4001) })));
+    await assertFails(setDoc(state(at2), asg({}, { recentIds: Array.from({ length: 501 }, (_, i) => `e${i}`) })));
+    await assertFails(setDoc(state(at2), asg({ eventWatermark: { evil: 1 } })));
+    await assertFails(setDoc(state(at2), asg({}, { eventWatermark: { ts: 1 } })));
+    await assertFails(setDoc(state(at2), asg({ format: 2 })));
+    await assertFails(setDoc(state(at2), asg({ extra: 1 })));
+    await assertFails(setDoc(state(at2), asg({}, { extra: 1 })));
+    await assertFails(setDoc(state(at2), asg({ packId: "pubpack" }))); // snapshot for another pack
+    await assertFails(setDoc(state(at2), asg({}, { packId: "pubpack" })));
+    await assertFails(setDoc(state(at2), stateData({ packId: "asgpack", snapshot: "not a map" })));
     await assertFails(updateDoc(state(`${W}~pubpack`), { packId: "asgpack", updatedAt: serverTimestamp() }));
     await assertFails(updateDoc(state(`${W}~pubpack`), { workspaceId: X, updatedAt: serverTimestamp() }));
     await assertFails(updateDoc(state(`${W}~pubpack`), { version: 0, updatedAt: serverTimestamp() }));
@@ -951,6 +1086,12 @@ describe("copy-by-link shares", () => {
     expect((await getDocs(byWorkspace)).size).toBe(1);
     await assertFails(getDocs(query(collection(tessa(), "shares"), where("wid", "==", W))));
     await assertFails(getDocs(query(collection(otto(), "shares"), where("wid", "==", W))));
+  });
+
+  it("only the creator Teacher (not another Teacher) can revoke their link", async () => {
+    await seedMember(W, "tina", "teacher", ["b1"]);
+    await assertFails(deleteDoc(doc(dbOf("tina"), `shares/${SHARE}`)));
+    await assertSucceeds(deleteDoc(doc(tessa(), `shares/${SHARE}`)));
   });
 
   it("can be revoked by the creator or an Owner/Admin, but not by other teachers or learners", async () => {

@@ -207,17 +207,38 @@ export const eventsData = (count = 2, over: Record<string, unknown> = {}) => ({
   createdAt: serverTimestamp(),
   ...over,
 });
-export const stateData = (over: Record<string, unknown> = {}) => ({
-  packId: "pubpack",
-  workspaceId: W,
-  version: 1,
-  concepts: { c1: { m: 0.5 } },
-  cards: {},
+/** A learner-model Snapshot (format 1) for one pack; `stateOver` changes fields of its `state`. */
+export const snapshotData = (packId = "pubpack", over: Record<string, unknown> = {}, stateOver: Record<string, unknown> = {}) => ({
+  format: 1,
+  modelVersion: 1,
+  packId,
   eventWatermark: { ts: 1, deviceId: "d1", id: "e1" },
-  schemaVersion: 1,
-  updatedAt: serverTimestamp(),
+  eventCount: 1,
+  state: {
+    modelVersion: 1,
+    packId,
+    config: { tzOffsetMinutes: 0 },
+    concepts: { c1: { attempts: 1 } },
+    cards: {},
+    days: { "20443": { events: 1 } },
+    eventCount: 1,
+    eventWatermark: { ts: 1, deviceId: "d1", id: "e1" },
+    recentIds: ["e1"],
+    ...stateOver,
+  },
   ...over,
 });
+export const stateData = (over: Record<string, unknown> = {}) => {
+  const packId = (over.packId as string | undefined) ?? "pubpack";
+  return {
+    packId,
+    workspaceId: W,
+    snapshot: snapshotData(packId),
+    schemaVersion: 1,
+    updatedAt: serverTimestamp(),
+    ...over,
+  };
+};
 export const noteData = (over: Record<string, unknown> = {}) => ({
   kind: "note",
   body: "my private note",
@@ -316,6 +337,14 @@ export async function seed(): Promise<void> {
 }
 
 // ---------------------------------------------------------------- lifecycle and matrix runner
+
+/** Add a member to a workspace with the rules switched off (for tests that need a second teacher and so on). */
+export async function seedMember(wid: string, uid: string, role: string, batchIds: string[] = []): Promise<void> {
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore() as unknown as Firestore;
+    await setDoc(doc(db, `workspaces/${wid}/members/${uid}`), { role, uid, batchIds, joinedAt: Timestamp.now() });
+  });
+}
 
 /** Start the emulator environment and give every test a freshly seeded database. */
 export function useRulesEnvironment(projectId: string, seeded = true): void {

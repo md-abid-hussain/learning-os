@@ -16,7 +16,8 @@ rules_version = '2';
 // users/{uid}/devices/{deviceId}    name?, platform?, capabilities (map), lastSeen, createdAt            (owner only)
 // users/{uid}/events/{sessionId}    schemaVersion, deviceId, startedAt, endedAt (epoch ms), events (1..300), eventCount,
 //                                   createdAt  (owner only, APPEND-ONLY; the id is the learner model's session id)
-// users/{uid}/state/{wid~packId}    packId, workspaceId, version, concepts, cards, eventWatermark, schemaVersion, updatedAt (owner only)
+// users/{uid}/state/{wid~packId}    packId, workspaceId, snapshot (the learner model's Snapshot), cursor?, schemaVersion,
+//                                   updatedAt (owner only)
 // users/{uid}/notes/{noteId}        kind, body, packId?, conceptId?, workspaceId?, anchor?, createdAt, updatedAt
 //                                   Personal notes are readable and writable by their author only. Nobody else,
 //                                   including a workspace's owner, admins and teachers, can read them.
@@ -194,6 +195,14 @@ service cloud.firestore {
              get(workspacePath(wid)).data.get('policy', {}).get('allowLinkSharing', false) == true;
     }
 
+    // After the write, learners in these batches can read the pack (published to everyone, or
+    // assigned to a list that includes every one of the batches). Keeps assignments readable.
+    function packAudienceCovers(wid, packId, batchIds) {
+      let pack = getAfter(packPath(wid, packId)).data;
+      return pack.visibility == 'published' ||
+             (pack.visibility == 'assigned' && pack.assignedBatchIds.hasAll(batchIds));
+    }
+
     // Can the signed-in member read this pack document (data = the pack's fields)?
     function canReadPack(wid, pack) {
       return isStaff(wid) ||
@@ -341,10 +350,10 @@ service cloud.firestore {
              data.v == 1 &&
              isBoundedInt(data.modelVersion, 1, 1000) &&
              isIdStr(data.packId) &&
-             isBoundedInt(data.asOf, 0, request.time.toMillis() + 300000) &&
+             isBoundedInt(data.asOf, 0, 9007199254740991) &&
              isBoundedMap(data.mastery, 2000) &&
              isBoundedMap(data.counts, 20) &&
-             (data.lastActive == null || isBoundedInt(data.lastActive, 0, request.time.toMillis() + 300000)) &&
+             (data.lastActive == null || isBoundedInt(data.lastActive, 0, 9007199254740991)) &&
              data.updatedAt is timestamp;
     }
 
@@ -397,16 +406,41 @@ service cloud.firestore {
              data.createdAt is timestamp;
     }
 
+    // order key of the last event in a snapshot: null before any event
+    function isValidWatermark(w) {
+      return w == null ||
+             (w is map && w.keys().hasOnly(['ts', 'deviceId', 'id']) && w.keys().hasAll(['ts', 'deviceId', 'id']));
+    }
+
+    // The learner model's Snapshot (format 1) of one pack's derived state, bounded.
+    function isValidSnapshot(s, packId) {
+      return s is map &&
+             s.keys().hasOnly(['format', 'modelVersion', 'packId', 'eventWatermark', 'eventCount', 'state']) &&
+             s.keys().hasAll(['format', 'modelVersion', 'packId', 'eventWatermark', 'eventCount', 'state']) &&
+             s.format == 1 &&
+             isBoundedInt(s.modelVersion, 1, 1000) &&
+             s.packId == packId &&
+             isBoundedInt(s.eventCount, 0, 1000000000) &&
+             isValidWatermark(s.eventWatermark) &&
+             s.state is map &&
+             s.state.keys().hasOnly(['modelVersion', 'packId', 'config', 'concepts', 'cards', 'days', 'eventCount', 'eventWatermark', 'recentIds']) &&
+             s.state.keys().hasAll(['modelVersion', 'packId', 'config', 'concepts', 'cards', 'days', 'eventCount', 'eventWatermark', 'recentIds']) &&
+             s.state.packId == packId &&
+             isBoundedMap(s.state.config, 10) &&
+             isBoundedMap(s.state.concepts, 2000) &&
+             isBoundedMap(s.state.cards, 5000) &&
+             isBoundedMap(s.state.days, 4000) &&
+             isBoundedList(s.state.recentIds, 500) &&
+             isValidWatermark(s.state.eventWatermark);
+    }
+
     function isValidState(data) {
-      return hasRequiredFields(['packId', 'workspaceId', 'version', 'concepts', 'cards', 'eventWatermark', 'schemaVersion', 'updatedAt']) &&
-             hasOnlyAllowedFields(['packId', 'workspaceId', 'version', 'concepts', 'cards', 'eventWatermark', 'schemaVersion', 'updatedAt']) &&
+      return hasRequiredFields(['packId', 'workspaceId', 'snapshot', 'schemaVersion', 'updatedAt']) &&
+             hasOnlyAllowedFields(['packId', 'workspaceId', 'snapshot', 'cursor', 'schemaVersion', 'updatedAt']) &&
              isIdStr(data.packId) &&
              isStr(data.workspaceId, 1, 140) &&
-             isBoundedInt(data.version, 1, 99999) &&
-             isBoundedMap(data.concepts, 2000) &&
-             isBoundedMap(data.cards, 5000) &&
-             data.eventWatermark is map &&
-             data.eventWatermark.keys().hasOnly(['ts', 'deviceId', 'id', 'sessionId']) &&
+             isValidSnapshot(data.snapshot, data.packId) &&
+             (!('cursor' in data) || data.cursor == null || isStr(data.cursor, 1, 200)) &&
              data.schemaVersion == 1 &&
              data.updatedAt is timestamp;
     }
@@ -533,6 +567,7 @@ service cloud.firestore {
                        isValidWorkspace(request.resource.data) &&
                        request.resource.data.ownerUid == request.auth.uid &&
                        isNow(request.resource.data.createdAt) &&
+                       !('closedAt' in request.resource.data) &&
                        getAfter(memberPath(wid, request.auth.uid)).data.role == 'owner' &&
                        ((isPersonalWorkspaceOf(wid, request.auth.uid) && request.resource.data.type == 'personal') ||
                         (isSignedInUser() && isGroupWorkspaceId(wid) && request.resource.data.type in ['group', 'org']));
@@ -628,10 +663,15 @@ service cloud.firestore {
         // role and batches; and the same batch increments its use count by one.
         function isUsableInviteFor(wid, code) {
           let invite = get(invitePath(wid, code)).data;
+          let creator = get(memberPath(wid, invite.createdBy)).data;
           return isWorkspaceOpen(wid) &&
-                 // The person who made the invite must still be staff: removing or demoting them
-                 // switches off their invites too (a removed member's document no longer exists).
-                 get(memberPath(wid, invite.createdBy)).data.role in ['owner', 'admin', 'teacher'] &&
+                 // The creator must still hold the authority to issue this invite: an Owner any role, an
+                 // Admin teacher or learner, a Teacher learner invites for batches they still belong to.
+                 // Removing or demoting someone therefore switches off their invites (a removed member's
+                 // document no longer exists, so the read fails and the join is refused).
+                 (creator.role == 'owner' ||
+                  (creator.role == 'admin' && invite.role in ['teacher', 'learner']) ||
+                  (creator.role == 'teacher' && invite.role == 'learner' && creator.batchIds.hasAll(invite.batchIds))) &&
                  invite.disabled == false &&
                  invite.expiresAt > request.time &&
                  invite.uses < invite.maxUses &&
@@ -730,13 +770,15 @@ service cloud.firestore {
           return isSignedInUser() &&
                  (hasRole(wid, ['owner']) ||
                   (hasRole(wid, ['admin']) && resource.data.role in ['teacher', 'learner']) ||
-                  (hasRole(wid, ['teacher']) && resource.data.createdBy == request.auth.uid));
+                  (hasRole(wid, ['teacher']) && resource.data.role == 'learner' && resource.data.createdBy == request.auth.uid));
         }
 
+        // A Teacher can only switch their own invite off; switching one back on is for Owner and Admin.
         function isInviteSwitch(wid) {
           return isValidInvite(request.resource.data) &&
                  changedFieldsAreOnly(['disabled']) &&
-                 canManageInvite(wid);
+                 canManageInvite(wid) &&
+                 (request.resource.data.disabled == true || !hasRole(wid, ['teacher']));
         }
 
         // A non-member may add exactly one use, and only together with their own membership
@@ -847,7 +889,11 @@ service cloud.firestore {
                             isValidVersion(request.resource.data, v) &&
                             areImmutableFieldsUnchanged(['version', 'createdBy', 'createdAt']) &&
                             (request.resource.data.status == 'draft' ||
-                             (request.resource.data.status == 'published' && isNow(request.resource.data.publishedAt)))) ||
+                             // Publishing must move the pack to this version in the same batch, so a published
+                             // version always belongs to a pack that has a current version.
+                             (request.resource.data.status == 'published' &&
+                              isNow(request.resource.data.publishedAt) &&
+                              getAfter(packPath(wid, pid)).data.currentVersion >= int(v)))) ||
                            isVersionRetirement(wid, pid, v);
 
           // Only drafts are ever deleted. A published or retired version document stays forever, so its
@@ -883,7 +929,8 @@ service cloud.firestore {
                              areImmutableFieldsUnchanged(['createdAt']);
             // Draft chunks: staff. Chunks of a retired version: Owner or Admin (frees quota).
             // Chunks of a published version are never deleted.
-            allow delete: if (isStaff(wid) &&
+            allow delete: if (isStaff(wid) && !exists(versionPath(wid, pid, v))) ||
+                             (isStaff(wid) &&
                               get(versionPath(wid, pid, v)).data.status == 'draft' &&
                               getAfter(versionPath(wid, pid, v)).data.status == 'draft') ||
                              (isAdminUp(wid) && get(versionPath(wid, pid, v)).data.status == 'retired');
@@ -904,9 +951,11 @@ service cloud.firestore {
                          isValidAssignment(request.resource.data) &&
                          request.resource.data.createdBy == request.auth.uid &&
                          isNow(request.resource.data.createdAt) &&
+                         packAudienceCovers(wid, request.resource.data.packId, request.resource.data.batchIds) &&
                          get(versionPath(wid, request.resource.data.packId, string(request.resource.data.version))).data.status == 'published';
         allow update: if isStaff(wid) &&
                          isValidAssignment(request.resource.data) &&
+                         packAudienceCovers(wid, request.resource.data.packId, request.resource.data.batchIds) &&
                          areImmutableFieldsUnchanged(['packId', 'version', 'createdBy', 'createdAt']);
         allow delete: if isStaff(wid);
       }

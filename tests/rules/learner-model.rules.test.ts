@@ -3,11 +3,13 @@ import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
 import {
   groupIntoSessions,
   replay,
+  restore,
   sessionIdFor,
+  snapshot,
   summarise,
   type SessionBatch,
 } from "@learning-os/learner-model";
-import { EventBatchSchema, ProgressDocSchema, StudyEventSchema, type StudyEvent } from "@learning-os/schema";
+import { EventBatchSchema, LearnerStateSchema, ProgressDocSchema, StudyEventSchema, type StudyEvent } from "@learning-os/schema";
 import { W, assertFails, assertSucceeds, dbFor, eventsData, useRulesEnvironment } from "./harness";
 
 /**
@@ -63,9 +65,22 @@ describe("study sessions from the learner model", () => {
     expect(stored?.events[4].rating).toBe(3);
   });
 
-  it("session ids with characters the learner model replaces are still ordinary ids", () => {
+  it("session ids with characters the learner model replaces are still ordinary ids, and a dot is accepted", async () => {
     expect(sessionIdFor("dev ice/1", "e:1")).toBe("s_dev_ice_1_e_1");
-    expect(sessionIdFor("a.b", "c-d")).toBe("s_a.b_c-d");
+    const dotted = sessionIdFor("a.b", "c-d");
+    expect(dotted).toBe("s_a.b_c-d");
+    const [session] = groupIntoSessions(events());
+    await assertSucceeds(setDoc(doc(dbFor("learner"), `users/lena/events/${dotted}`), sessionDoc(session!)));
+    // The longest ids the schema allows still fit the rule: s_ + 64 + _ + 64.
+    const longest = sessionIdFor("d".repeat(64), "e".repeat(64));
+    expect(longest.length).toBe(131);
+    await assertSucceeds(setDoc(doc(dbFor("learner"), `users/lena/events/${longest}`), sessionDoc(session!)));
+  });
+
+  it("the event schema bounds ids so a session id always fits (64 + 64 characters)", () => {
+    const e = events()[0]!;
+    expect(StudyEventSchema.safeParse({ ...e, id: "x".repeat(65) }).success).toBe(false);
+    expect(StudyEventSchema.safeParse({ ...e, deviceId: "x".repeat(65) }).success).toBe(false);
   });
 
   it("refuses a second write of the same session id (so the transport must check first, see the PR)", async () => {
@@ -91,11 +106,23 @@ describe("progress summary from the learner model", () => {
   it("a real ProgressSummary, plus uid and updatedAt, is accepted by the schema and the rules", async () => {
     const state = replay(events(), { packId: "algebra-1" });
     const summary = summarise(state, T0 + 60_000);
+    expect(Object.keys(summary.mastery)).toEqual(["balance", "isolate"]);
     const document = { ...summary, uid: "lena", updatedAt: serverTimestamp() };
     expect(ProgressDocSchema.safeParse({ ...document, updatedAt: { _methodName: "serverTimestamp" } }).success).toBe(true);
     // The pack must exist in the workspace and be readable by the learner; the seed has `pubpack`.
+    await assertSucceeds(setDoc(doc(dbFor("learner"), `workspaces/${W}/progress/lena_pubpack`), { ...document, packId: "pubpack" }));
+  });
+
+  it("a summary from a device whose clock is an hour fast is still accepted", async () => {
+    const fastClock = Date.now() + 3_600_000;
+    const state = replay(
+      events().map((e, i) => ({ ...e, ts: fastClock + i * 1000 })),
+      { packId: "algebra-1" },
+    );
+    const summary = summarise(state, fastClock + 60_000);
+    expect(summary.lastActive).toBeGreaterThan(Date.now());
     await assertSucceeds(
-      setDoc(doc(dbFor("learner"), `workspaces/${W}/progress/lena_pubpack`), { ...document, packId: "pubpack", asOf: Date.now(), lastActive: Date.now() }),
+      setDoc(doc(dbFor("learner"), `workspaces/${W}/progress/lena_pubpack`), { ...summary, packId: "pubpack", uid: "lena", updatedAt: serverTimestamp() }),
     );
   });
 
@@ -106,10 +133,36 @@ describe("progress summary from the learner model", () => {
   });
 
   it("teachers read it, and the summary carries no free text, answers or question ids", async () => {
-    const summary = summarise(replay(events(), { packId: "pubpack" }), Date.now());
+    const summary = { ...summarise(replay(events(), { packId: "algebra-1" }), Date.now()), packId: "pubpack" };
+    expect(Object.keys(summary.mastery).length).toBeGreaterThan(0);
     await setDoc(doc(dbFor("learner"), `workspaces/${W}/progress/lena_pubpack`), { ...summary, uid: "lena", updatedAt: serverTimestamp() });
     const seen = (await getDoc(doc(dbFor("teacher"), `workspaces/${W}/progress/lena_pubpack`))).data();
     expect(Object.keys(seen!).sort()).toEqual(["asOf", "counts", "lastActive", "mastery", "modelVersion", "packId", "uid", "updatedAt", "v"]);
     expect(JSON.stringify(seen)).not.toMatch(/q1|q2|questionId/);
+  });
+});
+
+describe("state snapshot from the learner model", () => {
+  const key = `${W}~algebra-1`;
+
+  it("stores a real Snapshot, reads it back, and the learner model can restore from it", async () => {
+    const all = events();
+    const early = replay(all.slice(0, 3), { packId: "algebra-1" });
+    const snap = snapshot(early);
+    const document = { packId: "algebra-1", workspaceId: W, snapshot: snap, cursor: "5", schemaVersion: 1, updatedAt: serverTimestamp() };
+    expect(LearnerStateSchema.safeParse({ ...document, updatedAt: { _methodName: "serverTimestamp" } }).success).toBe(true);
+    const ref = doc(dbFor("learner"), `users/lena/state/${key}`);
+    await assertSucceeds(setDoc(ref, document));
+    const stored = (await getDoc(ref)).data();
+    const restored = restore(stored!.snapshot, all.slice(3), { tzOffsetMinutes: early.config.tzOffsetMinutes });
+    expect(restored).toEqual(replay(all, { packId: "algebra-1", tzOffsetMinutes: early.config.tzOffsetMinutes }));
+  });
+
+  it("stores the snapshot of a pack with no events yet (watermark null)", async () => {
+    const empty = snapshot(replay([], { packId: "algebra-1" }));
+    expect(empty.eventWatermark).toBeNull();
+    const document = { packId: "algebra-1", workspaceId: W, snapshot: empty, schemaVersion: 1, updatedAt: serverTimestamp() };
+    expect(LearnerStateSchema.safeParse({ ...document, updatedAt: { _methodName: "serverTimestamp" } }).success).toBe(true);
+    await assertSucceeds(setDoc(doc(dbFor("learner"), `users/lena/state/${key}`), document));
   });
 });

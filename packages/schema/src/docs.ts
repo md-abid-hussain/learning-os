@@ -12,6 +12,10 @@ import { EVENT_SCHEMA_VERSION, StudyEventSchema } from "./events";
  * rejected by them. The rules cannot look inside lists and maps, so the element shapes (for example
  * the events in a session batch) are checked here only, and readers must validate what they read.
  *
+ * Reading: a pending `serverTimestamp()` is `null` in `snapshot.data()` unless you pass
+ * `{ serverTimestamps: "estimate" }`, which `TimestampValueSchema` accepts. Writing a Bytes field: wrap the
+ * payload with `Bytes.fromUint8Array` (the SDK refuses a bare Uint8Array); build chunk fields with `buildChunkFields`.
+ *
  * Documents are strict objects: unknown fields are rejected, like the rules do. The events inside a session
  * batch are validated with `StudyEventSchema`, which strips unknown keys instead.
  */
@@ -169,22 +173,54 @@ export type EventBatch = z.infer<typeof EventBatchSchema>;
 
 export const STATE_SCHEMA_VERSION = 1;
 
-/** users/{uid}/state/{packId}: derived snapshot, rebuildable from events. */
-export const LearnerStateSchema = z.strictObject({
-  packId: packLocalId(),
-  workspaceId: workspaceId(),
-  version: boundedInt(1, LIMITS.version),
-  concepts: z.record(z.string(), z.unknown()).refine((m) => Object.keys(m).length <= LIMITS.masteryEntries, "too many concepts"),
-  cards: z.record(z.string(), z.unknown()).refine((m) => Object.keys(m).length <= LIMITS.cardEntries, "too many cards"),
-  eventWatermark: z.strictObject({
-    ts: z.number().int().nonnegative().optional(),
-    deviceId: z.string().min(1).max(64).optional(),
-    id: z.string().min(1).max(128).optional(),
-    sessionId: z.string().min(1).max(64).optional(),
-  }),
-  schemaVersion: z.literal(STATE_SCHEMA_VERSION),
-  updatedAt: TimestampValueSchema,
+/** Order key of an event, as in the learner model: events after it are the ones still to replay. */
+const EventKeySchema = z.strictObject({
+  ts: z.number().int().nonnegative(),
+  deviceId: z.string().min(1).max(64),
+  id: z.string().min(1).max(64),
 });
+
+const boundedRecord = (max: number) =>
+  z.record(z.string(), z.unknown()).refine((m) => Object.keys(m).length <= max, `at most ${max} entries`);
+
+/** The learner model's `Snapshot` (format 1) of one pack's derived state, with bounds the rules enforce. */
+export const SnapshotDocSchema = z.strictObject({
+  format: z.literal(1),
+  modelVersion: boundedInt(1, 1000),
+  packId: packLocalId(),
+  eventWatermark: EventKeySchema.nullable(),
+  eventCount: boundedInt(0, 1_000_000_000),
+  state: z.strictObject({
+    modelVersion: boundedInt(1, 1000),
+    packId: packLocalId(),
+    config: boundedRecord(10),
+    concepts: boundedRecord(LIMITS.masteryEntries),
+    cards: boundedRecord(LIMITS.cardEntries),
+    days: boundedRecord(4000),
+    eventCount: boundedInt(0, 1_000_000_000),
+    eventWatermark: EventKeySchema.nullable(),
+    recentIds: z.array(z.string().min(1).max(64)).max(500),
+  }),
+});
+
+/**
+ * users/{uid}/state/{wid~packId} (see `stateDocId`): the cached snapshot a device loads and extends by
+ * replaying only newer sessions (system design 3.2). Rebuildable from the events, last writer wins.
+ * `cursor` is the download cursor the snapshot is up to date with, if the transport uses one.
+ */
+export const LearnerStateSchema = z
+  .strictObject({
+    packId: packLocalId(),
+    workspaceId: workspaceId(),
+    snapshot: SnapshotDocSchema,
+    cursor: z.string().min(1).max(200).nullable().optional(),
+    schemaVersion: z.literal(STATE_SCHEMA_VERSION),
+    updatedAt: TimestampValueSchema,
+  })
+  .refine((doc) => doc.snapshot.packId === doc.packId && doc.snapshot.state.packId === doc.packId, {
+    path: ["snapshot"],
+    message: "the snapshot must be for the same pack",
+  });
 export type LearnerState = z.infer<typeof LearnerStateSchema>;
 
 /** users/{uid}/notes/{noteId}: private to the author. */
@@ -269,7 +305,12 @@ export const InviteDocSchema = z
   });
 export type InviteDoc = z.infer<typeof InviteDocSchema>;
 
-/** Random invite code or share token: 128 bits as 22 base64url characters. */
+/** Random group or organisation workspace id: never starts with `p_` (reserved for personal workspaces). */
+export function newWorkspaceId(): string {
+  return `w${newToken()}`;
+}
+
+/** Random invite code or share token: 128 bits as 22 base64url characters. Not for workspace ids (use `newWorkspaceId`). */
 export function newToken(random: (n: number) => Uint8Array = (n) => globalThis.crypto.getRandomValues(new Uint8Array(n))): string {
   const bytes = random(16);
   let binary = "";
@@ -397,6 +438,20 @@ export const ChunkDocSchema = z
     }
   });
 export type ChunkDoc = z.infer<typeof ChunkDocSchema>;
+
+/**
+ * Fields of a chunk document for a list of items. `bytes` is the real payload size (the pack module's
+ * `PackChunk.bytes` counts a comma per item, so it is one larger and must not be used here). Wrap
+ * `payload` with `Bytes.fromUint8Array` before writing it to Firestore.
+ */
+export async function buildChunkFields(
+  type: ChunkType,
+  index: number,
+  items: unknown[],
+): Promise<{ type: ChunkType; index: number; payload: Uint8Array; bytes: number; checksum: string }> {
+  const payload = encodeChunkPayload(items);
+  return { type, index, payload, bytes: payload.length, checksum: await sha256HexOf(payload) };
+}
 
 /** Encode the items of a text chunk as UTF-8 JSON bytes. */
 export function encodeChunkPayload(items: unknown[]): Uint8Array {

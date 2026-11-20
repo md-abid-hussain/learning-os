@@ -9,6 +9,7 @@ import {
   query,
   serverTimestamp,
   setDoc,
+  Timestamp,
   updateDoc,
   where,
   writeBatch,
@@ -31,6 +32,10 @@ import {
   chunkData,
   eventsData,
   deviceData,
+  noteData,
+  profileData,
+  stateData,
+  usageData,
   inviteData,
   matrix,
   memberData,
@@ -138,9 +143,9 @@ describe("workspaces/{wid}/invites/{code}", () => {
     ADMINS,
   );
   matrix(
-    "list your own teacher and learner invites",
+    "list your own learner invites",
     (db, uid) =>
-      getDocs(query(collection(db, ws("invites")), where("createdBy", "==", uid), where("role", "in", ["teacher", "learner"]))),
+      getDocs(query(collection(db, ws("invites")), where("createdBy", "==", uid), where("role", "==", "learner"))),
     STAFF,
   );
   matrix(
@@ -197,6 +202,10 @@ describe("workspaces/{wid}/batches/{bid}", () => {
   matrix("create a batch", (db, uid) => setDoc(doc(db, ws("batches/b3")), batchData({ createdBy: uid })), STAFF);
   matrix("rename a batch (update)", (db) => updateDoc(doc(db, ws("batches/b1")), { name: "Renamed" }), STAFF);
   matrix("delete a batch", (db) => deleteDoc(doc(db, ws("batches/b1"))), STAFF);
+});
+
+describe("batches: list", () => {
+  matrix("list every batch", (db) => getDocs(collection(db, ws("batches"))), STAFF);
 });
 
 describe("workspaces/{wid}/sources/{sid}", () => {
@@ -258,11 +267,22 @@ describe("workspaces/{wid}/packs/{pid}/versions/{v}", () => {
   );
   matrix(
     "publish a draft version (update)",
-    (db) =>
-      updateDoc(doc(db, ws("packs/pubpack/versions/2")), { status: "published", publishedAt: serverTimestamp(), checksum: "b".repeat(64) }),
+    (db) => {
+      const batch = writeBatch(db);
+      batch.update(doc(db, ws("packs/pubpack/versions/2")), { status: "published", publishedAt: serverTimestamp(), checksum: "b".repeat(64) });
+      batch.update(doc(db, ws("packs/pubpack")), { currentVersion: 2, updatedAt: serverTimestamp() });
+      return batch.commit();
+    },
     STAFF,
   );
+  matrix(
+    "publish a draft version without moving the pack (update)",
+    (db) =>
+      updateDoc(doc(db, ws("packs/pubpack/versions/2")), { status: "published", publishedAt: serverTimestamp(), checksum: "b".repeat(64) }),
+    [],
+  );
   matrix("delete a draft version", (db) => deleteDoc(doc(db, ws("packs/pubpack/versions/2"))), STAFF);
+  matrix("list a pack's versions", (db) => getDocs(collection(db, ws("packs/pubpack/versions"))), STAFF);
   matrix("delete a published version", (db) => deleteDoc(doc(db, ws("packs/pubpack/versions/1"))), []);
   matrix("delete a retired version", (db) => deleteDoc(doc(db, ws("packs/retpack/versions/1"))), []);
   matrix(
@@ -333,7 +353,9 @@ describe("workspaces/{wid}/assignments/{aid}", () => {
     (db, uid) => setDoc(doc(db, ws("assignments/a3")), assignmentData({ createdBy: uid, packId: "drfpack" })),
     [],
   );
-  matrix("change the batches or due date (update)", (db) => updateDoc(doc(db, ws("assignments/a1")), { batchIds: ["b1", "b2"] }), STAFF);
+  matrix("change the due date (update)", (db) => updateDoc(doc(db, ws("assignments/a1")), { dueAt: Timestamp.fromMillis(Date.now() + 86400000) }), STAFF);
+  matrix("aim an assignment at a batch its pack is not shared with (update)", (db) => updateDoc(doc(db, ws("assignments/a1")), { batchIds: ["b1", "b2"] }), []);
+  matrix("aim a published pack's assignment at another batch (update)", (db) => updateDoc(doc(db, ws("assignments/a2")), { batchIds: ["b1", "b2"] }), STAFF);
   matrix("delete an assignment", (db) => deleteDoc(doc(db, ws("assignments/a1"))), STAFF);
 });
 
@@ -370,23 +392,31 @@ describe("users/{uid} (profile, devices, events, state, notes, usage): only the 
   matrix("read the profile", (db) => getDoc(doc(db, "users/lena")), ONLY_LENA);
   matrix("update the profile", (db) => updateDoc(doc(db, "users/lena"), { displayName: "Lena K", updatedAt: serverTimestamp() }), ONLY_LENA);
   matrix("delete the profile", (db) => deleteDoc(doc(db, "users/lena")), ONLY_LENA);
+  matrix("create your own profile (lena already has one, so hers is a refused update)", (db, uid) => setDoc(doc(db, `users/${uid}`), profileData()), ["owner", "admin", "teacher", "learner2", "other", "guest"]);
   matrix("read a device", (db) => getDoc(doc(db, user("devices/d1"))), ONLY_LENA);
   matrix("register a device", (db) => setDoc(doc(db, user("devices/d2")), deviceData()), ONLY_LENA);
   matrix("update a device", (db) => updateDoc(doc(db, user("devices/d1")), { lastSeen: serverTimestamp() }), ONLY_LENA);
+  matrix("list the devices", (db) => getDocs(collection(db, user("devices"))), ONLY_LENA);
+  matrix("delete a device", (db) => deleteDoc(doc(db, user("devices/d1"))), ONLY_LENA);
   matrix("read an event batch", (db) => getDoc(doc(db, user("events/session-0001"))), ONLY_LENA);
   matrix("list the event batches", (db) => getDocs(collection(db, user("events"))), ONLY_LENA);
   matrix("append a new event batch", (db) => setDoc(doc(db, user("events/session-0002")), eventsData()), ONLY_LENA);
   matrix("rewrite an event batch (update)", (db) => updateDoc(doc(db, user("events/session-0001")), { deviceId: "d9" }), []);
   matrix("delete an event batch", (db) => deleteDoc(doc(db, user("events/session-0001"))), []);
   matrix("read a state snapshot", (db) => getDoc(doc(db, user(`state/${W}~pubpack`))), ONLY_LENA);
-  matrix("update a state snapshot", (db) => updateDoc(doc(db, user(`state/${W}~pubpack`)), { version: 2, updatedAt: serverTimestamp() }), ONLY_LENA);
+  matrix("list the state snapshots", (db) => getDocs(collection(db, user("state"))), ONLY_LENA);
+  matrix("create a state snapshot", (db) => setDoc(doc(db, user(`state/${W}~asgpack`)), stateData({ packId: "asgpack" })), ONLY_LENA);
+  matrix("update a state snapshot", (db) => updateDoc(doc(db, user(`state/${W}~pubpack`)), { cursor: "9", updatedAt: serverTimestamp() }), ONLY_LENA);
   matrix("delete a state snapshot", (db) => deleteDoc(doc(db, user(`state/${W}~pubpack`))), ONLY_LENA);
   matrix("read a private note", (db) => getDoc(doc(db, user("notes/n1"))), ONLY_LENA);
+  matrix("write a private note (create)", (db) => setDoc(doc(db, user("notes/n2")), noteData()), ONLY_LENA);
   matrix("list the private notes", (db) => getDocs(collection(db, user("notes"))), ONLY_LENA);
   matrix("collection-group query over every user's notes", (db) => getDocs(collectionGroup(db, "notes")), []);
   matrix("edit a private note", (db) => updateDoc(doc(db, user("notes/n1")), { body: "edited", updatedAt: serverTimestamp() }), ONLY_LENA);
   matrix("delete a private note", (db) => deleteDoc(doc(db, user("notes/n1"))), ONLY_LENA);
   matrix("read usage counters", (db) => getDoc(doc(db, user("usage/20261120"))), ONLY_LENA);
+  matrix("list usage counters", (db) => getDocs(collection(db, user("usage"))), ONLY_LENA);
+  matrix("create usage counters", (db) => setDoc(doc(db, user("usage/20261121")), usageData()), ONLY_LENA);
   matrix("update usage counters", (db) => updateDoc(doc(db, user("usage/20261120")), { cloudCalls: 2, updatedAt: serverTimestamp() }), ONLY_LENA);
   matrix("delete usage counters", (db) => deleteDoc(doc(db, user("usage/20261120"))), ONLY_LENA);
 });
