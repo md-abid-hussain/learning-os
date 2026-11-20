@@ -1,0 +1,178 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const calls: { ai: unknown; params: any }[] = [];
+let streamChunks: any[] = [];
+let finalResponse: any = {};
+let lastRequest: any;
+
+vi.mock("firebase/ai", () => ({
+  InferenceMode: { PREFER_ON_DEVICE: "PREFER_ON_DEVICE", ONLY_ON_DEVICE: "ONLY_ON_DEVICE", PREFER_IN_CLOUD: "PREFER_IN_CLOUD", ONLY_IN_CLOUD: "ONLY_IN_CLOUD" },
+  InferenceSource: { ON_DEVICE: "on_device", IN_CLOUD: "in_cloud" },
+  Schema: class Schema {},
+  getGenerativeModel: (ai: unknown, params: unknown) => {
+    calls.push({ ai, params });
+    return {
+      generateContentStream: async (request: unknown) => {
+        lastRequest = request;
+        return {
+          stream: (async function* () {
+            for (const chunk of streamChunks) yield chunk;
+          })(),
+          response: Promise.resolve(finalResponse),
+        };
+      },
+      initializeDeviceModel: async () => {},
+    };
+  },
+}));
+
+import { createFirebaseAdapter, DEFAULT_MODELS, modelRoute } from "./firebaseAdapter";
+
+const chunk = (parts: any[], usageMetadata?: any) => ({
+  candidates: [{ content: { parts } }],
+  usageMetadata,
+  // Like the SDK, text() returns only the text parts: code the model wrote is not part of the answer.
+  text: () => parts.map((p) => p.text ?? "").join(""),
+});
+const defaultAi = { name: "default" } as any;
+const creditsAi = { name: "credits" } as any;
+const cloudReq = (over: Record<string, unknown> = {}) => ({ mode: "ONLY_IN_CLOUD" as const, modelClass: "cloudSmart" as const, parts: [{ type: "text" as const, text: "Hi" }], ...over });
+
+beforeEach(() => {
+  calls.length = 0;
+  streamChunks = [chunk([{ text: "Hello" }], undefined), chunk([{ text: " world" }], { promptTokenCount: 11, candidatesTokenCount: 4, totalTokenCount: 15, thoughtsTokenCount: 2 })];
+  finalResponse = { candidates: [{ content: { parts: [{ text: "Hello world" }] } }], functionCalls: () => undefined, text: () => "Hello world", usageMetadata: undefined };
+});
+
+describe("token usage on a streamed call", () => {
+  it("reads usage from the last chunk, because the aggregated response of a stream does not carry it", async () => {
+    const adapter = createFirebaseAdapter(defaultAi, () => DEFAULT_MODELS);
+    const chunks: string[] = [];
+    const result = await adapter.generate(cloudReq(), (c) => chunks.push(c));
+    expect(result).toMatchObject({ text: "Hello world", source: "cloud", inTokens: 11, outTokens: 4, totalTokens: 15, thoughtTokens: 2 });
+    expect(chunks.join("")).toBe("Hello world");
+  });
+
+  it("leaves counts undefined when the SDK gives none, so the Kernel can label its estimate", async () => {
+    streamChunks = [chunk([{ text: "x" }])];
+    const result = await createFirebaseAdapter(defaultAi, () => DEFAULT_MODELS).generate(cloudReq());
+    expect(result.inTokens).toBeUndefined();
+    expect(result.outTokens).toBeUndefined();
+  });
+});
+
+describe("cloud-only features", () => {
+  it("sends tools, the system instruction and the whole conversation, and maps what comes back", async () => {
+    streamChunks = [chunk([{ type: "functionCall", functionCall: { name: "lookup", args: { q: "x" }, id: "c1" } }], { promptTokenCount: 5, candidatesTokenCount: 1, totalTokenCount: 6 })];
+    finalResponse = {
+      candidates: [
+        {
+          content: { parts: [{ type: "functionCall", functionCall: { name: "lookup", args: { q: "x" }, id: "c1" } }] },
+          groundingMetadata: { groundingChunks: [{ web: { uri: "https://example.org", title: "Example" } }, { web: {} }, {}] },
+        },
+      ],
+      functionCalls: () => [{ name: "lookup", args: { q: "x" }, id: "c1" }],
+      text: () => "",
+    };
+    const adapter = createFirebaseAdapter(defaultAi, () => DEFAULT_MODELS);
+    const result = await adapter.generate(
+      cloudReq({
+        modelClass: "cloudTools",
+        system: "Be brief.",
+        history: [{ role: "user", parts: [{ type: "text", text: "Q" }] }, { role: "model", parts: [{ type: "functionCall", name: "lookup", args: {}, id: "c0" }] }],
+        parts: [{ type: "functionResponse", name: "lookup", response: { r: 1 }, id: "c0" }],
+        functions: [{ name: "lookup", description: "Look up", parameters: { type: "object", properties: { q: { type: "string" } } } }],
+        codeExecution: true,
+        searchGrounding: true,
+      }),
+    );
+    const params = calls[0]!.params;
+    expect(params.mode).toBe("ONLY_IN_CLOUD");
+    expect(params.inCloudParams).toMatchObject({ model: "gemini-4-hydrogen", systemInstruction: "Be brief." });
+    expect(params.inCloudParams.tools).toEqual([
+      { functionDeclarations: [{ name: "lookup", description: "Look up", parameters: { type: "object", properties: { q: { type: "string" } } } }] },
+      { codeExecution: {} },
+      { googleSearch: {} },
+    ]);
+    expect(lastRequest.contents.map((c: any) => c.role)).toEqual(["user", "model", "user"]);
+    expect(lastRequest.contents[1].parts[0]).toMatchObject({ type: "functionCall", functionCall: { name: "lookup", id: "c0" } });
+    expect(lastRequest.contents[2].parts[0]).toMatchObject({ type: "functionResponse", functionResponse: { name: "lookup", response: { r: 1 }, id: "c0" } });
+    expect(result).toMatchObject({
+      text: "",
+      functionCalls: [{ name: "lookup", args: { q: "x" }, id: "c1" }],
+      groundingSources: [{ uri: "https://example.org", title: "Example" }],
+      inTokens: 5,
+    });
+  });
+
+  it("returns the sandbox's code runs, paired with their code, next to the answer text", async () => {
+    const parts = [
+      { text: "Computing." },
+      { executableCode: { language: "PYTHON", code: "print(4*3)" } },
+      { codeExecutionResult: { outcome: "OUTCOME_OK", output: "12\n" } },
+      { executableCode: { code: "1/0" } },
+      { codeExecutionResult: { outcome: "OUTCOME_FAILED", output: "ZeroDivisionError" } },
+      { text: '{"value": 12}' },
+    ];
+    streamChunks = [chunk(parts)];
+    finalResponse = { candidates: [{ content: { parts } }], functionCalls: () => undefined, text: () => "unused" };
+    const result = await createFirebaseAdapter(defaultAi, () => DEFAULT_MODELS).generate(cloudReq({ codeExecution: true }));
+    expect(result.text).toBe('Computing.{"value": 12}');
+    expect(result.codeExecutions).toEqual([
+      { code: "print(4*3)", output: "12\n", outcome: "ok" },
+      { code: "1/0", output: "ZeroDivisionError", outcome: "error" },
+    ]);
+  });
+
+  it("refuses to drop tools or history from a request that could run on the device", async () => {
+    const adapter = createFirebaseAdapter(defaultAi, () => DEFAULT_MODELS);
+    for (const over of [{ codeExecution: true }, { searchGrounding: true }, { functions: [{ name: "f", description: "d", parameters: {} }] }, { history: [{ role: "user", parts: [] }] }]) {
+      await expect(adapter.generate(cloudReq({ mode: "PREFER_ON_DEVICE", ...over }))).rejects.toThrow(/ONLY_IN_CLOUD/);
+    }
+    expect(calls).toHaveLength(0);
+  });
+
+  it("maps a plain JSON schema to responseJsonSchema", async () => {
+    await createFirebaseAdapter(defaultAi, () => DEFAULT_MODELS).generate(cloudReq({ schema: { type: "object", properties: {} } }));
+    expect(calls[0]!.params.inCloudParams.generationConfig).toMatchObject({ responseMimeType: "application/json", responseJsonSchema: { type: "object" } });
+    expect(calls[0]!.params.inCloudParams.generationConfig.responseSchema).toBeUndefined();
+  });
+});
+
+describe("hybrid requests keep their old shape", () => {
+  it("puts the system text in the prompt and sends no tools", async () => {
+    await createFirebaseAdapter(defaultAi, () => DEFAULT_MODELS).generate({ mode: "PREFER_ON_DEVICE", modelClass: "device", system: "Sys", parts: [{ type: "text", text: "Hi" }] });
+    expect(lastRequest).toEqual([{ type: "text", text: "Sys" }, { type: "text", text: "Hi" }]);
+    expect(calls[0]!.params.inCloudParams.tools).toBeUndefined();
+    expect(calls[0]!.params.inCloudParams.systemInstruction).toBeUndefined();
+  });
+
+  it("maps PDF files to inline data", async () => {
+    await createFirebaseAdapter(defaultAi, () => DEFAULT_MODELS).generate(cloudReq({ parts: [{ type: "file", mimeType: "application/pdf", base64: "QQ==" }] }));
+    expect(lastRequest.contents[0].parts[0]).toEqual({ type: "inlineData", inlineData: { mimeType: "application/pdf", data: "QQ==" } });
+  });
+});
+
+describe("the deep model and the credits project", () => {
+  it("uses the credits project's AI instance and model for cloudDeep when it exists", async () => {
+    const adapter = createFirebaseAdapter(defaultAi, () => DEFAULT_MODELS, { creditsAi });
+    await adapter.generate(cloudReq({ modelClass: "cloudDeep" }));
+    await adapter.generate(cloudReq({ modelClass: "cloudSmart" }));
+    expect(calls[0]).toMatchObject({ ai: creditsAi, params: { inCloudParams: { model: "gemini-4-argon" } } });
+    expect(calls[1]).toMatchObject({ ai: defaultAi, params: { inCloudParams: { model: "gemini-4-hydrogen" } } });
+    expect(adapter.routes().cloudDeep).toEqual({ project: "credits", model: "gemini-4-argon" });
+  });
+
+  it("falls back to the smart model on the default project, and says so, when there is no credits project", async () => {
+    const adapter = createFirebaseAdapter(defaultAi, () => DEFAULT_MODELS);
+    await adapter.generate(cloudReq({ modelClass: "cloudDeep" }));
+    expect(calls[0]).toMatchObject({ ai: defaultAi, params: { inCloudParams: { model: "gemini-4-hydrogen" } } });
+    expect(adapter.routes().cloudDeep).toEqual({ project: "default", model: "gemini-4-hydrogen", fallbackFrom: "cloudDeep" });
+    expect(modelRoute("cloudFast", DEFAULT_MODELS, true)).toEqual({ project: "default", model: "gemini-3.5-flash-lite" });
+  });
+
+  it("keeps the paid model name configurable", () => {
+    expect(modelRoute("cloudDeep", { ...DEFAULT_MODELS, cloudDeep: "other-model" }, true).model).toBe("other-model");
+    expect(modelRoute("cloudDeep", { ...DEFAULT_MODELS, cloudDeep: undefined }, true).fallbackFrom).toBe("cloudDeep");
+  });
+});

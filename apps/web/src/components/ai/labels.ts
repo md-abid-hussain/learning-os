@@ -1,5 +1,6 @@
 import type { InferenceMode, RouteReason, Trace } from "@learning-os/kernel";
-import { DEFAULT_MODELS } from "@/ai/firebaseAdapter";
+import { DEFAULT_MODELS, modelRoute } from "@/ai/firebaseAdapter";
+import { hasCreditsProject } from "@/firebase";
 
 /** Where a result ran, in the words the design system uses. */
 export type RunTargetKind = "device" | "cloud" | "queued" | "none";
@@ -50,11 +51,7 @@ export const MODE_LABEL: Record<InferenceMode, string> = {
 
 export function modelName(trace: Trace): string {
   if (trace.target === "device") return "On-device model";
-  return trace.modelClass === "cloudSmart"
-    ? DEFAULT_MODELS.cloudSmart
-    : trace.modelClass === "cloudTools"
-      ? DEFAULT_MODELS.cloudTools
-      : DEFAULT_MODELS.cloudFast;
+  return modelRoute(trace.modelClass, DEFAULT_MODELS, hasCreditsProject).model;
 }
 
 export function seconds(ms: number | null): string {

@@ -203,6 +203,7 @@ export function createPackBuilder(deps: PackBuilderDeps): PackBuilder {
           bucket.calls += 1;
           bucket.inTokens += result.usage.inTokens;
           bucket.outTokens += result.usage.outTokens;
+          if (result.usage.estimated) bucket.estimatedCalls = (bucket.estimatedCalls ?? 0) + 1;
         }
       }
     }

@@ -163,6 +163,8 @@ export interface Usage {
   calls: number;
   inTokens: number;
   outTokens: number;
+  /** Calls whose token counts are the Kernel's estimate because the SDK reported none. */
+  estimatedCalls?: number;
 }
 
 export type PauseReason = "offline" | "rate-limited" | "cloud-limit" | "aborted";
@@ -227,7 +229,7 @@ export interface BuildReport {
   steps: StepReport[];
   sections: SectionReport[];
   flags: Flag[];
-  tokens: { inTokens: number; outTokens: number; calls: number };
+  tokens: { inTokens: number; outTokens: number; calls: number; estimatedCalls: number };
   elapsedMs: number;
   counts: { concepts: number; questions: number; workedExamples: number; diagrams: number };
   checksum?: string;

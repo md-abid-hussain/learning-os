@@ -188,4 +188,6 @@ export interface Trace {
   outTokensEst: number;
   /** Model calls made for this task (more than one after a retry on 429 or 503). */
   attempts?: number;
+  /** True when the SDK reported no token counts and the numbers above are the Kernel's own estimate. */
+  tokensEstimated?: boolean;
 }

@@ -69,11 +69,12 @@ function add(into: Usage, from: Usage) {
   into.calls += from.calls;
   into.inTokens += from.inTokens;
   into.outTokens += from.outTokens;
+  into.estimatedCalls = (into.estimatedCalls ?? 0) + (from.estimatedCalls ?? 0);
 }
 
 /** The build report: status per step and section, flags with reasons, models, tokens and time. */
 export function buildReport(state: BuildState, modelNames: Partial<Record<ModelClass, string>> = {}): BuildReport {
-  const total: Usage = { calls: 0, inTokens: 0, outTokens: 0 };
+  const total: Usage = { calls: 0, inTokens: 0, outTokens: 0, estimatedCalls: 0 };
   for (const usage of Object.values(state.usageByModel)) add(total, usage);
 
   const questionCounts = new Map<string, number>();
@@ -112,7 +113,7 @@ export function buildReport(state: BuildState, modelNames: Partial<Record<ModelC
       };
     }),
     flags: collectFlags(state),
-    tokens: { inTokens: total.inTokens, outTokens: total.outTokens, calls: total.calls },
+    tokens: { inTokens: total.inTokens, outTokens: total.outTokens, calls: total.calls, estimatedCalls: total.estimatedCalls ?? 0 },
     elapsedMs: state.elapsedMs,
     counts: {
       concepts: state.pack?.concepts.length ?? Object.values(state.sections).filter((s) => s.status === "done").length,
