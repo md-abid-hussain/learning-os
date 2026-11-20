@@ -27,7 +27,7 @@
         ]
       },
       {
-        "source": "/index.html",
+        "source": "/@(index.html|sw.js|manifest.webmanifest)",
         "headers": [
           {
             "key": "Cache-Control",
