@@ -1,0 +1,523 @@
+{
+ "version": 1,
+ "grading": [
+  {
+   "id": "osmosis",
+   "stem": "In one or two sentences, what is osmosis?",
+   "reference": "Osmosis is the movement of water across a partially permeable membrane from a region of high water concentration to a region of low water concentration.",
+   "criteria": [
+    {
+     "description": "Says water moves across a membrane",
+     "marks": 1
+    },
+    {
+     "description": "Says from high to low water concentration",
+     "marks": 1
+    }
+   ],
+   "answer": "Osmosis is when water moves through a membrane from where there is more water to where there is less.",
+   "referenceMarks": 2
+  },
+  {
+   "id": "osmosis-wrong",
+   "stem": "In one or two sentences, what is osmosis?",
+   "reference": "Osmosis is the movement of water across a partially permeable membrane from a region of high water concentration to a region of low water concentration.",
+   "criteria": [
+    {
+     "description": "Says water moves across a membrane",
+     "marks": 1
+    },
+    {
+     "description": "Says from high to low water concentration",
+     "marks": 1
+    }
+   ],
+   "answer": "Osmosis is when salt moves into a cell to make it bigger.",
+   "referenceMarks": 0
+  },
+  {
+   "id": "osmosis-part",
+   "stem": "In one or two sentences, what is osmosis?",
+   "reference": "Osmosis is the movement of water across a partially permeable membrane from a region of high water concentration to a region of low water concentration.",
+   "criteria": [
+    {
+     "description": "Says water moves across a membrane",
+     "marks": 1
+    },
+    {
+     "description": "Says from high to low water concentration",
+     "marks": 1
+    }
+   ],
+   "answer": "It is the movement of water through a membrane.",
+   "referenceMarks": 1
+  },
+  {
+   "id": "photosynthesis",
+   "stem": "State the word equation for photosynthesis.",
+   "reference": "Carbon dioxide + water -> glucose + oxygen, using light energy.",
+   "criteria": [
+    {
+     "description": "Names carbon dioxide and water as reactants",
+     "marks": 1
+    },
+    {
+     "description": "Names glucose and oxygen as products",
+     "marks": 1
+    },
+    {
+     "description": "Mentions light energy",
+     "marks": 1
+    }
+   ],
+   "answer": "Carbon dioxide and water make glucose and oxygen, with energy from light.",
+   "referenceMarks": 3
+  },
+  {
+   "id": "photosynthesis-part",
+   "stem": "State the word equation for photosynthesis.",
+   "reference": "Carbon dioxide + water -> glucose + oxygen, using light energy.",
+   "criteria": [
+    {
+     "description": "Names carbon dioxide and water as reactants",
+     "marks": 1
+    },
+    {
+     "description": "Names glucose and oxygen as products",
+     "marks": 1
+    },
+    {
+     "description": "Mentions light energy",
+     "marks": 1
+    }
+   ],
+   "answer": "Plants take in carbon dioxide and make glucose.",
+   "referenceMarks": 1
+  },
+  {
+   "id": "newton2",
+   "stem": "Explain why a heavier trolley needs a bigger force to get the same acceleration.",
+   "reference": "Force equals mass times acceleration (F = ma), so for the same acceleration a larger mass needs a larger force.",
+   "criteria": [
+    {
+     "description": "States F = ma or that force is proportional to mass",
+     "marks": 1
+    },
+    {
+     "description": "Links larger mass to larger force for the same acceleration",
+     "marks": 1
+    }
+   ],
+   "answer": "Because F = ma, so if the mass is bigger the force must be bigger to keep the acceleration the same.",
+   "referenceMarks": 2
+  },
+  {
+   "id": "newton2-wrong",
+   "stem": "Explain why a heavier trolley needs a bigger force to get the same acceleration.",
+   "reference": "Force equals mass times acceleration (F = ma), so for the same acceleration a larger mass needs a larger force.",
+   "criteria": [
+    {
+     "description": "States F = ma or that force is proportional to mass",
+     "marks": 1
+    },
+    {
+     "description": "Links larger mass to larger force for the same acceleration",
+     "marks": 1
+    }
+   ],
+   "answer": "Heavier things are pulled down more by gravity so they move slower.",
+   "referenceMarks": 0
+  },
+  {
+   "id": "speed",
+   "stem": "A car travels 150 km in 2.5 hours. Show how to find its average speed.",
+   "reference": "Average speed = distance / time = 150 / 2.5 = 60 km/h.",
+   "criteria": [
+    {
+     "description": "Uses speed = distance divided by time",
+     "marks": 1
+    },
+    {
+     "description": "Gets 60 km/h",
+     "marks": 1
+    }
+   ],
+   "answer": "Speed is distance over time, 150 divided by 2.5, which is 60 km/h.",
+   "referenceMarks": 2
+  },
+  {
+   "id": "speed-part",
+   "stem": "A car travels 150 km in 2.5 hours. Show how to find its average speed.",
+   "reference": "Average speed = distance / time = 150 / 2.5 = 60 km/h.",
+   "criteria": [
+    {
+     "description": "Uses speed = distance divided by time",
+     "marks": 1
+    },
+    {
+     "description": "Gets 60 km/h",
+     "marks": 1
+    }
+   ],
+   "answer": "Speed is distance over time, so 150 divided by 2.5 which is 65 km/h.",
+   "referenceMarks": 1
+  },
+  {
+   "id": "equation",
+   "stem": "Solve 3x + 4 = 19 and show your steps.",
+   "reference": "Subtract 4 from both sides: 3x = 15. Divide both sides by 3: x = 5.",
+   "criteria": [
+    {
+     "description": "Subtracts 4 from both sides",
+     "marks": 1
+    },
+    {
+     "description": "Divides by 3",
+     "marks": 1
+    },
+    {
+     "description": "Gets x = 5",
+     "marks": 1
+    }
+   ],
+   "answer": "3x = 19 - 4 = 15 so x = 15 / 3 = 5.",
+   "referenceMarks": 3
+  },
+  {
+   "id": "equation-wrong",
+   "stem": "Solve 3x + 4 = 19 and show your steps.",
+   "reference": "Subtract 4 from both sides: 3x = 15. Divide both sides by 3: x = 5.",
+   "criteria": [
+    {
+     "description": "Subtracts 4 from both sides",
+     "marks": 1
+    },
+    {
+     "description": "Divides by 3",
+     "marks": 1
+    },
+    {
+     "description": "Gets x = 5",
+     "marks": 1
+    }
+   ],
+   "answer": "x = 19 / 3 + 4 = 10.33",
+   "referenceMarks": 0
+  },
+  {
+   "id": "mitosis",
+   "stem": "Give two differences between mitosis and meiosis.",
+   "reference": "Mitosis makes two identical daughter cells; meiosis makes four genetically different cells. Mitosis keeps the chromosome number; meiosis halves it.",
+   "criteria": [
+    {
+     "description": "Gives a correct first difference",
+     "marks": 1
+    },
+    {
+     "description": "Gives a correct second difference",
+     "marks": 1
+    }
+   ],
+   "answer": "Mitosis makes two identical cells but meiosis makes four different cells. Meiosis halves the chromosome number.",
+   "referenceMarks": 2
+  },
+  {
+   "id": "mitosis-part",
+   "stem": "Give two differences between mitosis and meiosis.",
+   "reference": "Mitosis makes two identical daughter cells; meiosis makes four genetically different cells. Mitosis keeps the chromosome number; meiosis halves it.",
+   "criteria": [
+    {
+     "description": "Gives a correct first difference",
+     "marks": 1
+    },
+    {
+     "description": "Gives a correct second difference",
+     "marks": 1
+    }
+   ],
+   "answer": "Mitosis makes two cells and meiosis makes four.",
+   "referenceMarks": 1
+  },
+  {
+   "id": "loop",
+   "stem": "What does this Python print? for i in range(3): print(i * 2)",
+   "reference": "It prints 0, 2 and 4, each on its own line.",
+   "criteria": [
+    {
+     "description": "Lists the values 0, 2, 4",
+     "marks": 1
+    },
+    {
+     "description": "Says each is on its own line",
+     "marks": 1
+    }
+   ],
+   "answer": "It prints 0 then 2 then 4, one per line.",
+   "referenceMarks": 2
+  },
+  {
+   "id": "loop-wrong",
+   "stem": "What does this Python print? for i in range(3): print(i * 2)",
+   "reference": "It prints 0, 2 and 4, each on its own line.",
+   "criteria": [
+    {
+     "description": "Lists the values 0, 2, 4",
+     "marks": 1
+    },
+    {
+     "description": "Says each is on its own line",
+     "marks": 1
+    }
+   ],
+   "answer": "It prints 2, 4, 6.",
+   "referenceMarks": 0
+  },
+  {
+   "id": "ww1",
+   "stem": "Give one long-term and one short-term cause of the First World War.",
+   "reference": "Short-term: the assassination of Archduke Franz Ferdinand in 1914. Long-term: the alliance system, militarism, imperial rivalry or nationalism.",
+   "criteria": [
+    {
+     "description": "Gives a valid short-term cause",
+     "marks": 1
+    },
+    {
+     "description": "Gives a valid long-term cause",
+     "marks": 1
+    }
+   ],
+   "answer": "The assassination of Franz Ferdinand started it and the alliances between countries were a long-term cause.",
+   "referenceMarks": 2
+  },
+  {
+   "id": "ww1-part",
+   "stem": "Give one long-term and one short-term cause of the First World War.",
+   "reference": "Short-term: the assassination of Archduke Franz Ferdinand in 1914. Long-term: the alliance system, militarism, imperial rivalry or nationalism.",
+   "criteria": [
+    {
+     "description": "Gives a valid short-term cause",
+     "marks": 1
+    },
+    {
+     "description": "Gives a valid long-term cause",
+     "marks": 1
+    }
+   ],
+   "answer": "Countries had big armies and wanted empires.",
+   "referenceMarks": 1
+  },
+  {
+   "id": "circuit",
+   "stem": "Why do bulbs in parallel stay bright when one bulb is removed?",
+   "reference": "Each bulb is on its own branch, so current can still flow through the other branches when one is removed.",
+   "criteria": [
+    {
+     "description": "Says each bulb is on a separate branch",
+     "marks": 1
+    },
+    {
+     "description": "Says current still flows through the other branches",
+     "marks": 1
+    }
+   ],
+   "answer": "Because each bulb has its own path so the current still goes through the others.",
+   "referenceMarks": 2
+  },
+  {
+   "id": "circuit-wrong",
+   "stem": "Why do bulbs in parallel stay bright when one bulb is removed?",
+   "reference": "Each bulb is on its own branch, so current can still flow through the other branches when one is removed.",
+   "criteria": [
+    {
+     "description": "Says each bulb is on a separate branch",
+     "marks": 1
+    },
+    {
+     "description": "Says current still flows through the other branches",
+     "marks": 1
+    }
+   ],
+   "answer": "Because the battery gets stronger when a bulb is taken away.",
+   "referenceMarks": 0
+  },
+  {
+   "id": "acid",
+   "stem": "What colour does universal indicator turn in a strong acid, and what is its pH range?",
+   "reference": "Red, with a pH of about 0 to 2.",
+   "criteria": [
+    {
+     "description": "Says red",
+     "marks": 1
+    },
+    {
+     "description": "Gives a pH of about 0 to 2",
+     "marks": 1
+    }
+   ],
+   "answer": "It turns red and the pH is 1.",
+   "referenceMarks": 2
+  }
+ ],
+ "explain": [
+  {
+   "id": "e1",
+   "conceptTitle": "Osmosis",
+   "variant": "simpler",
+   "passage": "Osmosis is the net movement of water across a partially permeable membrane from a dilute solution to a concentrated one.",
+   "context": "Cells in a solution lose or gain water by osmosis, which is why plant cells become firm in water."
+  },
+  {
+   "id": "e2",
+   "conceptTitle": "Photosynthesis",
+   "variant": "example",
+   "passage": "Plants make glucose from carbon dioxide and water using light energy captured by chlorophyll.",
+   "context": "Photosynthesis happens in the chloroplasts of leaf cells and releases oxygen as a by-product."
+  },
+  {
+   "id": "e3",
+   "conceptTitle": "Newton second law",
+   "variant": "step-by-step",
+   "passage": "The resultant force on an object equals its mass times its acceleration.",
+   "context": "F = ma links force, mass and acceleration for any object."
+  },
+  {
+   "id": "e4",
+   "conceptTitle": "Average speed",
+   "variant": "analogy",
+   "passage": "Average speed is total distance divided by total time.",
+   "context": "Speed tells you how quickly distance is covered, in units such as km/h or m/s."
+  },
+  {
+   "id": "e5",
+   "conceptTitle": "Solving linear equations",
+   "variant": "step-by-step",
+   "passage": "To solve a linear equation, do the same operation to both sides until the unknown stands alone.",
+   "context": "Undo addition and subtraction first, then multiplication and division."
+  },
+  {
+   "id": "e6",
+   "conceptTitle": "Mitosis",
+   "variant": "simpler",
+   "passage": "Mitosis is cell division that produces two genetically identical daughter cells.",
+   "context": "It is used for growth and repair and keeps the chromosome number the same."
+  },
+  {
+   "id": "e7",
+   "conceptTitle": "Parallel circuits",
+   "variant": "analogy",
+   "passage": "In a parallel circuit each component is on its own branch, so the current splits and the potential difference across each branch is the same.",
+   "context": "If one bulb is removed, the others stay lit."
+  },
+  {
+   "id": "e8",
+   "conceptTitle": "Loops in Python",
+   "variant": "example",
+   "passage": "A for loop repeats a block of code once for each value in a sequence such as range(3).",
+   "context": "range(3) gives 0, 1 and 2."
+  },
+  {
+   "id": "e9",
+   "conceptTitle": "Causes of the First World War",
+   "variant": "simpler",
+   "passage": "Long-term causes included alliances, militarism, imperial rivalry and nationalism; the assassination of Archduke Franz Ferdinand in 1914 triggered the war.",
+   "context": "Historians separate long-term causes from short-term triggers."
+  },
+  {
+   "id": "e10",
+   "conceptTitle": "Acids and indicators",
+   "variant": "example",
+   "passage": "Universal indicator changes colour with pH: red in strong acids, green when neutral and purple in strong alkalis.",
+   "context": "Strong acids have a pH of about 0 to 2."
+  }
+ ],
+ "hints": [
+  {
+   "id": "h-eq",
+   "type": "numeric",
+   "stem": "Solve 2x + 6 = 14.",
+   "answer": "4",
+   "attempt": "x = 10"
+  },
+  {
+   "id": "h-area",
+   "type": "numeric",
+   "stem": "Find the area of a rectangle 7 cm by 6 cm.",
+   "answer": "42",
+   "attempt": "13 cm squared"
+  },
+  {
+   "id": "h-speed",
+   "type": "numeric",
+   "stem": "A cyclist rides 36 km in 3 hours. What is the average speed in km/h?",
+   "answer": "12",
+   "attempt": "108"
+  },
+  {
+   "id": "h-pct",
+   "type": "numeric",
+   "stem": "What is 15% of 80?",
+   "answer": "12",
+   "attempt": "95"
+  },
+  {
+   "id": "h-frac",
+   "type": "numeric",
+   "stem": "Work out 3/4 + 1/8 as a fraction.",
+   "answer": "7/8",
+   "attempt": "4/12"
+  },
+  {
+   "id": "h-mcq1",
+   "type": "mcq",
+   "stem": "Which organelle carries out photosynthesis?",
+   "answer": "Chloroplast",
+   "attempt": "Mitochondrion",
+   "options": [
+    "Mitochondrion",
+    "Chloroplast",
+    "Nucleus",
+    "Ribosome"
+   ]
+  },
+  {
+   "id": "h-mcq2",
+   "type": "mcq",
+   "stem": "Which gas is released as a by-product of photosynthesis?",
+   "answer": "Oxygen",
+   "attempt": "Carbon dioxide",
+   "options": [
+    "Carbon dioxide",
+    "Nitrogen",
+    "Oxygen",
+    "Hydrogen"
+   ]
+  },
+  {
+   "id": "h-mcq3",
+   "type": "mcq",
+   "stem": "What is the unit of force?",
+   "answer": "Newton",
+   "attempt": "Joule",
+   "options": [
+    "Joule",
+    "Newton",
+    "Watt",
+    "Pascal"
+   ]
+  },
+  {
+   "id": "h-short1",
+   "type": "short",
+   "stem": "Why does a leaf cell placed in pure water become firm?",
+   "answer": "Water enters by osmosis so the vacuole swells and presses on the cell wall.",
+   "attempt": "Because it is hot"
+  },
+  {
+   "id": "h-short2",
+   "type": "short",
+   "stem": "Why does current still flow in a parallel circuit when one bulb is removed?",
+   "answer": "Each bulb is on a separate branch so the other branches still form complete loops.",
+   "attempt": "Because bulbs make electricity"
+  }
+ ]
+}
