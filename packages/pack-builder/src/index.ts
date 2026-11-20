@@ -2,6 +2,7 @@ export * from "./types";
 export * from "./pipeline";
 export * from "./prompts";
 export * from "./profiles";
+export * from "./detect";
 export * from "./store";
 export * from "./report";
 export * from "./ingest";

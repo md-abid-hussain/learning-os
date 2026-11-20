@@ -1,0 +1,40 @@
+{
+  "id": "humanities",
+  "name": "Humanities and essay",
+  "description": "History, literature, philosophy, social science and law: arguments and evidence, written answers marked by rubric.",
+  "questionMix": {
+    "mcq": 2,
+    "short": 2,
+    "numeric": 0,
+    "long": 2
+  },
+  "hintLadderLength": 2,
+  "workedExamples": 1,
+  "diagrams": "mermaid",
+  "verifyNumeric": false,
+  "answerChecking": "rubric",
+  "tone": "Thoughtful and balanced, like a seminar leader who invites a view and asks for evidence.",
+  "guidance": "Separate what the material states from interpretation, and say whose view it is. Short and long questions ask for an argument, a comparison or an analysis with evidence from the material, and every one needs a rubric with one criterion per point a strong answer makes (claim, evidence, reasoning, counter-view). Use dates, names and terms exactly as the material gives them. Use Mermaid timelines or cause-and-effect flows only where order or cause is the point. Do not write numeric calculation questions.",
+  "keywords": [
+    "history",
+    "literature",
+    "essay",
+    "philosophy",
+    "argument",
+    "century",
+    "revolution",
+    "novel",
+    "poem",
+    "theme",
+    "law",
+    "court",
+    "statute",
+    "constitution",
+    "sociology",
+    "economics",
+    "politics",
+    "evidence",
+    "author",
+    "ethics"
+  ]
+}
