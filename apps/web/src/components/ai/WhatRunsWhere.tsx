@@ -1,0 +1,92 @@
+import { useState } from "react";
+import { TASK_PROFILES, type EscalationReason, type TaskProfile } from "@learning-os/kernel";
+import { autoCloudCheck } from "@/study/cloudCheckSetting";
+
+/** Kinds that are the app's own plumbing, not something a person runs. */
+const HIDDEN = new Set(["warmup", "probe"]);
+
+const ESCALATION_WORDS: Record<EscalationReason, string> = {
+  "invalid-output": "its answer is still unusable after a second try",
+  "low-confidence": "the device is unsure of a grade and you ask for a check",
+  "no-first-word": "the device takes too long to start",
+};
+
+export interface PolicyRow {
+  what: string;
+  summary: string;
+  starts: "On this device" | "The cloud";
+  /** When it moves to the cloud, in plain words; empty for work that starts there or never moves. */
+  moves: string[];
+}
+
+/** The rows of "What runs where", one per kind of work, made from the Kernel's policy table so the page cannot drift from the code. */
+export function policyRows(profiles: Record<string, TaskProfile> = TASK_PROFILES): PolicyRow[] {
+  const rows = new Map<string, PolicyRow>();
+  for (const profile of Object.values(profiles)) {
+    if (HIDDEN.has(profile.kind) || rows.has(profile.label)) continue;
+    const onDevice = profile.start === "device";
+    const moves: string[] = [];
+    if (onDevice && !profile.staysOnDevice) {
+      // Long input to a chunkable kind is split on the device, so size alone never moves it.
+      if (!profile.chunkable) moves.push("the input is too long for this device");
+      for (const reason of profile.escalatesOn) moves.push(ESCALATION_WORDS[reason]);
+    }
+    rows.set(profile.label, { what: profile.label, summary: profile.summary, starts: onDevice ? "On this device" : "The cloud", moves });
+  }
+  return [...rows.values()].sort((a, b) => Number(a.starts === "The cloud") - Number(b.starts === "The cloud"));
+}
+
+/**
+ * Which kind of work runs where, and when something that starts on the device moves to the cloud. It never moves offline, and
+ * never when a workspace keeps its work on the device.
+ */
+export function WhatRunsWhere() {
+  const rows = policyRows();
+  const [auto, setAuto] = useState(autoCloudCheck.get());
+  return (
+    <div className="space-y-4">
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-body">
+          <caption className="sr-only">What runs on this device and what runs in the cloud</caption>
+          <thead>
+            <tr className="border-b text-caption text-muted-foreground">
+              <th scope="col" className="py-2 pr-4 font-medium">
+                Work
+              </th>
+              <th scope="col" className="py-2 pr-4 font-medium">
+                Starts on
+              </th>
+              <th scope="col" className="py-2 font-medium">
+                Moves to the cloud when
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            {rows.map((row) => (
+              <tr key={row.what}>
+                <th scope="row" className="py-2 pr-4 align-top font-normal">
+                  {row.what}
+                </th>
+                <td className="py-2 pr-4 align-top">{row.starts}</td>
+                <td className="py-2 align-top text-muted-foreground">{row.moves.length > 0 ? row.moves.join("; ") : row.starts === "The cloud" ? "It starts there" : "Never"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-caption text-muted-foreground">Offline, or when your work is kept on this device, nothing moves to the cloud: you get the on-device answer, or the task waits.</p>
+      <label className="flex items-start gap-2 text-body pointer-coarse:min-h-11">
+        <input
+          type="checkbox"
+          className="mt-1 size-4"
+          checked={auto}
+          onChange={(event) => {
+            autoCloudCheck.set(event.target.checked);
+            setAuto(event.target.checked);
+          }}
+        />
+        <span>Let the cloud double-check a grade the device is unsure of, without asking each time</span>
+      </label>
+    </div>
+  );
+}

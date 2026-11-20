@@ -5,7 +5,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useViewport } from "@/lib/platform";
-import { MODE_LABEL, SAMPLING_LABEL, modelName, REASON_LONG, RUN_LABEL, SWITCHED_LABEL, seconds, type RunTargetKind } from "./labels";
+import { handoffLong, MODE_LABEL, SAMPLING_LABEL, modelName, RUN_LABEL, SWITCHED_LABEL, seconds, type RunTargetKind } from "./labels";
 
 export interface TraceInfo {
   /** Identifies the RunBadge that opened the drawer, so that badge can report `aria-expanded`. */
@@ -97,7 +97,7 @@ function TraceRows({ info, admin }: { info: TraceInfo; admin: boolean }) {
     target === "queued"
       ? "You're offline. This will run when you're back online."
       : trace
-        ? REASON_LONG[trace.reason]
+        ? handoffLong(trace)
         : info.reason
           ? info.reason.charAt(0).toUpperCase() + info.reason.slice(1) + "."
           : "Not recorded.";

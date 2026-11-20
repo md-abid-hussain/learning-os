@@ -92,10 +92,11 @@ function check<T>(text: string, schema: ZodType<T>): Check<T> {
  *
  * The first answer is parsed and validated. If that fails, exactly one repair attempt is made: the same task
  * plus the bad output and the validation error. The repair is a single turn rather than a chat, so it also works
- * on the device. A second failure throws `StructuredOutputError`. Other errors (offline, rate limited, abort)
- * are not retried here.
+ * on the device. If that fails too and the handoff policy allows it (online, not device-only, a kind that may move), the task
+ * runs once in the cloud with the reason `escalated-invalid-output` in its trace. A last failure throws `StructuredOutputError`.
+ * Other errors (offline, rate limited, abort) are not retried here.
  */
-export async function runStructured<T>(kernel: Kernel, task: Task, schema: ZodType<T>): Promise<StructuredResult<T>> {
+export async function runStructured<T>(kernel: Kernel, task: Task, schema: ZodType<T>, options: { escalate?: boolean } = {}): Promise<StructuredResult<T>> {
   const first = await kernel.run(task);
   if (first.status === "queued") return first;
   const firstCheck = check(first.text, schema);
@@ -108,6 +109,16 @@ export async function runStructured<T>(kernel: Kernel, task: Task, schema: ZodTy
   if (second.status === "queued") return second;
   const secondCheck = check(second.text, schema);
   if (secondCheck.ok) return done(secondCheck.value, true, [first, second]);
+
+  // Only a device answer is worth moving: a cloud answer that failed twice has nowhere better to go.
+  const moved = options.escalate === false || second.trace.target !== "device" ? { escalate: false as const } : kernel.canEscalate(task, "invalid-output");
+  if (moved.escalate) {
+    const third = await kernel.run({ ...task, escalation: "invalid-output" });
+    if (third.status === "queued") return third;
+    const thirdCheck = check(third.text, schema);
+    if (thirdCheck.ok) return done(thirdCheck.value, true, [first, second, third]);
+    throw new StructuredOutputError(thirdCheck.code, thirdCheck.issues, third.text, 3, [first, second, third]);
+  }
   throw new StructuredOutputError(secondCheck.code, secondCheck.issues, second.text, 2, [first, second]);
 }
 

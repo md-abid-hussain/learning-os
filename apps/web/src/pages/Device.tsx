@@ -5,6 +5,7 @@ import { useRuntime } from "@/ai/runtime";
 import { ModelStatus } from "@/components/ai/ModelStatus";
 import { RunBadge } from "@/components/ai/RunBadge";
 import { ShareMeter } from "@/components/ai/ShareMeter";
+import { WhatRunsWhere } from "@/components/ai/WhatRunsWhere";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { Card, CardContent } from "@/components/ui/card";
 import { isPhoneDevice } from "@/lib/platform";
@@ -70,6 +71,13 @@ export function Device() {
               <span className="block text-caption text-muted-foreground">Measured on warm runs, not the first answer after the page opens.</span>
             </p>
           )}
+        </CardContent>
+      </Card>
+
+      <Card className="gap-3 py-5">
+        <CardContent className="space-y-3 px-5">
+          <h2 className="font-display text-title-s font-semibold">What runs where</h2>
+          <WhatRunsWhere />
         </CardContent>
       </Card>
 

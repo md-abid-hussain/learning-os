@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { KernelError, StructuredOutputError, type RunTarget, type Trace } from "@learning-os/kernel";
 import type { Question } from "@learning-os/schema";
 import { getKernel } from "@/ai/runtime";
+import { autoCloudCheck } from "./cloudCheckSetting";
 import { gradeAnswer, gradeTask, type Grade } from "./grading";
 
 /** What the screen shows for a written answer, from "Check" to the graded rubric. */
@@ -45,6 +46,8 @@ export function useGrader(question: Question, language: string) {
     return abort.current;
   };
 
+  const cloudCheck = useRef<((answer: string) => Promise<Grade | null>) | null>(null);
+
   const grade = useCallback(
     async (answer: string): Promise<Grade | null> => {
       const kernel = getKernel();
@@ -58,12 +61,20 @@ export function useGrader(question: Question, language: string) {
       try {
         const result = await gradeAnswer(kernel, question, answer, { language, signal: controller.signal });
         if (controller.signal.aborted) return null;
+        if (result.status === "stayed") {
+          setUi({ status: "idle" }); // only a cloud check can stay; a plain grade never does
+          return null;
+        }
         if (result.status === "queued") {
           // Written grading never waits in the queue (its result has no screen to come back to), so this is not expected.
           setUi({ status: "unavailable", why: "offline" });
           return null;
         }
         setUi({ status: "graded", grade: result.grade, trace: result.trace, cloud: "idle" });
+        // A grade the device was unsure of goes to the cloud by itself only if the person turned that on (and never offline).
+        if (result.grade.lowConfidence && autoCloudCheck.get() && kernel.canEscalate(gradeTask(question, answer, { language }), "low-confidence").escalate) {
+          void cloudCheck.current?.(answer);
+        }
         return result.grade;
       } catch (error) {
         if (controller.signal.aborted) return null;
@@ -88,7 +99,7 @@ export function useGrader(question: Question, language: string) {
       try {
         const result = await gradeAnswer(kernel, question, answer, { language, cloud: true, signal: controller.signal });
         if (controller.signal.aborted) return null;
-        if (result.status === "queued") {
+        if (result.status === "queued" || result.status === "stayed") {
           setUi((now) => (now.status === "graded" ? { ...now, cloud: "unavailable" } : now));
           return null;
         }
@@ -104,6 +115,8 @@ export function useGrader(question: Question, language: string) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [question.id, language],
   );
+
+  cloudCheck.current = checkInCloud;
 
   const reset = useCallback(() => {
     abort.current?.abort();

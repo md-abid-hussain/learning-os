@@ -1,0 +1,150 @@
+import { ON_DEVICE_INPUT_BUDGET } from "./limits";
+import type { Decision, Env, ModelClass, SamplingMode, TaskKind, TaskSpec } from "./types";
+
+/**
+ * The handoff policy: where each kind of task starts, and when (and whether) it moves between the device and the cloud.
+ * This table is the one source of truth. The router, the Kernel, the trace wording and the Device page's "What runs
+ * where" all read it, and a screen passes only the kind and the content, never these settings (a task may still override
+ * one for a good reason, but none does today).
+ *
+ * The rule of thumb it encodes: the device does every short, single-turn task, online or offline. The cloud does what the
+ * device cannot (a PDF or a long document, tools, search, long output), and nothing else by default.
+ */
+
+/** Why a task moved from the device to the cloud after it started or finished on the device. */
+export type EscalationReason =
+  /** The structured answer was still invalid after the one repair attempt. */
+  | "invalid-output"
+  /** A grade whose confidence was below the threshold. */
+  | "low-confidence"
+  /** The device run passed its time limit with no first word. */
+  | "no-first-word";
+
+export interface TaskProfile {
+  kind: TaskKind;
+  /** What a person reads in "What runs where". */
+  label: string;
+  summary: string;
+  /** `device`: tries the device first, online or offline. `cloud`: cloud only, because the device cannot do it. */
+  start: "device" | "cloud";
+  urgency: "interactive" | "background";
+  /** The input can be split and processed piece by piece on the device, so size alone never sends it to the cloud. */
+  chunkable: boolean;
+  /** Most input tokens the device takes for this kind of task (never above the platform's budget). */
+  deviceInputTokens: number;
+  /** Most output tokens asked of the device for this kind of task. */
+  deviceOutputTokens: number;
+  /**
+   * "most-predictable" for every on-device task: grading and hints must give the same answer for the same input. This is for
+   * consistency, not speed (it made no measurable speed difference on the owner's GPU).
+   */
+  sampling: SamplingMode;
+  /** Never leaves the device (the notes stay here), whatever its size. Shown as "Never" in "What runs where". */
+  staysOnDevice: boolean;
+  /** The reasons this kind of task may move to the cloud, besides being too large or needing a cloud capability. */
+  escalatesOn: readonly EscalationReason[];
+}
+
+const WEB_BUDGET = ON_DEVICE_INPUT_BUDGET.web;
+const device = (
+  kind: TaskKind,
+  label: string,
+  summary: string,
+  over: Partial<Omit<TaskProfile, "kind" | "label" | "summary">> = {},
+): TaskProfile => ({
+  kind,
+  label,
+  summary,
+  start: "device",
+  urgency: "interactive",
+  chunkable: false,
+  deviceInputTokens: WEB_BUDGET,
+  deviceOutputTokens: 700,
+  sampling: "most-predictable",
+  staysOnDevice: false,
+  escalatesOn: ["invalid-output", "no-first-word"],
+  ...over,
+});
+const cloud = (kind: TaskKind, label: string, summary: string, over: Partial<Omit<TaskProfile, "kind" | "label" | "summary">> = {}): TaskProfile => ({
+  kind,
+  label,
+  summary,
+  start: "cloud",
+  urgency: "background",
+  chunkable: false,
+  deviceInputTokens: 0,
+  deviceOutputTokens: 0,
+  sampling: "most-predictable",
+  staysOnDevice: false,
+  escalatesOn: [],
+  ...over,
+});
+
+export const TASK_PROFILES: Record<TaskKind, TaskProfile> = {
+  explain: device("explain", "Explanations and simpler versions", "Another way to read a passage of a pack.", { deviceOutputTokens: 400 }),
+  hint: device("hint", "Hints", "One hint for a wrong answer; never the final answer.", { deviceOutputTokens: 120 }),
+  grade: device("grade", "Marking written answers", "Marks a written answer against the pack's rubric.", {
+    deviceOutputTokens: 700,
+    escalatesOn: ["invalid-output", "low-confidence", "no-first-word"],
+  }),
+  quiz: device("quiz", "Quick quizzes", "Short practice questions from a pack.", { deviceOutputTokens: 700 }),
+  plan: device("plan", "Study plan wording", "Puts a plan into plain words.", { deviceOutputTokens: 400, urgency: "background" }),
+  classify: device("classify", "Understanding what you typed", "Works out what a short request means.", { deviceOutputTokens: 16, deviceInputTokens: 1500 }),
+  cleanup: device("cleanup", "Tidying notes", "Cleans up the text of a note.", { deviceOutputTokens: 700, chunkable: true }),
+  "pack.quick": device("pack.quick", "Quick packs from short notes", "Turns short notes into a pack, step by step, on this device.", {
+    deviceOutputTokens: 1500,
+    // Quick packs are device-only (the notes never leave), so these steps never move.
+    staysOnDevice: true,
+    escalatesOn: [],
+  }),
+  probe: device("probe", "Kernel lab", "A developer's test prompt.", { deviceOutputTokens: 700 }),
+  warmup: device("warmup", "Loading the model", "A tiny run that keeps the model ready.", { deviceOutputTokens: 8, urgency: "background", staysOnDevice: true, escalatesOn: [] }),
+
+  solve: cloud("solve", "Worked solutions", "Long step-by-step solutions to photographed problems.", { urgency: "interactive" }),
+  chat: cloud("chat", "Conversations", "Multi-turn chat, which the device cannot hold.", { urgency: "interactive" }),
+  research: cloud("research", "Web research", "Searches the web.", { urgency: "interactive" }),
+  agent: cloud("agent", "Agents with tools", "Tasks that call tools.", { urgency: "interactive" }),
+  "pack.outline": cloud("pack.outline", "Pack builds from PDFs and long documents", "Reads the whole material and outlines the pack."),
+  "pack.section": cloud("pack.section", "Pack builds from PDFs and long documents", "Writes one concept's explanations, questions and examples."),
+  "pack.diagram": cloud("pack.diagram", "Diagrams", "Draws a diagram for a concept."),
+  "pack.verify": cloud("pack.verify", "Checking numeric answers", "Runs the maths to confirm an answer key."),
+};
+
+export const profileOf = (kind: TaskKind): TaskProfile => TASK_PROFILES[kind];
+
+/** A grade below this confidence is one the device was unsure of. */
+export const LOW_CONFIDENCE_THRESHOLD = 0.6;
+
+/**
+ * How long a device run may go without a first word before it moves to the cloud. A cold start (the model loading into
+ * memory) took 17 s on the owner's PC, so this is well above that.
+ */
+export const DEVICE_FIRST_WORD_LIMIT_MS = 30_000;
+
+/** Why a task did not move to the cloud when its policy said it could. */
+export type StayReason = "offline" | "device-only" | "cloud-limit" | "not-for-this-kind" | "not-on-device";
+
+export type EscalationDecision = { escalate: true; decision: Extract<Decision, { action: "run" }> } | { escalate: false; why: StayReason };
+
+/**
+ * Whether a task that has run on the device may move to the cloud for `reason`, and where it would run. Never offline,
+ * never under a device-only task or workspace policy, never when the cloud allowance is used up, and only for the reasons
+ * the kind's profile lists.
+ */
+export function escalationDecision(task: Pick<TaskSpec, "kind" | "privacy">, env: Env, reason: EscalationReason): EscalationDecision {
+  if (task.privacy === "device-only" || env.policyDeviceOnly) return { escalate: false, why: "device-only" };
+  if (!env.online) return { escalate: false, why: "offline" };
+  if (env.cloudBudgetExhausted) return { escalate: false, why: "cloud-limit" };
+  if (!profileOf(task.kind).escalatesOn.includes(reason)) return { escalate: false, why: "not-for-this-kind" };
+  const modelClass: ModelClass = "cloudSmart";
+  return {
+    escalate: true,
+    decision: { action: "run", target: "cloud", mode: "ONLY_IN_CLOUD", modelClass, reason: ESCALATED[reason], chunked: false },
+  };
+}
+
+export const ESCALATED = {
+  "invalid-output": "escalated-invalid-output",
+  "low-confidence": "escalated-low-confidence",
+  "no-first-word": "escalated-no-first-word",
+} as const satisfies Record<EscalationReason, string>;

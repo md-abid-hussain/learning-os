@@ -281,7 +281,7 @@ Pack sync: on assignment or save, the client reads the version manifest, downloa
 ### 3.8 Error handling
 
 - Every AI failure maps to one of: *retrying*, *queued for later*, *switched to on-device*, *needs your attention*. The UI never shows a raw error.
-- Structured output that fails validation gets one repair attempt with the validation error, then a safe fallback (for grading: "couldn't grade this one, try again or send to teacher").
+- Structured output that fails validation gets one repair attempt with the validation error, then, when the handoff policy allows it (online, not device-only, a kind that may move; see `packages/kernel/src/policy.ts`), one run in the cloud with the reason `escalated-invalid-output` in the trace, and only then a safe fallback (for grading: "couldn't grade this one, try again or send to teacher"). The policy table is the single source of truth for where each kind of task starts and when it may move.
 - Sync conflicts can't lose study data because events are append-only; snapshot writes are last-writer-wins and rebuildable.
 
 ### 3.9 Live rooms: presence and group quiz (Realtime Database)

@@ -288,12 +288,11 @@ export async function buildDevicePack(input: DeviceBuildInput, deps: DeviceBuild
     stop();
     const prompt = prompts[key];
     const task: Task = {
-      kind: key === "outline" ? "pack.outline" : "pack.section",
+      kind: "pack.quick",
       parts: [{ type: "text", text: renderTemplate(prompt.template, vars) }, ...data],
       system: system(prompts, key),
       schema: deviceJsonSchema(schema),
       privacy: "device-only",
-      urgency: "interactive",
       maxOutputTokens: prompt.maxOutputTokens,
       signal,
     };

@@ -1,18 +1,27 @@
+import type { RouteReason } from "@learning-os/kernel";
 import { REASON_SHORT } from "@/components/ai/labels";
 import { useMeter, type CloudReason, type MeterSummary } from "@/ai/shareMeter";
 
 /** The cloud reasons in the words a learner reads. Anything not listed falls back to the Kernel's short phrase. */
 const CLOUD_REASON_LABEL: Partial<Record<CloudReason, string>> = {
-  "too-large-for-device": "too large for the device",
+  "too-large-for-device": "too long for this device",
   "needs-cloud-capability": "needs the cloud (a PDF, web search or long output)",
   "no-local-model": "no local model on this device",
+  "needs-pdf": "needed a PDF",
+  "needs-search": "needed a web search",
+  "needs-tools": "needed a tool",
+  "needs-long-output": "needed a long answer",
+  "needs-audio-video": "needed audio or video",
+  "escalated-invalid-output": "checked by the cloud because the device's answer was unusable",
+  "escalated-low-confidence": "checked by the cloud because the device was unsure",
+  "escalated-no-first-word": "the cloud answered because the device was too slow to start",
   "local-model-not-ready": "local model not ready yet",
   "fell-back": "the device couldn't finish, so the cloud did",
   offline: "offline",
 };
 
 export function cloudReasonLabel(reason: CloudReason): string {
-  return CLOUD_REASON_LABEL[reason] ?? (reason === "fell-back" ? "switched to the cloud" : REASON_SHORT[reason]);
+  return CLOUD_REASON_LABEL[reason] ?? (reason in REASON_SHORT ? REASON_SHORT[reason as RouteReason] : "switched to the cloud");
 }
 
 /** "34 of 41 answers ran on this device this week". Null when nothing has run yet. */

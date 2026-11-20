@@ -11,6 +11,7 @@ import {
   type Sleep,
   type TokenBucket,
 } from "./ratelimit";
+import { DEVICE_FIRST_WORD_LIMIT_MS, escalationDecision, profileOf, type EscalationDecision, type EscalationReason } from "./policy";
 import { route } from "./router";
 import type {
   CloudNeed,
@@ -20,6 +21,7 @@ import type {
   FunctionCall,
   FunctionDeclaration,
   GenerateRequest,
+  GenerateResult,
   SamplingMode,
   GroundingSource,
   ModelAdapter,
@@ -131,11 +133,15 @@ export interface KernelOptions {
   limits?: { buckets?: Partial<Record<ModelClass, BucketConfig>> | false; retry?: RetryOptions | false };
   sleep?: Sleep;
   random?: () => number;
+  /** How long a device run may go without a first word before it moves to the cloud. Defaults to `DEVICE_FIRST_WORD_LIMIT_MS`. */
+  firstWordLimitMs?: number;
 }
 
 export interface Kernel {
   /** What would happen to this task right now, without running it. */
   plan(task: Task): Decision;
+  /** Whether a task may move to the cloud for this reason right now, by the handoff policy: never offline or under a device-only policy. */
+  canEscalate(task: Task, reason: EscalationReason): EscalationDecision;
   run(task: Task, onChunk?: (text: string) => void): Promise<RunResult>;
   /** Run everything that was queued while offline. Returns the number completed. */
   drain(): Promise<number>;
@@ -149,6 +155,7 @@ export function createKernel(options: KernelOptions): Kernel {
   const now = options.now ?? (() => Date.now());
   const newId = options.newId ?? (() => crypto.randomUUID());
   const sleep = options.sleep ?? realSleep;
+  const firstWordLimitMs = options.firstWordLimitMs ?? DEVICE_FIRST_WORD_LIMIT_MS;
   const random = options.random ?? Math.random;
   const retry = options.limits?.retry === false ? false : (options.limits?.retry ?? DEFAULT_RETRY);
   const bucketConfig = options.limits?.buckets === false ? {} : (options.limits?.buckets ?? DEFAULT_BUCKETS);
@@ -167,13 +174,39 @@ export function createKernel(options: KernelOptions): Kernel {
     privacy: task.privacy,
     urgency: task.urgency,
     chunkable: task.chunkable,
+    escalation: task.escalation,
     queueIfOffline: task.queueIfOffline,
     inputTokensEst: task.inputTokensEst ?? estimateTokens(task.parts, task.system, task.history),
   });
 
   const plan = (task: Task) => route(spec(task), options.env());
 
-  async function execute(task: Task, decision: Extract<Decision, { action: "run" }>, onChunk?: (text: string) => void) {
+  /** The output limit for a run: the task's own, else the kind's default; on the device never above the kind's ceiling. */
+  function outputLimit(task: Task, decision: Extract<Decision, { action: "run" }>): number | undefined {
+    const profile = profileOf(task.kind);
+    const ceiling = decision.target === "device" && profile.start === "device" ? profile.deviceOutputTokens : undefined;
+    const asked = task.maxOutputTokens ?? ceiling;
+    return asked !== undefined && ceiling !== undefined ? Math.min(asked, ceiling) : asked;
+  }
+
+  /** What the task needed from the cloud, including what its kind implies, for the trace. */
+  const tracedNeeds = (task: Task): CloudNeed[] => {
+    const needs = deriveNeeds(task);
+    return profileOf(task.kind).start === "cloud" && !needs.includes("cloud-first") ? [...needs, "cloud-first"] : needs;
+  };
+
+  const canEscalate = (task: Task, reason: EscalationReason) => escalationDecision(spec(task), options.env(), reason);
+
+  /** Thrown inside `execute` when a device run passes its time limit with no first word. */
+  class NoFirstWord extends Error {}
+
+  async function execute(
+    task: Task,
+    decision: Extract<Decision, { action: "run" }>,
+    onChunk?: (text: string) => void,
+    /** The decision this run replaces, when it is an escalation: the trace then shows the device as planned and the cloud as the result. */
+    movedFrom?: Extract<Decision, { action: "run" }>,
+  ): Promise<DoneResult> {
     const taskId = newId();
     const startedAt = now();
     let firstChunkMs: number | null = null;
@@ -187,34 +220,70 @@ export function createKernel(options: KernelOptions): Kernel {
       functions: task.functions,
       codeExecution: task.codeExecution,
       searchGrounding: task.searchGrounding,
-      maxOutputTokens: task.maxOutputTokens,
-      sampling: task.sampling ?? "most-predictable",
+      // The kind's profile gives the defaults, and its output ceiling holds on the device.
+      maxOutputTokens: outputLimit(task, decision),
+      sampling: task.sampling ?? profileOf(task.kind).sampling,
       signal: task.signal,
     };
+    // A device run that could still move to the cloud is watched: no first word in time means it moves.
+    const watched = decision.target === "device" && canEscalate(task, "no-first-word").escalate;
+    // A structured answer can take long to start on a slow device, so it gets more time before it counts as stuck.
+    const limitMs = task.schema ? firstWordLimitMs * 3 : firstWordLimitMs;
+    let abandoned = false;
     const bucket = bucketFor(decision.modelClass);
     // Each attempt takes a token from the class's bucket.
     const paced = async () => {
       if (task.signal?.aborted) throw abortError();
       await bucket?.acquire(task.signal);
-      return options.adapter.generate(request, (chunk) => {
+      const onText = (chunk: string) => {
+        // Text from a device attempt that was given up on must never reach the screen next to the cloud answer.
+        if (abandoned) return;
         if (firstChunkMs === null) firstChunkMs = now() - startedAt;
         onChunk?.(chunk);
+      };
+      if (!watched) return options.adapter.generate(request, onText);
+      const attempt = new AbortController();
+      const stopWith = () => attempt.abort();
+      task.signal?.addEventListener("abort", stopWith, { once: true });
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const late = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          if (firstChunkMs !== null) return;
+          abandoned = true;
+          attempt.abort();
+          reject(new NoFirstWord());
+        }, limitMs);
       });
+      try {
+        return await Promise.race([options.adapter.generate({ ...request, signal: attempt.signal }, onText), late]);
+      } finally {
+        clearTimeout(timer);
+        task.signal?.removeEventListener("abort", stopWith);
+      }
     };
     // A retry after text has reached the user would show that text twice, so none is attempted then.
-    const { value: result, attempts } = retry
-      ? await withRetry(paced, { retry, random, sleep, signal: task.signal, canRetry: () => firstChunkMs === null })
-      : { value: await paced(), attempts: 1 };
+    let outcome: { value: GenerateResult; attempts: number };
+    try {
+      outcome = retry
+        ? await withRetry(paced, { retry, random, sleep, signal: task.signal, canRetry: () => firstChunkMs === null })
+        : { value: await paced(), attempts: 1 };
+    } catch (error) {
+      if (!(error instanceof NoFirstWord)) throw error;
+      const moved = canEscalate(task, "no-first-word");
+      if (!moved.escalate) throw error;
+      return execute(task, moved.decision, onChunk, decision);
+    }
+    const { value: result, attempts } = outcome;
     const trace: Trace = {
       taskId,
       kind: task.kind,
       target: result.source,
-      plannedTarget: decision.target,
+      plannedTarget: (movedFrom ?? decision).target,
       mode: decision.mode,
       modelClass: decision.modelClass,
       reason: decision.reason,
       chunked: decision.chunked,
-      fellBack: result.source !== decision.target,
+      fellBack: result.source !== (movedFrom ?? decision).target,
       startedAt,
       firstChunkMs,
       latencyMs: now() - startedAt,
@@ -223,6 +292,7 @@ export function createKernel(options: KernelOptions): Kernel {
       attempts,
       tokensEstimated: result.inTokens === undefined || result.outTokens === undefined,
       ...(result.source === "device" && result.sampling ? { sampling: result.sampling } : {}),
+      ...(tracedNeeds(task).length > 0 ? { needs: tracedNeeds(task) } : {}),
     };
     options.onTrace?.(trace);
     const done: DoneResult = {
@@ -284,5 +354,5 @@ export function createKernel(options: KernelOptions): Kernel {
     return present;
   }
 
-  return { plan, run, drain, cancel, queued: async () => (await queue.all()).length };
+  return { plan, canEscalate, run, drain, cancel, queued: async () => (await queue.all()).length };
 }

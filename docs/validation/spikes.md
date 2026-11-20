@@ -50,3 +50,29 @@ Notes:
 - Two Chrome flags are involved: `chrome://flags/#gemma4-for-built-in-ai` (selects the Gemma 4 model) and `chrome://flags/#on-device-model-speculative-decoding` (the speed-up; Chrome 156 or later). Both are the owner's to set; the app cannot.
 - The Gemma 4 component `2026.11.3.1140` is installed on the dev PC.
 - Still open: whether the model runs on the CPU or the NVIDIA GPU (see the Warm speed rows above). The Kernel lab now has a sampling toggle and a tokens-per-second column to compare the two modes.
+
+### S0 note: speed on the NVIDIA GPU, straight against the Prompt API (2026-11-20)
+
+Measured on the dev PC with the on-device model on the NVIDIA GPU (Chrome 158, Gemma 4 flag on), without the Firebase SDK:
+
+| Case | Result |
+|---|---|
+| New session, model already loaded | Create about 1.2 s; first word about 3.8 s; a 120-word answer complete in about 5.4 s (then about 350 characters a second) |
+| Cold (first session after Chrome starts) | Create 10.8 s; first word 6.6 s |
+| Same session, second and third prompt | First word 1.7 to 2.0 s |
+| Cloned session | First word 4.2 s: a clone does not keep the warmth (the clone itself takes 1 ms) |
+| `samplingMode: "most-predictable"` | Honoured (identical output each run); no speed-up measured here |
+| For comparison | Cloud fast model: first word 2.3 s (2.6 s total) in the Kernel lab. CPU: first word about 2.9 s at about 40 characters a second |
+
+What follows:
+- About 3.8 s to the first word is the floor through the SDK on this PC, because the SDK creates a new session for every request and offers no way to keep one. Sessions are not pooled around the SDK: every AI call stays on Firebase AI Logic.
+- The warm-up matters only for keeping the model loaded (it avoids the 10.8 s and 6.6 s cold costs).
+- A warm first word near 3.8 s counts as a normal device: `FIRST_TOKEN_TARGET_MS` (3 s) and the 5 s slow cut-off are unchanged for now, and the Kernel's tests pin that 3.8 s classifies as fast. The 3 s target is a tracked claim; the owner is deciding whether to change it.
+- "Most predictable" stays the default for on-device tasks for consistency of grading and hints, not for speed.
+- Because structured tasks (grading, quick-pack steps) arrive all at once after about 4 to 5 s, they show a status line at once and, for the quick pack, step progress.
+
+Confirmed from Chrome's own `chrome://on-device-internals` (Chrome 158.0.8127.37, 2026-11-20):
+- Each Prompt API session logs "Loading model [gemma4_gpu_high_tier_model] on backend [GPU]" (GPU weight cache disabled, GPU program cache enabled), so the model answering is Gemma 4 on the NVIDIA GPU. The Event Logs tab is the way to prove which model answered; it also prints each session's sampling parameters (default: top-K 64, temperature 1.00; most predictable: top-K 1, temperature 0).
+- Installed: `gemma4_component` 2026.11.3.1140 (model folder 3,339 MiB). Listed but not installed: `gemma4_4b_component` and `gemma4_12b_component`. `nano_v3_gpu_component` (4.0 GB) began downloading once the CPU forcing was removed. Performance class VeryHigh; possible capabilities Image and Audio.
+- The log's timestamps show where the wait is: about 3 to 4 s between "Starting on-device session" and "Executing model" for every new session, then about 3 s to generate 120 words; prompts on an existing session execute at once. The first session after start also loads the model (about 16 s from session start to execution).
+- The GPU came from launching Chrome with `--disable-features=OnDeviceModelForceCpuBackend`. The flag that forces the CPU is `chrome://flags/#decisions-api`: Chrome's own description says it forces the Gemma 4 CPU backend to work around GPU scoring issues, for all built-in AI APIs. **To test the app on the GPU: enable the Gemma 4 flag (`#gemma4-for-built-in-ai`) and leave the Decisions API flag at Default.**

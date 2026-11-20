@@ -338,7 +338,8 @@ describe("Practice: written answers", () => {
     const { adapter } = setup({ ...written, reply: () => "{not json at all" });
     await submit();
     expect(await screen.findByText("Couldn't grade this one. Try again.")).toBeTruthy();
-    expect(adapter.calls).toHaveLength(2);
+    // Two tries, then (online) one in the cloud, by the handoff policy.
+    expect(adapter.calls).toHaveLength(3);
     expect(screen.queryByText(/not json/)).toBeNull();
   });
 
