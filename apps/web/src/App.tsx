@@ -69,6 +69,13 @@ const PackHome = lazy(() => import("@/pages/pack/PackHome").then((m) => ({ defau
 const Practice = lazy(() => import("@/pages/pack/Practice").then((m) => ({ default: m.Practice })));
 const HybridLab = lazy(() => import("@/pages/HybridLab").then((m) => ({ default: m.HybridLab })));
 const NewPack = lazy(() => import("@/pages/builder/NewPack").then((m) => ({ default: m.NewPack })));
+const ReviewLayout = lazy(() => import("@/pages/builder/ReviewLayout").then((m) => ({ default: m.ReviewLayout })));
+const ReviewIndex = lazy(() => import("@/pages/builder/ReviewLayout").then((m) => ({ default: m.ReviewIndex })));
+const ConceptEditor = lazy(() => import("@/pages/builder/ConceptEditor").then((m) => ({ default: m.ConceptEditor })));
+const QuestionEditor = lazy(() => import("@/pages/builder/QuestionEditor").then((m) => ({ default: m.QuestionEditor })));
+const DiagramEditor = lazy(() => import("@/pages/builder/DiagramEditor").then((m) => ({ default: m.DiagramEditor })));
+const QuestionsList = lazy(() => import("@/pages/builder/QuestionsList").then((m) => ({ default: m.QuestionsList })));
+const Versions = lazy(() => import("@/pages/builder/Versions").then((m) => ({ default: m.Versions })));
 const BuildProgress = lazy(() => import("@/pages/builder/BuildProgress").then((m) => ({ default: m.BuildProgress })));
 const Cards = lazy(() => import("@/pages/pack/Cards").then((m) => ({ default: m.Cards })));
 const Learn = lazy(() => import("@/pages/pack/Learn").then((m) => ({ default: m.Learn })));
@@ -134,6 +141,14 @@ export function App() {
         <Route path="/w/:wid/packs/:packId/*" element={inShell("library", <WorkspaceNotFound />)} />
         <Route path="/w/:wid/builder/new" element={inShell("builder", <Later><NewPack /></Later>)} />
         <Route path="/w/:wid/builder/:packId/build" element={inShell("builder", <Later><BuildProgress /></Later>)} />
+        <Route path="/w/:wid/builder/:packId/review" element={inShell("builder", <Later><ReviewLayout /></Later>)}>
+          <Route index element={<Later><ReviewIndex /></Later>} />
+          <Route path="concept/:itemId" element={<Later><ConceptEditor /></Later>} />
+          <Route path="question/:itemId" element={<Later><QuestionEditor /></Later>} />
+          <Route path="diagram/:itemId" element={<Later><DiagramEditor /></Later>} />
+          <Route path="questions" element={<Later><QuestionsList /></Later>} />
+          <Route path="versions" element={<Later><Versions /></Later>} />
+        </Route>
         {STUBS.map(({ app, path }) => (
           <Route key={path} path={`/w/:wid/${path}`} element={inShell(app, <Stub app={app} />)} />
         ))}

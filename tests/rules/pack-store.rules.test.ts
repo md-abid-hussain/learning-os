@@ -296,3 +296,18 @@ describe("rules still hold", () => {
     await assertFails(setDoc(doc(db, `workspaces/${W}/packs/p1`), { title: "x", subjectProfile: "s", level: "l", language: "en", currentVersion: 0, visibility: "draft", assignedBatchIds: [], createdBy: "lena", createdAt: serverTimestamp(), updatedAt: serverTimestamp() }));
   });
 });
+
+describe("loadPackHistory (the version list on the review screens)", () => {
+  it("lists published versions newest first for staff, and says nothing for a pack that was never published", async () => {
+    const { loadPackHistory } = await import("../../apps/web/src/packs/versions");
+    const { deps, pack } = await published();
+    expect(await loadPackHistory(dbFor("owner"), W, pack.id)).toBeNull();
+    await publishPack(deps, W, pack.id);
+    await deps.repo.save(W, pack, { version: 2, origin: "local" });
+    await publishPack(deps, W, pack.id, { localVersion: 2 });
+    const history = await loadPackHistory(dbFor("owner"), W, pack.id);
+    expect(history).toMatchObject({ currentVersion: 2, visibility: "published" });
+    expect(history?.versions.map((v) => [v.version, v.status])).toEqual([[2, "published"], [1, "published"]]);
+    expect(history?.versions[0]?.publishedAt).toBeInstanceOf(Date);
+  });
+});
