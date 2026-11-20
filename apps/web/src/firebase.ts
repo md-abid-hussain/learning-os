@@ -1,8 +1,10 @@
 import { initializeApp, type FirebaseApp } from "firebase/app";
 import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "firebase/app-check";
-import { getAuth, type Auth } from "firebase/auth";
+import { connectAuthEmulator, getAuth, type Auth } from "firebase/auth";
 import {
+  connectFirestoreEmulator,
   initializeFirestore,
+  memoryLocalCache,
   persistentLocalCache,
   persistentMultipleTabManager,
   type Firestore,
@@ -11,18 +13,36 @@ import { getAI, GoogleAIBackend, type AI } from "firebase/ai";
 
 const env = import.meta.env;
 
-const firebaseConfig = {
-  apiKey: env.VITE_FIREBASE_API_KEY,
-  authDomain: env.VITE_FIREBASE_AUTH_DOMAIN,
-  projectId: env.VITE_FIREBASE_PROJECT_ID,
-  appId: env.VITE_FIREBASE_APP_ID,
-  messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+/**
+ * Local emulator mode: Authentication and Firestore talk to the Firebase Emulator Suite
+ * (ports from firebase.json), App Check is skipped, and no real project is needed.
+ * Turn it on with `VITE_USE_EMULATORS=true`, or run `pnpm --filter @learning-os/web dev:emulators`.
+ */
+export const useEmulators = env.VITE_USE_EMULATORS === "true" || env.MODE === "emulators";
+
+const EMULATOR_HOST = "127.0.0.1";
+/** Ports from firebase.json. Override them (for example when another emulator already holds 8080) with VITE_EMULATOR_AUTH_PORT and VITE_EMULATOR_FIRESTORE_PORT. */
+const EMULATOR_PORTS = {
+  auth: Number(env.VITE_EMULATOR_AUTH_PORT) || 9099,
+  firestore: Number(env.VITE_EMULATOR_FIRESTORE_PORT) || 8080,
 };
+/** The `demo-` prefix tells the emulators this is not a real project, so nothing can reach one. */
+const EMULATOR_PROJECT = "demo-learning-os";
+
+const firebaseConfig = useEmulators
+  ? { apiKey: "demo-api-key", authDomain: `${EMULATOR_PROJECT}.firebaseapp.com`, projectId: EMULATOR_PROJECT, appId: "demo-app-id", messagingSenderId: undefined }
+  : {
+      apiKey: env.VITE_FIREBASE_API_KEY,
+      authDomain: env.VITE_FIREBASE_AUTH_DOMAIN,
+      projectId: env.VITE_FIREBASE_PROJECT_ID,
+      appId: env.VITE_FIREBASE_APP_ID,
+      messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+    };
 
 /** False until the developer has filled in `.env.local`. The app then shows the setup screen. */
 export const isConfigured = Boolean(firebaseConfig.apiKey && firebaseConfig.projectId && firebaseConfig.appId);
 
-export type AppCheckState = "enforced" | "debug" | "missing";
+export type AppCheckState = "enforced" | "debug" | "missing" | "skipped";
 
 export interface Services {
   app: FirebaseApp;
@@ -35,6 +55,7 @@ export interface Services {
 let services: Services | null = null;
 
 function startAppCheck(app: FirebaseApp): AppCheckState {
+  if (useEmulators) return "skipped";
   const siteKey = env.VITE_RECAPTCHA_ENTERPRISE_SITE_KEY;
   if (env.DEV) {
     // Local development only: a registered debug token stands in for attestation.
@@ -58,10 +79,16 @@ export function getServices(): Services | null {
   if (services) return services;
   const app = initializeApp(firebaseConfig);
   const appCheck = startAppCheck(app); // must run before any Firebase AI Logic call
+  const auth = getAuth(app);
   const db = initializeFirestore(app, {
-    localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+    // Emulator data is wiped on restart, so a persistent cache would only show stale documents.
+    localCache: useEmulators ? memoryLocalCache() : persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
   });
+  if (useEmulators) {
+    connectAuthEmulator(auth, `http://${EMULATOR_HOST}:${EMULATOR_PORTS.auth}`, { disableWarnings: true });
+    connectFirestoreEmulator(db, EMULATOR_HOST, EMULATOR_PORTS.firestore);
+  }
   const ai = getAI(app, { backend: new GoogleAIBackend(), useLimitedUseAppCheckTokens: true });
-  services = { app, auth: getAuth(app), db, ai, appCheck };
+  services = { app, auth, db, ai, appCheck };
   return services;
 }

@@ -7,4 +7,11 @@ interface ImportMetaEnv {
   readonly VITE_FIREBASE_MESSAGING_SENDER_ID?: string;
   readonly VITE_RECAPTCHA_ENTERPRISE_SITE_KEY?: string;
   readonly VITE_APPCHECK_DEBUG_TOKEN?: string;
+  /** "true" connects Authentication and Firestore to the local emulators and skips App Check. */
+  readonly VITE_USE_EMULATORS?: string;
+  /** Emulator ports when they differ from firebase.json (auth 9099, firestore 8080). */
+  readonly VITE_EMULATOR_AUTH_PORT?: string;
+  readonly VITE_EMULATOR_FIRESTORE_PORT?: string;
+  /** "true" exposes developer-only routes (the Kernel lab) in a production build. */
+  readonly VITE_ENABLE_DEV_ROUTES?: string;
 }

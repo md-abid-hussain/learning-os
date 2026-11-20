@@ -1,0 +1,67 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { KernelError, type RejectCode, type RunTarget, type Task, type Trace } from "@learning-os/kernel";
+import { getKernel } from "./runtime";
+
+export type StreamStatus = "idle" | "preparing" | "streaming" | "done" | "interrupted" | "failed" | "queued";
+
+export interface KernelRunState {
+  status: StreamStatus;
+  text: string;
+  /** Where the Kernel plans to run the task: used for the "Thinking on this device…" or "Asking the cloud…" label. */
+  plannedTarget: RunTarget;
+  trace: Trace | null;
+  /** Why a run was refused, when it was. */
+  rejected: RejectCode | null;
+  jobId: string | null;
+}
+
+const IDLE: KernelRunState = { status: "idle", text: "", plannedTarget: "cloud", trace: null, rejected: null, jobId: null };
+
+/**
+ * Runs one task through the Kernel and exposes its streaming state to StreamText. Every model call in the
+ * app goes through `kernel.run`; this hook never touches Firebase AI Logic or the browser's model API.
+ */
+export function useKernelRun() {
+  const [state, setState] = useState<KernelRunState>(IDLE);
+  const controller = useRef<AbortController | null>(null);
+
+  const stop = useCallback(() => controller.current?.abort(), []);
+  const reset = useCallback(() => {
+    controller.current?.abort();
+    setState(IDLE);
+  }, []);
+  useEffect(() => () => controller.current?.abort(), []);
+
+  const run = useCallback(async (task: Task) => {
+    const kernel = getKernel();
+    if (!kernel) return;
+    controller.current?.abort();
+    const abort = new AbortController();
+    controller.current = abort;
+
+    const decision = kernel.plan(task);
+    const plannedTarget: RunTarget = decision.action === "run" ? decision.target : "cloud";
+    setState({ ...IDLE, status: "preparing", plannedTarget });
+
+    try {
+      const result = await kernel.run({ ...task, signal: abort.signal }, (chunk) =>
+        setState((current) => ({ ...current, status: "streaming", text: current.text + chunk })),
+      );
+      if (result.status === "queued") {
+        setState({ ...IDLE, status: "queued", plannedTarget, jobId: result.jobId });
+      } else {
+        setState({ ...IDLE, status: "done", plannedTarget, text: result.text, trace: result.trace });
+      }
+    } catch (error) {
+      if (abort.signal.aborted) {
+        setState((current) => ({ ...current, status: "interrupted" }));
+      } else if (error instanceof KernelError) {
+        setState({ ...IDLE, status: "failed", plannedTarget, rejected: error.code });
+      } else {
+        setState((current) => ({ ...current, status: "failed" }));
+      }
+    }
+  }, []);
+
+  return { state, run, stop, reset };
+}
