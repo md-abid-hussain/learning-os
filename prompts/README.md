@@ -12,3 +12,7 @@ The files here are the source of truth for the text the Pack Builder sends to mo
 | `profiles/*.json` | Subject profiles: question mix, hint count, diagram style, tone and guidance (school maths, medicine, programming) |
 
 Each prompt file has `id`, `version`, `system` (rules), `template` (instructions with `{{slots}}`) and an optional `maxOutputTokens`. Source material is never put into `system` or `template`: the package attaches it as separate delimited parts. A test checks that every slot a template uses is one the package fills in.
+
+## Text format
+
+Every learner-facing field the Pack Builder writes (explanations, summaries, question stems, options, answers, hints, rubric criteria, worked-example problems and steps, diagram alt text) is **Markdown** with formulas as LaTeX between single dollar signs (`$v = u + at$`) and no HTML. This is one rule in `pack-builder/common.json`, so it holds for every field of every concept. Diagram `content` is the exception: it is SVG or Mermaid source, never Markdown.
