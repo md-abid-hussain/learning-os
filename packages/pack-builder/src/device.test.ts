@@ -8,6 +8,7 @@ import {
   DEVICE_PIECE_CHARS,
   DeviceBuildError,
   MAX_DEVICE_PIECES,
+  looksNonEnglish,
   routePackBuild,
   splitIntoPieces,
   type DeviceProgress,
@@ -29,6 +30,18 @@ describe("which tier builds the pack", () => {
     ["offline with a model and large notes", { online: false, chars: 90_000 }, "device", "offline-on-device"],
   ])("%s", (_name, over, tier, reason) => {
     expect(routePackBuild({ ...base, ...over })).toMatchObject({ tier, reason });
+  });
+
+  it("routes on the real number of pieces, so paragraph waste cannot silently cut the notes", () => {
+    expect(routePackBuild({ ...base, chars: 21_000, pieces: 6 })).toMatchObject({ tier: "cloud", reason: "too-large" });
+    expect(routePackBuild({ ...base, chars: 21_000, pieces: 4 })).toMatchObject({ tier: "device" });
+  });
+
+  it("recognises notes that are mostly not Latin script", () => {
+    expect(looksNonEnglish("Osmosis moves water across a membrane, from low to high solute.")).toBe(false);
+    expect(looksNonEnglish("Café résumé naïve façade, déjà vu across the Zürich Müller Ångström line.")).toBe(false);
+    expect(looksNonEnglish("परासरण में पानी एक झिल्ली के पार जाता है और यह बहुत ज़रूरी है")).toBe(true);
+    expect(looksNonEnglish("短い")).toBe(false);
   });
 
   it("explains the limits of a device build, and truncation when offline with large notes", () => {

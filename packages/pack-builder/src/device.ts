@@ -25,6 +25,8 @@ export type PackTier = "device" | "cloud";
 export interface TierInput {
   /** Length of the notes, in characters. */
   chars: number;
+  /** How many pieces the notes really split into (`splitIntoPieces` with no cap). Preferred over `chars`, which cannot see paragraph waste. */
+  pieces?: number;
   hasPdf: boolean;
   /** Anything other than English: the on-device model writes English. */
   nonEnglish?: boolean;
@@ -55,7 +57,7 @@ export const DEVICE_LIMITS = [
  * device whatever the size (only the first pieces are used, and the limits say so).
  */
 export function routePackBuild(input: TierInput): TierDecision {
-  const pieces = Math.ceil(input.chars / DEVICE_PIECE_CHARS);
+  const pieces = input.pieces ?? Math.ceil(input.chars / DEVICE_PIECE_CHARS);
   const fits = pieces <= MAX_DEVICE_PIECES;
   const deviceCan = input.deviceReady && !input.hasPdf && !input.nonEnglish;
   const cloudCan = input.online;
@@ -84,6 +86,14 @@ export function routePackBuild(input: TierInput): TierDecision {
   if (!input.deviceReady) return cloud("no-local-model");
   if (!input.online) return device("offline-on-device", truncation);
   return fits ? device("fits-on-device") : cloud("too-large");
+}
+
+/** A rough check that notes are mostly not in a Latin script (the on-device model writes English): more than a fifth of the letters. */
+export function looksNonEnglish(text: string): boolean {
+  const letters = text.match(/\p{L}/gu) ?? [];
+  if (letters.length < 20) return false;
+  const other = letters.filter((ch) => !/[\u0000-ɏ]/.test(ch)).length;
+  return other / letters.length > 0.2;
 }
 
 // --- Pieces -----------------------------------------------------------------------------------

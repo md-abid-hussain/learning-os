@@ -1,11 +1,15 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
 import { Link, useNavigate } from "react-router";
 import { KernelError, type Trace } from "@learning-os/kernel";
 import {
   buildDevicePack,
   createPackBuilder,
+  DEVICE_PIECE_CHARS,
   DeviceBuildError,
+  looksNonEnglish,
   routePackBuild,
+  splitIntoPieces,
   type DeviceProgress,
   type PackTier,
   type TierDecision,
@@ -42,9 +46,9 @@ const REASON_TEXT: Record<TierDecision["reason"], string> = {
 
 const messageFor = (error: unknown): string => {
   if (error instanceof KernelError) {
-    return error.code === "NEEDS_LOCAL_MODEL"
-      ? "The on-device model isn't ready. Set it up from This device, or build in the cloud."
-      : "This couldn't run here. Try again, or build in the cloud.";
+    if (error.code === "NEEDS_LOCAL_MODEL") return "The on-device model isn't ready. Set it up from This device, or build in the cloud.";
+    if (error.code === "TOO_LARGE_FOR_DEVICE") return "A part of your notes is too long for this device. Try shorter notes, or build in the cloud.";
+    return "This couldn't run here. Try again, or build in the cloud.";
   }
   if (error instanceof DeviceBuildError) return error.message;
   return error instanceof Error && error.message ? error.message : "Something went wrong while building the pack.";
@@ -71,9 +75,13 @@ export function AddNotes() {
   const [phase, setPhase] = useState<Phase>({ status: "idle" });
   const [lastTrace, setLastTrace] = useState<Trace | null>(null);
   const abort = useRef<AbortController | null>(null);
+  // Leaving the screen stops a build in progress: it must not finish later and pull the person to its pack.
+  useEffect(() => () => abort.current?.abort(), []);
 
   const decision = routePackBuild({
     chars: text.trim().length,
+    pieces: splitIntoPieces(text, DEVICE_PIECE_CHARS, Number.POSITIVE_INFINITY).length,
+    nonEnglish: looksNonEnglish(text),
     hasPdf: false,
     deviceReady: runtime.device === "ready",
     online: runtime.online,
@@ -108,6 +116,7 @@ export function AddNotes() {
           { kernel, prompts: loadDevicePrompts(), signal: controller.signal, onProgress: (progress) => setPhase({ status: "building", progress, tier: "device" }) },
         );
         setLastTrace(result.runs.at(-1)?.trace ?? null);
+        if (result.flags.length > 0) toast.message("Your pack is ready, with some gaps", { description: result.flags.map((f) => f.message).join(" ") });
         await save(result.pack);
       } else {
         const builder = createPackBuilder({ kernel, prompts: loadPromptSet() });
