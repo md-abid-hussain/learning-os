@@ -1,8 +1,14 @@
+import { useState } from "react";
 import { Link } from "react-router";
-import { Hammer, Library as LibraryIcon, Package, Plus } from "lucide-react";
+import { toast } from "sonner";
+import { Hammer, Library as LibraryIcon, Package, Plus, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Spinner } from "@/components/ui/spinner";
+import { useAuth } from "@/auth/AuthProvider";
+import { announce } from "@/lib/live";
+import { getPacks, messageFor } from "@/packs/cloud";
 import { OfflineTick } from "@/components/study/PackTabs";
 import { useTitle } from "@/lib/useTitle";
 import { usePackList } from "@/packs/store";
@@ -24,6 +30,33 @@ export function Library() {
   const { load, reload } = usePackList(workspace);
   const packs = load.status === "ready" ? load.value : [];
   const isPersonal = workspace.type === "personal";
+  const { user } = useAuth();
+  const [getting, setGetting] = useState(false);
+
+  /** "Get packs": download what was published in this workspace. Failures are said calmly; packs already here keep working. */
+  async function getPackList() {
+    if (!user) return;
+    setGetting(true);
+    let text: string;
+    try {
+      const result = await getPacks(user.uid, workspace.id);
+      const n = result.downloaded.length;
+      text =
+        result.failed.length > 0
+          ? `Got ${n} ${n === 1 ? "pack" : "packs"}; ${result.failed.length} couldn't be downloaded. Try again.`
+          : n > 0
+            ? `Got ${n} ${n === 1 ? "pack" : "packs"}. ${n === 1 ? "It works" : "They work"} offline now.`
+            : result.available === 0
+              ? "Nothing has been published here yet."
+              : "You have every pack.";
+    } catch (error) {
+      text = messageFor(error);
+    } finally {
+      setGetting(false);
+    }
+    toast(text);
+    announce(text);
+  }
 
   return (
     <Page width="wide">
@@ -31,14 +64,20 @@ export function Library() {
         title="Library"
         sub={teacher ? `Packs in ${workspace.name}` : `Packs from ${workspace.name}`}
         action={
-          teacher || workspace.type === "personal" ? (
-            <Button asChild variant={teacher ? "default" : "secondary"} className="pointer-coarse:h-11">
-              <Link to={addSources}>
-                <Plus aria-hidden />
-                Add sources
-              </Link>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => void getPackList()} disabled={getting} className="pointer-coarse:h-11">
+              {getting ? <Spinner aria-hidden /> : <RefreshCw aria-hidden />}
+              Get packs
             </Button>
-          ) : undefined
+            {(teacher || workspace.type === "personal") && (
+              <Button asChild variant={teacher ? "default" : "secondary"} className="pointer-coarse:h-11">
+                <Link to={addSources}>
+                  <Plus aria-hidden />
+                  Add sources
+                </Link>
+              </Button>
+            )}
+          </div>
         }
       />
 

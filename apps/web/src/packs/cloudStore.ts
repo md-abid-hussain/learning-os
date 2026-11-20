@@ -1,0 +1,403 @@
+import {
+  Bytes,
+  collection,
+  deleteDoc,
+  doc,
+  getDocFromServer,
+  getDocsFromServer,
+  query,
+  serverTimestamp,
+  where,
+  writeBatch,
+  type Firestore,
+} from "firebase/firestore";
+import {
+  PackDocSchema,
+  PackSchema,
+  PackVersionDocSchema,
+  ChunkDocSchema,
+  CHUNK_TYPES,
+  buildChunkFields,
+  chunkPack,
+  chunkTypeForKind,
+  decodeChunkPayload,
+  sha256HexOf,
+  type ChunkType,
+  type Pack,
+} from "@learning-os/schema";
+import type { PackRepository } from "./repository";
+
+/*
+ * The pack store: publish a pack from the local repository to a workspace on the server, and download packs back into
+ * the local repository (system design 3.1 and 3.3). Relative imports only, so the emulator tests in tests/rules can
+ * load this file directly. Nothing here shows text to a person: failures are `PackStoreError`s with a stable code.
+ */
+
+export type PackStoreErrorCode =
+  | "offline" // no connection, or the server did not answer in time
+  | "denied" // the rules refused (for example a guest publishing, or the rules are not deployed yet)
+  | "invalid" // the pack does not fit the document limits (titles, ids, size)
+  | "corrupt" // downloaded data failed its checksum or its schema
+  | "stale" // the server changed under us (a version we meant to create is already published)
+  | "missing"; // the pack or version is not on the server
+
+export class PackStoreError extends Error {
+  constructor(
+    readonly code: PackStoreErrorCode,
+    message: string,
+    options?: { cause?: unknown },
+  ) {
+    super(message, options);
+    this.name = "PackStoreError";
+  }
+}
+
+export interface PackStoreDeps {
+  db: Firestore;
+  /** The signed-in person. */
+  uid: string;
+  repo: PackRepository;
+  /** Give up waiting for the server after this long. Default 30 s. */
+  timeoutMs?: number;
+  /** Called after a pack was saved into the local repository (publish and download both do). */
+  onStored?(info: { workspaceId: string; packId: string; version: number }): void;
+}
+
+const DEFAULT_TIMEOUT_MS = 30_000;
+/** One commit carries at most this much chunk data: a request is limited to 10 MiB. */
+const BATCH_BYTES = 4 * 1024 * 1024;
+const BATCH_OPS = 100;
+
+const codeOf = (error: unknown): string | undefined =>
+  typeof error === "object" && error !== null ? (error as { code?: string }).code : undefined;
+
+function wrap(error: unknown): PackStoreError {
+  if (error instanceof PackStoreError) return error;
+  const code = codeOf(error);
+  if (code === "permission-denied") return new PackStoreError("denied", "The server refused this.", { cause: error });
+  return new PackStoreError("offline", "The server could not be reached.", { cause: error });
+}
+
+function bounded<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new PackStoreError("offline", "The server did not answer in time.")), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error: unknown) => {
+        clearTimeout(timer);
+        reject(wrap(error));
+      },
+    );
+  });
+}
+
+const online = () => typeof navigator === "undefined" || navigator.onLine !== false;
+
+/** Checksum of a version: SHA-256 over `id:checksum` of every chunk, in the order of `chunkIds`. */
+export async function versionChecksum(chunks: readonly { id: string; checksum: string }[]): Promise<string> {
+  return sha256HexOf(new TextEncoder().encode(chunks.map((c) => `${c.id}:${c.checksum}`).join("\n")));
+}
+
+const chunkIdFor = (type: ChunkType, index: number) => `${type}-${index}`;
+
+// ---------------------------------------------------------------- publish
+
+export interface PublishResult {
+  packId: string;
+  version: number;
+  chunks: number;
+  /** False when the version was published but could not be saved on this device (run Get packs to fetch it). */
+  localSaved: boolean;
+}
+
+/**
+ * Write the pack in the local repository to `workspaceId` as the next version, in the order the rules require:
+ * 1. the pack document (a draft with no version, only if it does not exist yet), a draft version and its chunks, in
+ *    commits that stay within the request size;
+ * 2. one commit that marks the version published and moves the pack to it.
+ * A publish that stopped half way leaves a draft version behind; the next publish removes it first. The pack becomes
+ * visible to the workspace's members only in step 2. On success the published copy is saved locally as that version.
+ */
+export async function publishPack(deps: PackStoreDeps, workspaceId: string, packId: string, options: { localVersion?: number } = {}): Promise<PublishResult> {
+  const { db, uid, repo } = deps;
+  const timeoutMs = deps.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  if (!online()) throw new PackStoreError("offline", "Publishing needs a connection.");
+
+  const stored = await repo.get(workspaceId, packId, options.localVersion);
+  if (!stored) throw new PackStoreError("missing", "That pack is not saved on this device.");
+  const pack = stored.pack;
+
+  const packRef = doc(db, "workspaces", workspaceId, "packs", packId);
+  const meta = { title: pack.title, subjectProfile: pack.subjectProfile, level: pack.level, language: pack.language };
+  // Check the pack fields against the document limits before anything is sent.
+  const draftPack = PackDocSchema.safeParse({
+    ...meta,
+    currentVersion: 0,
+    visibility: "draft",
+    assignedBatchIds: [],
+    createdBy: uid,
+    createdAt: { _methodName: "serverTimestamp" },
+    updatedAt: { _methodName: "serverTimestamp" },
+  });
+  if (!draftPack.success) throw new PackStoreError("invalid", `Pack fields do not fit: ${draftPack.error.issues[0]?.path.join(".")}`);
+
+  // Chunks and their checksums.
+  const parts = chunkPack(pack);
+  const built = await Promise.all(
+    parts.map(async (part) => {
+      const type = chunkTypeForKind(part.kind);
+      const fields = await buildChunkFields(type, part.index, part.items);
+      return { id: chunkIdFor(type, part.index), ...fields };
+    }),
+  );
+  const chunkIds = built.map((c) => c.id);
+  const checksum = await versionChecksum(built);
+  const conceptIndex = pack.concepts.map((c) => ({ id: c.id, title: c.title, prerequisites: c.prerequisites }));
+
+  try {
+    // The server's view of the pack decides the version number, never the local one.
+    const existing = await bounded(getDocFromServer(packRef), timeoutMs);
+    const existingVisibility = existing.exists() ? (existing.get("visibility") as string | undefined) : undefined;
+    if (existingVisibility === "archived") throw new PackStoreError("stale", "That pack was archived.");
+    const currentVersion = existing.exists() ? ((existing.get("currentVersion") as number | undefined) ?? 0) : 0;
+    const version = currentVersion + 1;
+    const versionRef = doc(packRef, "versions", String(version));
+    await discardDraft(deps, packRef, version, timeoutMs);
+
+    const draftVersion = {
+      version,
+      status: "draft",
+      schemaVersion: 1,
+      conceptCount: pack.concepts.length,
+      questionCount: pack.questions.length,
+      chunkIds,
+      conceptIndex,
+      createdBy: uid,
+      createdAt: serverTimestamp(),
+    };
+    const checked = PackVersionDocSchema.safeParse(draftVersion);
+    if (!checked.success) throw new PackStoreError("invalid", `The version does not fit: ${checked.error.issues[0]?.path.join(".")}`);
+
+    // Step 1: pack (if new) + draft version + chunks, split by size.
+    let batch = writeBatch(db);
+    let ops = 0;
+    let bytes = 0;
+    const flush = async () => {
+      if (ops > 0) await bounded(batch.commit(), timeoutMs);
+      batch = writeBatch(db);
+      ops = 0;
+      bytes = 0;
+    };
+    if (!existing.exists()) {
+      batch.set(packRef, { ...meta, currentVersion: 0, visibility: "draft", assignedBatchIds: [], createdBy: uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+      ops += 1;
+    }
+    batch.set(versionRef, draftVersion);
+    ops += 1;
+    for (const chunk of built) {
+      if (ops >= BATCH_OPS || (bytes > 0 && bytes + chunk.bytes > BATCH_BYTES)) await flush();
+      const { id: _id, ...fields } = chunk;
+      const parsed = ChunkDocSchema.safeParse({ ...fields, createdAt: { _methodName: "serverTimestamp" } });
+      if (!parsed.success) throw new PackStoreError("invalid", `Chunk ${chunk.id} does not fit: ${parsed.error.issues[0]?.message}`);
+      batch.set(doc(versionRef, "chunks", chunk.id), {
+        type: chunk.type,
+        index: chunk.index,
+        payload: Bytes.fromUint8Array(chunk.payload),
+        bytes: chunk.bytes,
+        checksum: chunk.checksum,
+        createdAt: serverTimestamp(),
+      });
+      ops += 1;
+      bytes += chunk.bytes;
+    }
+    await flush();
+
+    // Step 2: publish the version and move the pack to it, in one commit.
+    const publish = writeBatch(db);
+    publish.update(versionRef, { status: "published", checksum, publishedAt: serverTimestamp() });
+    // A pack already assigned to batches stays assigned: publishing a version never widens who can see it.
+    publish.update(packRef, { ...meta, currentVersion: version, visibility: existingVisibility === "assigned" ? "assigned" : "published", updatedAt: serverTimestamp() });
+    await bounded(publish.commit(), timeoutMs);
+
+    // From here the version is on the server. A failure to save it locally must not read as "not published".
+    let localSaved = true;
+    try {
+      await repo.save(workspaceId, pack, { version, origin: "cloud" });
+      // The row the publish started from was an unpublished build: the cloud copy replaces it.
+      if (options.localVersion !== undefined && options.localVersion !== version) await repo.delete(workspaceId, packId, options.localVersion);
+      deps.onStored?.({ workspaceId, packId, version });
+    } catch {
+      localSaved = false;
+    }
+    return { packId, version, chunks: built.length, localSaved };
+  } catch (error) {
+    throw wrap(error);
+  }
+}
+
+/** A draft left by a publish that stopped half way: remove it (chunks first, in the same commits) so its number can be used. */
+async function discardDraft(deps: PackStoreDeps, packRef: ReturnType<typeof doc>, version: number, timeoutMs: number): Promise<void> {
+  const versionRef = doc(packRef, "versions", String(version));
+  const existing = await bounded(getDocFromServer(versionRef), timeoutMs);
+  if (!existing.exists()) return;
+  if (existing.get("status") !== "draft") throw new PackStoreError("stale", "That version was already published. Refresh and try again.");
+  const chunks = await bounded(getDocsFromServer(collection(versionRef, "chunks")), timeoutMs);
+  const refs = chunks.docs.map((d) => d.ref);
+  for (let i = 0; i < refs.length; i += 400) {
+    const batch = writeBatch(deps.db);
+    for (const ref of refs.slice(i, i + 400)) batch.delete(ref);
+    await bounded(batch.commit(), timeoutMs);
+  }
+  await bounded(deleteDoc(versionRef), timeoutMs);
+}
+
+// ---------------------------------------------------------------- download
+
+/** A pack that is published in the workspace, and how it compares with this device. */
+export interface RemotePack {
+  packId: string;
+  title: string;
+  level: string;
+  remoteVersion: number;
+  /** The version saved on this device that came from the workspace, if any. */
+  localVersion: number | null;
+  /**
+   * new: not on this device. update: a newer version is published. current: up to date. conflict: this device has a
+   * pack with the same id that did not come from the workspace, so it is left alone.
+   */
+  status: "new" | "update" | "current" | "conflict";
+}
+
+/** The packs published in a workspace, compared with the local repository. One read per pack. */
+export async function listRemotePacks(deps: PackStoreDeps, workspaceId: string): Promise<RemotePack[]> {
+  const timeoutMs = deps.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  if (!online()) throw new PackStoreError("offline", "Getting packs needs a connection.");
+  try {
+    const snap = await bounded(getDocsFromServer(query(collection(deps.db, "workspaces", workspaceId, "packs"), where("visibility", "==", "published"))), timeoutMs);
+    const result: RemotePack[] = [];
+    for (const d of snap.docs) {
+      const remoteVersion = d.get("currentVersion") as number;
+      const local = await deps.repo.get(workspaceId, d.id);
+      let status: RemotePack["status"];
+      if (!local) status = "new";
+      else if (local.origin !== "cloud") status = "conflict";
+      else status = local.version >= remoteVersion ? "current" : "update";
+      result.push({
+        packId: d.id,
+        title: String(d.get("title") ?? d.id),
+        level: String(d.get("level") ?? ""),
+        remoteVersion,
+        localVersion: local?.origin === "cloud" ? local.version : null,
+        status,
+      });
+    }
+    return result.sort((a, b) => a.title.localeCompare(b.title) || a.packId.localeCompare(b.packId));
+  } catch (error) {
+    throw wrap(error);
+  }
+}
+
+/**
+ * Download one published version, check every chunk and the whole version against their checksums, validate the pack,
+ * and save it into the local repository so it can be studied offline. Nothing is saved unless everything checks out.
+ */
+export async function downloadPack(deps: PackStoreDeps, workspaceId: string, packId: string, version?: number): Promise<{ packId: string; version: number }> {
+  const timeoutMs = deps.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  if (!online()) throw new PackStoreError("offline", "Getting packs needs a connection.");
+  try {
+    const packRef = doc(deps.db, "workspaces", workspaceId, "packs", packId);
+    const packSnap = await bounded(getDocFromServer(packRef), timeoutMs);
+    if (!packSnap.exists()) throw new PackStoreError("missing", "That pack is not in this workspace.");
+    const wanted = version ?? ((packSnap.get("currentVersion") as number | undefined) ?? 0);
+    if (wanted < 1) throw new PackStoreError("missing", "That pack has no published version.");
+    // Never replace a build of this person's own that was not published: it has the same pack id by chance or by edit.
+    const own = await deps.repo.get(workspaceId, packId);
+    if (own !== null && own.origin !== "cloud") throw new PackStoreError("stale", "This device has its own copy of that pack.");
+
+    const versionRef = doc(packRef, "versions", String(wanted));
+    const versionSnap = await bounded(getDocFromServer(versionRef), timeoutMs);
+    if (!versionSnap.exists()) throw new PackStoreError("missing", "That version is not on the server.");
+    const manifest = PackVersionDocSchema.safeParse(versionSnap.data());
+    if (!manifest.success || manifest.data.status === "draft" || manifest.data.checksum === undefined) {
+      throw new PackStoreError("corrupt", "The version manifest is not valid.");
+    }
+
+    const chunkSnap = await bounded(getDocsFromServer(collection(versionRef, "chunks")), timeoutMs);
+    const byId = new Map(chunkSnap.docs.map((d) => [d.id, d]));
+    const ordered: { id: string; type: ChunkType; index: number; items: unknown[]; checksum: string }[] = [];
+    for (const id of manifest.data.chunkIds) {
+      const chunk = byId.get(id);
+      if (!chunk) throw new PackStoreError("corrupt", `Chunk ${id} is missing.`);
+      const parsed = ChunkDocSchema.safeParse(chunk.data());
+      if (!parsed.success) throw new PackStoreError("corrupt", `Chunk ${id} is not valid.`);
+      const payload = parsed.data.payload instanceof Uint8Array ? parsed.data.payload : parsed.data.payload.toUint8Array();
+      if ((await sha256HexOf(payload)) !== parsed.data.checksum) throw new PackStoreError("corrupt", `Chunk ${id} failed its checksum.`);
+      if (!(CHUNK_TYPES as readonly string[]).includes(parsed.data.type)) throw new PackStoreError("corrupt", `Chunk ${id} has an unknown type.`);
+      let items: unknown[];
+      try {
+        items = decodeChunkPayload(payload);
+      } catch {
+        throw new PackStoreError("corrupt", `Chunk ${id} could not be read.`);
+      }
+      ordered.push({ id, type: parsed.data.type, index: parsed.data.index, items, checksum: parsed.data.checksum });
+    }
+    if ((await versionChecksum(ordered)) !== manifest.data.checksum) throw new PackStoreError("corrupt", "The version failed its checksum.");
+
+    const sections: Record<"concepts" | "questions" | "examples" | "diagrams", unknown[]> = { concepts: [], questions: [], examples: [], diagrams: [] };
+    for (const chunk of [...ordered].sort((a, b) => a.index - b.index)) {
+      if (chunk.type === "audio") continue; // audio chunks arrive with the audio feature
+      sections[chunk.type].push(...chunk.items);
+    }
+    const checked = PackSchema.safeParse({
+      schemaVersion: 1,
+      id: packId,
+      title: packSnap.get("title"),
+      subjectProfile: packSnap.get("subjectProfile"),
+      level: packSnap.get("level"),
+      language: packSnap.get("language"),
+      concepts: sections.concepts,
+      questions: sections.questions,
+      workedExamples: sections.examples,
+      diagrams: sections.diagrams,
+    });
+    if (!checked.success) throw new PackStoreError("corrupt", "The pack is not valid.");
+
+    await deps.repo.save(workspaceId, checked.data, { version: wanted, origin: "cloud" });
+    deps.onStored?.({ workspaceId, packId, version: wanted });
+    return { packId, version: wanted };
+  } catch (error) {
+    throw wrap(error);
+  }
+}
+
+export interface RefreshResult {
+  /** Packs saved to this device in this round. */
+  downloaded: { packId: string; version: number }[];
+  /** Packs that could not be downloaded, with the reason. They are tried again on the next refresh. */
+  failed: { packId: string; code: PackStoreErrorCode }[];
+  /** Packs left alone because this device has its own pack with the same id. */
+  conflicts: string[];
+  /** Packs published in the workspace, after the refresh. */
+  available: number;
+}
+
+/** "Get packs": download every new or updated published pack. One failure does not stop the others. */
+export async function refreshPacks(deps: PackStoreDeps, workspaceId: string): Promise<RefreshResult> {
+  const remote = await listRemotePacks(deps, workspaceId);
+  const result: RefreshResult = { downloaded: [], failed: [], conflicts: [], available: remote.length };
+  for (const pack of remote) {
+    if (pack.status === "conflict") result.conflicts.push(pack.packId);
+    if (pack.status !== "new" && pack.status !== "update") continue;
+    try {
+      result.downloaded.push(await downloadPack(deps, workspaceId, pack.packId, pack.remoteVersion));
+    } catch (error) {
+      result.failed.push({ packId: pack.packId, code: error instanceof PackStoreError ? error.code : "offline" });
+    }
+  }
+  return result;
+}
+
+export type { Pack };
