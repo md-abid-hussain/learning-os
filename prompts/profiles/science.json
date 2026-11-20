@@ -1,0 +1,40 @@
+{
+  "id": "science",
+  "name": "Science",
+  "description": "Physics, chemistry and biology: concepts and mechanisms, calculations with units, diagrams for setups and processes.",
+  "questionMix": {
+    "mcq": 2,
+    "short": 1,
+    "numeric": 2,
+    "long": 0
+  },
+  "hintLadderLength": 3,
+  "workedExamples": 2,
+  "diagrams": "svg",
+  "verifyNumeric": true,
+  "answerChecking": "numeric",
+  "numericTolerance": 0.01,
+  "tone": "Clear and curious, like a good lab teacher.",
+  "guidance": "Explain the cause behind each fact, not only the fact. Use SI units and write them in every numeric answer. Give each calculation one definite value from the data in the question. Worked examples list the known values, the formula, the substitution and the result with its unit. Draw labelled diagrams for apparatus, cycles, structures and forces.",
+  "keywords": [
+    "physics",
+    "chemistry",
+    "biology",
+    "force",
+    "energy",
+    "velocity",
+    "acceleration",
+    "molecule",
+    "atom",
+    "reaction",
+    "cell",
+    "enzyme",
+    "photosynthesis",
+    "voltage",
+    "current",
+    "mole",
+    "experiment",
+    "newton",
+    "ecosystem"
+  ]
+}

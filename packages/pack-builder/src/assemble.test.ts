@@ -142,7 +142,8 @@ describe("prompts and profiles", () => {
   it("every slot in every template is one the pipeline fills", () => {
     const known: Record<string, string[]> = {
       outline: ["title", "subject", "level", "language", "maxConcepts", "sourceList"],
-      section: ["title", "subject", "level", "language", "tone", "guidance", "conceptTitle", "conceptSummary", "prerequisites", "otherConcepts", "questionMix", "hintCount", "workedExamples"],
+      section: ["title", "subject", "level", "language", "tone", "guidance", "conceptTitle", "conceptSummary", "prerequisites", "otherConcepts", "questionMix", "answerStyle", "hintCount", "workedExamples"],
+      detect: ["title", "profiles"],
       diagram: ["language", "conceptTitle", "conceptSummary", "explanation", "formats"],
       verify: ["stem", "options"],
     };
@@ -161,8 +162,8 @@ describe("prompts and profiles", () => {
     expect(cleanSetting("x".repeat(200))).toHaveLength(80);
   });
 
-  it("ships three subject profiles, and rejects duplicates and bad ones", () => {
-    expect(Object.keys(profiles).sort()).toEqual(["medicine", "programming", "school-maths"]);
+  it("ships the subject profiles, and rejects duplicates and bad ones", () => {
+    expect(Object.keys(profiles).sort()).toEqual(["general", "humanities", "languages", "medicine", "programming", "school-maths", "science"]);
     for (const p of Object.values(profiles)) expect(p.hintLadderLength).toBeLessThanOrEqual(3);
     expect(() => parseProfiles([profiles["medicine"], profiles["medicine"]])).toThrow(/Duplicate/);
     expect(() => parseProfiles([{ id: "x" }])).toThrow();

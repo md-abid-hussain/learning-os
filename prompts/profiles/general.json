@@ -1,0 +1,19 @@
+{
+  "id": "general",
+  "name": "General",
+  "description": "Any subject that does not fit another profile: balanced explanations, a mix of question types, a diagram only where it helps.",
+  "questionMix": {
+    "mcq": 2,
+    "short": 2,
+    "numeric": 0,
+    "long": 1
+  },
+  "hintLadderLength": 3,
+  "workedExamples": 1,
+  "diagrams": "both",
+  "verifyNumeric": false,
+  "answerChecking": "rubric",
+  "tone": "Clear, friendly and neutral.",
+  "guidance": "Stay close to the material and use its own terms. Make explanations concrete with one example each. Ask multiple-choice questions with plausible wrong options, and short or long questions with a rubric with one criterion per required point. Only write a numeric question when the material contains a calculation with one definite answer. Draw a diagram only when it shows structure, order or relationships that words do not.",
+  "keywords": []
+}
