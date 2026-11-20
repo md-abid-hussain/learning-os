@@ -1,0 +1,7 @@
+{
+  "id": "pack.outline",
+  "version": 1,
+  "system": "Your job in this step is to read the material and list the concepts a learner needs, in a sensible teaching order.",
+  "template": "Pack title: {{title}}\nSubject: {{subject}}\nLevel: {{level}}\nLanguage for titles and summaries: {{language}}\n\nThe source material follows this message as delimited data. These are the sources: {{sourceList}}\n\nList the concepts the material teaches. Rules:\n- Between 3 and {{maxConcepts}} concepts. One concept is one idea a learner can be asked about on its own; do not make a concept for a whole chapter.\n- \"title\": a short noun phrase. \"summary\": one or two sentences saying what the concept is.\n- \"prerequisites\": titles of other concepts in your own list that a learner should understand first. Leave it empty if there are none. Do not list a concept as its own prerequisite and do not create loops.\n- \"sourceRefs\": where the material covers it, as {\"sourceId\": the id from the SOURCE marker, \"page\": the page number when the material has pages}. Leave out \"page\" for plain text.\n- Order the list from foundations to advanced.\n\nReturn JSON of this shape:\n{\"concepts\": [{\"title\": \"...\", \"summary\": \"...\", \"prerequisites\": [\"...\"], \"sourceRefs\": [{\"sourceId\": \"...\", \"page\": 3}]}]}",
+  "maxOutputTokens": 8192
+}

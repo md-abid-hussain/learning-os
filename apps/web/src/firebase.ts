@@ -84,6 +84,46 @@ function startAppCheck(app: FirebaseApp): AppCheckState {
   return import.meta.env.DEV ? "debug" : "enforced";
 }
 
+/**
+ * The temporary credits project, used ONLY for AI calls (the paid models). Development only: `import.meta.env.DEV` is a
+ * build-time constant, so a production build removes this block and the values with it. Sign-in and Firestore never use it.
+ */
+const creditsConfig = import.meta.env.DEV
+  ? {
+      apiKey: import.meta.env.VITE_QUOTA_FIREBASE_API_KEY,
+      authDomain: import.meta.env.VITE_QUOTA_FIREBASE_AUTH_DOMAIN,
+      projectId: import.meta.env.VITE_QUOTA_FIREBASE_PROJECT_ID,
+      appId: import.meta.env.VITE_QUOTA_FIREBASE_APP_ID,
+      messagingSenderId: import.meta.env.VITE_QUOTA_FIREBASE_MESSAGING_SENDER_ID,
+    }
+  : null;
+
+/** True when the credits project is configured (development only). */
+export const hasCreditsProject = Boolean(creditsConfig?.apiKey && creditsConfig.projectId && creditsConfig.appId);
+
+/** The project id of the credits project, for the dev page and the build report. Not a secret. */
+export const creditsProjectId: string | undefined = import.meta.env.DEV ? import.meta.env.VITE_QUOTA_FIREBASE_PROJECT_ID : undefined;
+
+let creditsAi: AI | null = null;
+
+/**
+ * An AI instance on the credits project. Null when it is not configured.
+ *
+ * App Check's debug mode is one module-wide switch, not a per-app setting: once `startAppCheck` has turned it on for the
+ * default app, every app on the page exchanges the SAME debug token, whatever provider it was given. So this app uses the
+ * same debug mode, and that one token (VITE_APPCHECK_DEBUG_TOKEN, or the one printed in the console) must be registered in
+ * BOTH projects' consoles (App Check > Apps > Manage debug tokens).
+ */
+export function getCreditsAI(): AI | null {
+  // The DEV check is a build-time constant: a production build drops the rest of this function with it.
+  if (!import.meta.env.DEV || !hasCreditsProject || !creditsConfig) return null;
+  if (creditsAi) return creditsAi;
+  const app = initializeApp(creditsConfig, "credits");
+  initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider("local-development-only"), isTokenAutoRefreshEnabled: true });
+  creditsAi = getAI(app, { backend: new GoogleAIBackend(), useLimitedUseAppCheckTokens: true });
+  return creditsAi;
+}
+
 /** Firebase services, created once. Returns null when the app has no configuration yet. */
 export function getServices(): Services | null {
   if (!isConfigured) return null;

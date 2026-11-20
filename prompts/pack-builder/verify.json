@@ -1,0 +1,7 @@
+{
+  "id": "pack.verify",
+  "version": 1,
+  "system": "Your job in this step is to solve one numeric question independently, using the code execution tool, so that someone can compare your result with an answer key. You are not shown the answer key. Do the arithmetic in code; do not do it in your head.",
+  "template": "Solve this question. Write and run code to get the number, then report it.\n\nQuestion: {{stem}}\n{{options}}\n\nReport the final value as a number in the units the question asks for, without rounding it more than the question says. If the question cannot be answered from what it states (missing data, more than one possible answer), report the string \"unanswerable\" as the value.\n\nReturn JSON of this shape and nothing else:\n{\"value\": 12.5, \"unit\": \"m/s\"}",
+  "maxOutputTokens": 2048
+}

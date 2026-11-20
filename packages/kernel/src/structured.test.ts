@@ -1,0 +1,82 @@
+import { describe, expect, it } from "vitest";
+import { z } from "zod";
+import { StructuredOutputError, createKernel, extractJson, runStructured } from "./index";
+import { createFakeAdapter, testEnv } from "./testing";
+
+const Shape = z.object({ name: z.string(), score: z.number().int().min(0) });
+const parts = [{ type: "text" as const, text: "Make one." }];
+const kernelFor = (replies: string[], over: Parameters<typeof testEnv>[0] = {}) => {
+  const adapter = createFakeAdapter((_req, n) => replies[Math.min(n, replies.length - 1)] ?? "");
+  const kernel = createKernel({ adapter, env: () => testEnv(over), limits: { buckets: false, retry: false } });
+  return { adapter, kernel };
+};
+
+describe("extractJson", () => {
+  it.each([
+    ["plain", '{"a":1}', { a: 1 }],
+    ["fenced", 'Here you go:\n```json\n{"a":1}\n```', { a: 1 }],
+    ["fenced without a language", '```\n[1,2]\n```', [1, 2]],
+    ["surrounded by prose", 'Sure! {"a":{"b":"}"}} Hope that helps.', { a: { b: "}" } }],
+    ["array", "[1,2,3]", [1, 2, 3]],
+  ])("%s", (_n, text, expected) => expect(extractJson(text)).toEqual(expected));
+
+  it("returns undefined when there is no JSON", () => {
+    expect(extractJson("no json here")).toBeUndefined();
+    expect(extractJson('{"a":')).toBeUndefined();
+  });
+});
+
+describe("runStructured", () => {
+  it("returns the validated value with no repair when the first answer is good", async () => {
+    const { kernel, adapter } = kernelFor(['{"name":"x","score":3}']);
+    const result = await runStructured(kernel, { kind: "classify", parts }, Shape);
+    expect(result).toMatchObject({ status: "done", value: { name: "x", score: 3 }, repaired: false, usage: { calls: 1 } });
+    expect(adapter.calls).toHaveLength(1);
+  });
+
+  it("makes exactly one repair attempt that carries the validation error, then succeeds", async () => {
+    const { kernel, adapter } = kernelFor(['{"name":"x","score":-1}', '{"name":"x","score":1}']);
+    const result = await runStructured(kernel, { kind: "classify", parts }, Shape);
+    expect(result).toMatchObject({ status: "done", value: { score: 1 }, repaired: true, usage: { calls: 2 } });
+    expect(adapter.calls).toHaveLength(2);
+    const repair = adapter.calls[1]?.parts.map((p) => (p.type === "text" ? p.text : "")).join("\n") ?? "";
+    expect(repair).toContain("Make one.");
+    expect(repair).toContain("score");
+    expect(repair).toContain('"score":-1');
+    // The repair is one turn, not a chat, so it can also run on the device.
+    expect(adapter.calls[1]?.history).toBeUndefined();
+  });
+
+  it("repairs output that is not JSON at all", async () => {
+    const { kernel } = kernelFor(["I cannot do that", '{"name":"y","score":0}']);
+    expect(await runStructured(kernel, { kind: "classify", parts }, Shape)).toMatchObject({ repaired: true, value: { name: "y" } });
+  });
+
+  it("fails with a typed error after the single repair and never makes a third call", async () => {
+    const { kernel, adapter } = kernelFor(['{"name":1}', '{"name":2}', '{"name":"x","score":1}']);
+    const error = await runStructured(kernel, { kind: "classify", parts }, Shape).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(StructuredOutputError);
+    expect(error).toMatchObject({ code: "SCHEMA_MISMATCH", attempts: 2 });
+    expect((error as StructuredOutputError).issues).toContain("name");
+    expect(adapter.calls).toHaveLength(2);
+  });
+
+  it("reports INVALID_JSON when the repair is still not JSON", async () => {
+    const { kernel } = kernelFor(["nope", "still nope"]);
+    await expect(runStructured(kernel, { kind: "classify", parts }, Shape)).rejects.toMatchObject({ code: "INVALID_JSON" });
+  });
+
+  it("returns the queue receipt when the task waits for a connection", async () => {
+    const { kernel, adapter } = kernelFor(["{}"], { online: false, device: "unavailable" });
+    const result = await runStructured(kernel, { kind: "classify", parts }, Shape);
+    expect(result.status).toBe("queued");
+    expect(adapter.calls).toHaveLength(0);
+  });
+
+  it("does not catch other errors", async () => {
+    const adapter = createFakeAdapter(() => new Error("offline"));
+    const kernel = createKernel({ adapter, env: () => testEnv(), limits: { buckets: false, retry: false } });
+    await expect(runStructured(kernel, { kind: "classify", parts }, Shape)).rejects.toThrow("offline");
+    expect(adapter.calls).toHaveLength(1);
+  });
+});

@@ -1,0 +1,12 @@
+{
+  "id": "medicine",
+  "name": "Medicine",
+  "description": "Medical and health sciences: mechanisms and clinical reasoning, rubric-marked written answers, flow diagrams for pathways.",
+  "questionMix": { "mcq": 3, "short": 2, "numeric": 1, "long": 1 },
+  "hintLadderLength": 3,
+  "workedExamples": 1,
+  "diagrams": "mermaid",
+  "verifyNumeric": true,
+  "tone": "Precise and professional, with the vocabulary a student at this level is expected to use.",
+  "guidance": "Explain the mechanism, not only the fact: what causes what, and what happens when it fails. Use the terms and units from the material (for example mL/min, mmHg). Write clinical vignette multiple-choice questions where the material allows, with plausible wrong options. Written questions need a rubric with one criterion per required point. Use flow diagrams for pathways and feedback loops. Never give dosing or treatment advice that the material does not state."
+}
