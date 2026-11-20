@@ -9,7 +9,7 @@ Read this before you start. What the product is and how it is built: [PLAN.md](P
 - Never enable billing, add a server (Functions, Storage), or call an AI model outside Firebase AI Logic. Every AI call from a screen goes through the Kernel in `packages/kernel`.
 - Never force-push, skip hooks, or commit to `main` directly. Work on your own branch and merge through a pull request.
 - Stay inside the paths your brief gives you. A small additive change to a shared contract (`packages/schema`, the Kernel's public types) is allowed when your task needs it: call it out in the pull request. Anything larger is a stop (see "When to stop").
-- If you write or change wording that describes the product (README, docs, UI copy that states what the product does), use the `claimkeeper:claims` skill and register the new places. You may not change what a tracked claim means.
+- If you write or change wording that describes the product (README, docs, UI copy that states what the product does), use the `claimkeeper:claims` skill and keep it consistent with the tracked claims. You may not change what a tracked claim means. The claims tool reads the main checkout, so it cannot register places from your branch: list them in the pull request under "Claims to register" (claim id, file, exact wording). That list does not block your merge; the coordinator registers it afterwards.
 
 ## Commands
 
@@ -40,7 +40,8 @@ One cycle is: review, fix every "fix before merge" finding, run the gate again.
 - **The review runs in a fresh subagent, not in your own context.** Give it the diff (`git diff origin/main...HEAD`), the design documents that govern the change, and the checks below. Do not give it your summary of what the code does. You wrote the code against your own understanding of it; a reader without that understanding finds what you cannot.
 - Tell the reviewer to check the change **against the system design and decision records**, not only for internal bugs, and to verify each finding by reading the code before keeping it.
 - A finding is "fix before merge" when a user, a teacher or another package can hit it, when it breaks a hard rule, or when it contradicts the design. Everything else is a follow-up.
-- Stop reviewing when a cycle returns no "fix before merge" finding. If the third cycle still returns one, do not merge: stop and report.
+- Stop reviewing when a cycle returns no "fix before merge" finding.
+- The third cycle is the last review. If it returns "fix before merge" findings and you fix every one with small, local changes and the gate is green, merge: there is no fourth review. Say in the pull request that the cycle 3 fixes were not re-reviewed and list them. Stop and report only if a cycle 3 finding cannot be fixed, or its fix is a redesign rather than a local change.
 
 Which reviews to run, by what the change touches (run every row that applies):
 
@@ -52,7 +53,7 @@ Which reviews to run, by what the change touches (run every row that applies):
 | `firestore.rules`, document schemas | `firebase-security-rules-auditor` on the final rules (re-run after every fix; merge needs 4 of 5 or better and no major finding open) and the `security-review` skill. Every rule change has an emulator test that fails without it |
 | Sign-in, tokens, App Check, anything a stranger can reach | `security-review` skill |
 | AI calls, prompts, the Pack Builder, agents | Confirm every call goes through the Kernel and Firebase AI Logic, read the `firebase-ai-logic-basics` skill for the API you use, test with a fake model adapter (structure, not wording), and state what was run against a real model and what was not |
-| Product wording | `claimkeeper:claims` skill; the claims check must be clean |
+| Product wording | `claimkeeper:claims` skill; no wording may contradict a tracked claim; new places listed under "Claims to register" |
 
 ### 4. Merge it yourself
 
@@ -69,7 +70,7 @@ After merging: mark the task's Linear issue Done with the pull request link and 
 
 ### 5. When to stop and report instead of merging
 
-- The third review cycle still has a "fix before merge" finding, or the gate cannot be made green.
+- A cycle 3 finding cannot be fixed with a small, local change, or the gate cannot be made green.
 - The fix needs a product or design decision the documents do not settle. Say what the options are and which you recommend.
 - You would have to change another session's area, redesign a shared contract, or resolve a conflict with `main` that is not mechanical.
 - A tracked claim's meaning would change, or the change makes a published number untrue (capacity, limits, speed).

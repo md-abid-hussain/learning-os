@@ -141,10 +141,46 @@
       "kind": "text",
       "path": "docs/design/screen-specs.md",
       "rev": 1,
-      "note": "cloud-only state",
       "anchor": "Offline tutoring needs Chrome on a capable desktop or laptop",
-      "line": 564
+      "line": 564,
+      "note": "cloud-only state"
+    },
+    {
+      "id": "m16",
+      "kind": "text",
+      "path": "apps/web/src/pages/SignIn.tsx",
+      "rev": 1,
+      "note": "sign-in pitch",
+      "anchor": "Tutoring on capable devices.",
+      "line": 24
+    },
+    {
+      "id": "m17",
+      "kind": "text",
+      "path": "apps/web/src/components/ai/ModelStatus.tsx",
+      "rev": 1,
+      "note": "model status, no local model",
+      "anchor": "Offline tutoring needs Chrome on a capable desktop or laptop.",
+      "line": 62
+    },
+    {
+      "id": "m18",
+      "kind": "text",
+      "path": "apps/web/src/components/ai/ModelStatus.tsx",
+      "rev": 1,
+      "note": "model status, ready",
+      "anchor": "Hints, explanations and grading now run on this device, online or off.",
+      "line": 55
+    },
+    {
+      "id": "m19",
+      "kind": "text",
+      "path": "apps/web/src/shell/StatusChips.tsx",
+      "rev": 1,
+      "note": "offline popover",
+      "anchor": "On-device tutoring still works. Your progress is saved on this device and syncs when you're back online.",
+      "line": 34
     }
   ],
-  "next": 16
+  "next": 20
 }
