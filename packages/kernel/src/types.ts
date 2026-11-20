@@ -35,6 +35,10 @@ export type CloudNeed =
   | "audio"
   | "video"
   | "long-output"
+  /** The text is in a language the on-device model does not answer in (it answers in English only at launch). */
+  | "non-english"
+  /** The learner asked for the cloud, for example to check a grade the device was unsure of. */
+  | "learner-chose-cloud"
   /** The deepest (and slowest) cloud model, for hard problems and pack builds in deep mode. */
   | "deep";
 

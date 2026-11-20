@@ -4,14 +4,13 @@ import { refreshDeviceStatus } from "@/ai/runtime";
 import { isConfigured } from "@/firebase";
 import { Device } from "@/pages/Device";
 import { Library } from "@/pages/Library";
-import { PackHome } from "@/pages/pack/PackHome";
-import { PackLayout } from "@/pages/pack/PackLayout";
 import { SignIn } from "@/pages/SignIn";
 import { SignInFinish } from "@/pages/SignInFinish";
 import { NotBuilt, NotFound } from "@/pages/States";
 import { Today } from "@/pages/Today";
 import { Welcome } from "@/pages/Welcome";
-import { KernelLab } from "@/views/KernelLab";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Page } from "@/pages/Page";
 import { Setup } from "@/pages/Setup";
 import { DEV_ROUTES } from "@/routes/dev";
 import { RequireApp, RequireAuth, RootRedirect, ShellRoute, WorkspaceNotFound } from "@/routes/guards";
@@ -63,9 +62,33 @@ const STUBS: { app: AppId; path: string }[] = [
   { app: "plan", path: "plan" },
 ];
 
-/** The screens under a pack that are built in the following pull requests of wave 3. */
+// The study screens carry the Markdown and formula renderer (KaTeX), the largest part of the app. They load when a pack is
+// opened, as separate files that the service worker caches with the rest of the shell, so they still open offline.
+const PackLayout = lazy(() => import("@/pages/pack/PackLayout").then((m) => ({ default: m.PackLayout })));
+const PackHome = lazy(() => import("@/pages/pack/PackHome").then((m) => ({ default: m.PackHome })));
+const Learn = lazy(() => import("@/pages/pack/Learn").then((m) => ({ default: m.Learn })));
+const KernelLab = lazy(() => import("@/views/KernelLab").then((m) => ({ default: m.KernelLab })));
+
+function Later({ children }: { children: ReactNode }) {
+  return (
+    <Suspense
+      fallback={
+        <Page>
+          <div role="status" className="space-y-4">
+            <p className="sr-only">Opening…</p>
+            <Skeleton className="h-8 w-2/3" />
+            <Skeleton className="h-32 w-full" />
+          </div>
+        </Page>
+      }
+    >
+      {children}
+    </Suspense>
+  );
+}
+
+/** The screens under a pack that are built in the following pull requests of wave 3 (Learn is built). */
 const PACK_SCREENS = [
-  { path: "learn/:conceptId", title: "Learn" },
   { path: "practice/:setId?", title: "Practice" },
   { path: "cards", title: "Cards" },
 ];
@@ -103,8 +126,9 @@ export function App() {
         <Route path="/w/:wid/welcome" element={inShell(null, <Welcome />)} />
         <Route path="/w/:wid/today" element={inShell("today", <Today />)} />
         <Route path="/w/:wid/library" element={inShell("library", <Library />)} />
-        <Route path="/w/:wid/packs/:packId" element={inShell("library", <PackLayout />)}>
-          <Route index element={<PackHome />} />
+        <Route path="/w/:wid/packs/:packId" element={inShell("library", <Later><PackLayout /></Later>)}>
+          <Route index element={<Later><PackHome /></Later>} />
+          <Route path="learn/:conceptId" element={<Later><Learn /></Later>} />
           {PACK_SCREENS.map(({ path, title }) => (
             <Route key={path} path={path} element={<NotBuilt title={title} wave="the next release" />} />
           ))}
@@ -113,7 +137,7 @@ export function App() {
         {STUBS.map(({ app, path }) => (
           <Route key={path} path={`/w/:wid/${path}`} element={inShell(app, <Stub app={app} />)} />
         ))}
-        {DEV_ROUTES && <Route path="/w/:wid/dev/kernel" element={inShell(null, <KernelLab />)} />}
+        {DEV_ROUTES && <Route path="/w/:wid/dev/kernel" element={inShell(null, <Later><KernelLab /></Later>)} />}
         {PackBuilderLab && (
           <Route
             path="/w/:wid/dev/pack-builder"
