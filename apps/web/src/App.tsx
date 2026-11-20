@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, type ReactNode } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router";
 import { refreshDeviceStatus } from "@/ai/runtime";
 import { isConfigured } from "@/firebase";
@@ -14,6 +14,14 @@ import { Setup } from "@/pages/Setup";
 import { DEV_ROUTES } from "@/routes/dev";
 import { RequireApp, RequireAuth, RootRedirect, ShellRoute, WorkspaceNotFound } from "@/routes/guards";
 import { APP_BY_ID, type AppId } from "@/shell/nav";
+
+/**
+ * The Pack Builder lab pulls in pdf.js, so it loads on demand, and only where developer routes exist: `DEV_ROUTES` is a
+ * build-time constant, so a production build without them drops the page, pdf.js and its worker.
+ */
+// The condition is written out here (the same as DEV_ROUTES) because the bundler folds it only when it sits next to the import.
+const PackBuilderLab =
+  import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEV_ROUTES === "true" ? lazy(() => import("@/views/PackBuilderLab").then((m) => ({ default: m.PackBuilderLab }))) : null;
 
 /** The wave each not-yet-built app screen ships in, from the screen specs. */
 const WAVE: Record<AppId, string> = {
@@ -91,6 +99,17 @@ export function App() {
           <Route key={path} path={`/w/:wid/${path}`} element={inShell(app, <Stub app={app} />)} />
         ))}
         {DEV_ROUTES && <Route path="/w/:wid/dev/kernel" element={inShell(null, <KernelLab />)} />}
+        {PackBuilderLab && (
+          <Route
+            path="/w/:wid/dev/pack-builder"
+            element={inShell(
+              null,
+              <Suspense fallback={null}>
+                <PackBuilderLab />
+              </Suspense>,
+            )}
+          />
+        )}
 
         <Route path="/settings" element={<Navigate to="/settings/device" replace />} />
         <Route path="/settings/device" element={inShell(null, <Device />)} />
