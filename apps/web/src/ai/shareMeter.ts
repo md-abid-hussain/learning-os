@@ -8,7 +8,8 @@ import { storage } from "../lib/storage";
  */
 
 /** Why a cloud run was in the cloud. `fell-back` means the device was tried and the SDK moved the call to the cloud. */
-export type CloudReason = RouteReason | "fell-back";
+/** `needs-*` split "needed a cloud feature" by what was needed, so the meter can say "needed a PDF". */
+export type CloudReason = RouteReason | "fell-back" | "needs-pdf" | "needs-search" | "needs-tools" | "needs-long-output" | "needs-audio-video";
 
 export interface DayCounts {
   device: number;
@@ -37,14 +38,24 @@ export function dayKey(time: number): DayKey {
 const emptyDay = (): DayCounts => ({ device: 0, cloud: 0, kinds: {}, cloudReasons: {} });
 
 /** Why this trace's cloud run was in the cloud. */
-export function cloudReasonOf(trace: Pick<Trace, "fellBack" | "reason">): CloudReason {
-  return trace.fellBack ? "fell-back" : trace.reason;
+export function cloudReasonOf(trace: Pick<Trace, "fellBack" | "reason" | "needs">): CloudReason {
+  // An escalation names its own reason; it is also a fall back from the planned device run, so it is checked first.
+  if (trace.reason.startsWith("escalated-")) return trace.reason;
+  if (trace.fellBack) return "fell-back";
+  if (trace.reason === "needs-cloud-capability") {
+    const needs = trace.needs ?? [];
+    if (needs.includes("pdf")) return "needs-pdf";
+    if (needs.some((n) => n.startsWith("tools."))) return needs.includes("tools.search") ? "needs-search" : "needs-tools";
+    if (needs.includes("long-output")) return "needs-long-output";
+    if (needs.includes("audio") || needs.includes("video")) return "needs-audio-video";
+  }
+  return trace.reason;
 }
 
 /** Add one finished run. Pure: returns a new object and prunes days older than `KEEP_DAYS`. */
 export function recordRun(
   data: MeterData,
-  run: { target: RunTarget; kind: TaskKind; fellBack: boolean; reason: RouteReason; at: number },
+  run: { target: RunTarget; kind: TaskKind; fellBack: boolean; reason: RouteReason; needs?: Trace["needs"]; at: number },
 ): MeterData {
   const key = dayKey(run.at);
   const day = data[key] ?? emptyDay();
@@ -156,6 +167,7 @@ export function recordTrace(trace: Trace): void {
     kind: trace.kind,
     fellBack: trace.fellBack,
     reason: trace.reason,
+    needs: trace.needs,
     at: trace.startedAt,
   });
   storage.set(METER_KEY, JSON.stringify(data));

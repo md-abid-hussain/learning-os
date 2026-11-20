@@ -1,4 +1,4 @@
-import type { InferenceMode, RouteReason, SamplingMode, Trace } from "@learning-os/kernel";
+import type { CloudNeed, InferenceMode, RouteReason, SamplingMode, Trace } from "@learning-os/kernel";
 import { DEFAULT_MODELS, modelRoute } from "@/ai/firebaseAdapter";
 import { hasCreditsProject } from "@/firebase";
 
@@ -26,6 +26,9 @@ export const REASON_SHORT: Record<RouteReason, string> = {
   "local-model-ready": "this device's model is ready",
   "local-model-not-ready": "this device's model isn't ready yet",
   "no-local-model": "no on-device model here",
+  "escalated-invalid-output": "checked by the cloud because the device's answer was unusable",
+  "escalated-low-confidence": "checked by the cloud because the device was unsure",
+  "escalated-no-first-word": "the cloud answered because the device was taking too long to start",
 };
 
 /** Full sentences for the "Why" row of the trace drawer. */
@@ -40,7 +43,41 @@ export const REASON_LONG: Record<RouteReason, string> = {
   "local-model-ready": "This was short enough for this device, and its model was ready.",
   "local-model-not-ready": "This device's model wasn't ready yet, so the cloud answered.",
   "no-local-model": "This device can't run the on-device model, so the cloud answered.",
+  "escalated-invalid-output": "The device's answer still wasn't usable after a second try, so the cloud answered.",
+  "escalated-low-confidence": "Checked by the cloud because the device was unsure.",
+  "escalated-no-first-word": "The device was taking too long to start, so the cloud answered.",
 };
+
+/** What a task needed from the cloud, in plain words, most telling first. */
+const NEED_WORDS: [CloudNeed, string][] = [
+  ["pdf", "needed a PDF"],
+  ["tools.search", "needed a web search"],
+  ["tools.code", "needed to run code"],
+  ["tools.functions", "needed a tool"],
+  ["audio", "needed audio"],
+  ["video", "needed video"],
+  ["chat", "needed a conversation"],
+  ["long-output", "needed a long answer"],
+  ["non-english", "was not in English"],
+  ["learner-chose-cloud", "was one you sent to the cloud"],
+  ["cloud-first", "is work only the cloud does"],
+  ["deep", "needed the deepest model"],
+];
+
+/** The handoff reason in a few plain words: "too long for this device", "needed a PDF", "checked by the cloud because the device was unsure". */
+export function handoffShort(trace: Pick<Trace, "reason" | "needs">): string {
+  if (trace.reason === "needs-cloud-capability") {
+    const found = NEED_WORDS.find(([need]) => trace.needs?.includes(need));
+    if (found) return found[1];
+  }
+  return REASON_SHORT[trace.reason];
+}
+
+/** The same as a sentence for the trace drawer. */
+export function handoffLong(trace: Pick<Trace, "reason" | "needs">): string {
+  const words = trace.reason === "needs-cloud-capability" ? handoffShort(trace) : null;
+  return words && words !== REASON_SHORT[trace.reason] ? `The cloud answered because this task ${words}.` : REASON_LONG[trace.reason];
+}
 
 export const MODE_LABEL: Record<InferenceMode, string> = {
   PREFER_ON_DEVICE: "Prefer on device",

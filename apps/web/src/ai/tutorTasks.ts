@@ -15,7 +15,6 @@ export function explainTask(input: ExplainInput): Task {
     system: request.system,
     parts: request.parts,
     maxOutputTokens: request.maxOutputTokens,
-    urgency: "interactive",
     ...(isEnglish(input.language) ? {} : { needs: ["non-english" as const] }),
   };
 }

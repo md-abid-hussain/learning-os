@@ -133,10 +133,14 @@ describe("gradeAnswer through the Kernel with a fake model", () => {
     expect(second).toContain("at most 1 marks");
   });
 
-  it("gives up after one repair with a typed error, never a grade", async () => {
-    const { adapter, kernel } = kernelFor(["not json", "still not json"]);
-    await expect(gradeAnswer(kernel, written, "x", { language: "en" })).rejects.toBeInstanceOf(StructuredOutputError);
-    expect(adapter.calls).toHaveLength(2);
+  it("gives up with a typed error, never a grade, after the repair and (online) one try in the cloud", async () => {
+    const online = kernelFor(["not json", "still not json", "nor this"], { device: "ready" });
+    await expect(gradeAnswer(online.kernel, written, "x", { language: "en" })).rejects.toBeInstanceOf(StructuredOutputError);
+    expect(online.adapter.calls.map((c) => c.mode)).toEqual(["PREFER_ON_DEVICE", "PREFER_ON_DEVICE", "ONLY_IN_CLOUD"]);
+    // Offline there is nowhere to move it: two tries on the device, then the error.
+    const offline = kernelFor(["not json", "still not json"], { device: "ready", online: false });
+    await expect(gradeAnswer(offline.kernel, written, "x", { language: "en" })).rejects.toBeInstanceOf(StructuredOutputError);
+    expect(offline.adapter.calls).toHaveLength(2);
   });
 
   it("goes to the cloud when the learner asks for it, even with a ready device model", async () => {
@@ -170,7 +174,8 @@ describe("gradeAnswer through the Kernel with a fake model", () => {
   it("never sends a grade to the cloud in a device-only workspace", async () => {
     const { adapter, kernel } = kernelFor([JSON.stringify(raw())], { device: "unavailable", policyDeviceOnly: true });
     await expect(gradeAnswer(kernel, written, "x", { language: "en" })).rejects.toBeInstanceOf(KernelError);
-    await expect(gradeAnswer(kernel, written, "x", { language: "en", cloud: true })).rejects.toMatchObject({ code: "NEEDS_CLOUD_BUT_DEVICE_ONLY" });
+    // A cloud check cannot leave a device-only workspace: it stays, with the reason.
+    await expect(gradeAnswer(kernel, written, "x", { language: "en", cloud: true })).resolves.toEqual({ status: "stayed", why: "device-only" });
     expect(adapter.calls).toHaveLength(0);
   });
 

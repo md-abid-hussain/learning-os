@@ -1,3 +1,5 @@
+import type { EscalationReason } from "./policy";
+
 /** The four inference modes of the Firebase AI Logic hybrid SDK. */
 export type InferenceMode = "PREFER_ON_DEVICE" | "ONLY_ON_DEVICE" | "PREFER_IN_CLOUD" | "ONLY_IN_CLOUD";
 
@@ -28,6 +30,8 @@ export type TaskKind =
   | "pack.section"
   | "pack.diagram"
   | "pack.verify"
+  /** One small step of a pack built on the device from short notes. */
+  | "pack.quick"
   | "agent"
   | "probe"
   /** A tiny on-device run that loads the model into memory before the first real answer. Never shown or counted. */
@@ -47,6 +51,8 @@ export type CloudNeed =
   | "non-english"
   /** The learner asked for the cloud, for example to check a grade the device was unsure of. */
   | "learner-chose-cloud"
+  /** The kind of task is cloud-only by the handoff policy (see `TASK_PROFILES`). Added by the Kernel, never by a screen. */
+  | "cloud-first"
   /** The deepest (and slowest) cloud model, for hard problems and pack builds in deep mode. */
   | "deep";
 
@@ -58,8 +64,10 @@ export interface TaskSpec {
   /** `device-only` keeps the input on the device whatever happens. */
   privacy?: "device-only" | "any";
   urgency?: "interactive" | "background";
-  /** Can the input be split and processed piece by piece on the device? */
+  /** Can the input be split and processed piece by piece on the device? Defaults to the kind's profile. */
   chunkable?: boolean;
+  /** Set by the Kernel when it re-runs a task in the cloud for this reason. */
+  escalation?: EscalationReason;
   /** Default true: cloud work requested offline waits in the queue. */
   queueIfOffline?: boolean;
 }
@@ -88,7 +96,13 @@ export type RouteReason =
   | "device-too-slow"
   | "local-model-ready"
   | "local-model-not-ready"
-  | "no-local-model";
+  | "no-local-model"
+  /** Moved to the cloud: the structured answer was still invalid after the repair attempt. */
+  | "escalated-invalid-output"
+  /** Moved to the cloud: the device was unsure of its grade. */
+  | "escalated-low-confidence"
+  /** Moved to the cloud: the device had not produced a first word within its time limit. */
+  | "escalated-no-first-word";
 
 export type RejectCode =
   | "NEEDS_LOCAL_MODEL"
@@ -208,4 +222,6 @@ export interface Trace {
   tokensEstimated?: boolean;
   /** Sampling mode of an on-device run, as the session actually used it. */
   sampling?: SamplingMode;
+  /** What the task needed from the cloud, so the wording can say "needed a PDF" rather than "needed a cloud feature". */
+  needs?: CloudNeed[];
 }

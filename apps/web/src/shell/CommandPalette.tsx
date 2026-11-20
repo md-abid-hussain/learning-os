@@ -86,9 +86,7 @@ export function CommandPalette({ items }: { items: PaletteItem[] }) {
     const kernel = getKernel();
     const task = {
       kind: "classify" as const,
-      urgency: "interactive" as const,
       queueIfOffline: false,
-      maxOutputTokens: 16,
       system:
         "You route a short request to one action. Reply with exactly one action id from the list, or the word none. Never explain.\n" +
         items.map((item) => `${item.id}: ${item.label}`).join("\n"),

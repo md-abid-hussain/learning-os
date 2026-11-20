@@ -1,4 +1,5 @@
 import { ON_DEVICE_INPUT_BUDGET } from "./limits";
+import { escalationDecision, profileOf } from "./policy";
 import type { CloudNeed, Decision, Env, InferenceMode, ModelClass, RouteReason, TaskSpec } from "./types";
 
 const run = (
@@ -20,13 +21,23 @@ function cloudClassFor(needs: CloudNeed[]): ModelClass {
  * Rules are checked in order and the first match wins.
  */
 export function route(task: TaskSpec, env: Env): Decision {
-  const needs = task.needs ?? [];
+  const profile = profileOf(task.kind);
+  // A task re-run for an escalation goes where the policy says, or (when the policy forbids it) routes as usual.
+  if (task.escalation) {
+    const moved = escalationDecision(task, env, task.escalation);
+    if (moved.escalate) return moved.decision;
+  }
+  // A kind that is cloud-only by policy needs the cloud like a PDF does; a screen never says so.
+  const needs: CloudNeed[] = profile.start === "cloud" ? [...(task.needs ?? []), "cloud-first"] : (task.needs ?? []);
   const needsCloud = needs.length > 0;
   const deviceOnly = task.privacy === "device-only" || env.policyDeviceOnly;
   const deviceReady = env.device === "ready";
   const cloudAllowed = !env.cloudBudgetExhausted;
   const canQueue = task.queueIfOffline !== false;
-  const tooLarge = task.inputTokensEst > ON_DEVICE_INPUT_BUDGET[env.platform];
+  const budget = profile.start === "device" ? Math.min(ON_DEVICE_INPUT_BUDGET[env.platform], profile.deviceInputTokens) : ON_DEVICE_INPUT_BUDGET[env.platform];
+  const tooLarge = task.inputTokensEst > budget;
+  const chunkable = task.chunkable ?? profile.chunkable;
+  const urgency = task.urgency ?? profile.urgency;
 
   // 0. Contradiction: the task cannot run on the device, and may not leave it.
   if (needsCloud && deviceOnly) {
@@ -45,7 +56,7 @@ export function route(task: TaskSpec, env: Env): Decision {
   // 2. Input must stay on the device (task setting or workspace policy).
   if (deviceOnly) {
     if (!deviceReady) return { action: "reject", code: "NEEDS_LOCAL_MODEL", reason: "policy-device-only" };
-    if (tooLarge && !task.chunkable) {
+    if (tooLarge && !chunkable) {
       return { action: "reject", code: "TOO_LARGE_FOR_DEVICE", reason: "policy-device-only" };
     }
     return run("device", "ONLY_ON_DEVICE", "device", "policy-device-only", tooLarge);
@@ -53,7 +64,7 @@ export function route(task: TaskSpec, env: Env): Decision {
 
   // 3. Input larger than the on-device budget.
   if (tooLarge) {
-    if (deviceReady && task.chunkable) {
+    if (deviceReady && chunkable) {
       const mode = env.online && cloudAllowed ? "PREFER_ON_DEVICE" : "ONLY_ON_DEVICE";
       return run("device", mode, "device", "chunked-for-device", true);
     }
@@ -79,7 +90,7 @@ export function route(task: TaskSpec, env: Env): Decision {
   // 6. Local model ready.
   if (deviceReady) {
     // A device measured as slow sends interactive work to the cloud, and falls back to itself.
-    if (env.deviceSpeed === "slow" && (task.urgency ?? "interactive") === "interactive") {
+    if (env.deviceSpeed === "slow" && urgency === "interactive") {
       return run("cloud", "PREFER_IN_CLOUD", "cloudFast", "device-too-slow");
     }
     // The SDK falls back to the cloud by itself if the local run fails.

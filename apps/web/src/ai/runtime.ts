@@ -256,8 +256,6 @@ async function warmUp(): Promise<void> {
       kind: "warmup",
       parts: [{ type: "text", text: "Reply with the word ready." }],
       privacy: "device-only",
-      urgency: "background",
-      maxOutputTokens: 8,
     });
   } catch {
     // Not ready after all, or the run failed: nothing to warm, and the next status check may try again.
