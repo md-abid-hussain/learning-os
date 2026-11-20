@@ -1,0 +1,7 @@
+{
+  "id": "pack.device.hints",
+  "version": 1,
+  "system": "Your job in this step is to write hints for practice questions. A hint helps a learner start; it never gives the final answer away.",
+  "template": "Pack title: {{title}}\n\nConcept: {{conceptTitle}}\n\nBelow are numbered practice questions with their answers. For each question write {{hintCount}} hints, each a little more helpful than the last. The first points to the idea to think about; the next points to the first step. No hint may state the answer or quote it. The questions follow as delimited data.\n\nReturn JSON of this shape:\n{\"ladders\": [{\"question\": 1, \"hints\": [\"...\", \"...\"]}]}",
+  "maxOutputTokens": 1000
+}

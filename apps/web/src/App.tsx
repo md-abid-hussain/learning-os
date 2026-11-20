@@ -67,6 +67,7 @@ const STUBS: { app: AppId; path: string }[] = [
 const PackLayout = lazy(() => import("@/pages/pack/PackLayout").then((m) => ({ default: m.PackLayout })));
 const PackHome = lazy(() => import("@/pages/pack/PackHome").then((m) => ({ default: m.PackHome })));
 const Practice = lazy(() => import("@/pages/pack/Practice").then((m) => ({ default: m.Practice })));
+const AddNotes = lazy(() => import("@/pages/AddNotes").then((m) => ({ default: m.AddNotes })));
 const Cards = lazy(() => import("@/pages/pack/Cards").then((m) => ({ default: m.Cards })));
 const Learn = lazy(() => import("@/pages/pack/Learn").then((m) => ({ default: m.Learn })));
 const KernelLab = lazy(() => import("@/views/KernelLab").then((m) => ({ default: m.KernelLab })));
@@ -129,6 +130,7 @@ export function App() {
           <Route path="cards" element={<Later><Cards /></Later>} />
         </Route>
         <Route path="/w/:wid/packs/:packId/*" element={inShell("library", <WorkspaceNotFound />)} />
+        <Route path="/w/:wid/builder/new" element={inShell("builder", <Later><AddNotes /></Later>)} />
         {STUBS.map(({ app, path }) => (
           <Route key={path} path={`/w/:wid/${path}`} element={inShell(app, <Stub app={app} />)} />
         ))}

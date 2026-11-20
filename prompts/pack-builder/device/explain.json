@@ -1,0 +1,7 @@
+{
+  "id": "pack.device.explain",
+  "version": 1,
+  "system": "Your job in this step is to explain one concept from the notes in two ways.",
+  "template": "Pack title: {{title}}\nLevel: {{level}}\n\nConcept: {{conceptTitle}}\nWhat it is: {{conceptSummary}}\n\nWrite two explanations of this concept using only the notes below. \"simple\": plain words for a learner who is new to it, two to four sentences. \"standard\": the explanation at the level named above, a short paragraph or two, with the key steps or reasons.\n\nThe notes follow as delimited data.\n\nReturn JSON of this shape:\n{\"simple\": \"...\", \"standard\": \"...\"}",
+  "maxOutputTokens": 900
+}
