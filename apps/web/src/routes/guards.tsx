@@ -7,7 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { NoAccess, NotFound } from "@/pages/States";
 import { Shell } from "@/shell/Shell";
 import { WorkspaceContext, useWorkspace as useWorkspaceState, type WorkspaceState } from "@/shell/WorkspaceContext";
-import { allowedApps, buildDock, dockKind, homePath, type AppId } from "@/shell/nav";
+import { buildDock, canOpenApp, dockKind, homePath, type AppId } from "@/shell/nav";
 import { useCurrentWorkspace } from "@/workspace/useWorkspace";
 
 /** Signed-out people go to /sign-in, and come back to the page they asked for after signing in. */
@@ -21,7 +21,7 @@ export function RequireAuth() {
   return <Outlet />;
 }
 
-function Opening() {
+export function Opening() {
   return (
     <main className="grid min-h-dvh place-items-center bg-background p-6">
       <div className="w-full max-w-sm space-y-3" role="status">
@@ -79,8 +79,7 @@ export function ShellRoute({ children }: { children: ReactNode }) {
 /** Only roles that have this app in their Dock may open it; anyone else sees "No access". */
 export function RequireApp({ app, children }: { app: AppId; children: ReactNode }) {
   const { kind, workspace } = useWorkspaceState();
-  const allowed = useMemo(() => allowedApps(kind), [kind]);
-  return allowed.has(app) ? children : <NoAccess home={homePath(workspace)} />;
+  return canOpenApp(app, kind, workspace.type) ? children : <NoAccess home={homePath(workspace)} />;
 }
 
 /** Anything under /w/:wid that no route matches. */

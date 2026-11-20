@@ -114,6 +114,15 @@ export function allowedApps(kind: DockKind): Set<AppId> {
   return new Set([...dock.main, ...dock.admin].map((app) => app.id));
 }
 
+/**
+ * Whether a person may open an app. The Dock shows only the role's set, but anyone in their own Personal workspace
+ * can also open the Pack Builder (Add your own notes), so that one is allowed there whatever the Dock says.
+ */
+export function canOpenApp(app: AppId, kind: DockKind, workspaceType: string): boolean {
+  if (app === "builder" && workspaceType === "personal") return true;
+  return allowedApps(kind).has(app);
+}
+
 export const APP_BY_ID = APPS;
 
 /** Where a person lands in a workspace: the role's first Dock item. */

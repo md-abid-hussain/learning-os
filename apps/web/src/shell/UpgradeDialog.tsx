@@ -128,7 +128,7 @@ export function UpgradeDialog() {
         {!online && (
           <Alert variant="neutral" role="status">
             <CloudOff />
-            <AlertTitle className="font-semibold">You're offline</AlertTitle>
+            <AlertTitle className="line-clamp-none font-semibold">You're offline</AlertTitle>
             <AlertDescription>Creating an account needs the internet. Your work stays saved on this device.</AlertDescription>
           </Alert>
         )}

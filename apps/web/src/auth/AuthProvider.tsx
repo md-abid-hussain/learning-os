@@ -16,38 +16,11 @@ import {
   type User,
 } from "firebase/auth";
 import { getServices } from "../firebase";
+import { AuthError, classify } from "./errors";
+
+export { AuthError, type AuthFailure } from "./errors";
 import { storage } from "../lib/storage";
 import { ensurePersonalWorkspace, type WorkspaceSummary } from "../workspace/bootstrap";
-
-/** What the sign-in screens can tell a person. Raw Firebase error codes never reach the screen. */
-export type AuthFailure = "cancelled" | "expired" | "exists" | "offline" | "other";
-
-export class AuthError extends Error {
-  constructor(
-    public failure: AuthFailure,
-    /** Set with `exists`: the address that already has an account, and the credential to sign in with. */
-    public detail?: { email?: string; credential?: AuthCredential },
-  ) {
-    super(failure);
-    this.name = "AuthError";
-  }
-}
-
-const POPUP_CANCELLED = ["auth/popup-closed-by-user", "auth/popup-blocked", "auth/cancelled-popup-request", "auth/user-cancelled"];
-const LINK_EXPIRED = ["auth/invalid-action-code", "auth/expired-action-code", "auth/invalid-email"];
-
-function classify(error: unknown): AuthError {
-  if (error instanceof AuthError) return error;
-  const code = (error as { code?: string } | null)?.code ?? "";
-  if (POPUP_CANCELLED.includes(code)) return new AuthError("cancelled");
-  if (LINK_EXPIRED.includes(code)) return new AuthError("expired");
-  if (code === "auth/network-request-failed") return new AuthError("offline");
-  if (code === "auth/credential-already-in-use" || code === "auth/email-already-in-use") {
-    const data = (error as { customData?: { email?: string } }).customData;
-    return new AuthError("exists", { email: data?.email, credential: GoogleAuthProvider.credentialFromError(error as never) ?? undefined });
-  }
-  return new AuthError("other");
-}
 
 const EMAIL_KEY = "learning-os:email-for-sign-in";
 
@@ -86,18 +59,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!services) return;
-    return onAuthStateChanged(services.auth, async (next) => {
+    // Each auth change gets a number; a slow workspace bootstrap from an earlier change must not overwrite a later one.
+    let latest = 0;
+    const unsubscribe = onAuthStateChanged(services.auth, async (next) => {
+      const mine = ++latest;
       setUser(next);
       setStatus(next ? "signed-in" : "signed-out");
       setWorkspace(null);
       setWorkspaceError(null);
       if (!next) return;
       try {
-        setWorkspace(await ensurePersonalWorkspace(services.db, next));
+        const opened = await ensurePersonalWorkspace(services.db, next);
+        if (mine === latest) setWorkspace(opened);
       } catch (error) {
-        setWorkspaceError(error instanceof Error ? error.message : "Could not open your workspace.");
+        if (mine === latest) setWorkspaceError(error instanceof Error ? error.message : "Could not open your workspace.");
       }
     });
+    return () => {
+      latest++;
+      unsubscribe();
+    };
   }, [services]);
 
   const refresh = useCallback(async () => {

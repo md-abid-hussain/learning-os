@@ -28,6 +28,7 @@ export function useKernelRun() {
   const stop = useCallback(() => controller.current?.abort(), []);
   const reset = useCallback(() => {
     controller.current?.abort();
+    controller.current = null;
     setState(IDLE);
   }, []);
   useEffect(() => () => controller.current?.abort(), []);
@@ -43,22 +44,26 @@ export function useKernelRun() {
     const plannedTarget: RunTarget = decision.action === "run" ? decision.target : "cloud";
     setState({ ...IDLE, status: "preparing", plannedTarget });
 
+    // Only the latest run may touch state: an aborted earlier run finishing late must not overwrite a newer one.
+    const current = () => controller.current === abort;
     try {
-      const result = await kernel.run({ ...task, signal: abort.signal }, (chunk) =>
-        setState((current) => ({ ...current, status: "streaming", text: current.text + chunk })),
-      );
+      const result = await kernel.run({ ...task, signal: abort.signal }, (chunk) => {
+        if (current()) setState((previous) => ({ ...previous, status: "streaming", text: previous.text + chunk }));
+      });
+      if (!current()) return;
       if (result.status === "queued") {
         setState({ ...IDLE, status: "queued", plannedTarget, jobId: result.jobId });
       } else {
         setState({ ...IDLE, status: "done", plannedTarget, text: result.text, trace: result.trace });
       }
     } catch (error) {
+      if (!current()) return;
       if (abort.signal.aborted) {
-        setState((current) => ({ ...current, status: "interrupted" }));
+        setState((previous) => ({ ...previous, status: "interrupted" }));
       } else if (error instanceof KernelError) {
         setState({ ...IDLE, status: "failed", plannedTarget, rejected: error.code });
       } else {
-        setState((current) => ({ ...current, status: "failed" }));
+        setState((previous) => ({ ...previous, status: "failed" }));
       }
     }
   }, []);

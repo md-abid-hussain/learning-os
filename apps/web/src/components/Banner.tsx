@@ -10,7 +10,7 @@ export function Banner({ tone, title, text }: { tone: keyof typeof TONES; title:
     <div className="px-4 pt-4 min-[600px]:px-6">
       <Alert variant={tone} role="status" className="mx-auto max-w-[960px]">
         <Icon aria-hidden />
-        <AlertTitle className="font-semibold">{title}</AlertTitle>
+        <AlertTitle className="line-clamp-none font-semibold">{title}</AlertTitle>
         {text && <AlertDescription className="text-foreground">{text}</AlertDescription>}
       </Alert>
     </div>

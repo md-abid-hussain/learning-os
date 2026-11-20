@@ -1,22 +1,27 @@
 import { useEffect, useRef, useState } from "react";
 import { Navigate, useLocation } from "react-router";
+import { toast } from "sonner";
+import { TriangleAlert } from "lucide-react";
 import { AuthError, useAuth } from "@/auth/AuthProvider";
-import { EmailForm } from "@/auth/parts";
+import { CheckYourEmail, EmailForm } from "@/auth/parts";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
-import { TriangleAlert } from "lucide-react";
+import { announce } from "@/lib/live";
 import { useTitle } from "@/lib/useTitle";
 import { homePath } from "@/shell/nav";
 import { ProductMark } from "@/shell/ProductMark";
 import { useCurrentWorkspace } from "@/workspace/useWorkspace";
 
-type View = "finishing" | "confirm" | "expired" | "failed" | "done";
+type View = "finishing" | "confirm" | "expired" | "failed" | "exists" | "ask" | "sent" | "done";
+
+const WRONG_ADDRESS = "That isn't the address we sent the link to.";
 
 /**
  * `/sign-in/finish`: where the emailed link lands. Same device: finishes at once. Another device: asks for the
- * address again. An expired or used link says so and offers a new one.
+ * address again, and a wrong address keeps the form (the link is still good). An expired or used link says so and
+ * sends a new one to the stored address, or asks for it when none is stored.
  */
 export function SignInFinish() {
   useTitle("Signing you in");
@@ -25,15 +30,48 @@ export function SignInFinish() {
   const { workspace } = useCurrentWorkspace();
   const keep = new URLSearchParams(location.search).get("keep") === "1";
   const [view, setView] = useState<View>("finishing");
+  const [confirmError, setConfirmError] = useState<string | null>(null);
+  const [address, setAddress] = useState("");
   const started = useRef(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const confirmInput = useRef<HTMLInputElement>(null);
 
-  async function finish(address: string) {
+  async function finish(typed: string) {
+    setConfirmError(null);
     try {
-      await auth.completeEmailLink(window.location.href, address, { linkGuest: keep });
+      await auth.completeEmailLink(window.location.href, typed, { linkGuest: keep });
       setView("done");
     } catch (error) {
-      setView(error instanceof AuthError && error.failure === "expired" ? "expired" : "failed");
+      const failure = error instanceof AuthError ? error.failure : "other";
+      if (failure === "wrong-address") {
+        // The link is still valid: stay on the form and say what is wrong.
+        setConfirmError(WRONG_ADDRESS);
+        setView("confirm");
+        requestAnimationFrame(() => confirmInput.current?.focus());
+      } else if (failure === "exists") {
+        setAddress(typed);
+        setView("exists");
+      } else {
+        setView(failure === "expired" ? "expired" : "failed");
+      }
+    }
+  }
+
+  /** Send a sign-in link: to the given address, else the stored one, else ask for it. */
+  async function sendLink(to?: string, options?: { keepGuestWork?: boolean; resend?: boolean }) {
+    const target = to ?? auth.storedEmail();
+    if (!target) {
+      setView("ask");
+      return;
+    }
+    try {
+      await auth.sendEmailLink(target, { keepGuestWork: options?.keepGuestWork ?? keep });
+      setAddress(target);
+      setView("sent");
+      if (options?.resend) toast("Link sent again");
+      else announce("Check your email");
+    } catch {
+      setView("failed");
     }
   }
 
@@ -57,6 +95,12 @@ export function SignInFinish() {
 
   if (view === "done" && auth.status === "signed-in" && workspace) return <Navigate to={homePath(workspace)} replace />;
 
+  const newLink = (
+    <Button size="lg" className="h-10 w-full pointer-coarse:h-11" onClick={() => void sendLink()}>
+      Send a new link
+    </Button>
+  );
+
   return (
     <main className="grid min-h-dvh place-items-center bg-background px-4 py-8">
       <div className="w-full max-w-[400px] space-y-6">
@@ -66,7 +110,7 @@ export function SignInFinish() {
             {(view === "finishing" || view === "done") && (
               <p role="status" className="flex items-center gap-3 text-body">
                 <Spinner aria-hidden />
-                <span ref={headingRef as never} tabIndex={-1} className="outline-none">
+                <span ref={headingRef} tabIndex={-1} className="outline-none">
                   Signing you in…
                 </span>
               </p>
@@ -76,32 +120,59 @@ export function SignInFinish() {
                 <h1 ref={headingRef} tabIndex={-1} className="font-display text-title-m font-semibold outline-none">
                   Confirm your email
                 </h1>
-                <EmailForm onSubmit={finish} submitLabel="Finish signing in" busyLabel="Signing you in…" />
+                <EmailForm onSubmit={finish} submitLabel="Finish signing in" busyLabel="Signing you in…" inputRef={confirmInput} externalError={confirmError} />
               </>
             )}
             {view === "expired" && (
               <>
                 <Alert variant="warning" role="alert">
                   <TriangleAlert />
-                  <AlertTitle ref={headingRef as never} tabIndex={-1} className="font-semibold outline-none">
+                  <AlertTitle ref={headingRef} tabIndex={-1} className="line-clamp-none font-semibold outline-none">
                     That sign-in link has expired or was already used
                   </AlertTitle>
                   <AlertDescription>Send yourself a new one.</AlertDescription>
                 </Alert>
-                <Button asChild size="lg" className="h-10 w-full pointer-coarse:h-11">
-                  <a href="/sign-in">Send a new link</a>
-                </Button>
+                {newLink}
               </>
             )}
             {view === "failed" && (
               <>
-                <p ref={headingRef as never} tabIndex={-1} role="alert" className="text-body text-destructive outline-none">
+                <p ref={headingRef} tabIndex={-1} role="alert" className="text-body text-destructive outline-none">
                   That didn't work. Try again.
                 </p>
-                <Button asChild size="lg" className="h-10 w-full pointer-coarse:h-11">
-                  <a href="/sign-in">Send a new link</a>
+                {newLink}
+              </>
+            )}
+            {view === "exists" && (
+              <>
+                <div className="space-y-2">
+                  <h1 ref={headingRef} tabIndex={-1} className="font-display text-title-m font-semibold outline-none">
+                    You already have an account
+                  </h1>
+                  <p className="text-body text-muted-foreground">
+                    <strong className="font-semibold text-foreground">{address}</strong> already has an account, so it can't be linked to this guest. Sign in to it with a link instead.
+                  </p>
+                </div>
+                <Button size="lg" className="h-10 w-full pointer-coarse:h-11" onClick={() => void sendLink(address, { keepGuestWork: false })}>
+                  Email me a sign-in link
                 </Button>
               </>
+            )}
+            {view === "ask" && (
+              <>
+                <h1 ref={headingRef} tabIndex={-1} className="font-display text-title-m font-semibold outline-none">
+                  Send a new link
+                </h1>
+                <EmailForm autoFocus onSubmit={(typed) => sendLink(typed)} initialValue={address} />
+              </>
+            )}
+            {view === "sent" && (
+              <CheckYourEmail
+                email={address}
+                headingRef={headingRef}
+                onResend={() => void sendLink(address, { resend: true })}
+                onDifferent={() => setView("ask")}
+              />
             )}
           </CardContent>
         </Card>

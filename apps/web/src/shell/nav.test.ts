@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allowedApps, buildDock, dockKind, homePath } from "./nav";
+import { allowedApps, buildDock, canOpenApp, dockKind, homePath } from "./nav";
 
 const ids = (apps: { id: string }[]) => apps.map((app) => app.id);
 
@@ -46,6 +46,18 @@ describe("dock by role", () => {
     expect(allowedApps("teacher").has("today")).toBe(false);
     expect(allowedApps("admin").has("members")).toBe(true);
     expect(allowedApps("admin").has("batches")).toBe(true);
+  });
+
+  it("lets anyone open the Pack Builder in their own Personal workspace, without changing the Dock", () => {
+    const personal = dockKind("owner", "personal");
+    expect(personal).toBe("learner");
+    expect(canOpenApp("builder", personal, "personal")).toBe(true);
+    expect(ids(buildDock(personal).main)).not.toContain("builder");
+    // Nothing else opens up, and a learner in someone else's workspace still has no builder.
+    expect(canOpenApp("members", personal, "personal")).toBe(false);
+    expect(canOpenApp("batches", personal, "personal")).toBe(false);
+    expect(canOpenApp("builder", "learner", "org")).toBe(false);
+    expect(canOpenApp("builder", "teacher", "org")).toBe(true);
   });
 
   it("lands people on their role's first dock item", () => {

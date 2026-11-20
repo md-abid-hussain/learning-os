@@ -10,6 +10,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
 import { announce } from "@/lib/live";
 import { useTitle } from "@/lib/useTitle";
+import { Opening } from "@/routes/guards";
 import { homePath } from "@/shell/nav";
 import { ProductMark } from "@/shell/ProductMark";
 import { useCurrentWorkspace } from "@/workspace/useWorkspace";
@@ -50,6 +51,9 @@ export function SignIn() {
     if (guestStart) return <Navigate to={`/w/${workspace.id}/welcome`} replace />;
     return <Navigate to={from && from.startsWith("/w/") ? from : homePath(workspace)} replace />;
   }
+
+  // Between a successful sign-in and the workspace being ready the buttons must not be live again.
+  if (auth.status === "loading" || auth.status === "signed-in") return <Opening />;
 
   const offline = !runtime.online;
 
@@ -110,7 +114,7 @@ export function SignIn() {
       <div className="space-y-4">
         <Alert variant="neutral" role="status">
           <CloudOff />
-          <AlertTitle className="font-semibold">You're offline</AlertTitle>
+          <AlertTitle className="line-clamp-none font-semibold">You're offline</AlertTitle>
           <AlertDescription>
             Signing in needs the internet the first time. After that, the app opens offline and your downloaded packs work on this device.
           </AlertDescription>

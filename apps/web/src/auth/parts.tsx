@@ -31,18 +31,21 @@ interface EmailFieldProps {
   /** Where focus returns when the person picks "Use a different email". */
   inputRef?: React.Ref<HTMLInputElement>;
   autoFocus?: boolean;
+  /** An error the caller found after submit (for example "not the address the link was sent to"). Shown like a field error. */
+  externalError?: string | null;
 }
 
 /**
  * The Email field with its button. An invalid address shows "Enter an email address, like you@example.com."
  * and moves focus to the field. Enter in the field submits.
  */
-export function EmailForm({ onSubmit, submitLabel = "Email me a sign-in link", busyLabel = "Sending…", initialValue = "", disabled, inputRef, autoFocus }: EmailFieldProps) {
+export function EmailForm({ onSubmit, submitLabel = "Email me a sign-in link", busyLabel = "Sending…", initialValue = "", disabled, inputRef, autoFocus, externalError }: EmailFieldProps) {
   const id = useId();
   const [value, setValue] = useState(initialValue);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const local = useRef<HTMLInputElement | null>(null);
+  const shown = error ?? externalError ?? null;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -62,7 +65,7 @@ export function EmailForm({ onSubmit, submitLabel = "Email me a sign-in link", b
 
   return (
     <form onSubmit={submit} noValidate className="space-y-3">
-      <Field data-invalid={error ? true : undefined}>
+      <Field data-invalid={shown ? true : undefined}>
         <FieldLabel htmlFor={id}>Email</FieldLabel>
         <Input
           id={id}
@@ -78,13 +81,13 @@ export function EmailForm({ onSubmit, submitLabel = "Email me a sign-in link", b
           placeholder="you@example.com"
           value={value}
           onChange={(event) => setValue(event.target.value)}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? `${id}-error` : undefined}
+          aria-invalid={shown ? true : undefined}
+          aria-describedby={shown ? `${id}-error` : undefined}
           className="h-10 pointer-coarse:h-11"
         />
-        {error && (
+        {shown && (
           <FieldError id={`${id}-error`} role="alert">
-            {error}
+            {shown}
           </FieldError>
         )}
       </Field>

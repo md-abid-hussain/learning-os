@@ -57,7 +57,7 @@ To try the signed-in screens without the live project, run the app against the F
 pnpm --filter @learning-os/web dev:emulators
 ```
 
-This starts the Auth and Firestore emulators and then the app at http://localhost:5173. The Emulator UI is at http://localhost:4000. Emulator data is wiped when you stop it. To connect an app you started yourself, set `VITE_USE_EMULATORS=true` in `apps/web/.env.local`.
+This starts the Auth and Firestore emulators and then the app at http://localhost:5173. The Emulator UI is at http://localhost:4000. Emulator data is wiped when you stop it. To connect an app you started yourself (`pnpm dev`), set `VITE_USE_EMULATORS=true` in `apps/web/.env.local`. Emulator mode is development only: a production build refuses to build with it set.
 
 Sign in as a guest ("Try as a guest") to see a Personal workspace created. The on-device model and the cloud model are not available in this mode, so AI answers fail; every other screen works. Developer-only routes, such as the Kernel lab at `/w/<workspace id>/dev/kernel`, are on in `pnpm dev` and off in a production build unless `VITE_ENABLE_DEV_ROUTES=true`.
 

@@ -33,7 +33,7 @@ export function Welcome() {
         <Alert variant="info" role="status" className="flex flex-wrap items-center gap-x-4 gap-y-2 has-[>svg]:grid-cols-none">
           <UserRound aria-hidden className="size-4 text-info" />
           <div className="min-w-0 flex-1">
-            <AlertTitle className="font-semibold">You're trying this as a guest</AlertTitle>
+            <AlertTitle className="line-clamp-none font-semibold">You're trying this as a guest</AlertTitle>
             <AlertDescription className="text-foreground">
               Your work is saved on this device. Create an account to keep it and use it on other devices.
             </AlertDescription>
