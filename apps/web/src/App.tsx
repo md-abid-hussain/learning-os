@@ -49,7 +49,6 @@ const STUBS: { app: AppId; path: string }[] = [
   { app: "snap", path: "snap" },
   { app: "notes", path: "notes" },
   { app: "planner", path: "planner" },
-  { app: "progress", path: "progress" },
   { app: "home", path: "home" },
   { app: "builder", path: "builder/*" },
   { app: "batches", path: "batches/*" },
@@ -77,6 +76,7 @@ const DiagramEditor = lazy(() => import("@/pages/builder/DiagramEditor").then((m
 const QuestionsList = lazy(() => import("@/pages/builder/QuestionsList").then((m) => ({ default: m.QuestionsList })));
 const Versions = lazy(() => import("@/pages/builder/Versions").then((m) => ({ default: m.Versions })));
 const BuildProgress = lazy(() => import("@/pages/builder/BuildProgress").then((m) => ({ default: m.BuildProgress })));
+const Progress = lazy(() => import("@/pages/Progress").then((m) => ({ default: m.Progress })));
 const Cards = lazy(() => import("@/pages/pack/Cards").then((m) => ({ default: m.Cards })));
 const Learn = lazy(() => import("@/pages/pack/Learn").then((m) => ({ default: m.Learn })));
 const KernelLab = lazy(() => import("@/views/KernelLab").then((m) => ({ default: m.KernelLab })));
@@ -131,6 +131,7 @@ export function App() {
 
         <Route path="/w/:wid/welcome" element={inShell(null, <Welcome />)} />
         <Route path="/w/:wid/today" element={inShell("today", <Today />)} />
+        <Route path="/w/:wid/progress" element={inShell("progress", <Later><Progress /></Later>)} />
         <Route path="/w/:wid/library" element={inShell("library", <Library />)} />
         <Route path="/w/:wid/packs/:packId" element={inShell("library", <Later><PackLayout /></Later>)}>
           <Route index element={<Later><PackHome /></Later>} />
