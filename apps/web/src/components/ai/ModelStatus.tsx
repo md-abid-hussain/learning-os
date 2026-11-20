@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Spinner } from "@/components/ui/spinner";
+import { ShareMeter } from "./ShareMeter";
 import { isPhoneDevice } from "@/lib/platform";
 import { cn } from "@/lib/utils";
 
@@ -140,6 +141,8 @@ export interface ModelStatusProps {
   onNotNow?: () => void;
   /** Overrides the default "Get this device ready" start action (onboarding moves on after starting). */
   onStart?: () => void;
+  /** Adds the one-line on-device share of recent answers. Default off: Today and onboarding show the plain card. */
+  showShare?: boolean;
 }
 
 /**
@@ -147,7 +150,7 @@ export interface ModelStatusProps {
  * space, or stopped. State comes only from the runtime, so the card and the chip always agree.
  * On a phone it is replaced by PhoneCloudCard.
  */
-export function ModelStatus({ className, onNotNow, onStart }: ModelStatusProps) {
+export function ModelStatus({ className, onNotNow, onStart, showShare = false }: ModelStatusProps) {
   const runtime = useRuntime();
   if (isPhoneDevice) return <PhoneCloudCard className={className} />;
   const view = deviceView(runtime);
@@ -189,6 +192,8 @@ export function ModelStatus({ className, onNotNow, onStart }: ModelStatusProps) 
             </h2>
             <p className="text-body text-muted-foreground">{copy.text}</p>
           </div>
+
+          {showShare && <ShareMeter compact />}
 
           {(view === "downloading" || view === "paused") && (
             <div className="space-y-2">
