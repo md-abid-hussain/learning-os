@@ -63,8 +63,8 @@
       "kind": "text",
       "path": "docs/design/design-system.md",
       "rev": 1,
-      "anchor": "Every AI result carries a small badge: on-device, cloud, or queued.",
-      "line": 11
+      "anchor": "**Always say where it ran.** Every AI result carries a RunBadge: On this device, Cloud, or Will run when online.",
+      "line": 17
     },
     {
       "id": "m7",
@@ -92,7 +92,34 @@
       "line": 2,
       "block": "d2f0497e328a",
       "note": "the four modes"
+    },
+    {
+      "id": "m10",
+      "kind": "text",
+      "path": "docs/design/design-system.md",
+      "rev": 1,
+      "note": "DictationField",
+      "anchor": "transcribed in the cloud through Firebase AI Logic",
+      "line": 685
+    },
+    {
+      "id": "m11",
+      "kind": "text",
+      "path": "docs/design/screen-specs.md",
+      "rev": 1,
+      "note": "Dictation purpose",
+      "anchor": "transcribed in the cloud through Firebase AI Logic",
+      "line": 2730
+    },
+    {
+      "id": "m12",
+      "kind": "text",
+      "path": "docs/design/screen-specs.md",
+      "rev": 1,
+      "note": "Android route",
+      "anchor": "Firebase AI Logic Android SDK, not ML Kit",
+      "line": 3314
     }
   ],
-  "next": 10
+  "next": 13
 }

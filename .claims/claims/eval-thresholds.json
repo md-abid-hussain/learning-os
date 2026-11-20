@@ -115,8 +115,44 @@
       "line": 10,
       "block": "f8c17eda30fe",
       "note": "first-token target"
+    },
+    {
+      "id": "m12",
+      "kind": "text",
+      "path": "docs/design/design-system.md",
+      "rev": 2,
+      "note": "StreamText preparing state",
+      "anchor": "within 0.4 s",
+      "line": 662
+    },
+    {
+      "id": "m13",
+      "kind": "text",
+      "path": "docs/design/screen-specs.md",
+      "rev": 2,
+      "note": "status row timing",
+      "anchor": "within 0.4 s",
+      "line": 524
+    },
+    {
+      "id": "m14",
+      "kind": "text",
+      "path": "docs/design/screen-specs.md",
+      "rev": 2,
+      "note": "Usage: measured speed target",
+      "anchor": "3 seconds or less on a capable device",
+      "line": 2404
+    },
+    {
+      "id": "m15",
+      "kind": "text",
+      "path": "docs/design/screen-specs.md",
+      "rev": 2,
+      "note": "Hybrid Lab target tile",
+      "anchor": "Target 3 s or less",
+      "line": 3243
     }
   ],
-  "next": 12,
+  "next": 16,
   "noCode": "The 3 second target is backed by FIRST_TOKEN_TARGET_MS. The 80% and 85% thresholds will be constants in the Hybrid Lab runner, which is not written yet. Nothing has been measured against them."
 }

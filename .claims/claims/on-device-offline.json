@@ -135,7 +135,16 @@
       "line": 7,
       "block": "202304ca7653",
       "note": "what the Kernel allows itself"
+    },
+    {
+      "id": "m15",
+      "kind": "text",
+      "path": "docs/design/screen-specs.md",
+      "rev": 1,
+      "note": "cloud-only state",
+      "anchor": "Offline tutoring needs Chrome on a capable desktop or laptop",
+      "line": 564
     }
   ],
-  "next": 15
+  "next": 16
 }

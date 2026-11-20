@@ -22,27 +22,27 @@
       "kind": "text",
       "path": "design/feature-map.html",
       "rev": 1,
-      "note": "who can see personal notes and highlights",
       "anchor": "<td>Only the learner</td>",
-      "line": 216
+      "line": 216,
+      "note": "who can see personal notes and highlights"
     },
     {
       "id": "m2",
       "kind": "text",
       "path": "docs/architecture/system-design.md",
       "rev": 1,
-      "note": "why progress summaries are a separate document",
       "anchor": "without exposing the learner's private notes or raw event log",
-      "line": 220
+      "line": 220,
+      "note": "why progress summaries are a separate document"
     },
     {
       "id": "m3",
       "kind": "text",
       "path": "docs/testing-strategy.md",
       "rev": 1,
-      "note": "rules test matrix",
       "anchor": "teacher can read summaries but not notes or raw events",
-      "line": 27
+      "line": 27,
+      "note": "rules test matrix"
     },
     {
       "id": "m4",
@@ -51,7 +51,16 @@
       "rev": 1,
       "anchor": "notes and progress belong to the learner",
       "line": 103
+    },
+    {
+      "id": "m5",
+      "kind": "text",
+      "path": "docs/design/screen-specs.md",
+      "rev": 1,
+      "note": "visibility note",
+      "anchor": "Teachers don't see your notes",
+      "line": 1782
     }
   ],
-  "next": 5
+  "next": 6
 }

@@ -93,11 +93,20 @@
       "kind": "code",
       "path": "firestore.rules",
       "rev": 1,
-      "note": "roles enforced by the security rules",
       "anchor": "data.role in ['owner', 'admin', 'teacher', 'learner'] &&",
       "line": 97,
-      "block": "a5124680ad7d"
+      "block": "a5124680ad7d",
+      "note": "roles enforced by the security rules"
+    },
+    {
+      "id": "m10",
+      "kind": "text",
+      "path": "docs/design/design-system.md",
+      "rev": 1,
+      "note": "navigation by role",
+      "anchor": "one role per person",
+      "line": 38
     }
   ],
-  "next": 10
+  "next": 11
 }

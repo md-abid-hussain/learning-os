@@ -123,7 +123,16 @@
       "rev": 1,
       "anchor": "The app runs on Firebase's free Spark plan with no application server.",
       "line": 14
+    },
+    {
+      "id": "m14",
+      "kind": "text",
+      "path": "docs/design/design-system.md",
+      "rev": 1,
+      "note": "voice and wording rules",
+      "anchor": "budget limits are advisory",
+      "line": 731
     }
   ],
-  "next": 14
+  "next": 15
 }
