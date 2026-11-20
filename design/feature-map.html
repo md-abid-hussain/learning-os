@@ -349,13 +349,13 @@ const JOURNEYS = [
   ["Research a topic","Answer with citations, saved to the library.","cloud","Google Search grounding"],
   ["Voice viva","Spoken oral exam with feedback.","cloud","Live API"],
   ["Results feed mastery","Viva and research update the plan.","local","Learner model"]]},
- {id:"assess",t:"Tests and exams",p:"Teacher + Learner",why:"Grading happens on the device, so results are instant and work offline. The teacher reviews only what the device was unsure about.",steps:[
+ {id:"assess",t:"Tests and exams",p:"Teacher + Learner",why:"Marking happens on the device, so results are instant and work offline. Any written mark that counts is confirmed by the teacher.",steps:[
   ["Create a test","Pick concepts and question mix from the pack.","local","Pack question bank"],
   ["Schedule for a batch","Time window and duration.","fb","Firestore"],
   ["Learner takes the test","Works offline once downloaded.","local","Cached test"],
-  ["On-device grading","Multiple choice exact, written answers against the rubric.","dev","Gemini Nano, JSON output"],
+  ["Marking","Multiple choice and numeric answers are marked exactly, with no AI. Written answers get a provisional mark on the device.","dev","Gemini Nano, JSON output"],
   ["Scores sync","Plus flags for answers the device was unsure about.","fb","Firestore"],
-  ["Teacher reviews flagged answers","Submitted answers the device was unsure about.","cloud","gemini-4-hydrogen, or Argon while credits last"]]},
+  ["Teacher confirms written marks","The teacher confirms any mark that counts, starting with the answers the device was unsure about.","cloud","gemini-4-hydrogen, or Argon while credits last"]]},
  {id:"insights",t:"Teacher insights",p:"Teacher",why:"Teachers see where the batch is weak at a glance and act on it in one click.",steps:[
   ["Batch mastery heatmap","Concepts by learners.","fb","Firestore"],
   ["Weak concept detection","Concepts below threshold across the batch.","local","Aggregation"],
@@ -385,11 +385,11 @@ const JOURNEYS = [
   ["Hard-to-read page","If the device is unsure, a cloud read is queued.","cloud","gemini-4-hydrogen, image input"],
   ["Sketch becomes a clean diagram","Optional: tidy a rough sketch into a proper diagram.","cloud","Hydrogen writes SVG"]]},
  {id:"dictate",t:"Smart dictation",p:"Any user",why:"Speaking is faster than typing. The device turns rambling speech into clean, formatted text that spells subject terms correctly.",steps:[
-  ["Hold the mic key and speak","Works in any text field in the OS.","local","Platform speech input"],
-  ["Raw transcript appears","Including fillers, repeats and mistakes.","local","Speech recognition"],
+  ["Hold the mic key and speak","Works in any text field in the OS. Needs a connection.","local","Microphone recording"],
+  ["Raw transcript appears","Transcribed in the cloud, including fillers, repeats and mistakes.","cloud","gemini-3.5-flash-lite, audio input"],
   ["Device cleans it up","Removes fillers, fixes grammar, formats lists and steps, and uses the pack's vocabulary for technical terms.","dev","Gemini Nano, streaming"],
   ["Spoken commands","“Make that a list”, “quiz me on chapter 3”, “open my plan”.","dev","Gemini Nano, enum output"],
-  ["Long recordings","Lectures and long answers are transcribed in the cloud.","cloud","gemini-3.5-flash-lite, audio input"]]},
+  ["Long recordings","Lectures and long answers are transcribed and cleaned up in one cloud call.","cloud","gemini-3.5-flash-lite, audio input"]]},
  {id:"lab",t:"Hybrid Lab benchmark",p:"Team / judges",why:"Numbers that prove the thesis, published in the README.",steps:[
   ["Load the test corpus","Three sample courses at different levels.","local","Corpus"],
   ["Grade on device and in cloud","Same answers through both.","dev","Gemini Nano vs gemini-4-hydrogen"],
@@ -440,26 +440,26 @@ const F = [
  ["Batch mastery dashboard","Console","Teacher","fb","Firestore aggregates","Must",""],
  ["Remedial mini-pack","Console","Teacher","cloud","Hydrogen","Should",""],
  ["Cost and savings meter","Console","Admin","local","Traces, cost model","Must",""],
- ["Prompt store, model names, kill switches","OS service","Team","fb","Remote Config","Must",""],
+ ["Prompt store, model names, kill switches, prompt experiments","OS service","Team","fb","Remote Config, Analytics","Must",""],
  ["App Check protection","OS service","All","fb","App Check","Must",""],
  ["Capture from any website","Extension","Learner","dev","Gemini Nano in Chrome","Should",""],
- ["Android app and share capture","Android","Learner","dev","Gemini Nano via ML Kit","Could",""],
+ ["Android app and share capture","Android","Learner","dev","Gemini Nano through Firebase AI Logic","Could",""],
  ["Hybrid Lab benchmark","Lab","Team, judges","paid","Nano vs Hydrogen vs Argon","Should","Argon runs done in the credit window; results kept"],
  ["Free plan and invite-a-tutor","Growth","Independent learner","fb","Auth, Firestore","Should",""],
- ["Product analytics and performance","OS service","Team","fb","Analytics, Performance Monitoring","Could",""],
+ ["Study analytics and speed monitoring","OS service","Team","fb","Analytics, Performance Monitoring custom timings","Should",""],
  ["Diagrams as code (SVG, Mermaid)","Pack Builder","Teacher, Learner","cloud","Hydrogen writes SVG or Mermaid","Must",""],
  ["Ink canvas: write and draw with stylus, finger or mouse","Ink","Learner, Teacher","local","Pointer Events, canvas","Should",""],
  ["Handwritten answer grading","Answer Check","Learner","dev","Gemini Nano image input","Should",""],
  ["Diagram labelling questions","Study","Learner","dev","Gemini Nano image input","Could",""],
  ["Sketch to clean diagram","Ink","Learner, Teacher","cloud","Hydrogen writes SVG; Nano Banana while credits last","Could","SVG route keeps working; image route stops"],
- ["Smart dictation: speak, get clean text","Dictation","All","dev","Speech input, Gemini Nano cleanup with pack vocabulary","Should",""],
+ ["Smart dictation: speak, get clean text","Dictation","All","cloud","Cloud transcription, then Gemini Nano clean-up with pack vocabulary","Should",""],
  ["Command palette and voice commands","OS shell","All","dev","Gemini Nano intent routing","Should",""],
  ["Teach-back mode","Study","Learner","dev","Gemini Nano JSON","Should",""],
  ["Concept map coloured by mastery","Study","Learner","local","Pack prerequisite graph","Should",""],
  ["Source citations: jump to the page","Study","Learner","local","Pack source references","Should",""],
  ["Record a lecture, get a pack","Pack Builder","Teacher","cloud","Hydrogen audio input","Could",""],
  ["Printable worksheets and export","Console","Teacher","local","Local rendering","Could",""],
- ["Live group quiz","Group","Teacher, Learner","fb","Firestore realtime","Could",""]
+ ["Live group quiz and presence","Group","Teacher, Learner","fb","Realtime Database","Could",""]
 ];
 
 const POOLS = [
@@ -467,7 +467,7 @@ const POOLS = [
  {t:"Gemini free tier (your own project)",meta:"Free · rate-limited · permanent",c:"r-cloud",items:["gemini-4-hydrogen, gemini-3.8-flash, gemini-3.5-flash-lite","TTS (3.8 Flash and Flash-Lite), Live API","Search grounding, URL context, code execution, function calling"],v:"Runs pack building and every cloud feature during judging. Rate limits handled with backoff and caching."},
  {t:"Quota account (Sprint 2)",meta:"Paid models · ~Nov 19–23 · separate Google account",c:"r-paid",items:["Nano Banana image models (diagrams)","gemini-4-argon and gemini-4-carbon","Higher rate limits for bulk generation"],v:"Use it to generate demo-pack diagrams and deep packs, and to run the Argon comparison. Copy every output into your own project."},
  {t:"Quota account (Sprint 3)",meta:"Request by Nov 25, 11:30 PM IST · arrives Nov 27",c:"r-paid",items:["Same paid models for about 4 more days","Projects without an account get priority","Not guaranteed"],v:"Worth requesting to cover final demo recording. Plan as if it won't arrive."},
- {t:"Firebase no-cost limits",meta:"Spark plan · permanent",c:"r-fb",items:["Authentication, Firestore, Hosting, Remote Config","App Check, Analytics, Performance Monitoring","No Cloud Functions or Cloud Storage on Spark"],v:"Enough for the whole product. Packs are stored as chunked Firestore documents, media kept small."},
+ {t:"Firebase no-cost limits",meta:"Spark plan · permanent",c:"r-fb",items:["Authentication, Firestore, Realtime Database, Hosting, Remote Config","App Check, Analytics, Performance Monitoring","No Cloud Functions or Cloud Storage on Spark"],v:"Enough for the whole product. Packs are stored as chunked Firestore documents, media kept small."},
  {t:"Google Cloud free trial",meta:"$300 · only if your account is eligible · needs a card",c:"r-local",items:["Cannot pay for Gemini Developer API usage","Could fund Blaze-only services: Cloud Storage, Cloud Functions","Optional"],v:"Not needed for the plan. Keep as a fallback if large media storage becomes essential."}
 ];
 
@@ -538,7 +538,7 @@ const WAVES = [
  ["st-now","Core product","Material to pack","The one place the cloud does heavy work. Built early so the quota credits (until about Nov 23) can be used for image diagrams, deep packs and the three demo packs.",["Source upload: PDF, slides, images, audio, URL","Pack generation with review and regenerate","Diagrams as code (SVG, Mermaid) on the free tier","Image diagrams and deep mode with quota credits","Publish, versions, offline sync to devices"],"A real PDF becomes a published pack that opens on a second device."],
  ["st-now","Core product","Study loop","The highest-volume journey and the heart of the demo. Runs on the device.",["Device readiness and model download","Explain variants","Practice with on-device rubric grading","Flashcards and spaced repetition","Learner model, adaptive plan, cross-device sync","Snap & Solve: hint ladder, then worked solution with verification"],"A learner completes a full study session in airplane mode and the progress syncs when back online."],
  ["st-now","Core product","Teacher and admin value","What the buyer pays for.",["Batches and assignment","Batch mastery dashboard","Cost and savings meter","Tests and exams","Remedial mini-pack","Sharing by link"],"A teacher assigns a pack, sees where the batch is weak, and the admin sees what ran on-device and what it saved."],
- ["st-next","Differentiators","Natural input","Pen and voice, handled by the device. This is what other entries won't have.",["Ink canvas with stylus, finger or mouse","Handwritten answer grading on the device","Smart dictation with on-device clean-up","Command palette and voice commands","Teach-back mode","Concept map coloured by mastery, source citations"],"A handwritten answer is graded offline, and a spoken answer becomes clean text on the device."],
+ ["st-next","Differentiators","Natural input","Pen and voice, handled by the device. This is what other entries won't have.",["Ink canvas with stylus, finger or mouse","Handwritten answer grading on the device","Smart dictation with on-device clean-up","Command palette and voice commands","Teach-back mode","Concept map coloured by mastery, source citations"],"A handwritten answer is graded offline, and a spoken answer is transcribed in the cloud and cleaned up on the device."],
  ["st-later","If time allows","Cloud extras","Online features that only the cloud can provide.",["Listen: audio lessons and two-teacher discussions","Doubt chat","Research with citations","Voice viva","Record a lecture, get a pack","Sketch to clean diagram, diagram labelling questions"],"Each works online and is clearly labelled as a cloud feature."],
  ["st-later","If time allows","Reach and proof","More surfaces, and the numbers behind the pitch.",["Hybrid Lab benchmark and charts (Argon runs captured during wave 2)","Chrome extension: capture from any website","Android app","Printable worksheets, live group quiz, free plan growth loop"],"The README shows measured results, and the product runs on more than one platform."]
 ];

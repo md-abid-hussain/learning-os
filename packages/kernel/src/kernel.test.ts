@@ -88,10 +88,11 @@ describe("route", () => {
 });
 
 describe("classifyDeviceSpeed", () => {
-  it("treats a first token slower than twice the 1.5 s target as slow", () => {
-    expect(FIRST_TOKEN_TARGET_MS).toBe(1500);
+  it("targets a first word within 3 s and treats anything over 5 s as slow", () => {
+    expect(FIRST_TOKEN_TARGET_MS).toBe(3000);
     expect(classifyDeviceSpeed(2900)).toBe("fast");
-    expect(classifyDeviceSpeed(3001)).toBe("slow");
+    expect(classifyDeviceSpeed(5000)).toBe("fast");
+    expect(classifyDeviceSpeed(5001)).toBe("slow");
   });
 });
 

@@ -55,40 +55,40 @@
       "kind": "code",
       "path": "design/feature-map.html",
       "rev": 1,
-      "note": "16 entries",
       "anchor": "const JOURNEYS = [",
       "line": 291,
-      "block": "edb2909f2636"
+      "block": "edb2909f2636",
+      "note": "16 entries"
     },
     {
       "id": "m6",
       "kind": "code",
       "path": "design/feature-map.html",
       "rev": 1,
-      "note": "60 rows",
       "anchor": "const F = [",
       "line": 402,
-      "block": "28243a8af9cd"
+      "block": "e4129576816e",
+      "note": "60 rows"
     },
     {
       "id": "m7",
       "kind": "code",
       "path": "design/feature-map.html",
       "rev": 1,
-      "note": "6 entries",
       "anchor": "const POOLS = [",
       "line": 465,
-      "block": "c9ce781cade1"
+      "block": "c9ce781cade1",
+      "note": "6 entries"
     },
     {
       "id": "m8",
       "kind": "code",
       "path": "design/feature-map.html",
       "rev": 1,
-      "note": "7 entries",
       "anchor": "const WAVES = [",
       "line": 536,
-      "block": "d697959498b0"
+      "block": "d586d977d472",
+      "note": "7 entries"
     },
     {
       "id": "m9",

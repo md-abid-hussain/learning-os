@@ -142,7 +142,16 @@
       "line": 6,
       "block": "ceface55eded",
       "note": "chunk size constant"
+    },
+    {
+      "id": "m16",
+      "kind": "text",
+      "path": "docs/architecture/adr/ADR-009-realtime-database-live-rooms.md",
+      "rev": 1,
+      "note": "why live rooms don't use Firestore",
+      "anchor": "Each answer and presence heartbeat counts against 20K writes and 50K reads per day",
+      "line": 30
     }
   ],
-  "next": 16
+  "next": 17
 }

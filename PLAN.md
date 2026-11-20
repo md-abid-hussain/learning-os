@@ -186,7 +186,10 @@ Packs are the unit of cost: generated once, used by every learner in the batch.
 - **Firestore:** workspaces, batches, members, packs (chunked into subcollections to stay under 1 MiB per document), per-learner progress summaries, usage counters; strict Security Rules (audited with the rules-auditor skill); offline persistence.
 - **Remote Config:** prompts, model names, token budgets, per-plan limits, feature flags, kill switches; real-time updates.
 - **Hosting:** web app + PWA + landing page; preview channels for testing.
-- **Analytics (web) / Performance Monitoring:** product funnels and on-device vs cloud latency in the field.
+- **Realtime Database:** presence ("who is in the room") and the live group quiz, where many small updates per second matter. Clients connect only while inside a live room, because the free plan allows 100 simultaneous connections.
+- **Performance Monitoring:** custom timings for first word and total time, split by on-device and cloud, measured on real users' devices.
+- **Analytics (web):** the study funnel (pack opened, question answered, hint used, returned next day), and which prompt variant a learner saw.
+- **Prompt experiments:** two versions of a prompt (for example two hint styles) are delivered by Remote Config and compared in Analytics. Firebase's A/B Testing product supports iOS and Android only, so on the web this is done with Remote Config and Analytics directly.
 - **Spark-compatible core:** no Cloud Functions needed; pack generation runs from the teacher's client through Firebase AI Logic. Media assets that would need Cloud Storage (Blaze) are kept small (Firestore chunks / Hosting) for the free plan.
 
 ---
@@ -285,8 +288,8 @@ Each wave leaves a submittable product. Waves 1–4 are the product, wave 5 is t
 7. **Reach and proof:** Hybrid Lab; Chrome extension; Android; worksheets; live quiz.
 
 Open checks for wave 5: Nano's accuracy reading handwriting (validate early); dictation must keep AI inference inside
-Firebase AI Logic (clean-up on-device via the SDK, long audio via cloud Gemini audio input); confirm with organisers
-whether the browser's built-in speech input is acceptable for the raw transcript.
+Firebase AI Logic (clean-up on-device via the SDK, long audio via cloud Gemini audio input); the browser's built-in
+speech input stays off unless the organisers approve it (ADR-008).
 
 ## 14. Submission checklist
 - [ ] Hosted URL (web + installable PWA), testing instructions, demo login with no real PII
