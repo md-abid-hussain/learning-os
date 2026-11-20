@@ -68,6 +68,7 @@ const PackLayout = lazy(() => import("@/pages/pack/PackLayout").then((m) => ({ d
 const PackHome = lazy(() => import("@/pages/pack/PackHome").then((m) => ({ default: m.PackHome })));
 const Practice = lazy(() => import("@/pages/pack/Practice").then((m) => ({ default: m.Practice })));
 const AddNotes = lazy(() => import("@/pages/AddNotes").then((m) => ({ default: m.AddNotes })));
+const Cards = lazy(() => import("@/pages/pack/Cards").then((m) => ({ default: m.Cards })));
 const Learn = lazy(() => import("@/pages/pack/Learn").then((m) => ({ default: m.Learn })));
 const KernelLab = lazy(() => import("@/views/KernelLab").then((m) => ({ default: m.KernelLab })));
 
@@ -88,11 +89,6 @@ function Later({ children }: { children: ReactNode }) {
     </Suspense>
   );
 }
-
-/** The screens under a pack that are built in the following pull requests of wave 3 (Learn is built). */
-const PACK_SCREENS = [
-  { path: "cards", title: "Cards" },
-];
 
 function inShell(app: AppId | null, element: ReactNode) {
   return <ShellRoute>{app ? <RequireApp app={app}>{element}</RequireApp> : element}</ShellRoute>;
@@ -131,9 +127,7 @@ export function App() {
           <Route index element={<Later><PackHome /></Later>} />
           <Route path="learn/:conceptId" element={<Later><Learn /></Later>} />
           <Route path="practice/:setId?" element={<Later><Practice /></Later>} />
-          {PACK_SCREENS.map(({ path, title }) => (
-            <Route key={path} path={path} element={<NotBuilt title={title} wave="the next release" />} />
-          ))}
+          <Route path="cards" element={<Later><Cards /></Later>} />
         </Route>
         <Route path="/w/:wid/packs/:packId/*" element={inShell("library", <WorkspaceNotFound />)} />
         <Route path="/w/:wid/builder/new" element={inShell("builder", <Later><AddNotes /></Later>)} />
