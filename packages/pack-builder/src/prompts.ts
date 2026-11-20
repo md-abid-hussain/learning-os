@@ -21,7 +21,7 @@ export type Prompt = z.infer<typeof PromptSchema>;
 export const RulesSchema = PromptSchema.omit({ template: true });
 export type Rules = z.infer<typeof RulesSchema>;
 
-export const PROMPT_KEYS = ["common", "outline", "section", "diagram", "verify"] as const;
+export const PROMPT_KEYS = ["common", "outline", "section", "diagram", "verify", "detect"] as const;
 export type PromptKey = (typeof PROMPT_KEYS)[number];
 export type PromptSet = Record<Exclude<PromptKey, "common">, Prompt> & { common: Rules };
 
