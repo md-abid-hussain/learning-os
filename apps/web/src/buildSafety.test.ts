@@ -35,9 +35,8 @@ describe("production bundle safety", () => {
     expect(reads.length).toBeGreaterThan(0);
     // Each read sits inside a block or expression that starts with the DEV guard.
     expect(firebase).toMatch(/const creditsConfig = import\.meta\.env\.DEV\s*\?\s*\{/);
-    expect(firebase).toMatch(/const creditsDebugToken = import\.meta\.env\.DEV \? import\.meta\.env\.VITE_QUOTA_APPCHECK_DEBUG_TOKEN/);
     expect(firebase).toMatch(/creditsProjectId: string \| undefined = import\.meta\.env\.DEV \? import\.meta\.env\.VITE_QUOTA_FIREBASE_PROJECT_ID/);
-    const outsideGuards = reads.filter((line) => !/VITE_QUOTA_(FIREBASE_(API_KEY|AUTH_DOMAIN|PROJECT_ID|APP_ID|MESSAGING_SENDER_ID)|APPCHECK_DEBUG_TOKEN)/.test(line));
+    const outsideGuards = reads.filter((line) => !/VITE_QUOTA_FIREBASE_(API_KEY|AUTH_DOMAIN|PROJECT_ID|APP_ID|MESSAGING_SENDER_ID)/.test(line));
     expect(outsideGuards).toEqual([]);
   });
 });

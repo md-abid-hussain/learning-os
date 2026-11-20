@@ -31,7 +31,8 @@ import { createFirebaseAdapter, DEFAULT_MODELS, modelRoute } from "./firebaseAda
 const chunk = (parts: any[], usageMetadata?: any) => ({
   candidates: [{ content: { parts } }],
   usageMetadata,
-  text: () => parts.map((p) => p.text ?? p.executableCode?.code ?? "").join(""),
+  // Like the SDK, text() returns only the text parts: code the model wrote is not part of the answer.
+  text: () => parts.map((p) => p.text ?? "").join(""),
 });
 const defaultAi = { name: "default" } as any;
 const creditsAi = { name: "credits" } as any;
@@ -104,7 +105,7 @@ describe("cloud-only features", () => {
     });
   });
 
-  it("returns the sandbox's code runs and keeps the code out of the answer text", async () => {
+  it("returns the sandbox's code runs, paired with their code, next to the answer text", async () => {
     const parts = [
       { text: "Computing." },
       { executableCode: { language: "PYTHON", code: "print(4*3)" } },
@@ -114,7 +115,7 @@ describe("cloud-only features", () => {
       { text: '{"value": 12}' },
     ];
     streamChunks = [chunk(parts)];
-    finalResponse = { candidates: [{ content: { parts } }], functionCalls: () => undefined, text: () => "should not be used" };
+    finalResponse = { candidates: [{ content: { parts } }], functionCalls: () => undefined, text: () => "unused" };
     const result = await createFirebaseAdapter(defaultAi, () => DEFAULT_MODELS).generate(cloudReq({ codeExecution: true }));
     expect(result.text).toBe('Computing.{"value": 12}');
     expect(result.codeExecutions).toEqual([

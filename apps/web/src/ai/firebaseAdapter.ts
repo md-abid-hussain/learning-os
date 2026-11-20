@@ -115,16 +115,6 @@ function toolsFor(req: Pick<GenerateRequest, "functions" | "codeExecution" | "se
 const usesCloudOnlyFeatures = (req: GenerateRequest) =>
   Boolean(req.history?.length || req.functions?.length || req.codeExecution || req.searchGrounding);
 
-/** Plain text of a response, without the code or thoughts the model wrote around it. */
-function answerText(parts: readonly unknown[] | undefined): string {
-  let text = "";
-  for (const part of parts ?? []) {
-    const p = part as { text?: unknown; thought?: boolean };
-    if (typeof p.text === "string" && !p.thought) text += p.text;
-  }
-  return text;
-}
-
 const OUTCOME: Record<string, CodeExecutionResult["outcome"]> = {
   OUTCOME_OK: "ok",
   OUTCOME_DEADLINE_EXCEEDED: "timeout",
@@ -220,13 +210,14 @@ export function createFirebaseAdapter(ai: AI, models: () => ModelNames, options:
       }
 
       const { stream, response } = await model.generateContentStream(request, { signal: req.signal });
+      // If the stream throws part-way, nobody awaits `response`, and its rejection would be reported as unhandled.
+      response.catch(() => {});
       let text = "";
       // The SDK does not copy usage into the aggregated response of a streamed call; the last chunk that has it does.
       let usage: UsageMetadata | undefined;
       for await (const chunk of stream) {
         if (chunk.usageMetadata) usage = chunk.usageMetadata;
-        // With code execution on, `chunk.text()` mixes the model's code into the answer; read only the text parts.
-        const piece = req.codeExecution ? answerText(chunk.candidates?.[0]?.content?.parts) : chunk.text();
+        const piece = chunk.text();
         if (!piece) continue;
         text += piece;
         onChunk?.(piece);
@@ -239,7 +230,7 @@ export function createFirebaseAdapter(ai: AI, models: () => ModelNames, options:
         .flatMap((chunk) => (chunk.web?.uri ? [{ uri: chunk.web.uri, ...(chunk.web.title ? { title: chunk.web.title } : {}) }] : []));
       const executions = codeExecutionsOf(parts);
       return {
-        text: text || (calls?.length ? "" : req.codeExecution ? answerText(parts) : final.text()),
+        text: text || (calls?.length ? "" : final.text()),
         source: final.inferenceSource === InferenceSource.ON_DEVICE ? "device" : "cloud",
         inTokens: usage?.promptTokenCount,
         outTokens: usage?.candidatesTokenCount,

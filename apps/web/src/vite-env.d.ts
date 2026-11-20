@@ -18,8 +18,6 @@ interface ImportMetaEnv {
   readonly VITE_QUOTA_FIREBASE_PROJECT_ID?: string;
   readonly VITE_QUOTA_FIREBASE_APP_ID?: string;
   readonly VITE_QUOTA_FIREBASE_MESSAGING_SENDER_ID?: string;
-  /** A debug token registered in the credits project's App Check. This IS a secret. */
-  readonly VITE_QUOTA_APPCHECK_DEBUG_TOKEN?: string;
   /** "true" exposes developer-only routes (the Kernel lab) in a production build. */
   readonly VITE_ENABLE_DEV_ROUTES?: string;
 }
