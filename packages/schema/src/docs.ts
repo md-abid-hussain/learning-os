@@ -1,0 +1,477 @@
+import { z } from "zod";
+import { RoleSchema, WorkspaceTypeSchema } from "./roles";
+import { CHUNK_MAX_BYTES, type ChunkKind } from "./pack";
+import { EVENT_SCHEMA_VERSION, StudyEventSchema } from "./events";
+
+/**
+ * Zod schemas for every Firestore document in system-design section 3.1.
+ *
+ * These describe the document as it is written to, or read from, Firestore. They are kept in step
+ * with `firestore.rules`: the rules enforce the same limits, so a document that passes its schema
+ * here is accepted by the rules (given the right caller), and a document that fails here is
+ * rejected by them. The rules cannot look inside lists and maps, so the element shapes (for example
+ * the events in a session batch) are checked here only, and readers must validate what they read.
+ *
+ * Objects are strict: unknown fields are rejected, like the rules do.
+ */
+
+// ---------------------------------------------------------------- limits (mirrored in firestore.rules)
+
+export const LIMITS = {
+  name: 80,
+  title: 120,
+  sourceTitle: 200,
+  profileField: 40,
+  workspaceId: 140,
+  userId: 128,
+  batchIds: 20,
+  courseIds: 50,
+  assignedBatchIds: 50,
+  assignmentBatchIds: 50,
+  outline: 2000,
+  conceptIndex: 2000,
+  chunkIds: 500,
+  eventsPerSession: 300,
+  masteryEntries: 2000,
+  cardEntries: 5000,
+  noteBody: 20000,
+  settingsEntries: 30,
+  progressCounts: 20,
+  inviteMaxUses: 1000,
+  inviteMaxLifetimeDays: 90,
+  version: 99999,
+} as const;
+
+/** Largest chunk payload in bytes. Same value as the pack module and the rules (900 KB). */
+export const CHUNK_PAYLOAD_MAX_BYTES = CHUNK_MAX_BYTES;
+
+// ---------------------------------------------------------------- primitives
+
+/** What a Firestore `Timestamp` looks like to us (the SDK class has `toMillis()`). */
+export interface TimestampLike {
+  toMillis(): number;
+}
+
+/** What `serverTimestamp()` returns before the write is committed. */
+export interface ServerTimestampSentinel {
+  _methodName: "serverTimestamp";
+}
+
+/** A stored `Timestamp`, or the `serverTimestamp()` sentinel while writing. */
+export const TimestampValueSchema = z.custom<TimestampLike | ServerTimestampSentinel>(
+  (value) =>
+    typeof value === "object" &&
+    value !== null &&
+    (typeof (value as TimestampLike).toMillis === "function" ||
+      (value as ServerTimestampSentinel)._methodName === "serverTimestamp"),
+  { message: "expected a Firestore Timestamp or serverTimestamp()" },
+);
+export type TimestampValue = z.infer<typeof TimestampValueSchema>;
+
+/** Firestore `Bytes` (has `toUint8Array()`), or a plain `Uint8Array`. */
+export interface BytesLike {
+  toUint8Array(): Uint8Array;
+}
+export const BytesSchema = z.custom<Uint8Array | BytesLike>(
+  (value) => value instanceof Uint8Array || (typeof value === "object" && value !== null && typeof (value as BytesLike).toUint8Array === "function"),
+  { message: "expected bytes" },
+);
+
+function byteLengthOf(value: Uint8Array | BytesLike): number {
+  return value instanceof Uint8Array ? value.length : value.toUint8Array().length;
+}
+
+const uid = () => z.string().min(1).max(LIMITS.userId);
+const workspaceId = () => z.string().min(1).max(LIMITS.workspaceId);
+/** Lowercase id used inside packs (same rule as the pack format). */
+const packLocalId = () => z.string().regex(/^[a-z0-9][a-z0-9_-]{0,63}$/);
+const tokenId = () => z.string().regex(/^[A-Za-z0-9_-]{22,64}$/, "random token of 22 to 64 URL-safe characters");
+const sha256Hex = () => z.string().regex(/^[a-f0-9]{64}$/, "lowercase SHA-256 hex");
+const batchIdList = (max: number) => z.array(z.string().min(1).max(64)).max(max);
+const boundedInt = (min: number, max: number) => z.number().int().min(min).max(max);
+
+// ---------------------------------------------------------------- id helpers
+
+/** Random workspace id for group and organisation workspaces (16 to 64 URL-safe chars, never `p_`). */
+export const GroupWorkspaceIdSchema = z
+  .string()
+  .regex(/^[A-Za-z0-9_-]{16,64}$/)
+  .refine((id) => !id.startsWith("p_"), "must not start with p_ (reserved for personal workspaces)");
+
+/** Document id of a progress summary: `{uid}_{packId}`. */
+export function progressDocId(userId: string, packId: string): string {
+  return `${userId}_${packId}`;
+}
+
+/** Document id of a state snapshot, users/{uid}/state/{wid~packId}: pack ids are only unique inside one workspace. */
+export function stateDocId(workspace: string, packId: string): string {
+  return `${workspace}~${packId}`;
+}
+
+/** Day key used for `users/{uid}/usage/{yyyymmdd}`. */
+export function usageDayId(date: Date): string {
+  const y = date.getUTCFullYear().toString().padStart(4, "0");
+  const m = (date.getUTCMonth() + 1).toString().padStart(2, "0");
+  const d = date.getUTCDate().toString().padStart(2, "0");
+  return `${y}${m}${d}`;
+}
+
+// ---------------------------------------------------------------- users/{uid}
+
+export const UserProfileSchema = z.strictObject({
+  displayName: z.string().min(1).max(LIMITS.name).optional(),
+  defaultWorkspaceId: workspaceId().optional(),
+  settings: z.record(z.string(), z.unknown()).refine((s) => Object.keys(s).length <= LIMITS.settingsEntries, "too many settings").optional(),
+  createdAt: TimestampValueSchema,
+  updatedAt: TimestampValueSchema,
+});
+export type UserProfile = z.infer<typeof UserProfileSchema>;
+
+export const LOCAL_MODEL_STATES = ["none", "downloading", "ready", "unavailable"] as const;
+
+/** users/{uid}/devices/{deviceId} */
+export const DeviceSchema = z.strictObject({
+  name: z.string().min(1).max(LIMITS.name).optional(),
+  platform: z.string().min(1).max(LIMITS.profileField).optional(),
+  capabilities: z.strictObject({
+    localModel: z.enum(LOCAL_MODEL_STATES).optional(),
+    modelName: z.string().min(1).max(LIMITS.name).optional(),
+    contextTokens: boundedInt(0, 10_000_000).optional(),
+    supportsImages: z.boolean().optional(),
+    supportsAudio: z.boolean().optional(),
+  }),
+  lastSeen: TimestampValueSchema,
+  createdAt: TimestampValueSchema,
+});
+export type Device = z.infer<typeof DeviceSchema>;
+
+/** users/{uid}/events/{sessionId}: one append-only batch, at most 300 events. */
+export const EventBatchSchema = z
+  .strictObject({
+    schemaVersion: z.literal(EVENT_SCHEMA_VERSION),
+    deviceId: z.string().min(1).max(64),
+    events: z.array(StudyEventSchema).min(1).max(LIMITS.eventsPerSession),
+    eventCount: boundedInt(1, LIMITS.eventsPerSession),
+    createdAt: TimestampValueSchema,
+  })
+  .refine((batch) => batch.eventCount === batch.events.length, { path: ["eventCount"], message: "eventCount must equal events.length" });
+export type EventBatch = z.infer<typeof EventBatchSchema>;
+
+export const STATE_SCHEMA_VERSION = 1;
+
+/** users/{uid}/state/{packId}: derived snapshot, rebuildable from events. */
+export const LearnerStateSchema = z.strictObject({
+  packId: packLocalId(),
+  workspaceId: workspaceId(),
+  version: boundedInt(1, LIMITS.version),
+  concepts: z.record(z.string(), z.unknown()).refine((m) => Object.keys(m).length <= LIMITS.masteryEntries, "too many concepts"),
+  cards: z.record(z.string(), z.unknown()).refine((m) => Object.keys(m).length <= LIMITS.cardEntries, "too many cards"),
+  eventWatermark: z.strictObject({
+    ts: z.number().int().nonnegative().optional(),
+    deviceId: z.string().min(1).max(64).optional(),
+    id: z.string().min(1).max(128).optional(),
+    sessionId: z.string().min(1).max(64).optional(),
+  }),
+  schemaVersion: z.literal(STATE_SCHEMA_VERSION),
+  updatedAt: TimestampValueSchema,
+});
+export type LearnerState = z.infer<typeof LearnerStateSchema>;
+
+/** users/{uid}/notes/{noteId}: private to the author. */
+export const NoteSchema = z.strictObject({
+  kind: z.enum(["note", "highlight"]),
+  body: z.string().max(LIMITS.noteBody),
+  packId: packLocalId().optional(),
+  conceptId: packLocalId().optional(),
+  workspaceId: workspaceId().optional(),
+  anchor: z.string().min(1).max(500).optional(),
+  createdAt: TimestampValueSchema,
+  updatedAt: TimestampValueSchema,
+});
+export type Note = z.infer<typeof NoteSchema>;
+
+/** users/{uid}/usage/{yyyymmdd}: advisory counters for the cost meter. */
+export const UsageSchema = z.strictObject({
+  deviceCalls: boundedInt(0, 1_000_000_000),
+  cloudCalls: boundedInt(0, 1_000_000_000),
+  inTokensEst: boundedInt(0, 1_000_000_000),
+  outTokensEst: boundedInt(0, 1_000_000_000),
+  costEstMicros: boundedInt(0, 1_000_000_000),
+  updatedAt: TimestampValueSchema,
+});
+export type Usage = z.infer<typeof UsageSchema>;
+
+// ---------------------------------------------------------------- workspaces/{wid}
+
+export const WorkspacePolicySchema = z.strictObject({
+  allowLinkSharing: z.boolean(),
+  deviceOnly: z.boolean(),
+});
+export type WorkspacePolicy = z.infer<typeof WorkspacePolicySchema>;
+
+/** The default when a workspace has no `policy` field: everything restricted. */
+export const DEFAULT_WORKSPACE_POLICY: WorkspacePolicy = { allowLinkSharing: false, deviceOnly: false };
+
+export const WorkspaceDocSchema = z.strictObject({
+  name: z.string().min(1).max(LIMITS.name),
+  type: WorkspaceTypeSchema,
+  ownerUid: uid(),
+  plan: z.literal("free"),
+  createdAt: TimestampValueSchema,
+  policy: WorkspacePolicySchema.optional(),
+  /** Set once, by the Owner, to "delete" a group or organisation workspace. The document itself is never deleted. */
+  closedAt: TimestampValueSchema.optional(),
+});
+export type WorkspaceDoc = z.infer<typeof WorkspaceDocSchema>;
+
+/** workspaces/{wid}/members/{uid} */
+export const MemberDocSchema = z.strictObject({
+  role: RoleSchema,
+  batchIds: batchIdList(LIMITS.batchIds),
+  joinedAt: TimestampValueSchema,
+  /** Equal to the document id. Needed for the "my workspaces" collection-group query. */
+  uid: uid().optional(),
+  inviteCode: tokenId().optional(),
+  displayName: z.string().min(1).max(LIMITS.name).optional(),
+});
+export type MemberDoc = z.infer<typeof MemberDocSchema>;
+
+export const INVITE_ROLES = ["admin", "teacher", "learner"] as const;
+
+/** workspaces/{wid}/invites/{code}: the 128-bit code is the document id. */
+export const InviteDocSchema = z
+  .strictObject({
+    role: z.enum(INVITE_ROLES),
+    batchIds: batchIdList(LIMITS.batchIds),
+    expiresAt: TimestampValueSchema,
+    maxUses: boundedInt(1, LIMITS.inviteMaxUses),
+    uses: boundedInt(0, LIMITS.inviteMaxUses),
+    disabled: z.boolean(),
+    createdBy: uid(),
+    createdAt: TimestampValueSchema,
+    /** Copy of the workspace name, so the join screen can show it before the user is a member. */
+    workspaceName: z.string().min(1).max(LIMITS.name),
+  })
+  .refine((invite) => invite.uses <= invite.maxUses, { path: ["uses"], message: "uses cannot exceed maxUses" })
+  .refine((invite) => invite.role === "learner" || invite.maxUses === 1, {
+    path: ["maxUses"],
+    message: "admin and teacher invites are single-use",
+  });
+export type InviteDoc = z.infer<typeof InviteDocSchema>;
+
+/** Random invite code or share token: 128 bits as 22 base64url characters. */
+export function newToken(random: (n: number) => Uint8Array = (n) => globalThis.crypto.getRandomValues(new Uint8Array(n))): string {
+  const bytes = random(16);
+  let binary = "";
+  for (const b of bytes) binary += String.fromCharCode(b);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+/** workspaces/{wid}/batches/{bid} */
+export const BatchDocSchema = z.strictObject({
+  name: z.string().min(1).max(LIMITS.name),
+  courseIds: z.array(z.string().min(1).max(64)).max(LIMITS.courseIds),
+  createdBy: uid(),
+  createdAt: TimestampValueSchema,
+});
+export type BatchDoc = z.infer<typeof BatchDocSchema>;
+
+export const SOURCE_KINDS = ["pdf", "image", "audio", "text", "url"] as const;
+
+/** workspaces/{wid}/sources/{sid}: metadata and extracted outline only; the file stays on the uploader's device. */
+export const SourceDocSchema = z.strictObject({
+  title: z.string().min(1).max(LIMITS.sourceTitle),
+  kind: z.enum(SOURCE_KINDS),
+  outline: z.array(z.unknown()).max(LIMITS.outline),
+  pageCount: boundedInt(0, 5000).optional(),
+  mimeType: z.string().min(1).max(100).optional(),
+  sizeBytes: boundedInt(0, 2_000_000_000).optional(),
+  createdBy: uid(),
+  createdAt: TimestampValueSchema,
+  updatedAt: TimestampValueSchema,
+});
+export type SourceDoc = z.infer<typeof SourceDocSchema>;
+
+export const PACK_VISIBILITIES = ["draft", "assigned", "published"] as const;
+
+/**
+ * workspaces/{wid}/packs/{pid}
+ * draft: staff only. assigned: learners in `assignedBatchIds`. published: every member.
+ */
+export const PackDocSchema = z
+  .strictObject({
+    title: z.string().min(1).max(LIMITS.title),
+    subjectProfile: z.string().min(1).max(LIMITS.profileField),
+    level: z.string().min(1).max(LIMITS.profileField),
+    language: z.string().min(2).max(16),
+    currentVersion: boundedInt(0, LIMITS.version),
+    visibility: z.enum(PACK_VISIBILITIES),
+    assignedBatchIds: batchIdList(LIMITS.assignedBatchIds),
+    createdBy: uid(),
+    createdAt: TimestampValueSchema,
+    updatedAt: TimestampValueSchema,
+  })
+  .refine((pack) => pack.visibility === "draft" || pack.currentVersion >= 1, {
+    path: ["visibility"],
+    message: "a pack needs a published version before it is shared with learners",
+  });
+export type PackDoc = z.infer<typeof PackDocSchema>;
+
+export const VERSION_STATUSES = ["draft", "published", "retired"] as const;
+
+/**
+ * workspaces/{wid}/packs/{pid}/versions/{v}: the manifest. Once `published` it never changes; an
+ * Owner or Admin can later mark it `retired` (so its chunks can be deleted). The document is never
+ * deleted, so a version number is never reused for different content.
+ */
+export const PackVersionDocSchema = z
+  .strictObject({
+    version: boundedInt(1, LIMITS.version),
+    status: z.enum(VERSION_STATUSES),
+    schemaVersion: z.literal(1),
+    conceptCount: boundedInt(0, 2000),
+    questionCount: boundedInt(0, 20000),
+    chunkIds: z.array(z.string().min(1).max(64)).max(LIMITS.chunkIds),
+    conceptIndex: z.array(z.unknown()).max(LIMITS.conceptIndex),
+    checksum: sha256Hex().optional(),
+    publishedAt: TimestampValueSchema.optional(),
+    retiredAt: TimestampValueSchema.optional(),
+    createdBy: uid(),
+    createdAt: TimestampValueSchema,
+  })
+  .superRefine((v, ctx) => {
+    if (v.status === "draft" && (v.publishedAt !== undefined || v.retiredAt !== undefined)) {
+      ctx.addIssue({ code: "custom", path: ["status"], message: "a draft has no publishedAt or retiredAt" });
+    }
+    if (v.status !== "draft" && (v.publishedAt === undefined || v.checksum === undefined)) {
+      ctx.addIssue({ code: "custom", path: ["status"], message: "a published or retired version needs publishedAt and a checksum" });
+    }
+    if (v.status === "published" && v.retiredAt !== undefined) {
+      ctx.addIssue({ code: "custom", path: ["retiredAt"], message: "only a retired version has retiredAt" });
+    }
+    if (v.status === "retired" && v.retiredAt === undefined) {
+      ctx.addIssue({ code: "custom", path: ["retiredAt"], message: "a retired version needs retiredAt" });
+    }
+  });
+export type PackVersionDoc = z.infer<typeof PackVersionDocSchema>;
+
+export const CHUNK_TYPES = ["concepts", "questions", "examples", "diagrams", "audio"] as const;
+export type ChunkType = (typeof CHUNK_TYPES)[number];
+
+/** The pack module calls worked examples `workedExamples`; the stored chunk type is `examples`. */
+export function chunkTypeForKind(kind: ChunkKind): ChunkType {
+  return kind === "workedExamples" ? "examples" : kind;
+}
+
+/**
+ * workspaces/{wid}/packs/{pid}/versions/{v}/chunks/{c}
+ * The payload is always Bytes (UTF-8 JSON for text chunks, Opus for audio), because only Bytes can
+ * have its size bounded in the security rules: 1 byte to 900 KB.
+ */
+export const ChunkDocSchema = z
+  .strictObject({
+    type: z.enum(CHUNK_TYPES),
+    index: boundedInt(0, 9999),
+    payload: BytesSchema,
+    bytes: z.number().int().min(1).max(CHUNK_PAYLOAD_MAX_BYTES),
+    checksum: sha256Hex(),
+    createdAt: TimestampValueSchema,
+  })
+  .superRefine((chunk, ctx) => {
+    const size = byteLengthOf(chunk.payload);
+    if (size < 1 || size > CHUNK_PAYLOAD_MAX_BYTES) {
+      ctx.addIssue({ code: "custom", path: ["payload"], message: `payload must be 1 to ${CHUNK_PAYLOAD_MAX_BYTES} bytes` });
+    }
+    if (size !== chunk.bytes) {
+      ctx.addIssue({ code: "custom", path: ["bytes"], message: "bytes must equal the payload size" });
+    }
+  });
+export type ChunkDoc = z.infer<typeof ChunkDocSchema>;
+
+/** Encode the items of a text chunk as UTF-8 JSON bytes. */
+export function encodeChunkPayload(items: unknown[]): Uint8Array {
+  return new TextEncoder().encode(JSON.stringify(items));
+}
+
+/** Decode a text chunk's payload. The result is untrusted: validate it against the pack schema. */
+export function decodeChunkPayload(payload: Uint8Array): unknown[] {
+  const parsed: unknown = JSON.parse(new TextDecoder().decode(payload));
+  if (!Array.isArray(parsed)) throw new Error("chunk payload is not a list");
+  return parsed;
+}
+
+/** SHA-256 of some bytes as lowercase hex (for chunk and version checksums). */
+export async function sha256HexOf(bytes: Uint8Array): Promise<string> {
+  const digest = await globalThis.crypto.subtle.digest("SHA-256", bytes as BufferSource);
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** workspaces/{wid}/assignments/{aid}: assigns one published version of a pack to batches. */
+export const AssignmentDocSchema = z.strictObject({
+  packId: packLocalId(),
+  version: boundedInt(1, LIMITS.version),
+  batchIds: z.array(z.string().min(1).max(64)).min(1).max(LIMITS.assignmentBatchIds),
+  dueAt: TimestampValueSchema.optional(),
+  createdBy: uid(),
+  createdAt: TimestampValueSchema,
+});
+export type AssignmentDoc = z.infer<typeof AssignmentDocSchema>;
+
+/** workspaces/{wid}/progress/{uid_pid}: the teacher-visible summary written by the learner. */
+export const ProgressDocSchema = z.strictObject({
+  uid: uid(),
+  packId: packLocalId(),
+  mastery: z.record(z.string(), z.unknown()).refine((m) => Object.keys(m).length <= LIMITS.masteryEntries, "too many concepts"),
+  counts: z.record(z.string(), z.unknown()).refine((m) => Object.keys(m).length <= LIMITS.progressCounts, "too many counters"),
+  lastActive: TimestampValueSchema,
+  updatedAt: TimestampValueSchema,
+});
+export type ProgressDoc = z.infer<typeof ProgressDocSchema>;
+
+/** shares/{token}: copy-by-link pointer to one published version. */
+export const ShareDocSchema = z.strictObject({
+  wid: workspaceId(),
+  pid: packLocalId(),
+  version: boundedInt(1, LIMITS.version),
+  createdBy: uid(),
+  createdAt: TimestampValueSchema,
+});
+export type ShareDoc = z.infer<typeof ShareDocSchema>;
+
+// ---------------------------------------------------------------- documents in section 3.1 with no security rules yet
+
+/**
+ * workspaces/{wid}/tests/{tid}. Shape follows the design only loosely ("questionIds[], window,
+ * duration"); there are NO security rules for it yet, so it is denied to everyone.
+ */
+export const TestDocSchema = z.strictObject({
+  title: z.string().min(1).max(LIMITS.title),
+  questionIds: z.array(packLocalId()).max(500),
+  opensAt: TimestampValueSchema,
+  closesAt: TimestampValueSchema,
+  durationMinutes: boundedInt(1, 600),
+  createdBy: uid(),
+  createdAt: TimestampValueSchema,
+});
+export type TestDoc = z.infer<typeof TestDocSchema>;
+
+/** workspaces/{wid}/tests/{tid}/submissions/{uid}. No security rules yet (denied to everyone). */
+export const TestSubmissionDocSchema = z.strictObject({
+  answers: z.record(z.string(), z.unknown()),
+  deviceGrades: z.record(z.string(), z.unknown()).optional(),
+  flags: z.array(z.string().max(100)).max(50).optional(),
+  review: z.record(z.string(), z.unknown()).optional(),
+  submittedAt: TimestampValueSchema,
+});
+export type TestSubmissionDoc = z.infer<typeof TestSubmissionDocSchema>;
+
+/** workspaces/{wid}/usageByUser/{uid_yyyymm}: monthly cost meter. No security rules yet (denied to everyone). */
+export const UsageByUserDocSchema = z.strictObject({
+  uid: uid(),
+  month: z.string().regex(/^[0-9]{6}$/),
+  deviceCalls: boundedInt(0, 1_000_000_000),
+  cloudCalls: boundedInt(0, 1_000_000_000),
+  costEstMicros: boundedInt(0, 1_000_000_000),
+  updatedAt: TimestampValueSchema,
+});
+export type UsageByUserDoc = z.infer<typeof UsageByUserDocSchema>;
