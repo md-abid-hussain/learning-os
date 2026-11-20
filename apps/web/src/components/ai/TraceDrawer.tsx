@@ -5,7 +5,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useViewport } from "@/lib/platform";
-import { MODE_LABEL, modelName, REASON_LONG, RUN_LABEL, SWITCHED_LABEL, seconds, type RunTargetKind } from "./labels";
+import { MODE_LABEL, SAMPLING_LABEL, modelName, REASON_LONG, RUN_LABEL, SWITCHED_LABEL, seconds, type RunTargetKind } from "./labels";
 
 export interface TraceInfo {
   /** Identifies the RunBadge that opened the drawer, so that badge can report `aria-expanded`. */
@@ -125,6 +125,7 @@ function TraceRows({ info, admin }: { info: TraceInfo; admin: boolean }) {
                 <span className="font-mono text-body">{modelName(trace)}</span>
               </Row>
               <Row label="Mode">{MODE_LABEL[trace.mode]}</Row>
+              {trace.target === "device" && trace.sampling && <Row label="Sampling">{SAMPLING_LABEL[trace.sampling]}</Row>}
               <Row label="Tokens (est.)">
                 <span className="tabular-nums">
                   {trace.inTokensEst.toLocaleString()} in · {trace.outTokensEst.toLocaleString()} out

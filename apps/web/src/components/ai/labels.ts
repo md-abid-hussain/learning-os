@@ -1,4 +1,4 @@
-import type { InferenceMode, RouteReason, Trace } from "@learning-os/kernel";
+import type { InferenceMode, RouteReason, SamplingMode, Trace } from "@learning-os/kernel";
 import { DEFAULT_MODELS, modelRoute } from "@/ai/firebaseAdapter";
 import { hasCreditsProject } from "@/firebase";
 
@@ -47,6 +47,11 @@ export const MODE_LABEL: Record<InferenceMode, string> = {
   ONLY_ON_DEVICE: "Only on device",
   PREFER_IN_CLOUD: "Prefer cloud",
   ONLY_IN_CLOUD: "Only in the cloud",
+};
+
+export const SAMPLING_LABEL: Record<SamplingMode, string> = {
+  "most-predictable": "Most predictable (greedy)",
+  balanced: "Balanced (Chrome's default)",
 };
 
 export function modelName(trace: Trace): string {

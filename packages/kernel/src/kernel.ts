@@ -20,6 +20,7 @@ import type {
   FunctionCall,
   FunctionDeclaration,
   GenerateRequest,
+  SamplingMode,
   GroundingSource,
   ModelAdapter,
   ModelClass,
@@ -44,6 +45,8 @@ export interface Task extends Omit<TaskSpec, "inputTokensEst"> {
   /** Google Search grounding (cloud only; implies "tools.search"). */
   searchGrounding?: boolean;
   maxOutputTokens?: number;
+  /** On-device sampling. Default "most-predictable" for every kind of task; ask for "balanced" when variety matters. */
+  sampling?: SamplingMode;
   inputTokensEst?: number;
   signal?: AbortSignal;
 }
@@ -185,6 +188,7 @@ export function createKernel(options: KernelOptions): Kernel {
       codeExecution: task.codeExecution,
       searchGrounding: task.searchGrounding,
       maxOutputTokens: task.maxOutputTokens,
+      sampling: task.sampling ?? "most-predictable",
       signal: task.signal,
     };
     const bucket = bucketFor(decision.modelClass);
@@ -218,6 +222,7 @@ export function createKernel(options: KernelOptions): Kernel {
       outTokensEst: result.outTokens ?? estimateTextTokens(result.text),
       attempts,
       tokensEstimated: result.inTokens === undefined || result.outTokens === undefined,
+      ...(result.source === "device" && result.sampling ? { sampling: result.sampling } : {}),
     };
     options.onTrace?.(trace);
     const done: DoneResult = {

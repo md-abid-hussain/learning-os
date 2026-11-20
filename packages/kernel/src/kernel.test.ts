@@ -131,6 +131,15 @@ function fakeAdapter(source: "device" | "cloud" = "device") {
 describe("kernel", () => {
   const parts = [{ type: "text" as const, text: "Explain osmosis." }];
 
+  it("asks for the most predictable sampling by default, on every kind of task, and lets a task ask for balanced", async () => {
+    const { adapter, calls } = fakeAdapter("device");
+    const kernel = createKernel({ adapter, env: () => env() });
+    for (const kind of ["grade", "hint", "classify", "cleanup", "quiz", "explain", "pack.section"] as const) await kernel.run({ kind, parts });
+    await kernel.run({ kind: "explain", parts, sampling: "balanced" });
+    expect(calls.slice(0, -1).every((c) => c.sampling === "most-predictable")).toBe(true);
+    expect(calls.at(-1)?.sampling).toBe("balanced");
+  });
+
   it("runs on the device and records a trace", async () => {
     const { adapter, calls } = fakeAdapter("device");
     const traces: unknown[] = [];
