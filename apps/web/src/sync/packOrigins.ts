@@ -7,8 +7,16 @@ import { storage } from "../lib/storage";
  */
 const key = (uid: string, packId: string) => `learning-os:pack-origin:${uid}:${packId}`;
 
-export function setPackWorkspace(uid: string, packId: string, workspaceId: string): void {
+/**
+ * Remember where a pack came from. The first workspace wins: pack ids are only unique inside one workspace, and the
+ * learner model keys study data by pack id alone (MD-343), so a second workspace with the same pack id must not
+ * redirect the first one's teacher summaries. Returns false when another workspace already holds this pack id.
+ */
+export function setPackWorkspace(uid: string, packId: string, workspaceId: string): boolean {
+  const existing = storage.get(key(uid, packId));
+  if (existing !== null && existing !== workspaceId) return false;
   storage.set(key(uid, packId), workspaceId);
+  return true;
 }
 
 export function workspaceOfPack(uid: string, packId: string): string | null {

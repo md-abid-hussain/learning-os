@@ -23,7 +23,9 @@ export type TaskKind =
   | "pack.diagram"
   | "pack.verify"
   | "agent"
-  | "probe";
+  | "probe"
+  /** A tiny on-device run that loads the model into memory before the first real answer. Never shown or counted. */
+  | "warmup";
 
 /** Capabilities the on-device model does not have; any of them forces the cloud. */
 export type CloudNeed =
