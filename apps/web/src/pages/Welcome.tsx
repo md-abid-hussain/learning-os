@@ -11,7 +11,7 @@ import { useWorkspace } from "@/shell/WorkspaceContext";
 import { Page, PageHead } from "./Page";
 
 const SAMPLES = [
-  { id: "sample-math-8", code: "Sample · Math 8", title: "Linear equations", meta: "School algebra · 12 concepts" },
+  { id: "sample-math-8", code: "Sample · Math 8", title: "Linear equations", meta: "School algebra · 5 concepts" },
   { id: "sample-physiology", code: "Sample · Physiology", title: "Cardiac output and its regulation", meta: "Medical physiology · 9 concepts" },
 ] as const;
 

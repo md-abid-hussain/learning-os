@@ -1,0 +1,56 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { EventInput, PackState, StudyEvent } from "@learning-os/learner-model";
+import { loadStudyState, onStudyEvent, recordStudyEvent, type StudyDeps } from "./learner";
+
+export type StudyStateLoad = { status: "loading"; state: null } | { status: "ready"; state: PackState } | { status: "error"; state: null };
+
+/**
+ * A pack's derived learner state (mastery, cards, streak input), loaded from the local log. `record` writes an event
+ * and updates the state at once; another screen's events reload it. Works offline: nothing here uses the network.
+ */
+export function usePackState(packId: string, deps?: StudyDeps) {
+  const [load, setLoad] = useState<StudyStateLoad>({ status: "loading", state: null });
+  const latest = useRef<PackState | null>(null);
+  const me = useRef({});
+  // Two events recorded close together must each build on the other's result, so they run one after another.
+  const chain = useRef<Promise<unknown>>(Promise.resolve());
+
+  useEffect(() => {
+    let live = true;
+    const reload = () =>
+      loadStudyState(packId, deps).then(
+        (state) => {
+          if (!live) return;
+          latest.current = state;
+          setLoad({ status: "ready", state });
+        },
+        () => live && setLoad({ status: "error", state: null }),
+      );
+    void reload();
+    const off = onStudyEvent((changed, source) => {
+      if (changed === packId && source !== me.current) void reload();
+    });
+    return () => {
+      live = false;
+      off();
+    };
+  }, [packId, deps]);
+
+  const record = useCallback(
+    (input: Omit<EventInput, "packId">): Promise<StudyEvent> => {
+      const run = async (): Promise<StudyEvent> => {
+        const current = latest.current ?? (await loadStudyState(packId, deps));
+        const { event, state } = await recordStudyEvent({ ...input, packId }, current, { deps, source: me.current });
+        latest.current = state;
+        setLoad({ status: "ready", state });
+        return event;
+      };
+      const next = chain.current.then(run, run);
+      chain.current = next.catch(() => undefined);
+      return next;
+    },
+    [packId, deps],
+  );
+
+  return { ...load, record };
+}

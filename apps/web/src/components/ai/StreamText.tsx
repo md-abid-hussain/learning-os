@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from "react";
 import { Clock, Square } from "lucide-react";
 import type { KernelRunState } from "@/ai/useKernelRun";
+import { Markdown } from "@/components/Markdown";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { REASON_SHORT } from "./labels";
@@ -55,10 +56,10 @@ export function StreamText({ state, onStop, onRetry, actions, className }: Strea
       )}
 
       {(status === "streaming" || status === "done" || status === "interrupted") && (
-        <p className={cn("text-body-l whitespace-pre-wrap", status === "interrupted" && "text-muted-foreground")}>
-          {state.text}
+        <div className={cn("text-body-l", status === "interrupted" && "text-muted-foreground")}>
+          <Markdown>{state.text}</Markdown>
           {status === "streaming" && <span aria-hidden className="ml-0.5 inline-block h-4 w-0.5 translate-y-0.5 animate-pulse bg-foreground motion-reduce:animate-none" />}
-        </p>
+        </div>
       )}
 
       {status === "streaming" && (

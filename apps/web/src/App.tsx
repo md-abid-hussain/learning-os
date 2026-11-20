@@ -4,6 +4,8 @@ import { refreshDeviceStatus } from "@/ai/runtime";
 import { isConfigured } from "@/firebase";
 import { Device } from "@/pages/Device";
 import { Library } from "@/pages/Library";
+import { PackHome } from "@/pages/pack/PackHome";
+import { PackLayout } from "@/pages/pack/PackLayout";
 import { SignIn } from "@/pages/SignIn";
 import { SignInFinish } from "@/pages/SignInFinish";
 import { NotBuilt, NotFound } from "@/pages/States";
@@ -51,7 +53,13 @@ const STUBS: { app: AppId; path: string }[] = [
   { app: "usage", path: "usage/*" },
   { app: "policy", path: "policy" },
   { app: "plan", path: "plan" },
-  { app: "library", path: "packs/*" },
+];
+
+/** The screens under a pack that are built in the following pull requests of wave 3. */
+const PACK_SCREENS = [
+  { path: "learn/:conceptId", title: "Learn" },
+  { path: "practice/:setId?", title: "Practice" },
+  { path: "cards", title: "Cards" },
 ];
 
 function inShell(app: AppId | null, element: ReactNode) {
@@ -87,6 +95,13 @@ export function App() {
         <Route path="/w/:wid/welcome" element={inShell(null, <Welcome />)} />
         <Route path="/w/:wid/today" element={inShell("today", <Today />)} />
         <Route path="/w/:wid/library" element={inShell("library", <Library />)} />
+        <Route path="/w/:wid/packs/:packId" element={inShell("library", <PackLayout />)}>
+          <Route index element={<PackHome />} />
+          {PACK_SCREENS.map(({ path, title }) => (
+            <Route key={path} path={path} element={<NotBuilt title={title} wave="the next release" />} />
+          ))}
+        </Route>
+        <Route path="/w/:wid/packs/:packId/*" element={inShell("library", <WorkspaceNotFound />)} />
         {STUBS.map(({ app, path }) => (
           <Route key={path} path={`/w/:wid/${path}`} element={inShell(app, <Stub app={app} />)} />
         ))}

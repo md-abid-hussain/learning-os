@@ -2,7 +2,10 @@ import { Link } from "react-router";
 import { Hammer, Library as LibraryIcon, Package, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia } from "@/components/ui/empty";
+import { OfflineTick } from "@/components/study/PackTabs";
 import { useTitle } from "@/lib/useTitle";
+import { usePackList } from "@/packs/store";
+import { packBase } from "@/study/paths";
 import { useWorkspace } from "@/shell/WorkspaceContext";
 import { Page, PageHead } from "./Page";
 
@@ -17,6 +20,8 @@ export function Library() {
   const teacher = kind !== "learner";
   const addSources = `/w/${teacher ? workspace.id : personalId}/builder/new`;
   const sample = `/w/${workspace.id}/packs/sample-math-8`;
+  const { load } = usePackList(workspace.id);
+  const packs = load.status === "ready" ? load.value : [];
 
   return (
     <Page width="wide">
@@ -35,6 +40,27 @@ export function Library() {
         }
       />
 
+      {packs.length > 0 && (
+        <ul className="grid gap-3 @min-[560px]/stage:grid-cols-2">
+          {packs.map((pack) => (
+            <li key={pack.packId}>
+              <Link
+                to={packBase(workspace.id, pack.packId)}
+                className="block space-y-2 rounded-lg border bg-card p-4 outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11"
+              >
+                <span className="block font-mono text-caption text-muted-foreground">{pack.level}</span>
+                <span className="block font-display text-title-s font-semibold">{pack.title}</span>
+                <span className="block text-body text-muted-foreground">
+                  {pack.conceptCount} {pack.conceptCount === 1 ? "concept" : "concepts"} · {pack.questionCount} {pack.questionCount === 1 ? "question" : "questions"}
+                </span>
+                <OfflineTick />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {packs.length === 0 && (
       <Empty className="rounded-lg border bg-card">
         <EmptyHeader>
           <EmptyMedia variant="icon">{teacher ? <Hammer aria-hidden /> : <LibraryIcon aria-hidden />}</EmptyMedia>
@@ -62,6 +88,7 @@ export function Library() {
           </div>
         </EmptyContent>
       </Empty>
+      )}
     </Page>
   );
 }
