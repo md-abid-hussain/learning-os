@@ -1,5 +1,5 @@
 import { initializeApp, type FirebaseApp } from "firebase/app";
-import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "firebase/app-check";
+import { CustomProvider, initializeAppCheck, ReCaptchaEnterpriseProvider } from "firebase/app-check";
 import { connectAuthEmulator, getAuth, type Auth } from "firebase/auth";
 import {
   connectFirestoreEmulator,
@@ -82,6 +82,57 @@ function startAppCheck(app: FirebaseApp): AppCheckState {
     isTokenAutoRefreshEnabled: true,
   });
   return import.meta.env.DEV ? "debug" : "enforced";
+}
+
+/**
+ * The temporary credits project, used ONLY for AI calls (the paid models). Development only: `import.meta.env.DEV` is a
+ * build-time constant, so a production build removes this block and the values with it. Sign-in and Firestore never use it.
+ */
+const creditsConfig = import.meta.env.DEV
+  ? {
+      apiKey: import.meta.env.VITE_QUOTA_FIREBASE_API_KEY,
+      authDomain: import.meta.env.VITE_QUOTA_FIREBASE_AUTH_DOMAIN,
+      projectId: import.meta.env.VITE_QUOTA_FIREBASE_PROJECT_ID,
+      appId: import.meta.env.VITE_QUOTA_FIREBASE_APP_ID,
+      messagingSenderId: import.meta.env.VITE_QUOTA_FIREBASE_MESSAGING_SENDER_ID,
+    }
+  : null;
+const creditsDebugToken = import.meta.env.DEV ? import.meta.env.VITE_QUOTA_APPCHECK_DEBUG_TOKEN : undefined;
+
+/** True when the credits project is configured (development only). */
+export const hasCreditsProject = Boolean(creditsConfig?.apiKey && creditsConfig.projectId && creditsConfig.appId && creditsDebugToken);
+
+/** The project id of the credits project, for the dev page and the build report. Not a secret. */
+export const creditsProjectId: string | undefined = import.meta.env.DEV ? import.meta.env.VITE_QUOTA_FIREBASE_PROJECT_ID : undefined;
+
+let creditsAi: AI | null = null;
+
+/**
+ * An AI instance on the credits project, with its own App Check. The SDK's debug token is one global value shared by every
+ * app on the page, so this app does not use it: a custom provider exchanges the credits project's own debug token for an
+ * App Check token with the same call the SDK makes. Null when the credits project is not configured.
+ */
+export function getCreditsAI(): AI | null {
+  // The DEV check is a build-time constant: a production build drops the rest of this function with it.
+  if (!import.meta.env.DEV || !hasCreditsProject || !creditsConfig || !creditsDebugToken) return null;
+  if (creditsAi) return creditsAi;
+  const { apiKey, projectId, appId } = creditsConfig;
+  const app = initializeApp(creditsConfig, "credits");
+  initializeAppCheck(app, {
+    provider: new CustomProvider({
+      getToken: async () => {
+        const url = `https://firebaseappcheck.googleapis.com/v1/projects/${projectId}/apps/${appId}:exchangeDebugToken?key=${apiKey}`;
+        const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ debug_token: creditsDebugToken }) });
+        if (!response.ok) throw new Error(`App Check rejected the credits project's debug token (HTTP ${response.status}). Register it in that project's console.`);
+        const body = (await response.json()) as { token: string; ttl?: string };
+        const seconds = Number.parseInt(body.ttl ?? "3600", 10) || 3600;
+        return { token: body.token, expireTimeMillis: Date.now() + seconds * 1000 };
+      },
+    }),
+    isTokenAutoRefreshEnabled: true,
+  });
+  creditsAi = getAI(app, { backend: new GoogleAIBackend(), useLimitedUseAppCheckTokens: true });
+  return creditsAi;
 }
 
 /** Firebase services, created once. Returns null when the app has no configuration yet. */

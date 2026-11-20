@@ -2,19 +2,32 @@ import {
   getGenerativeModel,
   InferenceMode as FirebaseMode,
   InferenceSource,
+  Schema,
   type AI,
+  type Content,
+  type FunctionDeclaration,
   type GenerativeModel,
   type Part as FirebasePart,
-  type Schema,
+  type Tool,
+  type UsageMetadata,
 } from "firebase/ai";
-import type { GenerateRequest, GenerateResult, InferenceMode, ModelAdapter, ModelClass, Part as KernelPart } from "@learning-os/kernel";
+import type {
+  CodeExecutionResult,
+  GenerateRequest,
+  GenerateResult,
+  GroundingSource,
+  InferenceMode,
+  ModelAdapter,
+  ModelClass,
+  Part as KernelPart,
+} from "@learning-os/kernel";
 
 /** Cloud model per class. Bundled defaults; Remote Config overrides them without a release. */
 export interface ModelNames {
   cloudFast: string;
   cloudSmart: string;
   cloudTools: string;
-  /** The deepest model, for hard problems and deep pack builds. Required for that tier: there is no silent fallback to another model. */
+  /** The deepest model, for hard problems and deep pack builds. Used only when the credits project is available. */
   cloudDeep?: string;
 }
 
@@ -22,7 +35,32 @@ export const DEFAULT_MODELS: ModelNames = {
   cloudFast: "gemini-3.5-flash-lite",
   cloudSmart: "gemini-4-hydrogen",
   cloudTools: "gemini-4-hydrogen",
+  cloudDeep: "gemini-4-argon",
 };
+
+/** Which Firebase project a model class is served from. `credits` is the temporary project with the paid models. */
+export type ProjectLabel = "default" | "credits";
+
+export interface ModelRoute {
+  project: ProjectLabel;
+  model: string;
+  /** Set when the class could not be served as asked: the deep tier then runs on the smart model, and says so. */
+  fallbackFrom?: ModelClass;
+}
+
+/**
+ * Which project and model serve a class. `cloudDeep` needs the credits project; without it, it runs on the smart model on
+ * the default project and the route says so, so the deep tier is never a hard failure and never a silent substitution.
+ */
+export function modelRoute(modelClass: ModelClass, names: ModelNames, hasCreditsProject: boolean): ModelRoute {
+  if (modelClass === "cloudDeep") {
+    return hasCreditsProject && names.cloudDeep
+      ? { project: "credits", model: names.cloudDeep }
+      : { project: "default", model: names.cloudSmart, fallbackFrom: "cloudDeep" };
+  }
+  const model = modelClass === "cloudSmart" ? names.cloudSmart : modelClass === "cloudTools" ? names.cloudTools : names.cloudFast;
+  return { project: "default", model };
+}
 
 const MODE: Record<InferenceMode, (typeof FirebaseMode)[keyof typeof FirebaseMode]> = {
   PREFER_ON_DEVICE: FirebaseMode.PREFER_ON_DEVICE,
@@ -33,14 +71,6 @@ const MODE: Record<InferenceMode, (typeof FirebaseMode)[keyof typeof FirebaseMod
 
 /** Chrome's on-device model only writes these languages; anything else must go to the cloud. */
 export const ON_DEVICE_OUTPUT_LANGUAGES = ["de", "en", "es", "fr", "ja"] as const;
-
-function cloudModelFor(modelClass: ModelClass, names: ModelNames): string {
-  if (modelClass === "cloudDeep") {
-    if (!names.cloudDeep) throw new Error("The deep model (cloudDeep) is not configured.");
-    return names.cloudDeep;
-  }
-  return modelClass === "cloudSmart" ? names.cloudSmart : modelClass === "cloudTools" ? names.cloudTools : names.cloudFast;
-}
 
 /** One Kernel part as an SDK part. Every part kind the Kernel can carry has a mapping, so none is silently lost. */
 function toFirebasePart(part: KernelPart): FirebasePart {
@@ -65,22 +95,96 @@ function toFirebaseParts(req: GenerateRequest): FirebasePart[] {
   return parts;
 }
 
+/** The tools a request asks for. Cloud only: the hybrid SDK does not run tools on the device. */
+function toolsFor(req: Pick<GenerateRequest, "functions" | "codeExecution" | "searchGrounding">): Tool[] {
+  const tools: Tool[] = [];
+  if (req.functions?.length) {
+    tools.push({
+      functionDeclarations: req.functions.map((f) => ({
+        name: f.name,
+        description: f.description,
+        parameters: f.parameters as unknown as FunctionDeclaration["parameters"],
+      })),
+    });
+  }
+  if (req.codeExecution) tools.push({ codeExecution: {} });
+  if (req.searchGrounding) tools.push({ googleSearch: {} });
+  return tools;
+}
+
+const usesCloudOnlyFeatures = (req: GenerateRequest) =>
+  Boolean(req.history?.length || req.functions?.length || req.codeExecution || req.searchGrounding);
+
+/** Plain text of a response, without the code or thoughts the model wrote around it. */
+function answerText(parts: readonly unknown[] | undefined): string {
+  let text = "";
+  for (const part of parts ?? []) {
+    const p = part as { text?: unknown; thought?: boolean };
+    if (typeof p.text === "string" && !p.thought) text += p.text;
+  }
+  return text;
+}
+
+const OUTCOME: Record<string, CodeExecutionResult["outcome"]> = {
+  OUTCOME_OK: "ok",
+  OUTCOME_DEADLINE_EXCEEDED: "timeout",
+};
+
+/** Pair each piece of code the model wrote with the result the sandbox returned. */
+function codeExecutionsOf(parts: readonly unknown[] | undefined): CodeExecutionResult[] {
+  const runs: CodeExecutionResult[] = [];
+  let code = "";
+  for (const part of parts ?? []) {
+    const p = part as { executableCode?: { code?: string }; codeExecutionResult?: { output?: string; outcome?: string } };
+    if (p.executableCode) code = p.executableCode.code ?? "";
+    if (p.codeExecutionResult) {
+      runs.push({ code, output: p.codeExecutionResult.output ?? "", outcome: OUTCOME[p.codeExecutionResult.outcome ?? ""] ?? "error" });
+      code = "";
+    }
+  }
+  return runs;
+}
+
 export interface FirebaseAdapter extends ModelAdapter {
   /** Start or resume the on-device model download. Must be called from a user gesture. */
   prepareDevice(onProgress: (fraction: number) => void): Promise<void>;
+  /** What each cloud model class will use right now, for the dev page and the build report. */
+  routes(): Record<Exclude<ModelClass, "device">, ModelRoute>;
+}
+
+export interface AdapterOptions {
+  /** Language of on-device answers. */
+  outputLanguage?: string;
+  /** The AI instance of the credits project, when it is available (development only). It serves `cloudDeep`. */
+  creditsAi?: AI;
 }
 
 /** The single place where Firebase AI Logic is called. Everything else goes through the Kernel. */
-export function createFirebaseAdapter(ai: AI, models: () => ModelNames, outputLanguage = "en"): FirebaseAdapter {
-  function build(req: Pick<GenerateRequest, "mode" | "modelClass" | "schema" | "maxOutputTokens">, hasImage: boolean): GenerativeModel {
-    const schema = req.schema as Schema | undefined;
-    return getGenerativeModel(ai, {
+export function createFirebaseAdapter(ai: AI, models: () => ModelNames, options: AdapterOptions | string = {}): FirebaseAdapter {
+  // A string is the old signature: the output language.
+  const { outputLanguage = "en", creditsAi } = typeof options === "string" ? { outputLanguage: options } : options;
+
+  function build(
+    req: Pick<GenerateRequest, "mode" | "modelClass" | "schema" | "maxOutputTokens" | "functions" | "codeExecution" | "searchGrounding" | "system">,
+    hasImage: boolean,
+  ): GenerativeModel {
+    const route = modelRoute(req.modelClass, models(), Boolean(creditsAi));
+    const target = route.project === "credits" && creditsAi ? creditsAi : ai;
+    const tools = toolsFor(req);
+    const jsonOutput = req.schema !== undefined;
+    return getGenerativeModel(target, {
       mode: MODE[req.mode],
       inCloudParams: {
-        model: cloudModelFor(req.modelClass, models()),
+        model: route.model,
+        // Cloud-only requests send the system text as the system instruction; a hybrid request keeps it in the prompt
+        // so that the device and the cloud see the same text.
+        ...(req.mode === "ONLY_IN_CLOUD" && req.system ? { systemInstruction: req.system } : {}),
+        ...(tools.length > 0 ? { tools } : {}),
         generationConfig: {
           ...(req.maxOutputTokens ? { maxOutputTokens: req.maxOutputTokens } : {}),
-          ...(schema ? { responseMimeType: "application/json", responseSchema: schema } : {}),
+          ...(jsonOutput && req.schema instanceof Schema ? { responseMimeType: "application/json", responseSchema: req.schema } : {}),
+          // A plain object is a JSON Schema (what Zod produces).
+          ...(jsonOutput && !(req.schema instanceof Schema) ? { responseMimeType: "application/json", responseJsonSchema: req.schema as Record<string, unknown> } : {}),
         },
       },
       onDeviceParams: {
@@ -88,40 +192,79 @@ export function createFirebaseAdapter(ai: AI, models: () => ModelNames, outputLa
           expectedInputs: hasImage ? [{ type: "text" }, { type: "image" }] : [{ type: "text" }],
           expectedOutputs: [{ type: "text", languages: [outputLanguage] }],
         },
-        ...(schema ? { promptOptions: { responseConstraint: schema as unknown as object } } : {}),
+        ...(jsonOutput ? { promptOptions: { responseConstraint: req.schema as unknown as object } } : {}),
       },
     });
   }
 
   return {
     async generate(req, onChunk): Promise<GenerateResult> {
-      // Not wired yet. Failing loudly beats quietly dropping them: an agent without its tools or a check without
-      // code execution would look like it worked.
-      if (req.history?.length || req.functions?.length || req.codeExecution || req.searchGrounding) {
-        throw new Error("This adapter does not support history, function calling, code execution or search grounding yet.");
+      const cloudOnly = req.mode === "ONLY_IN_CLOUD";
+      // The hybrid SDK runs tools and chat history only in the cloud. A request that needs them and could run on the
+      // device is a Kernel bug, so fail loudly rather than quietly leave the tools out.
+      if (usesCloudOnlyFeatures(req) && !cloudOnly) {
+        throw new Error("History, function calling, code execution and search grounding need ONLY_IN_CLOUD.");
       }
       const hasImage = req.parts.some((p) => p.type === "image");
       const model = build(req, hasImage);
-      const { stream, response } = await model.generateContentStream(toFirebaseParts(req), { signal: req.signal });
+
+      let request: Parameters<GenerativeModel["generateContentStream"]>[0];
+      if (cloudOnly) {
+        const contents: Content[] = [
+          ...(req.history ?? []).map((turn) => ({ role: turn.role, parts: turn.parts.map(toFirebasePart) })),
+          { role: "user", parts: req.parts.map(toFirebasePart) },
+        ];
+        request = { contents };
+      } else {
+        request = toFirebaseParts(req);
+      }
+
+      const { stream, response } = await model.generateContentStream(request, { signal: req.signal });
       let text = "";
+      // The SDK does not copy usage into the aggregated response of a streamed call; the last chunk that has it does.
+      let usage: UsageMetadata | undefined;
       for await (const chunk of stream) {
-        const piece = chunk.text();
+        if (chunk.usageMetadata) usage = chunk.usageMetadata;
+        // With code execution on, `chunk.text()` mixes the model's code into the answer; read only the text parts.
+        const piece = req.codeExecution ? answerText(chunk.candidates?.[0]?.content?.parts) : chunk.text();
         if (!piece) continue;
         text += piece;
         onChunk?.(piece);
       }
       const final = await response;
+      usage ??= final.usageMetadata;
+      const parts = final.candidates?.[0]?.content?.parts;
+      const calls = final.functionCalls();
+      const sources: GroundingSource[] = (final.candidates?.[0]?.groundingMetadata?.groundingChunks ?? [])
+        .flatMap((chunk) => (chunk.web?.uri ? [{ uri: chunk.web.uri, ...(chunk.web.title ? { title: chunk.web.title } : {}) }] : []));
+      const executions = codeExecutionsOf(parts);
       return {
-        text: text || final.text(),
+        text: text || (calls?.length ? "" : req.codeExecution ? answerText(parts) : final.text()),
         source: final.inferenceSource === InferenceSource.ON_DEVICE ? "device" : "cloud",
-        inTokens: final.usageMetadata?.promptTokenCount,
-        outTokens: final.usageMetadata?.candidatesTokenCount,
+        inTokens: usage?.promptTokenCount,
+        outTokens: usage?.candidatesTokenCount,
+        thoughtTokens: usage?.thoughtsTokenCount,
+        totalTokens: usage?.totalTokenCount,
+        ...(calls?.length ? { functionCalls: calls.map((c) => ({ name: c.name, args: c.args as Record<string, unknown>, ...(c.id ? { id: c.id } : {}) })) } : {}),
+        ...(sources.length ? { groundingSources: sources } : {}),
+        ...(executions.length ? { codeExecutions: executions } : {}),
       };
     },
 
     async prepareDevice(onProgress) {
       const model = build({ mode: "ONLY_ON_DEVICE", modelClass: "device" }, false);
       await model.initializeDeviceModel(onProgress);
+    },
+
+    routes() {
+      const names = models();
+      const has = Boolean(creditsAi);
+      return {
+        cloudFast: modelRoute("cloudFast", names, has),
+        cloudSmart: modelRoute("cloudSmart", names, has),
+        cloudTools: modelRoute("cloudTools", names, has),
+        cloudDeep: modelRoute("cloudDeep", names, has),
+      };
     },
   };
 }
