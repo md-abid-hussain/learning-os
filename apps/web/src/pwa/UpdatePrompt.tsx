@@ -11,6 +11,7 @@ export function UpdatePrompt() {
       toast("A new version is ready.", {
         id: TOAST_ID,
         duration: Infinity,
+        closeButton: true,
         action: { label: "Reload", onClick: () => void reload?.() },
       });
     });
