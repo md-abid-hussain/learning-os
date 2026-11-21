@@ -67,7 +67,7 @@ describe("uploads that never settle", () => {
   it("are waited for while recent, and issued again once stuck", async () => {
     let t = 0;
     mocks.setDoc.mockImplementation(never);
-    const transport = createFirestoreTransport({ db, uid: "u", timeoutMs: 1, now: () => t, stuckAfterMs: 1000 });
+    const transport = createFirestoreTransport({ db, uid: "u", workspaceOf: () => null, timeoutMs: 1, now: () => t, stuckAfterMs: 1000 });
     await expect(transport.uploadSession(session())).rejects.toMatchObject({ code: "timeout" });
     await expect(transport.uploadSession(session())).rejects.toMatchObject({ code: "timeout" });
     expect(mocks.setDoc).toHaveBeenCalledTimes(1); // second try waited for the first
@@ -82,7 +82,7 @@ describe("a refused session", () => {
     mocks.setDoc.mockRejectedValue(denied);
     mocks.getDocFromServer.mockResolvedValue({ exists: () => false });
     const quarantined = vi.fn();
-    const transport = createFirestoreTransport({ db, uid: "u", maxConflicts: 3, onQuarantined: quarantined });
+    const transport = createFirestoreTransport({ db, uid: "u", workspaceOf: () => null, maxConflicts: 3, onQuarantined: quarantined });
     for (let i = 0; i < 3; i++) await expect(transport.uploadSession(session())).rejects.toMatchObject({ code: "conflict" });
     expect(quarantined).toHaveBeenCalledTimes(1);
     await expect(transport.uploadSession(session())).rejects.toMatchObject({ code: "quarantined" });
@@ -109,7 +109,7 @@ describe("downloads", () => {
       docs: [sessionDoc("a", 1), sessionDoc("b", 2, { schemaVersion: 99 }), sessionDoc("c", 3)],
     });
     const skipped = vi.fn();
-    const transport = createFirestoreTransport({ db, uid: "u", onSkipped: skipped });
+    const transport = createFirestoreTransport({ db, uid: "u", workspaceOf: () => null, onSkipped: skipped });
     const result = await transport.downloadSessions(null);
     expect(result.sessions.map((s) => s.id)).toEqual(["a"]);
     expect(result.cursor).toBe("1:0:a");
@@ -121,7 +121,7 @@ describe("downloads", () => {
     mocks.getDocsFromServer
       .mockResolvedValueOnce({ docs: [sessionDoc("a", 1), sessionDoc("b", 2)] })
       .mockRejectedValueOnce(new Error("offline"));
-    const transport = createFirestoreTransport({ db, uid: "u", pageSize: 2 });
+    const transport = createFirestoreTransport({ db, uid: "u", workspaceOf: () => null, pageSize: 2 });
     const result = await transport.downloadSessions(null);
     expect(result.sessions.map((s) => s.id)).toEqual(["a", "b"]);
     expect(result.cursor).toBe("2:0:b");
@@ -130,7 +130,7 @@ describe("downloads", () => {
 
   it("say so when the page cap is hit", async () => {
     mocks.getDocsFromServer.mockImplementation(async () => ({ docs: [sessionDoc("a", 1), sessionDoc("b", 2)] }));
-    const transport = createFirestoreTransport({ db, uid: "u", pageSize: 2, maxPages: 2 });
+    const transport = createFirestoreTransport({ db, uid: "u", workspaceOf: () => null, pageSize: 2, maxPages: 2 });
     expect((await transport.downloadSessions(null)).hasMore).toBe(true);
   });
 });
