@@ -97,6 +97,17 @@ describe("publishPack", () => {
     expect((await reader.repo.get(W, pack.id))?.pack.subject).toBe("Contract law");
   }, 120_000);
 
+  it("a republish without a subject clears the one published before", async () => {
+    const who = publisher();
+    const pack = PackSchema.parse({ ...sample, subject: "Contract law" });
+    await who.repo.save(W, pack, { version: 1, origin: "local" });
+    await publishPack(who, W, pack.id);
+    const { subject: _gone, ...without } = pack;
+    await who.repo.save(W, PackSchema.parse(without), { version: 2, origin: "local" });
+    await publishPack(who, W, pack.id);
+    expect((await getDoc(doc(dbFor("owner"), `workspaces/${W}/packs/${pack.id}`))).get("subject")).toBeUndefined();
+  }, 120_000);
+
   it("refuses a subject over 80 characters at the rules", async () => {
     const db = dbFor("owner");
     await assertFails(setDoc(doc(db, `workspaces/${W}/packs/long-subject`), { title: "t", subjectProfile: "s", subject: "x".repeat(81), level: "l", language: "en", currentVersion: 0, visibility: "draft", assignedBatchIds: [], createdBy: "olive", createdAt: serverTimestamp(), updatedAt: serverTimestamp() }));

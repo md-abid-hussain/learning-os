@@ -327,8 +327,8 @@ export function NewPack() {
               <span id="np-style-label" className="text-body font-medium">
                 Answer style
               </span>
-              <Button type="button" variant="secondary" size="sm" aria-expanded={styleOpen} aria-controls="np-style-options" aria-describedby="np-style-note" onClick={() => setStyleOpen((v) => !v)} disabled={busy} className="rounded-full pointer-coarse:h-11">
-                {ANSWER_STYLE_LABELS[style]}
+              <Button id="np-style-toggle" type="button" variant="secondary" size="sm" aria-expanded={styleOpen} aria-controls="np-style-options" aria-labelledby="np-style-label np-style-current" aria-describedby="np-style-note" onClick={() => setStyleOpen((v) => !v)} disabled={busy} className="rounded-full pointer-coarse:h-11">
+                <span id="np-style-current">{ANSWER_STYLE_LABELS[style]}</span>
               </Button>
               <span id="np-style-note" className="text-caption text-muted-foreground">
                 {chosenStyle ? "Chosen by you" : suggested ? "Detected from your material. Tap to change." : "Change it if your answers look different."}
@@ -348,6 +348,7 @@ export function NewPack() {
                     onClick={() => {
                       setChosenStyle(option);
                       setStyleOpen(false);
+                      setTimeout(() => document.getElementById("np-style-toggle")?.focus(), 0);
                     }}
                   >
                     {ANSWER_STYLE_LABELS[option]}

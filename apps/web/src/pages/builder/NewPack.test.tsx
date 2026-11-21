@@ -120,7 +120,7 @@ describe("New pack: subject, level and answer style", () => {
     expect(screen.getByLabelText("Subject").tagName).toBe("INPUT");
     const levels = Array.from((screen.getByLabelText("Level (optional)") as HTMLSelectElement).options).map((o) => o.text);
     expect(levels).toEqual(["Not specified", "Beginner", "Intermediate", "Advanced"]);
-    await user.click(screen.getByRole("button", { name: /^Facts and concepts/ }));
+    await user.click(screen.getByRole("button", { name: /Facts and concepts$/ }));
     expect(screen.getAllByRole("radio").map((r) => r.textContent)).toEqual(["Calculations", "Facts and concepts", "Written answers", "Code", "Language practice"]);
   });
 
@@ -131,10 +131,10 @@ describe("New pack: subject, level and answer style", () => {
     await user.type(screen.getByPlaceholderText(SUBJECT), "Spring Boot");
     await user.click(screen.getByRole("button", { name: "Paste text" }));
     fireEvent.change(screen.getByLabelText("Pasted text"), { target: { value: "In Python a function takes a variable and a loop walks an array; recursion and debug output follow from the algorithm. ".repeat(5) } });
-    expect(screen.getByRole("button", { name: /^Code/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Code$/ })).toBeTruthy();
     expect(screen.getByText(/Detected from your material/)).toBeTruthy();
     await user.selectOptions(screen.getByLabelText("Level (optional)"), "Advanced");
-    await user.click(screen.getByRole("button", { name: /^Code/ }));
+    await user.click(screen.getByRole("button", { name: /Code$/ }));
     await user.click(screen.getByRole("radio", { name: "Written answers" }));
     expect(screen.getByText("Chosen by you")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Build pack" }));
