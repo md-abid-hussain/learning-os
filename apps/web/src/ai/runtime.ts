@@ -18,6 +18,13 @@ import { currentModels, loadRemoteSettings } from "./remoteSettings";
 import { currentStarts } from "./startSwitches";
 import { addSample, isSample, loadSamples, saveSamples, shouldWarmUp, speedOf, typicalFirstWordMs } from "./deviceSpeed";
 import { clearMeter, recordTrace } from "./shareMeter";
+import { openKernelStore, type KernelStore } from "./kernelStore";
+
+let kernelStore: KernelStore | null = null;
+/** The browser database for waiting tasks and traces. Opened on first use; it never throws (see `openKernelStore`). */
+export function getKernelStore(): KernelStore {
+  return (kernelStore ??= openKernelStore());
+}
 
 export type DeviceStatus = "checking" | "unsupported" | "downloadable" | "downloading" | "ready";
 export type SyncState = "synced" | "syncing" | "attention";
@@ -158,13 +165,17 @@ const queue: JobQueue = {
   add: async (job) => {
     // The caller's AbortSignal belongs to the screen that asked. A queued job outlives that screen, so it must not keep a
     // signal that gets aborted on unmount or re-run: it would fail on every drain and block the queue.
-    jobs.set(job.id, { ...job, task: { ...job.task, signal: undefined } });
+    const kept = { ...job, task: { ...job.task, signal: undefined } };
+    jobs.set(job.id, kept);
     syncQueue();
+    // Kept on this device too, so a task queued offline survives closing the tab.
+    await getKernelStore().jobs.add(kept);
   },
   all: async () => [...jobs.values()],
   remove: async (id) => {
     jobs.delete(id);
     syncQueue();
+    await getKernelStore().jobs.remove(id);
   },
 };
 
@@ -197,6 +208,7 @@ export function getKernel(): Kernel | null {
   adapter = createFirebaseAdapter(services.ai, currentModels, { creditsAi: getCreditsAI() ?? undefined });
   // Remote Config (model names, start switches) loads in the background; until it does, the code defaults apply.
   void loadRemoteSettings();
+  void restoreFromDevice();
   kernel = createKernel({
     adapter,
     env: currentEnv,
@@ -211,6 +223,7 @@ export function getKernel(): Kernel | null {
         return;
       }
       if (unmetered === 0) recordTrace(trace);
+      void getKernelStore().addTrace(trace, unmetered === 0);
       const patch: Partial<RuntimeState> = { traces: [trace, ...state.traces].slice(0, 50) };
       // Speed comes from warm runs only: the first run after a page load may be a cold start.
       if (isSample(trace, deviceWarm)) {
@@ -224,6 +237,21 @@ export function getKernel(): Kernel | null {
     },
   });
   return kernel;
+}
+
+/**
+ * After a restart: bring back the tasks that were waiting and the recent traces, then run the waiting tasks if the
+ * connection is up. Tasks queued in this page load before the restore finished are kept as they are.
+ */
+export async function restoreFromDevice(): Promise<void> {
+  const store = getKernelStore();
+  const [waiting, past] = await Promise.all([store.jobs.all(), store.traces(50)]);
+  for (const job of waiting) if (!jobs.has(job.id)) jobs.set(job.id, job);
+  const seen = new Set(state.traces.map((trace) => trace.taskId));
+  const restored = past.filter((trace) => !seen.has(trace.taskId));
+  set({ traces: [...state.traces, ...restored].sort((a, b) => b.startedAt - a.startedAt).slice(0, 50) });
+  syncQueue();
+  if (state.online) void drainQueue();
 }
 
 /** Which project and model each cloud class uses right now. Null until Firebase is configured. */
@@ -331,6 +359,7 @@ export async function prepareDevice(): Promise<void> {
 /** Sign-out on a shared device: nothing one person queued or traced may carry over to the next. */
 export function clearSessionState(): void {
   jobs.clear();
+  void getKernelStore().clear();
   clearMeter();
   // How fast this device is belongs to the device, not the person, so the speed stays.
   set({ traces: [], queue: [], queued: 0 });
