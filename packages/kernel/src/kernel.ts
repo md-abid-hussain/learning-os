@@ -25,6 +25,7 @@ import type {
   GenerateResult,
   SamplingMode,
   GroundingSource,
+  GroundingSupport,
   ModelAdapter,
   ModelClass,
   Part,
@@ -91,6 +92,7 @@ export interface DoneResult {
   trace: Trace;
   functionCalls?: FunctionCall[];
   groundingSources?: GroundingSource[];
+  groundingSupports?: GroundingSupport[];
   codeExecutions?: CodeExecutionResult[];
   /** `estimated` is true when the SDK gave no counts and these are the Kernel's estimate. */
   usage: { inTokens: number; outTokens: number; estimated: boolean; thoughtTokens?: number; totalTokens?: number };
@@ -312,6 +314,7 @@ export function createKernel(options: KernelOptions): Kernel {
       },
       ...(result.functionCalls?.length ? { functionCalls: result.functionCalls } : {}),
       ...(result.groundingSources?.length ? { groundingSources: result.groundingSources } : {}),
+      ...(result.groundingSupports?.length ? { groundingSupports: result.groundingSupports } : {}),
       ...(result.codeExecutions?.length ? { codeExecutions: result.codeExecutions } : {}),
     };
     return done;

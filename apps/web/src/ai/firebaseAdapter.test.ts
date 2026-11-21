@@ -114,6 +114,31 @@ describe("cloud-only features", () => {
     });
   });
 
+  it("maps search grounding supports onto the sources it keeps, even when an earlier chunk had no address", async () => {
+    streamChunks = [chunk([{ type: "text", text: "Answer." }])];
+    finalResponse = {
+      candidates: [
+        {
+          content: { parts: [{ text: "Answer." }] },
+          groundingMetadata: {
+            groundingChunks: [{}, { web: { uri: "https://example.org/a", title: "A" } }, { web: { uri: "https://example.org/b" } }],
+            groundingSupports: [
+              { segment: { endIndex: 7 }, groundingChunkIndices: [1, 2] },
+              { segment: { endIndex: 3 }, groundingChunkIndices: [0] },
+              { groundingChunkIndices: [1] },
+            ],
+          },
+        },
+      ],
+      functionCalls: () => [],
+      text: () => "Answer.",
+    };
+    const adapter = createFirebaseAdapter(defaultAi, () => DEFAULT_MODELS);
+    const result = await adapter.generate(cloudReq({ searchGrounding: true }));
+    expect(result.groundingSources).toEqual([{ uri: "https://example.org/a", title: "A" }, { uri: "https://example.org/b" }]);
+    expect(result.groundingSupports).toEqual([{ end: 7, sources: [0, 1] }]);
+  });
+
   it("returns the sandbox's code runs, paired with their code, next to the answer text", async () => {
     const parts = [
       { text: "Computing." },
