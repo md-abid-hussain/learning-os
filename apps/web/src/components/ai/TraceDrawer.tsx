@@ -5,7 +5,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useViewport } from "@/lib/platform";
-import { handoffLong, MODE_LABEL, SAMPLING_LABEL, modelName, RUN_LABEL, SWITCHED_LABEL, seconds, type RunTargetKind } from "./labels";
+import { codeCheckLines, handoffLong, MODE_LABEL, SAMPLING_LABEL, modelName, RUN_LABEL, SWITCHED_LABEL, seconds, type RunTargetKind } from "./labels";
 
 export interface TraceInfo {
   /** Identifies the RunBadge that opened the drawer, so that badge can report `aria-expanded`. */
@@ -119,6 +119,15 @@ function TraceRows({ info, admin }: { info: TraceInfo; admin: boolean }) {
           <Row label="Finished after">
             <span className="tabular-nums">{seconds(trace.latencyMs)}</span>
           </Row>
+          {codeCheckLines(trace.codeChecks).length > 0 && (
+            <Row label="Checked in code">
+              <ul className="list-disc space-y-1 pl-4">
+                {codeCheckLines(trace.codeChecks).map((line, i) => (
+                  <li key={i}>{line}</li>
+                ))}
+              </ul>
+            </Row>
+          )}
           <Row label="Your input">{trace.target === "device" ? "Stayed on this device" : "Sent to the cloud"}</Row>
           {admin && (
             <>
