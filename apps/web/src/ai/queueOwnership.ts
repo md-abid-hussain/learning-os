@@ -1,0 +1,93 @@
+import type { JobQueue, QueuedJob, TaskKind } from "@learning-os/kernel";
+import type { KernelStore } from "./kernelStore";
+
+/**
+ * Who may run a waiting task, when several tabs of the app share one device database.
+ *
+ * - A task whose answer only a live screen can receive (Snap & Solve keeps its questions in memory) belongs to the tab
+ *   that queued it. Any other tab leaves it alone; after a restart nobody can receive it, so it is dropped before it
+ *   spends a cloud call.
+ * - Every other task may run in whichever tab gets to it first. The tabs take turns under a Web Lock, and each one
+ *   re-reads the stored queue before every task, so a task another tab already ran or cancelled is not run again.
+ */
+
+/** Task kinds whose result is handed to an in-memory screen. */
+const SCREEN_BOUND = new Set<TaskKind>(["solve", "hint"]);
+
+export const isScreenBound = (job: QueuedJob): boolean => SCREEN_BOUND.has(job.task.kind);
+
+/** Whether `tabId` may run this stored job: its own, or one that does not need a screen. */
+export const runnableBy = (job: QueuedJob, tabId: string): boolean => job.origin === tabId || !isScreenBound(job);
+
+export interface Restored {
+  /** Waiting tasks this tab takes on. */
+  adopt: QueuedJob[];
+  /** Screen-bound tasks left by a tab that is gone: they must be deleted, not run. */
+  drop: QueuedJob[];
+}
+
+/** Sort rows read from the device after a restart. `alive` says whether the tab that queued a job is still open. */
+export function partitionRestored(rows: readonly QueuedJob[], tabId: string, alive: (origin: string) => boolean): Restored {
+  const adopt: QueuedJob[] = [];
+  const drop: QueuedJob[] = [];
+  for (const job of rows) {
+    if (job.origin === tabId) adopt.push(job);
+    else if (!isScreenBound(job)) adopt.push(job);
+    else if (job.origin === undefined || !alive(job.origin)) drop.push(job);
+    // else: screen-bound and its tab is open: not ours to run, not ours to delete.
+  }
+  return { adopt, drop };
+}
+
+/**
+ * The queue the Kernel drains. Jobs this tab queued live in memory as well as on the device (the device write may
+ * fail); jobs adopted from the device follow the stored queue, so another tab running or cancelling one removes it here.
+ */
+export function createTabQueue(options: {
+  tabId: string;
+  store: () => KernelStore | null;
+  /** Called after the in-memory list changed. */
+  changed(): void;
+  jobs: Map<string, QueuedJob>;
+}): JobQueue {
+  const { tabId, jobs } = options;
+  return {
+    add: async (job) => {
+      // The caller's AbortSignal belongs to the screen that asked. A queued job outlives that screen, so it must not keep a
+      // signal that gets aborted on unmount or re-run: it would fail on every drain and block the queue.
+      const kept: QueuedJob = { ...job, origin: tabId, task: { ...job.task, signal: undefined } };
+      jobs.set(job.id, kept);
+      options.changed();
+      // Kept on this device too, so a task queued offline survives closing the tab.
+      await options.store()?.jobs.add(kept);
+    },
+    all: async () => {
+      const store = options.store();
+      if (store) {
+        const stored = new Map((await store.jobs.all()).map((row) => [row.id, row]));
+        let changed = false;
+        for (const [id, job] of jobs) {
+          // Another tab ran or cancelled a job we had adopted. Our own jobs stay: their device write may have failed.
+          if (job.origin !== tabId && !stored.has(id)) {
+            jobs.delete(id);
+            changed = true;
+          }
+        }
+        for (const [id, row] of stored) {
+          // Another tab queued a task anyone may run: pick it up.
+          if (!jobs.has(id) && runnableBy(row, tabId)) {
+            jobs.set(id, row);
+            changed = true;
+          }
+        }
+        if (changed) options.changed();
+      }
+      return [...jobs.values()].filter((job) => runnableBy(job, tabId));
+    },
+    remove: async (id) => {
+      jobs.delete(id);
+      options.changed();
+      await options.store()?.jobs.remove(id);
+    },
+  };
+}

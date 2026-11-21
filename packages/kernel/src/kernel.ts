@@ -102,6 +102,8 @@ export interface QueuedJob {
   id: string;
   task: Task;
   queuedAt: number;
+  /** The browser tab that queued it, set by the app (the Kernel ignores it). Lets another tab tell whose job this is. */
+  origin?: string;
 }
 
 /** Storage for work waiting for a connection. Wave 3 replaces the in-memory one with IndexedDB. */

@@ -20,6 +20,7 @@ import { addSample, isSample, loadSamples, saveSamples, shouldWarmUp, speedOf, t
 import { clearMeter, recordTrace } from "./shareMeter";
 import { clearPolicyState, kernelPolicy } from "../workspace/policyStore";
 import { deleteKernelStore, openKernelStore, type KernelStore } from "./kernelStore";
+import { createTabQueue, partitionRestored } from "./queueOwnership";
 
 /**
  * Waiting tasks and traces live in a database of this person's own (`learning-os-kernel-<uid>`), so nobody who signs in
@@ -171,23 +172,25 @@ function syncQueue() {
   if (queue.length > before) announce(`${queue.length} ${queue.length === 1 ? "task" : "tasks"} waiting`);
 }
 
-const queue: JobQueue = {
-  add: async (job) => {
-    // The caller's AbortSignal belongs to the screen that asked. A queued job outlives that screen, so it must not keep a
-    // signal that gets aborted on unmount or re-run: it would fail on every drain and block the queue.
-    const kept = { ...job, task: { ...job.task, signal: undefined } };
-    jobs.set(job.id, kept);
-    syncQueue();
-    // Kept on this device too, so a task queued offline survives closing the tab.
-    await kernelStore?.jobs.add(kept);
-  },
-  all: async () => [...jobs.values()],
-  remove: async (id) => {
-    jobs.delete(id);
-    syncQueue();
-    await kernelStore?.jobs.remove(id);
-  },
-};
+/** This tab's id. Each tab holds a Web Lock named after it for as long as it is open, which is how another tab sees it is still there. */
+const TAB_ID = crypto.randomUUID();
+const TAB_LOCK = "learning-os-tab-";
+if (typeof navigator !== "undefined" && navigator.locks) {
+  void navigator.locks.request(`${TAB_LOCK}${TAB_ID}`, () => new Promise<void>(() => undefined)).catch(() => undefined);
+}
+
+/** Open tabs other than this one (by id), or null when the browser cannot say. */
+async function otherOpenTabs(): Promise<Set<string> | null> {
+  if (typeof navigator === "undefined" || !navigator.locks?.query) return null;
+  try {
+    const { held = [] } = await navigator.locks.query();
+    return new Set(held.map((lock) => lock.name ?? "").filter((name) => name.startsWith(TAB_LOCK)).map((name) => name.slice(TAB_LOCK.length)));
+  } catch {
+    return null;
+  }
+}
+
+const queue: JobQueue = createTabQueue({ tabId: TAB_ID, store: () => kernelStore, changed: syncQueue, jobs });
 
 type JobDoneListener = (job: QueuedJob, result: DoneResult) => void;
 const jobDoneListeners = new Set<JobDoneListener>();
@@ -259,7 +262,14 @@ async function restoreFromDevice(): Promise<void> {
   const [waiting, past] = await Promise.all([store.jobs.all(), store.traces(50)]);
   // Someone else signed in, or this person signed out, while this was reading: none of it is theirs to see.
   if (mine !== epoch) return;
-  for (const job of waiting) if (!jobs.has(job.id)) jobs.set(job.id, job);
+  // Questions from Snap & Solve are answered into a screen that no longer exists: running them would spend a cloud call
+  // nobody receives, so they are dropped. A task another open tab is still waiting on is left to that tab.
+  const open = await otherOpenTabs();
+  if (mine !== epoch) return;
+  const { adopt, drop } = partitionRestored(waiting, TAB_ID, (origin) => open?.has(origin) ?? true);
+  for (const job of adopt) if (!jobs.has(job.id)) jobs.set(job.id, job);
+  for (const job of drop) await store.jobs.remove(job.id);
+  if (drop.length > 0) announce(`${drop.length} Snap & Solve ${drop.length === 1 ? "question" : "questions"} from before the restart ${drop.length === 1 ? "was" : "were"} dropped. Ask again to get the answer.`);
   const seen = new Set(state.traces.map((trace) => trace.taskId));
   const restored = past.filter((trace) => !seen.has(trace.taskId));
   set({ traces: [...state.traces, ...restored].sort((a, b) => b.startedAt - a.startedAt).slice(0, 50) });
@@ -409,7 +419,9 @@ async function drainQueue() {
   draining = true;
   syncQueue();
   try {
-    await k.drain();
+    // Tabs take turns: the one that holds the lock runs what is waiting, then the next. Each re-reads the stored queue per task.
+    if (typeof navigator !== "undefined" && navigator.locks) await navigator.locks.request(`learning-os-queue-${owner ?? ""}`, () => k.drain());
+    else await k.drain();
   } catch {
     // A failed run leaves its job queued; the next reconnect tries again. It must not become an unhandled rejection.
   } finally {
