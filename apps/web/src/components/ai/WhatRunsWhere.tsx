@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { TASK_PROFILES, type EscalationReason, type TaskProfile } from "@learning-os/kernel";
+import { effectiveProfile, startFor, TASK_PROFILES, type EscalationReason, type Env, type TaskProfile } from "@learning-os/kernel";
+import { useStartSwitches } from "@/ai/startSwitches";
 import { autoCloudCheck } from "@/study/cloudCheckSetting";
 
 /** Kinds that are the app's own plumbing, not something a person runs. */
@@ -17,21 +18,32 @@ export interface PolicyRow {
   starts: "On this device" | "The cloud";
   /** When it moves to the cloud, in plain words; empty for work that starts there or never moves. */
   moves: string[];
+  /** Who switched this kind away from the policy table, when someone did. */
+  switchedBy?: "local" | "remote";
 }
 
 /** The rows of "What runs where", one per kind of work, made from the Kernel's policy table so the page cannot drift from the code. */
-export function policyRows(profiles: Record<string, TaskProfile> = TASK_PROFILES): PolicyRow[] {
+export function policyRows(profiles: Record<string, TaskProfile> = TASK_PROFILES, starts: Env["starts"] = {}): PolicyRow[] {
   const rows = new Map<string, PolicyRow>();
-  for (const profile of Object.values(profiles)) {
-    if (HIDDEN.has(profile.kind) || rows.has(profile.label)) continue;
-    const onDevice = profile.start === "device";
+  for (const table of Object.values(profiles)) {
+    if (HIDDEN.has(table.kind) || rows.has(table.label)) continue;
+    // Switches only apply to the real table; a table passed in (a test) is shown as it is.
+    const switched: { start?: "device" | "cloud"; source?: "local" | "remote" } = profiles === TASK_PROFILES ? startFor(table.kind, { starts }) : {};
+    const profile = profiles === TASK_PROFILES ? effectiveProfile(table.kind, { starts }) : table;
+    const onDevice = (switched.start ?? profile.start) === "device";
     const moves: string[] = [];
     if (onDevice && !profile.staysOnDevice) {
       // Long input to a chunkable kind is split on the device, so size alone never moves it.
       if (!profile.chunkable) moves.push("the input is too long for this device");
       for (const reason of profile.escalatesOn) moves.push(ESCALATION_WORDS[reason]);
     }
-    rows.set(profile.label, { what: profile.label, summary: profile.summary, starts: onDevice ? "On this device" : "The cloud", moves });
+    rows.set(profile.label, {
+      what: profile.label,
+      summary: profile.summary,
+      starts: onDevice ? "On this device" : "The cloud",
+      moves,
+      ...(switched.source ? { switchedBy: switched.source } : {}),
+    });
   }
   return [...rows.values()].sort((a, b) => Number(a.starts === "The cloud") - Number(b.starts === "The cloud"));
 }
@@ -41,7 +53,8 @@ export function policyRows(profiles: Record<string, TaskProfile> = TASK_PROFILES
  * never when a workspace keeps its work on the device.
  */
 export function WhatRunsWhere() {
-  const rows = policyRows();
+  const starts = useStartSwitches();
+  const rows = policyRows(TASK_PROFILES, starts);
   const [auto, setAuto] = useState(autoCloudCheck.get());
   return (
     <div className="space-y-4">
@@ -67,7 +80,10 @@ export function WhatRunsWhere() {
                 <th scope="row" className="py-2 pr-4 align-top font-normal">
                   {row.what}
                 </th>
-                <td className="py-2 pr-4 align-top">{row.starts}</td>
+                <td className="py-2 pr-4 align-top">
+                  {row.starts}
+                  {row.switchedBy && <span className="block text-caption text-muted-foreground">{row.switchedBy === "local" ? "Switched in this browser" : "Switched by Remote Config"}</span>}
+                </td>
                 <td className="py-2 align-top text-muted-foreground">{row.moves.length > 0 ? row.moves.join("; ") : row.starts === "The cloud" ? "It starts there" : "Never"}</td>
               </tr>
             ))}

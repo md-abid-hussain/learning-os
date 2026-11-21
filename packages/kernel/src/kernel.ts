@@ -12,6 +12,7 @@ import {
   type TokenBucket,
 } from "./ratelimit";
 import { DEVICE_FIRST_WORD_LIMIT_MS, escalationDecision, profileOf, type EscalationDecision, type EscalationReason } from "./policy";
+import { effectiveProfile, startFor } from "./overrides";
 import { route } from "./router";
 import type {
   CloudNeed,
@@ -183,7 +184,7 @@ export function createKernel(options: KernelOptions): Kernel {
 
   /** The output limit for a run: the task's own, else the kind's default; on the device never above the kind's ceiling. */
   function outputLimit(task: Task, decision: Extract<Decision, { action: "run" }>): number | undefined {
-    const profile = profileOf(task.kind);
+    const profile = effectiveProfile(task.kind, options.env());
     const ceiling = decision.target === "device" && profile.start === "device" ? profile.deviceOutputTokens : undefined;
     const asked = task.maxOutputTokens ?? ceiling;
     return asked !== undefined && ceiling !== undefined ? Math.min(asked, ceiling) : asked;
@@ -192,7 +193,7 @@ export function createKernel(options: KernelOptions): Kernel {
   /** What the task needed from the cloud, including what its kind implies, for the trace. */
   const tracedNeeds = (task: Task): CloudNeed[] => {
     const needs = deriveNeeds(task);
-    return profileOf(task.kind).start === "cloud" && !needs.includes("cloud-first") ? [...needs, "cloud-first"] : needs;
+    return effectiveProfile(task.kind, options.env()).start === "cloud" && !needs.includes("cloud-first") ? [...needs, "cloud-first"] : needs;
   };
 
   const canEscalate = (task: Task, reason: EscalationReason) => escalationDecision(spec(task), options.env(), reason);
@@ -293,6 +294,7 @@ export function createKernel(options: KernelOptions): Kernel {
       tokensEstimated: result.inTokens === undefined || result.outTokens === undefined,
       ...(result.source === "device" && result.sampling ? { sampling: result.sampling } : {}),
       ...(tracedNeeds(task).length > 0 ? { needs: tracedNeeds(task) } : {}),
+      ...(startFor(task.kind, options.env()).source ? { startOverride: startFor(task.kind, options.env()).source } : {}),
     };
     options.onTrace?.(trace);
     const done: DoneResult = {

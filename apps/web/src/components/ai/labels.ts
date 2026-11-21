@@ -1,5 +1,6 @@
 import type { CloudNeed, InferenceMode, RouteReason, SamplingMode, Trace } from "@learning-os/kernel";
-import { DEFAULT_MODELS, modelRoute } from "@/ai/firebaseAdapter";
+import { modelRoute } from "@/ai/firebaseAdapter";
+import { currentModels } from "@/ai/remoteSettings";
 import { hasCreditsProject } from "@/firebase";
 
 /** Where a result ran, in the words the design system uses. */
@@ -23,6 +24,7 @@ export const REASON_SHORT: Record<RouteReason, string> = {
   offline: "offline",
   "cloud-limit-reached": "cloud allowance reached",
   "device-too-slow": "this device is slow for this task",
+  "set-to-cloud": "this kind of task is set to start in the cloud",
   "local-model-ready": "this device's model is ready",
   "local-model-not-ready": "this device's model isn't ready yet",
   "no-local-model": "no on-device model here",
@@ -40,6 +42,7 @@ export const REASON_LONG: Record<RouteReason, string> = {
   offline: "You were offline.",
   "cloud-limit-reached": "Your workspace has used this month's cloud allowance.",
   "device-too-slow": "This device is slow for this kind of task, so the cloud answered.",
+  "set-to-cloud": "This kind of task is set to start in the cloud, so the cloud answered.",
   "local-model-ready": "This was short enough for this device, and its model was ready.",
   "local-model-not-ready": "This device's model wasn't ready yet, so the cloud answered.",
   "no-local-model": "This device can't run the on-device model, so the cloud answered.",
@@ -93,7 +96,7 @@ export const SAMPLING_LABEL: Record<SamplingMode, string> = {
 
 export function modelName(trace: Trace): string {
   if (trace.target === "device") return "On-device model";
-  return modelRoute(trace.modelClass, DEFAULT_MODELS, hasCreditsProject).model;
+  return modelRoute(trace.modelClass, currentModels(), hasCreditsProject).model;
 }
 
 export function seconds(ms: number | null): string {

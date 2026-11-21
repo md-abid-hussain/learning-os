@@ -12,7 +12,9 @@ import {
 import { getCreditsAI, getServices } from "../firebase";
 import { announce } from "../lib/live";
 import { isPhoneDevice } from "../lib/platform";
-import { createFirebaseAdapter, DEFAULT_MODELS, type FirebaseAdapter } from "./firebaseAdapter";
+import { createFirebaseAdapter, type FirebaseAdapter } from "./firebaseAdapter";
+import { currentModels, loadRemoteSettings } from "./remoteSettings";
+import { currentStarts } from "./startSwitches";
 import { addSample, isSample, loadSamples, saveSamples, shouldWarmUp, speedOf, typicalFirstWordMs } from "./deviceSpeed";
 import { clearMeter, recordTrace } from "./shareMeter";
 
@@ -105,6 +107,8 @@ function currentEnv(): Env {
     deviceSpeed: state.deviceSpeed,
     policyDeviceOnly: false,
     cloudBudgetExhausted: false,
+    // This browser's switches over Remote Config's over the policy table, already checked against the hard limits.
+    starts: currentStarts(),
   };
 }
 
@@ -180,7 +184,9 @@ export function getKernel(): Kernel | null {
   if (kernel) return kernel;
   const services = getServices();
   if (!services) return null;
-  adapter = createFirebaseAdapter(services.ai, () => DEFAULT_MODELS, { creditsAi: getCreditsAI() ?? undefined });
+  adapter = createFirebaseAdapter(services.ai, currentModels, { creditsAi: getCreditsAI() ?? undefined });
+  // Remote Config (model names, start switches) loads in the background; until it does, the code defaults apply.
+  void loadRemoteSettings();
   kernel = createKernel({
     adapter,
     env: currentEnv,

@@ -84,6 +84,8 @@ export interface Env {
   policyDeviceOnly: boolean;
   /** Advisory limit applied by the app (there is no server to enforce it). */
   cloudBudgetExhausted: boolean;
+  /** Runtime switches over the policy table's start setting (see `resolveStarts`). Absent means the table decides. */
+  starts?: Partial<Record<TaskKind, { start: "device" | "cloud"; source: "local" | "remote" }>>;
 }
 
 export type RouteReason =
@@ -94,6 +96,8 @@ export type RouteReason =
   | "offline"
   | "cloud-limit-reached"
   | "device-too-slow"
+  /** A runtime switch (this browser's, or Remote Config's) set this kind of task to start in the cloud. */
+  | "set-to-cloud"
   | "local-model-ready"
   | "local-model-not-ready"
   | "no-local-model"
@@ -224,4 +228,6 @@ export interface Trace {
   sampling?: SamplingMode;
   /** What the task needed from the cloud, so the wording can say "needed a PDF" rather than "needed a cloud feature". */
   needs?: CloudNeed[];
+  /** Who set where this kind starts, when a runtime switch (this browser's, or Remote Config's) did and the table did not. */
+  startOverride?: "local" | "remote";
 }
