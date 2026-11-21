@@ -398,6 +398,17 @@ export function setSessionOwner(uid: string | null): void {
 }
 
 /** Sign-out on a shared device: nothing one person queued or traced may carry over to the next. */
+/** Waiting recordings, their transcripts and unsent teach-back explanations belong to the person, so none is left for the next one on this device. */
+function clearPersonalDrafts(): void {
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith("learningOs.dictation.v1.") || key.startsWith("learningOs.teachback.v1.") || key.startsWith("learningOs.ink.v1.teachback.")) localStorage.removeItem(key);
+    }
+  } catch {
+    // Storage blocked: there is nothing kept to clear.
+  }
+}
+
 export function clearSessionState(leavingUid?: string): void {
   jobs.clear();
   const leaving = leavingUid ?? owner ?? previousOwner;
@@ -405,6 +416,7 @@ export function clearSessionState(leavingUid?: string): void {
   if (leaving) void deleteKernelStore(`learning-os-kernel-${leaving}`);
   clearMeter();
   clearPolicyState();
+  clearPersonalDrafts();
   // How fast this device is belongs to the device, not the person, so the speed stays.
   set({ traces: [], queue: [], queued: 0 });
 }

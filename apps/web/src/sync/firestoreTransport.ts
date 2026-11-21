@@ -27,7 +27,7 @@ import { EVENT_SCHEMA_VERSION, EventBatchSchema, ProgressDocSchema, progressDocI
 
 /** Why a write was not attempted or did not finish. `code` is stable; the message is for developers only. */
 export class SyncError extends Error {
-  readonly code: "no-workspace" | "timeout" | "in-flight" | "conflict" | "invalid";
+  readonly code: "no-workspace" | "timeout" | "in-flight" | "conflict" | "quarantined" | "invalid";
   constructor(code: SyncError["code"], message: string, options?: { cause?: unknown }) {
     super(message, options);
     this.name = "SyncError";
@@ -50,8 +50,19 @@ export interface FirestoreTransportOptions {
   pageSize?: number;
   /** Most pages per download call. Default 100 (5,000 sessions): a cap that is hit leaves the download incomplete. */
   maxPages?: number;
-  /** Told about downloaded documents that were skipped (wrong version or shape). */
+  /**
+   * Told about a downloaded document that could not be read (wrong version or shape). The download stops at it and
+   * reports it as an error: the cursor never moves past it, so a newer version of the app can still read it.
+   */
   onSkipped?(info: { sessionId: string; reason: string }): void;
+  /** A write that has not settled after this long is issued again (the identical-copy check makes that safe). Default 5 minutes. */
+  stuckAfterMs?: number;
+  /** A session the rules refused this many times, with no identical copy on the server, is set aside until the app restarts. Default 3. */
+  maxConflicts?: number;
+  /** Told when a session is set aside. */
+  onQuarantined?(info: { sessionId: string; attempts: number }): void;
+  /** Clock for the stuck-write expiry; tests replace it. */
+  now?(): number;
 }
 
 const codeOf = (error: unknown): string | undefined =>
@@ -100,8 +111,13 @@ export function createFirestoreTransport(options: FirestoreTransportOptions): Sy
   const maxPages = options.maxPages ?? 100;
   const sessionRef = (id: string) => doc(db, "users", uid, "events", id);
 
-  const uploads = new Map<string, Promise<void>>();
-  const summaryWrites = new Set<string>();
+  const stuckAfterMs = options.stuckAfterMs ?? 5 * 60_000;
+  const maxConflicts = options.maxConflicts ?? 3;
+  const now = options.now ?? Date.now;
+  // A write is dropped from these when it settles, or when it has been pending for `stuckAfterMs` (then it is issued again).
+  const uploads = new Map<string, { promise: Promise<void>; since: number }>();
+  const summaryWrites = new Map<string, { since: number }>();
+  const conflicts = new Map<string, number>();
 
   /** The rules refuse a second create of a session document. If it exists with the same events, an earlier try succeeded. */
   async function alreadyUploaded(session: SessionBatch): Promise<boolean> {
@@ -135,19 +151,46 @@ export function createFirestoreTransport(options: FirestoreTransportOptions): Sy
       } catch {
         throw error; // could not check (offline): report the original refusal and retry next round
       }
-      if (!same) throw new SyncError("conflict", `Session ${session.id} was refused and no identical copy exists.`, { cause: error });
+      if (!same) {
+        const attempts = (conflicts.get(session.id) ?? 0) + 1;
+        conflicts.set(session.id, attempts);
+        if (attempts >= maxConflicts) options.onQuarantined?.({ sessionId: session.id, attempts });
+        throw new SyncError("conflict", `Session ${session.id} was refused and no identical copy exists.`, { cause: error });
+      }
+    }
+  }
+
+  /**
+   * True when the server says the pack has no document in the workspace, or refuses to let this learner read it (the rules
+   * refuse a read of a document that does not exist); any other failure of the check (offline, timeout) counts as "not missing".
+   */
+  async function packMissing(workspaceId: string, packId: string): Promise<boolean> {
+    try {
+      return !(await withTimeout(getDocFromServer(doc(db, "workspaces", workspaceId, "packs", packId)), timeoutMs)).exists();
+    } catch (error) {
+      return codeOf(error) === "permission-denied";
     }
   }
 
   return {
     uploadSession(session) {
       // Retried while the first try is still queued: wait for that one instead of queueing the same write again.
-      let pending = uploads.get(session.id);
-      if (!pending) {
-        pending = upload(session).finally(() => uploads.delete(session.id));
-        uploads.set(session.id, pending);
+      // A refused session that keeps being refused stays sealed on this device but is no longer tried every round.
+      if ((conflicts.get(session.id) ?? 0) >= maxConflicts) {
+        return Promise.reject(new SyncError("quarantined", `Session ${session.id} was refused ${maxConflicts} times and is set aside.`));
       }
-      return withTimeout(pending, timeoutMs);
+      let entry = uploads.get(session.id);
+      if (!entry || now() - entry.since >= stuckAfterMs) {
+        const promise = upload(session);
+        const created = { promise, since: now() };
+        uploads.set(session.id, created);
+        const drop = () => {
+          if (uploads.get(session.id) === created) uploads.delete(session.id);
+        };
+        promise.then(drop, drop);
+        entry = created;
+      }
+      return withTimeout(entry.promise, timeoutMs);
     },
 
     async downloadSessions(cursor): Promise<DownloadResult> {
@@ -160,22 +203,31 @@ export function createFirestoreTransport(options: FirestoreTransportOptions): Sy
         const q = position
           ? query(events, ...base, startAfter(position.at, position.id), limit(pageSize))
           : query(events, ...base, limit(pageSize));
-        const snap = await withTimeout(getDocsFromServer(q), timeoutMs);
+        let snap;
+        try {
+          snap = await withTimeout(getDocsFromServer(q), timeoutMs);
+        } catch (error) {
+          if (page === 0) throw error; // nothing delivered yet: an ordinary failed download
+          // Keep what the earlier pages delivered; the next round continues from the cursor.
+          return { sessions, cursor: next, error };
+        }
         for (const d of snap.docs) {
           const at = d.get("createdAt") as unknown;
           if (!(at instanceof Timestamp)) continue; // cannot be ordered; a server-written document always has it
-          position = { at, id: d.id };
-          next = encodeCursor(at, d.id);
           const parsed = RemoteSessionSchema.safeParse(d.data());
           if (!parsed.success) {
-            options.onSkipped?.({ sessionId: d.id, reason: parsed.error.issues[0]?.message ?? "invalid" });
-            continue;
+            // Do not move past it: an unknown schema version may be readable by a newer app, and skipping it would lose it for good.
+            const reason = parsed.error.issues[0]?.message ?? "invalid";
+            options.onSkipped?.({ sessionId: d.id, reason });
+            return { sessions, cursor: next, error: new SyncError("invalid", `Session ${d.id} cannot be read: ${reason}`) };
           }
+          position = { at, id: d.id };
+          next = encodeCursor(at, d.id);
           sessions.push({ id: d.id, ...parsed.data } as SessionBatch);
         }
-        if (snap.docs.length < pageSize) break;
+        if (snap.docs.length < pageSize) return { sessions, cursor: next };
       }
-      return { sessions, cursor: next };
+      return { sessions, cursor: next, hasMore: true };
     },
 
     async writeSummary(summary: ProgressSummary): Promise<void> {
@@ -188,14 +240,27 @@ export function createFirestoreTransport(options: FirestoreTransportOptions): Sy
       const id = progressDocId(uid, packId);
       const key = `${workspaceId}/${id}`;
       // An older write of this summary is still queued; the newer one waits for the next round (the pack stays pending).
-      if (summaryWrites.has(key)) throw new SyncError("in-flight", "An earlier summary write has not finished.");
+      const earlier = summaryWrites.get(key);
+      if (earlier && now() - earlier.since < stuckAfterMs) throw new SyncError("in-flight", "An earlier summary write has not finished.");
       // The document holds the bare pack id: it lives inside the workspace already.
       const data = { ...summary, packId, uid, updatedAt: serverTimestamp() };
       const checked = ProgressDocSchema.safeParse(data);
       if (!checked.success) throw new SyncError("invalid", `Summary of ${summary.packId} is not a valid document: ${checked.error.message}`);
-      summaryWrites.add(key);
-      const write = setDoc(doc(db, "workspaces", workspaceId, "progress", id), data).finally(() => summaryWrites.delete(key));
-      await withTimeout(write, timeoutMs);
+      const created = { since: now() };
+      summaryWrites.set(key, created);
+      const write = setDoc(doc(db, "workspaces", workspaceId, "progress", id), data).finally(() => {
+        if (summaryWrites.get(key) === created) summaryWrites.delete(key);
+      });
+      try {
+        await withTimeout(write, timeoutMs);
+      } catch (error) {
+        // The rules refuse a summary for a pack whose document is not in the workspace (not published or downloaded there yet):
+        // nothing to report to yet, not a fault. Any other refusal is still reported.
+        if (codeOf(error) === "permission-denied" && (await packMissing(workspaceId, packId))) {
+          throw new SyncError("no-workspace", `Pack ${summary.packId} has no document in workspace ${workspaceId} yet.`, { cause: error });
+        }
+        throw error;
+      }
     },
   };
 }

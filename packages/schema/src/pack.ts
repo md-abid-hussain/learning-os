@@ -15,6 +15,8 @@ export const ConceptSchema = z.object({
   title: z.string().min(1),
   summary: z.string().min(1),
   prerequisites: z.array(Id).default([]),
+  /** What a learner should be able to say about the concept, one short statement each. Teach-back checks an explanation against these. Packs built before they existed have none, and teach-back derives them from the text. */
+  keyPoints: z.array(z.string().min(1)).max(8).optional(),
   explanations: z.object({
     simple: z.string().min(1),
     standard: z.string().min(1),

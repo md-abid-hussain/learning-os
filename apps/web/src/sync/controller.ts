@@ -3,7 +3,7 @@ import type { SyncResult } from "@learning-os/learner-model";
 export type SyncState = "synced" | "syncing" | "attention";
 
 /** Errors that only mean "nothing to report to yet" or "still working": they never need the person's attention. */
-const QUIET_CODES = new Set(["no-workspace", "in-flight"]);
+const QUIET_CODES = new Set(["no-workspace", "in-flight", "quarantined"]);
 
 const isQuiet = (error: unknown): boolean =>
   typeof error === "object" && error !== null && QUIET_CODES.has((error as { code?: string }).code ?? "");
@@ -11,7 +11,7 @@ const isQuiet = (error: unknown): boolean =>
 /** Whether a finished round left something the person should know about. */
 export function needsAttention(result: SyncResult): boolean {
   return (
-    result.failedSessions.length > 0 ||
+    result.failedSessions.some((failure) => !isQuiet(failure.error)) ||
     result.downloadError !== undefined ||
     result.summaryFailures.some((failure) => !isQuiet(failure.error))
   );

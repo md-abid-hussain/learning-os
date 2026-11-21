@@ -1,0 +1,229 @@
+import { z } from "zod";
+import { LOW_CONFIDENCE_THRESHOLD, runStructured, type Kernel, type StayReason, type Task, type Trace } from "@learning-os/kernel";
+import type { Concept } from "@learning-os/schema";
+import teachBack from "../../../../prompts/tutor/teach-back.json";
+import { COMMON, PromptFileSchema, clip, dataPart } from "@/ai/tutorPrompts";
+import { isEnglish } from "@/ai/tutorTasks";
+import { squash } from "./hintLeak";
+
+/**
+ * Teach-back (S5.4). The learner explains a concept in their own words (typed, dictated or handwritten and read back). The
+ * device compares it with the pack's key points through the Kernel (`teachback`): for each point, covered, missed or wrong,
+ * with a nudge instead of the answer, and one follow-up question. Coverage only, never style. A grade the device is unsure
+ * of moves to the cloud by the handoff policy, like a written answer. The result becomes one `answered` study event so
+ * mastery moves only when the learner model records it.
+ */
+
+const TEACH = PromptFileSchema.extend({ template: z.string().min(1) }).parse(teachBack);
+
+export const MAX_KEY_POINTS = 6;
+export const EXPLANATION_LIMIT_CHARS = 6_000;
+
+/** Strip Markdown and formula marks so a sentence reads as plain words. */
+function plain(text: string): string {
+  return text
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/[*_`>#]+/g, "")
+    .replace(/\$([^$]*)\$/g, "$1")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+const sentences = (text: string): string[] =>
+  plain(text)
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 20 && s.length <= 240);
+
+/**
+ * What the learner should cover. A pack that lists key points for the concept uses them; an older pack has none, so they are
+ * the concept's summary and the leading sentences of its simple explanation, which is what the pack itself says first.
+ */
+export function keyPointsOf(concept: Pick<Concept, "summary" | "explanations" | "keyPoints">): string[] {
+  const own = (concept.keyPoints ?? []).map((p) => plain(p)).filter(Boolean);
+  if (own.length > 0) return own.slice(0, MAX_KEY_POINTS);
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const sentence of [...sentences(concept.summary), ...sentences(concept.explanations.simple)]) {
+    const key = squash(sentence);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(sentence);
+    if (out.length === MAX_KEY_POINTS) break;
+  }
+  if (out.length === 0) out.push(plain(concept.summary) || concept.explanations.simple.slice(0, 200));
+  return out;
+}
+
+export type PointStatus = "covered" | "missed" | "wrong";
+
+/** The shape the model must return for `count` key points: every point once, in any order. */
+export function teachBackSchemaFor(count: number) {
+  return z
+    .object({
+      points: z.array(z.object({ n: z.number().int().min(1).max(count), status: z.enum(["covered", "missed", "wrong"]), reason: z.string().trim().min(1).max(400) })).min(1),
+      followUp: z.string().trim().min(3).max(300),
+      confidence: z.number().min(0).max(1),
+    })
+    .superRefine((value, ctx) => {
+      const seen = new Set<number>();
+      value.points.forEach((p, i) => {
+        if (seen.has(p.n)) ctx.addIssue({ code: "custom", path: ["points", i, "n"], message: `key point ${p.n} appears twice` });
+        seen.add(p.n);
+      });
+      for (let n = 1; n <= count; n += 1) if (!seen.has(n)) ctx.addIssue({ code: "custom", path: ["points"], message: `key point ${n} is missing` });
+    });
+}
+export type RawTeachBack = z.infer<ReturnType<typeof teachBackSchemaFor>>;
+
+export function teachBackJsonSchema(): Record<string, unknown> {
+  const schema = z.toJSONSchema(
+    z.object({ points: z.array(z.object({ n: z.number(), status: z.enum(["covered", "missed", "wrong"]), reason: z.string() })), followUp: z.string(), confidence: z.number() }),
+  ) as Record<string, unknown>;
+  delete schema.$schema;
+  return schema;
+}
+
+export interface TeachBackInput {
+  conceptTitle: string;
+  summary: string;
+  keyPoints: readonly string[];
+  explanation: string;
+  language: string;
+  signal?: AbortSignal;
+  /** Keep the explanation on the device whatever happens. */
+  privacy?: "device-only";
+  /** The learner chose the cloud (for a check the device was unsure of). */
+  cloud?: boolean;
+}
+
+export function teachBackTask(input: TeachBackInput): Task {
+  const points = input.keyPoints.map((p, i) => `${i + 1}. ${p}`).join("\n");
+  return {
+    kind: "teachback",
+    system: `${COMMON.system}\n\n${TEACH.system}`,
+    parts: [
+      { type: "text", text: TEACH.template },
+      dataPart("CONCEPT", clip(`${input.conceptTitle}\n${input.summary}`, 1_500)),
+      dataPart("KEY POINTS", clip(points, 3_000)),
+      dataPart("EXPLANATION", clip(input.explanation, EXPLANATION_LIMIT_CHARS)),
+    ],
+    maxOutputTokens: TEACH.maxOutputTokens ?? 600,
+    schema: teachBackJsonSchema(),
+    // Offline with no local model the explanation waits in the queue (S5.4 "Queued"); with a model it runs here.
+    queueIfOffline: true,
+    signal: input.signal,
+    ...(input.privacy ? { privacy: input.privacy } : {}),
+    ...(isEnglish(input.language) ? {} : { needs: ["non-english" as const] }),
+    ...(input.cloud ? { escalation: "low-confidence" as const } : {}),
+  };
+}
+
+export interface CheckedPoint {
+  n: number;
+  /** The pack's key point. The screen shows it for a covered point and only on request for a missed or wrong one. */
+  point: string;
+  status: PointStatus;
+  reason: string;
+}
+
+export interface TeachBackResult {
+  points: CheckedPoint[];
+  followUp: string;
+  confidence: number;
+  lowConfidence: boolean;
+  covered: number;
+  total: number;
+  allCovered: boolean;
+  /** What the learner model records for this attempt. */
+  outcome: "correct" | "partial" | "incorrect";
+}
+
+export const NUDGE = "This key point isn't in your explanation yet.";
+
+/** A nudge that repeats the key point it is about is the answer, not a nudge: it is replaced by a plain line. */
+export function safeReason(reason: string, point: string, status: PointStatus): string {
+  if (status === "covered") return reason;
+  const flat = squash(reason);
+  const target = squash(point);
+  return target.length >= 12 && flat.includes(target) ? NUDGE : reason;
+}
+
+export function outcomeOf(covered: number, total: number, anyWrong: boolean): TeachBackResult["outcome"] {
+  if (total > 0 && covered === total && !anyWrong) return "correct";
+  return covered === 0 ? "incorrect" : "partial";
+}
+
+export function toTeachBack(keyPoints: readonly string[], raw: RawTeachBack): TeachBackResult {
+  const byN = new Map(raw.points.map((p) => [p.n, p]));
+  const points = keyPoints.map<CheckedPoint>((point, i) => {
+    const given = byN.get(i + 1)!;
+    return { n: i + 1, point, status: given.status, reason: safeReason(given.reason, point, given.status) };
+  });
+  const covered = points.filter((p) => p.status === "covered").length;
+  return {
+    points,
+    followUp: raw.followUp,
+    confidence: raw.confidence,
+    lowConfidence: raw.confidence < LOW_CONFIDENCE_THRESHOLD,
+    covered,
+    total: points.length,
+    allCovered: covered === points.length,
+    outcome: outcomeOf(covered, points.length, points.some((p) => p.status === "wrong")),
+  };
+}
+
+export type TeachBackOutcome =
+  | { status: "done"; result: TeachBackResult; trace: Trace; repaired: boolean; escalated: boolean }
+  /** Offline with no local model: the explanation waits in the Kernel's queue on this device. */
+  | { status: "queued"; jobId: string }
+  /** The cloud check was asked for but the policy keeps it on the device: offline, device-only, or the allowance is used up. */
+  | { status: "stayed"; why: StayReason };
+
+export interface CheckOptions {
+  /** Move to the cloud by itself when the device is unsure of its check. Default false. (Output still invalid after the repair, or no first word in time, move by the handoff policy whatever this says.) */
+  autoEscalate?: boolean;
+}
+
+/**
+ * Check an explanation through the Kernel. Throws `KernelError` when it may not run at all (allowance used up, device-only
+ * with no model) and `StructuredOutputError` when the output is still unusable after the repair.
+ */
+export async function checkExplanation(kernel: Kernel, input: TeachBackInput, options: CheckOptions = {}): Promise<TeachBackOutcome> {
+  const task = teachBackTask(input);
+  if (input.cloud) {
+    const moved = kernel.canEscalate(task, "low-confidence");
+    if (!moved.escalate) return { status: "stayed", why: moved.why };
+  }
+  const schema = teachBackSchemaFor(input.keyPoints.length);
+  const first = await runStructured(kernel, task, schema);
+  if (first.status === "queued") return { status: "queued", jobId: first.jobId };
+  const trace = first.runs[first.runs.length - 1]!.trace;
+  const device = { status: "done" as const, result: toTeachBack(input.keyPoints, first.value), trace, repaired: first.repaired, escalated: false };
+  if (!device.result.lowConfidence || !options.autoEscalate || input.cloud || trace.target !== "device") return device;
+  if (!kernel.canEscalate(task, "low-confidence").escalate) return device;
+  try {
+    const second = await runStructured(kernel, { ...task, escalation: "low-confidence" }, schema);
+    if (second.status === "queued") return device;
+    return { status: "done", result: toTeachBack(input.keyPoints, second.value), trace: second.runs[second.runs.length - 1]!.trace, repaired: second.repaired, escalated: true };
+  } catch {
+    // The cloud could not check it either: the device's check stands.
+    return device;
+  }
+}
+
+/** A check that finished while the learner was away (queued offline): turn its text into a result, or null if unusable. */
+export function parseQueuedCheck(keyPoints: readonly string[], text: string, extract: (text: string) => unknown): TeachBackResult | null {
+  const parsed = teachBackSchemaFor(keyPoints.length).safeParse(extract(text));
+  return parsed.success ? toTeachBack(keyPoints, parsed.data) : null;
+}
+
+/** How the check is described on the result: the meta line under "Your explanation". */
+export type Via = "typed" | "spoken" | "spoken-cloud" | "written";
+export const VIA_LABEL: Record<Via, string> = {
+  typed: "Typed",
+  spoken: "Spoken, cleaned up on this device",
+  "spoken-cloud": "Spoken, cleaned up in the cloud",
+  written: "Written, read on this device",
+};
