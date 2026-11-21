@@ -1,3 +1,4 @@
+import type { CodeCheck } from "./codeChecks";
 import type { EscalationReason } from "./policy";
 
 /** The four inference modes of the Firebase AI Logic hybrid SDK. */
@@ -248,4 +249,6 @@ export interface Trace {
   needs?: CloudNeed[];
   /** Who set where this kind starts, when a runtime switch (this browser's, or Remote Config's) did and the table did not. */
   startOverride?: "local" | "remote";
+  /** What the Kernel worked out in plain code around the model run (sums, unit conversions, the passage picked), for the "checked in code" line. */
+  codeChecks?: CodeCheck[];
 }
