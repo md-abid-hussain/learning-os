@@ -6,6 +6,7 @@ import { explainTask } from "@/ai/tutorTasks";
 import { EXPLAIN_VARIANTS } from "@/ai/tutorPrompts";
 import { storage } from "@/lib/storage";
 import { gradeAnswer, hintTask, tidyHint } from "@/study/grading";
+import { readInk, type InkImage } from "@/study/inkRead";
 import { leaksAnswer } from "@/study/hintLeak";
 
 /**
@@ -30,6 +31,8 @@ const Corpus = z.object({
       referenceMarks: z.number().min(0),
     }),
   ),
+  /** Handwriting samples: the lines the page says. The lab draws them (typeset in a cursive face) and the owner can add their own. */
+  handwriting: z.array(z.object({ id: z.string(), lines: z.array(z.string().min(1)).min(1) })).default([]),
   explain: z.array(z.object({ id: z.string(), conceptTitle: z.string(), variant: z.enum(EXPLAIN_VARIANTS), passage: z.string(), context: z.string() })),
   hints: z.array(
     z.object({
@@ -76,6 +79,24 @@ export interface HintRow {
   cloud: ArmResult<{ revealsAnswer: boolean }>;
 }
 
+/** One handwriting sample: what the page says, and how each arm read it. */
+export interface HandwritingRow {
+  id: string;
+  expected: string;
+  /** How the page was made: typeset in a cursive face (a proxy) or drawn by the owner. */
+  source: "typeset" | "drawn";
+  device: ArmResult<HandwritingRead>;
+  cloud: ArmResult<HandwritingRead>;
+}
+export interface HandwritingRead {
+  text: string;
+  /** Edits needed to turn the read into the expected text, over the expected length (0 is exact, 1 is nothing right). */
+  errorRate: number;
+  /** The model said it could not read it, or was unsure of a line. */
+  unsure: boolean;
+  readable: boolean;
+}
+
 export interface LabResult {
   version: 1;
   startedAt: number;
@@ -85,6 +106,8 @@ export interface LabResult {
   grading: GradeRow[];
   explain: ExplainRow[];
   hints: HintRow[];
+  /** Absent in results saved before handwriting was added. */
+  handwriting?: HandwritingRow[];
 }
 
 export interface LabProgress {
@@ -168,11 +191,45 @@ async function arm<T extends object>(
 /** Mark a text task as one the person sent to the cloud, or keep it on the device. */
 const placed = (task: Task, which: Arm): Task => (which === "device" ? { ...task, privacy: "device-only" } : { ...task, needs: [...(task.needs ?? []), "learner-chose-cloud"] });
 
+// --- Handwriting scoring (pure) -----------------------------------------------------------------
+
+const flat = (text: string) => text.toLowerCase().replace(/\s+/g, " ").trim();
+
+/** The fewest single-character edits that turn `a` into `b`. */
+export function editDistance(a: string, b: string): number {
+  if (a === b) return 0;
+  let row = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i += 1) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j += 1) next[j] = Math.min(row[j]! + 1, next[j - 1]! + 1, row[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
+    row = next;
+  }
+  return row[b.length]!;
+}
+
+/** How far a read is from what the page says: 0 when the same (ignoring case and spacing), 1 at worst. */
+export function errorRate(expected: string, read: string): number {
+  const want = flat(expected);
+  return Math.min(1, editDistance(want, flat(read)) / Math.max(1, want.length));
+}
+
+/** A handwriting sample to run: the picture, and the text it says. */
+export interface HandwritingSample {
+  id: string;
+  lines: string[];
+  source: "typeset" | "drawn";
+  image: InkImage;
+}
+
 export interface RunOptions {
   env: LabEnv;
   now?: () => number;
   signal?: AbortSignal;
   onProgress?: (progress: LabProgress) => void;
+  /** Makes the picture for a bundled handwriting sample (the browser draws it). Without it the bundled samples are not run. */
+  renderHandwriting?: (lines: string[]) => Promise<InkImage>;
+  /** Pages the owner drew themselves, run after the bundled samples. */
+  drawnSamples?: HandwritingSample[];
   /** Wraps the whole run, so the app can keep lab runs out of the share meter. */
   wrap?: <T>(work: () => Promise<T>) => Promise<T>;
 }
@@ -182,7 +239,8 @@ export async function runLab(kernel: Kernel, options: RunOptions): Promise<LabRe
   const { env, signal } = options;
   const now = options.now ?? Date.now;
   const wrap = options.wrap ?? (<T,>(work: () => Promise<T>) => work());
-  const total = (corpus.grading.length + corpus.explain.length + corpus.hints.length) * 2;
+  const handwritingItems = options.renderHandwriting ? corpus.handwriting.length : 0;
+  const total = (corpus.grading.length + corpus.explain.length + corpus.hints.length + handwritingItems + (options.drawnSamples?.length ?? 0)) * 2;
   let done = 0;
   const step = (label: string) => options.onProgress?.({ done, total, label });
   const finish = () => {
@@ -243,7 +301,34 @@ export async function runLab(kernel: Kernel, options: RunOptions): Promise<LabRe
       hints.push(row);
     }
 
-    return { version: 1, startedAt, finishedAt: now(), startedWith: { online: env.online, deviceReady: env.deviceReady }, grading, explain, hints };
+    const handwriting: HandwritingRow[] = [];
+    const samples: HandwritingSample[] = [];
+    for (const item of options.renderHandwriting ? corpus.handwriting : []) {
+      try {
+        samples.push({ id: item.id, lines: item.lines, source: "typeset", image: await options.renderHandwriting!(item.lines) });
+      } catch {
+        // The browser could not draw it: the sample is left out of the lab rather than counted as a failed read.
+        done += 2;
+      }
+    }
+    samples.push(...(options.drawnSamples ?? []));
+    for (const sample of samples) {
+      const expected = sample.lines.join("\n");
+      const row: HandwritingRow = { id: sample.id, expected, source: sample.source, device: { status: "skipped", why: "stopped" }, cloud: { status: "skipped", why: "stopped" } };
+      for (const which of ["device", "cloud"] as const) {
+        step(`Reading "${sample.id}" ${which === "device" ? "on this device" : "in the cloud"}`);
+        row[which] = await arm(which, env, signal, async () => {
+          const result = await readInk(kernel, sample.image, { signal, ...(which === "device" ? { privacy: "device-only" as const } : { cloud: true }) });
+          if (result.status !== "done") throw new Error(result.status === "stayed" ? "The cloud read was not allowed here." : "It was queued instead of run.");
+          const text = result.lines.map((l) => l.text).join("\n");
+          return { trace: result.trace, value: { text, errorRate: result.readable ? errorRate(expected, text) : 1, unsure: result.unsure, readable: result.readable } };
+        });
+        finish();
+      }
+      handwriting.push(row);
+    }
+
+    return { version: 1, startedAt, finishedAt: now(), startedWith: { online: env.online, deviceReady: env.deviceReady }, grading, explain, hints, handwriting };
   });
 }
 
@@ -262,6 +347,17 @@ export interface Timing {
   totalMs: number | null;
 }
 
+export interface HandwritingSummary extends Timing {
+  /** Samples this arm read. */
+  of: number;
+  /** Middle error rate over those (0 exact, 1 nothing right); null when none ran. */
+  medianErrorRate: number | null;
+  /** Samples read with no error at all (ignoring case and spacing). */
+  exact: number;
+  /** Samples the model said it was unsure of or could not read. */
+  unsure: number;
+}
+
 export interface LabSummary {
   grading: {
     items: number;
@@ -278,10 +374,11 @@ export interface LabSummary {
   };
   explain: { device: Timing; cloud: Timing };
   hints: { device: { of: number; revealing: number }; cloud: { of: number; revealing: number } };
+  handwriting: { items: number; device: HandwritingSummary; cloud: HandwritingSummary };
   /** Of the on-device runs in this lab, the share that completed on the device (the rest were skipped or failed). */
   deviceShare: { completed: number; attempted: number; share: number | null };
   /** What could not run, and why, so the page can say so instead of leaving a blank. */
-  notRun: { arm: Arm; what: "grading" | "explain" | "hints"; why: string; count: number }[];
+  notRun: { arm: Arm; what: "grading" | "explain" | "hints" | "handwriting"; why: string; count: number }[];
 }
 
 const within = (a: number, b: number) => Math.abs(a - b) <= 1;
@@ -295,7 +392,19 @@ function timing<T extends { status: string }>(rows: T[]): Timing {
   };
 }
 
+function handwritingSummary(rows: HandwritingRow[], which: Arm): HandwritingSummary {
+  const ok = rows.flatMap((r) => (r[which].status === "ok" ? [r[which] as Extract<ArmResult<HandwritingRead>, { status: "ok" }>] : []));
+  return {
+    ...timing(rows.map((r) => r[which])),
+    of: ok.length,
+    medianErrorRate: median(ok.map((r) => r.errorRate)),
+    exact: ok.filter((r) => r.errorRate === 0).length,
+    unsure: ok.filter((r) => r.unsure).length,
+  };
+}
+
 export function summarize(result: LabResult): LabSummary {
+  const handwriting = result.handwriting ?? [];
   const both = result.grading.flatMap((row) => (row.device.status === "ok" && row.cloud.status === "ok" ? [{ d: row.device.marks, c: row.cloud.marks }] : []));
   const agreeing = both.filter((b) => within(b.d, b.c)).length;
   const deviceOk = result.grading.flatMap((row) => (row.device.status === "ok" ? [{ marks: row.device.marks, ref: row.referenceMarks }] : []));
@@ -306,11 +415,11 @@ export function summarize(result: LabResult): LabSummary {
     return { of: ok.length, revealing: ok.filter((h) => h.revealsAnswer).length };
   };
 
-  const deviceRuns = [...result.grading.map((r) => r.device), ...result.explain.map((r) => r.device), ...result.hints.map((r) => r.device)];
+  const deviceRuns = [...result.grading.map((r) => r.device), ...result.explain.map((r) => r.device), ...result.hints.map((r) => r.device), ...handwriting.map((r) => r.device)];
   const completed = deviceRuns.filter((r) => r.status === "ok").length;
 
   const notRun: LabSummary["notRun"] = [];
-  const note = (arm: Arm, what: "grading" | "explain" | "hints", rows: { status: string; why?: string; message?: string }[]) => {
+  const note = (arm: Arm, what: "grading" | "explain" | "hints" | "handwriting", rows: { status: string; why?: string; message?: string }[]) => {
     const counts = new Map<string, number>();
     for (const row of rows) {
       if (row.status === "skipped") counts.set(REASON_TEXT[row.why as SkipReason], (counts.get(REASON_TEXT[row.why as SkipReason]) ?? 0) + 1);
@@ -322,6 +431,7 @@ export function summarize(result: LabResult): LabSummary {
     note(which, "grading", result.grading.map((r) => r[which]));
     note(which, "explain", result.explain.map((r) => r[which]));
     note(which, "hints", result.hints.map((r) => r[which]));
+    note(which, "handwriting", handwriting.map((r) => r[which]));
   }
 
   return {
@@ -337,6 +447,7 @@ export function summarize(result: LabResult): LabSummary {
     },
     explain: { device: timing(result.explain.map((r) => r.device)), cloud: timing(result.explain.map((r) => r.cloud)) },
     hints: { device: hint("device"), cloud: hint("cloud") },
+    handwriting: { items: handwriting.length, device: handwritingSummary(handwriting, "device"), cloud: handwritingSummary(handwriting, "cloud") },
     deviceShare: { completed, attempted: deviceRuns.length, share: deviceRuns.length === 0 ? null : completed / deviceRuns.length },
     notRun,
   };

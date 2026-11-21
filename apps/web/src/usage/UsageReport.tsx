@@ -8,6 +8,7 @@ import { MIN_TIMED_ANSWERS, type Speed, type UsageStats } from "./usageStats";
 const KIND_LABEL: Partial<Record<TaskKind, string>> = {
   explain: "Explanations",
   grade: "Grading written answers",
+  "grade.ink": "Reading handwriting",
   hint: "Hints",
   quiz: "Quizzes",
   plan: "Daily plans",

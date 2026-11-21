@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { AlertDialog } from "radix-ui";
-import { CircleCheck, Flag, Wifi, WifiOff } from "lucide-react";
+import { CircleCheck, Flag, PenLine, Wifi, WifiOff } from "lucide-react";
 import type { Question } from "@learning-os/schema";
 import { getKernel, useRuntime } from "@/ai/runtime";
 import { useAuth } from "@/auth/AuthProvider";
@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Skeleton } from "@/components/ui/skeleton";
+import { InkAnswer } from "@/components/study/InkAnswer";
 import { Textarea } from "@/components/ui/textarea";
 import { announce } from "@/lib/live";
 import { useTitle } from "@/lib/useTitle";
@@ -140,6 +141,8 @@ function Run({ test, questions, language, uid, online, home, workspaceId }: { te
   const [index, setIndex] = useState(0);
   const [dialog, setDialog] = useState<"submit" | "exit" | null>(null);
   const [marking, setMarking] = useState(false);
+  /** The question whose answer is being written by hand, if any. */
+  const [inkFor, setInkFor] = useState<string | null>(null);
   const warned = useRef(false);
   const submitting = useRef(false);
   const attemptRef = useRef<Attempt | null>(null);
@@ -429,10 +432,25 @@ function Run({ test, questions, language, uid, online, home, workspaceId }: { te
             <Input id={`answer-${q.id}`} inputMode="decimal" autoComplete="off" value={value} onChange={(e) => void setAnswer(e.target.value)} className="max-w-xs pointer-coarse:h-11" />
           </div>
         )}
-        {(q.type === "short" || q.type === "long") && (
+        {(q.type === "short" || q.type === "long") && inkFor === q.id && (
+          <InkAnswer
+            storageKey={`learningOs.ink.v1.test.${test.id}.${q.id}`}
+            onTypeInstead={() => setInkFor(null)}
+            onConfirmed={(answer) => {
+              // The confirmed lines are the saved answer (text, so marking and the teacher see what the learner confirmed).
+              void setAnswer(answer);
+              setInkFor(null);
+            }}
+          />
+        )}
+        {(q.type === "short" || q.type === "long") && inkFor !== q.id && (
           <div className="space-y-2">
             <label htmlFor={`answer-${q.id}`} className="text-body font-medium">Your answer</label>
             <Textarea id={`answer-${q.id}`} rows={q.type === "long" ? 8 : 4} value={value} onChange={(e) => void setAnswer(e.target.value)} />
+            <Button type="button" size="sm" variant="ghost" onClick={() => setInkFor(q.id)} className="pointer-coarse:h-11">
+              <PenLine aria-hidden />
+              Write by hand
+            </Button>
           </div>
         )}
         <p className="text-caption text-muted-foreground">Saved on this device</p>
