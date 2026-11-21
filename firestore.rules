@@ -229,10 +229,17 @@ service cloud.firestore {
     // The caller holds a grant for this pack made from a share that is still live. The grant only
     // covers the version the share pointed at.
     function hasLiveGrant(wid, pid) {
+      let key = request.auth.uid + '_' + pid;
       return isSignedInUser() &&
-             exists(grantPath(wid, request.auth.uid + '_' + pid)) &&
-             exists(sharePath(get(grantPath(wid, request.auth.uid + '_' + pid)).data.token)) &&
-             isShareLive(get(sharePath(get(grantPath(wid, request.auth.uid + '_' + pid)).data.token)).data);
+             exists(grantPath(wid, key)) &&
+             exists(sharePath(get(grantPath(wid, key)).data.token)) &&
+             isShareLiveFor(wid, pid, get(grantPath(wid, key)).data, get(sharePath(get(grantPath(wid, key)).data.token)).data);
+    }
+
+    // The share must still be the one the grant was made from: a revoked token can be created again (in
+    // another workspace or for another pack), and that must not bring old grants back.
+    function isShareLiveFor(wid, pid, grant, share) {
+      return share.wid == wid && share.pid == pid && share.version == grant.version && isShareLive(share);
     }
 
     function grantedVersion(wid, pid) {

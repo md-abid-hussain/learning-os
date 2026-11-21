@@ -106,6 +106,19 @@ describe("copy-by-link: a recipient outside the workspace reads the shared versi
     await assertFails(setDoc(grantRef(dbOf("rob"), "rob"), grant("rob")));
   });
 
+  it("does not come back when the revoked token is created again for another pack or in another workspace", async () => {
+    await assertSucceeds(setDoc(grantRef(rita()), grant("rita")));
+    await assertSucceeds(deleteDoc(doc(adam(), `shares/${SHARE}`)));
+    await closed();
+    // Same token, another pack in W.
+    await assertSucceeds(setDoc(doc(tessa(), `shares/${SHARE}`), shareData({ createdBy: "tessa", pid: "asgpack" })));
+    await closed();
+    await assertSucceeds(deleteDoc(doc(adam(), `shares/${SHARE}`)));
+    // Same token, same pack, another version.
+    await assertSucceeds(setDoc(doc(tessa(), `shares/${SHARE}`), shareData({ createdBy: "tessa", pid: "retpack", version: 2 })));
+    await closed();
+  });
+
   it("lets the recipient or an Admin clear a grant", async () => {
     await assertSucceeds(setDoc(grantRef(rita()), grant("rita")));
     await assertSucceeds(deleteDoc(grantRef(rita())));
