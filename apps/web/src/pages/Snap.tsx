@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { PolicyNotice } from "@/components/PolicyNotice";
 import { useNavigate, useParams } from "react-router";
 import { AlertTriangle, Camera, CheckCircle2, Clock, Flag, ImagePlus, Keyboard, Lock } from "lucide-react";
 import { useRuntime } from "@/ai/runtime";
@@ -54,6 +55,7 @@ function Capture() {
   return (
     <Page>
       <PageHead title="Snap & Solve" sub={LEAD} />
+      <PolicyNotice where="learn" />
       <section aria-label="Add a question" className="space-y-4 rounded-lg border bg-card p-6">
         <input ref={upload} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-label="Choose a photo of the question" onChange={(e) => void pick(e.target.files?.[0])} />
         <input ref={camera} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} aria-label="Take a photo of the question" onChange={(e) => void pick(e.target.files?.[0])} />
@@ -204,11 +206,12 @@ function Session({ snap }: { snap: Snap }) {
   return (
     <Page>
       <PageHead title="Snap & Solve" sub={LEAD} action={newPhoto} />
+      <PolicyNotice where="learn" />
       {limitReached && (
         <Banner
           tone="warning"
           title="Worked solutions are paused"
-          text={`Your workspace has used this month's cloud allowance. ${runtime.device === "ready" && !isPhoneDevice ? "Hints on this device still work. " : ""}Ask your teacher if you need a worked solution sooner.`}
+          text={`Your workspace has used today's cloud allowance. ${runtime.device === "ready" && !isPhoneDevice ? "Hints on this device still work. " : ""}Ask your teacher if you need a worked solution sooner.`}
         />
       )}
       <div className="grid gap-6 min-[760px]:grid-cols-2">
@@ -362,7 +365,7 @@ function HintStatus({ snap }: { snap: Snap }) {
   }
   if (snap.hintStatus === "failed") return <p role="alert" className="text-body text-destructive">We couldn't write that hint. Try again.</p>;
   if (snap.hintStatus === "blocked")
-    return <p role="alert" className="text-body">{snap.hintBlocked === "CLOUD_LIMIT_REACHED" ? "Your workspace has used this month's cloud allowance, and this device can't write hints yet." : "Hints need the on-device model or a connection right now."}</p>;
+    return <p role="alert" className="text-body">{snap.hintBlocked === "CLOUD_LIMIT_REACHED" ? "Your workspace has used today's cloud allowance, and this device can't write hints yet." : "Hints need the on-device model or a connection right now."}</p>;
   return null;
 }
 

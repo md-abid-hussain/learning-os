@@ -11,7 +11,7 @@ import { RunBadge } from "./RunBadge";
 const REJECT_COPY: Record<string, string> = {
   NEEDS_LOCAL_MODEL: "This needs the on-device model, which isn't ready on this device yet.",
   TOO_LARGE_FOR_DEVICE: "This is too long for the on-device model and isn't allowed to leave the device.",
-  CLOUD_LIMIT_REACHED: "Your workspace has used this month's cloud allowance. On-device tutoring still works.",
+  CLOUD_LIMIT_REACHED: "Your workspace has used today's cloud allowance. On-device tutoring still works.",
   OFFLINE: "You're offline and this can't wait in the queue.",
   NEEDS_CLOUD_BUT_DEVICE_ONLY: "This needs the cloud, but your workspace keeps this content on the device.",
 };
