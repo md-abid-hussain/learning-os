@@ -132,9 +132,9 @@
       "kind": "code",
       "path": "remoteconfig.template.json",
       "rev": 1,
-      "anchor": "\"defaultValue\": { \"value\": \"gemini-3.8-flash-tts\" },",
-      "line": 19,
-      "block": "a3aea764aa47",
+      "anchor": "\"defaultValue\": {\n        \"value\": \"gemini-3.8-flash-tts\"\n      },",
+      "line": 25,
+      "block": "36ebe5b5a057",
       "note": "Remote Config default for audio"
     }
   ],

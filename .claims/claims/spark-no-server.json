@@ -138,18 +138,18 @@
       "kind": "text",
       "path": "apps/web/src/components/ai/StreamText.tsx",
       "rev": 1,
-      "note": "cloud limit message",
-      "anchor": "Your workspace has used this month's cloud allowance. On-device tutoring still works.",
-      "line": 13
+      "anchor": "CLOUD_LIMIT_REACHED: \"Your workspace has used today's cloud allowance. On-device tutoring still works.",
+      "line": 14,
+      "note": "cloud limit message"
     },
     {
       "id": "m16",
       "kind": "text",
       "path": "apps/web/src/components/ai/labels.ts",
       "rev": 1,
-      "note": "route reason label",
-      "anchor": "Your workspace has used this month's cloud allowance.",
-      "line": 37
+      "anchor": "\"cloud-limit-reached\": \"Your workspace has used today's cloud allowance.",
+      "line": 43,
+      "note": "route reason label"
     }
   ],
   "next": 17
