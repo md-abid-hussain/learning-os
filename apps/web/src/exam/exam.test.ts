@@ -1,10 +1,12 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { Question } from "@learning-os/schema";
-import { isOver, rememberReview, saveAnswer, setFlag, startAttempt, submitAttempt, syncAttempt, testQuestions } from "./attempt";
+import { finishAttempt, isOver, lockAttempt, rememberReview, saveAnswer, setFlag, startAttempt, submitAttempt, syncAttempt, testQuestions } from "./attempt";
 import { MemoryExamStore, newAttempt, type StoredTest } from "./local";
 import { resultsReleased, scoreTest, validMark, weakestConcept } from "./scoring";
 import { autoPlan, bank, clampPlan, estimateMinutes, marksOf, pickQuestions, planTotal } from "./select";
+import { toSubmission } from "./tests";
+import { buildQueue } from "./queue";
 import { availability, clock, clockName, endsAt, remainingMs } from "./timing";
 
 const rubric = { criteria: [{ id: "method", description: "Method", marks: 2 }, { id: "answer", description: "Answer", marks: 1 }] };
@@ -230,5 +232,39 @@ describe("an attempt", () => {
 
   it("lists a test's questions in its own order and skips ones the pack no longer has", () => {
     expect(testQuestions(QUESTIONS, ["w1", "gone", "m1"]).map((q) => q.id)).toEqual(["w1", "m1"]);
+  });
+
+  it("locks the answers first: a stale screen cannot edit or un-submit a locked attempt", async () => {
+    const store = new MemoryExamStore();
+    const t = test();
+    const stale = await saveAnswer(store, t, (await startAttempt(store, t, "lena", 2000))!, "m1", "a", 3000);
+    const locked = await lockAttempt(store, t, stale, 5000);
+    expect(locked.submittedAt).toBe(5000);
+    const after = await saveAnswer(store, t, stale, "m1", "b", 5500);
+    expect(after.submittedAt).toBe(5000);
+    expect((await store.getAttempt("w", "t", "lena"))).toMatchObject({ submittedAt: 5000, answers: { m1: "a" } });
+    expect((await setFlag(store, t, stale, "w1", true, 5600)).flags).toEqual([]);
+  });
+
+  it("finishes an attempt that was locked but never marked (the tab closed mid-marking)", async () => {
+    const store = new MemoryExamStore();
+    const t = test();
+    const locked = await lockAttempt(store, t, (await startAttempt(store, t, "lena", 2000))!, 5000);
+    expect(locked.hadLocalModel).toBeNull();
+    const sent: unknown[] = [];
+    const done = await finishAttempt(store, locked, 9000, { mark: async () => ({ hadLocalModel: false, grades: {} }), send: async (i) => void sent.push(i) });
+    expect(done).toMatchObject({ synced: true, hadLocalModel: false });
+    expect(sent).toHaveLength(1);
+  });
+
+  it("reads a submission with non-string answers without breaking the review queue", () => {
+    const doc = { get: (f: string) => ({ answers: { w1: 5, w2: { x: 1 }, w3: "ok" }, deviceGrades: { w3: "nope", w1: { earned: 1, available: 3 } }, review: { w1: 7 }, flags: ["w1", 3] })[f] };
+    const row = toSubmission("lena", doc);
+    expect(row.answers).toEqual({ w1: "", w2: "", w3: "ok" });
+    expect(row.deviceGrades).toEqual({ w1: { earned: 1, available: 3 } });
+    expect(row.review).toEqual({});
+    expect(row.flags).toEqual(["w1"]);
+    expect(() => buildQueue([short("w1", "c"), short("w3", "c")], [row])).not.toThrow();
+    expect(buildQueue([short("w1", "c"), short("w3", "c")], [row]).map((i) => i.question.id)).toEqual(["w3"]);
   });
 });

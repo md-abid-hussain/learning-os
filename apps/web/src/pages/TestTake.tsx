@@ -17,7 +17,7 @@ import { announce } from "@/lib/live";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
 import { getServices } from "@/firebase";
-import { rememberReview, saveAnswer, setFlag, startAttempt, submitAttempt, syncAttempt, testQuestions } from "@/exam/attempt";
+import { finishAttempt, lockAttempt, rememberReview, saveAnswer, setFlag, startAttempt, syncAttempt, testQuestions } from "@/exam/attempt";
 import { markWrittenOnDevice } from "@/exam/deviceMarking";
 import { getExamStore, type Attempt, type StoredTest } from "@/exam/local";
 import { resultsReleased, scoreTest, weakestConcept } from "@/exam/scoring";
@@ -169,24 +169,39 @@ function Run({ test, questions, language, uid, online, home, workspaceId }: { te
     [workspaceId, test.id, uid],
   );
 
+  const deps = useMemo(() => ({ mark: (answers: Record<string, string>) => markWrittenOnDevice(getKernel(), questions, answers, language), send }), [questions, language, send]);
+
+  // Lock the answers first and show the submitted screen at once; marking and sending then run behind it. A locked attempt
+  // that was never marked (the tab closed mid-marking) is finished by the effect below.
+  const finish = useCallback(
+    async (locked: Attempt) => {
+      if (submitting.current) return;
+      submitting.current = true;
+      setMarking(true);
+      try {
+        setAttempt(await finishAttempt(store, locked, Date.now(), deps));
+        announce("Test submitted.");
+      } finally {
+        setMarking(false);
+        submitting.current = false;
+      }
+    },
+    [store, deps],
+  );
+
   const submit = useCallback(async () => {
     const current = attemptRef.current;
     if (!current || submitting.current) return;
-    submitting.current = true;
     setDialog(null);
-    setMarking(true);
-    try {
-      const next = await submitAttempt(store, test, current, Date.now(), {
-        mark: (answers) => markWrittenOnDevice(getKernel(), questions, answers, language),
-        send,
-      });
-      setAttempt(next);
-      announce("Test submitted.");
-    } finally {
-      setMarking(false);
-      submitting.current = false;
-    }
-  }, [store, test, questions, language, send]);
+    const locked = await lockAttempt(store, test, current, Date.now());
+    attemptRef.current = locked;
+    setAttempt(locked);
+    await finish(locked);
+  }, [store, test, finish]);
+
+  useEffect(() => {
+    if (attempt && attempt.submittedAt !== null && attempt.hadLocalModel === null && !submitting.current) void finish(attempt);
+  }, [attempt, finish]);
 
   // Time up, or a reopened tab after the end: submit with what was saved, no dialog.
   useEffect(() => {

@@ -147,15 +147,21 @@ export interface SubmissionRow {
   reviewedAt: number | null;
 }
 
-const toSubmission = (uid: string, d: { get(field: string): unknown }): SubmissionRow => ({
+/** Only strings count as answers, and only objects as marks: the rules cannot check map values, so a reader never trusts them. */
+const onlyStrings = (value: unknown): Record<string, string> =>
+  typeof value === "object" && value !== null ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, typeof v === "string" ? v : ""])) : {};
+const onlyObjects = (value: unknown): Record<string, unknown> =>
+  typeof value === "object" && value !== null ? Object.fromEntries(Object.entries(value).filter(([, v]) => typeof v === "object" && v !== null)) : {};
+
+export const toSubmission = (uid: string, d: { get(field: string): unknown }): SubmissionRow => ({
   uid,
-  answers: (d.get("answers") as Record<string, string> | undefined) ?? {},
-  deviceGrades: (d.get("deviceGrades") as Record<string, unknown> | undefined) ?? {},
-  flags: (d.get("flags") as string[] | undefined) ?? [],
+  answers: onlyStrings(d.get("answers")),
+  deviceGrades: onlyObjects(d.get("deviceGrades")),
+  flags: Array.isArray(d.get("flags")) ? (d.get("flags") as unknown[]).filter((f): f is string => typeof f === "string") : [],
   startedAt: Number(d.get("startedAt") ?? 0),
   deviceSubmittedAt: Number(d.get("deviceSubmittedAt") ?? 0),
   submittedAt: (d.get("submittedAt") as Timestamp | undefined)?.toMillis() ?? null,
-  review: (d.get("review") as Record<string, unknown> | undefined) ?? {},
+  review: onlyObjects(d.get("review")),
   reviewedAt: (d.get("reviewedAt") as Timestamp | undefined)?.toMillis() ?? null,
 });
 

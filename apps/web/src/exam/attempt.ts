@@ -22,29 +22,45 @@ export async function startAttempt(store: ExamStore, test: StoredTest, uid: stri
 /** True once the attempt cannot take more answers: submitted, or past its end. */
 export const isOver = (attempt: Attempt, test: StoredTest, now: number): boolean => attempt.submittedAt !== null || now >= endsAt(test, attempt.startedAt);
 
+/** The attempt as stored on the device, which is the truth: a stale copy in a screen never overwrites a submitted one. */
+async function latest(store: ExamStore, attempt: Attempt): Promise<Attempt> {
+  return (await store.getAttempt(attempt.workspaceId, attempt.testId, attempt.uid)) ?? attempt;
+}
+
 /** Record one answer. A submitted attempt, or one past its end, is left as it is. */
 export async function saveAnswer(store: ExamStore, test: StoredTest, attempt: Attempt, questionId: string, answer: string, now: number): Promise<Attempt> {
-  if (isOver(attempt, test, now)) return attempt;
-  const next: Attempt = { ...attempt, answers: { ...attempt.answers, [questionId]: answer.slice(0, 8000) }, updatedAt: now };
+  const base = await latest(store, attempt);
+  if (isOver(base, test, now)) return base;
+  const next: Attempt = { ...base, answers: { ...base.answers, [questionId]: answer.slice(0, 8000) }, updatedAt: now };
   await store.putAttempt(next);
   return next;
 }
 
 export async function setFlag(store: ExamStore, test: StoredTest, attempt: Attempt, questionId: string, flagged: boolean, now: number): Promise<Attempt> {
-  if (isOver(attempt, test, now)) return attempt;
-  const flags = flagged ? [...new Set([...attempt.flags, questionId])] : attempt.flags.filter((f) => f !== questionId);
-  const next: Attempt = { ...attempt, flags, updatedAt: now };
+  const base = await latest(store, attempt);
+  if (isOver(base, test, now)) return base;
+  const flags = flagged ? [...new Set([...base.flags, questionId])] : base.flags.filter((f) => f !== questionId);
+  const next: Attempt = { ...base, flags, updatedAt: now };
   await store.putAttempt(next);
   return next;
 }
 
+/** Step one of submitting: lock the answers on the device. After this nothing can change them, whatever happens next. */
+export async function lockAttempt(store: ExamStore, test: StoredTest, attempt: Attempt, now: number): Promise<Attempt> {
+  const base = await latest(store, attempt);
+  if (base.submittedAt !== null) return base;
+  // A timer that runs out submits at its end, not at the moment a reopened tab noticed.
+  const locked: Attempt = { ...base, submittedAt: Math.min(now, endsAt(test, base.startedAt)), updatedAt: now };
+  await store.putAttempt(locked);
+  return locked;
+}
+
 /**
- * Submit: lock the answers on the device first (so nothing is lost if marking or the network fails), then give written
- * answers a provisional mark on the device, then try to send. The submitted time never changes once set.
+ * Step two: give written answers a provisional mark on the device, then try to send. It is safe to run again after a crash:
+ * an attempt that is locked but not yet marked (`hadLocalModel === null`) is picked up here.
  */
-export async function submitAttempt(
+export async function finishAttempt(
   store: ExamStore,
-  test: StoredTest,
   attempt: Attempt,
   now: number,
   deps: {
@@ -52,18 +68,25 @@ export async function submitAttempt(
     send(input: SubmissionInput): Promise<unknown>;
   },
 ): Promise<Attempt> {
-  let current = attempt;
-  if (current.submittedAt === null) {
-    // A timer that runs out submits at its end, not at the moment a reopened tab noticed.
-    current = { ...current, submittedAt: Math.min(now, endsAt(test, current.startedAt)), updatedAt: now };
-    await store.putAttempt(current);
-  }
+  let current = await latest(store, attempt);
+  if (current.submittedAt === null) return current;
   if (current.hadLocalModel === null) {
     const marking = await deps.mark(current.answers).catch((): DeviceMarking => ({ hadLocalModel: false, grades: {} }));
     current = { ...current, hadLocalModel: marking.hadLocalModel, deviceGrades: marking.grades, updatedAt: now };
     await store.putAttempt(current);
   }
   return syncAttempt(store, current, deps.send, now);
+}
+
+/** Lock, mark, send. */
+export async function submitAttempt(
+  store: ExamStore,
+  test: StoredTest,
+  attempt: Attempt,
+  now: number,
+  deps: Parameters<typeof finishAttempt>[3],
+): Promise<Attempt> {
+  return finishAttempt(store, await lockAttempt(store, test, attempt, now), now, deps);
 }
 
 /** Send a submitted attempt that the server does not have yet. A failure leaves it queued on the device for the next try. */

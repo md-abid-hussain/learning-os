@@ -2387,6 +2387,11 @@ Shared rules for every screen in this wave:
 - [ ] At 320 px and 400% zoom the page has no sideways scroll.
 - [ ] Under forced colours the selected mark, the selected filter option and the current list row are outlined.
 
+**Build notes for S4.5 to S4.7 (first version, MD-290)**
+- Built: the builder (pack, title, counts per concept and kind with "Choose for me", Schedule dialog with batches, window, duration, results setting), the Tests list, the learner's test taking as a focus layout (no shell), exact marking in code, provisional marking on the device only (Kernel `grade` with `privacy: "device-only"`), the local attempt store, sync of the submission when online, the "Marks to confirm" queue, and results after release. Learners reach tests from "From your teacher" on Today.
+- Test questions come from the chosen pack version the learners already download; `tests/{tid}` stores `packId`, `version`, `batchIds`, `questionIds`, the window, `durationMinutes` and `showResults`. A submission is written once by the learner; staff add only `review` and `reviewedAt`. Exact marks are recomputed from the answers wherever a score is shown; a stored mark is never trusted for them.
+- Not built yet: the Write (ink) answer mode and the cloud re-read of handwriting, per-learner extra time, "Preview as a learner", shuffle, the "Practice" source in the review queue, and a phone layout for the builder. Marks are whole numbers from 0 to the question's rubric total.
+
 ### S4.8 Usage and savings
 
 | | |
