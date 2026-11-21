@@ -57,10 +57,19 @@
       "kind": "text",
       "path": "docs/design/screen-specs.md",
       "rev": 1,
-      "note": "visibility note",
       "anchor": "Teachers don't see your notes",
-      "line": 1782
+      "line": 1782,
+      "note": "visibility note"
+    },
+    {
+      "id": "m6",
+      "kind": "text",
+      "path": "apps/web/src/pages/Progress.tsx",
+      "rev": 1,
+      "note": "Progress screen privacy line",
+      "anchor": "Teachers don't see your notes.",
+      "line": 74
     }
   ],
-  "next": 6
+  "next": 7
 }
