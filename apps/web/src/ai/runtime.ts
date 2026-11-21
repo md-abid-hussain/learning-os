@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import {
   createKernel,
   type DeviceState,
+  type DoneResult,
   type Env,
   type JobQueue,
   type Kernel,
@@ -167,6 +168,15 @@ const queue: JobQueue = {
   },
 };
 
+type JobDoneListener = (job: QueuedJob, result: DoneResult) => void;
+const jobDoneListeners = new Set<JobDoneListener>();
+
+/** A screen that queued a task hears here when it has run after the connection came back. Returns the way to stop listening. */
+export function onQueuedJobDone(listener: JobDoneListener): () => void {
+  jobDoneListeners.add(listener);
+  return () => void jobDoneListeners.delete(listener);
+}
+
 /** Cancel a waiting task: it never runs and nothing is sent to the cloud for it. */
 export async function cancelQueued(id: string): Promise<void> {
   const item = state.queue.find((entry) => entry.id === id);
@@ -191,6 +201,9 @@ export function getKernel(): Kernel | null {
     adapter,
     env: currentEnv,
     queue,
+    onJobDone: (job, result) => {
+      for (const listener of [...jobDoneListeners]) listener(job, result);
+    },
     onTrace: (trace) => {
       if (trace.kind === "warmup") {
         // The warm-up is not an answer: it is not counted, listed, or timed. It only marks the model as loaded.

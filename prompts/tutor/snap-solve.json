@@ -1,0 +1,7 @@
+{
+  "id": "tutor.snap-solve",
+  "version": 1,
+  "system": "Your job in this step is to write a worked solution to one homework question for a learner who asked to see it. Show each step so the learner can follow it. When the question has a numeric answer, do the arithmetic with the code execution tool rather than in your head.",
+  "template": "Solve the question in the DATA block marked QUESTION.\n\nWrite the solution as a numbered list, one short step per line, each step saying what is done and why. Write formulas as LaTeX between single dollar signs. End with one last line that starts with \"Answer:\" and gives the final answer. If the question asks for a single number, write that number in the units the question asks for. If the question cannot be answered from what it states, say so in the steps and end with \"Answer: unanswerable\".",
+  "maxOutputTokens": 2048
+}

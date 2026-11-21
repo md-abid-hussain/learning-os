@@ -125,6 +125,8 @@ export interface KernelOptions {
   env: () => Env;
   queue?: JobQueue;
   onTrace?: (trace: Trace) => void;
+  /** Called with the result of a queued job that has just run after a reconnect, so the screen that queued it can pick it up. */
+  onJobDone?: (job: QueuedJob, result: DoneResult) => void;
   now?: () => number;
   newId?: () => string;
   /**
@@ -335,8 +337,13 @@ export function createKernel(options: KernelOptions): Kernel {
       if (!(await queue.all()).some((queued) => queued.id === job.id)) continue;
       const decision = plan(job.task);
       if (decision.action !== "run") continue; // still offline or over the limit: leave it queued
-      await execute(job.task, decision);
+      const result = await execute(job.task, decision);
       await queue.remove(job.id);
+      try {
+        options.onJobDone?.(job, result);
+      } catch {
+        // A screen's listener failing must not stop the rest of the queue.
+      }
       completed += 1;
     }
     return completed;

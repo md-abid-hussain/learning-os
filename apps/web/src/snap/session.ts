@@ -1,0 +1,265 @@
+import type { DoneResult, Kernel, QueuedJob, RejectCode, Trace } from "@learning-os/kernel";
+import { checkedHint, finishSolution, readPhoto, readResult, solve, writeHint, type Photo, type Solution } from "./flow";
+import { MAX_HINTS } from "./prompts";
+
+/**
+ * One Snap & Solve session per photo or typed question, kept in memory so the screen can leave and come back (and so a
+ * task that waited for a connection can land on the right session when it finishes). The session is the only place that
+ * calls `flow`; the screen only reads it and presses its buttons.
+ */
+
+export type Stage = "reading" | "queued" | "read" | "unreadable" | "needs-connection" | "blocked" | "failed";
+
+export interface HintRow {
+  text: string;
+  /** Null for the fixed fallback hint, which no model wrote. */
+  trace: Trace | null;
+}
+
+export type SolutionState =
+  | { status: "idle" }
+  | { status: "working" }
+  | { status: "queued"; jobId: string }
+  | { status: "done"; solution: Solution }
+  | { status: "blocked"; code: RejectCode }
+  | { status: "failed" };
+
+export interface Snap {
+  id: string;
+  source: "photo" | "typed";
+  /** A preview of the photo for the page; never sent anywhere. */
+  photoUrl?: string;
+  photo?: Photo;
+  stage: Stage;
+  /** Why the reading was refused, when `stage` is "blocked". */
+  blocked?: RejectCode;
+  /** The question: what was read from the photo, typed, or edited by the learner. */
+  question: string;
+  /** The Kernel's trace for the reading step (null for a typed question: nothing was read). */
+  readTrace: Trace | null;
+  /** The model's reading of the photo, as it was before the learner edited it. */
+  edited: boolean;
+  hints: HintRow[];
+  hintStatus: "idle" | "writing" | "queued" | "failed" | "blocked";
+  hintBlocked?: RejectCode;
+  solution: SolutionState;
+  /** The queued reading task, when `stage` is "queued". */
+  readJob?: string;
+  hintJob?: string;
+}
+
+export interface SessionDeps {
+  kernel(): Kernel | null;
+  cancelQueued(jobId: string): Promise<void>;
+  onJobDone(listener: (job: QueuedJob, result: DoneResult) => void): () => void;
+  newId(): string;
+  /** Said once when a worked solution that waited for a connection is ready. */
+  notify?(message: string, detail?: string): void;
+}
+
+type Pending = { id: string; step: "read" | "hint" | "solve" };
+
+export function createSnapSession(deps: SessionDeps) {
+  const snaps = new Map<string, Snap>();
+  const pending = new Map<string, Pending>();
+  const listeners = new Set<() => void>();
+  let stop: (() => void) | null = null;
+
+  const emit = () => listeners.forEach((listener) => listener());
+  const get = (id: string) => snaps.get(id);
+  function patch(id: string, change: Partial<Snap>) {
+    const current = snaps.get(id);
+    if (!current) return;
+    snaps.set(id, { ...current, ...change });
+    emit();
+  }
+  /** Listen for queued tasks finishing, once, for as long as the app runs. */
+  function listen() {
+    stop ??= deps.onJobDone((job, result) => void jobDone(job, result));
+  }
+
+  async function jobDone(job: QueuedJob, result: DoneResult) {
+    const entry = pending.get(job.id);
+    pending.delete(job.id);
+    const kernel = deps.kernel();
+    const snap = entry && get(entry.id);
+    if (!entry || !snap || !kernel) return;
+    // A result for a question the learner has since edited belongs to the old question and is dropped.
+    const asked = snap.question;
+    const stale = () => get(entry.id)?.question !== asked;
+    if (entry.step === "read") {
+      const out = readResult(result);
+      patch(entry.id, out.status === "read" ? { stage: "read", question: out.question, readTrace: out.trace, readJob: undefined } : { stage: "unreadable", readJob: undefined });
+    } else if (entry.step === "hint") {
+      const out = await checkedHint(kernel, { question: snap.question, earlier: snap.hints.map((h) => h.text), knownAnswer: knownAnswer(snap) }, result);
+      if (stale()) return;
+      if (out.status === "hint") patch(entry.id, { hints: [...(get(entry.id)?.hints ?? []), { text: out.text, trace: out.trace }], hintStatus: "idle", hintJob: undefined });
+      else patch(entry.id, { hintStatus: "failed", hintJob: undefined });
+    } else {
+      const solution = await finishSolution(kernel, snap.question, result);
+      if (stale()) return;
+      patch(entry.id, { solution: { status: "done", solution } });
+      deps.notify?.("Worked solution is ready", snap.question);
+    }
+  }
+
+  const knownAnswer = (snap: Snap) => (snap.solution.status === "done" ? (snap.solution.solution.answer ?? undefined) : undefined);
+
+  const blank = (id: string, over: Partial<Snap>): Snap => ({
+    id,
+    source: "typed",
+    stage: "read",
+    question: "",
+    readTrace: null,
+    edited: false,
+    hints: [],
+    hintStatus: "idle",
+    solution: { status: "idle" },
+    ...over,
+  });
+
+  async function startPhoto(photo: Photo, photoUrl?: string): Promise<string> {
+    listen();
+    const id = deps.newId();
+    snaps.set(id, blank(id, { source: "photo", photo, photoUrl, stage: "reading" }));
+    emit();
+    await read(id);
+    return id;
+  }
+
+  async function read(id: string) {
+    const snap = get(id);
+    const kernel = deps.kernel();
+    if (!snap?.photo) return;
+    if (!kernel) return patch(id, { stage: "failed" });
+    patch(id, { stage: "reading", readJob: undefined });
+    const out = await readPhoto(kernel, snap.photo);
+    if (!get(id)) return;
+    switch (out.status) {
+      case "read":
+        return patch(id, { stage: "read", question: out.question, readTrace: out.trace });
+      case "unreadable":
+        return patch(id, { stage: "unreadable" });
+      case "queued":
+        pending.set(out.jobId, { id, step: "read" });
+        return patch(id, { stage: "queued", readJob: out.jobId });
+      case "needs-connection":
+        return patch(id, { stage: "needs-connection" });
+      case "blocked":
+        return patch(id, { stage: "blocked", blocked: out.code });
+      case "failed":
+        return patch(id, { stage: "failed" });
+    }
+  }
+
+  function startTyped(text: string): string | null {
+    const question = text.trim();
+    if (!question) return null;
+    listen();
+    const id = deps.newId();
+    snaps.set(id, blank(id, { question }));
+    emit();
+    return id;
+  }
+
+  /** "That's not right: edit the question": hints restart from 1, and a worked solution of the old question goes. */
+  function editQuestion(id: string, text: string) {
+    const question = text.trim();
+    if (!question || !get(id)) return;
+    for (const [job, entry] of pending) {
+      if (entry.id === id && entry.step !== "read") {
+        pending.delete(job);
+        void deps.cancelQueued(job);
+      }
+    }
+    patch(id, { question, edited: true, hints: [], hintStatus: "idle", hintJob: undefined, hintBlocked: undefined, solution: { status: "idle" } });
+  }
+
+  async function showHint(id: string) {
+    const snap = get(id);
+    const kernel = deps.kernel();
+    if (!snap || !kernel || snap.hintStatus === "writing" || snap.hintStatus === "queued" || snap.hints.length >= MAX_HINTS) return;
+    patch(id, { hintStatus: "writing", hintBlocked: undefined });
+    const out = await writeHint(kernel, { question: snap.question, earlier: snap.hints.map((h) => h.text), knownAnswer: knownAnswer(snap) });
+    const now = get(id);
+    // The question was edited while the hint was being written: that hint belongs to the old question.
+    if (!now || now.question !== snap.question) return;
+    switch (out.status) {
+      case "hint":
+        return patch(id, { hints: [...now.hints, { text: out.text, trace: out.trace }], hintStatus: "idle" });
+      case "queued":
+        pending.set(out.jobId, { id, step: "hint" });
+        return patch(id, { hintStatus: "queued", hintJob: out.jobId });
+      case "blocked":
+        return patch(id, { hintStatus: "blocked", hintBlocked: out.code });
+      case "failed":
+        return patch(id, { hintStatus: "failed" });
+    }
+  }
+
+  async function showSolution(id: string) {
+    const snap = get(id);
+    const kernel = deps.kernel();
+    if (!snap || !kernel || snap.solution.status === "working" || snap.solution.status === "queued") return;
+    patch(id, { solution: { status: "working" } });
+    const out = await solve(kernel, snap.question);
+    const now = get(id);
+    if (!now || now.question !== snap.question) return;
+    switch (out.status) {
+      case "solution":
+        return patch(id, { solution: { status: "done", solution: out.solution } });
+      case "queued":
+        pending.set(out.jobId, { id, step: "solve" });
+        return patch(id, { solution: { status: "queued", jobId: out.jobId } });
+      case "blocked":
+        return patch(id, { solution: { status: "blocked", code: out.code } });
+      case "failed":
+        return patch(id, { solution: { status: "failed" } });
+    }
+  }
+
+  /** "Cancel" on anything waiting for a connection: nothing is sent, and the step goes back to where it was. */
+  async function cancel(id: string) {
+    const snap = get(id);
+    if (!snap) return;
+    const jobs = [...pending].filter(([, entry]) => entry.id === id);
+    for (const [job] of jobs) {
+      pending.delete(job);
+      await deps.cancelQueued(job);
+    }
+    patch(id, {
+      ...(snap.stage === "queued" ? { stage: "failed" as const, readJob: undefined } : {}),
+      ...(snap.hintStatus === "queued" ? { hintStatus: "idle" as const, hintJob: undefined } : {}),
+      ...(snap.solution.status === "queued" ? { solution: { status: "idle" as const } } : {}),
+    });
+  }
+
+  function discard(id: string) {
+    for (const [job, entry] of pending) {
+      if (entry.id === id) {
+        pending.delete(job);
+        void deps.cancelQueued(job);
+      }
+    }
+    snaps.delete(id);
+    emit();
+  }
+
+  return {
+    get,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+    startPhoto,
+    startTyped,
+    retryRead: read,
+    editQuestion,
+    showHint,
+    showSolution,
+    cancel,
+    discard,
+  };
+}
+
+export type SnapSession = ReturnType<typeof createSnapSession>;

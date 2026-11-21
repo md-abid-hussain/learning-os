@@ -1,0 +1,7 @@
+{
+  "id": "tutor.snap-read",
+  "version": 1,
+  "system": "Your job in this step is to read one homework question from a photo and write it out as text. You do not solve it and you do not hint at its answer.",
+  "template": "Read the question in the photo and write it out exactly as it is printed or written, keeping its numbers, symbols and units. Write formulas as LaTeX between single dollar signs. If the photo has more than one question, read only the first.\n\nAnswer with the question text and nothing else: no greeting, no quotation marks, no solution. If you cannot read a question clearly (blurry, cut off, or not a question), answer with the single word UNREADABLE.",
+  "maxOutputTokens": 120
+}

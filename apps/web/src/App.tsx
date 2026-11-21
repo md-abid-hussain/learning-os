@@ -46,7 +46,6 @@ const WAVE: Record<AppId, string> = {
 
 /** Dock apps whose screens are not built yet. Each route exists, so navigation, guards and the Dock all work. */
 const STUBS: { app: AppId; path: string }[] = [
-  { app: "snap", path: "snap" },
   { app: "notes", path: "notes" },
   { app: "planner", path: "planner" },
   { app: "home", path: "home" },
@@ -63,6 +62,7 @@ const STUBS: { app: AppId; path: string }[] = [
 const PackLayout = lazy(() => import("@/pages/pack/PackLayout").then((m) => ({ default: m.PackLayout })));
 const PackHome = lazy(() => import("@/pages/pack/PackHome").then((m) => ({ default: m.PackHome })));
 const Practice = lazy(() => import("@/pages/pack/Practice").then((m) => ({ default: m.Practice })));
+const Snap = lazy(() => import("@/pages/Snap").then((m) => ({ default: m.Snap })));
 const HybridLab = lazy(() => import("@/pages/HybridLab").then((m) => ({ default: m.HybridLab })));
 const NewPack = lazy(() => import("@/pages/builder/NewPack").then((m) => ({ default: m.NewPack })));
 const ReviewLayout = lazy(() => import("@/pages/builder/ReviewLayout").then((m) => ({ default: m.ReviewLayout })));
@@ -133,6 +133,8 @@ export function App() {
         <Route path="/w/:wid/welcome" element={inShell(null, <Welcome />)} />
         <Route path="/w/:wid/today" element={inShell("today", <Today />)} />
         <Route path="/w/:wid/progress" element={inShell("progress", <Later><Progress /></Later>)} />
+        <Route path="/w/:wid/snap" element={inShell("snap", <Later><Snap /></Later>)} />
+        <Route path="/w/:wid/snap/:snapId" element={inShell("snap", <Later><Snap /></Later>)} />
         <Route path="/w/:wid/library" element={inShell("library", <Library />)} />
         <Route path="/w/:wid/packs/:packId" element={inShell("library", <Later><PackLayout /></Later>)}>
           <Route index element={<Later><PackHome /></Later>} />
