@@ -25,7 +25,7 @@ function deps(uid: string): PackStoreDeps {
     uid,
     repo: getPackRepository(),
     onStored: ({ workspaceId, packId }) => {
-      // This pack now has a home on the server: teacher summaries for it can be written there (first workspace wins).
+      // This pack now has a home on the server: teacher summaries for it can be written there (per workspace and pack).
       setPackWorkspace(uid, packId, workspaceId);
       notifyPacksChanged();
     },

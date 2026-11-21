@@ -11,7 +11,7 @@ import {
 } from "@learning-os/learner-model";
 import { StudyEventSchema, type StudyEvent } from "@learning-os/schema";
 import { createFirestoreTransport, decodeCursor, encodeCursor, SyncError } from "../../apps/web/src/sync/firestoreTransport";
-import { W, assertFails, assertSucceeds, dbFor, dbOf, environment, seedMember, useRulesEnvironment } from "./harness";
+import { W, X, assertFails, assertSucceeds, dbFor, dbOf, environment, seedMember, useRulesEnvironment } from "./harness";
 
 /**
  * The Firestore SyncTransport against the Firestore emulator and the real rules (nothing here touches a real
@@ -213,6 +213,18 @@ describe("writeSummary", () => {
     const events = session("nnnnnnnn", 1, "localonly").events;
     const summary = summarise(await loadPlain(events, "localonly"), T0);
     await expect(make().writeSummary(summary)).rejects.toMatchObject({ code: "no-workspace" });
+  });
+
+  it("takes a workspace-scoped pack key and writes the bare pack id into that workspace (MD-343)", async () => {
+    const key = `${W}~pubpack`;
+    const events = session("scopedkk", 1, key).events;
+    const summary = summarise(await loadPlain(events, key), T0);
+    const t = make({ workspaceOf: (k) => (k === key ? W : null) });
+    await t.writeSummary(summary);
+    const read = (await getDoc(doc(dbFor("teacher"), `workspaces/${W}/progress/nina_pubpack`))).data()!;
+    expect(read.packId).toBe("pubpack");
+    // A key that names another workspace is never sent to this one.
+    await expect(make({ workspaceOf: () => W }).writeSummary({ ...summary, packId: `${X}~pubpack` })).rejects.toMatchObject({ code: "invalid" });
   });
 
   it("is refused for a pack that is not in the workspace", async () => {

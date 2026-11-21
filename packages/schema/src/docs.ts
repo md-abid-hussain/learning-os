@@ -113,6 +113,16 @@ export function stateDocId(workspace: string, packId: string): string {
   return `${workspace}~${packId}`;
 }
 
+/**
+ * Inverse of `stateDocId`. Null for a bare pack id (no workspace part), which is what study data used before pack ids were
+ * scoped to a workspace (MD-343). Pack ids never contain "~", and neither do workspace ids.
+ */
+export function splitStateDocId(key: string): { workspaceId: string; packId: string } | null {
+  const at = key.indexOf("~");
+  if (at <= 0 || at === key.length - 1 || key.indexOf("~", at + 1) !== -1) return null;
+  return { workspaceId: key.slice(0, at), packId: key.slice(at + 1) };
+}
+
 /** Day key used for `users/{uid}/usage/{yyyymmdd}`. */
 export function usageDayId(date: Date): string {
   const y = date.getUTCFullYear().toString().padStart(4, "0");

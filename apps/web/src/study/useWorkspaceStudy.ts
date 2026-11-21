@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { stateDocId } from "@learning-os/schema";
 import { getPackRepository, usePackList } from "@/packs/store";
 import { loadStudyState } from "./learner";
 import type { TodayInput } from "./today";
@@ -29,7 +30,7 @@ export function useWorkspaceStudy(workspace: { id: string; type: string }): Work
       load.value.map(async (summary) => {
         const stored = await repo.get(workspace.id, summary.packId, summary.version);
         if (!stored) return null;
-        const state = await loadStudyState(summary.packId, deps);
+        const state = await loadStudyState(stateDocId(workspace.id, summary.packId), deps);
         return { workspaceId: workspace.id, pack: stored.pack, state } satisfies TodayInput;
       }),
     ).then(

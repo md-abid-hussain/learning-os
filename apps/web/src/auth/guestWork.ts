@@ -1,4 +1,4 @@
-import { personalWorkspaceId, type StudyEvent } from "@learning-os/schema";
+import { personalWorkspaceId, splitStateDocId, stateDocId, type StudyEvent } from "@learning-os/schema";
 import type { EventStore } from "@learning-os/learner-model";
 import type { PackRepository, StoredPack } from "../packs/repository";
 import { SAMPLE_PACK_ID } from "../packs/seed";
@@ -27,10 +27,10 @@ export async function readGuestWork(guestUid: string, repo: PackRepository, even
     const stored = await repo.get(workspaceId, summary.packId);
     if (!stored) continue;
     packs.push(stored);
-    studied.push(...(await events.readAll(summary.packId)));
+    studied.push(...(await events.readAll(stateDocId(workspaceId, summary.packId))));
   }
   // Practice on the bundled sample counts too: it is the same sample in every account.
-  studied.push(...(await events.readAll(SAMPLE_PACK_ID)));
+  studied.push(...(await events.readAll(stateDocId(workspaceId, SAMPLE_PACK_ID))));
   return { packs, events: studied };
 }
 
@@ -42,7 +42,12 @@ export async function writeGuestWork(work: GuestWork, uid: string, repo: PackRep
     if (await repo.get(workspaceId, stored.packId, stored.version)) continue;
     await repo.save(workspaceId, stored.pack, { version: stored.version, origin: stored.origin, savedAt: stored.savedAt });
   }
-  if (work.events.length > 0) await events.append(work.events);
+  // Study data is keyed by workspace and pack (MD-343): the guest's key names the guest's Personal workspace, the account's must name its own.
+  const moved = work.events.map((e) => {
+    const scoped = splitStateDocId(e.packId);
+    return { ...e, packId: stateDocId(workspaceId, scoped?.packId ?? e.packId) };
+  });
+  if (moved.length > 0) await events.append(moved);
 }
 
 /** Remove what a guest left on this device. Only called when the guest can never sign back in, or after a successful copy. */
@@ -52,6 +57,7 @@ export async function discardGuestWork(guestUid: string, repo: PackRepository, d
   for (const summary of summaries) {
     await repo.delete(workspaceId, summary.packId).catch(() => undefined);
     storage.remove(`learning-os:pack-origin:${guestUid}:${summary.packId}`);
+    storage.remove(`learning-os:pack-origin:${guestUid}:${stateDocId(workspaceId, summary.packId)}`);
   }
   await deleteLearnerDb(guestUid).catch(() => undefined);
 }

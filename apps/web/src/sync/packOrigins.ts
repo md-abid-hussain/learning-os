@@ -1,24 +1,33 @@
+import { personalWorkspaceId, splitStateDocId, stateDocId } from "@learning-os/schema";
 import { storage } from "../lib/storage";
 
 /**
- * Which workspace on the server a local pack belongs to. A pack built on this device and never published has no
- * entry: there is nobody to send a teacher summary to. Publishing or downloading a pack sets it.
- * Kept per person, because pack ids are only unique inside one workspace and a device can be shared.
+ * Study data is keyed by workspace and pack together (`stateDocId`: "workspaceId~packId"), because pack ids are only unique
+ * inside one workspace (MD-343). The learner model treats that key as an opaque pack id.
+ *
+ * This file remembers which (workspace, pack) pairs have a home on the server, so teacher summaries are only attempted for
+ * those, and maps study data written before the change (a bare pack id) to its key. Kept per person, because a device can be
+ * shared. A pack built on this device and never published has no entry: there is nobody to report to.
  */
-const key = (uid: string, packId: string) => `learning-os:pack-origin:${uid}:${packId}`;
+const key = (uid: string, workspaceId: string, packId: string) => `learning-os:pack-origin:${uid}:${stateDocId(workspaceId, packId)}`;
+/** Before MD-343 the first workspace that held a pack id was stored under the bare id. Still read, never written. */
+const legacyKey = (uid: string, packId: string) => `learning-os:pack-origin:${uid}:${packId}`;
 
-/**
- * Remember where a pack came from. The first workspace wins: pack ids are only unique inside one workspace, and the
- * learner model keys study data by pack id alone (MD-343), so a second workspace with the same pack id must not
- * redirect the first one's teacher summaries. Returns false when another workspace already holds this pack id.
- */
-export function setPackWorkspace(uid: string, packId: string, workspaceId: string): boolean {
-  const existing = storage.get(key(uid, packId));
-  if (existing !== null && existing !== workspaceId) return false;
-  storage.set(key(uid, packId), workspaceId);
-  return true;
+/** This pack now has a home on the server in this workspace (published from here, or downloaded). */
+export function setPackWorkspace(uid: string, packId: string, workspaceId: string): void {
+  storage.set(key(uid, workspaceId, packId), "1");
 }
 
-export function workspaceOfPack(uid: string, packId: string): string | null {
-  return storage.get(key(uid, packId)) ?? null;
+export function isPackOnServer(uid: string, workspaceId: string, packId: string): boolean {
+  return storage.get(key(uid, workspaceId, packId)) !== null || storage.get(legacyKey(uid, packId)) === workspaceId;
+}
+
+/**
+ * The study key for study data that carries a bare pack id: the workspace that first held that pack id on this device, or the
+ * person's personal workspace when it was never published. A key that is already scoped is returned unchanged, so this can be
+ * applied to anything, any number of times.
+ */
+export function adoptLegacyPackId(uid: string, packKey: string): string {
+  if (splitStateDocId(packKey) !== null) return packKey;
+  return stateDocId(storage.get(legacyKey(uid, packKey)) ?? personalWorkspaceId(uid), packKey);
 }

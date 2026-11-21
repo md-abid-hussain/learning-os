@@ -37,14 +37,40 @@ export class LearnerDb extends Dexie {
   snapshots!: Table<SnapshotRow, string>;
   meta!: Table<MetaRow, string>;
 
-  constructor(name = "learning-os-learner-model", options?: DexieOptions) {
+  /**
+   * `rekey` maps a stored pack key to its current form and returns the same string when it is already current. It runs
+   * once, when a database created before pack ids were scoped to a workspace (MD-343) is opened: every stored event,
+   * unsent session and pending summary is rewritten, and the snapshots (derived data) are dropped so they rebuild.
+   */
+  constructor(name = "learning-os-learner-model", options?: DexieOptions, rekey?: (packKey: string) => string) {
     super(name, options);
-    this.version(1).stores({
+    const stores = {
       events: "++seq, &id, packId, sent",
       sessions: "id, sent",
       snapshots: "packId",
       meta: "key",
-    });
+    };
+    this.version(1).stores(stores);
+    this.version(2)
+      .stores(stores)
+      .upgrade(async (tx) => {
+        if (rekey === undefined) return;
+        await tx.table<EventRow>("events").toCollection().modify((row) => {
+          const key = rekey(row.packId);
+          if (key === row.packId) return;
+          row.packId = key;
+          row.event = { ...row.event, packId: key };
+        });
+        await tx.table<SessionRow>("sessions").toCollection().modify((row) => {
+          row.session = { ...row.session, events: row.session.events.map((e) => (rekey(e.packId) === e.packId ? e : { ...e, packId: rekey(e.packId) })) };
+        });
+        await tx.table("snapshots").clear();
+        const pending = await tx.table<MetaRow>("meta").get(PENDING_SUMMARIES_KEY);
+        if (pending !== undefined) {
+          const mapped = [...new Set((pending.value as string[]).map(rekey))].sort();
+          await tx.table<MetaRow>("meta").put({ key: PENDING_SUMMARIES_KEY, value: mapped });
+        }
+      });
   }
 }
 
@@ -172,11 +198,11 @@ export class DexieSnapshotStore implements SnapshotStore {
 }
 
 /** Open the browser stores. Pass `options` (for example a fake-indexeddb factory) in tests. */
-export function openDexieStorage(name?: string, options?: DexieOptions): {
+export function openDexieStorage(name?: string, options?: DexieOptions, rekey?: (packKey: string) => string): {
   db: LearnerDb;
   events: DexieEventStore;
   snapshots: DexieSnapshotStore;
 } {
-  const db = new LearnerDb(name, options);
+  const db = new LearnerDb(name, options, rekey);
   return { db, events: new DexieEventStore(db), snapshots: new DexieSnapshotStore(db) };
 }

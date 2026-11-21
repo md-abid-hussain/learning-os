@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MemoryEventStore } from "@learning-os/learner-model";
-import type { StudyEvent } from "@learning-os/schema";
+import { stateDocId, type StudyEvent } from "@learning-os/schema";
 import sample from "../packs/samples/sample-math-8.json";
 import { MemoryPackRepository } from "../packs/memoryRepository";
 import { SAMPLE_PACK_ID } from "../packs/seed";
@@ -15,7 +15,7 @@ describe("guest work", () => {
     const guestEvents = new MemoryEventStore();
     await repo.save("p_guest", sample, { origin: "sample" });
     await repo.save("p_guest", built, { origin: "local", version: 2 });
-    await guestEvents.append([event("a", "my-pack"), event("b", SAMPLE_PACK_ID)]);
+    await guestEvents.append([event("a", stateDocId("p_guest", "my-pack")), event("b", stateDocId("p_guest", SAMPLE_PACK_ID))]);
 
     const work = await readGuestWork("guest", repo, guestEvents);
     expect(work.packs.map((p) => p.packId)).toEqual(["my-pack"]);
@@ -27,6 +27,9 @@ describe("guest work", () => {
     expect((await repo.get("p_acct", "my-pack"))?.version).toBe(2);
     expect((await repo.list("p_acct")).map((p) => p.packId)).toEqual(["my-pack"]);
     expect((await accountEvents.readUnsent()).map((e) => e.id).sort()).toEqual(["a", "b"]);
+    // Re-keyed to the account's own Personal workspace, so the account's screens see them.
+    expect((await accountEvents.readAll(stateDocId("p_acct", "my-pack"))).map((e) => e.id)).toEqual(["a"]);
+    expect((await accountEvents.readAll(stateDocId("p_guest", "my-pack")))).toEqual([]);
   });
 
   it("does not overwrite a pack the account already has", async () => {
