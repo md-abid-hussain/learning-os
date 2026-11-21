@@ -63,6 +63,14 @@ export interface DownloadResult {
   sessions: SessionBatch[];
   /** Pass this to the next download to receive only newer sessions. */
   cursor: string | null;
+  /** True when the transport stopped at its page cap with more sessions waiting: this is a partial download. */
+  hasMore?: boolean;
+  /**
+   * Set when the download stopped early (a later page failed, or a document could not be read). `sessions` and
+   * `cursor` still cover everything before that point, so progress made so far is kept; the cursor never moves
+   * past a document that was not delivered.
+   */
+  error?: unknown;
 }
 
 /** The network side of sync. A Firestore implementation lives elsewhere; this package ships only a fake. */

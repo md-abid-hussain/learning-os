@@ -127,7 +127,14 @@ export interface SyncResult {
   /** Summaries that could not be built or written. They stay pending and are retried on the next sync. */
   summaryFailures: { packId: string; error: unknown }[];
   downloadError?: unknown;
+  /** The download hit the transport's page cap: more sessions are waiting, so no summary was written this round. */
+  downloadIncomplete?: boolean;
+  /** Uploading stopped after a timeout: the server is unreachable, so the remaining sessions were not tried. */
+  uploadStoppedEarly?: boolean;
 }
+
+const isTimeout = (error: unknown): boolean =>
+  typeof error === "object" && error !== null && (error as { code?: unknown }).code === "timeout";
 
 /**
  * One round of sync:
@@ -137,7 +144,7 @@ export interface SyncResult {
  *
  * Packs touched by an upload or download are added to a persistent "summary pending" set, and a pack leaves it
  * only after its summary was written. A summary is built from the full local log, so none is written in a round
- * whose download failed (it would be missing other devices' events and could overwrite a better one); those
+ * whose download failed or stopped at the page cap (it would be missing other devices' events and could overwrite a better one); those
  * packs stay pending. Nothing is lost on any failure: the download position only moves after the events are
  * saved, and every failure is reported in the result.
  */
@@ -167,12 +174,17 @@ export async function syncOnce(deps: SyncDeps, options: SyncOptions = {}): Promi
       for (const e of session.events) touched.add(e.packId);
     } catch (error) {
       result.failedSessions.push({ sessionId: session.id, error });
+      // An unreachable server would make every further session wait out its own timeout: stop after the first.
+      if (isTimeout(error)) {
+        result.uploadStoppedEarly = true;
+        break;
+      }
     }
   }
 
   let downloaded = false;
   try {
-    const { sessions: remote, cursor } = await deps.transport.downloadSessions(await deps.store.getCursor());
+    const { sessions: remote, cursor, hasMore, error } = await deps.transport.downloadSessions(await deps.store.getCursor());
     for (const session of remote) {
       const valid: StudyEvent[] = [];
       for (const raw of Array.isArray(session.events) ? (session.events as unknown[]) : []) {
@@ -183,8 +195,11 @@ export async function syncOnce(deps: SyncDeps, options: SyncOptions = {}): Promi
       result.downloadedEvents += await deps.store.append(valid, { remote: true });
       for (const e of valid) touched.add(e.packId);
     }
+    // The position moves only after the events before it are saved, and only as far as the transport delivered.
     await deps.store.setCursor(cursor);
-    downloaded = true;
+    if (error !== undefined) result.downloadError = error;
+    else if (hasMore === true) result.downloadIncomplete = true;
+    else downloaded = true;
   } catch (error) {
     result.downloadError = error;
   }
