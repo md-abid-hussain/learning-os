@@ -84,15 +84,20 @@ export function createSnapSession(deps: SessionDeps) {
     const kernel = deps.kernel();
     const snap = entry && get(entry.id);
     if (!entry || !snap || !kernel) return;
+    // A result for a question the learner has since edited belongs to the old question and is dropped.
+    const asked = snap.question;
+    const stale = () => get(entry.id)?.question !== asked;
     if (entry.step === "read") {
       const out = readResult(result);
       patch(entry.id, out.status === "read" ? { stage: "read", question: out.question, readTrace: out.trace, readJob: undefined } : { stage: "unreadable", readJob: undefined });
     } else if (entry.step === "hint") {
       const out = await checkedHint(kernel, { question: snap.question, earlier: snap.hints.map((h) => h.text), knownAnswer: knownAnswer(snap) }, result);
+      if (stale()) return;
       if (out.status === "hint") patch(entry.id, { hints: [...(get(entry.id)?.hints ?? []), { text: out.text, trace: out.trace }], hintStatus: "idle", hintJob: undefined });
       else patch(entry.id, { hintStatus: "failed", hintJob: undefined });
     } else {
       const solution = await finishSolution(kernel, snap.question, result);
+      if (stale()) return;
       patch(entry.id, { solution: { status: "done", solution } });
       deps.notify?.("Worked solution is ready", snap.question);
     }
@@ -230,6 +235,12 @@ export function createSnapSession(deps: SessionDeps) {
   }
 
   function discard(id: string) {
+    for (const [job, entry] of pending) {
+      if (entry.id === id) {
+        pending.delete(job);
+        void deps.cancelQueued(job);
+      }
+    }
     snaps.delete(id);
     emit();
   }

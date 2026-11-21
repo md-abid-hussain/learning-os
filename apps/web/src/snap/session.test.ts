@@ -162,3 +162,18 @@ describe("a photo session", () => {
     expect(hint.text).not.toMatch(/7/);
   });
 });
+
+describe("a queued hint that finishes after the question was edited", () => {
+  it("is dropped, not shown under the new question", async () => {
+    const { session, kernel, setEnv } = setup({ online: false, device: "unavailable" });
+    const id = session.startTyped(QUESTION)!;
+    await session.showHint(id);
+    expect(session.get(id)!.hintStatus).toBe("queued");
+    setEnv({ online: true });
+    const drained = kernel.drain();
+    session.editQuestion(id, "Solve for x: $2x + 1 = 9$");
+    await drained;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(session.get(id)!.hints).toEqual([]);
+  });
+});

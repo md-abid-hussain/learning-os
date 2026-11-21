@@ -337,7 +337,11 @@ export function createKernel(options: KernelOptions): Kernel {
       if (decision.action !== "run") continue; // still offline or over the limit: leave it queued
       const result = await execute(job.task, decision);
       await queue.remove(job.id);
-      options.onJobDone?.(job, result);
+      try {
+        options.onJobDone?.(job, result);
+      } catch {
+        // A screen's listener failing must not stop the rest of the queue.
+      }
       completed += 1;
     }
     return completed;

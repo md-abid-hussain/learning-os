@@ -169,10 +169,19 @@ export function answerOf(text: string): string | null {
   return last ? last.replace(/\*\*/g, "").replace(/\$/g, "").trim() : null;
 }
 
+/** One number, optionally with a short unit ("7", "-2.5", "7 m/s", "3 x 10^8 m"): not "x = 7 or x = -3", not "2x + 3". */
+export function isSingleNumber(answer: string): boolean {
+  const text = answer.replace(/[−‒–]/g, "-").trim();
+  const match = /^-?[\d.,]+(?:\s*\/\s*\d+)?(?:\s*[×x*·]\s*10\s*(?:\^|\*\*)\s*\{?-?\d+\}?)?\s*(.*)$/i.exec(text);
+  if (!match) return false;
+  const unit = match[1]!.trim();
+  return unit.length <= 14 && !/\d/.test(unit.replace(/[²³]/g, "")) && !/[=,;]|\b(?:or|and)\b/i.test(unit) && unit.split(/\s+/).length <= 2;
+}
+
 /** Compare the worked answer with an independent run of the calculation. Never throws on a failed check. */
 export async function checkAnswer(kernel: Kernel, question: string, answer: string | null, signal?: AbortSignal): Promise<SolutionCheck> {
   if (answer && /unanswerable/i.test(answer)) return { status: "unchecked", reason: "unanswerable" };
-  const stated = answer === null ? undefined : parseNumber(answer);
+  const stated = answer === null || !isSingleNumber(answer) ? undefined : parseNumber(answer);
   if (stated === undefined) return { status: "unchecked", reason: "no-number" };
   try {
     const verify = task("pack.verify", buildVerify(question), { needs: ["tools.code"], codeExecution: true, queueIfOffline: false, urgency: "interactive", signal });

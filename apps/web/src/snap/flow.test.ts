@@ -2,7 +2,7 @@ import { createKernel, type Env, type GenerateRequest, type GenerateResult, type
 import { testEnv } from "../../../../packages/kernel/src/testing";
 import { describe, expect, it } from "vitest";
 import { MAX_HINTS, buildRead, buildSnapHint, buildSolve, buildVerify } from "./prompts";
-import { answerOf, parseRead, readPhoto, solve, writeHint } from "./flow";
+import { answerOf, isSingleNumber, parseRead, readPhoto, solve, writeHint } from "./flow";
 import { stateFinalAnswer } from "./leak";
 
 const QUESTION = "Solve for x: $3(x - 2) + 4 = 19$";
@@ -233,5 +233,12 @@ describe("the worked solution", () => {
   it("reads the last Answer: line", () => {
     expect(answerOf("Answer: 3\nmore\n**Answer:** 7 m/s")).toBe("7 m/s");
     expect(answerOf("no final line")).toBeNull();
+  });
+});
+
+describe("isSingleNumber", () => {
+  it("accepts one number with a short unit and refuses lists and expressions", () => {
+    for (const ok of ["7", "-2.5", "7 m/s", "1,200 kg", "1/2", "3 x 10^8 m"]) expect(isSingleNumber(ok)).toBe(true);
+    for (const no of ["x = 7 or x = -3", "2x + 3", "7, 3", "glucose", "7 or 3"]) expect(isSingleNumber(no)).toBe(false);
   });
 });
