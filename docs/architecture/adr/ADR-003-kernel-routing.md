@@ -57,3 +57,8 @@ Option A costs about a day and pays back in every app, in the cost meter and in 
 1. [ ] Implement the router as a pure function `route(task, env) → decision` with table-driven tests
 2. [ ] Model adapters behind an interface (real SDK, fake for tests)
 3. [ ] Trace schema and `usage` aggregation
+
+## Addendum: runtime start switches
+Where each kind of task starts (device or cloud) can be switched at runtime, over the table in `packages/kernel/src/policy.ts`. Layers, strongest first: a developer's choice in this browser (Device page, developer panel; kept in `localStorage`), Remote Config (`start_overrides`, a JSON object of kind to `device` or `cloud`), then the table. Remote Config also carries the cloud model names (`model_cloud_*`). Every value is validated and a bad or missing one falls back to the layer below, finally to the code default.
+
+Hard limits hold in every layer, and again in the router: a kind marked `staysOnDevice` is never sent to the cloud; a kind the device cannot do (chat, agent, research, the PDF pack steps, diagrams, numeric checks) is never sent to the device; a task's own needs (a PDF, tools) still force the cloud; a device-only workspace or task stays on the device; and offline, or with the cloud allowance used up, a kind switched to the cloud runs on the device. A switch to the cloud is a preference, not a need, so it never queues. A cloud kind switched to the device takes the ordinary on-device limits and does not move to the cloud on its own, so a switch tests the device honestly. Traces record who switched a kind (`startOverride`). The template is `remoteconfig.template.json`; only the owner deploys it.

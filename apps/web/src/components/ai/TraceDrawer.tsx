@@ -110,6 +110,7 @@ function TraceRows({ info, admin }: { info: TraceInfo; admin: boolean }) {
         </Badge>
       </Row>
       <Row label="Why">{why}</Row>
+      {trace?.startOverride && <Row label="Start setting">{trace.startOverride === "local" ? "Switched in this browser" : "Switched by Remote Config"}</Row>}
       {trace && (
         <>
           <Row label="First words after">

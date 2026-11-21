@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import {
   createKernel,
   type DeviceState,
+  type DoneResult,
   type Env,
   type JobQueue,
   type Kernel,
@@ -12,7 +13,9 @@ import {
 import { getCreditsAI, getServices } from "../firebase";
 import { announce } from "../lib/live";
 import { isPhoneDevice } from "../lib/platform";
-import { createFirebaseAdapter, DEFAULT_MODELS, type FirebaseAdapter } from "./firebaseAdapter";
+import { createFirebaseAdapter, type FirebaseAdapter } from "./firebaseAdapter";
+import { currentModels, loadRemoteSettings } from "./remoteSettings";
+import { currentStarts } from "./startSwitches";
 import { addSample, isSample, loadSamples, saveSamples, shouldWarmUp, speedOf, typicalFirstWordMs } from "./deviceSpeed";
 import { clearMeter, recordTrace } from "./shareMeter";
 
@@ -105,6 +108,8 @@ function currentEnv(): Env {
     deviceSpeed: state.deviceSpeed,
     policyDeviceOnly: false,
     cloudBudgetExhausted: false,
+    // This browser's switches over Remote Config's over the policy table, already checked against the hard limits.
+    starts: currentStarts(),
   };
 }
 
@@ -163,6 +168,15 @@ const queue: JobQueue = {
   },
 };
 
+type JobDoneListener = (job: QueuedJob, result: DoneResult) => void;
+const jobDoneListeners = new Set<JobDoneListener>();
+
+/** A screen that queued a task hears here when it has run after the connection came back. Returns the way to stop listening. */
+export function onQueuedJobDone(listener: JobDoneListener): () => void {
+  jobDoneListeners.add(listener);
+  return () => void jobDoneListeners.delete(listener);
+}
+
 /** Cancel a waiting task: it never runs and nothing is sent to the cloud for it. */
 export async function cancelQueued(id: string): Promise<void> {
   const item = state.queue.find((entry) => entry.id === id);
@@ -180,11 +194,16 @@ export function getKernel(): Kernel | null {
   if (kernel) return kernel;
   const services = getServices();
   if (!services) return null;
-  adapter = createFirebaseAdapter(services.ai, () => DEFAULT_MODELS, { creditsAi: getCreditsAI() ?? undefined });
+  adapter = createFirebaseAdapter(services.ai, currentModels, { creditsAi: getCreditsAI() ?? undefined });
+  // Remote Config (model names, start switches) loads in the background; until it does, the code defaults apply.
+  void loadRemoteSettings();
   kernel = createKernel({
     adapter,
     env: currentEnv,
     queue,
+    onJobDone: (job, result) => {
+      for (const listener of [...jobDoneListeners]) listener(job, result);
+    },
     onTrace: (trace) => {
       if (trace.kind === "warmup") {
         // The warm-up is not an answer: it is not counted, listed, or timed. It only marks the model as loaded.

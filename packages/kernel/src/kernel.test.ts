@@ -188,3 +188,18 @@ describe("kernel", () => {
     expect(new KernelError("OFFLINE", { action: "queue", reason: "offline" })).toBeInstanceOf(Error);
   });
 });
+
+describe("a job that waited for a connection", () => {
+  it("is reported to onJobDone when it runs after the reconnect", async () => {
+    let online = false;
+    const done: { id: string; text: string }[] = [];
+    const adapter: ModelAdapter = { generate: async () => ({ text: "worked", source: "cloud" }) };
+    const kernel = createKernel({ adapter, env: () => env({ online }), limits: { buckets: false, retry: false }, onJobDone: (job, result) => done.push({ id: job.id, text: result.text }) });
+    const queued = await kernel.run({ kind: "solve", parts: [{ type: "text", text: "q" }] });
+    expect(queued.status).toBe("queued");
+    expect(done).toEqual([]);
+    online = true;
+    expect(await kernel.drain()).toBe(1);
+    expect(done).toEqual([{ id: queued.status === "queued" ? queued.jobId : "", text: "worked" }]);
+  });
+});

@@ -53,3 +53,14 @@ describe("What runs where", () => {
     expect(tidy.moves.join(" ")).not.toMatch(/input is too long/); // long notes are split on the device
   });
 });
+
+describe("What runs where with switches", () => {
+  it("shows a switched kind where it now starts, and who switched it", () => {
+    const rows = policyRows(TASK_PROFILES, { hint: { start: "cloud", source: "local" }, solve: { start: "device", source: "remote" } });
+    const hint = rows.find((r) => r.what === TASK_PROFILES.hint.label)!;
+    const solve = rows.find((r) => r.what === TASK_PROFILES.solve.label)!;
+    expect(hint).toMatchObject({ starts: "The cloud", switchedBy: "local" });
+    expect(solve).toMatchObject({ starts: "On this device", switchedBy: "remote" });
+    expect(rows.find((r) => r.what === TASK_PROFILES.grade.label)!.switchedBy).toBeUndefined();
+  });
+});
