@@ -585,7 +585,7 @@ function QuestionView({ question, number, total, conceptTitle, language, isLast,
         <div role="status" className="space-y-3 rounded-md border bg-muted p-3">
           <p className="text-body">
             {grader.ui.why === "offline" && "You're offline and this device can't grade written answers yet. Check it when you're back online, or skip this one for now."}
-            {grader.ui.why === "allowance" && "Your workspace has used this month's cloud allowance, and this device can't grade written answers. You can skip this one for now."}
+            {grader.ui.why === "allowance" && "Your workspace has used today's cloud allowance, and this device can't grade written answers. You can skip this one for now."}
             {grader.ui.why === "device-only" && "Your workspace keeps answers on your device, and this device can't grade written answers. You can skip this one for now."}
             {grader.ui.why === "no-model" && "Grading isn't available right now. You can skip this one for now."}
           </p>

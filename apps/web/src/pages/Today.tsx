@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { PolicyNotice } from "@/components/PolicyNotice";
 import { Link } from "react-router";
 import { CalendarRange, Package, Plus } from "lucide-react";
 import { deviceView } from "@/ai/deviceView";
@@ -53,6 +54,7 @@ export function Today() {
   return (
     <Page width={plan?.activity ? "wide" : "default"}>
       <PageHead title="Today" sub={phone && plan?.activity && plan.streak.current > 0 ? `${todayLabel()} · ${plan.streak.current}-day streak` : todayLabel()} />
+      <PolicyNotice where="learn" />
 
       {showCard && (
         <ModelStatus

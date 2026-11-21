@@ -40,7 +40,7 @@ export const REASON_LONG: Record<RouteReason, string> = {
   "chunked-for-device": "This was split into pieces so this device could handle it.",
   "too-large-for-device": "This was longer than this device can take, so it moved to the cloud.",
   offline: "You were offline.",
-  "cloud-limit-reached": "Your workspace has used this month's cloud allowance.",
+  "cloud-limit-reached": "Your workspace has used today's cloud allowance.",
   "device-too-slow": "This device is slow for this kind of task, so the cloud answered.",
   "set-to-cloud": "This kind of task is set to start in the cloud, so the cloud answered.",
   "local-model-ready": "This was short enough for this device, and its model was ready.",

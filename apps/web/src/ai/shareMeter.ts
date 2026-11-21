@@ -192,3 +192,19 @@ export function useMeter(): MeterSummary {
   );
   return summarize(current(), Date.now());
 }
+
+/** Cloud runs this device has counted today (local day). Feeds a workspace's advisory daily cloud limit. */
+export function cloudRunsToday(now: number): number {
+  return current()[dayKey(now)]?.cloud ?? 0;
+}
+
+/** Re-render after every counted run. */
+export function useMeterVersion(): number {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => version,
+  );
+}

@@ -249,9 +249,19 @@ export type Usage = z.infer<typeof UsageSchema>;
 
 // ---------------------------------------------------------------- workspaces/{wid}
 
+/** Most cloud runs one learner may use in a day when an Owner or Admin sets a limit. Advisory: counted on the learner's device. */
+export const MAX_CLOUD_CALLS_PER_DAY = 1000;
+/** Who may create a copy link for a pack: every Teacher and above, or only Owners and Admins. */
+export const LinkSharingBySchema = z.enum(["staff", "admins"]);
+export type LinkSharingBy = z.infer<typeof LinkSharingBySchema>;
+
 export const WorkspacePolicySchema = z.strictObject({
   allowLinkSharing: z.boolean(),
   deviceOnly: z.boolean(),
+  /** Absent: no limit. Advisory, as the product says: each device counts its own learner's cloud runs. */
+  cloudCallsPerLearnerPerDay: z.number().int().min(1).max(MAX_CLOUD_CALLS_PER_DAY).optional(),
+  /** Absent: Teachers and above, as before this setting existed. Only matters while `allowLinkSharing` is on. */
+  linkSharingBy: LinkSharingBySchema.optional(),
 });
 export type WorkspacePolicy = z.infer<typeof WorkspacePolicySchema>;
 

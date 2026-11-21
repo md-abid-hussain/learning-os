@@ -173,7 +173,7 @@ export function BuildProgress() {
       )}
       {cloudLimit && (
         <Alert variant="warning" role="status">
-          <AlertTitle>Your workspace has used this month's cloud allowance</AlertTitle>
+          <AlertTitle>Your workspace has used today's cloud allowance</AlertTitle>
           <AlertDescription className="text-foreground">This advisory limit pauses pack builds until it resets. An admin can raise it. Learners can keep studying published packs.</AlertDescription>
         </Alert>
       )}
