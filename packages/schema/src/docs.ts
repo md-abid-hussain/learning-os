@@ -582,7 +582,7 @@ export type TestSubmissionDoc = z.infer<typeof TestSubmissionDocSchema>;
 
 // ---------------------------------------------------------------- documents in section 3.1 with no security rules yet
 
-/** workspaces/{wid}/usageByUser/{uid_yyyymm}: monthly cost meter. No security rules yet (denied to everyone). */
+/** workspaces/{wid}/usageByUser/{uid_yyyymm}: monthly cost meter. The learner writes their own; they and Owner/Admin read. */
 export const UsageByUserDocSchema = z.strictObject({
   uid: uid(),
   month: z.string().regex(/^[0-9]{6}$/),

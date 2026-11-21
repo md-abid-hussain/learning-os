@@ -108,10 +108,16 @@ describe("workspaces/{wid}/members/{uid}", () => {
     (db, uid) => updateDoc(doc(db, ws(`members/${uid}`)), { role: uid === "lena" || uid === "liam" ? "owner" : "learner" }),
     [],
   );
-  matrix("remove a learner (delete)", (db) => deleteDoc(doc(db, ws("members/lena"))), ADMINS);
-  matrix("remove an admin (delete)", (db) => deleteDoc(doc(db, ws("members/adam"))), ["owner"]);
-  matrix("remove the owner (delete)", (db) => deleteDoc(doc(db, ws("members/olive"))), []);
-  matrix("remove yourself (delete)", (db, uid) => deleteDoc(doc(db, ws(`members/${uid}`))), []);
+  const removal = (db: Parameters<typeof doc>[0], uid: string) => {
+    const batch = writeBatch(db);
+    batch.delete(doc(db, ws(`members/${uid}`)));
+    batch.set(doc(db, ws(`removed/${uid}`)), { removedAt: serverTimestamp() });
+    return batch.commit();
+  };
+  matrix("remove a learner (delete + marker)", (db) => removal(db, "lena"), ADMINS);
+  matrix("remove an admin (delete + marker)", (db) => removal(db, "adam"), ["owner"]);
+  matrix("remove the owner (delete + marker)", (db) => removal(db, "olive"), []);
+  matrix("leave a workspace (delete your own membership)", (db, uid) => deleteDoc(doc(db, ws(`members/${uid}`))), ["admin", "teacher", "learner", "learner2"]);
   matrix(
     "add yourself with an owner role (create)",
     (db, uid) => setDoc(doc(db, ws(`members/${uid || "x"}`)), memberData("owner", { uid })),
@@ -449,7 +455,8 @@ describe("tests and submissions (documents with no content: who may even ask)", 
 });
 
 describe("collections with no rules yet are denied to everyone", () => {
-  matrix("read per-user usage", (db) => getDoc(doc(db, ws("usageByUser/lena_202611"))), []);
+  // Nothing is stored at this key in the seed, so a member's read is a clean "not found"; non-members are refused.
+  matrix("read per-user usage that is not there yet", (db) => getDoc(doc(db, ws("usageByUser/lena_202611"))), MEMBERS);
   matrix("write per-user usage", (db) => setDoc(doc(db, ws("usageByUser/lena_202611")), { cloudCalls: 1 }), []);
   matrix("read the top-level collection of workspaces", (db) => getDocs(collection(db, "workspaces")), []);
   matrix("read an undefined collection", (db) => getDoc(doc(db, "mystery/doc")), []);

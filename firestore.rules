@@ -52,7 +52,13 @@ rules_version = '2';
 //                                   then review?, reviewedAt?  (the learner creates it once and never changes it; staff add
 //                                   only review and reviewedAt)
 //
-// NOT covered by rules yet (denied by default): workspaces/{wid}/usageByUser. Its shape is not settled in the design.
+// workspaces/{wid}/removed/{uid}    removedAt. Written by the Owner/Admin in the same batch that removes a member; blocks
+//                                   that person from joining again with any invite until an Owner/Admin deletes it.
+// workspaces/{wid}/grants/{uid_pid} uid, pid, version, token, createdAt. A recipient of a copy-by-link share creates it by
+//                                   presenting the token; it lets them read that one published version (and its chunks)
+//                                   while the share, the policy and the sharer's staff role all still stand.
+// workspaces/{wid}/usageByUser/{uid_yyyymm}  uid, month, deviceCalls, cloudCalls, costEstMicros, updatedAt  (learner writes
+//                                   own; the learner and Owner/Admin read)
 //
 // Rules cannot loop over lists or maps, so list elements and map values are only bounded by the
 // size of the collection and by Firestore's 1 MiB document limit; the element shapes are validated
@@ -149,6 +155,18 @@ service cloud.firestore {
       return /databases/$(database)/documents/workspaces/$(wid)/invites/$(code);
     }
 
+    function removedPath(wid, uid) {
+      return /databases/$(database)/documents/workspaces/$(wid)/removed/$(uid);
+    }
+
+    function grantPath(wid, key) {
+      return /databases/$(database)/documents/workspaces/$(wid)/grants/$(key);
+    }
+
+    function sharePath(token) {
+      return /databases/$(database)/documents/shares/$(token);
+    }
+
     function packPath(wid, pid) {
       return /databases/$(database)/documents/workspaces/$(wid)/packs/$(pid);
     }
@@ -198,6 +216,34 @@ service cloud.firestore {
     function linkSharingAllowed(wid) {
       return isWorkspaceOpen(wid) &&
              get(workspacePath(wid)).data.get('policy', {}).get('allowLinkSharing', false) == true;
+    }
+
+    // The person who made a share link must still be staff of the workspace: removing or demoting a
+    // teacher switches their links off.
+    function isShareLive(share) {
+      return linkSharingAllowed(share.wid) &&
+             exists(memberPath(share.wid, share.createdBy)) &&
+             get(memberPath(share.wid, share.createdBy)).data.role in ['owner', 'admin', 'teacher'];
+    }
+
+    // The caller holds a grant for this pack made from a share that is still live. The grant only
+    // covers the version the share pointed at.
+    function hasLiveGrant(wid, pid) {
+      let key = request.auth.uid + '_' + pid;
+      return isSignedInUser() &&
+             exists(grantPath(wid, key)) &&
+             exists(sharePath(get(grantPath(wid, key)).data.token)) &&
+             isShareLiveFor(wid, pid, get(grantPath(wid, key)).data, get(sharePath(get(grantPath(wid, key)).data.token)).data);
+    }
+
+    // The share must still be the one the grant was made from: a revoked token can be created again (in
+    // another workspace or for another pack), and that must not bring old grants back.
+    function isShareLiveFor(wid, pid, grant, share) {
+      return share.wid == wid && share.pid == pid && share.version == grant.version && isShareLive(share);
+    }
+
+    function grantedVersion(wid, pid) {
+      return get(grantPath(wid, request.auth.uid + '_' + pid)).data.version;
     }
 
     // Who may create a link: Teachers and above unless the policy says only Owners and Admins.
@@ -672,9 +718,11 @@ service cloud.firestore {
         // or the two halves of an ownership transfer.
         allow update: if isSelfProfileUpdate(uid) || isRoleManagement(wid, uid) || isTransferMemberUpdate(wid, uid);
 
-        // Delete: Owner/Admin remove other members (never themselves, never the Owner). The Owner's
-        // own membership is never deleted; closing the workspace ends it.
-        allow delete: if isMemberRemoval(wid, uid);
+        // Delete: Owner/Admin remove other members (never the Owner), and the same batch must write the
+        // removal marker (removed/{uid}) so the person cannot rejoin by invite. Anyone but the Owner can
+        // leave by deleting their own membership. The Owner's membership is never deleted; closing the
+        // workspace ends it.
+        allow delete: if isMemberRemoval(wid, uid) || isLeaving(uid);
 
         function isOwnerBootstrap(wid, uid) {
           return isOwner(uid) &&
@@ -694,6 +742,8 @@ service cloud.firestore {
                  isValidMember(request.resource.data, uid) &&
                  request.resource.data.get('uid', null) == uid &&
                  'inviteCode' in request.resource.data &&
+                 // Someone an Owner/Admin removed cannot come back with a still-valid link.
+                 !exists(removedPath(wid, uid)) &&
                  request.resource.data.role != 'owner' &&
                  isNow(request.resource.data.joinedAt) &&
                  isUsableInviteFor(wid, request.resource.data.inviteCode);
@@ -755,14 +805,62 @@ service cloud.firestore {
                   (uid == after.ownerUid && resource.data.role == 'admin' && request.resource.data.role == 'owner'));
         }
 
+        function isLeaving(uid) {
+          return isOwner(uid) && resource.data.role != 'owner';
+        }
+
         function isMemberRemoval(wid, uid) {
           let caller = get(memberPath(wid, request.auth.uid)).data;
           return isAuthenticated() &&
                  uid != request.auth.uid &&
                  resource.data.role != 'owner' &&
+                 existsAfter(removedPath(wid, uid)) &&
                  (caller.role == 'owner' ||
                   (caller.role == 'admin' && resource.data.role in ['teacher', 'learner']));
         }
+      }
+
+      // ===============================================================
+      // Removal markers: written with a member's removal, cleared by Owner/Admin to let them join again.
+      // ===============================================================
+
+      match /removed/{uid} {
+        allow read: if isOwner(uid) || isAdminUp(wid);
+        allow create: if isAdminUp(wid) &&
+                         uid != request.auth.uid &&
+                         hasRequiredFields(['removedAt']) &&
+                         hasOnlyAllowedFields(['removedAt']) &&
+                         isNow(request.resource.data.removedAt) &&
+                         exists(memberPath(wid, uid)) &&
+                         !existsAfter(memberPath(wid, uid)) &&
+                         get(memberPath(wid, uid)).data.role != 'owner' &&
+                         (hasRole(wid, ['owner']) || get(memberPath(wid, uid)).data.role in ['teacher', 'learner']);
+        allow update: if false;
+        allow delete: if isAdminUp(wid);
+      }
+
+      // ===============================================================
+      // Copy-by-link grants: a recipient presents the token once; the grant lets them read that one version.
+      // ===============================================================
+
+      match /grants/{key} {
+        allow read: if isOwner(resource.data.uid) || isAdminUp(wid);
+        allow create: if isSignedInUser() &&
+                         hasRequiredFields(['uid', 'pid', 'version', 'token', 'createdAt']) &&
+                         hasOnlyAllowedFields(['uid', 'pid', 'version', 'token', 'createdAt']) &&
+                         request.resource.data.uid == request.auth.uid &&
+                         isIdStr(request.resource.data.pid) &&
+                         key == request.auth.uid + '_' + request.resource.data.pid &&
+                         isBoundedInt(request.resource.data.version, 1, 99999) &&
+                         isToken(request.resource.data.token) &&
+                         isNow(request.resource.data.createdAt) &&
+                         exists(sharePath(request.resource.data.token)) &&
+                         get(sharePath(request.resource.data.token)).data.wid == wid &&
+                         get(sharePath(request.resource.data.token)).data.pid == request.resource.data.pid &&
+                         get(sharePath(request.resource.data.token)).data.version == request.resource.data.version &&
+                         isShareLive(get(sharePath(request.resource.data.token)).data);
+        allow update: if false;
+        allow delete: if isOwner(resource.data.uid) || isAdminUp(wid);
       }
 
       // ===============================================================
@@ -883,7 +981,8 @@ service cloud.firestore {
       match /packs/{pid} {
         // Staff read every pack; a learner reads packs published to the workspace, or assigned to
         // one of their batches. (Read assigned packs by id: a list query can't prove batch overlap.)
-        allow read: if canReadPack(wid, resource.data);
+        allow read: if canReadPack(wid, resource.data) ||
+                       (resource.data.visibility in ['published', 'assigned'] && hasLiveGrant(wid, pid));
 
         // A pack starts as a private draft with no version.
         allow create: if isStaff(wid) &&
@@ -911,7 +1010,8 @@ service cloud.firestore {
 
         match /versions/{v} {
           allow read: if isStaff(wid) ||
-                         (resource.data.status == 'published' && canReadPack(wid, get(packPath(wid, pid)).data));
+                         (resource.data.status == 'published' && canReadPack(wid, get(packPath(wid, pid)).data)) ||
+                         (resource.data.status == 'published' && hasLiveGrant(wid, pid) && resource.data.version == grantedVersion(wid, pid));
 
           // A new version is always a draft of an existing pack.
           allow create: if isStaff(wid) &&
@@ -954,7 +1054,9 @@ service cloud.firestore {
           match /chunks/{c} {
             allow read: if isStaff(wid) ||
                            (get(versionPath(wid, pid, v)).data.status == 'published' &&
-                            canReadPack(wid, get(packPath(wid, pid)).data));
+                            canReadPack(wid, get(packPath(wid, pid)).data)) ||
+                           (get(versionPath(wid, pid, v)).data.status == 'published' &&
+                            hasLiveGrant(wid, pid) && int(v) == grantedVersion(wid, pid));
 
             // Chunks can only be added to, and edited in, a draft version (checked after the batch, so a
             // version and its chunks can be created together, and a chunk can't ride along with publishing).
@@ -1047,6 +1149,35 @@ service cloud.firestore {
       }
 
       // ===============================================================
+      // Monthly cost meter per learner: written by the learner for themselves, read by them and by Owner/Admin.
+      // ===============================================================
+
+      match /usageByUser/{key} {
+        allow read: if isAdminUp(wid) ||
+                       (isMember(wid) && (resource == null || resource.data.uid == request.auth.uid));
+        allow create: if isMember(wid) &&
+                         hasRequiredFields(['uid', 'month', 'deviceCalls', 'cloudCalls', 'costEstMicros', 'updatedAt']) &&
+                         hasOnlyAllowedFields(['uid', 'month', 'deviceCalls', 'cloudCalls', 'costEstMicros', 'updatedAt']) &&
+                         request.resource.data.uid == request.auth.uid &&
+                         request.resource.data.month is string &&
+                         request.resource.data.month.matches('^20[0-9]{2}(0[1-9]|1[0-2])$') &&
+                         key == request.auth.uid + '_' + request.resource.data.month &&
+                         isBoundedInt(request.resource.data.deviceCalls, 0, 1000000000) &&
+                         isBoundedInt(request.resource.data.cloudCalls, 0, 1000000000) &&
+                         isBoundedInt(request.resource.data.costEstMicros, 0, 1000000000) &&
+                         isNow(request.resource.data.updatedAt);
+        allow update: if isMember(wid) &&
+                         resource.data.uid == request.auth.uid &&
+                         hasOnlyAllowedFields(['uid', 'month', 'deviceCalls', 'cloudCalls', 'costEstMicros', 'updatedAt']) &&
+                         areImmutableFieldsUnchanged(['uid', 'month']) &&
+                         isBoundedInt(request.resource.data.deviceCalls, 0, 1000000000) &&
+                         isBoundedInt(request.resource.data.cloudCalls, 0, 1000000000) &&
+                         isBoundedInt(request.resource.data.costEstMicros, 0, 1000000000) &&
+                         isNow(request.resource.data.updatedAt);
+        allow delete: if isAdminUp(wid) || (isMember(wid) && resource.data.uid == request.auth.uid);
+      }
+
+      // ===============================================================
       // Progress summaries: written by the learner for themselves, read by staff.
       // Raw events and notes are NOT here and stay private under users/{uid}.
       // ===============================================================
@@ -1083,7 +1214,7 @@ service cloud.firestore {
 
     match /shares/{token} {
       // Signed-in, non-guest users who hold the token, while the workspace still allows link sharing.
-      allow get: if isSignedInUser() && linkSharingAllowed(resource.data.wid);
+      allow get: if isSignedInUser() && isShareLive(resource.data);
 
       // Teachers and above (Owners and Admins only, when the policy says so), only when the workspace policy allows link sharing, and only for a
       // published version.
@@ -1107,7 +1238,7 @@ service cloud.firestore {
                         isAdminUp(resource.data.wid));
     }
 
-    // Everything else is denied, including workspaces/{wid}/usageByUser until its rules are written and tested.
+    // Everything else is denied.
     match /{document=**} {
       allow read, write: if false;
     }

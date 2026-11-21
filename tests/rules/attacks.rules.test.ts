@@ -414,7 +414,10 @@ describe("creating invites", () => {
     await assertFails(join("quinn", INV_B1, { member: { batchIds: ["b1"] }, uses: 2 }));
     await assertSucceeds(updateDoc(doc(olive(), ws("members/tessa")), { role: "teacher" }));
     await assertSucceeds(join("quinn", INV_B1, { member: { batchIds: ["b1"] }, uses: 2 }));
-    await assertSucceeds(deleteDoc(doc(adam(), ws("members/tessa"))));
+    const removal = writeBatch(adam());
+    removal.delete(doc(adam(), ws("members/tessa")));
+    removal.set(doc(adam(), ws("removed/tessa")), { removedAt: serverTimestamp() });
+    await assertSucceeds(removal.commit());
     await assertFails(join("rita", INV_B1, { member: { batchIds: ["b1"] }, uses: 3 }));
   });
 
@@ -563,7 +566,10 @@ describe("roles", () => {
 
   it("a removed member loses access immediately", async () => {
     await assertSucceeds(getDoc(doc(lena(), ws("packs/pubpack"))));
-    await assertSucceeds(deleteDoc(doc(adam(), ws("members/lena"))));
+    const removal = writeBatch(adam());
+    removal.delete(doc(adam(), ws("members/lena")));
+    removal.set(doc(adam(), ws("removed/lena")), { removedAt: serverTimestamp() });
+    await assertSucceeds(removal.commit());
     await assertFails(getDoc(doc(lena(), ws("packs/pubpack"))));
     await assertFails(getDoc(doc(lena(), "workspaces", W)));
   });

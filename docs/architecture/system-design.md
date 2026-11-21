@@ -210,6 +210,8 @@ workspaces/{wid}/tests/{tid}/submissions/{uid}       answers, device grades, fla
 workspaces/{wid}/progress/{uid_pid}      teacher-visible summary: mastery per concept, counts, lastActive
 workspaces/{wid}/usageByUser/{uid_yyyymm}            per-user monthly counters for the cost meter
 shares/{token}                           { wid, pid, version } for copy-by-link
+workspaces/{wid}/grants/{uid_pid}           { uid, pid, version, token }: a copy-by-link recipient presents the token once; the grant lets them read that one published version while the link stands
+workspaces/{wid}/removed/{uid}           removal marker: written with a member's removal, blocks joining again until an Owner/Admin clears it
 ```
 
 Design notes:
