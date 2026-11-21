@@ -5,12 +5,19 @@ import { useNavigate, useSearchParams } from "react-router";
 import { FileText, Image as ImageIcon, X } from "lucide-react";
 import { KernelError, type Trace } from "@learning-os/kernel";
 import {
+  ANSWER_STYLES,
+  ANSWER_STYLE_LABELS,
   buildDevicePack,
   DEVICE_PIECE_CHARS,
   DeviceBuildError,
+  LEVELS,
   looksNonEnglish,
+  PROFILE_FOR_STYLE,
   routePackBuild,
   splitIntoPieces,
+  styleOfProfile,
+  suggestAnswerStyle,
+  type AnswerStyle,
   type DeviceProgress,
   type PackTier,
   type SourceInput,
@@ -66,8 +73,8 @@ const LANGUAGES = ["English", "Hindi", "Spanish", "French", "German", "Arabic", 
 const typeTag = { pdf: "PDF", image: "IMG", text: "TXT" } as const;
 
 /**
- * New pack (S2.1): add the material (PDFs, photos of notes, pasted text), name the pack, pick the subject profile and
- * what to include, and build. Short pasted notes are built on this device by the on-device model alone; a PDF, photos or
+ * New pack (S2.1): add the material (PDFs, photos of notes, pasted text), name the pack, say what subject it is (free text, with an optional level) and
+ * what to include; the answer style is worked out from the material and can be changed, and build. Short pasted notes are built on this device by the on-device model alone; a PDF, photos or
  * larger material goes to the cloud pipeline, which runs in the background and shows its steps on the progress screen
  * (S2.2). The choice is `routePackBuild`'s and the person can override it. "Save draft" keeps the form and the sources
  * on this device.
@@ -81,11 +88,15 @@ export function NewPack() {
   const [params] = useSearchParams();
   const draftId = params.get("draft");
   const profiles = useMemo(() => loadProfiles(), []);
+  const profileMap = useMemo(() => Object.fromEntries(profiles.map((p) => [p.id, p])), [profiles]);
 
   const [title, setTitle] = useState("");
+  const [subject, setSubject] = useState("");
   const [level, setLevel] = useState("");
   const [language, setLanguage] = useState("English");
-  const [profileId, setProfileId] = useState(profiles.find((p) => p.id === "school-maths")?.id ?? profiles[0]?.id ?? "");
+  // The answer style is worked out from the material until the person picks one themselves.
+  const [chosenStyle, setChosenStyle] = useState<AnswerStyle | null>(null);
+  const [styleOpen, setStyleOpen] = useState(false);
   const [diagrams, setDiagrams] = useState(true);
   const [verify, setVerify] = useState(true);
   const [files, setFiles] = useState<SourceRow[]>([]);
@@ -109,9 +120,10 @@ export function NewPack() {
       const [job, sources] = await Promise.all([loadJob(draftId), loadSources(draftId)]);
       if (!live || !job || job.workspaceId !== workspace.id) return;
       setTitle(job.title);
-      setLevel(job.level);
+      setSubject(job.subject ?? "");
+      setLevel((LEVELS as readonly string[]).includes(job.level) ? job.level : "");
       setLanguage(job.language);
-      setProfileId(job.profileId);
+      setChosenStyle(styleOfProfile(job.profileId));
       setDiagrams(job.steps.diagrams);
       setVerify(job.steps.verify);
       const rows: SourceRow[] = [];
@@ -130,10 +142,13 @@ export function NewPack() {
 
   const paste = useMemo(() => pasteRow(text), [text]);
   const rows = useMemo(() => [...files, ...(paste ? [paste] : [])], [files, paste]);
-  const profile = profiles.find((p) => p.id === profileId) ?? profiles[0];
   const hasReading = rows.some((r) => r.status === "reading");
 
   const notes = pastedText(rows);
+  const suggested = useMemo(() => suggestAnswerStyle(profileMap, `${subject} ${title} ${notes}`), [profileMap, subject, title, notes]);
+  const style: AnswerStyle = chosenStyle ?? suggested ?? "facts";
+  const profile = profileMap[PROFILE_FOR_STYLE[style]] ?? profiles[0];
+  const profileId = profile?.id ?? PROFILE_FOR_STYLE[style];
   const decision = routePackBuild({
     chars: notes.length,
     pieces: splitIntoPieces(notes, DEVICE_PIECE_CHARS, Number.POSITIVE_INFINITY).length,
@@ -192,8 +207,9 @@ export function NewPack() {
     workspaceId: workspace.id,
     kind: "draft",
     title: title.trim(),
-    profileId: profile?.id ?? profileId,
-    level: level.trim() || "General",
+    profileId,
+    ...(subject.trim() ? { subject: subject.trim() } : {}),
+    level: level || "General",
     language,
     tier: "standard",
     steps: { diagrams, verify },
@@ -235,7 +251,7 @@ export function NewPack() {
     setPhase({ status: "building", progress: null });
     try {
       const result = await buildDevicePack(
-        { title: title.trim(), text: notes, subjectProfile: profile.id, level: level.trim() || "General" },
+        { title: title.trim(), text: notes, subjectProfile: profile.id, ...(subject.trim() ? { subject: subject.trim() } : {}), level: level || "General" },
         { kernel, prompts: loadDevicePrompts(), signal: controller.signal, onProgress: (progress) => setPhase({ status: "building", progress }) },
       );
       setLastTrace(result.runs.at(-1)?.trace ?? null);
@@ -283,20 +299,19 @@ export function NewPack() {
             <FieldLabel htmlFor="np-title">Pack title</FieldLabel>
             <Input id="np-title" value={title} onChange={(e) => setTitle(e.target.value)} disabled={busy} placeholder="Linear equations" />
           </Field>
-          <div className="grid grid-cols-1 gap-4 @min-[560px]/stage:grid-cols-3">
+          <Field>
+            <FieldLabel htmlFor="np-subject">Subject</FieldLabel>
+            <Input id="np-subject" value={subject} onChange={(e) => setSubject(e.target.value)} disabled={busy} maxLength={80} placeholder="Contract law, Spring Boot, Class 10 chemistry" />
+          </Field>
+          <div className="grid grid-cols-1 gap-4 @min-[560px]/stage:grid-cols-2">
             <Field>
-              <FieldLabel htmlFor="np-profile">Subject profile</FieldLabel>
-              <select id="np-profile" value={profileId} onChange={(e) => setProfileId(e.target.value)} disabled={busy} className="h-9 w-full rounded-md border bg-transparent px-3 text-body pointer-coarse:h-11">
-                {profiles.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
+              <FieldLabel htmlFor="np-level">Level (optional)</FieldLabel>
+              <select id="np-level" value={level} onChange={(e) => setLevel(e.target.value)} disabled={busy} className="h-9 w-full rounded-md border bg-transparent px-3 text-body pointer-coarse:h-11">
+                <option value="">Not specified</option>
+                {LEVELS.map((l) => (
+                  <option key={l}>{l}</option>
                 ))}
               </select>
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="np-level">Level</FieldLabel>
-              <Input id="np-level" value={level} onChange={(e) => setLevel(e.target.value)} disabled={busy} placeholder="Grade 8" />
             </Field>
             <Field>
               <FieldLabel htmlFor="np-language">Language</FieldLabel>
@@ -306,6 +321,41 @@ export function NewPack() {
                 ))}
               </select>
             </Field>
+          </div>
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span id="np-style-label" className="text-body font-medium">
+                Answer style
+              </span>
+              <Button id="np-style-toggle" type="button" variant="secondary" size="sm" aria-expanded={styleOpen} aria-controls="np-style-options" aria-labelledby="np-style-label np-style-current" aria-describedby="np-style-note" onClick={() => setStyleOpen((v) => !v)} disabled={busy} className="rounded-full pointer-coarse:h-11">
+                <span id="np-style-current">{ANSWER_STYLE_LABELS[style]}</span>
+              </Button>
+              <span id="np-style-note" className="text-caption text-muted-foreground">
+                {chosenStyle ? "Chosen by you" : suggested ? "Detected from your material. Tap to change." : "Change it if your answers look different."}
+              </span>
+            </div>
+            {styleOpen && (
+              <div id="np-style-options" role="radiogroup" aria-labelledby="np-style-label" className="flex flex-wrap gap-2">
+                {ANSWER_STYLES.map((option) => (
+                  <Button
+                    key={option}
+                    type="button"
+                    role="radio"
+                    aria-checked={option === style}
+                    variant={option === style ? "default" : "outline"}
+                    size="sm"
+                    className="rounded-full pointer-coarse:h-11"
+                    onClick={() => {
+                      setChosenStyle(option);
+                      setStyleOpen(false);
+                      setTimeout(() => document.getElementById("np-style-toggle")?.focus(), 0);
+                    }}
+                  >
+                    {ANSWER_STYLE_LABELS[option]}
+                  </Button>
+                ))}
+              </div>
+            )}
           </div>
         </CardContent>
       </Card>

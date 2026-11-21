@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { buildReport, createPackBuilder, type BuildOutcome, type BuildReport, type PackBuilder, type SourceInput, type StepStatus } from "@learning-os/pack-builder";
+import { ANSWER_STYLES, ANSWER_STYLE_LABELS, PROFILE_FOR_STYLE, styleOfProfile, type AnswerStyle, buildReport, createPackBuilder, type BuildOutcome, type BuildReport, type PackBuilder, type SourceInput, type StepStatus } from "@learning-os/pack-builder";
 import type { Pack } from "@learning-os/schema";
 import { getKernel, getModelRoutes, useRuntime } from "@/ai/runtime";
 import { loadProfiles, loadPromptSet } from "@/ai/packBuilderData";
@@ -69,6 +69,7 @@ export function PackBuilderLab() {
   const [text, setText] = useState("");
   const [title, setTitle] = useState("");
   const [profileId, setProfileId] = useState(profiles[0]?.id ?? "");
+  const [subject, setSubject] = useState("");
   const [level, setLevel] = useState("Introductory");
   const [language, setLanguage] = useState("en");
   const [tier, setTier] = useState<"standard" | "deep">("standard");
@@ -183,7 +184,7 @@ export function PackBuilderLab() {
     setOutcome(null);
     setReport(null);
     await execute((builder, signal) =>
-      builder.start({ sources, buildId, signal, options: { title: title || file?.name.replace(/\.pdf$/i, "") || "Untitled pack", profile, level, language, tier, steps: { diagrams, verify } } }),
+      builder.start({ sources, buildId, signal, options: { title: title || file?.name.replace(/\.pdf$/i, "") || "Untitled pack", profile, ...(subject.trim() ? { subject: subject.trim() } : {}), level, language, tier, steps: { diagrams, verify } } }),
     );
   }
 
@@ -272,14 +273,18 @@ export function PackBuilderLab() {
               <Input id="pb-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={file?.name ?? "Untitled pack"} />
             </Field>
             <Field>
-              <FieldLabel htmlFor="pb-profile">Subject profile</FieldLabel>
-              <select id="pb-profile" value={profileId} onChange={(e) => setProfileId(e.target.value)} className="h-9 rounded-md border bg-background px-3 text-body pointer-coarse:h-11">
-                {profiles.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
+              <FieldLabel htmlFor="pb-profile">Answer style</FieldLabel>
+              <select id="pb-profile" value={styleOfProfile(profileId)} onChange={(e) => setProfileId(PROFILE_FOR_STYLE[e.target.value as AnswerStyle])} className="h-9 rounded-md border bg-background px-3 text-body pointer-coarse:h-11">
+                {ANSWER_STYLES.map((style) => (
+                  <option key={style} value={style}>
+                    {ANSWER_STYLE_LABELS[style]}
                   </option>
                 ))}
               </select>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="pb-subject">Subject</FieldLabel>
+              <Input id="pb-subject" value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Contract law" />
             </Field>
             <Field>
               <FieldLabel htmlFor="pb-level">Level</FieldLabel>

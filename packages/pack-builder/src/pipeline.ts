@@ -90,6 +90,7 @@ export function resolveOptions(input: BuildOptionsInput): BuildOptions {
   return {
     title: cleanSetting(input.title, 120) || "Untitled pack",
     profile,
+    ...(cleanSetting(input.subject ?? "", 80) ? { subject: cleanSetting(input.subject ?? "", 80) } : {}),
     level: cleanSetting(input.level ?? "General", 60) || "General",
     language: cleanSetting(input.language ?? "en", 20) || "en",
     tier: input.tier ?? "standard",
@@ -251,7 +252,7 @@ export function createPackBuilder(deps: PackBuilderDeps): PackBuilder {
     }
 
     const profile = state.options.profile;
-    const baseVars = { title: state.options.title, subject: profile.name, level: state.options.level, language: state.options.language };
+    const baseVars = { title: state.options.title, subject: state.options.subject ?? profile.name, level: state.options.level, language: state.options.language };
     const conceptById = new Map(state.outline.map((c) => [c.id, c]));
     const refreshConcepts = () => {
       conceptById.clear();

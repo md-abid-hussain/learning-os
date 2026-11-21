@@ -34,7 +34,7 @@ rules_version = '2';
 //                                   createdBy, createdAt, workspaceName. The 128-bit code is the capability.
 // workspaces/{wid}/batches/{bid}    name, courseIds, createdBy, createdAt
 // workspaces/{wid}/sources/{sid}    title, kind, outline, pageCount?, mimeType?, sizeBytes?, createdBy, createdAt, updatedAt  (staff only)
-// workspaces/{wid}/packs/{pid}      title, subjectProfile, level, language, currentVersion, visibility
+// workspaces/{wid}/packs/{pid}      title, subjectProfile, subject (optional), level, language, currentVersion, visibility
 //                                   (draft|assigned|published|archived), assignedBatchIds, createdBy, createdAt, updatedAt
 // .../packs/{pid}/versions/{v}      manifest: version, status (draft|published|retired), schemaVersion, counts, chunkIds,
 //                                   conceptIndex, checksum?, publishedAt?, retiredAt?, createdBy, createdAt.
@@ -343,9 +343,10 @@ service cloud.firestore {
 
     function isValidPack(data) {
       return hasRequiredFields(['title', 'subjectProfile', 'level', 'language', 'currentVersion', 'visibility', 'assignedBatchIds', 'createdBy', 'createdAt', 'updatedAt']) &&
-             hasOnlyAllowedFields(['title', 'subjectProfile', 'level', 'language', 'currentVersion', 'visibility', 'assignedBatchIds', 'createdBy', 'createdAt', 'updatedAt']) &&
+             hasOnlyAllowedFields(['title', 'subjectProfile', 'subject', 'level', 'language', 'currentVersion', 'visibility', 'assignedBatchIds', 'createdBy', 'createdAt', 'updatedAt']) &&
              isStr(data.title, 1, 120) &&
              isStr(data.subjectProfile, 1, 40) &&
+             (!('subject' in data) || isStr(data.subject, 1, 80)) &&
              isStr(data.level, 1, 40) &&
              isStr(data.language, 2, 16) &&
              isBoundedInt(data.currentVersion, 0, 99999) &&

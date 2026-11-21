@@ -127,6 +127,7 @@ export function assemblePack(state: BuildState): AssembleResult {
     id: options.packId ?? options.previous?.packId ?? slug(options.title, "pack"),
     title: options.title,
     subjectProfile: options.profile.id,
+    ...(options.subject ? { subject: options.subject } : {}),
     level: options.level,
     language: options.language,
     concepts,

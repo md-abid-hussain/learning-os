@@ -10,6 +10,7 @@ import {
   where,
   writeBatch,
   type Firestore,
+  deleteField,
 } from "firebase/firestore";
 import {
   PackDocSchema,
@@ -131,7 +132,9 @@ export async function publishPack(deps: PackStoreDeps, workspaceId: string, pack
   const pack = stored.pack;
 
   const packRef = doc(db, "workspaces", workspaceId, "packs", packId);
-  const meta = { title: pack.title, subjectProfile: pack.subjectProfile, level: pack.level, language: pack.language };
+  // A republish without a subject must not leave an earlier one on the document.
+  const clearSubject = pack.subject ? {} : { subject: deleteField() };
+  const meta = { title: pack.title, subjectProfile: pack.subjectProfile, ...(pack.subject ? { subject: pack.subject } : {}), level: pack.level, language: pack.language };
   // Check the pack fields against the document limits before anything is sent.
   const draftPack = PackDocSchema.safeParse({
     ...meta,
@@ -225,9 +228,9 @@ export async function publishPack(deps: PackStoreDeps, workspaceId: string, pack
       const before = (existing.exists() ? (existing.get("assignedBatchIds") as string[] | undefined) : undefined) ?? [];
       const union = existingVisibility === "assigned" ? [...new Set([...before, ...audience])].slice(0, 50) : audience;
       if (existingVisibility === "published") throw new PackStoreError("stale", "That pack is already published to everyone.");
-      publish.update(packRef, { ...meta, currentVersion: version, visibility: "assigned", assignedBatchIds: union, updatedAt: serverTimestamp() });
+      publish.update(packRef, { ...meta, ...clearSubject, currentVersion: version, visibility: "assigned", assignedBatchIds: union, updatedAt: serverTimestamp() });
     } else {
-      publish.update(packRef, { ...meta, currentVersion: version, visibility: existingVisibility === "assigned" ? "assigned" : "published", updatedAt: serverTimestamp() });
+      publish.update(packRef, { ...meta, ...clearSubject, currentVersion: version, visibility: existingVisibility === "assigned" ? "assigned" : "published", updatedAt: serverTimestamp() });
     }
     await bounded(publish.commit(), timeoutMs);
 
@@ -383,6 +386,7 @@ export async function downloadPack(deps: PackStoreDeps, workspaceId: string, pac
       id: packId,
       title: packSnap.get("title"),
       subjectProfile: packSnap.get("subjectProfile"),
+      subject: packSnap.get("subject") ?? undefined,
       level: packSnap.get("level"),
       language: packSnap.get("language"),
       concepts: sections.concepts,

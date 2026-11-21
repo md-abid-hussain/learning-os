@@ -65,6 +65,8 @@ export interface BuilderJob {
   kind: "draft" | "build";
   title: string;
   profileId: string;
+  /** What the learner is studying, in their words. Absent on jobs saved before it existed. */
+  subject?: string;
   level: string;
   language: string;
   tier: "standard" | "deep";

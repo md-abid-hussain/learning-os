@@ -373,6 +373,7 @@ export const PackDocSchema = z
   .strictObject({
     title: z.string().min(1).max(LIMITS.title),
     subjectProfile: z.string().min(1).max(LIMITS.profileField),
+    subject: z.string().min(1).max(LIMITS.name).optional(),
     level: z.string().min(1).max(LIMITS.profileField),
     language: z.string().min(2).max(16),
     currentVersion: boundedInt(0, LIMITS.version),

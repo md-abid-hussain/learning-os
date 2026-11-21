@@ -44,6 +44,8 @@ export interface PreviousBuild {
 export interface BuildOptions {
   title: string;
   profile: SubjectProfile;
+  /** The learner's own words for what they study; the prompts use it in place of the profile name. */
+  subject?: string;
   level: string;
   language: string;
   tier: ModelTier;

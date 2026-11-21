@@ -109,3 +109,35 @@ describe("New pack", () => {
     expect(remove.getAttribute("aria-describedby")).toBeTruthy();
   });
 });
+
+describe("New pack: subject, level and answer style", () => {
+  const SUBJECT = /Contract law, Spring Boot/;
+  it("has no subject list: subject is free text, level has three options, answer style has five", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    expect(screen.queryByText("Subject profile")).toBeNull();
+    expect(screen.queryByRole("option", { name: "Medicine" })).toBeNull();
+    expect(screen.getByLabelText("Subject").tagName).toBe("INPUT");
+    const levels = Array.from((screen.getByLabelText("Level (optional)") as HTMLSelectElement).options).map((o) => o.text);
+    expect(levels).toEqual(["Not specified", "Beginner", "Intermediate", "Advanced"]);
+    await user.click(screen.getByRole("button", { name: /Facts and concepts$/ }));
+    expect(screen.getAllByRole("radio").map((r) => r.textContent)).toEqual(["Calculations", "Facts and concepts", "Written answers", "Code", "Language practice"]);
+  });
+
+  it("detects the answer style from the subject and notes, lets the person change it, and sends all three to the build", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.type(screen.getByLabelText("Pack title"), "Services");
+    await user.type(screen.getByPlaceholderText(SUBJECT), "Spring Boot");
+    await user.click(screen.getByRole("button", { name: "Paste text" }));
+    fireEvent.change(screen.getByLabelText("Pasted text"), { target: { value: "In Python a function takes a variable and a loop walks an array; recursion and debug output follow from the algorithm. ".repeat(5) } });
+    expect(screen.getByRole("button", { name: /Code$/ })).toBeTruthy();
+    expect(screen.getByText(/Detected from your material/)).toBeTruthy();
+    await user.selectOptions(screen.getByLabelText("Level (optional)"), "Advanced");
+    await user.click(screen.getByRole("button", { name: /Code$/ }));
+    await user.click(screen.getByRole("radio", { name: "Written answers" }));
+    expect(screen.getByText("Chosen by you")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Build pack" }));
+    expect((startBuild.mock.calls as unknown as unknown[][])[0]![0]).toMatchObject({ subject: "Spring Boot", level: "Advanced", profileId: "humanities" });
+  });
+});
