@@ -10,6 +10,9 @@ Packs contain text, diagrams and audio lessons, and must sync to every member's 
 ## Decision
 Store all pack content, including media, as chunk documents under `packs/{pid}/versions/{v}/chunks/{c}`, each at most 900 KB. Diagrams are SVG text. Audio is encoded to Opus in the browser and stored as Firestore `Bytes`. Original source files are not uploaded: they stay on the uploader's device (OPFS), and only extracted outlines and metadata go to Firestore. Access goes through a `MediaStore` interface.
 
+## Amendment (2026-11-21, MD-299): audio lessons sit beside the versions
+A published version never changes, and audio lessons are made after a pack is published, so audio is **not** stored under `versions/{v}/chunks`. Each lesson is a document at `packs/{pid}/audio/{aid}` (concept, mode, transcript lines with start times, duration, size, checksum) with its audio as chunk documents at `packs/{pid}/audio/{aid}/chunks/{c}`: Opus in an Ogg file, each chunk at most 800 KB (the limit stays 900 KB), at most 8 chunks (about 40 minutes at the 24 kbit/s the app uses; a lesson is capped at 30 minutes). Staff create and delete lessons and chunks in one batch; a lesson is never edited; whoever can read the pack reads them. Text and diagram chunks are unchanged. Spike S5 measured about 0.9 MB for 5 minutes, so the "about 8 minutes at 32 kbps" estimate here is replaced by that figure.
+
 ## Options Considered
 
 ### Option A: Firestore chunks
