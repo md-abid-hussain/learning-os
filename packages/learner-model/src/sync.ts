@@ -97,6 +97,11 @@ export interface SyncDeps extends LoadDeps {
   clock: Clock;
   batch?: BatchOptions;
   tzOffsetMinutes?: number;
+  /**
+   * Applied to every valid event downloaded from another device before it is stored. Used to give events from a device that
+   * still writes bare pack ids the workspace-scoped key this one uses (MD-343).
+   */
+  upgradeEvent?: (event: StudyEvent) => StudyEvent;
 }
 
 export interface SyncOptions {
@@ -172,7 +177,7 @@ export async function syncOnce(deps: SyncDeps, options: SyncOptions = {}): Promi
       const valid: StudyEvent[] = [];
       for (const raw of Array.isArray(session.events) ? (session.events as unknown[]) : []) {
         const parsed = StudyEventSchema.safeParse(raw);
-        if (parsed.success) valid.push(parsed.data);
+        if (parsed.success) valid.push(deps.upgradeEvent ? deps.upgradeEvent(parsed.data) : parsed.data);
         else result.invalidEvents += 1;
       }
       result.downloadedEvents += await deps.store.append(valid, { remote: true });

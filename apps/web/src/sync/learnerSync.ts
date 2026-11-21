@@ -5,7 +5,8 @@ import { setSyncState } from "../ai/runtime";
 import { storage } from "../lib/storage";
 import { createSyncController, type SyncController } from "./controller";
 import { createFirestoreTransport } from "./firestoreTransport";
-import { workspaceOfPack } from "./packOrigins";
+import { splitStateDocId } from "@learning-os/schema";
+import { adoptLegacyPackId, isPackOnServer } from "./packOrigins";
 
 /**
  * Learner sync for the signed-in person: one `syncOnce` round when the app starts, when the connection comes back,
@@ -39,7 +40,8 @@ const stores = new Map<string, Stores>();
 export function learnerStorage(uid: string): Stores {
   let opened = stores.get(uid);
   if (!opened) {
-    opened = openDexieStorage(`learning-os-learner-${uid}`);
+    // Study data from before pack ids were scoped to a workspace (MD-343) is rewritten once, when the database is upgraded.
+    opened = openDexieStorage(`learning-os-learner-${uid}`, undefined, (packKey) => adoptLegacyPackId(uid, packKey));
     stores.set(uid, opened);
   }
   return opened;
@@ -69,7 +71,19 @@ export function startLearnerSync(db: Firestore, uid: string): void {
     snapshots,
     clock: systemClock,
     tzOffsetMinutes: -new Date().getTimezoneOffset(),
-    transport: createFirestoreTransport({ db, uid, workspaceOf: (packId) => workspaceOfPack(uid, packId) }),
+    // A device that still writes bare pack ids sends events too: give them the same key as this device's own.
+    upgradeEvent: (event) => {
+      const packId = adoptLegacyPackId(uid, event.packId);
+      return packId === event.packId ? event : { ...event, packId };
+    },
+    transport: createFirestoreTransport({
+      db,
+      uid,
+      workspaceOf: (packKey) => {
+        const scoped = splitStateDocId(packKey);
+        return scoped !== null && isPackOnServer(uid, scoped.workspaceId, scoped.packId) ? scoped.workspaceId : null;
+      },
+    }),
   };
   const controller = createSyncController({
     run: ({ force }) => syncOnce(deps, { force }),

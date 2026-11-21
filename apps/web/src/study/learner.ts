@@ -22,9 +22,12 @@ export interface StudyDeps {
 
 const listeners = new Set<(packId: string, source: unknown) => void>();
 
-/** Current state of a pack from the local log. */
-export function loadStudyState(packId: string, use: StudyDeps): Promise<PackState> {
-  return loadPackState({ store: use.events, snapshots: use.snapshots }, packId);
+/**
+ * Current state of a pack from the local log. `packKey` is `stateDocId(workspaceId, packId)`: pack ids are only unique
+ * inside one workspace, so the learner model keys everything by both (MD-343).
+ */
+export function loadStudyState(packKey: string, use: StudyDeps): Promise<PackState> {
+  return loadPackState({ store: use.events, snapshots: use.snapshots }, packKey);
 }
 
 export interface Recorded {

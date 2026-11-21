@@ -15,7 +15,7 @@ import {
 } from "firebase/firestore";
 import { z } from "zod";
 import type { DownloadResult, ProgressSummary, SessionBatch, SyncTransport } from "@learning-os/learner-model";
-import { EVENT_SCHEMA_VERSION, EventBatchSchema, ProgressDocSchema, progressDocId } from "@learning-os/schema";
+import { EVENT_SCHEMA_VERSION, EventBatchSchema, ProgressDocSchema, progressDocId, splitStateDocId } from "@learning-os/schema";
 
 /*
  * The Firestore side of learner sync (system design 3.1 and 3.2). Relative imports only, so the emulator tests in
@@ -41,8 +41,9 @@ export interface FirestoreTransportOptions {
   /**
    * The workspace a pack's teacher summary goes to, or null when the pack is not in any workspace on the server
    * (a local-only pack has nobody to report to). Null keeps the summary pending without counting as a failure.
+   * It is given the summary's pack key: "workspaceId~packId" (`stateDocId`), or a bare pack id from older data.
    */
-  workspaceOf(packId: string): string | null;
+  workspaceOf(packKey: string): string | null;
   /** Give up waiting for the server after this long. Default 20 s. */
   timeoutMs?: number;
   /** Sessions per page when downloading. Default 50. */
@@ -178,13 +179,18 @@ export function createFirestoreTransport(options: FirestoreTransportOptions): Sy
     },
 
     async writeSummary(summary: ProgressSummary): Promise<void> {
+      const scoped = splitStateDocId(summary.packId);
+      const packId = scoped?.packId ?? summary.packId;
       const workspaceId = options.workspaceOf(summary.packId);
       if (workspaceId === null) throw new SyncError("no-workspace", `Pack ${summary.packId} is not in a workspace on the server.`);
-      const id = progressDocId(uid, summary.packId);
+      // The pack key names its workspace; a summary never goes to a different one.
+      if (scoped !== null && scoped.workspaceId !== workspaceId) throw new SyncError("invalid", `Summary of ${summary.packId} does not belong to workspace ${workspaceId}.`);
+      const id = progressDocId(uid, packId);
       const key = `${workspaceId}/${id}`;
       // An older write of this summary is still queued; the newer one waits for the next round (the pack stays pending).
       if (summaryWrites.has(key)) throw new SyncError("in-flight", "An earlier summary write has not finished.");
-      const data = { ...summary, uid, updatedAt: serverTimestamp() };
+      // The document holds the bare pack id: it lives inside the workspace already.
+      const data = { ...summary, packId, uid, updatedAt: serverTimestamp() };
       const checked = ProgressDocSchema.safeParse(data);
       if (!checked.success) throw new SyncError("invalid", `Summary of ${summary.packId} is not a valid document: ${checked.error.message}`);
       summaryWrites.add(key);

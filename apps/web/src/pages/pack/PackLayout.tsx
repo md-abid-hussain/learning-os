@@ -2,7 +2,7 @@ import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { Link, Outlet, useParams } from "react-router";
 import { Package } from "lucide-react";
 import type { PackState, StudyEvent, EventInput } from "@learning-os/learner-model";
-import type { Pack } from "@learning-os/schema";
+import { stateDocId, type Pack } from "@learning-os/schema";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -48,7 +48,8 @@ export function PackLayout() {
   const { packId = "" } = useParams();
   const { workspace } = useWorkspace();
   const record = usePackRecord(workspace, packId);
-  const study = usePackState(packId, useStudyDeps());
+  // Pack ids are only unique inside one workspace, so study data is keyed by both (MD-343).
+  const study = usePackState(stateDocId(workspace.id, packId), useStudyDeps());
 
   const stored = record.load.status === "ready" ? record.load.value : null;
   const ready = record.load.status === "ready" && study.status === "ready" && stored !== null;
