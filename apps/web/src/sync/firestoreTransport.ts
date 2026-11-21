@@ -160,6 +160,18 @@ export function createFirestoreTransport(options: FirestoreTransportOptions): Sy
     }
   }
 
+  /**
+   * True when the server says the pack has no document in the workspace, or refuses to let this learner read it (the rules
+   * refuse a read of a document that does not exist); any other failure of the check (offline, timeout) counts as "not missing".
+   */
+  async function packMissing(workspaceId: string, packId: string): Promise<boolean> {
+    try {
+      return !(await withTimeout(getDocFromServer(doc(db, "workspaces", workspaceId, "packs", packId)), timeoutMs)).exists();
+    } catch (error) {
+      return codeOf(error) === "permission-denied";
+    }
+  }
+
   return {
     uploadSession(session) {
       // Retried while the first try is still queued: wait for that one instead of queueing the same write again.
@@ -195,6 +207,7 @@ export function createFirestoreTransport(options: FirestoreTransportOptions): Sy
         try {
           snap = await withTimeout(getDocsFromServer(q), timeoutMs);
         } catch (error) {
+          if (page === 0) throw error; // nothing delivered yet: an ordinary failed download
           // Keep what the earlier pages delivered; the next round continues from the cursor.
           return { sessions, cursor: next, error };
         }
@@ -241,8 +254,11 @@ export function createFirestoreTransport(options: FirestoreTransportOptions): Sy
       try {
         await withTimeout(write, timeoutMs);
       } catch (error) {
-        // The pack's document is not (yet) in this workspace, so the rules refuse the summary: nothing to report to yet, not a fault.
-        if (codeOf(error) === "permission-denied") throw new SyncError("no-workspace", `Pack ${summary.packId} has no document in workspace ${workspaceId} yet.`, { cause: error });
+        // The rules refuse a summary for a pack whose document is not in the workspace (not published or downloaded there yet):
+        // nothing to report to yet, not a fault. Any other refusal is still reported.
+        if (codeOf(error) === "permission-denied" && (await packMissing(workspaceId, packId))) {
+          throw new SyncError("no-workspace", `Pack ${summary.packId} has no document in workspace ${workspaceId} yet.`, { cause: error });
+        }
         throw error;
       }
     },

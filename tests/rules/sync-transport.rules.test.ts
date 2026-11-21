@@ -143,7 +143,7 @@ describe("downloadSessions", () => {
     expect(one.sessions.length + two.sessions.length + three.sessions.length).toBe(5);
   });
 
-  it("skips a document of an unknown version, reports it, and still moves past it", async () => {
+  it("stops at a document of an unknown version, reports it, and does not move past it", async () => {
     const skipped: string[] = [];
     const t = make({ onSkipped: (info) => skipped.push(info.sessionId) });
     await environment().withSecurityRulesDisabled(async (context) => {
@@ -161,9 +161,11 @@ describe("downloadSessions", () => {
     const good = session("jjjjjjjj");
     await t.uploadSession(good);
     const result = await t.downloadSessions(null);
+    // The cursor stays before the unreadable document: a newer app can still read it, and nothing after it is passed over silently.
     expect(skipped).toEqual(["s_future_1"]);
-    expect(result.sessions.map((s) => s.id)).toEqual([good.id]);
-    expect((await t.downloadSessions(result.cursor)).sessions).toEqual([]);
+    expect(result.error).toMatchObject({ code: "invalid" });
+    expect(result.cursor).toBeNull();
+    expect(result.sessions.length).toBeLessThanOrEqual(1);
   });
 
   it("a person only ever sees their own sessions", async () => {
@@ -230,7 +232,9 @@ describe("writeSummary", () => {
   it("is refused for a pack that is not in the workspace", async () => {
     const events = session("oooooooo", 1, "ghostpack").events;
     const summary = summarise(await loadPlain(events, "ghostpack"), T0);
-    await assertFails(make({ workspaceOf: () => W }).writeSummary(summary));
+    // The rules refuse it, and because the pack has no document there the transport reports the quiet "nothing to report to yet".
+    await expect(make({ workspaceOf: () => W }).writeSummary(summary)).rejects.toMatchObject({ code: "no-workspace" });
+    expect((await getDoc(doc(dbFor("teacher"), `workspaces/${W}/progress/nina_ghostpack`))).exists()).toBe(false);
   });
 
   it("cannot write another learner's summary", async () => {

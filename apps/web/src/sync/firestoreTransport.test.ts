@@ -94,12 +94,23 @@ describe("a refused session", () => {
 });
 
 describe("summary for a pack missing from the workspace", () => {
-  it("is quiet, not attention", async () => {
+  const summary = { v: 1, modelVersion: 1, packId: "p1", asOf: 1, mastery: {}, counts: { events: 0 }, lastActive: null } as never;
+  const make = () => createFirestoreTransport({ db, uid: "u", workspaceOf: () => "w1" });
+
+  it("is quiet, not attention, when the server confirms the pack has no document there", async () => {
     mocks.setDoc.mockRejectedValue(denied);
-    const transport = createFirestoreTransport({ db, uid: "u", workspaceOf: () => "w1" });
-    const summary = { v: 1, modelVersion: 1, packId: "p1", asOf: 1, mastery: {}, counts: { events: 0 }, lastActive: null } as never;
-    const error = await transport.writeSummary(summary).catch((e: unknown) => e);
-    expect(error).toMatchObject({ code: "no-workspace" });
+    mocks.getDocFromServer.mockResolvedValue({ exists: () => false });
+    await expect(make().writeSummary(summary)).rejects.toMatchObject({ code: "no-workspace" });
+  });
+
+  it("stays a reported refusal when the pack exists, or the check itself fails", async () => {
+    mocks.setDoc.mockRejectedValue(denied);
+    mocks.getDocFromServer.mockResolvedValue({ exists: () => true });
+    await expect(make().writeSummary(summary)).rejects.toBe(denied);
+    mocks.getDocFromServer.mockRejectedValue(new Error("offline"));
+    await expect(make().writeSummary(summary)).rejects.toBe(denied);
+    mocks.getDocFromServer.mockRejectedValue(denied); // the rules refuse reads of documents that do not exist
+    await expect(make().writeSummary(summary)).rejects.toMatchObject({ code: "no-workspace" });
   });
 });
 
@@ -115,6 +126,11 @@ describe("downloads", () => {
     expect(result.cursor).toBe("1:0:a");
     expect(result.error).toMatchObject({ code: "invalid" });
     expect(skipped).toHaveBeenCalledWith(expect.objectContaining({ sessionId: "b" }));
+  });
+
+  it("fail outright when the first page fails", async () => {
+    mocks.getDocsFromServer.mockRejectedValue(new Error("offline"));
+    await expect(createFirestoreTransport({ db, uid: "u", workspaceOf: () => null }).downloadSessions(null)).rejects.toThrow("offline");
   });
 
   it("keep earlier pages when a later page fails", async () => {
