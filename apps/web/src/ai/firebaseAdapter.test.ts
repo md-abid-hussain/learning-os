@@ -99,7 +99,7 @@ describe("cloud-only features", () => {
     expect(params.mode).toBe("ONLY_IN_CLOUD");
     expect(params.inCloudParams).toMatchObject({ model: "gemini-4-hydrogen", systemInstruction: "Be brief." });
     expect(params.inCloudParams.tools).toEqual([
-      { functionDeclarations: [{ name: "lookup", description: "Look up", parameters: { type: "object", properties: { q: { type: "string" } } } }] },
+      { functionDeclarations: [{ name: "lookup", description: "Look up", parametersJsonSchema: { type: "object", properties: { q: { type: "string" } } } }] },
       { codeExecution: {} },
       { googleSearch: {} },
     ]);
@@ -156,6 +156,42 @@ describe("cloud-only features", () => {
       { code: "print(4*3)", output: "12\n", outcome: "ok" },
       { code: "1/0", output: "ZeroDivisionError", outcome: "error" },
     ]);
+  });
+
+  it("sends standard JSON Schema as parametersJsonSchema and never as the narrower parameters field", async () => {
+    const schema = { type: "object", properties: { q: { anyOf: [{ type: "string" }, { type: "null" }] } }, additionalProperties: false };
+    await createFirebaseAdapter(defaultAi, () => DEFAULT_MODELS).generate(cloudReq({ functions: [{ name: "f", description: "d", parameters: schema }] }));
+    const declaration = calls[0]!.params.inCloudParams.tools[0].functionDeclarations[0];
+    expect(declaration.parametersJsonSchema).toEqual(schema);
+    expect(declaration).not.toHaveProperty("parameters");
+  });
+
+  it("reads the thought signature from the call's part, and sends it back on the same part", async () => {
+    const parts = [
+      { functionCall: { name: "a", args: { n: 1 } }, thoughtSignature: "SIG" },
+      { functionCall: { name: "b", args: {}, id: "x" } },
+    ];
+    streamChunks = [chunk(parts)];
+    finalResponse = { candidates: [{ content: { parts } }], functionCalls: () => parts.map((p) => p.functionCall), text: () => "" };
+    const adapter = createFirebaseAdapter(defaultAi, () => DEFAULT_MODELS);
+    const result = await adapter.generate(cloudReq({ functions: [{ name: "a", description: "d", parameters: {} }] }));
+    expect(result.functionCalls).toEqual([
+      { name: "a", args: { n: 1 }, thoughtSignature: "SIG" },
+      { name: "b", args: {}, id: "x" },
+    ]);
+    await adapter.generate(
+      cloudReq({
+        functions: [{ name: "a", description: "d", parameters: {} }],
+        history: [
+          { role: "user", parts: [{ type: "text", text: "Q" }] },
+          { role: "model", parts: result.functionCalls!.map((c) => ({ type: "functionCall" as const, ...c })) },
+        ],
+        parts: [{ type: "functionResponse", name: "a", response: { ok: true } }],
+      }),
+    );
+    const sent = lastRequest.contents[1].parts;
+    expect(sent[0]).toEqual({ type: "functionCall", functionCall: { name: "a", args: { n: 1 } }, thoughtSignature: "SIG" });
+    expect(sent[1]).toEqual({ type: "functionCall", functionCall: { name: "b", args: {}, id: "x" } });
   });
 
   it("refuses to drop tools or history from a request that could run on the device", async () => {

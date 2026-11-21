@@ -1,7 +1,7 @@
 import { z, type ZodType } from "zod";
 import { isAbortError } from "./ratelimit";
 import type { DoneResult, Kernel } from "./kernel";
-import type { CloudNeed, FunctionCall, FunctionDeclaration, Part, TaskKind, Turn } from "./types";
+import type { CloudNeed, FunctionCall, FunctionDeclaration, Part, TaskKind, Trace, Turn } from "./types";
 
 /**
  * The agent runner (ADR-010): a bounded tool loop on Firebase AI Logic function calling.
@@ -43,7 +43,7 @@ export type ToolOutcome = "ok" | "refused" | "invalid-args" | "error";
 
 export type AgentStep =
   | { type: "model"; index: number; text: string; calls: FunctionCall[]; result: DoneResult }
-  | { type: "tool"; index: number; call: FunctionCall; outcome: ToolOutcome; response: Record<string, unknown>; durationMs: number };
+  | { type: "tool"; index: number; /** The model step that asked for this call. */ modelIndex: number; call: FunctionCall; outcome: ToolOutcome; response: Record<string, unknown>; durationMs: number };
 
 export interface AgentOptions {
   kernel: Kernel;
@@ -70,7 +70,9 @@ export interface AgentResult {
   /** The last text the model wrote. */
   text: string;
   steps: AgentStep[];
-  usage: { inTokens: number; outTokens: number; modelCalls: number };
+  usage: { inTokens: number; outTokens: number; thoughtTokens: number; modelCalls: number; /** True when any turn had no counts from the SDK and the Kernel estimated them. */ estimated: boolean };
+  /** The Kernel trace of every model turn, in order: where each ran, the model, the latency and the attempts. */
+  traces: Trace[];
   /** Set when status is "failed": a KernelError, RateLimitedError or similar. */
   error?: unknown;
 }
@@ -114,7 +116,8 @@ export async function runAgent(options: AgentOptions): Promise<AgentResult> {
   const functions = options.tools.map(toDeclaration);
 
   const steps: AgentStep[] = [];
-  const usage = { inTokens: 0, outTokens: 0, modelCalls: 0 };
+  const usage = { inTokens: 0, outTokens: 0, thoughtTokens: 0, modelCalls: 0, estimated: false };
+  const traces: Trace[] = [];
   const emit = (step: AgentStep) => {
     steps.push(step);
     options.onStep?.(step);
@@ -124,6 +127,7 @@ export async function runAgent(options: AgentOptions): Promise<AgentResult> {
     text,
     steps,
     usage,
+    traces,
     ...(error !== undefined ? { error } : {}),
   });
 
@@ -162,9 +166,13 @@ export async function runAgent(options: AgentOptions): Promise<AgentResult> {
     usage.modelCalls += 1;
     usage.inTokens += result.usage.inTokens;
     usage.outTokens += result.usage.outTokens;
+    usage.thoughtTokens += result.usage.thoughtTokens ?? 0;
+    usage.estimated ||= result.usage.estimated;
+    traces.push(result.trace);
     lastText = result.text;
     const calls = result.functionCalls ?? [];
     index += 1;
+    const modelIndex = index;
     emit({ type: "model", index, text: result.text, calls, result });
 
     if (calls.length === 0) return finish("done", result.text);
@@ -202,7 +210,7 @@ export async function runAgent(options: AgentOptions): Promise<AgentResult> {
         }
       }
       index += 1;
-      emit({ type: "tool", index, call, outcome, response, durationMs: now() - started });
+      emit({ type: "tool", index, modelIndex, call, outcome, response, durationMs: now() - started });
       responses.push({ type: "functionResponse", name: call.name, response, ...(call.id ? { id: call.id } : {}) });
     }
 
@@ -211,7 +219,7 @@ export async function runAgent(options: AgentOptions): Promise<AgentResult> {
       role: "model",
       parts: [
         ...(result.text ? [{ type: "text" as const, text: result.text }] : []),
-        ...calls.map((call) => ({ type: "functionCall" as const, name: call.name, args: call.args, ...(call.id ? { id: call.id } : {}) })),
+        ...calls.map((call) => ({ type: "functionCall" as const, name: call.name, args: call.args, ...(call.id ? { id: call.id } : {}), ...(call.thoughtSignature ? { thoughtSignature: call.thoughtSignature } : {}) })),
       ],
     });
     pending = responses;

@@ -83,7 +83,12 @@ function toFirebasePart(part: KernelPart): FirebasePart {
     case "file":
       return { type: "inlineData", inlineData: { mimeType: part.mimeType, data: part.base64 } };
     case "functionCall":
-      return { type: "functionCall", functionCall: { name: part.name, args: part.args, ...(part.id ? { id: part.id } : {}) } };
+      // The signature sits on the part, next to the call, exactly where the model issued it.
+      return {
+        type: "functionCall",
+        functionCall: { name: part.name, args: part.args, ...(part.id ? { id: part.id } : {}) },
+        ...(part.thoughtSignature ? { thoughtSignature: part.thoughtSignature } : {}),
+      } as FirebasePart;
     case "functionResponse":
       return { type: "functionResponse", functionResponse: { name: part.name, response: part.response, ...(part.id ? { id: part.id } : {}) } };
   }
@@ -102,11 +107,12 @@ function toolsFor(req: Pick<GenerateRequest, "functions" | "codeExecution" | "se
   const tools: Tool[] = [];
   if (req.functions?.length) {
     tools.push({
-      functionDeclarations: req.functions.map((f) => ({
-        name: f.name,
-        description: f.description,
-        parameters: f.parameters as unknown as FunctionDeclaration["parameters"],
-      })),
+      // `parametersJsonSchema` takes standard JSON Schema (what Zod produces: additionalProperties, anyOf, $ref, ...).
+      // `parameters` is the narrower OpenAPI subset and rejects those. The SDK's types (3.1) predate the field, but it
+      // forwards the declaration to the API unchanged, so it is added by cast.
+      functionDeclarations: req.functions.map(
+        (f) => ({ name: f.name, description: f.description, parametersJsonSchema: f.parameters }) as unknown as FunctionDeclaration,
+      ),
     });
   }
   if (req.codeExecution) tools.push({ codeExecution: {} });
@@ -319,7 +325,13 @@ export function createFirebaseAdapter(ai: AI, models: () => ModelNames, options:
       const final = await response;
       usage ??= final.usageMetadata;
       const parts = final.candidates?.[0]?.content?.parts;
-      const calls = final.functionCalls();
+      // Read the calls from the raw parts, not `functionCalls()`, which drops the signature that sits on the part.
+      const calls = (parts ?? []).flatMap((part) => {
+        const p = part as { functionCall?: { name: string; args?: unknown; id?: string }; thoughtSignature?: string };
+        return p.functionCall
+          ? [{ name: p.functionCall.name, args: (p.functionCall.args ?? {}) as Record<string, unknown>, ...(p.functionCall.id ? { id: p.functionCall.id } : {}), ...(p.thoughtSignature ? { thoughtSignature: p.thoughtSignature } : {}) }]
+          : [];
+      });
       const grounding = final.candidates?.[0]?.groundingMetadata;
       const sources: GroundingSource[] = [];
       // A support points at the chunk's place in the SDK's list; a chunk with no web address is dropped from ours, so places shift.
@@ -335,14 +347,14 @@ export function createFirebaseAdapter(ai: AI, models: () => ModelNames, options:
       });
       const executions = codeExecutionsOf(parts);
       return {
-        text: text || (calls?.length ? "" : final.text()),
+        text: text || (calls.length ? "" : final.text()),
         source: final.inferenceSource === InferenceSource.ON_DEVICE ? "device" : "cloud",
         ...(final.inferenceSource === InferenceSource.ON_DEVICE ? { sampling: used } : {}),
         inTokens: usage?.promptTokenCount,
         outTokens: usage?.candidatesTokenCount,
         thoughtTokens: usage?.thoughtsTokenCount,
         totalTokens: usage?.totalTokenCount,
-        ...(calls?.length ? { functionCalls: calls.map((c) => ({ name: c.name, args: c.args as Record<string, unknown>, ...(c.id ? { id: c.id } : {}) })) } : {}),
+        ...(calls.length ? { functionCalls: calls } : {}),
         ...(sources.length ? { groundingSources: sources } : {}),
         ...(sources.length && supports.length ? { groundingSupports: supports } : {}),
         ...(executions.length ? { codeExecutions: executions } : {}),
