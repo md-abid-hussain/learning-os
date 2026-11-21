@@ -46,8 +46,13 @@ rules_version = '2';
 //
 // shares/{token}                    wid, pid, version, createdBy, createdAt  (copy-by-link; token is the capability)
 //
-// NOT covered by rules yet (denied by default): workspaces/{wid}/tests, .../tests/{tid}/submissions,
-// workspaces/{wid}/usageByUser. Their shape is not settled in the design.
+// workspaces/{wid}/tests/{tid}      title, packId, version, batchIds, questionIds, opensAt, closesAt, durationMinutes,
+//                                   showResults, createdBy, createdAt  (staff write; learners in the batches read)
+// .../tests/{tid}/submissions/{uid} uid, answers, deviceGrades?, flags?, startedAt, deviceSubmittedAt, submittedAt,
+//                                   then review?, reviewedAt?  (the learner creates it once and never changes it; staff add
+//                                   only review and reviewedAt)
+//
+// NOT covered by rules yet (denied by default): workspaces/{wid}/usageByUser. Its shape is not settled in the design.
 //
 // Rules cannot loop over lists or maps, so list elements and map values are only bounded by the
 // size of the collection and by Firestore's 1 MiB document limit; the element shapes are validated
@@ -346,6 +351,34 @@ service cloud.firestore {
              (!('dueAt' in data) || data.dueAt is timestamp) &&
              isStr(data.createdBy, 1, 128) &&
              data.createdAt is timestamp;
+    }
+
+    function isValidTest(data) {
+      return hasRequiredFields(['title', 'packId', 'version', 'batchIds', 'questionIds', 'opensAt', 'closesAt', 'durationMinutes', 'showResults', 'createdBy', 'createdAt']) &&
+             hasOnlyAllowedFields(['title', 'packId', 'version', 'batchIds', 'questionIds', 'opensAt', 'closesAt', 'durationMinutes', 'showResults', 'createdBy', 'createdAt']) &&
+             isStr(data.title, 1, 120) &&
+             isIdStr(data.packId) &&
+             isBoundedInt(data.version, 1, 99999) &&
+             data.batchIds is list && data.batchIds.size() >= 1 && data.batchIds.size() <= 50 &&
+             data.questionIds is list && data.questionIds.size() >= 1 && data.questionIds.size() <= 200 &&
+             data.opensAt is timestamp && data.closesAt is timestamp && data.opensAt < data.closesAt &&
+             isBoundedInt(data.durationMinutes, 1, 600) &&
+             data.showResults is bool &&
+             isStr(data.createdBy, 1, 128) &&
+             data.createdAt is timestamp;
+    }
+
+    // A learner's test. Written once; the teacher's review is added later by an update that touches nothing else.
+    function isValidSubmission(data, uid) {
+      return hasRequiredFields(['uid', 'answers', 'startedAt', 'deviceSubmittedAt', 'submittedAt']) &&
+             hasOnlyAllowedFields(['uid', 'answers', 'deviceGrades', 'flags', 'startedAt', 'deviceSubmittedAt', 'submittedAt']) &&
+             data.uid == uid &&
+             isBoundedMap(data.answers, 200) &&
+             (!('deviceGrades' in data) || isBoundedMap(data.deviceGrades, 200)) &&
+             (!('flags' in data) || isBoundedList(data.flags, 200)) &&
+             data.startedAt is int && data.startedAt >= 0 &&
+             data.deviceSubmittedAt is int && data.deviceSubmittedAt >= 0 &&
+             data.submittedAt is timestamp;
     }
 
     function isValidProgress(data) {
@@ -970,6 +1003,50 @@ service cloud.firestore {
       }
 
       // ===============================================================
+      // Tests and their submissions
+      // ===============================================================
+
+      match /tests/{tid} {
+        allow read: if isStaff(wid) ||
+                       (isMember(wid) && resource.data.batchIds.hasAny(memberData(wid).batchIds));
+        // A test is drawn from a published version, and only for batches that can read the pack.
+        allow create: if isStaff(wid) &&
+                         tid.matches('^[A-Za-z0-9_-]{1,64}$') &&
+                         isValidTest(request.resource.data) &&
+                         request.resource.data.createdBy == request.auth.uid &&
+                         isNow(request.resource.data.createdAt) &&
+                         packAudienceCovers(wid, request.resource.data.packId, request.resource.data.batchIds) &&
+                         get(versionPath(wid, request.resource.data.packId, string(request.resource.data.version))).data.status == 'published';
+        allow update: if isStaff(wid) &&
+                         isValidTest(request.resource.data) &&
+                         packAudienceCovers(wid, request.resource.data.packId, request.resource.data.batchIds) &&
+                         areImmutableFieldsUnchanged(['packId', 'version', 'questionIds', 'createdBy', 'createdAt']);
+        allow delete: if isStaff(wid);
+
+        match /submissions/{sid} {
+          allow read: if isStaff(wid) ||
+                         (isMember(wid) && sid == request.auth.uid);
+          // A learner of one of the test's batches, once, while the test is on or just after it closed (a device that was
+          // offline may sync late). They never write a review.
+          allow create: if isSignedInUser() &&
+                           hasRole(wid, ['learner']) &&
+                           sid == request.auth.uid &&
+                           isValidSubmission(request.resource.data, request.auth.uid) &&
+                           isNow(request.resource.data.submittedAt) &&
+                           get(/databases/$(database)/documents/workspaces/$(wid)/tests/$(tid)).data.batchIds.hasAny(memberData(wid).batchIds) &&
+                           request.time >= get(/databases/$(database)/documents/workspaces/$(wid)/tests/$(tid)).data.opensAt &&
+                           request.time < get(/databases/$(database)/documents/workspaces/$(wid)/tests/$(tid)).data.closesAt + duration.value(7, 'd');
+          // Staff confirm marks: only the review and its time change, and the answers stay as the learner left them.
+          allow update: if isStaff(wid) &&
+                           changedFieldsAreOnly(['review', 'reviewedAt']) &&
+                           request.resource.data.keys().hasAll(['review', 'reviewedAt']) &&
+                           isBoundedMap(request.resource.data.review, 200) &&
+                           isNow(request.resource.data.reviewedAt);
+          allow delete: if isStaff(wid);
+        }
+      }
+
+      // ===============================================================
       // Progress summaries: written by the learner for themselves, read by staff.
       // Raw events and notes are NOT here and stay private under users/{uid}.
       // ===============================================================
@@ -1030,8 +1107,7 @@ service cloud.firestore {
                         isAdminUp(resource.data.wid));
     }
 
-    // Everything else is denied, including workspaces/{wid}/tests, tests/{tid}/submissions and
-    // workspaces/{wid}/usageByUser until their rules are written and tested.
+    // Everything else is denied, including workspaces/{wid}/usageByUser until its rules are written and tested.
     match /{document=**} {
       allow read, write: if false;
     }

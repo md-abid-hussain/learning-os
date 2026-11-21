@@ -441,11 +441,14 @@ describe("collection-group query: my workspaces", () => {
   matrix("query every member of every workspace", (db) => getDocs(collectionGroup(db, "members")), []);
 });
 
+describe("tests and submissions (documents with no content: who may even ask)", () => {
+  matrix("read a test", (db) => getDoc(doc(db, ws("tests/t1"))), ["owner", "admin", "teacher"]);
+  matrix("create a test with the wrong shape", (db) => setDoc(doc(db, ws("tests/t1")), { title: "x" }), []);
+  matrix("read a submission", (db) => getDoc(doc(db, ws("tests/t1/submissions/lena"))), ["owner", "admin", "teacher", "learner"]);
+  matrix("write a submission with the wrong shape", (db) => setDoc(doc(db, ws("tests/t1/submissions/lena")), { answers: {} }), []);
+});
+
 describe("collections with no rules yet are denied to everyone", () => {
-  matrix("read a test", (db) => getDoc(doc(db, ws("tests/t1"))), []);
-  matrix("create a test", (db) => setDoc(doc(db, ws("tests/t1")), { title: "x" }), []);
-  matrix("read a submission", (db) => getDoc(doc(db, ws("tests/t1/submissions/lena"))), []);
-  matrix("write a submission", (db) => setDoc(doc(db, ws("tests/t1/submissions/lena")), { answers: {} }), []);
   matrix("read per-user usage", (db) => getDoc(doc(db, ws("usageByUser/lena_202611"))), []);
   matrix("write per-user usage", (db) => setDoc(doc(db, ws("usageByUser/lena_202611")), { cloudCalls: 1 }), []);
   matrix("read the top-level collection of workspaces", (db) => getDocs(collection(db, "workspaces")), []);
