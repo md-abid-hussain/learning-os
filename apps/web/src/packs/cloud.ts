@@ -39,4 +39,4 @@ export const publishToWorkspace = (uid: string, workspaceId: string, packId: str
 /** "Get packs": download every new or updated published pack of a workspace. */
 export const getPacks = (uid: string, workspaceId: string): Promise<RefreshResult> => refreshPacks(deps(uid), workspaceId);
 
-export const getOnePack = (uid: string, workspaceId: string, packId: string) => downloadPack(deps(uid), workspaceId, packId);
+export const getOnePack = (uid: string, workspaceId: string, packId: string, version?: number) => downloadPack(deps(uid), workspaceId, packId, version);

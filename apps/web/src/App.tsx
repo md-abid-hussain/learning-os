@@ -50,7 +50,6 @@ const STUBS: { app: AppId; path: string }[] = [
   { app: "planner", path: "planner" },
   { app: "home", path: "home" },
   { app: "builder", path: "builder/*" },
-  { app: "tests", path: "tests/*" },
   { app: "plan", path: "plan" },
 ];
 
@@ -72,6 +71,10 @@ const Versions = lazy(() => import("@/pages/builder/Versions").then((m) => ({ de
 const Members = lazy(() => import("@/pages/workspace/Members").then((m) => ({ default: m.Members })));
 const Batches = lazy(() => import("@/pages/workspace/Batches").then((m) => ({ default: m.Batches })));
 const Assignments = lazy(() => import("@/pages/workspace/Assignments").then((m) => ({ default: m.Assignments })));
+const Tests = lazy(() => import("@/pages/workspace/Tests").then((m) => ({ default: m.Tests })));
+const TestBuilder = lazy(() => import("@/pages/workspace/TestBuilder").then((m) => ({ default: m.TestBuilder })));
+const TestReview = lazy(() => import("@/pages/workspace/TestReview").then((m) => ({ default: m.TestReview })));
+const TestTake = lazy(() => import("@/pages/TestTake").then((m) => ({ default: m.TestTake })));
 const Join = lazy(() => import("@/pages/Join").then((m) => ({ default: m.Join })));
 const Policy = lazy(() => import("@/pages/workspace/Policy").then((m) => ({ default: m.Policy })));
 const WorkspaceUsagePage = lazy(() => import("@/pages/workspace/WorkspaceUsage").then((m) => ({ default: m.WorkspaceUsagePage })));
@@ -103,6 +106,11 @@ function Later({ children }: { children: ReactNode }) {
 
 function inShell(app: AppId | null, element: ReactNode) {
   return <ShellRoute>{app ? <RequireApp app={app}>{element}</RequireApp> : element}</ShellRoute>;
+}
+
+/** A focus layout: no shell, no dock. The page brings its own bar (a running test). */
+function focused(element: ReactNode) {
+  return <ShellRoute focus>{element}</ShellRoute>;
 }
 
 function NotFoundOutsideShell() {
@@ -156,6 +164,10 @@ export function App() {
         </Route>
         <Route path="/w/:wid/batches" element={inShell("batches", <Later><Batches /></Later>)} />
         <Route path="/w/:wid/assignments" element={inShell("assignments", <Later><Assignments /></Later>)} />
+        <Route path="/w/:wid/tests" element={inShell("tests", <Later><Tests /></Later>)} />
+        <Route path="/w/:wid/tests/new" element={inShell("tests", <Later><TestBuilder /></Later>)} />
+        <Route path="/w/:wid/tests/:testId/review" element={inShell("tests", <Later><TestReview /></Later>)} />
+        <Route path="/w/:wid/tests/:testId/take" element={focused(<Later><TestTake /></Later>)} />
         <Route path="/w/:wid/insights" element={inShell("insights", <Later><Insights /></Later>)} />
         <Route path="/w/:wid/usage" element={inShell("usage", <Later><WorkspaceUsagePage /></Later>)} />
         <Route path="/w/:wid/members" element={inShell("members", <Later><Members /></Later>)} />
