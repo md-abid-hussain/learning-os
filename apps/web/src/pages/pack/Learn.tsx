@@ -17,7 +17,7 @@ import { announce } from "@/lib/live";
 import { useViewport } from "@/lib/platform";
 import { storage } from "@/lib/storage";
 import { useTitle } from "@/lib/useTitle";
-import { learnPath, practicePath } from "@/study/paths";
+import { learnPath, practicePath, teachBackPath } from "@/study/paths";
 import { useReaderSelection } from "@/study/useReaderSelection";
 import { Page } from "../Page";
 import { usePack } from "./PackLayout";
@@ -173,6 +173,9 @@ export function Learn() {
         ) : (
           <span />
         )}
+        <Button asChild variant="outline" className="pointer-coarse:h-11 max-[599px]:w-full">
+          <Link to={teachBackPath(base, concept.id)}>Teach it back</Link>
+        </Button>
         <Button asChild className="pointer-coarse:h-11 max-[599px]:w-full">
           <Link to={practicePath(base, concept.id)}>
             Practice this concept
