@@ -74,6 +74,7 @@ const Batches = lazy(() => import("@/pages/workspace/Batches").then((m) => ({ de
 const Assignments = lazy(() => import("@/pages/workspace/Assignments").then((m) => ({ default: m.Assignments })));
 const Join = lazy(() => import("@/pages/Join").then((m) => ({ default: m.Join })));
 const Policy = lazy(() => import("@/pages/workspace/Policy").then((m) => ({ default: m.Policy })));
+const WorkspaceUsagePage = lazy(() => import("@/pages/workspace/WorkspaceUsage").then((m) => ({ default: m.WorkspaceUsagePage })));
 const Usage = lazy(() => import("@/pages/Usage").then((m) => ({ default: m.Usage })));
 const Insights = lazy(() => import("@/pages/workspace/Insights").then((m) => ({ default: m.Insights })));
 const BuildProgress = lazy(() => import("@/pages/builder/BuildProgress").then((m) => ({ default: m.BuildProgress })));
@@ -156,7 +157,7 @@ export function App() {
         <Route path="/w/:wid/batches" element={inShell("batches", <Later><Batches /></Later>)} />
         <Route path="/w/:wid/assignments" element={inShell("assignments", <Later><Assignments /></Later>)} />
         <Route path="/w/:wid/insights" element={inShell("insights", <Later><Insights /></Later>)} />
-        <Route path="/w/:wid/usage" element={inShell("usage", <Later><Usage showMoney title="Usage and savings" /></Later>)} />
+        <Route path="/w/:wid/usage" element={inShell("usage", <Later><WorkspaceUsagePage /></Later>)} />
         <Route path="/w/:wid/members" element={inShell("members", <Later><Members /></Later>)} />
         <Route path="/w/:wid/policy" element={inShell("policy", <Later><Policy /></Later>)} />
         <Route path="/join/:token" element={inShell(null, <Later><Join /></Later>)} />
