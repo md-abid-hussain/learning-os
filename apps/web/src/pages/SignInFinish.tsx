@@ -10,7 +10,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
 import { announce } from "@/lib/live";
 import { useTitle } from "@/lib/useTitle";
-import { homePath } from "@/shell/nav";
+import { homePath, pendingJoinLink } from "@/shell/nav";
 import { ProductMark } from "@/shell/ProductMark";
 import { useCurrentWorkspace } from "@/workspace/useWorkspace";
 
@@ -94,7 +94,7 @@ export function SignInFinish() {
     headingRef.current?.focus();
   }, [view]);
 
-  if (view === "done" && auth.status === "signed-in" && workspace) return <Navigate to={homePath(workspace)} replace />;
+  if (view === "done" && auth.status === "signed-in" && workspace) return <Navigate to={pendingJoinLink() ?? homePath(workspace)} replace />;
 
   const newLink = (
     <Button size="lg" className="h-10 w-full pointer-coarse:h-11" onClick={() => void sendLink()}>

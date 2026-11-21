@@ -20,6 +20,7 @@ import { getServices } from "../firebase";
 import { AuthError, classify } from "./errors";
 
 export { AuthError, type AuthFailure } from "./errors";
+import { clearJoinLink } from "@/shell/nav";
 import { storage } from "../lib/storage";
 import { flushLearnerSync, startLearnerSync, stopLearnerSync } from "../sync/learnerSync";
 import { openPersonalWorkspace, WorkspaceOpenError, type WorkspaceSummary } from "../workspace/bootstrap";
@@ -167,6 +168,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           await signOut(auth);
           // Nothing of this person's stays behind for the next one on this device.
           storage.remove(EMAIL_KEY);
+          clearJoinLink();
           clearSessionState();
         }),
     };

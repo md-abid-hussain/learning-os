@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
 import { ChevronRight } from "lucide-react";
@@ -13,6 +13,9 @@ import { Spinner } from "@/components/ui/spinner";
 import { announce } from "@/lib/live";
 import { messageFor, publishToWorkspace } from "@/packs/cloud";
 import { itemPath } from "@/builder/paths";
+import { getServices } from "@/firebase";
+import { assignPack } from "@/workspace/assignments";
+import { listBatches, type BatchRow } from "@/workspace/groups";
 import { useDraft } from "@/builder/useDraft";
 import { useWorkspace } from "@/shell/WorkspaceContext";
 
@@ -25,7 +28,20 @@ export function PublishDialog({ open, onClose, onPublished }: { open: boolean; o
   const [publishing, setPublishing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState("");
+  const [who, setWho] = useState<"everyone" | "batches">("everyone");
+  const [batches, setBatches] = useState<BatchRow[]>([]);
+  const [chosen, setChosen] = useState<string[]>([]);
   const blocked = draft.checks.length > 0;
+  // The batches to choose from (staff can read them all).
+  useEffect(() => {
+    const services = getServices();
+    if (!open || !services || workspace.type === "personal") return;
+    let alive = true;
+    listBatches(services.db, workspace.id).then((list) => alive && setBatches(list), () => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [open, workspace.id, workspace.type]);
   const personal = workspace.type === "personal";
   const { pack } = draft;
 
@@ -34,7 +50,18 @@ export function PublishDialog({ open, onClose, onPublished }: { open: boolean; o
     setPublishing(true);
     setError(null);
     try {
-      const result = await publishToWorkspace(user.uid, workspace.id, pack.id, draft.version);
+      const toBatches = who === "batches" ? chosen : undefined;
+      const result = await publishToWorkspace(user.uid, workspace.id, pack.id, draft.version, toBatches);
+      if (toBatches) {
+        // Learners find a batch pack through its assignment, so the publish is not finished until it is assigned.
+        const services = getServices();
+        try {
+          if (!services) throw new Error("offline");
+          await assignPack(services.db, { uid: user.uid }, workspace.id, { packId: pack.id, version: result.version, batchIds: toBatches });
+        } catch {
+          toast("Published, but it wasn't assigned. Assign it from Assignments.");
+        }
+      }
       toast(`Version ${result.version} published`);
       announce(`Version ${result.version} published.`);
       onPublished(result.version);
@@ -82,19 +109,29 @@ export function PublishDialog({ open, onClose, onPublished }: { open: boolean; o
               <fieldset className="space-y-2">
                 <legend className="mb-1 text-body font-medium">Who gets it</legend>
                 <label className="flex items-start gap-3 rounded-lg border p-3 pointer-coarse:min-h-11">
-                  <input type="radio" name="who" checked readOnly className="mt-1 size-4" />
+                  <input type="radio" name="who" checked={who === "everyone"} onChange={() => setWho("everyone")} className="mt-1 size-4" />
                   <span>
                     <span className="block text-body font-medium">Everyone in {workspace.name}</span>
                     <span className="block text-caption text-muted-foreground">Learners get it on their devices and can study offline</span>
                   </span>
                 </label>
-                <label className="flex items-start gap-3 rounded-lg border p-3 text-muted-foreground">
-                  <input type="radio" name="who" disabled aria-describedby="who-batches" className="mt-1 size-4" />
+                <label className="flex items-start gap-3 rounded-lg border p-3 pointer-coarse:min-h-11">
+                  <input type="radio" name="who" checked={who === "batches"} disabled={batches.length === 0} onChange={() => setWho("batches")} aria-describedby="who-batches" className="mt-1 size-4" />
                   <span>
                     <span className="block text-body font-medium">Batches I choose</span>
-                    <span id="who-batches" className="block text-caption">Assign a pack to batches from Assignments, once you have created batches.</span>
+                    <span id="who-batches" className="block text-caption text-muted-foreground">{batches.length === 0 ? "Create a batch first, on the Batches screen." : "Only learners in those batches get it"}</span>
                   </span>
                 </label>
+                {who === "batches" && (
+                  <div className="space-y-2 rounded-lg border p-3">
+                    {batches.map((b) => (
+                      <label key={b.id} className="flex items-center gap-3 pointer-coarse:min-h-11">
+                        <input type="checkbox" checked={chosen.includes(b.id)} onChange={(e) => setChosen((c) => (e.target.checked ? [...c, b.id] : c.filter((x) => x !== b.id)))} className="size-4" />
+                        <span className="text-body">{b.name}</span>
+                      </label>
+                    ))}
+                  </div>
+                )}
               </fieldset>
             )}
             <Field>
@@ -115,9 +152,9 @@ export function PublishDialog({ open, onClose, onPublished }: { open: boolean; o
               <Button variant="ghost" onClick={onClose} disabled={publishing}>
                 Cancel
               </Button>
-              <Button onClick={() => void publish()} disabled={publishing || !runtime.online || draft.readOnly} aria-busy={publishing}>
+              <Button onClick={() => void publish()} disabled={publishing || !runtime.online || draft.readOnly || (who === "batches" && chosen.length === 0)} aria-busy={publishing}>
                 {publishing && <Spinner aria-hidden />}
-                {publishing ? "Publishing…" : personal ? "Publish for me" : `Publish to ${workspace.name}`}
+                {publishing ? "Publishing…" : personal ? "Publish for me" : who === "batches" ? `Publish to ${chosen.length} ${chosen.length === 1 ? "batch" : "batches"}` : `Publish to ${workspace.name}`}
               </Button>
             </DialogFooter>
           </>
