@@ -4,6 +4,8 @@ export const learnPath = (base: string, conceptId: string) => `${base}/learn/${c
 export const teachBackPath = (base: string, conceptId: string) => `${learnPath(base, conceptId)}/teach-back`;
 /** `setId` is a concept id for "this concept's questions", or nothing for the whole pack. */
 export const practicePath = (base: string, setId?: string) => (setId ? `${base}/practice/${setId}` : `${base}/practice`);
+/** Listen (S6.1): a pack's audio lessons. `conceptId` brings that concept's lessons first. */
+export const listenPath = (base: string, conceptId?: string) => (conceptId ? `${base}/listen?concept=${encodeURIComponent(conceptId)}` : `${base}/listen`);
 export const cardsPath = (base: string, conceptId?: string) => (conceptId ? `${base}/cards?concept=${encodeURIComponent(conceptId)}` : `${base}/cards`);
 
 /** Research (S6.3). A concept's page links here with its question and where an answer can be saved as a note. */

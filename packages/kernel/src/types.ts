@@ -1,3 +1,4 @@
+import type { CodeCheck } from "./codeChecks";
 import type { EscalationReason } from "./policy";
 
 /** The four inference modes of the Firebase AI Logic hybrid SDK. */
@@ -13,7 +14,7 @@ export type SamplingMode = "most-predictable" | "balanced";
 export type Platform = "web" | "android";
 
 /** Which pre-built model instance a request uses. Model names come from Remote Config. */
-export type ModelClass = "device" | "cloudFast" | "cloudSmart" | "cloudDeep" | "cloudTools";
+export type ModelClass = "device" | "cloudFast" | "cloudSmart" | "cloudDeep" | "cloudTools" | "tts";
 
 export type TaskKind =
   | "explain"
@@ -38,6 +39,10 @@ export type TaskKind =
   | "pack.verify"
   /** One small step of a pack built on the device from short notes. */
   | "pack.quick"
+  /** Writing the script of an audio lesson from a section of a pack: prose for one voice, or a short talk between two teachers. */
+  | "audio.script"
+  /** Speaking a script aloud with the text-to-speech model. Cloud only: nothing else can make audio. */
+  | "speak"
   | "agent"
   | "probe"
   /** A tiny on-device run that loads the model into memory before the first real answer. Never shown or counted. */
@@ -51,6 +56,8 @@ export type CloudNeed =
   | "chat"
   | "pdf"
   | "audio"
+  /** The answer is audio made by the text-to-speech model. */
+  | "speech"
   | "video"
   | "long-output"
   /** The text is in a language the on-device model does not answer in (it answers in English only at launch). */
@@ -134,7 +141,7 @@ export type Part =
   | { type: "image"; mimeType: "image/png" | "image/jpeg"; base64: string }
   | { type: "file"; mimeType: FileMimeType; base64: string }
   /** A function call the model made (appears in history). */
-  | { type: "functionCall"; name: string; args: Record<string, unknown>; id?: string }
+  | { type: "functionCall"; name: string; args: Record<string, unknown>; id?: string; thoughtSignature?: string }
   /** The result of a function call, sent back to the model. */
   | { type: "functionResponse"; name: string; response: Record<string, unknown>; id?: string };
 
@@ -144,7 +151,7 @@ export interface Turn {
   parts: Part[];
 }
 
-/** A local function the model may ask to have called. `parameters` is a JSON schema object. */
+/** A local function the model may ask to have called. `parameters` is a standard JSON Schema object (what Zod produces); the adapter sends it as `parametersJsonSchema`. */
 export interface FunctionDeclaration {
   name: string;
   description: string;
@@ -155,6 +162,11 @@ export interface FunctionCall {
   name: string;
   args: Record<string, unknown>;
   id?: string;
+  /**
+   * An opaque token the model attaches to a call so it can pick up its own reasoning on the next turn. It must be sent back
+   * unchanged on the same call in the history, or the cloud models that use it refuse the turn.
+   */
+  thoughtSignature?: string;
 }
 
 export interface GroundingSource {
@@ -175,6 +187,19 @@ export interface CodeExecutionResult {
   outcome: "ok" | "error" | "timeout";
 }
 
+/** Which voices speak a text-to-speech request: one, or two named speakers whose names label the lines of the script. */
+export interface SpeechSpec {
+  voices: { speaker?: string; voice: string }[];
+  /** BCP-47 language of the text, for example "en-US". */
+  languageCode?: string;
+}
+
+/** Audio the model made: raw 16-bit PCM or a WAV file, as the SDK returned it. */
+export interface AudioOutput {
+  mimeType: string;
+  base64: string;
+}
+
 export interface GenerateRequest {
   mode: InferenceMode;
   modelClass: ModelClass;
@@ -191,6 +216,8 @@ export interface GenerateRequest {
   /** Let the model ground the answer in Google Search (cloud only). */
   searchGrounding?: boolean;
   maxOutputTokens?: number;
+  /** Set for a text-to-speech request (model class `tts`). */
+  speech?: SpeechSpec;
   /** On-device sampling. Chosen by the Kernel (default "most-predictable"). */
   sampling?: SamplingMode;
   signal?: AbortSignal;
@@ -211,6 +238,8 @@ export interface GenerateResult {
   groundingSources?: GroundingSource[];
   groundingSupports?: GroundingSupport[];
   codeExecutions?: CodeExecutionResult[];
+  /** The speech a text-to-speech request produced. */
+  audio?: AudioOutput;
 }
 
 /** The only place model SDK calls are made. Tests use a fake. */
@@ -243,4 +272,6 @@ export interface Trace {
   needs?: CloudNeed[];
   /** Who set where this kind starts, when a runtime switch (this browser's, or Remote Config's) did and the table did not. */
   startOverride?: "local" | "remote";
+  /** What the Kernel worked out in plain code around the model run (sums, unit conversions, the passage picked), for the "checked in code" line. */
+  codeChecks?: CodeCheck[];
 }

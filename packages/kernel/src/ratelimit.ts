@@ -18,6 +18,8 @@ export const DEFAULT_BUCKETS: Partial<Record<ModelClass, BucketConfig>> = {
   cloudSmart: { capacity: 4, refillPerSecond: 0.15 },
   cloudTools: { capacity: 4, refillPerSecond: 0.15 },
   cloudDeep: { capacity: 2, refillPerSecond: 0.08 },
+  // Speech models have the tightest free-tier limits, and a lesson makes one call per stretch of script.
+  tts: { capacity: 2, refillPerSecond: 0.1 },
 };
 
 export interface RetryOptions {

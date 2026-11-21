@@ -105,10 +105,15 @@ export const TASK_PROFILES: Record<TaskKind, TaskProfile> = {
     staysOnDevice: true,
     escalatesOn: [],
   }),
+  "audio.script": device("audio.script", "Audio lesson scripts", "Writes what an audio lesson will say: short sections on the device, longer ones in the cloud.", {
+    deviceOutputTokens: 900,
+    urgency: "background",
+  }),
   probe: device("probe", "Kernel lab", "A developer's test prompt.", { deviceOutputTokens: 700 }),
   warmup: device("warmup", "Loading the model", "A tiny run that keeps the model ready.", { deviceOutputTokens: 8, urgency: "background", staysOnDevice: true, escalatesOn: [] }),
 
   transcribe: cloud("transcribe", "Turning speech into text", "Dictation: transcribes a recording, which only the cloud can take as audio.", { urgency: "interactive" }),
+  speak: cloud("speak", "Audio lessons", "Speaks a lesson's script aloud with the text-to-speech model.", { urgency: "background" }),
   solve: cloud("solve", "Worked solutions", "Long step-by-step solutions to photographed problems.", { urgency: "interactive" }),
   chat: cloud("chat", "Conversations", "Multi-turn chat, which the device cannot hold.", { urgency: "interactive" }),
   research: cloud("research", "Web research", "Searches the web.", { urgency: "interactive" }),

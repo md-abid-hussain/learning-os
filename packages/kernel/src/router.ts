@@ -13,6 +13,7 @@ const run = (
 
 /** The deep model wins over the tools model, which wins over the smart model. */
 function cloudClassFor(needs: CloudNeed[]): ModelClass {
+  if (needs.includes("speech")) return "tts";
   if (needs.includes("deep")) return "cloudDeep";
   return needs.some((n) => n.startsWith("tools.")) ? "cloudTools" : "cloudSmart";
 }

@@ -31,9 +31,12 @@ export interface ModelNames {
   cloudTools: string;
   /** The deepest model, for hard problems and deep pack builds. Used only when the credits project is available. */
   cloudDeep?: string;
+  /** The text-to-speech model for audio lessons. */
+  tts?: string;
 }
 
 export const DEFAULT_MODELS: ModelNames = {
+  tts: "gemini-3.8-flash-tts",
   cloudFast: "gemini-3.5-flash-lite",
   cloudSmart: "gemini-4-hydrogen",
   cloudTools: "gemini-4-hydrogen",
@@ -55,6 +58,7 @@ export interface ModelRoute {
  * the default project and the route says so, so the deep tier is never a hard failure and never a silent substitution.
  */
 export function modelRoute(modelClass: ModelClass, names: ModelNames, hasCreditsProject: boolean): ModelRoute {
+  if (modelClass === "tts") return { project: "default", model: names.tts ?? DEFAULT_MODELS.tts! };
   if (modelClass === "cloudDeep") {
     return hasCreditsProject && names.cloudDeep
       ? { project: "credits", model: names.cloudDeep }
@@ -83,7 +87,12 @@ function toFirebasePart(part: KernelPart): FirebasePart {
     case "file":
       return { type: "inlineData", inlineData: { mimeType: part.mimeType, data: part.base64 } };
     case "functionCall":
-      return { type: "functionCall", functionCall: { name: part.name, args: part.args, ...(part.id ? { id: part.id } : {}) } };
+      // The signature sits on the part, next to the call, exactly where the model issued it.
+      return {
+        type: "functionCall",
+        functionCall: { name: part.name, args: part.args, ...(part.id ? { id: part.id } : {}) },
+        ...(part.thoughtSignature ? { thoughtSignature: part.thoughtSignature } : {}),
+      } as FirebasePart;
     case "functionResponse":
       return { type: "functionResponse", functionResponse: { name: part.name, response: part.response, ...(part.id ? { id: part.id } : {}) } };
   }
@@ -102,11 +111,12 @@ function toolsFor(req: Pick<GenerateRequest, "functions" | "codeExecution" | "se
   const tools: Tool[] = [];
   if (req.functions?.length) {
     tools.push({
-      functionDeclarations: req.functions.map((f) => ({
-        name: f.name,
-        description: f.description,
-        parameters: f.parameters as unknown as FunctionDeclaration["parameters"],
-      })),
+      // `parametersJsonSchema` takes standard JSON Schema (what Zod produces: additionalProperties, anyOf, $ref, ...).
+      // `parameters` is the narrower OpenAPI subset and rejects those. The SDK's types (3.1) predate the field, but it
+      // forwards the declaration to the API unchanged, so it is added by cast.
+      functionDeclarations: req.functions.map(
+        (f) => ({ name: f.name, description: f.description, parametersJsonSchema: f.parameters }) as unknown as FunctionDeclaration,
+      ),
     });
   }
   if (req.codeExecution) tools.push({ codeExecution: {} });
@@ -261,8 +271,42 @@ export function createFirebaseAdapter(ai: AI, models: () => ModelNames, options:
     return result;
   }
 
+  /** Text to speech: one unary call to the speech model, which answers with audio (a WAV file) instead of text. */
+  async function speak(req: GenerateRequest): Promise<GenerateResult> {
+    if (req.mode !== "ONLY_IN_CLOUD" || !req.speech?.voices.length) throw new Error("Speech needs a cloud request with at least one voice.");
+    const route = modelRoute("tts", models(), Boolean(creditsAi));
+    const { voices, languageCode } = req.speech;
+    const named = (v: { speaker?: string; voice: string }) => ({ voiceConfig: { prebuiltVoiceConfig: { voiceName: v.voice } } });
+    const model = getGenerativeModel(ai, {
+      mode: MODE[req.mode],
+      inCloudParams: {
+        model: route.model,
+        generationConfig: {
+          responseModalities: ["AUDIO"],
+          speechConfig:
+            voices.length > 1
+              ? { multiSpeakerVoiceConfig: { speakerVoiceConfigs: voices.map((v) => ({ speaker: v.speaker ?? v.voice, ...named(v) })) }, ...(languageCode ? { languageCode } : {}) }
+              : { ...named(voices[0]!), ...(languageCode ? { languageCode } : {}) },
+        },
+      },
+    });
+    const response = (await model.generateContent(req.parts.map(toFirebasePart), { signal: req.signal })).response;
+    const part = (response.candidates?.[0]?.content?.parts ?? []).find((p) => "inlineData" in p && p.inlineData?.data) as { inlineData: { mimeType: string; data: string } } | undefined;
+    if (!part) throw new Error("The speech model returned no audio.");
+    const usage = response.usageMetadata;
+    return {
+      text: "",
+      source: "cloud",
+      audio: { mimeType: part.inlineData.mimeType, base64: part.inlineData.data },
+      inTokens: usage?.promptTokenCount,
+      outTokens: usage?.candidatesTokenCount,
+      totalTokens: usage?.totalTokenCount,
+    };
+  }
+
   return {
     async generate(req, onChunk): Promise<GenerateResult> {
+      if (req.modelClass === "tts") return speak(req);
       const cloudOnly = req.mode === "ONLY_IN_CLOUD";
       // The hybrid SDK runs tools and chat history only in the cloud. A request that needs them and could run on the
       // device is a Kernel bug, so fail loudly rather than quietly leave the tools out.
@@ -319,7 +363,13 @@ export function createFirebaseAdapter(ai: AI, models: () => ModelNames, options:
       const final = await response;
       usage ??= final.usageMetadata;
       const parts = final.candidates?.[0]?.content?.parts;
-      const calls = final.functionCalls();
+      // Read the calls from the raw parts, not `functionCalls()`, which drops the signature that sits on the part.
+      const calls = (parts ?? []).flatMap((part) => {
+        const p = part as { functionCall?: { name: string; args?: unknown; id?: string }; thoughtSignature?: string };
+        return p.functionCall
+          ? [{ name: p.functionCall.name, args: (p.functionCall.args ?? {}) as Record<string, unknown>, ...(p.functionCall.id ? { id: p.functionCall.id } : {}), ...(p.thoughtSignature ? { thoughtSignature: p.thoughtSignature } : {}) }]
+          : [];
+      });
       const grounding = final.candidates?.[0]?.groundingMetadata;
       const sources: GroundingSource[] = [];
       // A support points at the chunk's place in the SDK's list; a chunk with no web address is dropped from ours, so places shift.
@@ -335,14 +385,14 @@ export function createFirebaseAdapter(ai: AI, models: () => ModelNames, options:
       });
       const executions = codeExecutionsOf(parts);
       return {
-        text: text || (calls?.length ? "" : final.text()),
+        text: text || (calls.length ? "" : final.text()),
         source: final.inferenceSource === InferenceSource.ON_DEVICE ? "device" : "cloud",
         ...(final.inferenceSource === InferenceSource.ON_DEVICE ? { sampling: used } : {}),
         inTokens: usage?.promptTokenCount,
         outTokens: usage?.candidatesTokenCount,
         thoughtTokens: usage?.thoughtsTokenCount,
         totalTokens: usage?.totalTokenCount,
-        ...(calls?.length ? { functionCalls: calls.map((c) => ({ name: c.name, args: c.args as Record<string, unknown>, ...(c.id ? { id: c.id } : {}) })) } : {}),
+        ...(calls.length ? { functionCalls: calls } : {}),
         ...(sources.length ? { groundingSources: sources } : {}),
         ...(sources.length && supports.length ? { groundingSupports: supports } : {}),
         ...(executions.length ? { codeExecutions: executions } : {}),
@@ -362,6 +412,7 @@ export function createFirebaseAdapter(ai: AI, models: () => ModelNames, options:
         cloudSmart: modelRoute("cloudSmart", names, has),
         cloudTools: modelRoute("cloudTools", names, has),
         cloudDeep: modelRoute("cloudDeep", names, has),
+        tts: modelRoute("tts", names, has),
       };
     },
   };

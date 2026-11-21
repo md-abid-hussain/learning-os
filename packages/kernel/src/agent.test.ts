@@ -112,7 +112,7 @@ describe("runAgent", () => {
     const result = await runAgent({ kernel, system: "s", tools: [lookup], input, limits: { maxTokens: 1000 } });
     expect(result.status).toBe("max-tokens");
     expect(adapter.calls).toHaveLength(1);
-    expect(result.usage).toEqual({ inTokens: 600, outTokens: 500, modelCalls: 1 });
+    expect(result.usage).toEqual({ inTokens: 600, outTokens: 500, thoughtTokens: 0, modelCalls: 1, estimated: false });
   });
 
   it("honours at most maxToolCallsPerStep calls in a turn and refuses the rest", async () => {
@@ -166,6 +166,59 @@ describe("runAgent", () => {
     const kernel = createKernel({ adapter, env: () => testEnv(), onTrace: (t) => traces.push(`${t.kind}:${t.modelClass}`), limits: { buckets: false, retry: false } });
     await runAgent({ kernel, system: "s", tools: [lookup], input, kind: "research" });
     expect(traces).toEqual(["research:cloudTools", "research:cloudTools"]);
+  });
+});
+
+describe("multi-step tool loops", () => {
+  const add: AgentTool<{ a: number; b: number }> = { name: "add", description: "Add", parameters: z.object({ a: z.number(), b: z.number() }), handler: async ({ a, b }) => ({ sum: a + b }) };
+
+  it("sends the thought signature back on the same call, and only on it, across three turns", async () => {
+    const { kernel, adapter } = setup([
+      { text: "", functionCalls: [{ ...call("lookup", { q: "a" }, "c1"), thoughtSignature: "sig-1" }, call("lookup", { q: "b" }, "c2")] },
+      { functionCalls: [{ ...call("add", { a: 1, b: 2 }), thoughtSignature: "sig-2" }] },
+      "All done.",
+    ]);
+    const result = await runAgent({ kernel, system: "s", tools: [lookup, add], input });
+    expect(result.status).toBe("done");
+    const third = adapter.calls[2]!;
+    const modelTurns = third.history!.filter((t) => t.role === "model");
+    expect(modelTurns).toHaveLength(2);
+    expect(modelTurns[0]!.parts).toEqual([
+      { type: "functionCall", name: "lookup", args: { q: "a" }, id: "c1", thoughtSignature: "sig-1" },
+      { type: "functionCall", name: "lookup", args: { q: "b" }, id: "c2" },
+    ]);
+    expect(modelTurns[1]!.parts[0]).toMatchObject({ name: "add", thoughtSignature: "sig-2" });
+    // Roles alternate user, model, user, model; the newest message is the tool response.
+    expect(third.history!.map((t) => t.role)).toEqual(["user", "model", "user", "model"]);
+    expect(third.parts).toEqual([{ type: "functionResponse", name: "add", response: { sum: 3 } }]);
+    // Every call of the earlier turn is answered in one user turn.
+    expect(third.history![2]!.parts.map((p) => p.type)).toEqual(["functionResponse", "functionResponse"]);
+  });
+
+  it("adds usage, thinking tokens and one trace per model turn, and links each tool step to its model step", async () => {
+    const { kernel } = setup([
+      { functionCalls: [call("add", { a: 1, b: 1 })], inTokens: 100, outTokens: 10, thoughtTokens: 30 },
+      { text: "2", inTokens: 150, outTokens: 5, thoughtTokens: 4 },
+    ]);
+    const result = await runAgent({ kernel, system: "s", tools: [add], input });
+    expect(result.usage).toEqual({ inTokens: 250, outTokens: 15, thoughtTokens: 34, modelCalls: 2, estimated: false });
+    expect(result.traces).toHaveLength(2);
+    expect(result.traces.every((t) => t.kind === "agent" && t.target === "cloud" && t.modelClass === "cloudTools")).toBe(true);
+    const tool = result.steps.find((s) => s.type === "tool");
+    expect(tool).toMatchObject({ modelIndex: 1, index: 2 });
+  });
+
+  it("marks usage as estimated when the SDK reported no counts", async () => {
+    const { kernel } = setup([{ text: "hi" }]);
+    expect((await runAgent({ kernel, system: "s", tools: [add], input })).usage.estimated).toBe(true);
+  });
+
+  it("lets the model correct a call that failed validation on the next turn", async () => {
+    const { kernel, adapter } = setup([{ functionCalls: [call("add", { a: "x", b: 2 }, "c1")] }, { functionCalls: [call("add", { a: 1, b: 2 }, "c2")] }, "3"]);
+    const result = await runAgent({ kernel, system: "s", tools: [add], input });
+    expect(result.steps.filter((s) => s.type === "tool").map((s) => (s as { outcome: string }).outcome)).toEqual(["invalid-args", "ok"]);
+    expect(JSON.stringify(adapter.calls[1]!.parts)).toContain("Invalid arguments");
+    expect(result.text).toBe("3");
   });
 });
 

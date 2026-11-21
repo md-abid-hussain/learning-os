@@ -9,7 +9,7 @@ import { notesStore, type LocalNote } from "@/notes/notes";
  * this device. The full Notes screen (S3.11) is not built yet, so this is where a saved note can be read and removed.
  * Shows nothing until there is a note.
  */
-export function PackNotes({ workspaceId, packId }: { workspaceId: string; packId: string }) {
+export function PackNotes({ workspaceId, packId, version = 0 }: { workspaceId: string; packId: string; /** Changes when a note is added elsewhere on the page, so the list reloads. */ version?: number }) {
   const { user } = useAuth();
   const uid = user?.uid;
   const [notes, setNotes] = useState<LocalNote[]>([]);
@@ -24,7 +24,7 @@ export function PackNotes({ workspaceId, packId }: { workspaceId: string; packId
   }, [uid, workspaceId, packId]);
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, version]);
 
   if (!uid || notes.length === 0) return null;
   return (

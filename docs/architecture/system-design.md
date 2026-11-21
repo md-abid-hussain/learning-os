@@ -203,7 +203,9 @@ workspaces/{wid}/batches/{bid}           name, courseIds[]
 workspaces/{wid}/sources/{sid}           metadata + extracted outline (original file stays on the uploader's device)
 workspaces/{wid}/packs/{pid}             title, subjectProfile, level, language, currentVersion, visibility
 workspaces/{wid}/packs/{pid}/versions/{v}            manifest: concept index, counts, chunk list, checksum, publishedAt
-workspaces/{wid}/packs/{pid}/versions/{v}/chunks/{c} type: concepts|questions|examples|diagrams|audio; payload (map or Bytes ≤ 900 KB)
+workspaces/{wid}/packs/{pid}/versions/{v}/chunks/{c} type: concepts|questions|examples|diagrams; payload (map or Bytes ≤ 900 KB)
+workspaces/{wid}/packs/{pid}/audio/{aid}              audio lesson: concept, mode, transcript lines, duration, checksum (made after publishing; see ADR-002 amendment)
+workspaces/{wid}/packs/{pid}/audio/{aid}/chunks/{c}   Opus-in-Ogg piece, Bytes ≤ 900 KB, at most 8
 workspaces/{wid}/assignments/{aid}       packId, version, batchIds[], dueAt
 workspaces/{wid}/tests/{tid}             questionIds[], window, duration
 workspaces/{wid}/tests/{tid}/submissions/{uid}       answers, device grades, flags, teacher review

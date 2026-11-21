@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { Link } from "react-router";
 import { usePack } from "@/pages/pack/PackLayout";
 import { continueTarget, dueCount } from "@/study/overview";
-import { cardsPath, learnPath, practicePath } from "@/study/paths";
+import { cardsPath, learnPath, listenPath, practicePath } from "@/study/paths";
 import { OfflineTick, PackTabs, type PackTab } from "./PackTabs";
 
 /** The pack's route tabs, with the counts the screen specs give them: questions on Practice, cards due on Cards. */
@@ -18,6 +18,7 @@ export function usePackTabs(): PackTab[] {
       { label: "Practice", to: practicePath(base), match: `${base}/practice`, count: String(pack.questions.length) },
       { label: "Cards", to: cardsPath(base), match: `${base}/cards`, count: due > 0 ? `${due} due` : undefined },
       { label: "Map", to: `${base}/map`, match: `${base}/map` },
+      { label: "Listen", to: listenPath(base), match: `${base}/listen` },
     ];
   }, [pack, state, base]);
 }
