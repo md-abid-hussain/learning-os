@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import { PolicyNotice } from "@/components/PolicyNotice";
 import { toast } from "sonner";
 import { useNavigate, useSearchParams } from "react-router";
 import { FileText, Image as ImageIcon, X } from "lucide-react";
@@ -50,6 +51,7 @@ const REASON_TEXT: Record<TierDecision["reason"], string> = {
 
 const messageFor = (error: unknown): string => {
   if (error instanceof KernelError) {
+    if (error.code === "NEEDS_CLOUD_BUT_DEVICE_ONLY") return "Your workspace keeps AI on the device, so this can't be built in the cloud. Paste notes to build on this device instead.";
     if (error.code === "NEEDS_LOCAL_MODEL") return "The on-device model isn't ready. Set it up from This device, or build in the cloud.";
     if (error.code === "TOO_LARGE_FOR_DEVICE") return "A part of your notes is too long for this device. Try shorter notes, or build in the cloud.";
     return "This couldn't run here. Try again, or build in the cloud.";
@@ -273,6 +275,7 @@ export function NewPack() {
             : "Add the material you teach from. The cloud builds the pack once; your learners then study it on their devices."
         }
       />
+      <PolicyNotice where="build" />
 
       <Card className="py-0">
         <CardContent className="space-y-4 p-5">

@@ -18,6 +18,7 @@ import { currentModels, loadRemoteSettings } from "./remoteSettings";
 import { currentStarts } from "./startSwitches";
 import { addSample, isSample, loadSamples, saveSamples, shouldWarmUp, speedOf, typicalFirstWordMs } from "./deviceSpeed";
 import { clearMeter, recordTrace } from "./shareMeter";
+import { clearPolicyState, kernelPolicy } from "../workspace/policyStore";
 
 export type DeviceStatus = "checking" | "unsupported" | "downloadable" | "downloading" | "ready";
 export type SyncState = "synced" | "syncing" | "attention";
@@ -99,15 +100,14 @@ const toKernelDevice = (status: DeviceStatus): DeviceState =>
   // A phone runs the phone web app with no on-device model, whatever the browser reports.
   isPhoneDevice ? "unavailable" : status === "ready" ? "ready" : status === "downloading" ? "downloading" : "unavailable";
 
-/** What the Kernel sees. Workspace policy and budget arrive with workspace settings in wave 4. */
+/** What the Kernel sees: the workspace's policy (device-only, the advisory daily cloud limit), read live on every call. */
 function currentEnv(): Env {
   return {
     platform: "web",
     online: state.online,
     device: toKernelDevice(state.device),
     deviceSpeed: state.deviceSpeed,
-    policyDeviceOnly: false,
-    cloudBudgetExhausted: false,
+    ...kernelPolicy(),
     // This browser's switches over Remote Config's over the policy table, already checked against the hard limits.
     starts: currentStarts(),
   };
@@ -332,6 +332,7 @@ export async function prepareDevice(): Promise<void> {
 export function clearSessionState(): void {
   jobs.clear();
   clearMeter();
+  clearPolicyState();
   // How fast this device is belongs to the device, not the person, so the speed stays.
   set({ traces: [], queue: [], queued: 0 });
 }

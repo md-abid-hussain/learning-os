@@ -52,7 +52,6 @@ const STUBS: { app: AppId; path: string }[] = [
   { app: "builder", path: "builder/*" },
   { app: "tests", path: "tests/*" },
   { app: "usage", path: "usage/*" },
-  { app: "policy", path: "policy" },
   { app: "plan", path: "plan" },
 ];
 
@@ -75,6 +74,7 @@ const Members = lazy(() => import("@/pages/workspace/Members").then((m) => ({ de
 const Batches = lazy(() => import("@/pages/workspace/Batches").then((m) => ({ default: m.Batches })));
 const Assignments = lazy(() => import("@/pages/workspace/Assignments").then((m) => ({ default: m.Assignments })));
 const Join = lazy(() => import("@/pages/Join").then((m) => ({ default: m.Join })));
+const Policy = lazy(() => import("@/pages/workspace/Policy").then((m) => ({ default: m.Policy })));
 const Insights = lazy(() => import("@/pages/workspace/Insights").then((m) => ({ default: m.Insights })));
 const BuildProgress = lazy(() => import("@/pages/builder/BuildProgress").then((m) => ({ default: m.BuildProgress })));
 const Progress = lazy(() => import("@/pages/Progress").then((m) => ({ default: m.Progress })));
@@ -157,6 +157,7 @@ export function App() {
         <Route path="/w/:wid/assignments" element={inShell("assignments", <Later><Assignments /></Later>)} />
         <Route path="/w/:wid/insights" element={inShell("insights", <Later><Insights /></Later>)} />
         <Route path="/w/:wid/members" element={inShell("members", <Later><Members /></Later>)} />
+        <Route path="/w/:wid/policy" element={inShell("policy", <Later><Policy /></Later>)} />
         <Route path="/join/:token" element={inShell(null, <Later><Join /></Later>)} />
         {STUBS.map(({ app, path }) => (
           <Route key={path} path={`/w/:wid/${path}`} element={inShell(app, <Stub app={app} />)} />
