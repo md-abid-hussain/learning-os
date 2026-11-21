@@ -131,7 +131,7 @@ export async function publishPack(deps: PackStoreDeps, workspaceId: string, pack
   const pack = stored.pack;
 
   const packRef = doc(db, "workspaces", workspaceId, "packs", packId);
-  const meta = { title: pack.title, subjectProfile: pack.subjectProfile, level: pack.level, language: pack.language };
+  const meta = { title: pack.title, subjectProfile: pack.subjectProfile, ...(pack.subject ? { subject: pack.subject } : {}), level: pack.level, language: pack.language };
   // Check the pack fields against the document limits before anything is sent.
   const draftPack = PackDocSchema.safeParse({
     ...meta,
@@ -383,6 +383,7 @@ export async function downloadPack(deps: PackStoreDeps, workspaceId: string, pac
       id: packId,
       title: packSnap.get("title"),
       subjectProfile: packSnap.get("subjectProfile"),
+      subject: packSnap.get("subject") ?? undefined,
       level: packSnap.get("level"),
       language: packSnap.get("language"),
       concepts: sections.concepts,

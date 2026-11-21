@@ -86,6 +86,8 @@ export const PackSchema = z
     id: Id,
     title: z.string().min(1),
     subjectProfile: z.string().min(1),
+    /** What the learner is studying, in their own words ("Contract law"). Absent on packs built before it existed. */
+    subject: z.string().min(1).max(80).optional(),
     level: z.string().min(1),
     language: z.string().min(2),
     concepts: z.array(ConceptSchema).min(1),

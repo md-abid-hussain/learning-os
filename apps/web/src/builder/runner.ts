@@ -120,7 +120,7 @@ export async function startBuild(job: BuilderJob, sources: SourceInput[]): Promi
       sources,
       buildId: job.id,
       signal,
-      options: { title: job.title, packId: job.id, profile, level: job.level, language: job.language, tier: job.tier, steps: job.steps },
+      options: { title: job.title, packId: job.id, profile, ...(job.subject ? { subject: job.subject } : {}), level: job.level, language: job.language, tier: job.tier, steps: job.steps },
     }),
   );
 }

@@ -89,6 +89,19 @@ describe("publishPack", () => {
     expect((await getDoc(doc(db, `workspaces/${W}/packs/${pack.id}/versions/1`))).get("status")).toBe("published");
   });
 
+  it("keeps the subject the learner typed through publish and download", async () => {
+    const { deps, pack } = await published({ subject: "Contract law" });
+    await publishPack(deps, W, pack.id);
+    const reader = learner();
+    await downloadPack(reader, W, pack.id);
+    expect((await reader.repo.get(W, pack.id))?.pack.subject).toBe("Contract law");
+  }, 120_000);
+
+  it("refuses a subject over 80 characters at the rules", async () => {
+    const db = dbFor("owner");
+    await assertFails(setDoc(doc(db, `workspaces/${W}/packs/long-subject`), { title: "t", subjectProfile: "s", subject: "x".repeat(81), level: "l", language: "en", currentVersion: 0, visibility: "draft", assignedBatchIds: [], createdBy: "olive", createdAt: serverTimestamp(), updatedAt: serverTimestamp() }));
+  });
+
   it("splits a large pack into chunks under 900 KB and several commits, and it still round-trips", async () => {
     const pack = bigPack(5000);
     const who = publisher();
