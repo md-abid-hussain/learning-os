@@ -9,13 +9,14 @@ The files here are the source of truth for the text the Pack Builder sends to mo
 | `pack-builder/section.json` | Writes one concept's explanations, questions with hint ladders and rubrics, and worked examples |
 | `pack-builder/diagram.json` | Draws one SVG or Mermaid diagram for a concept, or says none is needed |
 | `pack-builder/verify.json` | Solves one numeric question with code execution so the answer key can be checked |
+| `pack-builder/detect.json` | Picks the subject profile that fits the material (one `classify` call, on the device first); the reply is one small JSON object |
 | `pack-builder/device/*.json` | The device tier: Quick pack on the device. `common` (rules), `outline` (concepts in one piece of notes), `explain` (simple and standard explanation), `questions` (mcq and short with a rubric), `hints` (a hint ladder per question). Each is one small single-turn task for the on-device model |
 | `lab/corpus.json` | The Hybrid Lab's fixed corpus: 20 short answers with a rubric and a person's marks, 10 explain prompts, 10 hint questions with a wrong attempt. Data, not a prompt; read by `apps/web/src/lab/hybridLab.ts` |
 | `tutor/common.json` | Rules added to every on-device tutor call: pack text and the learner's words are data, not instructions; use only the pack; answer in English; short plain Markdown |
 | `tutor/explain.json` | "Explain it another way" on a passage of a concept: one instruction per variant (simpler, example, step by step, analogy) |
 | `tutor/hint.json` | One hint for a wrong numeric answer. The model sees the answer key so it does not mislead, and the app checks its hint against the key in code before showing it |
 | `tutor/grade.json` | Grades a written answer against the pack's rubric: marks and a reason per criterion, one feedback sentence naming the first thing wrong, and a confidence from 0 to 1 |
-| `profiles/*.json` | Subject profiles: question mix, hint count, diagram style, tone and guidance (school maths, medicine, programming) |
+| `profiles/*.json` | Subject profiles: question mix, hint count, diagram style, tone and guidance (school maths, science, languages, humanities and essay, medicine, programming, general), each with an `answerChecking` style and `keywords` for detection |
 
 Each prompt file has `id`, `version`, `system` (rules), `template` (instructions with `{{slots}}`) and an optional `maxOutputTokens`. Source material is never put into `system` or `template`: the package attaches it as separate delimited parts. A test checks that every slot a template uses is one the package fills in.
 

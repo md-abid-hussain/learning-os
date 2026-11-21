@@ -48,6 +48,59 @@ export function streak(states: PackState | readonly PackState[], now: number): S
   return { current, longest, activeToday };
 }
 
+// ---------------------------------------------------------------- activity history
+
+export interface DayHistory {
+  /** Whole days before today: 0 is today, 1 is yesterday. */
+  daysAgo: number;
+  events: number;
+  answered: number;
+  correct: number;
+  firstTimeCorrect: number;
+  cardReviews: number;
+}
+
+export interface RecentActivity {
+  /** One entry per day, today first, including days with no activity. */
+  days: DayHistory[];
+  answered: number;
+  correct: number;
+  firstTimeCorrect: number;
+  cardReviews: number;
+}
+
+/** Activity over the last `window` days (today included) across one or several packs, for the history on Progress. */
+export function recentActivity(states: PackState | readonly PackState[], now: number, window = 7): RecentActivity {
+  const list = Array.isArray(states) ? (states as readonly PackState[]) : [states as PackState];
+  const tz = list[0]?.config.tzOffsetMinutes ?? 0;
+  const today = dayNumber(now, tz);
+  const days: DayHistory[] = [];
+  const total = { answered: 0, correct: 0, firstTimeCorrect: 0, cardReviews: 0 };
+  for (let daysAgo = 0; daysAgo < window; daysAgo += 1) {
+    const entry: DayHistory = { daysAgo, events: 0, answered: 0, correct: 0, firstTimeCorrect: 0, cardReviews: 0 };
+    for (const s of list) {
+      const d = s.days[String(today - daysAgo)];
+      if (!d) continue;
+      entry.events += d.events;
+      entry.answered += d.answered;
+      entry.correct += d.correct;
+      entry.firstTimeCorrect += d.firstTimeCorrect;
+      entry.cardReviews += d.cardReviews;
+    }
+    total.answered += entry.answered;
+    total.correct += entry.correct;
+    total.firstTimeCorrect += entry.firstTimeCorrect;
+    total.cardReviews += entry.cardReviews;
+    days.push(entry);
+  }
+  return { days, ...total };
+}
+
+/** Cards that fall due after `from` and at or before `until`, for "Tomorrow: 5". */
+export function dueWithin(state: PackState, from: number, until: number): number {
+  return Object.values(state.cards).filter((c) => c.due > from && c.due <= until).length;
+}
+
 // ---------------------------------------------------------------- flashcards
 
 export interface DueCard {

@@ -10,13 +10,9 @@ import { OfflineTick, PackTabs } from "@/components/study/PackTabs";
 import { useTitle } from "@/lib/useTitle";
 import { useViewport } from "@/lib/platform";
 import { ACTION_LABEL, conceptRows, continueTarget, packLevel, secureCount, type ConceptAction, type ConceptRow } from "@/study/overview";
-import { cardsPath, learnPath, practicePath } from "@/study/paths";
+import { conceptActionPath, learnPath } from "@/study/paths";
 import { Page } from "../Page";
 import { usePack } from "./PackLayout";
-
-function actionPath(base: string, action: ConceptAction, conceptId: string): string {
-  return action === "learn" ? learnPath(base, conceptId) : action === "practise" ? practicePath(base, conceptId) : cardsPath(base, conceptId);
-}
 
 /**
  * Pack home (S3.3): where the learner left off, and every concept with its mastery and the one next thing to do with it.
@@ -100,7 +96,7 @@ function ContinueCard({ base, row, target }: { base: string; row: ConceptRow; ta
         <p className="text-body text-muted-foreground">{line}</p>
       </div>
       <Button asChild size="lg" className="pointer-coarse:h-11 max-[599px]:w-full">
-        <Link to={actionPath(base, target.action, row.concept.id)}>{target.fresh ? "Start" : "Continue"}</Link>
+        <Link to={conceptActionPath(base, target.action, row.concept.id)}>{target.fresh ? "Start" : "Continue"}</Link>
       </Button>
     </section>
   );
@@ -134,7 +130,7 @@ function WideRow({ base, row }: { base: string; row: ConceptRow }) {
       <div className="flex items-center gap-4 @max-[559px]/stage:w-full @max-[559px]/stage:justify-between">
         <MasteryMeter compact level={row.mastery.level} of={row.concept.title} />
         <Button asChild variant={row.action === "learn" ? "default" : "secondary"} size="sm" className="pointer-coarse:h-11">
-          <Link to={actionPath(base, row.action, row.concept.id)} aria-label={`${label} ${row.concept.title}`}>
+          <Link to={conceptActionPath(base, row.action, row.concept.id)} aria-label={`${label} ${row.concept.title}`}>
             {label}
           </Link>
         </Button>

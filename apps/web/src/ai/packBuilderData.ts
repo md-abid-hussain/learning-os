@@ -17,6 +17,7 @@ export function loadPromptSet(): PromptSet {
     section: fileNamed(promptFiles, "section"),
     diagram: fileNamed(promptFiles, "diagram"),
     verify: fileNamed(promptFiles, "verify"),
+    detect: fileNamed(promptFiles, "detect"),
   });
 }
 

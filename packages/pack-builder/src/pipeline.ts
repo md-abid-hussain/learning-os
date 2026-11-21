@@ -21,7 +21,7 @@ import { buildMaterial, type Material } from "./ingest";
 import { numbersMatch, parseNumber } from "./numeric";
 import { mergeOutline } from "./outline";
 import { runPool } from "./pool";
-import { describeMix } from "./profiles";
+import { describeAnswerChecking, describeMix } from "./profiles";
 import { cleanSetting, renderTemplate, systemFor, type PromptKey, type PromptSet } from "./prompts";
 import { buildReport } from "./report";
 import {
@@ -99,7 +99,7 @@ export function resolveOptions(input: BuildOptionsInput): BuildOptions {
     },
     concurrency: Math.min(8, Math.max(1, Math.floor(input.concurrency ?? 3))),
     maxConcepts: Math.min(60, Math.max(1, Math.floor(input.maxConcepts ?? 30))),
-    numericTolerance: input.numericTolerance ?? 1e-3,
+    numericTolerance: input.numericTolerance ?? profile.numericTolerance ?? 1e-3,
     ...(input.packId ? { packId: input.packId } : {}),
     ...(input.previous ? { previous: input.previous } : {}),
     limits: { ...DEFAULT_LIMITS, ...input.limits },
@@ -333,6 +333,7 @@ export function createPackBuilder(deps: PackBuilderDeps): PackBuilder {
                 prerequisites: concept.prerequisiteIds.map((id) => conceptById.get(id)?.title ?? id).join("; ") || "nothing in particular",
                 otherConcepts: others,
                 questionMix: describeMix(profile.questionMix),
+                answerStyle: describeAnswerChecking(profile),
                 hintCount: profile.hintLadderLength,
                 workedExamples: profile.workedExamples,
               },

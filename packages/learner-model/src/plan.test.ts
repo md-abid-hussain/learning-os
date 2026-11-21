@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Pack, StudyEvent } from "@learning-os/schema";
-import { blockedConcepts, masteryByConcept, planInputs, readyNewConcepts, weakConcepts } from "./plan";
+import { blockedConcepts, dueWithin, masteryByConcept, recentActivity, planInputs, readyNewConcepts, weakConcepts } from "./plan";
 import { replay } from "./state";
 import { DAY, MIN, T0, answer, ev, makePack } from "./test-utils";
 
@@ -307,5 +307,40 @@ describe("planInputs", () => {
       answer("incorrect", { conceptId: "c1", questionId: "q2" }),
     ]);
     expect(planInputs(s, pack, T0 + MIN, 30).items[0]?.reason.text).toMatch(/2 flashcards are due/);
+  });
+});
+
+describe("recentActivity", () => {
+  it("lists each of the last days, today first, with zeros for quiet days", () => {
+    const events = [answer("correct", { ts: NOW - 1000, id: "a1" }), answer("incorrect", { ts: NOW - 2 * DAY, id: "a2" })];
+    const result = recentActivity(replay(events, { packId: "pack1" }), NOW, 7);
+    expect(result.days).toHaveLength(7);
+    expect(result.days.map((d) => d.answered)).toEqual([1, 0, 1, 0, 0, 0, 0]);
+    expect(result.answered).toBe(2);
+    expect(result.correct).toBe(1);
+  });
+
+  it("ignores days outside the window and sums several packs", () => {
+    const a = replay([answer("correct", { ts: NOW - 10 * DAY, id: "old" }), answer("correct", { ts: NOW, id: "n1" })], { packId: "pack1" });
+    const b = replay([answer("correct", { ts: NOW, id: "n2", packId: "pack2" })], { packId: "pack2" });
+    const result = recentActivity([a, b], NOW, 7);
+    expect(result.answered).toBe(2);
+    expect(result.days[0]!.answered).toBe(2);
+  });
+
+  it("is all zeros with no activity", () => {
+    const result = recentActivity(replay([], { packId: "pack1" }), NOW, 3);
+    expect(result.days).toHaveLength(3);
+    expect(result.answered).toBe(0);
+  });
+});
+
+describe("dueWithin", () => {
+  it("counts cards due after the start and up to the end only", () => {
+    const state = replay([ev({ type: "solution_viewed", questionId: "q1", conceptId: "c1", ts: NOW })], { packId: "pack1" });
+    const due = Object.values(state.cards)[0]!.due;
+    expect(dueWithin(state, due - 1, due)).toBe(1);
+    expect(dueWithin(state, due, due + DAY)).toBe(0);
+    expect(dueWithin(state, due - DAY, due - 1)).toBe(0);
   });
 });
