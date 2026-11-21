@@ -53,13 +53,23 @@ export function InkAnswer({ storageKey, disabled = false, onConfirmed, onTypeIns
   const [blank, setBlank] = useState(!initial || initial.strokes.length === 0);
   const [edited, setEdited] = useState<string[]>([]);
 
-  useEffect(
-    () => () => {
+  const confirmed = useRef(false);
+  useEffect(() => {
+    const flush = () => {
       clearTimeout(saveTimer.current);
+      const page = drawing.current;
+      if (confirmed.current) return;
+      if (!page || page.strokes.length === 0) storage.remove(storageKey);
+      else storage.set(storageKey, serializeDrawing(page));
+    };
+    addEventListener("pagehide", flush);
+    return () => {
+      removeEventListener("pagehide", flush);
+      // Leaving (Next, Type instead, another screen) writes what was drawn in the last two seconds instead of dropping it.
+      flush();
       abort.current?.abort();
-    },
-    [],
-  );
+    };
+  }, [storageKey]);
 
   const save = useCallback(
     (next: Drawing) => {
@@ -221,7 +231,13 @@ export function InkAnswer({ storageKey, disabled = false, onConfirmed, onTypeIns
             <Button
               type="button"
               disabled={answerFromLines(edited).length === 0}
-              onClick={() => onConfirmed(answerFromLines(edited))}
+              onClick={() => {
+                // The page has been read and confirmed as text; a fresh page opens next time.
+                confirmed.current = true;
+                clearTimeout(saveTimer.current);
+                storage.remove(storageKey);
+                onConfirmed(answerFromLines(edited));
+              }}
               className="pointer-coarse:h-11"
             >
               Looks right, check it

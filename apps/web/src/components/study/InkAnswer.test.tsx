@@ -150,3 +150,18 @@ describe("check my working", () => {
     expect((screen.getByRole("button", { name: "Check my working" }) as HTMLButtonElement).disabled).toBe(true);
   });
 });
+
+describe("saving", () => {
+  it("writes the page when the answer closes, so the last strokes are not lost", () => {
+    use(() => reading([["x", 1]]));
+    localStorage.clear();
+    const { unmount } = render(
+      <TooltipProvider>
+        <InkAnswer storageKey={KEY} onConfirmed={() => {}} onTypeInstead={() => {}} />
+      </TooltipProvider>,
+    );
+    // No drawing yet: nothing is kept.
+    unmount();
+    expect(localStorage.getItem(KEY)).toBeNull();
+  });
+});

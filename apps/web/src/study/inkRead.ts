@@ -38,7 +38,7 @@ export interface ReadOptions {
   cloud?: boolean;
   /** Keep the picture on the device whatever happens (the Hybrid Lab's device arm). */
   privacy?: "device-only";
-  /** Move to the cloud by itself when the device is unsure or could not read it. Default false: nothing leaves the device unasked. */
+  /** Move to the cloud by itself when the device is unsure of a read it did make. Default false. (Output that is still invalid after the repair, or no first word in time, move by the handoff policy for every kind, whatever this says.) */
   autoEscalate?: boolean;
   signal?: AbortSignal;
 }
