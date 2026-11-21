@@ -241,7 +241,7 @@ export function TeachBack() {
                 rows={8}
                 value={text}
                 autoFocus
-                aria-describedby={mode === "speak" ? "teachback-status" : undefined}
+                aria-describedby={mode === "speak" ? "teachback-status" : "teachback-status-hint"}
                 onChange={(event) => {
                   setText(event.target.value);
                   setVia((now) => (now === "spoken" || now === "spoken-cloud" ? now : "typed"));

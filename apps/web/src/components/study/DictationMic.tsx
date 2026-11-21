@@ -124,14 +124,19 @@ export function DictationMic({ fieldKey, vocabulary, language, apply, onDictated
 
   // A recording that waited in the queue: its words arrive here when the connection is back (or were kept while away).
   useEffect(() => {
+    let taking = false;
     const take = async (key: string) => {
-      if (key !== fieldKey) return;
+      if (key !== fieldKey || taking) return;
       const pending = dictationInbox.pending(fieldKey);
       const kernel = getKernel();
       if (!pending?.transcript || !pending.trace || !kernel) return;
-      dictationInbox.forget(fieldKey);
+      taking = true;
       setPhase({ name: "cleaning", raw: pending.transcript });
-      finish(await finishTranscript(kernel, plainText(pending.transcript), pending.trace, options.current));
+      const outcome = await finishTranscript(kernel, plainText(pending.transcript), pending.trace, options.current);
+      // Forgotten only once the words are in the field: leaving mid-tidy keeps them for the next time it opens.
+      if (!live.current) return;
+      dictationInbox.forget(fieldKey);
+      finish(outcome);
     };
     void take(fieldKey);
     return dictationInbox.subscribe((key) => void take(key));
