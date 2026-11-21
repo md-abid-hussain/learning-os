@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { getKernelStore, useRuntime } from "@/ai/runtime";
 import type { StoredTrace } from "@/ai/kernelStore";
@@ -38,7 +38,7 @@ function useDeviceTraces(): StoredTrace[] | null {
  * Usage on this device. Learners see where their own AI tasks ran and how fast; an owner or admin also sees the
  * estimated cloud cost the device kept off the bill, with the assumption stated (`showMoney`).
  */
-export function Usage({ showMoney = false, title = "Your usage" }: { showMoney?: boolean; title?: string }) {
+export function Usage({ showMoney = false, title = "Your usage", above }: { showMoney?: boolean; title?: string; above?: ReactNode }) {
   useTitle(title);
   const traces = useDeviceTraces();
   const [days, setDays] = useState<number>(7);
@@ -63,6 +63,8 @@ export function Usage({ showMoney = false, title = "Your usage" }: { showMoney?:
           </div>
         }
       />
+      {above}
+      {above && <h2 className="font-display text-title-s font-semibold">This device</h2>}
       {traces === null ? <p className="text-body text-muted-foreground" role="status">Loading…</p> : <UsageReport stats={stats} showMoney={showMoney} />}
       <p className="text-body">
         <Link to="/settings/hybrid-lab" className="underline underline-offset-4">
