@@ -52,7 +52,7 @@ export function RootRedirect() {
  * The signed-in shell. The workspace comes from the URL (`/w/:wid`) or, for `/settings/...`, from the person's
  * own workspace. A workspace the person isn't in gets the "No access" state, still inside their own shell.
  */
-export function ShellRoute({ children }: { children: ReactNode }) {
+export function ShellRoute({ children, focus = false }: { children: ReactNode; focus?: boolean }) {
   const { wid } = useParams();
   const { user } = useAuth();
   const { workspace, loading, error } = useCurrentWorkspace();
@@ -73,6 +73,11 @@ export function ShellRoute({ children }: { children: ReactNode }) {
 
   if (loading || !value) return <Opening />;
   const foreign = wid !== undefined && wid !== value.workspace.id;
+
+  if (focus) {
+    // A focus layout (a running test) has no shell: its own page supplies the bar, and nothing else is in the DOM.
+    return <WorkspaceContext value={value}>{foreign ? <NoAccess home={homePath(value.workspace)} /> : children}</WorkspaceContext>;
+  }
 
   return (
     <WorkspaceContext value={value}>

@@ -523,32 +523,54 @@ export const ShareDocSchema = z.strictObject({
 });
 export type ShareDoc = z.infer<typeof ShareDocSchema>;
 
-// ---------------------------------------------------------------- documents in section 3.1 with no security rules yet
+// ---------------------------------------------------------------- tests
+
+/** Most questions one test can hold, and the most written answers a submission can carry. */
+export const TEST_LIMITS = { questions: 200, answerChars: 8000, feedbackChars: 1000, durationMinutes: 600 } as const;
 
 /**
- * workspaces/{wid}/tests/{tid}. Shape follows the design only loosely ("questionIds[], window,
- * duration"); there are NO security rules for it yet, so it is denied to everyone.
+ * workspaces/{wid}/tests/{tid}: a timed test drawn from one published version of a pack. The questions (with their answer
+ * keys and rubrics) are the pack's own, which learners in the audience already download, so the test works offline and needs
+ * no AI to build. `showResults` releases results to learners only after the window has closed and the teacher has confirmed
+ * every written mark.
  */
 export const TestDocSchema = z.strictObject({
   title: z.string().min(1).max(LIMITS.title),
-  questionIds: z.array(packLocalId()).max(500),
+  packId: packLocalId(),
+  version: boundedInt(1, LIMITS.version),
+  batchIds: z.array(z.string().min(1).max(64)).min(1).max(LIMITS.assignmentBatchIds),
+  questionIds: z.array(packLocalId()).min(1).max(TEST_LIMITS.questions),
   opensAt: TimestampValueSchema,
   closesAt: TimestampValueSchema,
-  durationMinutes: boundedInt(1, 600),
+  durationMinutes: boundedInt(1, TEST_LIMITS.durationMinutes),
+  showResults: z.boolean(),
   createdBy: uid(),
   createdAt: TimestampValueSchema,
 });
 export type TestDoc = z.infer<typeof TestDocSchema>;
 
-/** workspaces/{wid}/tests/{tid}/submissions/{uid}. No security rules yet (denied to everyone). */
+/**
+ * workspaces/{wid}/tests/{tid}/submissions/{uid}: one learner's test. The learner creates it once (answers, flags, the
+ * provisional marks the device gave to written answers, with their grading traces) and can never change it. A teacher later
+ * adds `review` (the confirmed mark and feedback for each written answer) and `reviewedAt`, and nothing else.
+ * Multiple-choice and numeric answers are marked again from `answers` wherever the score is shown, so a stored mark is never
+ * trusted for them.
+ */
 export const TestSubmissionDocSchema = z.strictObject({
-  answers: z.record(z.string(), z.unknown()),
-  deviceGrades: z.record(z.string(), z.unknown()).optional(),
-  flags: z.array(z.string().max(100)).max(50).optional(),
-  review: z.record(z.string(), z.unknown()).optional(),
+  uid: uid(),
+  answers: z.record(z.string(), z.string().max(TEST_LIMITS.answerChars)).refine((m) => Object.keys(m).length <= TEST_LIMITS.questions, "too many answers"),
+  deviceGrades: z.record(z.string(), z.unknown()).refine((m) => Object.keys(m).length <= TEST_LIMITS.questions, "too many grades").optional(),
+  flags: z.array(packLocalId()).max(TEST_LIMITS.questions).optional(),
+  /** Epoch milliseconds on the learner's device: when the test was started, and when it was submitted. */
+  startedAt: z.number().int().nonnegative(),
+  deviceSubmittedAt: z.number().int().nonnegative(),
+  review: z.record(z.string(), z.unknown()).refine((m) => Object.keys(m).length <= TEST_LIMITS.questions, "too many marks").optional(),
+  reviewedAt: TimestampValueSchema.optional(),
   submittedAt: TimestampValueSchema,
 });
 export type TestSubmissionDoc = z.infer<typeof TestSubmissionDocSchema>;
+
+// ---------------------------------------------------------------- documents in section 3.1 with no security rules yet
 
 /** workspaces/{wid}/usageByUser/{uid_yyyymm}: monthly cost meter. No security rules yet (denied to everyone). */
 export const UsageByUserDocSchema = z.strictObject({

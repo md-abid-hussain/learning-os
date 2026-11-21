@@ -15,6 +15,7 @@ import { useTitle } from "@/lib/useTitle";
 import { useWorkspace } from "@/shell/WorkspaceContext";
 import { Page, PageHead } from "./Page";
 import { TodayPlanView } from "./TodayPlan";
+import { TestsFromTeacher } from "./TodayTests";
 
 const NOT_NOW_KEY = "learning-os:model-card-not-now";
 const READY_SHOWN_KEY = "learning-os:model-ready-shown";
@@ -73,6 +74,8 @@ export function Today() {
       )}
 
       {plan?.activity && <TodayPlanView plan={plan} workspaceId={workspace.id} phone={phone} />}
+
+      {workspace.type !== "personal" && workspace.role === "learner" && <TestsFromTeacher />}
 
       {study.status !== "loading" && !plan?.activity && (
       <Empty className="rounded-lg border bg-card">
