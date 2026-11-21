@@ -36,6 +36,8 @@ export interface Grade {
   confidence: number;
   outcome: "correct" | "partial" | "incorrect";
   lowConfidence: boolean;
+  /** Where the model run behind this grade ran. Set by the screen's hook from the Kernel's trace. */
+  ranOn?: "device" | "cloud";
 }
 
 const roundHalf = (n: number) => Math.round(n * 2) / 2;

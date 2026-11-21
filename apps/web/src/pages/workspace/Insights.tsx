@@ -131,10 +131,15 @@ export function Insights() {
 
       {insights && insights.learners > 0 && (
         <>
-          <dl className="grid gap-3 @min-[560px]/stage:grid-cols-2 @min-[880px]/stage:grid-cols-4">
+          <dl className="grid gap-3 @min-[560px]/stage:grid-cols-2 @min-[880px]/stage:grid-cols-5">
             <Stat label="Started" value={`${insights.started}/${insights.learners}`} note={insights.started < insights.learners ? `${insights.learners - insights.started} haven't opened the pack` : "Everyone has opened it"} />
             <Stat label="Active this week" value={`${insights.activeThisWeek}/${insights.learners}`} note={`In the last ${ACTIVE_WINDOW_MS / 86_400_000} days`} />
             <Stat label="Average mastery" value={insights.averageLevel === null ? "–" : insights.averageLevel.toFixed(1)} note={insights.averageLevel === null ? "Nobody has started" : (LEVEL_NAME[Math.round(insights.averageLevel)] ?? "")} />
+            <Stat
+              label="AI on devices"
+              value={insights.ai.share === null ? "–" : `${Math.round(insights.ai.share * 100)}%`}
+              note={insights.ai.share === null ? "Not enough activity yet" : `${insights.ai.onDevice} of ${insights.ai.onDevice + insights.ai.inCloud} AI-assisted study steps`}
+            />
             <Stat label="Weak concepts" value={String(weak.length)} note="Half the batch below Practising" />
           </dl>
 
