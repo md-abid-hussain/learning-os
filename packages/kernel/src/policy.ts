@@ -87,6 +87,10 @@ export const TASK_PROFILES: Record<TaskKind, TaskProfile> = {
     deviceOutputTokens: 700,
     escalatesOn: ["invalid-output", "low-confidence", "no-first-word"],
   }),
+  "grade.ink": device("grade.ink", "Reading handwriting", "Reads a handwritten answer from the page, line by line, for the learner to confirm before it is marked.", {
+    deviceOutputTokens: 700,
+    escalatesOn: ["invalid-output", "low-confidence", "no-first-word"],
+  }),
   quiz: device("quiz", "Quick quizzes", "Short practice questions from a pack.", { deviceOutputTokens: 700 }),
   plan: device("plan", "Study plan wording", "Puts a plan into plain words.", { deviceOutputTokens: 400, urgency: "background" }),
   classify: device("classify", "Understanding what you typed", "Works out what a short request means.", { deviceOutputTokens: 16, deviceInputTokens: 1500 }),

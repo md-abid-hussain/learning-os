@@ -1,16 +1,21 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { getKernel, runUnmetered, useRuntime } from "@/ai/runtime";
 import { useMeter } from "@/ai/shareMeter";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
+import { InkCanvas } from "@/components/study/InkCanvas";
 import { Card, CardContent } from "@/components/ui/card";
+import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { announce } from "@/lib/live";
 import { useTitle } from "@/lib/useTitle";
-import { corpus, labStore, runLab, summarize, type ArmResult, type LabProgress, type LabResult, type LabSummary, type Timing } from "@/lab/hybridLab";
+import { corpus, labStore, runLab, summarize, type ArmResult, type HandwritingRead, type HandwritingRow, type HandwritingSample, type LabProgress, type LabResult, type LabSummary, type Timing } from "@/lab/hybridLab";
+import { inkSamples, linesOf, MAX_DRAWN_SAMPLES } from "@/lab/inkSamples";
+import type { Drawing } from "@/study/ink";
+import { renderInkImage, renderTextAsHandwriting } from "@/study/inkImage";
 import { Page, PageHead } from "./Page";
 
 /** The launch quality bar for on-device grading (the tracked eval thresholds). */
@@ -46,6 +51,152 @@ function TimingRows({ name, device, cloud }: { name: string; device: Timing; clo
 
 const armText = (arm: ArmResult<{ marks: number }>) => (arm.status === "ok" ? String(arm.marks) : arm.status === "skipped" ? "not run" : "failed");
 
+const readText = (arm: ArmResult<HandwritingRead>) => (arm.status === "ok" ? (arm.readable ? `${pct(arm.errorRate)} off` : "could not read") : arm.status === "skipped" ? "not run" : "failed");
+
+/** Pages the owner draws themselves: real handwriting is the measurement that matters, so they are added here and run on both arms. */
+function DrawnSamples({ samples, onChange, disabled }: { samples: HandwritingSample[]; onChange(next: HandwritingSample[]): void; disabled: boolean }) {
+  const drawing = useRef<Drawing | null>(null);
+  const [text, setText] = useState("");
+  const [page, setPage] = useState(0);
+  const [blank, setBlank] = useState(true);
+  const [problem, setProblem] = useState<string | null>(null);
+  const onDraw = useCallback((next: Drawing) => {
+    drawing.current = next;
+    setBlank(next.strokes.length === 0);
+  }, []);
+  const lines = linesOf(text);
+
+  async function add() {
+    if (!drawing.current || blank || lines.length === 0) return;
+    setProblem(null);
+    try {
+      const image = await renderInkImage(drawing.current);
+      onChange([...samples, { id: `drawn-${Date.now().toString(36)}`, lines, source: "drawn", image }]);
+      setText("");
+      setBlank(true);
+      drawing.current = null;
+      setPage((n) => n + 1);
+      announce("Sample added");
+    } catch {
+      setProblem("That page could not be saved. Try again.");
+    }
+  }
+
+  return (
+    <section aria-labelledby="lab-drawn" className="space-y-3">
+      <h2 id="lab-drawn" className="font-display text-title-s font-semibold">
+        Handwriting: your own pages
+      </h2>
+      <Card className="py-0">
+        <CardContent className="space-y-4 p-5">
+          <p className="text-body">
+            The lab's own handwriting samples are typed out in a cursive face, which reads more easily than a real hand. To measure real handwriting, write a page here and type what it says. The lab then has the device and the cloud read it and compares both to what you typed. Pages stay on this device.
+          </p>
+          {samples.length >= MAX_DRAWN_SAMPLES ? (
+            <p className="text-body text-muted-foreground">You have {MAX_DRAWN_SAMPLES} pages, the most the lab keeps. Remove one to add another.</p>
+          ) : (
+            <>
+              <InkCanvas key={page} onChange={onDraw} disabled={disabled} />
+              <div className="space-y-1">
+                <label htmlFor="lab-drawn-text" className="text-body font-medium">
+                  What the page says (one line per line you wrote)
+                </label>
+                <Textarea id="lab-drawn-text" rows={3} value={text} onChange={(e) => setText(e.target.value)} disabled={disabled} />
+              </div>
+              <Button variant="secondary" onClick={() => void add()} disabled={disabled || blank || lines.length === 0} className="pointer-coarse:h-11">
+                Add this page
+              </Button>
+              {problem && (
+                <p role="alert" className="text-body text-destructive">
+                  {problem}
+                </p>
+              )}
+            </>
+          )}
+          {samples.length > 0 && (
+            <ul className="divide-y rounded-md border">
+              {samples.map((sample) => (
+                <li key={sample.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
+                  <span className="min-w-0 flex-1 text-body">
+                    <span className="font-mono text-caption text-muted-foreground">{sample.lines.length} {sample.lines.length === 1 ? "line" : "lines"}: </span>
+                    {sample.lines.join(" / ")}
+                  </span>
+                  <Button variant="ghost" size="sm" disabled={disabled} onClick={() => onChange(samples.filter((s) => s.id !== sample.id))} className="pointer-coarse:h-11">
+                    Remove
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+    </section>
+  );
+}
+
+function HandwritingSection({ summary, rows }: { summary: LabSummary["handwriting"]; rows: HandwritingRow[] }) {
+  const cell = (which: "device" | "cloud") => {
+    const a = summary[which];
+    return a.of === 0 ? "not run" : `${pct(a.medianErrorRate)} off, ${a.exact} of ${a.of} exact`;
+  };
+  return (
+    <section aria-labelledby="lab-ink" className="space-y-3">
+      <h2 id="lab-ink" className="font-display text-title-s font-semibold">
+        Handwriting: how well is it read?
+      </h2>
+      <Card className="py-0">
+        <CardContent className="space-y-3 p-5">
+          <dl className="grid grid-cols-1 gap-2 text-body @min-[560px]/stage:grid-cols-2">
+            <div>
+              <dt className="text-caption text-muted-foreground">On this device, middle error rate</dt>
+              <dd className="tabular-nums">{cell("device")}</dd>
+            </div>
+            <div>
+              <dt className="text-caption text-muted-foreground">In the cloud, middle error rate</dt>
+              <dd className="tabular-nums">{cell("cloud")}</dd>
+            </div>
+            <div>
+              <dt className="text-caption text-muted-foreground">On this device, said it was unsure</dt>
+              <dd className="tabular-nums">{summary.device.of === 0 ? "not run" : `${summary.device.unsure} of ${summary.device.of}`}</dd>
+            </div>
+            <div>
+              <dt className="text-caption text-muted-foreground">Speed (device / cloud, whole read)</dt>
+              <dd className="tabular-nums">
+                {summary.device.of === 0 ? "not run" : sec(summary.device.totalMs)} / {summary.cloud.of === 0 ? "not run" : sec(summary.cloud.totalMs)}
+              </dd>
+            </div>
+          </dl>
+          <p className="text-caption text-muted-foreground">
+            Error rate is the number of characters to change, over the length of what the page says (0% is exact; case and spacing are ignored). It counts the lines the model read, before the learner fixes anything.
+          </p>
+        </CardContent>
+      </Card>
+      <div className="overflow-x-auto rounded-lg border bg-card">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Page</TableHead>
+              <TableHead>Made</TableHead>
+              <TableHead>Device</TableHead>
+              <TableHead>Cloud</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((row) => (
+              <TableRow key={row.id}>
+                <TableCell className="font-mono text-caption">{row.id}</TableCell>
+                <TableCell>{row.source === "drawn" ? "Drawn by you" : "Typeset (proxy)"}</TableCell>
+                <TableCell className="tabular-nums">{readText(row.device)}</TableCell>
+                <TableCell className="tabular-nums">{readText(row.cloud)}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+    </section>
+  );
+}
+
 function download(result: LabResult, summary: LabSummary) {
   const blob = new Blob([JSON.stringify({ app: "Learning OS Hybrid Lab", result, summary }, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
@@ -68,12 +219,17 @@ export function HybridLab() {
   const [result, setResult] = useState<LabResult | null>(() => labStore.load());
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState<LabProgress | null>(null);
+  const [drawn, setDrawn] = useState<HandwritingSample[]>(() => inkSamples.load());
+  const changeDrawn = (next: HandwritingSample[]) => {
+    setDrawn(next);
+    inkSamples.save(next);
+  };
   const abort = useRef<AbortController | null>(null);
   useEffect(() => () => abort.current?.abort(), []);
 
   const deviceReady = runtime.device === "ready";
   const summary = result ? summarize(result) : null;
-  const items = corpus.grading.length + corpus.explain.length + corpus.hints.length;
+  const items = corpus.grading.length + corpus.explain.length + corpus.hints.length + corpus.handwriting.length + drawn.length;
 
   async function start() {
     const kernel = getKernel();
@@ -89,6 +245,8 @@ export function HybridLab() {
         signal: controller.signal,
         onProgress: setProgress,
         wrap: runUnmetered,
+        renderHandwriting: renderTextAsHandwriting,
+        drawnSamples: drawn,
       });
       labStore.save(next);
       setResult(next);
@@ -120,7 +278,7 @@ export function HybridLab() {
 
       <PageHead
         title="Hybrid Lab"
-        sub={`Runs ${corpus.grading.length} short answers, ${corpus.explain.length} explain prompts and ${corpus.hints.length} hint questions on this device and in the cloud, and compares them.`}
+        sub={`Runs ${corpus.grading.length} short answers, ${corpus.explain.length} explain prompts, ${corpus.hints.length} hint questions and ${corpus.handwriting.length + drawn.length} handwriting pages on this device and in the cloud, and compares them.`}
       />
 
       <Card className="py-0">
@@ -162,6 +320,8 @@ export function HybridLab() {
           )}
         </CardContent>
       </Card>
+
+      <DrawnSamples samples={drawn} onChange={changeDrawn} disabled={running} />
 
       {!result && !running && <p className="text-body text-muted-foreground">No results yet. Run the lab to see the comparison here.</p>}
 
@@ -212,6 +372,8 @@ export function HybridLab() {
               </CardContent>
             </Card>
           </section>
+
+          {(result.handwriting?.length ?? 0) > 0 && <HandwritingSection summary={summary.handwriting} rows={result.handwriting!} />}
 
           <section aria-labelledby="lab-timing" className="space-y-3">
             <h2 id="lab-timing" className="font-display text-title-s font-semibold">

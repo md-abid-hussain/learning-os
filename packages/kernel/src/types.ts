@@ -18,6 +18,8 @@ export type ModelClass = "device" | "cloudFast" | "cloudSmart" | "cloudDeep" | "
 export type TaskKind =
   | "explain"
   | "grade"
+  /** Reading a handwritten answer from an image into lines of text (the marking that follows is a plain `grade`). */
+  | "grade.ink"
   | "hint"
   | "quiz"
   | "plan"

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
-import { ArrowLeft, CircleCheck, CircleX, Layers, Lightbulb } from "lucide-react";
+import { ArrowLeft, CircleCheck, CircleX, Layers, Lightbulb, PenLine } from "lucide-react";
 import type { Question } from "@learning-os/schema";
 import { getKernel, useRuntime } from "@/ai/runtime";
 import { isEnglish } from "@/ai/tutorTasks";
@@ -8,6 +8,7 @@ import { usePlannedRun } from "@/ai/usePlannedRun";
 import { RunBadge, RunHint } from "@/components/ai/RunBadge";
 import { REASON_SHORT } from "@/components/ai/labels";
 import { Markdown } from "@/components/Markdown";
+import { InkAnswer } from "@/components/study/InkAnswer";
 import { HintPanel } from "@/components/study/HintPanel";
 import { PackBar } from "@/components/study/PackNav";
 import { RubricResult } from "@/components/study/RubricResult";
@@ -148,6 +149,8 @@ function QuestionView({ question, number, total, conceptTitle, language, isLast,
 
   const [choice, setChoice] = useState<string | null>(null);
   const [text, setText] = useState("");
+  // A written answer can be typed or written by hand; the hand-written page is read back and confirmed as text first.
+  const [byHand, setByHand] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [locked, setLocked] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
@@ -195,7 +198,8 @@ function QuestionView({ question, number, total, conceptTitle, language, isLast,
   flushRef.current = flushPending;
   useEffect(() => () => flushRef.current(), []);
 
-  const check = async () => {
+  const check = async (confirmed?: string) => {
+    const answer = confirmed ?? text;
     setError(null);
     if (question.type === "mcq") {
       if (choice === null) {
@@ -210,19 +214,19 @@ function QuestionView({ question, number, total, conceptTitle, language, isLast,
       setTimeout(() => resultRef.current?.focus(), 0);
       return;
     }
-    if (text.trim() === "") {
+    if (answer.trim() === "") {
       setError(written ? "Write an answer first." : "Write a number first.");
       fieldRef.current?.focus();
       return;
     }
     if (question.type === "numeric") {
-      const marked = markNumeric(question, text);
+      const marked = markNumeric(question, answer);
       if (marked.detail === "no-number") {
         setError("We couldn't read a number in that. Write just the number, for example 12 or 3.5.");
         fieldRef.current?.focus();
         return;
       }
-      if (marked.outcome !== "correct" && lastWrong.current === text.trim()) {
+      if (marked.outcome !== "correct" && lastWrong.current === answer.trim()) {
         // The same wrong number again: nothing new to count.
         announce("Not quite.");
         return;
@@ -234,7 +238,7 @@ function QuestionView({ question, number, total, conceptTitle, language, isLast,
         setTimeout(() => resultRef.current?.focus(), 0);
       } else {
         // A wrong number is logged, and the question stays open: a hint for this answer, another try, or the answer.
-        lastWrong.current = text.trim();
+        lastWrong.current = answer.trim();
         void log("answered", { outcome: "incorrect", confidence: 1 });
         setWrongNumber(true);
         announce("Not quite.");
@@ -244,7 +248,7 @@ function QuestionView({ question, number, total, conceptTitle, language, isLast,
     // Written answer: graded against the rubric through the Kernel.
     setAttempts((n) => n + 1);
     setLocked(true);
-    const grade = await grader.grade(text);
+    const grade = await grader.grade(answer);
     if (grade) {
       setOutcome(grade.outcome);
       if (grade.lowConfidence) pending.current = { outcome: grade.outcome, confidence: grade.confidence, ranOn: grade.ranOn };
@@ -463,7 +467,20 @@ function QuestionView({ question, number, total, conceptTitle, language, isLast,
         </div>
       )}
 
-      {written && (
+      {written && byHand && grader.ui.status === "idle" && (
+        <InkAnswer
+          storageKey={`learningOs.ink.v1.practice.${question.id}`}
+          disabled={locked}
+          onTypeInstead={() => setByHand(false)}
+          onConfirmed={(answer) => {
+            setText(answer);
+            setByHand(false);
+            void check(answer);
+          }}
+        />
+      )}
+
+      {written && !byHand && (
         <div className="space-y-2">
           <label htmlFor={`answer-${question.id}`} className="text-body font-medium">
             Your answer
@@ -487,7 +504,15 @@ function QuestionView({ question, number, total, conceptTitle, language, isLast,
               }
             }}
           />
-          <p className="text-caption text-muted-foreground">Press Ctrl+Enter to check.</p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-caption text-muted-foreground">Press Ctrl+Enter to check.</p>
+            {grader.ui.status === "idle" && (
+              <Button type="button" size="sm" variant="ghost" onClick={() => setByHand(true)} className="pointer-coarse:h-11">
+                <PenLine aria-hidden />
+                Write by hand
+              </Button>
+            )}
+          </div>
         </div>
       )}
 
@@ -615,7 +640,7 @@ function QuestionView({ question, number, total, conceptTitle, language, isLast,
           )}
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          {written && !locked && grader.ui.status !== "checking" && (
+          {written && !byHand && !locked && grader.ui.status !== "checking" && (
             <span>
               {plannedGrade === "blocked" ? (
                 <span className="text-caption text-muted-foreground">Needs a connection or an on-device model. Your answer is kept.</span>
@@ -624,7 +649,7 @@ function QuestionView({ question, number, total, conceptTitle, language, isLast,
               )}
             </span>
           )}
-          {!locked && !(question.type === "numeric" && wrongNumber) && grader.ui.status !== "checking" && (
+          {!locked && !(written && byHand) && !(question.type === "numeric" && wrongNumber) && grader.ui.status !== "checking" && (
             <Button onClick={() => void check()} className="pointer-coarse:h-11">
               Check
             </Button>
