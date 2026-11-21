@@ -79,6 +79,8 @@ function applyInPlace(state: PackState, event: StudyEvent): void {
   ev.lastSeen = event.ts;
   day.events += 1;
   day.durationMs += event.durationMs ?? 0;
+  if (event.ranOn === "device") day.aiDevice = (day.aiDevice ?? 0) + 1;
+  else if (event.ranOn === "cloud") day.aiCloud = (day.aiCloud ?? 0) + 1;
 
   switch (event.type) {
     case "explained":

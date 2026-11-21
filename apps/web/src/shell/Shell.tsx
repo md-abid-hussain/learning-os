@@ -14,6 +14,7 @@ import { DesktopDock, PhoneDock } from "./Dock";
 import { StatusBar } from "./StatusBar";
 import { UpgradeDialog } from "./UpgradeDialog";
 import { useWorkspace } from "./WorkspaceContext";
+import { PolicySync } from "@/workspace/PolicySync";
 
 let lastPath: string | null = null;
 
@@ -75,6 +76,7 @@ export function Shell({ children }: { children: ReactNode }) {
 
   return (
     <TraceDrawerProvider admin={admin}>
+      <PolicySync />
       <SidebarProvider style={{ "--sidebar-width": "84px" } as React.CSSProperties} className="min-h-0">
         <a
           href="#stage"

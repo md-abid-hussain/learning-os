@@ -84,6 +84,9 @@ export function Device() {
           <Button asChild variant="outline" className="pointer-coarse:h-11">
             <Link to="/settings/hybrid-lab">Open the Hybrid Lab</Link>
           </Button>
+          <Button asChild variant="outline" className="ml-2 pointer-coarse:h-11">
+            <Link to="/settings/usage">See your usage</Link>
+          </Button>
         </CardContent>
       </Card>
 

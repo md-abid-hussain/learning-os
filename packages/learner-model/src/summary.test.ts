@@ -9,6 +9,8 @@ const ALLOWED_TOP = ["asOf", "counts", "lastActive", "mastery", "modelVersion", 
 const ALLOWED_CONCEPT = ["attempts", "correct", "hintsUsed", "incorrect", "lastSeen", "level", "partial", "score"];
 const ALLOWED_COUNTS = [
   "activeDays",
+  "aiInCloud",
+  "aiOnDevice",
   "attempts",
   "cardReviews",
   "cardsDue",
@@ -113,5 +115,25 @@ describe("summarise", () => {
       }),
       { numRuns: 100 },
     );
+  });
+});
+
+describe("summarise: where AI ran", () => {
+  it("counts events by where their AI work ran and ignores events with no model behind them", () => {
+    const state = replay(
+      [
+        ev({ type: "explained", ts: T0, ranOn: "device" }),
+        ev({ type: "hint_used", questionId: "q1", ts: T0 + 1, ranOn: "device" }),
+        answer("correct", { ts: T0 + 2, ranOn: "cloud" }),
+        answer("incorrect", { ts: T0 + 3 + DAY }),
+      ],
+      { packId: "pack1" },
+    );
+    expect(summarise(state, T0 + 2 * DAY).counts).toMatchObject({ aiOnDevice: 2, aiInCloud: 1 });
+  });
+
+  it("is zero for events recorded before the field existed, and the same however the events arrive", () => {
+    const events = [ev({ type: "explained", ts: T0 }), answer("correct", { ts: T0 + 1 })];
+    expect(summarise(replay(events, { packId: "pack1" }), T0 + 5).counts).toMatchObject({ aiOnDevice: 0, aiInCloud: 0 });
   });
 });

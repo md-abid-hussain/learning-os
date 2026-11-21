@@ -50,8 +50,6 @@ const STUBS: { app: AppId; path: string }[] = [
   { app: "planner", path: "planner" },
   { app: "home", path: "home" },
   { app: "builder", path: "builder/*" },
-  { app: "usage", path: "usage/*" },
-  { app: "policy", path: "policy" },
   { app: "plan", path: "plan" },
 ];
 
@@ -78,6 +76,8 @@ const TestBuilder = lazy(() => import("@/pages/workspace/TestBuilder").then((m) 
 const TestReview = lazy(() => import("@/pages/workspace/TestReview").then((m) => ({ default: m.TestReview })));
 const TestTake = lazy(() => import("@/pages/TestTake").then((m) => ({ default: m.TestTake })));
 const Join = lazy(() => import("@/pages/Join").then((m) => ({ default: m.Join })));
+const Policy = lazy(() => import("@/pages/workspace/Policy").then((m) => ({ default: m.Policy })));
+const Usage = lazy(() => import("@/pages/Usage").then((m) => ({ default: m.Usage })));
 const Insights = lazy(() => import("@/pages/workspace/Insights").then((m) => ({ default: m.Insights })));
 const BuildProgress = lazy(() => import("@/pages/builder/BuildProgress").then((m) => ({ default: m.BuildProgress })));
 const Progress = lazy(() => import("@/pages/Progress").then((m) => ({ default: m.Progress })));
@@ -168,7 +168,9 @@ export function App() {
         <Route path="/w/:wid/tests/:testId/review" element={inShell("tests", <Later><TestReview /></Later>)} />
         <Route path="/w/:wid/tests/:testId/take" element={focused(<Later><TestTake /></Later>)} />
         <Route path="/w/:wid/insights" element={inShell("insights", <Later><Insights /></Later>)} />
+        <Route path="/w/:wid/usage" element={inShell("usage", <Later><Usage showMoney title="Usage and savings" /></Later>)} />
         <Route path="/w/:wid/members" element={inShell("members", <Later><Members /></Later>)} />
+        <Route path="/w/:wid/policy" element={inShell("policy", <Later><Policy /></Later>)} />
         <Route path="/join/:token" element={inShell(null, <Later><Join /></Later>)} />
         {STUBS.map(({ app, path }) => (
           <Route key={path} path={`/w/:wid/${path}`} element={inShell(app, <Stub app={app} />)} />
@@ -188,6 +190,7 @@ export function App() {
 
         <Route path="/settings" element={<Navigate to="/settings/device" replace />} />
         <Route path="/settings/device" element={inShell(null, <Device />)} />
+        <Route path="/settings/usage" element={inShell(null, <Later><Usage /></Later>)} />
         <Route path="/settings/hybrid-lab" element={inShell(null, <Later><HybridLab /></Later>)} />
         <Route path="/settings/*" element={inShell(null, <NotBuilt title="Settings" wave="a later wave" />)} />
 

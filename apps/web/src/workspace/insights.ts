@@ -17,7 +17,7 @@ export interface LearnerSummary {
   asOf: number;
   lastActive: number | null;
   mastery: Record<string, ConceptLevel>;
-  counts: { attempts: number; correct: number; conceptsStarted: number; conceptsSecure: number; activeDays: number };
+  counts: { attempts: number; correct: number; conceptsStarted: number; conceptsSecure: number; activeDays: number; aiOnDevice: number; aiInCloud: number };
 }
 
 const num = (value: unknown): number => (typeof value === "number" && Number.isFinite(value) ? value : 0);
@@ -36,7 +36,7 @@ export async function loadProgress(db: Firestore, workspaceId: string, packId: s
       asOf: num(d.get("asOf")),
       lastActive: typeof d.get("lastActive") === "number" ? (d.get("lastActive") as number) : null,
       mastery,
-      counts: { attempts: num(counts.attempts), correct: num(counts.correct), conceptsStarted: num(counts.conceptsStarted), conceptsSecure: num(counts.conceptsSecure), activeDays: num(counts.activeDays) },
+      counts: { attempts: num(counts.attempts), correct: num(counts.correct), conceptsStarted: num(counts.conceptsStarted), conceptsSecure: num(counts.conceptsSecure), activeDays: num(counts.activeDays), aiOnDevice: num(counts.aiOnDevice), aiInCloud: num(counts.aiInCloud) },
     };
   });
 }
@@ -60,6 +60,8 @@ export interface Insights {
   inactive: { uid: string; name: string; lastActive: number | null }[];
   /** Mean level over learners who opened the pack (not-opened learners are left out of the mean, but count as weak). */
   averageLevel: number | null;
+  /** Study events in this batch whose AI work ran on the learner's device / in the cloud. Older events and events with no model count in neither. */
+  ai: { onDevice: number; inCloud: number; share: number | null };
   concepts: { id: string; title: string; weak: boolean; belowCount: number }[];
   /** One row per learner, one cell per concept: the level, or null when not opened. */
   rows: { uid: string; name: string; cells: (number | null)[]; attempts: number; correct: number }[];
@@ -89,7 +91,10 @@ export function computeInsights(args: { concepts: { id: string; title: string }[
   const inactive = rows.filter((r) => !(r.summary?.lastActive != null && now - r.summary.lastActive <= ACTIVE_WINDOW_MS)).map((r) => ({ uid: r.uid, name: r.name, lastActive: r.summary?.lastActive ?? null }));
   const levels = rows.flatMap((r) => r.cells).filter((c): c is number => c !== null);
   const total = rows.length;
+  const onDevice = rows.reduce((sum, r) => sum + (r.summary?.counts.aiOnDevice ?? 0), 0);
+  const inCloud = rows.reduce((sum, r) => sum + (r.summary?.counts.aiInCloud ?? 0), 0);
   return {
+    ai: { onDevice, inCloud, share: onDevice + inCloud > 0 ? onDevice / (onDevice + inCloud) : null },
     learners: total,
     started,
     activeThisWeek,

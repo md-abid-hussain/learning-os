@@ -169,15 +169,15 @@ function QuestionView({ question, number, total, conceptTitle, language, isLast,
   /** The wrong number last checked, so pressing Check again on it counts nothing more. */
   const lastWrong = useRef<string | null>(null);
   /** A low-confidence device grade is not written until the cloud check settles or the learner moves on, so one answer is one attempt. */
-  const pending = useRef<{ outcome: Outcome; confidence: number } | null>(null);
+  const pending = useRef<{ outcome: Outcome; confidence: number; ranOn?: "device" | "cloud" } | null>(null);
   const loggedNone = useRef(false);
 
   const plannedGrade = usePlannedRun(useMemo(() => (written ? gradeTask(question, "", { language }) : null), [written, question, language]));
   const plannedHint = usePlannedRun(useMemo(() => (question.type === "numeric" ? hintTask({ question, attempt: "", earlierHints: [], language }) : null), [question, language]));
   const plannedCloud = usePlannedRun(useMemo(() => (written ? gradeTask(question, "", { language, cloud: true }) : null), [written, question, language]));
 
-  const log = (type: "answered" | "hint_used" | "solution_viewed", extra: { outcome?: Outcome; confidence?: number } = {}) =>
-    record({ conceptId, questionId: question.id, type, ...(extra.outcome ? { outcome: extra.outcome } : {}), ...(extra.confidence !== undefined ? { confidence: extra.confidence } : {}), durationMs: Date.now() - started.current });
+  const log = (type: "answered" | "hint_used" | "solution_viewed", extra: { outcome?: Outcome; confidence?: number; ranOn?: "device" | "cloud" } = {}) =>
+    record({ conceptId, questionId: question.id, type, ...(extra.outcome ? { outcome: extra.outcome } : {}), ...(extra.confidence !== undefined ? { confidence: extra.confidence } : {}), ...(extra.ranOn ? { ranOn: extra.ranOn } : {}), durationMs: Date.now() - started.current });
 
   const finish = (result: Outcome, confidence: number) => {
     setOutcome(result);
@@ -247,8 +247,8 @@ function QuestionView({ question, number, total, conceptTitle, language, isLast,
     const grade = await grader.grade(text);
     if (grade) {
       setOutcome(grade.outcome);
-      if (grade.lowConfidence) pending.current = { outcome: grade.outcome, confidence: grade.confidence };
-      else void log("answered", { outcome: grade.outcome, confidence: grade.confidence });
+      if (grade.lowConfidence) pending.current = { outcome: grade.outcome, confidence: grade.confidence, ranOn: grade.ranOn };
+      else void log("answered", { outcome: grade.outcome, confidence: grade.confidence, ranOn: grade.ranOn });
       setTimeout(() => scoreRef.current?.focus(), 0);
     } else {
       // Nothing could grade it: one attempt with no grade is written, however often the learner tries again.
@@ -267,7 +267,7 @@ function QuestionView({ question, number, total, conceptTitle, language, isLast,
       // The cloud's grade is the one that counts, and it is written once, in place of the device's.
       pending.current = null;
       setOutcome(grade.outcome);
-      void log("answered", { outcome: grade.outcome, confidence: grade.confidence });
+      void log("answered", { outcome: grade.outcome, confidence: grade.confidence, ranOn: grade.ranOn });
     }
   };
 
@@ -282,12 +282,14 @@ function QuestionView({ question, number, total, conceptTitle, language, isLast,
     setAskingHint(true);
     let candidate: string | null = null;
     let badge: React.ReactNode = null;
+    let ranOn: "device" | "cloud" | undefined;
     const kernel = getKernel();
     if (kernel) {
       try {
         const result = await kernel.run(hintTask({ question, attempt: text, earlierHints: question.hintLadder.slice(0, revealed), language }));
         if (result.status === "done") {
           candidate = tidyHint(result.text);
+          ranOn = result.trace.target;
           badge = <RunBadge target={result.trace.target} fellBack={result.trace.fellBack} reason={REASON_SHORT[result.trace.reason]} trace={result.trace} />;
         }
       } catch {
@@ -303,7 +305,8 @@ function QuestionView({ question, number, total, conceptTitle, language, isLast,
     if (chosen.rung !== null) setRevealed(chosen.rung + 1);
     setDeviceHint({ text: chosen.text, badge: chosen.fellBack ? null : badge });
     setHintsUsed((n) => n + 1);
-    void log("hint_used");
+    // Only a hint the model wrote counts as AI work; the pack's own ladder hint is not.
+    void log("hint_used", chosen.fellBack ? {} : { ranOn });
     announce("Hint ready.");
   };
 
@@ -582,7 +585,7 @@ function QuestionView({ question, number, total, conceptTitle, language, isLast,
         <div role="status" className="space-y-3 rounded-md border bg-muted p-3">
           <p className="text-body">
             {grader.ui.why === "offline" && "You're offline and this device can't grade written answers yet. Check it when you're back online, or skip this one for now."}
-            {grader.ui.why === "allowance" && "Your workspace has used this month's cloud allowance, and this device can't grade written answers. You can skip this one for now."}
+            {grader.ui.why === "allowance" && "Your workspace has used today's cloud allowance, and this device can't grade written answers. You can skip this one for now."}
             {grader.ui.why === "device-only" && "Your workspace keeps answers on your device, and this device can't grade written answers. You can skip this one for now."}
             {grader.ui.why === "no-model" && "Grading isn't available right now. You can skip this one for now."}
           </p>

@@ -200,6 +200,11 @@ service cloud.firestore {
              get(workspacePath(wid)).data.get('policy', {}).get('allowLinkSharing', false) == true;
     }
 
+    // Who may create a link: Teachers and above unless the policy says only Owners and Admins.
+    function mayCreateShare(wid) {
+      return get(workspacePath(wid)).data.get('policy', {}).get('linkSharingBy', 'staff') == 'admins' ? isAdminUp(wid) : isStaff(wid);
+    }
+
     // After the write, learners in these batches can read the pack (published to everyone, or
     // assigned to a list that includes every one of the batches). Keeps assignments readable.
     function packAudienceCovers(wid, packId, batchIds) {
@@ -222,10 +227,12 @@ service cloud.firestore {
 
     function isValidPolicy(policy) {
       return policy is map &&
-             policy.keys().hasOnly(['allowLinkSharing', 'deviceOnly']) &&
+             policy.keys().hasOnly(['allowLinkSharing', 'deviceOnly', 'cloudCallsPerLearnerPerDay', 'linkSharingBy']) &&
              policy.keys().hasAll(['allowLinkSharing', 'deviceOnly']) &&
              policy.allowLinkSharing is bool &&
-             policy.deviceOnly is bool;
+             policy.deviceOnly is bool &&
+             (!('cloudCallsPerLearnerPerDay' in policy) || isBoundedInt(policy.cloudCallsPerLearnerPerDay, 1, 1000)) &&
+             (!('linkSharingBy' in policy) || policy.linkSharingBy in ['staff', 'admins']);
     }
 
     function isValidWorkspace(data) {
@@ -1078,14 +1085,14 @@ service cloud.firestore {
       // Signed-in, non-guest users who hold the token, while the workspace still allows link sharing.
       allow get: if isSignedInUser() && linkSharingAllowed(resource.data.wid);
 
-      // Teachers and above, only when the workspace policy allows link sharing, and only for a
+      // Teachers and above (Owners and Admins only, when the policy says so), only when the workspace policy allows link sharing, and only for a
       // published version.
       allow create: if isSignedInUser() &&
                        isToken(token) &&
                        isValidShare(request.resource.data) &&
                        request.resource.data.createdBy == request.auth.uid &&
                        isNow(request.resource.data.createdAt) &&
-                       isStaff(request.resource.data.wid) &&
+                       mayCreateShare(request.resource.data.wid) &&
                        linkSharingAllowed(request.resource.data.wid) &&
                        get(versionPath(request.resource.data.wid, request.resource.data.pid, string(request.resource.data.version))).data.status == 'published';
 

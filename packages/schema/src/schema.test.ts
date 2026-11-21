@@ -180,4 +180,11 @@ describe("events", () => {
     for (const rating of [0, 5, 2.5, "3"]) expect(StudyEventSchema.safeParse({ ...base, rating }).success).toBe(false);
     expect(StudyEventSchema.safeParse(base).success).toBe(true);
   });
+
+  it("accepts where the AI work ran (device or cloud), rejects anything else, and still accepts older events without it", () => {
+    const base = ev("r", 1, "d");
+    for (const ranOn of ["device", "cloud"]) expect(StudyEventSchema.safeParse({ ...base, ranOn }).success).toBe(true);
+    for (const ranOn of ["rules", "", 1, null]) expect(StudyEventSchema.safeParse({ ...base, ranOn }).success).toBe(false);
+    expect(StudyEventSchema.safeParse(base).success).toBe(true);
+  });
 });
