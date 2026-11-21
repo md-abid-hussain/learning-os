@@ -1,3 +1,4 @@
+import { deleteNotesStore } from "../notes/notes";
 import type { Firestore } from "firebase/firestore";
 import { openDexieStorage } from "@learning-os/learner-model/dexie";
 import { syncOnce, systemClock, type SyncDeps } from "@learning-os/learner-model";
@@ -57,6 +58,7 @@ export async function deleteLearnerStorage(uid: string): Promise<void> {
   const opened = learnerStorage(uid);
   stores.delete(uid);
   await opened.db.delete();
+  await deleteNotesStore(uid);
 }
 
 interface Running {

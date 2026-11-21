@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { KernelError, type RejectCode, type RunTarget, type Task, type Trace } from "@learning-os/kernel";
+import { KernelError, type GroundingSource, type GroundingSupport, type RejectCode, type RunTarget, type Task, type Trace } from "@learning-os/kernel";
 import { getKernel } from "./runtime";
 
 export type StreamStatus = "idle" | "preparing" | "streaming" | "done" | "interrupted" | "failed" | "queued";
@@ -13,9 +13,12 @@ export interface KernelRunState {
   /** Why a run was refused, when it was. */
   rejected: RejectCode | null;
   jobId: string | null;
+  /** The web pages a grounded (search) answer rests on, and which stretches of the text each backs. */
+  sources: GroundingSource[];
+  supports: GroundingSupport[];
 }
 
-const IDLE: KernelRunState = { status: "idle", text: "", plannedTarget: "cloud", trace: null, rejected: null, jobId: null };
+const IDLE: KernelRunState = { status: "idle", text: "", plannedTarget: "cloud", trace: null, rejected: null, jobId: null, sources: [], supports: [] };
 
 /**
  * Runs one task through the Kernel and exposes its streaming state to StreamText. Every model call in the
@@ -54,7 +57,15 @@ export function useKernelRun() {
       if (result.status === "queued") {
         setState({ ...IDLE, status: "queued", plannedTarget, jobId: result.jobId });
       } else {
-        setState({ ...IDLE, status: "done", plannedTarget, text: result.text, trace: result.trace });
+        setState({
+          ...IDLE,
+          status: "done",
+          plannedTarget,
+          text: result.text,
+          trace: result.trace,
+          sources: result.groundingSources ?? [],
+          supports: result.groundingSupports ?? [],
+        });
       }
     } catch (error) {
       if (!current()) return;

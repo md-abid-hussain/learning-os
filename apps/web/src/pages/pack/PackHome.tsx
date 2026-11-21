@@ -11,6 +11,7 @@ import { useTitle } from "@/lib/useTitle";
 import { useViewport } from "@/lib/platform";
 import { ACTION_LABEL, conceptRows, continueTarget, packLevel, secureCount, type ConceptAction, type ConceptRow } from "@/study/overview";
 import { conceptActionPath, learnPath } from "@/study/paths";
+import { PackNotes } from "@/components/study/PackNotes";
 import { Page } from "../Page";
 import { usePack } from "./PackLayout";
 
@@ -72,6 +73,7 @@ export function PackHome() {
         <ContinueCard base={base} row={targetRow} target={target} />
         <ConceptList base={base} rows={rows} phone={phone} />
       </div>
+      <PackNotes workspaceId={workspaceId} packId={stored.packId} />
     </Page>
   );
 }

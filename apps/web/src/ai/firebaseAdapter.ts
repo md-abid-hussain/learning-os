@@ -16,6 +16,7 @@ import type {
   GenerateRequest,
   GenerateResult,
   GroundingSource,
+  GroundingSupport,
   InferenceMode,
   ModelAdapter,
   ModelClass,
@@ -319,8 +320,19 @@ export function createFirebaseAdapter(ai: AI, models: () => ModelNames, options:
       usage ??= final.usageMetadata;
       const parts = final.candidates?.[0]?.content?.parts;
       const calls = final.functionCalls();
-      const sources: GroundingSource[] = (final.candidates?.[0]?.groundingMetadata?.groundingChunks ?? [])
-        .flatMap((chunk) => (chunk.web?.uri ? [{ uri: chunk.web.uri, ...(chunk.web.title ? { title: chunk.web.title } : {}) }] : []));
+      const grounding = final.candidates?.[0]?.groundingMetadata;
+      const sources: GroundingSource[] = [];
+      // A support points at the chunk's place in the SDK's list; a chunk with no web address is dropped from ours, so places shift.
+      const placeOf = new Map<number, number>();
+      (grounding?.groundingChunks ?? []).forEach((chunk, at) => {
+        if (!chunk.web?.uri) return;
+        placeOf.set(at, sources.length);
+        sources.push({ uri: chunk.web.uri, ...(chunk.web.title ? { title: chunk.web.title } : {}) });
+      });
+      const supports: GroundingSupport[] = (grounding?.groundingSupports ?? []).flatMap((support) => {
+        const mapped = (support.groundingChunkIndices ?? []).flatMap((at) => (placeOf.has(at) ? [placeOf.get(at)!] : []));
+        return typeof support.segment?.endIndex === "number" && mapped.length ? [{ end: support.segment.endIndex, sources: mapped }] : [];
+      });
       const executions = codeExecutionsOf(parts);
       return {
         text: text || (calls?.length ? "" : final.text()),
@@ -332,6 +344,7 @@ export function createFirebaseAdapter(ai: AI, models: () => ModelNames, options:
         totalTokens: usage?.totalTokenCount,
         ...(calls?.length ? { functionCalls: calls.map((c) => ({ name: c.name, args: c.args as Record<string, unknown>, ...(c.id ? { id: c.id } : {}) })) } : {}),
         ...(sources.length ? { groundingSources: sources } : {}),
+        ...(sources.length && supports.length ? { groundingSupports: supports } : {}),
         ...(executions.length ? { codeExecutions: executions } : {}),
       };
       }

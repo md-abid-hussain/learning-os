@@ -3120,6 +3120,11 @@ Shared rules for every screen in this wave:
 - [ ] At 320 px wide the sheet's cards, quotes and action rows wrap with no horizontal scroll.
 - [ ] With forced colours on, cards and the quoted passage keep a visible edge, RunBadges keep a border, and RunHint glyph and text stay visible.
 
+**Build decisions (MD-300).** Settled in the build; they close the "still to decide" list above for this slice.
+- The panel is an inline `<aside>` under the explain bar on every width (`?panel=ask`, so Back closes it); the overlay, sheet and `inert` page are not built. "Ask about this" is disabled until words are selected.
+- Questions on a page are kept in memory for the visit to one concept and dropped when the concept or level changes. Only "Save to notes" keeps anything: the note is stored on this device, private to the signed-in person (`users/{uid}/notes` shape; no upload yet), and listed on that pack's home as "Your notes on this pack". "Make a card", citation chips, dictation, image questions and the tablet and phone layouts are follow-ups.
+- Routing: the passage, the concept text, the question and (when short) the earlier questions of the thread go in one single-turn `explain` message: on the device when it is ready, online or offline. A thread of more than 3 turns or about 2,400 characters goes to the cloud as a `chat` conversation (the trace shows kind "chat"). When the cloud cannot be used (offline, a device-only workspace, allowance used up) the device answers from the newest turns that fit. "Ask the cloud for more" appears after a device answer only when it would really run in the cloud.
+
 ### S6.3 Research
 
 | | |
@@ -3165,6 +3170,12 @@ Shared rules for every screen in this wave:
 - [ ] Under `pointer: coarse`, the mic button, "Research" and the action buttons are at least 44 px; citation chips get a 44 px hit area.
 - [ ] At 320 px wide the question row stacks (input above "Research") and the answer, sources and actions wrap with no horizontal scroll; the stage reflows by its container query.
 - [ ] With forced colours on, citation chips and the banner keep a visible border, and the RunBadge keeps a border.
+
+**Build decisions (MD-301).**
+- Route `/w/:wid/research`. Reached from "Research this on the web" on a Learn page (question and pack prefilled); there is no Dock item or palette entry yet.
+- A `research` task with Google Search grounding (cloud only by the handoff policy). Numbered chips come from the grounding's supports (which stretch of the answer each source backs), never from the model's own text; the source list is numbered and the chips link to it.
+- "Save as a note" (this build; "Save to library" and "Make cards" are later) is offered when the question came from a pack, and saves the answer with its sources as a note on that pack.
+- Device-only workspace: the page says research is switched off and disables "Research". Allowance used up: "Research is paused for today." Offline: the question waits and its answer appears on the page when it has run; it counts as a cloud run like any other.
 
 ### S6.4 Voice viva
 

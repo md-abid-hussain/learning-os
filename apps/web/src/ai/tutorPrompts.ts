@@ -3,7 +3,9 @@ import { z } from "zod";
 import common from "../../../../prompts/tutor/common.json";
 import explain from "../../../../prompts/tutor/explain.json";
 import grade from "../../../../prompts/tutor/grade.json";
+import ask from "../../../../prompts/tutor/ask.json";
 import hint from "../../../../prompts/tutor/hint.json";
+import research from "../../../../prompts/tutor/research.json";
 
 /**
  * Tutor prompts are data (ADR-005): `prompts/tutor/*.json` is the source of truth and nothing here hard-codes prompt text.
@@ -29,6 +31,8 @@ const ExplainFileSchema = PromptFileSchema.extend({
 
 export const COMMON = PromptFileSchema.parse(common);
 export const EXPLAIN = ExplainFileSchema.parse(explain);
+export const ASK = PromptFileSchema.extend({ template: z.string().min(1), threadNote: z.string().min(1) }).parse(ask);
+export const RESEARCH = PromptFileSchema.extend({ template: z.string().min(1) }).parse(research);
 export const HINT = PromptFileSchema.extend({ template: z.string().min(1) }).parse(hint);
 export const GRADE = PromptFileSchema.extend({ template: z.string().min(1) }).parse(grade);
 
@@ -200,5 +204,92 @@ export function buildGrade(input: GradeInput): ExplainRequest {
       dataPart("ANSWER", clip(input.answer, GRADE_LIMITS.answer)),
     ],
     maxOutputTokens: GRADE.maxOutputTokens ?? 700,
+  };
+}
+
+// ------------------------------------------------------------------ questions about a passage
+
+/** Characters of each part sent with a question about a passage. Small enough that a short thread fits the on-device budget. */
+export const ASK_LIMITS = { passage: 1_600, context: 3_200, question: 600, thread: 2_400, answer: 700, maxWords: 120 } as const;
+
+/** One earlier question about a passage and its answer. */
+export interface AskTurn {
+  question: string;
+  answer: string;
+}
+
+export interface AskInput {
+  conceptTitle: string;
+  /** The words the learner selected. */
+  passage: string;
+  /** The concept's explanation at the current level, for context. */
+  context: string;
+  question: string;
+  /** Earlier answered questions about this same passage, oldest first. */
+  thread: readonly AskTurn[];
+}
+
+/** The thread as one block of text, for a device that takes one message at a time. */
+export function threadText(thread: readonly AskTurn[]): string {
+  return thread.map((turn, i) => `Q${i + 1}: ${clip(turn.question, ASK_LIMITS.question)}\nA${i + 1}: ${clip(turn.answer, ASK_LIMITS.answer)}`).join("\n\n");
+}
+
+/** Whether a thread is short enough to ride along inside one on-device message. */
+export function threadFitsDevice(thread: readonly AskTurn[]): boolean {
+  return thread.length <= 3 && threadText(thread).length <= ASK_LIMITS.thread;
+}
+
+/** The newest turns of a thread that fit one on-device message: a long thread loses its oldest turns, never its newest. */
+export function newestThatFit(thread: readonly AskTurn[]): AskTurn[] {
+  const kept: AskTurn[] = [];
+  for (const turn of [...thread].reverse()) {
+    if (kept.length >= 3 || threadText([turn, ...kept]).length > ASK_LIMITS.thread) break;
+    kept.unshift(turn);
+  }
+  return kept;
+}
+
+/**
+ * One question about a passage as a single message: the passage, the concept's text and the question as data, plus the
+ * earlier questions of the thread when there are any. This is what the device answers.
+ */
+export function buildAsk(input: AskInput): ExplainRequest {
+  const text = renderTemplate(ASK.template, { conceptTitle: cleanLine(input.conceptTitle, 120), maxWords: ASK_LIMITS.maxWords });
+  return {
+    system: `${COMMON.system}
+
+${ASK.system}`,
+    parts: [
+      { type: "text", text: input.thread.length ? `${text}
+${ASK.threadNote}` : text },
+      dataPart("PASSAGE", clip(input.passage, ASK_LIMITS.passage)),
+      dataPart("CONTEXT", clip(input.context, ASK_LIMITS.context)),
+      ...(input.thread.length ? [dataPart("THREAD", threadText(input.thread))] : []),
+      dataPart("QUESTION", clip(input.question, ASK_LIMITS.question)),
+    ],
+    maxOutputTokens: ASK.maxOutputTokens ?? 320,
+  };
+}
+
+// ------------------------------------------------------------------ research
+
+export const RESEARCH_LIMITS = { question: 600, topic: 120, maxWords: 220 } as const;
+
+export interface ResearchInput {
+  question: string;
+  /** The pack concept the question comes from, when it comes from one. */
+  topic?: string;
+}
+
+export function buildResearch(input: ResearchInput): ExplainRequest {
+  const topic = input.topic ? cleanLine(input.topic, RESEARCH_LIMITS.topic) : "";
+  return {
+    system: RESEARCH.system,
+    parts: [
+      { type: "text", text: renderTemplate(RESEARCH.template, { maxWords: RESEARCH_LIMITS.maxWords }) },
+      dataPart("QUESTION", clip(input.question, RESEARCH_LIMITS.question)),
+      ...(topic ? [dataPart("TOPIC", topic)] : []),
+    ],
+    maxOutputTokens: RESEARCH.maxOutputTokens ?? 900,
   };
 }

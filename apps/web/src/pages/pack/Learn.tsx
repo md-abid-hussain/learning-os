@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useParams } from "react-router";
-import { ArrowLeft, ArrowRight, Clock } from "lucide-react";
+import { Link, useParams, useSearchParams } from "react-router";
+import { ArrowLeft, ArrowRight, Clock, Globe, MessageCircleQuestion } from "lucide-react";
 import { cancelQueued } from "@/ai/runtime";
 import { explainTask, isEnglish } from "@/ai/tutorTasks";
 import { EXPLAIN_VARIANTS, VARIANT_ANOTHER, VARIANT_LABEL, type ExplainVariant } from "@/ai/tutorPrompts";
@@ -17,9 +17,10 @@ import { announce } from "@/lib/live";
 import { useViewport } from "@/lib/platform";
 import { storage } from "@/lib/storage";
 import { useTitle } from "@/lib/useTitle";
-import { learnPath, practicePath, teachBackPath } from "@/study/paths";
+import { learnPath, practicePath, researchPath, teachBackPath } from "@/study/paths";
 import { useReaderSelection } from "@/study/useReaderSelection";
 import { Page } from "../Page";
+import { AskPanel, useAskThreads } from "./AskPanel";
 import { usePack } from "./PackLayout";
 
 const LEVELS = [
@@ -45,7 +46,7 @@ function savedLevel(): Level {
  */
 export function Learn() {
   const { conceptId = "" } = useParams();
-  const { pack, base, record } = usePack();
+  const { pack, base, record, workspaceId, stored } = usePack();
   const phone = useViewport() === "phone";
   const concept = pack.concepts.find((c) => c.id === conceptId);
   useTitle(concept ? `${concept.title} · ${pack.title}` : pack.title);
@@ -54,6 +55,10 @@ export function Learn() {
   const readerRef = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const { selection, clear } = useReaderSelection(readerRef);
+  const asks = useAskThreads();
+  const [params, setParams] = useSearchParams();
+  const askOpen = params.get("panel") === "ask";
+  const askInput = useRef<HTMLTextAreaElement>(null);
 
   // Reading is recorded once the concept has been open for a while.
   useEffect(() => {
@@ -65,10 +70,23 @@ export function Learn() {
   // A new concept or level is a new passage: drop the selection and any explanation of the old one.
   const run = useKernelRun();
   const { reset } = run;
+  const { reset: resetAsks } = asks;
   useEffect(() => {
     clear();
     reset();
-  }, [conceptId, level, clear, reset]);
+    resetAsks();
+  }, [conceptId, level, clear, reset, resetAsks]);
+
+  // "Ask about this" opens the panel (`?panel=ask`, so Back closes it) with the selection quoted, and the cursor in the input.
+  const openAsk = (passage: string) => {
+    asks.startThread(passage);
+    if (!askOpen) setParams({ panel: "ask" });
+    setTimeout(() => askInput.current?.focus(), 0);
+  };
+  const closeAsk = () => {
+    setParams({}, { replace: true });
+    barRef.current?.querySelector<HTMLButtonElement>("button:not([disabled])")?.focus();
+  };
 
   if (!concept) return <MissingConcept base={base} />;
 
@@ -160,7 +178,18 @@ export function Learn() {
         passage={selection || text}
         selection={selection}
         context={text}
+        onAsk={() => openAsk(selection)}
       />
+
+      {askOpen && (
+        <AskPanel
+          threads={asks.threads}
+          inputRef={askInput}
+          onAsk={(question) => asks.ask(question, { conceptTitle: concept.title, context: text, language: pack.language })}
+          onSettle={asks.settle}
+          onClose={closeAsk}
+        />
+      )}
 
       <footer className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
         {previous ? (
@@ -173,6 +202,12 @@ export function Learn() {
         ) : (
           <span />
         )}
+        <Button asChild variant="ghost" className="pointer-coarse:h-11">
+          <Link to={researchPath(workspaceId, { q: concept.title, packId: stored.packId, conceptId: concept.id })}>
+            <Globe aria-hidden />
+            Research this on the web
+          </Link>
+        </Button>
         <Button asChild variant="outline" className="pointer-coarse:h-11 max-[599px]:w-full">
           <Link to={teachBackPath(base, concept.id)}>Teach it back</Link>
         </Button>
@@ -197,10 +232,12 @@ interface ExplainerProps {
   passage: string;
   selection: string;
   context: string;
+  /** "Ask about this": start a question about the selected words. */
+  onAsk(): void;
 }
 
 /** The explain bar and its result. Everything here that starts a model call goes through the Kernel. */
-function Explainer({ barRef, run, conceptId, conceptTitle, language, passage, selection, context }: ExplainerProps) {
+function Explainer({ barRef, run, conceptId, conceptTitle, language, passage, selection, context, onAsk }: ExplainerProps) {
   const { pack, record } = usePack();
   const { state, run: start, stop, reset } = run;
   const [last, setLast] = useState<{ variant: ExplainVariant; passage: string; previous?: string; subject: string } | null>(null);
@@ -267,6 +304,10 @@ function Explainer({ barRef, run, conceptId, conceptTitle, language, passage, se
             {VARIANT_LABEL[variant]}
           </Button>
         ))}
+        <Button type="button" size="sm" variant="secondary" disabled={!selection} onClick={onAsk} className="pointer-coarse:h-11">
+          <MessageCircleQuestion aria-hidden />
+          Ask about this
+        </Button>
         <span className="ml-auto">
           {planned === "queued" ? (
             <span className="inline-flex items-center gap-1 text-caption text-muted-foreground">
@@ -281,7 +322,7 @@ function Explainer({ barRef, run, conceptId, conceptTitle, language, passage, se
         </span>
       </div>
       <p className="text-caption text-muted-foreground">
-        {selection ? "Explaining the words you selected." : "Select words in the explanation to explain just those, or press E."}
+        {selection ? "Explaining the words you selected." : "Select words in the explanation to explain or ask about just those, or press E."}
       </p>
 
       <StreamText

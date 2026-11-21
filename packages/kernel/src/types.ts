@@ -162,6 +162,12 @@ export interface GroundingSource {
   title?: string;
 }
 
+/** A stretch of a grounded answer and the sources that back it: `end` is a UTF-8 byte offset into the answer text, `sources` index `groundingSources`. */
+export interface GroundingSupport {
+  end: number;
+  sources: number[];
+}
+
 /** One run of the model's sandboxed code-execution tool. The Kernel never runs model code itself. */
 export interface CodeExecutionResult {
   code: string;
@@ -203,6 +209,7 @@ export interface GenerateResult {
   sampling?: SamplingMode;
   functionCalls?: FunctionCall[];
   groundingSources?: GroundingSource[];
+  groundingSupports?: GroundingSupport[];
   codeExecutions?: CodeExecutionResult[];
 }
 

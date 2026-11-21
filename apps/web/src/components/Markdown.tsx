@@ -77,6 +77,8 @@ const COMPONENTS: Components = {
       <a
         {...props}
         href={href}
+        // A numbered source chip names its source for a screen reader: "Source 1: Heart failure overview", not just "1".
+        {...(href.startsWith("#source-") && props.title ? { "aria-label": props.title } : {})}
         {...(external ? { target: "_blank", rel: "noopener noreferrer nofollow" } : {})}
         className="text-primary underline underline-offset-2"
       >
