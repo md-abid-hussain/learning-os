@@ -14,7 +14,7 @@ export type SamplingMode = "most-predictable" | "balanced";
 export type Platform = "web" | "android";
 
 /** Which pre-built model instance a request uses. Model names come from Remote Config. */
-export type ModelClass = "device" | "cloudFast" | "cloudSmart" | "cloudDeep" | "cloudTools";
+export type ModelClass = "device" | "cloudFast" | "cloudSmart" | "cloudDeep" | "cloudTools" | "tts";
 
 export type TaskKind =
   | "explain"
@@ -39,6 +39,10 @@ export type TaskKind =
   | "pack.verify"
   /** One small step of a pack built on the device from short notes. */
   | "pack.quick"
+  /** Writing the script of an audio lesson from a section of a pack: prose for one voice, or a short talk between two teachers. */
+  | "audio.script"
+  /** Speaking a script aloud with the text-to-speech model. Cloud only: nothing else can make audio. */
+  | "speak"
   | "agent"
   | "probe"
   /** A tiny on-device run that loads the model into memory before the first real answer. Never shown or counted. */
@@ -52,6 +56,8 @@ export type CloudNeed =
   | "chat"
   | "pdf"
   | "audio"
+  /** The answer is audio made by the text-to-speech model. */
+  | "speech"
   | "video"
   | "long-output"
   /** The text is in a language the on-device model does not answer in (it answers in English only at launch). */
@@ -181,6 +187,19 @@ export interface CodeExecutionResult {
   outcome: "ok" | "error" | "timeout";
 }
 
+/** Which voices speak a text-to-speech request: one, or two named speakers whose names label the lines of the script. */
+export interface SpeechSpec {
+  voices: { speaker?: string; voice: string }[];
+  /** BCP-47 language of the text, for example "en-US". */
+  languageCode?: string;
+}
+
+/** Audio the model made: raw 16-bit PCM or a WAV file, as the SDK returned it. */
+export interface AudioOutput {
+  mimeType: string;
+  base64: string;
+}
+
 export interface GenerateRequest {
   mode: InferenceMode;
   modelClass: ModelClass;
@@ -197,6 +216,8 @@ export interface GenerateRequest {
   /** Let the model ground the answer in Google Search (cloud only). */
   searchGrounding?: boolean;
   maxOutputTokens?: number;
+  /** Set for a text-to-speech request (model class `tts`). */
+  speech?: SpeechSpec;
   /** On-device sampling. Chosen by the Kernel (default "most-predictable"). */
   sampling?: SamplingMode;
   signal?: AbortSignal;
@@ -217,6 +238,8 @@ export interface GenerateResult {
   groundingSources?: GroundingSource[];
   groundingSupports?: GroundingSupport[];
   codeExecutions?: CodeExecutionResult[];
+  /** The speech a text-to-speech request produced. */
+  audio?: AudioOutput;
 }
 
 /** The only place model SDK calls are made. Tests use a fake. */

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Headphones } from "lucide-react";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
 import { Markdown } from "@/components/Markdown";
@@ -10,7 +10,7 @@ import { OfflineTick, PackTabs } from "@/components/study/PackTabs";
 import { useTitle } from "@/lib/useTitle";
 import { useViewport } from "@/lib/platform";
 import { ACTION_LABEL, conceptRows, continueTarget, packLevel, secureCount, type ConceptAction, type ConceptRow } from "@/study/overview";
-import { conceptActionPath, learnPath } from "@/study/paths";
+import { conceptActionPath, learnPath, listenPath } from "@/study/paths";
 import { PackNotes } from "@/components/study/PackNotes";
 import { StudyCoach } from "@/components/study/StudyCoach";
 import { Page } from "../Page";
@@ -74,6 +74,12 @@ export function PackHome() {
 
       <div className="space-y-6">
         <ContinueCard base={base} row={targetRow} target={target} />
+        <Button asChild variant="outline" className="pointer-coarse:h-11 max-[599px]:w-full">
+          <Link to={listenPath(base)}>
+            <Headphones aria-hidden />
+            Listen
+          </Link>
+        </Button>
         <StudyCoach workspaceId={workspaceId} onSaved={() => setNotesVersion((n) => n + 1)} />
         <ConceptList base={base} rows={rows} phone={phone} />
       </div>

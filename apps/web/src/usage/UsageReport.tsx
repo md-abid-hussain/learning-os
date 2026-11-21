@@ -15,6 +15,8 @@ const KIND_LABEL: Partial<Record<TaskKind, string>> = {
   classify: "Sorting",
   cleanup: "Tidying text",
   transcribe: "Turning speech into text",
+  speak: "Audio lessons: voice",
+  "audio.script": "Audio lessons: script",
   teachback: "Checking explanations",
   solve: "Worked solutions",
   chat: "Chat",

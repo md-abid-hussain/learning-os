@@ -492,6 +492,79 @@ export async function sha256HexOf(bytes: Uint8Array): Promise<string> {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+// ---------------------------------------------------------------- audio lessons
+
+export const AUDIO_MODES = ["narration", "discussion"] as const;
+export type AudioMode = (typeof AUDIO_MODES)[number];
+
+/** Most chunks one audio lesson can have (about 40 minutes of speech at the Opus bit rate the app uses). */
+export const AUDIO_MAX_CHUNKS = 8;
+/** Longest audio lesson, in milliseconds. */
+export const AUDIO_MAX_DURATION_MS = 30 * 60_000;
+/** Most transcript lines one audio lesson can have. */
+export const AUDIO_MAX_LINES = 400;
+
+/** One line of an audio lesson's transcript: who says it, what, and where in the audio it starts (an estimate within a stretch of script). */
+export const AudioLineSchema = z.strictObject({
+  speaker: z.string().min(1).max(40),
+  text: z.string().min(1).max(1500),
+  startMs: boundedInt(0, AUDIO_MAX_DURATION_MS),
+});
+export type AudioLine = z.infer<typeof AudioLineSchema>;
+
+/**
+ * workspaces/{wid}/packs/{pid}/audio/{aid}: one narrated lesson or two-teacher discussion about one concept of a pack. It is
+ * made once, by staff, and shared: nothing about it is per learner. The audio itself is in `chunks/{c}` (Opus in an Ogg file,
+ * cut into pieces under the document limit). It lives beside the versions, not inside one, because a published version never
+ * changes and audio is made after a pack is published. Never edited: a new take is a new document.
+ */
+export const AudioLessonDocSchema = z
+  .strictObject({
+    conceptId: packLocalId(),
+    /** The pack version whose text the script was written from. */
+    packVersion: boundedInt(1, LIMITS.version),
+    mode: z.enum(AUDIO_MODES),
+    title: z.string().min(1).max(LIMITS.title),
+    lines: z.array(AudioLineSchema).min(1).max(AUDIO_MAX_LINES),
+    durationMs: boundedInt(1, AUDIO_MAX_DURATION_MS),
+    codec: z.literal("opus-ogg"),
+    chunkCount: boundedInt(1, AUDIO_MAX_CHUNKS),
+    /** Size of the whole audio file, all chunks together. */
+    bytes: boundedInt(1, AUDIO_MAX_CHUNKS * CHUNK_PAYLOAD_MAX_BYTES),
+    /** SHA-256 of the whole audio file. */
+    checksum: sha256Hex(),
+    /** The speech model that spoke it. */
+    model: z.string().min(1).max(64).optional(),
+    createdBy: uid(),
+    createdAt: TimestampValueSchema,
+  })
+  .superRefine((lesson, ctx) => {
+    if (lesson.bytes > lesson.chunkCount * CHUNK_PAYLOAD_MAX_BYTES) {
+      ctx.addIssue({ code: "custom", path: ["bytes"], message: "more bytes than the chunks can hold" });
+    }
+  });
+export type AudioLessonDoc = z.infer<typeof AudioLessonDocSchema>;
+
+/** workspaces/{wid}/packs/{pid}/audio/{aid}/chunks/{c}: one piece of the audio file, 1 byte to 900 KB. */
+export const AudioChunkDocSchema = z
+  .strictObject({
+    index: boundedInt(0, AUDIO_MAX_CHUNKS - 1),
+    payload: BytesSchema,
+    bytes: z.number().int().min(1).max(CHUNK_PAYLOAD_MAX_BYTES),
+    checksum: sha256Hex(),
+    createdAt: TimestampValueSchema,
+  })
+  .superRefine((chunk, ctx) => {
+    const size = byteLengthOf(chunk.payload);
+    if (size < 1 || size > CHUNK_PAYLOAD_MAX_BYTES) {
+      ctx.addIssue({ code: "custom", path: ["payload"], message: `payload must be 1 to ${CHUNK_PAYLOAD_MAX_BYTES} bytes` });
+    }
+    if (size !== chunk.bytes) {
+      ctx.addIssue({ code: "custom", path: ["bytes"], message: "bytes must equal the payload size" });
+    }
+  });
+export type AudioChunkDoc = z.infer<typeof AudioChunkDocSchema>;
+
 /** workspaces/{wid}/assignments/{aid}: assigns one published version of a pack to batches. */
 export const AssignmentDocSchema = z.strictObject({
   packId: packLocalId(),

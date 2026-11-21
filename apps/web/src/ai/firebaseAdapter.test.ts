@@ -29,6 +29,10 @@ vi.mock("firebase/ai", () => ({
           response: Promise.resolve(finalResponse),
         };
       },
+      generateContent: async (request: unknown) => {
+        lastRequest = request;
+        return { response: finalResponse };
+      },
       initializeDeviceModel: async () => {},
     };
   },
@@ -359,5 +363,40 @@ describe("sampling mode", () => {
     rejectGreedy = false;
     await adapter.generate(dev({ sampling: "most-predictable" }));
     expect(calls.at(-1)!.params.onDeviceParams.createOptions.samplingMode).toBe("most-predictable");
+  });
+});
+
+describe("text to speech", () => {
+  const speechReq = (voices: { speaker?: string; voice: string }[]) => ({ mode: "ONLY_IN_CLOUD" as const, modelClass: "tts" as const, parts: [{ type: "text" as const, text: "Say this." }], speech: { voices } });
+
+  it("asks the speech model for audio with one voice, and returns the audio it made", async () => {
+    finalResponse = { candidates: [{ content: { parts: [{ inlineData: { mimeType: "audio/wav", data: "UklGRg==" } }] } }], usageMetadata: { promptTokenCount: 4, candidatesTokenCount: 90, totalTokenCount: 94 } };
+    const adapter = createFirebaseAdapter(defaultAi, () => DEFAULT_MODELS);
+    const result = await adapter.generate(speechReq([{ voice: "Kore" }]));
+    expect(result).toMatchObject({ text: "", source: "cloud", audio: { mimeType: "audio/wav", base64: "UklGRg==" }, outTokens: 90 });
+    expect(calls[0]!.params.inCloudParams).toMatchObject({
+      model: "gemini-3.8-flash-tts",
+      generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Kore" } } } },
+    });
+    expect(adapter.routes().tts).toEqual({ project: "default", model: "gemini-3.8-flash-tts" });
+  });
+
+  it("sets up two named speakers for a discussion, and takes the model name from the settings", async () => {
+    finalResponse = { candidates: [{ content: { parts: [{ inlineData: { mimeType: "audio/l16;rate=24000", data: "AAA=" } }] } }] };
+    const adapter = createFirebaseAdapter(defaultAi, () => ({ ...DEFAULT_MODELS, tts: "some-other-tts" }));
+    await adapter.generate(speechReq([{ speaker: "Teacher A", voice: "Kore" }, { speaker: "Teacher B", voice: "Puck" }]));
+    const config = calls[0]!.params.inCloudParams;
+    expect(config.model).toBe("some-other-tts");
+    expect(config.generationConfig.speechConfig.multiSpeakerVoiceConfig.speakerVoiceConfigs).toEqual([
+      { speaker: "Teacher A", voiceConfig: { prebuiltVoiceConfig: { voiceName: "Kore" } } },
+      { speaker: "Teacher B", voiceConfig: { prebuiltVoiceConfig: { voiceName: "Puck" } } },
+    ]);
+  });
+
+  it("fails when the model answers without audio, and refuses a request with no voice", async () => {
+    finalResponse = { candidates: [{ content: { parts: [{ text: "I cannot." }] } }] };
+    const adapter = createFirebaseAdapter(defaultAi, () => DEFAULT_MODELS);
+    await expect(adapter.generate(speechReq([{ voice: "Kore" }]))).rejects.toThrow(/no audio/);
+    await expect(adapter.generate(speechReq([]))).rejects.toThrow(/voice/);
   });
 });
