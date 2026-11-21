@@ -20,6 +20,7 @@ export interface PackSummary {
   version: number;
   title: string;
   subjectProfile: string;
+  subject?: string;
   level: string;
   language: string;
   conceptCount: number;
@@ -78,6 +79,7 @@ export function summarise(stored: StoredPack): PackSummary {
     version: stored.version,
     title: pack.title,
     subjectProfile: pack.subjectProfile,
+    ...(pack.subject ? { subject: pack.subject } : {}),
     level: pack.level,
     language: pack.language,
     conceptCount: pack.concepts.length,

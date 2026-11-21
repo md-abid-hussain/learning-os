@@ -61,3 +61,42 @@ const ANSWER_STYLE_TEXT: Record<AnswerChecking, string> = {
 export function describeAnswerChecking(profile: SubjectProfile): string {
   return ANSWER_STYLE_TEXT[profile.answerChecking];
 }
+
+// --- Answer style: the five neutral choices a person sees. Profiles stay the internal detail. ---------------------------
+
+/** How a learner's answers are written and checked, in plain words. This is what the New pack screen offers. */
+export const ANSWER_STYLES = ["calculations", "facts", "written", "code", "language"] as const;
+export type AnswerStyle = (typeof ANSWER_STYLES)[number];
+
+export const ANSWER_STYLE_LABELS: Record<AnswerStyle, string> = {
+  calculations: "Calculations",
+  facts: "Facts and concepts",
+  written: "Written answers",
+  code: "Code",
+  language: "Language practice",
+};
+
+/** The profile that builds each style. */
+export const PROFILE_FOR_STYLE: Record<AnswerStyle, string> = {
+  calculations: "school-maths",
+  facts: DEFAULT_PROFILE_ID,
+  written: "humanities",
+  code: "programming",
+  language: "languages",
+};
+
+/** Stored packs keep their profile id, so every profile maps onto one style; an unknown id counts as facts and concepts. */
+const STYLE_FOR_PROFILE: Record<string, AnswerStyle> = {
+  "school-maths": "calculations",
+  science: "calculations",
+  general: "facts",
+  medicine: "facts",
+  humanities: "written",
+  programming: "code",
+  languages: "language",
+};
+
+export const styleOfProfile = (profileId: string | undefined): AnswerStyle => (profileId ? STYLE_FOR_PROFILE[profileId] : undefined) ?? "facts";
+
+export const LEVELS = ["Beginner", "Intermediate", "Advanced"] as const;
+export type Level = (typeof LEVELS)[number];

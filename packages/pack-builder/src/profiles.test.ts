@@ -4,6 +4,10 @@ import type { GenerateRequest } from "@learning-os/kernel";
 import { describe, expect, it } from "vitest";
 import {
   ANSWER_CHECKING,
+  ANSWER_STYLES,
+  PROFILE_FOR_STYLE,
+  styleOfProfile,
+  suggestAnswerStyle,
   DEFAULT_PROFILE_ID,
   SubjectProfileSchema,
   createPackBuilder,
@@ -222,5 +226,28 @@ describe("detectProfile", () => {
     controller.abort();
     const c = classifier(() => '{"profile": "general"}');
     await expect(detect(c, "some text", { signal: controller.signal })).rejects.toBeDefined();
+  });
+});
+
+describe("answer styles", () => {
+  it("every shipped profile maps onto one of the five styles, and each style has a profile to build with", () => {
+    for (const id of Object.keys(profiles)) expect(ANSWER_STYLES).toContain(styleOfProfile(id));
+    for (const style of ANSWER_STYLES) {
+      expect(profiles[PROFILE_FOR_STYLE[style]]).toBeDefined();
+      expect(styleOfProfile(PROFILE_FOR_STYLE[style])).toBe(style);
+    }
+  });
+
+  it("reads a stored pack's profile as a style, and treats an unknown or missing one as facts and concepts", () => {
+    expect(styleOfProfile("medicine")).toBe("facts");
+    expect(styleOfProfile("science")).toBe("calculations");
+    expect(styleOfProfile("something-new")).toBe("facts");
+    expect(styleOfProfile(undefined)).toBe("facts");
+  });
+
+  it("suggests a style from the subject and notes, and nothing when they point nowhere", () => {
+    expect(suggestAnswerStyle(profiles, MATERIAL.programming!)).toBe("code");
+    expect(suggestAnswerStyle(profiles, MATERIAL.languages!)).toBe("language");
+    expect(suggestAnswerStyle(profiles, "Notes about my week")).toBeUndefined();
   });
 });

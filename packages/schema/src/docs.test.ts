@@ -208,6 +208,11 @@ describe("packs, versions and chunks", () => {
     bad(PackDocSchema, { ...pack, visibility: "secret" });
     bad(PackDocSchema, { ...pack, title: "x".repeat(121) });
   });
+  it("pack: the subject the learner typed is optional and bounded", () => {
+    ok(PackDocSchema, { ...pack, subject: "Contract law" });
+    bad(PackDocSchema, { ...pack, subject: "" });
+    bad(PackDocSchema, { ...pack, subject: "x".repeat(81) });
+  });
 
   const version = { version: 1, status: "draft", schemaVersion: 1, conceptCount: 2, questionCount: 4, chunkIds: ["concepts-0"], conceptIndex: [], createdBy: "u1", createdAt: server };
   it("version: draft has no publishedAt; published needs publishedAt and checksum", () => {

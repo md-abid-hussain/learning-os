@@ -187,6 +187,8 @@ export interface DeviceBuildInput {
   text: string;
   /** Subject profile id recorded on the pack. */
   subjectProfile: string;
+  /** What the learner is studying, in their words. */
+  subject?: string;
   level: string;
   /** Questions per concept (2 or 3). */
   questionsPerConcept?: number;
@@ -433,6 +435,7 @@ export async function buildDevicePack(input: DeviceBuildInput, deps: DeviceBuild
     id: `${slug(title, "pack", 40)}-${shortHash(input.text)}`,
     title,
     subjectProfile: input.subjectProfile,
+    ...(cleanSetting(input.subject ?? "", 80) ? { subject: cleanSetting(input.subject ?? "", 80) } : {}),
     level,
     language: "en",
     concepts,

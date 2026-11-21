@@ -1,7 +1,7 @@
 import { isAbortError, runStructured, type Kernel } from "@learning-os/kernel";
 import { z } from "zod";
 import { shortHash } from "./ids";
-import { DEFAULT_PROFILE_ID, type SubjectProfile } from "./profiles";
+import { DEFAULT_PROFILE_ID, styleOfProfile, type AnswerStyle, type SubjectProfile } from "./profiles";
 import { cleanSetting, delimitSource, renderTemplate, systemFor, type PromptSet } from "./prompts";
 
 /**
@@ -107,4 +107,13 @@ export async function detectProfile(input: DetectInput): Promise<ProfileDetectio
     if (isAbortError(error)) throw error;
     return fallback(error instanceof Error ? error.message : String(error));
   }
+}
+
+/**
+ * Pick the answer style for the material from the subject the learner typed, the title and the text, by keywords only
+ * (no model call, so it can run on every keystroke). Undefined when nothing points one way: the screen keeps its default.
+ */
+export function suggestAnswerStyle(profiles: Record<string, SubjectProfile>, material: string): AnswerStyle | undefined {
+  const id = detectByKeywords(profiles, material);
+  return id ? styleOfProfile(id) : undefined;
 }
