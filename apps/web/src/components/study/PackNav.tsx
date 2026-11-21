@@ -17,6 +17,7 @@ export function usePackTabs(): PackTab[] {
       { label: "Learn", to: learnPath(base, target.conceptId), match: `${base}/learn` },
       { label: "Practice", to: practicePath(base), match: `${base}/practice`, count: String(pack.questions.length) },
       { label: "Cards", to: cardsPath(base), match: `${base}/cards`, count: due > 0 ? `${due} due` : undefined },
+      { label: "Map", to: `${base}/map`, match: `${base}/map` },
       { label: "Listen", to: listenPath(base), match: `${base}/listen` },
     ];
   }, [pack, state, base]);

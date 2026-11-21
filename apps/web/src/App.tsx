@@ -86,6 +86,7 @@ const BuildProgress = lazy(() => import("@/pages/builder/BuildProgress").then((m
 const Progress = lazy(() => import("@/pages/Progress").then((m) => ({ default: m.Progress })));
 const Cards = lazy(() => import("@/pages/pack/Cards").then((m) => ({ default: m.Cards })));
 const TeachBack = lazy(() => import("@/pages/pack/TeachBack").then((m) => ({ default: m.TeachBack })));
+const ConceptMap = lazy(() => import("@/pages/pack/ConceptMap").then((m) => ({ default: m.ConceptMap })));
 const Learn = lazy(() => import("@/pages/pack/Learn").then((m) => ({ default: m.Learn })));
 const Listen = lazy(() => import("@/pages/pack/Listen").then((m) => ({ default: m.Listen })));
 const KernelLab = lazy(() => import("@/views/KernelLab").then((m) => ({ default: m.KernelLab })));
@@ -158,6 +159,7 @@ export function App() {
           <Route path="learn/:conceptId/teach-back" element={<Later><TeachBack /></Later>} />
           <Route path="practice/:setId?" element={<Later><Practice /></Later>} />
           <Route path="cards" element={<Later><Cards /></Later>} />
+          <Route path="map" element={<Later><ConceptMap /></Later>} />
           <Route path="listen" element={<Later><Listen /></Later>} />
         </Route>
         <Route path="/w/:wid/packs/:packId/*" element={inShell("library", <WorkspaceNotFound />)} />

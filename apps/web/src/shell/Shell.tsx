@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useLocation } from "react-router";
 import { Camera, FlaskConical, Hammer, Monitor, Download } from "lucide-react";
 import { deviceView } from "@/ai/deviceView";
@@ -8,12 +8,14 @@ import { TraceDrawerProvider } from "@/components/ai/TraceDrawer";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { isPhoneDevice, useViewport } from "@/lib/platform";
 import { useOverlay } from "@/lib/useOverlay";
+import { useStudyDeps } from "@/study/useStudyDeps";
 import { DEV_ROUTES } from "@/routes/dev";
 import { CommandPalette, type PaletteItem } from "./CommandPalette";
 import { DesktopDock, PhoneDock } from "./Dock";
 import { StatusBar } from "./StatusBar";
 import { GuestSignOutDialog } from "./GuestSignOutDialog";
 import { UpgradeDialog } from "./UpgradeDialog";
+import { loadCatalog } from "./loadCatalog";
 import { useWorkspace } from "./WorkspaceContext";
 import { PolicySync } from "@/workspace/PolicySync";
 
@@ -33,6 +35,8 @@ export function Shell({ children }: { children: ReactNode }) {
   const phone = viewport === "phone";
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const view = deviceView(runtime);
+  const studyDeps = useStudyDeps();
+  const paletteCatalog = useCallback(() => loadCatalog(workspace.id, studyDeps), [workspace.id, studyDeps]);
 
   const items = useMemo<PaletteItem[]>(() => {
     const base = `/w/${workspace.id}`;
@@ -108,7 +112,7 @@ export function Shell({ children }: { children: ReactNode }) {
           {phone && <PhoneDock dock={dock} workspaceId={workspace.id} />}
         </div>
 
-        <CommandPalette items={items} />
+        <CommandPalette items={items} loadCatalog={paletteCatalog} workspaceId={workspace.id} hasTeacherTests={dock.kind === "learner" && workspace.type !== "personal"} />
         <UpgradeDialog />
         <GuestSignOutDialog
           open={confirmSignOut}

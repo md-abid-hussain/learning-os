@@ -1,12 +1,16 @@
-import { useEffect, useMemo, useState, type ComponentType } from "react";
-import { CircleAlert, Info, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type ComponentType } from "react";
+import { useLocation } from "react-router";
+import { BookOpen, CircleAlert, ClipboardCheck, Info, Layers, Lightbulb, ListChecks, Mic, MicOff, Network, Play, Square, Target, X } from "lucide-react";
 import { getKernel, useRuntime } from "@/ai/runtime";
+import { Button } from "@/components/ui/button";
 import { RunHint } from "@/components/ai/RunBadge";
 import { Command, CommandDialog, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Kbd } from "@/components/ui/kbd";
 import { Spinner } from "@/components/ui/spinner";
 
 import { useOverlay } from "@/lib/useOverlay";
+import { INTENTS, intentTask, parseAnswer, planIntent, type CatalogPack, type IntentId, type PlannedAction } from "./intents";
+import { useVoiceCommand, VOICE_COPY } from "./useVoiceCommand";
 
 export interface PaletteItem {
   id: string;
@@ -30,10 +34,28 @@ type Understanding =
   | { state: "idle" }
   | { state: "working" }
   | { state: "understood"; item: PaletteItem; where: "device" | "cloud" }
+  /** Understood, but there is nothing to do about it right now ("No cards are due"). */
+  | { state: "nothing"; reason: string }
   | { state: "unclear" }
   | { state: "needs-internet" };
 
 const DEBOUNCE_MS = 600;
+
+const INTENT_ICON: Record<IntentId, PaletteItem["icon"]> = {
+  quiz: ListChecks,
+  learn: BookOpen,
+  weak: Target,
+  cards: Layers,
+  map: Network,
+  test: ClipboardCheck,
+  simpler: Lightbulb,
+  continue: Play,
+};
+
+/** A request the model understood, as a row. Nothing is run by showing it. */
+export function itemForAction(action: PlannedAction): PaletteItem {
+  return { id: `intent-${action.intent}`, group: "Do", label: action.label, icon: INTENT_ICON[action.intent], to: action.to, confirm: action.confirm };
+}
 const MIN_FREE_TEXT = 3;
 
 function matches(item: PaletteItem, query: string): boolean {
@@ -47,12 +69,51 @@ function matches(item: PaletteItem, query: string): boolean {
  * need no AI. Free text that matches nothing is classified through the Kernel and shown as the action it
  * would run, with where it will run, before anything happens.
  */
-export function CommandPalette({ items }: { items: PaletteItem[] }) {
+export interface CommandPaletteProps {
+  items: PaletteItem[];
+  /** The packs on this device with the learner's state, read when a request needs them. */
+  loadCatalog(): Promise<CatalogPack[]>;
+  workspaceId: string;
+  /** A learner in a class workspace, who has tests from their teacher. */
+  hasTeacherTests: boolean;
+}
+
+export function CommandPalette({ items, loadCatalog, workspaceId, hasTeacherTests }: CommandPaletteProps) {
   const { open, setOpen, closeAndGo } = useOverlay("palette");
+  const { pathname } = useLocation();
   const runtime = useRuntime();
   const [query, setQuery] = useState("");
   const [understanding, setUnderstanding] = useState<Understanding>({ state: "idle" });
   const [confirming, setConfirming] = useState<PaletteItem | null>(null);
+  const voice = useVoiceCommand((text) => {
+    setQuery(text);
+    setConfirming(null);
+  }, open);
+  const listening = voice.phase === "listening";
+
+  // Hold Ctrl+Space to speak, release to stop (S5.3). Typing is always the alternative.
+  const held = useRef(false);
+  const { start: startVoice, stop: stopVoice } = voice;
+  useEffect(() => {
+    if (!open) return;
+    const down = (event: KeyboardEvent) => {
+      if (!event.ctrlKey || event.code !== "Space" || event.repeat) return;
+      event.preventDefault();
+      held.current = true;
+      void startVoice();
+    };
+    const up = (event: KeyboardEvent) => {
+      if (!held.current || (event.code !== "Space" && event.key !== "Control")) return;
+      held.current = false;
+      void stopVoice();
+    };
+    addEventListener("keydown", down);
+    addEventListener("keyup", up);
+    return () => {
+      removeEventListener("keydown", down);
+      removeEventListener("keyup", up);
+    };
+  }, [open, startVoice, stopVoice]);
 
   // Ctrl+K (Cmd+K on macOS) opens it from anywhere in the shell.
   useEffect(() => {
@@ -84,14 +145,7 @@ export function CommandPalette({ items }: { items: PaletteItem[] }) {
       return;
     }
     const kernel = getKernel();
-    const task = {
-      kind: "classify" as const,
-      queueIfOffline: false,
-      system:
-        "You route a short request to one action. Reply with exactly one action id from the list, or the word none. Never explain.\n" +
-        items.map((item) => `${item.id}: ${item.label}`).join("\n"),
-      parts: [{ type: "text" as const, text }],
-    };
+    const task = intentTask(text, items.map((item) => ({ id: item.id, label: item.label })));
     const decision = kernel?.plan(task);
     if (!kernel || !decision || decision.action !== "run") {
       // Offline with no local model: the Kernel would only queue it, and free text should not wait.
@@ -104,9 +158,19 @@ export function CommandPalette({ items }: { items: PaletteItem[] }) {
       try {
         const result = await kernel.run({ ...task, signal: abort.signal });
         if (abort.signal.aborted) return;
-        const answer = result.status === "done" ? result.text.trim().toLowerCase() : "none";
-        const item = items.find((candidate) => answer.includes(candidate.id.toLowerCase()));
-        setUnderstanding(item ? { state: "understood", item, where: result.status === "done" ? result.trace.target : decision.target } : { state: "unclear" });
+        const where = result.status === "done" ? result.trace.target : decision.target;
+        const answer = result.status === "done" ? parseAnswer(result.text, [...INTENTS.map((i) => i.id), ...items.map((i) => i.id)]) : null;
+        const intent = INTENTS.find((i) => i.id === answer);
+        if (intent) {
+          // Which pack or concept is meant comes from the packs on this device, never from the model.
+          const catalog = await loadCatalog();
+          if (abort.signal.aborted) return;
+          const planned = planIntent(intent.id, text, catalog, { workspaceId, pathname, hasTeacherTests });
+          setUnderstanding(planned.ok ? { state: "understood", item: itemForAction(planned.action), where } : { state: "nothing", reason: planned.reason });
+          return;
+        }
+        const item = items.find((candidate) => candidate.id === answer);
+        setUnderstanding(item ? { state: "understood", item, where } : { state: "unclear" });
       } catch {
         if (!abort.signal.aborted) setUnderstanding({ state: "unclear" });
       }
@@ -117,7 +181,7 @@ export function CommandPalette({ items }: { items: PaletteItem[] }) {
     };
     // `items` changes identity on every render of the shell; the text is what should restart classification.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, found.length, runtime.online]);
+  }, [query, found.length, runtime.online, pathname]);
 
   const run = (item: PaletteItem) => {
     if (item.confirm && confirming?.id !== item.id) {
@@ -140,6 +204,16 @@ export function CommandPalette({ items }: { items: PaletteItem[] }) {
       onOpenChange={setOpen}
       title="Command palette"
       description="Go to an app or do something."
+      contentProps={{
+        // While listening, Escape stops listening first; a second Escape closes the palette.
+        onEscapeKeyDown: (event) => {
+          if (voice.phase === "listening") {
+            event.preventDefault();
+            held.current = false;
+            void voice.stop();
+          }
+        },
+      }}
       className="top-[96px] translate-y-0 data-[state=closed]:zoom-out-100 data-[state=open]:zoom-in-100 motion-reduce:animate-none max-[599px]:inset-0 max-[599px]:top-0 max-[599px]:left-0 max-[599px]:h-dvh max-[599px]:max-w-none max-[599px]:translate-x-0 max-[599px]:rounded-none max-[599px]:border-0 max-[599px]:pt-[env(safe-area-inset-top)] min-[600px]:max-w-[640px] min-[600px]:shadow-dialog"
     >
       <Command shouldFilter={false} loop className="max-[599px]:h-full">
@@ -148,13 +222,39 @@ export function CommandPalette({ items }: { items: PaletteItem[] }) {
           onValueChange={(value) => {
             setQuery(value);
             setConfirming(null);
+            voice.typed();
           }}
+          trailing={
+            <Button
+              type="button"
+              size="icon"
+              variant={listening ? "default" : "ghost"}
+              aria-pressed={listening}
+              aria-label={listening ? "Stop listening" : voice.disabled ? "Voice commands unavailable" : "Speak a command (hold Ctrl Space)"}
+              disabled={voice.disabled || voice.phase === "transcribing"}
+              onClick={() => void (listening ? voice.stop() : voice.start())}
+              className={listening ? "shrink-0 outline outline-2 outline-offset-2 outline-ring pointer-coarse:size-11" : "shrink-0 pointer-coarse:size-11"}
+            >
+              {voice.disabled ? <MicOff aria-hidden /> : listening ? <Square aria-hidden /> : <Mic aria-hidden />}
+            </Button>
+          }
           placeholder="Go to, or do something…"
           aria-label="Go to, or do something"
         />
 
         {/* Status rows are not options, so arrow keys never land on them. */}
         <div role="status" aria-live="polite" className="empty:hidden">
+          {voice.message && !(voice.message === VOICE_COPY.transcribed && !voice.heard) && (
+            <p className="flex items-center gap-2 px-4 py-3 text-body text-muted-foreground">
+              {voice.phase === "transcribing" && <Spinner aria-hidden className="size-4 motion-reduce:animate-none" />}
+              {listening && (
+                <span aria-hidden className="inline-block h-2 w-20 overflow-hidden rounded-full bg-muted">
+                  <span className="block h-full rounded-full bg-primary motion-safe:transition-[width]" style={{ width: `${Math.round(8 + voice.level * 92)}%` }} />
+                </span>
+              )}
+              {listening ? VOICE_COPY.listening : voice.message}
+            </p>
+          )}
           {understanding.state === "working" && (
             <p className="flex items-center gap-2 px-4 py-3 text-body text-muted-foreground">
               <Spinner aria-hidden className="size-4 motion-reduce:animate-none" />
@@ -165,6 +265,12 @@ export function CommandPalette({ items }: { items: PaletteItem[] }) {
             <p className="flex items-center gap-2 px-4 py-3 text-body">
               <Info aria-hidden className="size-4 shrink-0 text-info" />
               We couldn't work that out. Try a short phrase, like “quiz me on fractions”.
+            </p>
+          )}
+          {understanding.state === "nothing" && (
+            <p className="flex items-center gap-2 px-4 py-3 text-body">
+              <Info aria-hidden className="size-4 shrink-0 text-info" />
+              {understanding.reason}
             </p>
           )}
           {understanding.state === "needs-internet" && (
@@ -216,6 +322,7 @@ export function CommandPalette({ items }: { items: PaletteItem[] }) {
           <span>↑ ↓ to move</span>
           <span>Enter to run</span>
           <span>Esc to close</span>
+          <span>Hold Ctrl+Space to speak</span>
         </div>
       </Command>
     </CommandDialog>
