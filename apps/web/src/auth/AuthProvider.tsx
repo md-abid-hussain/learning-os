@@ -61,9 +61,10 @@ let copyingFrom: string | null = null;
  * invite, queued AI jobs, traces and usage. Runs on every change of account, not only on the Sign out button. A guest
  * can never sign back in, so their packs and study history are deleted too (the person was warned before signing out).
  */
-function clearLeavingAccount(leaving: LastAccount): void {
+function clearLeavingAccount(leaving: LastAccount, nextUid: string | null): void {
   storage.remove(EMAIL_KEY);
-  clearJoinLink();
+  // A guest who opened an invite and then signs in to their account still wants to join.
+  if (!leaving.guest || nextUid === null) clearJoinLink();
   clearSessionState(leaving.uid);
   if (leaving.guest && copyingFrom !== leaving.uid) void discardGuestWork(leaving.uid, getPackRepository(), deleteLearnerStorage).then(notifyPacksChanged);
 }
@@ -142,7 +143,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const unsubscribe = onAuthStateChanged(services.auth, async (next) => {
       const mine = ++latest;
       const leaving = readLastAccount();
-      if (leaving && leaving.uid !== (next?.uid ?? null)) clearLeavingAccount(leaving);
+      if (leaving && leaving.uid !== (next?.uid ?? null)) clearLeavingAccount(leaving, next?.uid ?? null);
       rememberAccount(next);
       setSessionOwner(next?.uid ?? null);
       setUser(next);
@@ -185,8 +186,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [workspaceError]);
 
   const refresh = useCallback(async () => {
-    await services?.auth.currentUser?.reload();
-    rememberAccount(services?.auth.currentUser ?? null); // a linked guest is a full account now
+    try {
+      await services?.auth.currentUser?.reload();
+    } finally {
+      // A linked guest is a full account now, even when the reload failed: a stale "guest" marker would delete their work.
+      rememberAccount(services?.auth.currentUser ?? null);
+    }
     setVersion((value) => value + 1);
   }, [services]);
 
