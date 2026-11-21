@@ -299,7 +299,23 @@ export function listMembers(db: Firestore, workspaceId: string): Promise<MemberR
 export const updateMember = (db: Firestore, workspaceId: string, uid: string, change: { role: Role; batchIds: string[] }) =>
   run(() => updateDoc(doc(db, "workspaces", workspaceId, "members", uid), { role: change.role, batchIds: change.batchIds.slice(0, 20) }));
 
-export const removeMember = (db: Firestore, workspaceId: string, uid: string) => run(() => deleteDoc(doc(db, "workspaces", workspaceId, "members", uid)));
+/**
+ * Remove someone. The same batch writes a removal marker, so they cannot join again with a link that is still valid until an
+ * Owner or Admin clears the marker (`allowRejoin`).
+ */
+export const removeMember = (db: Firestore, workspaceId: string, uid: string) =>
+  run(() => {
+    const batch = writeBatch(db);
+    batch.delete(doc(db, "workspaces", workspaceId, "members", uid));
+    batch.set(doc(db, "workspaces", workspaceId, "removed", uid), { removedAt: serverTimestamp() });
+    return batch.commit();
+  });
+
+/** Let someone who was removed join again (Owner or Admin). They still need a valid invite. */
+export const allowRejoin = (db: Firestore, workspaceId: string, uid: string) => run(() => deleteDoc(doc(db, "workspaces", workspaceId, "removed", uid)));
+
+/** Leave a workspace you belong to. The Owner cannot: transfer ownership or close the workspace instead. */
+export const leaveWorkspace = (db: Firestore, workspaceId: string, uid: string) => run(() => deleteDoc(doc(db, "workspaces", workspaceId, "members", uid)));
 
 // ---------------------------------------------------------------- batches
 
