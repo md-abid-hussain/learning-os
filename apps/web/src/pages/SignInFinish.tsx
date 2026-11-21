@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Navigate, useLocation } from "react-router";
 import { toast } from "sonner";
-import { TriangleAlert } from "lucide-react";
+import { CloudOff, TriangleAlert } from "lucide-react";
 import { AuthError, useAuth } from "@/auth/AuthProvider";
 import { CheckYourEmail, EmailForm } from "@/auth/parts";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -14,7 +14,7 @@ import { homePath, pendingJoinLink } from "@/shell/nav";
 import { ProductMark } from "@/shell/ProductMark";
 import { useCurrentWorkspace } from "@/workspace/useWorkspace";
 
-type View = "finishing" | "confirm" | "expired" | "failed" | "exists" | "ask" | "sent" | "done";
+type View = "finishing" | "confirm" | "expired" | "failed" | "offline" | "exists" | "ask" | "sent" | "done";
 
 const WRONG_ADDRESS = "That isn't the address we sent the link to.";
 
@@ -32,12 +32,16 @@ export function SignInFinish() {
   const [view, setView] = useState<View>("finishing");
   const [confirmError, setConfirmError] = useState<string | null>(null);
   const [address, setAddress] = useState("");
+  /** The address of a sign-in that did not finish because the connection was down. */
+  const [pending, setPending] = useState<string | null>(null);
   const started = useRef(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const confirmInput = useRef<HTMLInputElement>(null);
 
   async function finish(typed: string) {
     setConfirmError(null);
+    setPending(typed);
+    setView("finishing");
     try {
       await auth.completeEmailLink(window.location.href, typed, { linkGuest: keep });
       if (keep) toast("Your work is saved to your account");
@@ -49,6 +53,9 @@ export function SignInFinish() {
         setConfirmError(WRONG_ADDRESS);
         setView("confirm");
         requestAnimationFrame(() => confirmInput.current?.focus());
+      } else if (failure === "offline") {
+        // The link is still unused: finish by itself when the connection comes back.
+        setView("offline");
       } else if (failure === "exists") {
         setAddress(typed);
         setView("exists");
@@ -60,6 +67,7 @@ export function SignInFinish() {
 
   /** Send a sign-in link: to the given address, else the stored one, else ask for it. */
   async function sendLink(to?: string, options?: { keepGuestWork?: boolean; resend?: boolean }) {
+    setPending(null);
     const target = to ?? auth.storedEmail();
     if (!target) {
       setView("ask");
@@ -71,10 +79,22 @@ export function SignInFinish() {
       setView("sent");
       if (options?.resend) toast("Link sent again");
       else announce("Check your email");
-    } catch {
-      setView("failed");
+    } catch (error) {
+      setView(error instanceof AuthError && error.failure === "offline" ? "offline" : "failed");
     }
   }
+
+  // Offline: finish by itself when the connection returns.
+  useEffect(() => {
+    if (view !== "offline") return;
+    const retry = () => {
+      if (pending !== null) void finish(pending);
+      else void sendLink();
+    };
+    addEventListener("online", retry);
+    return () => removeEventListener("online", retry);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, pending]);
 
   useEffect(() => {
     if (started.current || auth.status === "loading") return;
@@ -136,6 +156,15 @@ export function SignInFinish() {
                 {newLink}
               </>
             )}
+            {view === "offline" && (
+              <Alert variant="neutral" role="status">
+                <CloudOff />
+                <AlertTitle ref={headingRef} tabIndex={-1} className="line-clamp-none font-semibold outline-none">
+                  You're offline
+                </AlertTitle>
+                <AlertDescription>We'll finish signing you in as soon as you're back online.</AlertDescription>
+              </Alert>
+            )}
             {view === "failed" && (
               <>
                 <p ref={headingRef} tabIndex={-1} role="alert" className="text-body text-destructive outline-none">
@@ -151,7 +180,7 @@ export function SignInFinish() {
                     You already have an account
                   </h1>
                   <p className="text-body text-muted-foreground">
-                    <strong className="font-semibold text-foreground">{address}</strong> already has an account, so it can't be linked to this guest. Sign in to it with a link instead.
+                    <strong className="font-semibold text-foreground">{address}</strong> already has an account, so it can't be linked to this guest. Sign in to it with a link instead, and we'll copy your guest work into it.
                   </p>
                 </div>
                 <Button size="lg" className="h-10 w-full pointer-coarse:h-11" onClick={() => void sendLink(address, { keepGuestWork: false })}>

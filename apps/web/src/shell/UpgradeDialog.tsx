@@ -78,9 +78,9 @@ export function UpgradeDialog() {
     if (!existing?.credential) return;
     setStep("copying");
     try {
-      await auth.signInAndCopyGuestWork(existing.credential);
+      const { copied } = await auth.signInAndCopyGuestWork(existing.credential);
       setOpen(false);
-      toast("Your guest work is now in your Personal workspace");
+      toast(copied ? "Your guest work is now in your Personal workspace" : "You're signed in, but your guest work couldn't be copied.");
     } catch {
       setStep("exists");
       setFailure("Sign-in didn't finish. Try again, or use an email link instead.");

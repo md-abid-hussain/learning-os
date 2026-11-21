@@ -388,9 +388,9 @@ export function setSessionOwner(uid: string | null): void {
 }
 
 /** Sign-out on a shared device: nothing one person queued or traced may carry over to the next. */
-export function clearSessionState(): void {
+export function clearSessionState(leavingUid?: string): void {
   jobs.clear();
-  const leaving = owner ?? previousOwner;
+  const leaving = leavingUid ?? owner ?? previousOwner;
   setSessionOwner(null);
   if (leaving) void deleteKernelStore(`learning-os-kernel-${leaving}`);
   clearMeter();

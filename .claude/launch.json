@@ -2,6 +2,7 @@
   "version": "0.0.1",
   "configurations": [
     { "name": "web", "runtimeExecutable": "cmd", "runtimeArgs": ["/c", "pnpm", "--filter", "@learning-os/web", "dev"], "port": 5173 },
+    { "name": "web-emu", "runtimeExecutable": "cmd", "runtimeArgs": ["/c", "pnpm", "--filter", "@learning-os/web", "dev:emu", "--port", "5175", "--strictPort"], "port": 5175 },
     { "name": "web-quota", "runtimeExecutable": "cmd", "runtimeArgs": ["/c", "pnpm", "--filter", "@learning-os/web", "dev", "--mode", "quota", "--port", "5174", "--strictPort"], "port": 5174 }
   ]
 }

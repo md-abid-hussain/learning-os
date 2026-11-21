@@ -1,4 +1,4 @@
-import { useEffect, useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useLocation } from "react-router";
 import { Camera, FlaskConical, Hammer, Monitor, Download } from "lucide-react";
 import { deviceView } from "@/ai/deviceView";
@@ -12,6 +12,7 @@ import { DEV_ROUTES } from "@/routes/dev";
 import { CommandPalette, type PaletteItem } from "./CommandPalette";
 import { DesktopDock, PhoneDock } from "./Dock";
 import { StatusBar } from "./StatusBar";
+import { GuestSignOutDialog } from "./GuestSignOutDialog";
 import { UpgradeDialog } from "./UpgradeDialog";
 import { useWorkspace } from "./WorkspaceContext";
 import { PolicySync } from "@/workspace/PolicySync";
@@ -30,6 +31,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const viewport = useViewport();
   const account = useOverlay("account", "create");
   const phone = viewport === "phone";
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
   const view = deviceView(runtime);
 
   const items = useMemo<PaletteItem[]>(() => {
@@ -93,7 +95,7 @@ export function Shell({ children }: { children: ReactNode }) {
             workspaces={workspaces}
             user={auth.user!}
             onCreateAccount={() => account.setOpen(true)}
-            onSignOut={() => void auth.signOutUser()}
+            onSignOut={() => (auth.user?.isAnonymous ? setConfirmSignOut(true) : void auth.signOutUser())}
           />
           {!phone && (
             <div className="row-start-2 min-h-0">
@@ -108,6 +110,18 @@ export function Shell({ children }: { children: ReactNode }) {
 
         <CommandPalette items={items} />
         <UpgradeDialog />
+        <GuestSignOutDialog
+          open={confirmSignOut}
+          onOpenChange={setConfirmSignOut}
+          onCreateAccount={() => {
+            setConfirmSignOut(false);
+            account.setOpen(true);
+          }}
+          onSignOut={() => {
+            setConfirmSignOut(false);
+            void auth.signOutUser();
+          }}
+        />
       </SidebarProvider>
     </TraceDrawerProvider>
   );
