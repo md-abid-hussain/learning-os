@@ -39,6 +39,19 @@ describe("the policy table", () => {
     expect(escalationDecision(small("grade.ink"), testEnv({ online: false }), "low-confidence")).toEqual({ escalate: false, why: "offline" });
   });
 
+  it("sends transcription to the cloud only, queues it offline, and checks teach-back on the device with the grade's escalation", () => {
+    expect(TASK_PROFILES.transcribe).toMatchObject({ start: "cloud", escalatesOn: [] });
+    expect(TASK_PROFILES.teachback).toMatchObject({ start: "device", staysOnDevice: false });
+    expect(TASK_PROFILES.teachback.escalatesOn).toEqual(expect.arrayContaining(["invalid-output", "low-confidence", "no-first-word"]));
+    expect(route(small("transcribe"), testEnv({ device: "ready" }))).toMatchObject({ action: "run", target: "cloud", mode: "ONLY_IN_CLOUD" });
+    expect(route(small("transcribe"), testEnv({ online: false }))).toMatchObject({ action: "queue" });
+    expect(route(small("transcribe"), testEnv({ policyDeviceOnly: true }))).toMatchObject({ action: "reject", code: "NEEDS_CLOUD_BUT_DEVICE_ONLY" });
+    expect(route(small("transcribe"), testEnv({ cloudBudgetExhausted: true }))).toMatchObject({ action: "reject", code: "CLOUD_LIMIT_REACHED" });
+    expect(route(small("teachback"), testEnv())).toMatchObject({ action: "run", target: "device" });
+    expect(escalationDecision(small("teachback"), testEnv(), "low-confidence")).toMatchObject({ escalate: true });
+    expect(escalationDecision(small("teachback"), testEnv({ online: false }), "low-confidence")).toEqual({ escalate: false, why: "offline" });
+  });
+
   it("keeps the device inside its budget, asks for predictable sampling everywhere, and never moves device-only or cloud work", () => {
     for (const kind of deviceKinds) {
       const profile = TASK_PROFILES[kind];

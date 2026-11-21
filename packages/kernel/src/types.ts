@@ -25,6 +25,10 @@ export type TaskKind =
   | "plan"
   | "classify"
   | "cleanup"
+  /** Speech to text for dictation: the recording goes to the cloud, which is the only place that takes audio. */
+  | "transcribe"
+  /** Checking a learner's own-words explanation of a concept against the pack's key points. */
+  | "teachback"
   | "solve"
   | "chat"
   | "research"

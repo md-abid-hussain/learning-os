@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, type ReactNode } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router";
 import { refreshDeviceStatus } from "@/ai/runtime";
+import { startDictationInbox } from "@/study/dictationInbox";
 import { isConfigured } from "@/firebase";
 import { Device } from "@/pages/Device";
 import { Library } from "@/pages/Library";
@@ -84,6 +85,7 @@ const Insights = lazy(() => import("@/pages/workspace/Insights").then((m) => ({ 
 const BuildProgress = lazy(() => import("@/pages/builder/BuildProgress").then((m) => ({ default: m.BuildProgress })));
 const Progress = lazy(() => import("@/pages/Progress").then((m) => ({ default: m.Progress })));
 const Cards = lazy(() => import("@/pages/pack/Cards").then((m) => ({ default: m.Cards })));
+const TeachBack = lazy(() => import("@/pages/pack/TeachBack").then((m) => ({ default: m.TeachBack })));
 const Learn = lazy(() => import("@/pages/pack/Learn").then((m) => ({ default: m.Learn })));
 const KernelLab = lazy(() => import("@/views/KernelLab").then((m) => ({ default: m.KernelLab })));
 
@@ -129,6 +131,8 @@ function Stub({ app }: { app: AppId }) {
  */
 export function App() {
   useEffect(() => void refreshDeviceStatus(), []);
+  // Recordings made offline are transcribed when the connection returns, wherever the learner is by then.
+  useEffect(() => startDictationInbox(), []);
   if (!isConfigured) return <Setup />;
 
   return (
@@ -150,6 +154,7 @@ export function App() {
         <Route path="/w/:wid/packs/:packId" element={inShell("library", <Later><PackLayout /></Later>)}>
           <Route index element={<Later><PackHome /></Later>} />
           <Route path="learn/:conceptId" element={<Later><Learn /></Later>} />
+          <Route path="learn/:conceptId/teach-back" element={<Later><TeachBack /></Later>} />
           <Route path="practice/:setId?" element={<Later><Practice /></Later>} />
           <Route path="cards" element={<Later><Cards /></Later>} />
         </Route>
