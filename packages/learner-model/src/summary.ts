@@ -37,6 +37,9 @@ export interface ProgressSummary {
     hintsUsed: number;
     solutionsViewed: number;
     cardReviews: number;
+    /** Events whose AI work ran on the learner's device / in the cloud. Events with no model behind them count in neither. */
+    aiOnDevice: number;
+    aiInCloud: number;
     cardsDue: number;
     activeDays: number;
     conceptsStarted: number;
@@ -58,6 +61,8 @@ export function summarise(state: PackState, now: number): ProgressSummary {
     hintsUsed: 0,
     solutionsViewed: 0,
     cardReviews: 0,
+    aiOnDevice: Object.values(state.days).reduce((sum, d) => sum + (d.aiDevice ?? 0), 0),
+    aiInCloud: Object.values(state.days).reduce((sum, d) => sum + (d.aiCloud ?? 0), 0),
     cardsDue: dueCards(state, now).length,
     activeDays: Object.keys(state.days).length,
     conceptsStarted: 0,

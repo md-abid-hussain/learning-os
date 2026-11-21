@@ -238,7 +238,7 @@ function Explainer({ barRef, run, conceptId, conceptTitle, language, passage, se
   useEffect(() => {
     if (state.status !== "done" || !state.trace || recorded.current === state.trace.taskId) return;
     recorded.current = state.trace.taskId;
-    void record({ conceptId, type: "explained", durationMs: Math.round(state.trace.latencyMs) });
+    void record({ conceptId, type: "explained", durationMs: Math.round(state.trace.latencyMs), ranOn: state.trace.target });
     announce(`${state.trace.target === "device" ? "Explained on this device" : "Explained by the cloud"}.`);
   }, [state.status, state.trace, record, conceptId]);
 

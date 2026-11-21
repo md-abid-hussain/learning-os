@@ -76,6 +76,9 @@ export interface DayActivity {
   cardReviews: number;
   hintsUsed: number;
   durationMs: number;
+  /** Events whose AI work ran on the device / in the cloud. Present only once such an event has been seen. */
+  aiDevice?: number;
+  aiCloud?: number;
 }
 
 export interface ReplayConfig {

@@ -47,7 +47,7 @@ export interface RecordDeps {
 }
 
 export type EventInput = Pick<StudyEvent, "packId" | "conceptId" | "type"> &
-  Partial<Pick<StudyEvent, "questionId" | "outcome" | "confidence" | "durationMs" | "rating">>;
+  Partial<Pick<StudyEvent, "questionId" | "outcome" | "confidence" | "durationMs" | "rating" | "ranOn">>;
 
 /**
  * Stamp an interaction with an id, the device id and a timestamp, and write it to the outbox. The timestamp is
@@ -69,6 +69,7 @@ export async function recordEvent(deps: RecordDeps, input: EventInput): Promise<
   if (input.confidence !== undefined) event.confidence = input.confidence;
   if (input.durationMs !== undefined) event.durationMs = input.durationMs;
   if (input.rating !== undefined) event.rating = input.rating;
+  if (input.ranOn !== undefined) event.ranOn = input.ranOn;
   await deps.store.append([event]);
   return event;
 }

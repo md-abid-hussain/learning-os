@@ -18,6 +18,8 @@ export const StudyEventSchema = z.object({
   /** Flashcard button pressed on a card_reviewed event: 1 Again, 2 Hard, 3 Good, 4 Easy. */
   rating: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]).optional(),
   durationMs: z.number().int().nonnegative().optional(),
+  /** Where the AI work behind this event ran (the Kernel's trace target). Absent when no model was involved, or on older events. */
+  ranOn: z.enum(["device", "cloud"]).optional(),
 });
 export type StudyEvent = z.infer<typeof StudyEventSchema>;
 

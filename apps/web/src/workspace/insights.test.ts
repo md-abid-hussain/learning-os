@@ -13,7 +13,7 @@ const summary = (uid: string, levels: Record<string, number>, over: Partial<Lear
   asOf: NOW,
   lastActive: NOW - 1000,
   mastery: Object.fromEntries(Object.entries(levels).map(([id, level]) => [id, { level, attempts: level > 0 ? 3 : 0 }])),
-  counts: { attempts: 5, correct: 3, conceptsStarted: Object.values(levels).filter((l) => l > 0).length, conceptsSecure: 0, activeDays: 2 },
+  counts: { attempts: 5, correct: 3, conceptsStarted: Object.values(levels).filter((l) => l > 0).length, conceptsSecure: 0, activeDays: 2, aiOnDevice: 0, aiInCloud: 0 },
   ...over,
 });
 
@@ -83,5 +83,20 @@ describe("insightsCsv", () => {
     expect(csv[0]).toBe("learner,concept,level");
     expect(csv[1]).toBe(`"'=HYPERLINK(""evil"")","One-step",not opened`);
     expect(csv).toContain('"L2","One-step",2');
+  });
+});
+
+describe("computeInsights: where AI ran", () => {
+  const withAi = (uid: string, aiOnDevice: number, aiInCloud: number) =>
+    summary(uid, { a: 1 }, { counts: { attempts: 5, correct: 3, conceptsStarted: 1, conceptsSecure: 0, activeDays: 1, aiOnDevice, aiInCloud } });
+
+  it("adds up the batch's on-device and cloud steps and gives the share", () => {
+    const r = computeInsights({ concepts, learners: ["l1", "l2", "l3"].map(learner), summaries: [withAi("l1", 6, 2), withAi("l2", 2, 0)], now: NOW });
+    expect(r.ai).toEqual({ onDevice: 8, inCloud: 2, share: 0.8 });
+  });
+
+  it("has no share before any AI-assisted step (older summaries have none)", () => {
+    const r = computeInsights({ concepts, learners: [learner("l1")], summaries: [summary("l1", { a: 1 })], now: NOW });
+    expect(r.ai).toEqual({ onDevice: 0, inCloud: 0, share: null });
   });
 });

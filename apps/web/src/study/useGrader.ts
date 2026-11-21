@@ -75,7 +75,7 @@ export function useGrader(question: Question, language: string) {
         if (result.grade.lowConfidence && autoCloudCheck.get() && kernel.canEscalate(gradeTask(question, answer, { language }), "low-confidence").escalate) {
           void cloudCheck.current?.(answer);
         }
-        return result.grade;
+        return { ...result.grade, ranOn: result.trace.target };
       } catch (error) {
         if (controller.signal.aborted) return null;
         if (error instanceof KernelError) setUi({ status: "unavailable", why: whyUnavailable(error) });
@@ -104,7 +104,7 @@ export function useGrader(question: Question, language: string) {
           return null;
         }
         setUi({ status: "graded", grade: result.grade, trace: result.trace, cloud: "done" });
-        return result.grade;
+        return { ...result.grade, ranOn: result.trace.target };
       } catch (error) {
         if (controller.signal.aborted) return null;
         const next: CloudCheck = error instanceof KernelError ? "unavailable" : "failed";
