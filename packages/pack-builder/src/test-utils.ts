@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { createKernel, type Kernel } from "@learning-os/kernel";
 import { createFakeAdapter, testEnv, type FakeAdapter, type FakeReply } from "@learning-os/kernel/testing";
@@ -19,6 +19,7 @@ export function loadPrompts(): PromptSet {
     section: json("prompts/pack-builder/section.json"),
     diagram: json("prompts/pack-builder/diagram.json"),
     verify: json("prompts/pack-builder/verify.json"),
+    detect: json("prompts/pack-builder/detect.json"),
   });
 }
 
@@ -27,7 +28,7 @@ export function loadDevicePrompts(): DevicePromptSet {
 }
 
 export function loadProfiles(): Record<string, SubjectProfile> {
-  return parseProfiles(["school-maths", "medicine", "programming"].map((id) => json(`prompts/profiles/${id}.json`)));
+  return parseProfiles(readdirSync(root("prompts/profiles")).filter((f) => f.endsWith(".json")).map((f) => f.slice(0, -5)).sort().map((id) => json(`prompts/profiles/${id}.json`)));
 }
 
 export const GOOD_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60"><rect x="5" y="5" width="40" height="20" fill="none" stroke="currentColor"/><text x="10" y="20" font-size="12">CO</text></svg>';

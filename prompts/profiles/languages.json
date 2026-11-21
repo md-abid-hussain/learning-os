@@ -1,0 +1,38 @@
+{
+  "id": "languages",
+  "name": "Languages",
+  "description": "Learning a language: vocabulary, grammar and usage, short exact-answer questions, example sentences instead of diagrams.",
+  "questionMix": {
+    "mcq": 3,
+    "short": 3,
+    "numeric": 0,
+    "long": 0
+  },
+  "hintLadderLength": 3,
+  "workedExamples": 1,
+  "diagrams": "none",
+  "verifyNumeric": false,
+  "answerChecking": "exact",
+  "tone": "Warm and encouraging, like a tutor who celebrates small steps.",
+  "guidance": "Write explanations in the learner's language and give the target-language words and example sentences with a translation. Keep each short question to one canonical answer (a word, a form or a short phrase) so it can be matched exactly, and note an accepted variant in the explanation when one exists. Test vocabulary in context, verb forms, word order and common mistakes. Do not write numeric calculation questions. Hints first give the grammar rule, then the first letter or the form pattern.",
+  "keywords": [
+    "vocabulary",
+    "grammar",
+    "verb",
+    "noun",
+    "tense",
+    "conjugation",
+    "pronunciation",
+    "translate",
+    "sentence",
+    "phrase",
+    "spanish",
+    "french",
+    "german",
+    "japanese",
+    "english",
+    "dialogue",
+    "irregular",
+    "preposition"
+  ]
+}

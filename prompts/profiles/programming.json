@@ -2,11 +2,36 @@
   "id": "programming",
   "name": "Programming",
   "description": "Introductory programming: code reading and reasoning questions, worked examples with traces, diagrams for data structures and control flow.",
-  "questionMix": { "mcq": 3, "short": 2, "numeric": 1, "long": 0 },
+  "questionMix": {
+    "mcq": 3,
+    "short": 2,
+    "numeric": 1,
+    "long": 0
+  },
   "hintLadderLength": 3,
   "workedExamples": 2,
   "diagrams": "both",
   "verifyNumeric": true,
+  "answerChecking": "code",
   "tone": "Friendly and practical, like a mentor pairing with a learner.",
-  "guidance": "Use short code snippets in fenced Markdown blocks with the language named. Ask learners to predict output, find the bug or choose the right construct. For numeric questions, ask for something that can be computed exactly, such as the value of a variable after a loop, and state the input. Worked examples trace the program line by line. Use Mermaid flowcharts for control flow and SVG for data structures such as arrays and trees."
+  "guidance": "Use short code snippets in fenced Markdown blocks with the language named. Ask learners to predict output, find the bug or choose the right construct. For numeric questions, ask for something that can be computed exactly, such as the value of a variable after a loop, and state the input. Worked examples trace the program line by line. Use Mermaid flowcharts for control flow and SVG for data structures such as arrays and trees.",
+  "keywords": [
+    "function",
+    "variable",
+    "loop",
+    "array",
+    "python",
+    "javascript",
+    "java",
+    "compiler",
+    "algorithm",
+    "class",
+    "recursion",
+    "debug",
+    "syntax",
+    "pointer",
+    "api",
+    "sql",
+    "code"
+  ]
 }

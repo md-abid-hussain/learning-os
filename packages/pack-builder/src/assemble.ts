@@ -96,6 +96,11 @@ export function assemblePack(state: BuildState): AssembleResult {
       if (converted.normalised) {
         flags.push({ code: "answer-key-normalised", severity: "info", step: "assemble", targetId: ids[index], message: `A multiple-choice answer in "${concept.title}" was written as a letter or in different words and was matched to its option. Check it.`, detail: { written: raw.answer, option: converted.question.answer } });
       }
+      // The profile decides which kinds of question the subject has; a kind it asks for none of is left out.
+      if (options.profile.questionMix[raw.type] === 0) {
+        flags.push({ code: "question-dropped", severity: "info", step: "assemble", targetId: ids[index], message: `A ${raw.type} question in "${concept.title}" was left out because the ${options.profile.name} profile does not use that kind.` });
+        return;
+      }
       const parsed = QuestionSchema.safeParse(candidate);
       if (parsed.success) questions.push(parsed.data);
       else flags.push({ code: "question-dropped", severity: "warning", step: "assemble", targetId: ids[index], message: `A question in "${concept.title}" was left out because it was not valid.`, detail: { issues: issuesOf(parsed.error) } });
