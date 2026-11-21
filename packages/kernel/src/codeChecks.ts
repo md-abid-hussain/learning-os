@@ -160,6 +160,7 @@ export function formatNumber(n: number): string {
   return String(Number(n.toPrecision(6)));
 }
 
+const MAX_SCAN_CHARS = 4_000;
 const MATHS_CHARS = "0-9.+\\-−–×÷·*/^()\\s";
 // "<sum> = <number>", where the number is not the start of a longer sum.
 const EQUATION = new RegExp(`([${MATHS_CHARS}]*[0-9.)])\\s*=\\s*(-?\\d+(?:\\.\\d+)?)(?!\\d|\\.\\d|\\s*[+\\-−–×÷·*/^(])`, "g");
@@ -175,14 +176,16 @@ function show(expression: string): string {
 
 /** Every "sum = answer" in a text whose left side is plain arithmetic, checked. Statements that are not arithmetic are left alone. */
 export function checkEquations(raw: string, stage: CodeCheck["stage"]): CodeCheck[] {
-  const text = withoutThousandsCommas(raw);
+  // The scan is quadratic on text with no "=", so only the first part of a long text is read.
+  const text = withoutThousandsCommas(raw.slice(0, MAX_SCAN_CHARS));
   const checks: CodeCheck[] = [];
   for (const match of text.matchAll(EQUATION)) {
     // "x2 + 3": the run starts inside a word, so it is not a sum of its own.
     const start = match.index + (match[1]!.length - match[1]!.trimStart().length);
     if (start > 0 && /[A-Za-z_]/.test(text[start - 1]!)) continue;
     const left = match[1]!.trim();
-    // A sum has a number, an operator and another number; "5 = 5" and "x" are not worth a check.
+    // "x - 3 + 4 = 7": a side that starts with an operator is the tail of a longer expression, not a sum of its own.
+    if (/^[+\-−–*/×÷·^]/.test(left)) continue;    // A sum has a number, an operator and another number; "5 = 5" and "x" are not worth a check.
     if (!/[0-9.)]\s*[+\-−–×÷·*/^]\s*[-−–]?[0-9.(]/.test(left)) continue;
     // Take the longest tail of the left side that is a sum (words before it are not in `left`, but a stray bracket can be).
     const actual = evaluateArithmetic(left);

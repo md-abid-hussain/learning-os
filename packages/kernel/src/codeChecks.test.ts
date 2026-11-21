@@ -64,6 +64,15 @@ describe("checkEquations", () => {
   it("leaves alone what is not plain arithmetic", () => {
     expect(checkEquations("2x + 3 = 7 and y = 5 and x2 + 1 = 9 and 5 = 5 and 3 + 4 = 7 + 1", "before")).toEqual([]);
   });
+  it("does not call the tail of an algebra step wrong", () => {
+    for (const text of ["n + 3 + 4 = 10", "x - 3 + 4 = 7", "2x + 3 + 4 = 11", "- 3 + 4 = 7", "- 3 + 4 = 8"]) expect(checkEquations(text, "before")).toEqual([]);
+    expect(checkEquations("so 3 + 4 = 8", "before")).toHaveLength(1);
+  });
+  it("reads only the start of a very long text, quickly", () => {
+    const started = Date.now();
+    checkEquations("1 ".repeat(40_000), "before");
+    expect(Date.now() - started).toBeLessThan(1500);
+  });
   it("reports one check for a sum written twice", () => {
     expect(checkEquations("2 + 2 = 5. Again: 2 + 2 = 5", "before")).toHaveLength(1);
   });
