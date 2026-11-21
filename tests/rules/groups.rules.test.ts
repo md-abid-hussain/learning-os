@@ -268,3 +268,20 @@ describe("review follow-ups", () => {
     expect(found.map((p) => p.packId)).toEqual([pack.id]);
   });
 });
+
+describe("insights: progress summaries", () => {
+  it("lets staff read the numbers learners' devices wrote for a pack, and no learner read the others' (levels and counters only)", async () => {
+    const { loadProgress } = await import("../../apps/web/src/workspace/insights");
+    const { progressData } = await import("./harness");
+    await environment().withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), `workspaces/${W}/packs/pubpack`), { title: "P", subjectProfile: "x", level: "L", language: "en", currentVersion: 1, visibility: "published", assignedBatchIds: [], createdBy: "olive", createdAt: Timestamp.now(), updatedAt: Timestamp.now() });
+      await setDoc(doc(context.firestore(), `workspaces/${W}/progress/lena_pubpack`), { ...progressData("lena"), updatedAt: Timestamp.now() });
+      await setDoc(doc(context.firestore(), `workspaces/${W}/progress/liam_pubpack`), { ...progressData("liam"), updatedAt: Timestamp.now() });
+    });
+    const rows = await loadProgress(dbOf("tessa"), W, "pubpack");
+    expect(rows.map((r) => r.uid).sort()).toEqual(["lena", "liam"]);
+    expect(rows[0]!.mastery.c1).toMatchObject({ level: 1, attempts: 3 });
+    expect(Object.keys(rows[0]!).sort()).toEqual(["asOf", "counts", "lastActive", "mastery", "uid"]);
+    await expect(loadProgress(dbOf("lena"), W, "pubpack")).rejects.toMatchObject({ code: "permission-denied" });
+  });
+});
