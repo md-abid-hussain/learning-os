@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useLayoutEffect } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 
 /**
@@ -12,6 +12,15 @@ export function useOverlay(name: string, value = "1") {
   const navigate = useNavigate();
   const open = params.get(name) === value;
   const flag = `overlay:${name}`;
+
+  // A modal hides the rest of the page from assistive technology. If focus is still on something in the page (a heading
+  // the app focused after navigating, or the button that opened it) the browser warns that a focused element was hidden.
+  // Letting go of that focus as the overlay opens, before the modal hides the page, avoids it; the modal then takes focus.
+  useLayoutEffect(() => {
+    if (!open) return;
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && active !== document.body && !active.closest("[role=dialog]")) active.blur();
+  }, [open]);
 
   const setOpen = useCallback(
     (next: boolean) => {

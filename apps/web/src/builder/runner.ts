@@ -39,7 +39,16 @@ function publish(snapshot: BuildSnapshot) {
   for (const listener of listeners) listener();
 }
 
-export const getSnapshot = (id: string): BuildSnapshot => snapshots.get(id) ?? idle(id);
+// useSyncExternalStore needs the same object back until something changes, so a build with no snapshot yet gets one idle
+// object that is kept, not a new one on every call (a new object each time made React re-render forever).
+const idles = new Map<string, BuildSnapshot>();
+export const getSnapshot = (id: string): BuildSnapshot => {
+  const known = snapshots.get(id);
+  if (known) return known;
+  let blank = idles.get(id);
+  if (!blank) idles.set(id, (blank = idle(id)));
+  return blank;
+};
 const subscribe = (listener: () => void) => {
   listeners.add(listener);
   return () => void listeners.delete(listener);
