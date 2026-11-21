@@ -76,8 +76,10 @@ function whileLeader(uid: string, work: () => () => void): () => void {
   const abort = new AbortController();
   let release: (() => void) | null = null;
   let stopWork: (() => void) | null = null;
+  let stopped = false;
   navigator.locks
     .request(`learning-os-sync-${uid}`, { signal: abort.signal }, () => {
+      if (stopped) return undefined; // stopped between the grant and this callback: give the lock straight back
       stopWork = work();
       return new Promise<void>((resolve) => {
         release = resolve;
@@ -85,6 +87,7 @@ function whileLeader(uid: string, work: () => () => void): () => void {
     })
     .catch(() => undefined); // aborted while waiting
   return () => {
+    stopped = true;
     abort.abort();
     stopWork?.();
     release?.();
@@ -140,17 +143,19 @@ function startRounds(db: Firestore, uid: string, onController: (controller: Sync
   onController(controller);
 
   let lastForced = Number.NEGATIVE_INFINITY;
-  const ask = (force = false) => {
-    if (force) {
+  const ask = (force = false, exempt = false) => {
+    if (force && !exempt) {
       const at = Date.now();
       // Hiding the page again within the gap runs an ordinary round (sealed sessions only).
       if (at - lastForced < FORCE_MIN_GAP_MS) force = false;
       else lastForced = at;
     }
+    if (force && exempt) lastForced = Date.now();
     void controller.request({ force });
   };
   const onVisibility = () => ask(document.visibilityState === "hidden");
-  const onPageHide = () => ask(true);
+  // Closing the page is the last chance to seal the session in progress: never held back by the gap.
+  const onPageHide = () => ask(true, true);
   const onOnline = () => ask();
   // The leader tab may be in the background while another tab is in front, so the interval does not wait for visibility.
   const timer = setInterval(() => ask(), SYNC_INTERVAL_MS);
