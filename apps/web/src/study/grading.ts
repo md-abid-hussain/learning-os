@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { LOW_CONFIDENCE_THRESHOLD, runStructured, type CodePassage, type Kernel, type StayReason, type StructuredResult, type Task, type Trace } from "@learning-os/kernel";
+import { LOW_CONFIDENCE_THRESHOLD, runStructured, wrongChecks, type CodeCheck, type CodePassage, type Kernel, type StayReason, type StructuredResult, type Task, type Trace } from "@learning-os/kernel";
 import type { Question } from "@learning-os/schema";
 import { buildGrade, buildHint, HINT_LIMITS } from "@/ai/tutorPrompts";
 import { isEnglish } from "@/ai/tutorTasks";
@@ -215,3 +215,6 @@ export function tidyHint(text: string): string {
   const stop = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("? "));
   return stop > cut.length * 0.5 ? cut.slice(0, stop + 1) : `${cut}…`;
 }
+
+/** Whether code found a wrong sum or conversion in the hint the model wrote. Such a hint is not shown. */
+export const hintHasWrongSum = (checks: readonly CodeCheck[] | undefined): boolean => wrongChecks(checks).some((c) => c.stage === "after");

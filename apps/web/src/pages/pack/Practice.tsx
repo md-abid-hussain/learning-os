@@ -23,14 +23,13 @@ import { useViewport } from "@/lib/platform";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
 import { vocabularyOf } from "@/study/dictation";
-import { gradeTask, hintTask, tidyHint } from "@/study/grading";
+import { gradeTask, hintHasWrongSum, hintTask, tidyHint } from "@/study/grading";
 import { chooseHint } from "@/study/hintLeak";
 import { markMcq, markNumeric, optionLetter } from "@/study/marking";
 import { buildSet } from "@/study/practiceSet";
 import { cardsPath } from "@/study/paths";
 import { useGrader } from "@/study/useGrader";
 import { passagesForQuestion } from "@/study/passages";
-import { wrongChecks } from "@learning-os/kernel";
 import { Page } from "../Page";
 import { usePack } from "./PackLayout";
 
@@ -299,7 +298,7 @@ function QuestionView({ question, number, total, conceptTitle, language, isLast,
         const result = await kernel.run(hintTask({ question, attempt: text, earlierHints: question.hintLadder.slice(0, revealed), language, passages }));
         if (result.status === "done") {
           // A hint with a wrong sum in it is not shown: the pack's own hint stands in for it, as for one that leaks the answer.
-          candidate = wrongChecks(result.codeChecks).some((c) => c.stage === "after") ? null : tidyHint(result.text);
+          candidate = hintHasWrongSum(result.codeChecks) ? null : tidyHint(result.text);
           ranOn = result.trace.target;
           badge = <RunBadge target={result.trace.target} fellBack={result.trace.fellBack} reason={REASON_SHORT[result.trace.reason]} trace={result.trace} />;
         }

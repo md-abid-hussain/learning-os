@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { createFakeAdapter, testEnv } from "../../../../packages/kernel/src/testing";
 import sample from "@/packs/samples/sample-math-8.json";
 import { codeCheckLines } from "@/components/ai/labels";
-import { gradeTask, hintTask } from "./grading";
+import { gradeTask, hintHasWrongSum, hintTask } from "./grading";
 import { packPassages, passagesForQuestion } from "./passages";
 
 const pack = PackSchema.parse(sample);
@@ -46,6 +46,9 @@ describe("through the Kernel, on the device", () => {
     if (result.status !== "done") throw new Error("not done");
     expect(result.trace.target).toBe("device");
     expect(JSON.stringify(adapter.calls[0]!.parts)).toContain("6 × 7 is 42");
+    // Only a wrong sum in the hint itself (stage "after") keeps it from being shown; a wrong sum in the learner's attempt does not.
+    expect(hintHasWrongSum(result.codeChecks)).toBe(true);
+    expect(hintHasWrongSum(result.codeChecks?.filter((c) => c.stage === "before"))).toBe(false);
     expect(wrongChecks(result.codeChecks).map((c) => `${c.stage}:${c.text}`)).toEqual(["before:6 × 7 = 43", "after:3 × 4 = 13"]);
     expect(codeCheckLines(result.trace.codeChecks)).toEqual([
       "Sum in your answer: 6 × 7 = 43 is wrong (6 × 7 is 42)",
