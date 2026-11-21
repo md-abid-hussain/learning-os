@@ -7,6 +7,7 @@ import { usePlannedRun } from "@/ai/usePlannedRun";
 import { REASON_SHORT } from "@/components/ai/labels";
 import { RunBadge, RunHint } from "@/components/ai/RunBadge";
 import { Banner } from "@/components/Banner";
+import { DictationMic } from "@/components/study/DictationMic";
 import { Markdown } from "@/components/Markdown";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -86,7 +87,8 @@ function Capture() {
             <label htmlFor="snap-typed" className="block text-body font-medium">
               Your question
             </label>
-            <Textarea id="snap-typed" autoFocus value={text} onChange={(e) => setText(e.target.value)} rows={4} placeholder="Solve for x: 3(x − 2) + 4 = 19" />
+            <Textarea id="snap-typed" autoFocus value={text} onChange={(e) => setText(e.target.value)} rows={4} placeholder="Solve for x: 3(x − 2) + 4 = 19" aria-describedby="snap-typed-dictation" />
+            <DictationMic fieldKey="snap.typed" statusId="snap-typed-dictation" vocabulary={[]} language="en" apply={(update) => setText(update)} />
             <Button type="submit" disabled={!text.trim()} className="pointer-coarse:h-11">
               Get hints
             </Button>

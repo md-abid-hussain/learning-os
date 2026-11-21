@@ -95,6 +95,10 @@ export const TASK_PROFILES: Record<TaskKind, TaskProfile> = {
   plan: device("plan", "Study plan wording", "Puts a plan into plain words.", { deviceOutputTokens: 400, urgency: "background" }),
   classify: device("classify", "Understanding what you typed", "Works out what a short request means.", { deviceOutputTokens: 16, deviceInputTokens: 1500 }),
   cleanup: device("cleanup", "Tidying notes", "Cleans up the text of a note.", { deviceOutputTokens: 700, chunkable: true }),
+  teachback: device("teachback", "Checking your explanation", "Compares a concept you explained in your own words with the pack's key points.", {
+    deviceOutputTokens: 600,
+    escalatesOn: ["invalid-output", "low-confidence", "no-first-word"],
+  }),
   "pack.quick": device("pack.quick", "Quick packs from short notes", "Turns short notes into a pack, step by step, on this device.", {
     deviceOutputTokens: 1500,
     // Quick packs are device-only (the notes never leave), so these steps never move.
@@ -104,6 +108,7 @@ export const TASK_PROFILES: Record<TaskKind, TaskProfile> = {
   probe: device("probe", "Kernel lab", "A developer's test prompt.", { deviceOutputTokens: 700 }),
   warmup: device("warmup", "Loading the model", "A tiny run that keeps the model ready.", { deviceOutputTokens: 8, urgency: "background", staysOnDevice: true, escalatesOn: [] }),
 
+  transcribe: cloud("transcribe", "Turning speech into text", "Dictation: transcribes a recording, which only the cloud can take as audio.", { urgency: "interactive" }),
   solve: cloud("solve", "Worked solutions", "Long step-by-step solutions to photographed problems.", { urgency: "interactive" }),
   chat: cloud("chat", "Conversations", "Multi-turn chat, which the device cannot hold.", { urgency: "interactive" }),
   research: cloud("research", "Web research", "Searches the web.", { urgency: "interactive" }),

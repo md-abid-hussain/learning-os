@@ -8,6 +8,7 @@ import { usePlannedRun } from "@/ai/usePlannedRun";
 import { RunBadge, RunHint } from "@/components/ai/RunBadge";
 import { REASON_SHORT } from "@/components/ai/labels";
 import { Markdown } from "@/components/Markdown";
+import { DictationMic } from "@/components/study/DictationMic";
 import { InkAnswer } from "@/components/study/InkAnswer";
 import { HintPanel } from "@/components/study/HintPanel";
 import { PackBar } from "@/components/study/PackNav";
@@ -21,6 +22,7 @@ import { announce } from "@/lib/live";
 import { useViewport } from "@/lib/platform";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
+import { vocabularyOf } from "@/study/dictation";
 import { gradeTask, hintTask, tidyHint } from "@/study/grading";
 import { chooseHint } from "@/study/hintLeak";
 import { markMcq, markNumeric, optionLetter } from "@/study/marking";
@@ -140,7 +142,8 @@ interface QuestionViewProps {
 type Outcome = Done["outcome"];
 
 function QuestionView({ question, number, total, conceptTitle, language, isLast, onNext }: QuestionViewProps) {
-  const { record, base } = usePack();
+  const { record, base, pack } = usePack();
+  const vocabulary = useMemo(() => vocabularyOf(pack.concepts.map((c) => c.title)), [pack.concepts]);
   const { online } = useRuntime();
   const conceptId = question.conceptIds[0]!;
   const started = useRef(Date.now());
@@ -451,7 +454,7 @@ function QuestionView({ question, number, total, conceptTitle, language, isLast,
             value={text}
             disabled={locked}
             aria-invalid={error ? true : undefined}
-            aria-describedby={error ? errorId : undefined}
+            aria-describedby={[error ? errorId : null, `dictation-${question.id}`].filter(Boolean).join(" ")}
             onChange={(event) => {
               setText(event.target.value);
               setError(null);
@@ -504,8 +507,19 @@ function QuestionView({ question, number, total, conceptTitle, language, isLast,
               }
             }}
           />
+          <DictationMic
+            fieldKey={`practice.${pack.id}.${question.id}`}
+            statusId={`dictation-${question.id}`}
+            vocabulary={vocabulary}
+            language={language}
+            apply={(update) => {
+              setText(update);
+              setError(null);
+            }}
+            disabled={grader.ui.status === "checking" || grader.ui.status === "graded"}
+          />
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-caption text-muted-foreground">Press Ctrl+Enter to check.</p>
+            <p className="text-caption text-muted-foreground">Press Ctrl+Enter to check. Nothing is submitted by voice.</p>
             {grader.ui.status === "idle" && (
               <Button type="button" size="sm" variant="ghost" onClick={() => setByHand(true)} className="pointer-coarse:h-11">
                 <PenLine aria-hidden />
