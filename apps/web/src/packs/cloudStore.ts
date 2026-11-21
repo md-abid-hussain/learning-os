@@ -121,7 +121,7 @@ export interface PublishResult {
  * A publish that stopped half way leaves a draft version behind; the next publish removes it first. The pack becomes
  * visible to the workspace's members only in step 2. On success the published copy is saved locally as that version.
  */
-export async function publishPack(deps: PackStoreDeps, workspaceId: string, packId: string, options: { localVersion?: number } = {}): Promise<PublishResult> {
+export async function publishPack(deps: PackStoreDeps, workspaceId: string, packId: string, options: { localVersion?: number; /** Publish to these batches only (the pack becomes `assigned`). Left out: every member, unless the pack is already assigned. */ batchIds?: string[] } = {}): Promise<PublishResult> {
   const { db, uid, repo } = deps;
   const timeoutMs = deps.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   if (!online()) throw new PackStoreError("offline", "Publishing needs a connection.");
@@ -218,8 +218,17 @@ export async function publishPack(deps: PackStoreDeps, workspaceId: string, pack
     // Step 2: publish the version and move the pack to it, in one commit.
     const publish = writeBatch(db);
     publish.update(versionRef, { status: "published", checksum, publishedAt: serverTimestamp() });
-    // A pack already assigned to batches stays assigned: publishing a version never widens who can see it.
-    publish.update(packRef, { ...meta, currentVersion: version, visibility: existingVisibility === "assigned" ? "assigned" : "published", updatedAt: serverTimestamp() });
+    // A pack already assigned to batches stays assigned: publishing a version never widens who can see it. Publishing
+    // to chosen batches makes the pack assigned to exactly those batches (an assigned pack may add batches, never lose them here).
+    const audience = options.batchIds?.length ? options.batchIds.slice(0, 50) : undefined;
+    if (audience) {
+      const before = (existing.exists() ? (existing.get("assignedBatchIds") as string[] | undefined) : undefined) ?? [];
+      const union = existingVisibility === "assigned" ? [...new Set([...before, ...audience])].slice(0, 50) : audience;
+      if (existingVisibility === "published") throw new PackStoreError("stale", "That pack is already published to everyone.");
+      publish.update(packRef, { ...meta, currentVersion: version, visibility: "assigned", assignedBatchIds: union, updatedAt: serverTimestamp() });
+    } else {
+      publish.update(packRef, { ...meta, currentVersion: version, visibility: existingVisibility === "assigned" ? "assigned" : "published", updatedAt: serverTimestamp() });
+    }
     await bounded(publish.commit(), timeoutMs);
 
     // From here the version is on the server. A failure to save it locally must not read as "not published".
@@ -277,8 +286,26 @@ export async function listRemotePacks(deps: PackStoreDeps, workspaceId: string):
   if (!online()) throw new PackStoreError("offline", "Getting packs needs a connection.");
   try {
     const snap = await bounded(getDocsFromServer(query(collection(deps.db, "workspaces", workspaceId, "packs"), where("visibility", "==", "published"))), timeoutMs);
+    // Packs assigned to the member's batches: a list query cannot prove batch overlap, so read the assignments the rules
+    // let this member see, then each pack by id (the rules allow exactly those reads).
+    const docs: { id: string; get(field: string): unknown }[] = [...snap.docs];
+    try {
+    const me = await bounded(getDocFromServer(doc(deps.db, "workspaces", workspaceId, "members", deps.uid)), timeoutMs);
+    const batchIds = ((me.exists() ? me.get("batchIds") : []) as string[] | undefined) ?? [];
+    if (batchIds.length > 0) {
+      const assigned = await bounded(getDocsFromServer(query(collection(deps.db, "workspaces", workspaceId, "assignments"), where("batchIds", "array-contains-any", batchIds.slice(0, 30)))), timeoutMs);
+      const have = new Set(docs.map((d) => d.id));
+      for (const packId of new Set(assigned.docs.map((a) => String(a.get("packId"))))) {
+        if (have.has(packId)) continue;
+        const pack = await bounded(getDocFromServer(doc(deps.db, "workspaces", workspaceId, "packs", packId)), timeoutMs).catch(() => null);
+        if (pack?.exists() && (pack.get("visibility") === "assigned" || pack.get("visibility") === "published")) docs.push(pack);
+      }
+    }
+    } catch {
+      // The packs published to everyone are still listed when the assigned ones could not be read.
+    }
     const result: RemotePack[] = [];
-    for (const d of snap.docs) {
+    for (const d of docs) {
       const remoteVersion = d.get("currentVersion") as number;
       const local = await deps.repo.get(workspaceId, d.id);
       let status: RemotePack["status"];

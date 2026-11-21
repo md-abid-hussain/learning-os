@@ -102,7 +102,7 @@ describe("Review", () => {
     expect(within(ready).getByText("Publish version 1?")).toBeTruthy();
     expect(within(ready).getByText(/can't be edited; to change something later, publish version 2/)).toBeTruthy();
     await user.click(within(ready).getByRole("button", { name: "Publish to Bright Path" }));
-    expect(publish).toHaveBeenCalledWith("olive", "g_team", pack.id, 1);
+    expect(publish).toHaveBeenCalledWith("olive", "g_team", pack.id, 1, undefined);
   });
 
   it("will not publish offline, and says so", async () => {
