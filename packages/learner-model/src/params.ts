@@ -2,7 +2,7 @@
  * Every tunable number in the learner model lives here, so the README formula and the code cannot drift.
  * Changing any value changes derived state, so bump MODEL_VERSION: old snapshots are then rebuilt by replay.
  */
-export const MODEL_VERSION = 1;
+export const MODEL_VERSION = 2;
 // ts-fsrs is pinned to an exact version in package.json. Upgrading it can change due dates, so an upgrade
 // must bump MODEL_VERSION (old snapshots are then rebuilt by replay).
 
