@@ -18,12 +18,22 @@ import { currentModels, loadRemoteSettings } from "./remoteSettings";
 import { currentStarts } from "./startSwitches";
 import { addSample, isSample, loadSamples, saveSamples, shouldWarmUp, speedOf, typicalFirstWordMs } from "./deviceSpeed";
 import { clearMeter, recordTrace } from "./shareMeter";
-import { openKernelStore, type KernelStore } from "./kernelStore";
+import { deleteKernelStore, openKernelStore, type KernelStore } from "./kernelStore";
 
+/**
+ * Waiting tasks and traces live in a database of this person's own (`learning-os-kernel-<uid>`), so nobody who signs in
+ * on a shared device can read, restore or run what someone else left, even after a tab closed without signing out.
+ * Null while nobody is signed in.
+ */
 let kernelStore: KernelStore | null = null;
-/** The browser database for waiting tasks and traces. Opened on first use; it never throws (see `openKernelStore`). */
-export function getKernelStore(): KernelStore {
-  return (kernelStore ??= openKernelStore());
+let owner: string | null = null;
+/** Who was signed in before the last change, so a sign-out can delete that person's database. */
+let previousOwner: string | null = null;
+/** Counts sign-ins and sign-outs, so a restore that was already reading when the person changed can tell and stop. */
+let epoch = 0;
+
+export function getKernelStore(): KernelStore | null {
+  return kernelStore;
 }
 
 export type DeviceStatus = "checking" | "unsupported" | "downloadable" | "downloading" | "ready";
@@ -169,13 +179,13 @@ const queue: JobQueue = {
     jobs.set(job.id, kept);
     syncQueue();
     // Kept on this device too, so a task queued offline survives closing the tab.
-    await getKernelStore().jobs.add(kept);
+    await kernelStore?.jobs.add(kept);
   },
   all: async () => [...jobs.values()],
   remove: async (id) => {
     jobs.delete(id);
     syncQueue();
-    await getKernelStore().jobs.remove(id);
+    await kernelStore?.jobs.remove(id);
   },
 };
 
@@ -208,7 +218,6 @@ export function getKernel(): Kernel | null {
   adapter = createFirebaseAdapter(services.ai, currentModels, { creditsAi: getCreditsAI() ?? undefined });
   // Remote Config (model names, start switches) loads in the background; until it does, the code defaults apply.
   void loadRemoteSettings();
-  void restoreFromDevice();
   kernel = createKernel({
     adapter,
     env: currentEnv,
@@ -223,7 +232,7 @@ export function getKernel(): Kernel | null {
         return;
       }
       if (unmetered === 0) recordTrace(trace);
-      void getKernelStore().addTrace(trace, unmetered === 0);
+      void kernelStore?.addTrace(trace, unmetered === 0);
       const patch: Partial<RuntimeState> = { traces: [trace, ...state.traces].slice(0, 50) };
       // Speed comes from warm runs only: the first run after a page load may be a cold start.
       if (isSample(trace, deviceWarm)) {
@@ -243,9 +252,13 @@ export function getKernel(): Kernel | null {
  * After a restart: bring back the tasks that were waiting and the recent traces, then run the waiting tasks if the
  * connection is up. Tasks queued in this page load before the restore finished are kept as they are.
  */
-export async function restoreFromDevice(): Promise<void> {
-  const store = getKernelStore();
+async function restoreFromDevice(): Promise<void> {
+  const store = kernelStore;
+  const mine = epoch;
+  if (!store) return;
   const [waiting, past] = await Promise.all([store.jobs.all(), store.traces(50)]);
+  // Someone else signed in, or this person signed out, while this was reading: none of it is theirs to see.
+  if (mine !== epoch) return;
   for (const job of waiting) if (!jobs.has(job.id)) jobs.set(job.id, job);
   const seen = new Set(state.traces.map((trace) => trace.taskId));
   const restored = past.filter((trace) => !seen.has(trace.taskId));
@@ -356,10 +369,30 @@ export async function prepareDevice(): Promise<void> {
   }
 }
 
+/**
+ * Tell the runtime who is signed in (null: nobody). It opens that person's store and restores what they left waiting;
+ * anything held for the previous person is dropped from memory first. The database of the previous person is not read.
+ */
+export function setSessionOwner(uid: string | null): void {
+  if (uid === owner) return;
+  epoch += 1;
+  previousOwner = owner ?? previousOwner;
+  owner = uid;
+  kernelStore?.close();
+  kernelStore = null;
+  jobs.clear();
+  set({ traces: [], queue: [], queued: 0 });
+  if (!uid) return;
+  kernelStore = openKernelStore(`learning-os-kernel-${uid}`);
+  void restoreFromDevice();
+}
+
 /** Sign-out on a shared device: nothing one person queued or traced may carry over to the next. */
 export function clearSessionState(): void {
   jobs.clear();
-  void getKernelStore().clear();
+  const leaving = owner ?? previousOwner;
+  setSessionOwner(null);
+  if (leaving) void deleteKernelStore(`learning-os-kernel-${leaving}`);
   clearMeter();
   // How fast this device is belongs to the device, not the person, so the speed stays.
   set({ traces: [], queue: [], queued: 0 });

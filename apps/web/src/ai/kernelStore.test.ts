@@ -1,7 +1,7 @@
 import { IDBFactory, IDBKeyRange } from "fake-indexeddb";
 import { createKernel, type Env, type ModelAdapter, type QueuedJob, type Trace } from "@learning-os/kernel";
 import { describe, expect, it } from "vitest";
-import { JOB_MAX_AGE_MS, JOB_MAX_COUNT, TRACE_MAX_AGE_MS, TRACE_MAX_COUNT, openKernelStore } from "./kernelStore";
+import { deleteKernelStore, JOB_MAX_AGE_MS, JOB_MAX_COUNT, TRACE_MAX_AGE_MS, TRACE_MAX_COUNT, openKernelStore } from "./kernelStore";
 
 const DAY = 86_400_000;
 const NOW = Date.UTC(2026, 10, 20, 12);
@@ -157,5 +157,26 @@ describe("when IndexedDB is not available", () => {
     expect(await store.jobs.all()).toEqual([]);
     await store.addTrace(trace(1), true);
     expect(await store.traces()).toEqual([]);
+  });
+});
+
+describe("one database per person", () => {
+  it("never shows one person's tasks or traces to another, and deleting removes them", async () => {
+    const factory = new IDBFactory();
+    const options = { indexedDB: factory, IDBKeyRange };
+    const alice = openKernelStore("learning-os-kernel-alice", options);
+    await alice.jobs.add(job("a"));
+    await alice.addTrace(trace(1), true);
+    alice.close();
+
+    const bob = openKernelStore("learning-os-kernel-bob", options);
+    expect(await bob.jobs.all()).toEqual([]);
+    expect(await bob.traces()).toEqual([]);
+    bob.close();
+
+    await deleteKernelStore("learning-os-kernel-alice", options);
+    const again = openKernelStore("learning-os-kernel-alice", options);
+    expect(await again.jobs.all()).toEqual([]);
+    expect(await again.traces()).toEqual([]);
   });
 });

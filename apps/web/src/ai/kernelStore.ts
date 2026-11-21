@@ -38,7 +38,7 @@ export interface KernelStore {
   addTrace(trace: Trace, metered: boolean): Promise<void>;
   /** Newest first. */
   traces(limit?: number): Promise<StoredTrace[]>;
-  /** Everything: sign-out on a shared device. */
+  /** Empty both tables. */
   clear(): Promise<void>;
   close(): void;
 }
@@ -145,4 +145,20 @@ export function openKernelStore(name = "learning-os-kernel", options?: DexieOpti
     },
     close: () => db?.close(),
   };
+}
+
+/** Sign-out on a shared device: delete a person's whole database. Never throws; a blocked delete is retried by emptying it. */
+export async function deleteKernelStore(name: string, options?: DexieOptions): Promise<void> {
+  try {
+    await new Dexie(name, options).delete();
+    return;
+  } catch {
+    // Blocked by another open tab: empty the tables instead, so nothing readable stays behind.
+  }
+  const store = openKernelStore(name, options);
+  try {
+    await store.clear();
+  } finally {
+    store.close();
+  }
 }

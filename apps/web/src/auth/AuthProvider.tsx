@@ -15,7 +15,7 @@ import {
   type AuthCredential,
   type User,
 } from "firebase/auth";
-import { clearSessionState } from "../ai/runtime";
+import { clearSessionState, setSessionOwner } from "../ai/runtime";
 import { getServices } from "../firebase";
 import { AuthError, classify } from "./errors";
 
@@ -69,6 +69,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let latest = 0;
     const unsubscribe = onAuthStateChanged(services.auth, async (next) => {
       const mine = ++latest;
+      setSessionOwner(next?.uid ?? null);
       setUser(next);
       setStatus(next ? "signed-in" : "signed-out");
       setWorkspace(null);
