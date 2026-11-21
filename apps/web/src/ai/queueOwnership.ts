@@ -51,6 +51,9 @@ export function createTabQueue(options: {
   jobs: Map<string, QueuedJob>;
 }): JobQueue {
   const { tabId, jobs } = options;
+  /** Ids whose device write is still in flight (not in the store yet, though they are ours), and ids this tab is removing right now. */
+  const writing = new Set<string>();
+  const removing = new Set<string>();
   return {
     add: async (job) => {
       // The caller's AbortSignal belongs to the screen that asked. A queued job outlives that screen, so it must not keep a
@@ -59,7 +62,12 @@ export function createTabQueue(options: {
       jobs.set(job.id, kept);
       options.changed();
       // Kept on this device too, so a task queued offline survives closing the tab.
-      await options.store()?.jobs.add(kept);
+      writing.add(job.id);
+      try {
+        await options.store()?.jobs.add(kept);
+      } finally {
+        writing.delete(job.id);
+      }
     },
     all: async () => {
       const store = options.store();
@@ -67,15 +75,17 @@ export function createTabQueue(options: {
         const stored = new Map((await store.jobs.all()).map((row) => [row.id, row]));
         let changed = false;
         for (const [id, job] of jobs) {
-          // Another tab ran or cancelled a job we had adopted. Our own jobs stay: their device write may have failed.
-          if (job.origin !== tabId && !stored.has(id)) {
+          // Another tab ran or cancelled it, whoever queued it: the stored queue is the truth. Only a job whose device
+          // write has not finished yet is missing from it legitimately. (A failed device write is covered by the store's
+          // own in-memory fallback, which `all()` returns.)
+          if (!stored.has(id) && !writing.has(id)) {
             jobs.delete(id);
             changed = true;
           }
         }
         for (const [id, row] of stored) {
           // Another tab queued a task anyone may run: pick it up.
-          if (!jobs.has(id) && runnableBy(row, tabId)) {
+          if (!jobs.has(id) && !removing.has(id) && runnableBy(row, tabId)) {
             jobs.set(id, row);
             changed = true;
           }
@@ -87,7 +97,12 @@ export function createTabQueue(options: {
     remove: async (id) => {
       jobs.delete(id);
       options.changed();
-      await options.store()?.jobs.remove(id);
+      removing.add(id); // a read that started before this must not bring the job back
+      try {
+        await options.store()?.jobs.remove(id);
+      } finally {
+        removing.delete(id);
+      }
     },
   };
 }

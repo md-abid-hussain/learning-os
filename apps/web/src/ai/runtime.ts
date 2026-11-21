@@ -415,12 +415,18 @@ export function refreshQueue(): void {
 
 async function drainQueue() {
   const k = getKernel();
-  if (!k || jobs.size === 0) return;
+  if (!k) return;
+  if (jobs.size === 0 && !(await queue.all()).length) return; // another tab may have queued something since this one loaded
+  const mine = epoch;
+  const lockOwner = owner ?? "";
   draining = true;
   syncQueue();
   try {
     // Tabs take turns: the one that holds the lock runs what is waiting, then the next. Each re-reads the stored queue per task.
-    if (typeof navigator !== "undefined" && navigator.locks) await navigator.locks.request(`learning-os-queue-${owner ?? ""}`, () => k.drain());
+    if (typeof navigator !== "undefined" && navigator.locks) await navigator.locks.request(`learning-os-queue-${lockOwner}`, async () => {
+        if (mine !== epoch) return 0; // the person changed while this waited for the lock
+        return k.drain();
+      });
     else await k.drain();
   } catch {
     // A failed run leaves its job queued; the next reconnect tries again. It must not become an unhandled rejection.

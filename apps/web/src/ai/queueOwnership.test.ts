@@ -106,4 +106,39 @@ describe("two tabs sharing one device database", () => {
     expect(await b.kernel.drain()).toBe(0);
     expect(calls).toEqual([]);
   });
+
+  it("a live tab does not re-run its own task after another tab ran it", async () => {
+    const { tab, calls } = setup();
+    const a = tab("a", offline);
+    await a.kernel.run(task("research")); // stays in a's memory and in the store
+    const b = tab("b", online);
+    expect(await b.kernel.queued()).toBe(1);
+    await b.kernel.drain(); // b runs it and removes it from the store
+    const aOnline = createKernel({
+      adapter: { generate: async () => ((calls.push("a ran it"), { text: "x", source: "cloud" as const })) },
+      env: () => online,
+      queue: createTabQueue({ tabId: "a", store: () => a.store, changed: () => undefined, jobs: a.jobs }),
+      now: () => NOW,
+    });
+    expect(await aOnline.drain()).toBe(0);
+    expect(calls).toEqual(["q research"]);
+  });
+
+  it("a task one tab queued and another cancelled is not run by the tab that queued it", async () => {
+    const { tab, calls } = setup();
+    const a = tab("a", offline);
+    const queued = await a.kernel.run(task("research"));
+    const b = tab("b", online);
+    await b.kernel.queued();
+    if (queued.status !== "queued") throw new Error("expected queued");
+    await b.kernel.cancel(queued.jobId);
+    const aOnline = createKernel({
+      adapter: { generate: async () => ((calls.push("a ran it"), { text: "x", source: "cloud" as const })) },
+      env: () => online,
+      queue: createTabQueue({ tabId: "a", store: () => a.store, changed: () => undefined, jobs: a.jobs }),
+      now: () => NOW,
+    });
+    expect(await aOnline.drain()).toBe(0);
+    expect(calls).toEqual([]);
+  });
 });
