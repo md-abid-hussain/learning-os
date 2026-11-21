@@ -109,10 +109,6 @@ function Session({ snap }: { snap: Snap }) {
   const shown = useRef(snap.hints.length);
   const base = `/w/${workspace.id}/snap`;
 
-  // The photo preview URL is ours to release when the session is left.
-  useEffect(() => () => {
-    if (snap.photoUrl) URL.revokeObjectURL(snap.photoUrl);
-  }, [snap.photoUrl]);
   // A new hint takes focus, so a screen reader reads it.
   useEffect(() => {
     if (snap.hints.length > shown.current) newest.current?.focus();
@@ -318,8 +314,11 @@ function Session({ snap }: { snap: Snap }) {
 }
 
 function Photo({ snap }: { snap: Snap }) {
+  const [gone, setGone] = useState(false);
   if (!snap.photoUrl) return null;
-  return <img src={snap.photoUrl} alt={snap.question ? `Photo of a question: ${snap.question.replace(/\$/g, "")}` : "Photo of a question"} className="max-h-72 w-full rounded-lg border object-contain" />;
+  // The preview is a temporary address in this tab; if the browser no longer has it, say so instead of showing a broken image.
+  if (gone) return <p className="rounded-lg border bg-card p-3 text-body text-muted-foreground">The photo is no longer available. The question below is kept.</p>;
+  return <img onError={() => setGone(true)} src={snap.photoUrl} alt={snap.question ? `Photo of a question: ${snap.question.replace(/\$/g, "")}` : "Photo of a question"} className="max-h-72 w-full rounded-lg border object-contain" />;
 }
 
 function Ladder({ snap, header, newest }: { snap: Snap; header: "device" | "cloud" | null; newest: React.RefObject<HTMLParagraphElement | null> }) {

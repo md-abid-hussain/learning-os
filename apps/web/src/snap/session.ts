@@ -241,6 +241,9 @@ export function createSnapSession(deps: SessionDeps) {
         void deps.cancelQueued(job);
       }
     }
+    // The photo preview lives as long as the session does, so leaving the page and coming back still shows it.
+    const url = snaps.get(id)?.photoUrl;
+    if (url) URL.revokeObjectURL(url);
     snaps.delete(id);
     emit();
   }

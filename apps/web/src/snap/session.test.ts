@@ -1,6 +1,6 @@
 import { createKernel, type DoneResult, type Env, type GenerateRequest, type GenerateResult, type JobQueue, type ModelAdapter, type QueuedJob } from "@learning-os/kernel";
 import { testEnv } from "../../../../packages/kernel/src/testing";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createSnapSession } from "./session";
 
 const QUESTION = "Solve for x: $3(x - 2) + 4 = 19$";
@@ -175,5 +175,18 @@ describe("a queued hint that finishes after the question was edited", () => {
     await drained;
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(session.get(id)!.hints).toEqual([]);
+  });
+});
+
+describe("the photo preview address", () => {
+  it("stays valid while the session exists (leaving and coming back) and is released only when the session is discarded", async () => {
+    const revoke = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+    const { session } = setup();
+    const id = await session.startPhoto(PHOTO, "blob:http://localhost/abc");
+    expect(session.get(id)?.photoUrl).toBe("blob:http://localhost/abc");
+    expect(revoke).not.toHaveBeenCalled();
+    session.discard(id);
+    expect(revoke).toHaveBeenCalledWith("blob:http://localhost/abc");
+    revoke.mockRestore();
   });
 });
