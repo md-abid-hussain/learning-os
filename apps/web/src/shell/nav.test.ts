@@ -69,6 +69,11 @@ describe("dock by role", () => {
     expect(returnPath("/w/p_bb/today", "p_b", home)).toBe(home);
     expect(returnPath("//evil.example/w/p_b/", "p_b", home)).toBe(home);
     expect(returnPath(undefined, "p_b", home)).toBe(home);
+    // An invite link is followed after signing in; anything that only looks like one is not.
+    const link = `/join/wAbCdEfGhIjKlMnOpQrS.${"a".repeat(22)}`;
+    expect(returnPath(link, "p_b", home)).toBe(link);
+    expect(returnPath(`/join/x.y`, "p_b", home)).toBe(home);
+    expect(returnPath(`${link}/../../settings`, "p_b", home)).toBe(home);
   });
 
   it("lands people on their role's first dock item", () => {

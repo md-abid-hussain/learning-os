@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router";
-import { Check, ChevronsUpDown } from "lucide-react";
+import { Check, ChevronsUpDown, Link2, Plus } from "lucide-react";
+import { useAuth } from "@/auth/AuthProvider";
 import { Button } from "@/components/ui/button";
 import { Drawer, DrawerClose, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import {
@@ -9,13 +10,16 @@ import {
   DropdownMenuGroup,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
+  DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useViewport } from "@/lib/platform";
 import { cn } from "@/lib/utils";
 import type { WorkspaceSummary } from "@/workspace/bootstrap";
 import { buildDock, dockKind } from "./nav";
+import { CreateWorkspaceDialog, JoinLinkDialog } from "./WorkspaceDialogs";
 
 const SECTION: Record<WorkspaceSummary["type"], string> = {
   personal: "Personal",
@@ -49,12 +53,16 @@ interface Props {
 /**
  * Shows which workspace and role you're in, and switches between them. Switching changes the data, not the
  * layout: it keeps the same app when the new role has it, otherwise opens the new role's first Dock item.
- * Joining and creating a workspace are not built yet, so the menu lists only the workspaces you belong to.
+ * "Join with an invite link" and "Create a workspace" close the menu and open their dialogs; guests do not get them
+ * (the rules keep guests out of groups).
  */
 export function WorkspaceSwitcher({ current, workspaces }: Props) {
   const viewport = useViewport();
   const navigate = useNavigate();
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [dialog, setDialog] = useState<"join" | "create" | null>(null);
+  const { user } = useAuth();
+  const canJoin = Boolean(user && !user.isAnonymous);
   const phone = viewport === "phone";
 
   const choose = (workspace: WorkspaceSummary) => {
@@ -88,6 +96,7 @@ export function WorkspaceSwitcher({ current, workspaces }: Props) {
     return (
       <>
         {trigger}
+        <Dialogs dialog={dialog} setDialog={setDialog} />
         <Drawer open={sheetOpen} onOpenChange={setSheetOpen}>
           <DrawerContent>
             <DrawerHeader className="text-left">
@@ -128,6 +137,18 @@ export function WorkspaceSwitcher({ current, workspaces }: Props) {
                 </div>
               ))}
             </div>
+            {canJoin && (
+              <div className="space-y-1 px-2 pt-2">
+                <button type="button" onClick={() => (setSheetOpen(false), setDialog("join"))} className="flex min-h-12 w-full items-center gap-3 rounded-md px-3 text-left text-body outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
+                  <Link2 aria-hidden className="size-4" />
+                  Join with an invite link
+                </button>
+                <button type="button" onClick={() => (setSheetOpen(false), setDialog("create"))} className="flex min-h-12 w-full items-center gap-3 rounded-md px-3 text-left text-body outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
+                  <Plus aria-hidden className="size-4" />
+                  Create a workspace
+                </button>
+              </div>
+            )}
             <div className="px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
               <DrawerClose asChild>
                 <Button variant="secondary" className="h-11 w-full">
@@ -142,6 +163,8 @@ export function WorkspaceSwitcher({ current, workspaces }: Props) {
   }
 
   return (
+    <>
+    <Dialogs dialog={dialog} setDialog={setDialog} />
     <DropdownMenu>
       <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
       <DropdownMenuContent align="start" aria-label="Workspaces" className="w-72">
@@ -162,7 +185,30 @@ export function WorkspaceSwitcher({ current, workspaces }: Props) {
             </DropdownMenuRadioGroup>
           </DropdownMenuGroup>
         ))}
+        {canJoin && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => setDialog("join")} className="min-h-10 gap-3 pointer-coarse:min-h-11">
+              <Link2 aria-hidden />
+              Join with an invite link
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setDialog("create")} className="min-h-10 gap-3 pointer-coarse:min-h-11">
+              <Plus aria-hidden />
+              Create a workspace
+            </DropdownMenuItem>
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
+    </>
+  );
+}
+
+function Dialogs({ dialog, setDialog }: { dialog: "join" | "create" | null; setDialog(next: "join" | "create" | null): void }) {
+  return (
+    <>
+      <JoinLinkDialog open={dialog === "join"} onOpenChange={(open) => setDialog(open ? "join" : null)} />
+      <CreateWorkspaceDialog open={dialog === "create"} onOpenChange={(open) => setDialog(open ? "create" : null)} />
+    </>
   );
 }
