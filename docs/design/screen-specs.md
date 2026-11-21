@@ -533,6 +533,23 @@ Screens not fully designed are listed in [review.md](review.md#not-fully-designe
 - [ ] Forced colours: the selected option keeps a visible outline (not only a fill), and the RunHint glyph and text stay visible.
 - [ ] Reduced motion: no scale or fade on open.
 
+**Actions from words (built in MD-296)**
+
+Free text that matches no row is sent to the Kernel's `classify` task, which answers with one action word (it is capped at 16 tokens on the device). The model only decides *what* is wanted; *which* pack or concept is meant is found by code from the packs on this device, so the model never sees study data and can only point at something the learner has. If the words name nothing the learner has, the action falls back to the pack in use.
+
+| Word | Row shown (example) | Where it goes | Asks first |
+|---|---|---|---|
+| quiz | "Quiz me on Solving two-step equations" | Practice for that concept, or the pack | No |
+| learn | "Learn: Variables on both sides" | Learn | No |
+| weak | "Open my weak concepts (3)" | Progress | No |
+| cards | "Review 12 due cards" | Cards | No |
+| map | "Open the concept map of Linear equations" | Map (S5.5) | No |
+| test | "Start a practice test on Linear equations" | Practice for the pack; a learner with tests from a teacher goes to Today | Yes: "Start a practice test on X? Your answers count toward your progress." |
+| simpler | "Explain this passage simpler" | Learn with `?explain=simpler`: runs one "simpler" explanation on the selected words, once | No (the explanation is a result, with its own RunBadge) |
+| continue | "Continue Linear equations" | Learn at the concept in use | No |
+
+Understood but nothing to do ("Nothing is weak right now…", "No cards are due. You're up to date.", "You don't have a pack yet. Add your own notes first.") shows as a status line, never as a row. Plain navigation matches (apps, packs) still show at once with no AI.
+
 ### S1.8 Device readiness
 
 | | |
@@ -2815,6 +2832,8 @@ Shared rules for every screen in this wave:
 
 **Components**: CommandPalette, RunHint, IconButton. Screen-specific: listening status row with level meter.
 
+**As built (MD-324, palette voice)**: the palette's mic uses the dictation recorder and the Kernel `transcribe` task, but a command is never queued: offline it shows "Voice commands need a connection. Type your command instead." and starts no recording. Only the transcription runs (no clean-up step). The words land in the input and then take the same path as typed words. Not built: the spoken "yes" that runs the selected option; Enter or a click is the only way to run.
+
 **States**
 
 | State | Trigger | What shows (exact copy in quotes) |
@@ -2930,6 +2949,7 @@ Shared rules for every screen in this wave:
 | Map | Default on desktop and tablet | Legend and map as described. |
 | Concept selected | Node or list item chosen | Panel heading with the concept name ("Preload"), close button "Close", MasteryMeter with note ("Last practised Monday"), one-line summary ("How stretched the ventricle is before it contracts."), "Builds on" chips, "Leads to" chips, buttons "Learn" (primary, small), "Practise" (small), "Teach it back" (ghost, small). |
 | List | "List" chosen, or phone | Indented list in prerequisite order; each row's accessible name includes "mastery N of 4". |
+| Sources | The pack cites the concept | Panel group "From your material" with chips "p. 12" (or "Source 2, p. 12" when the pack cites more than one file), accessible name "Source: page 12". The pack keeps only an opaque id per file, so files are numbered, not named; the source text panel is S5.6. |
 | Not started anywhere | New pack, no study yet | Every node at level 0 "Not started"; map still shown (new, not on a board: no extra copy). |
 
 **Copy**
@@ -2941,12 +2961,12 @@ Shared rules for every screen in this wave:
 **Keyboard**
 - Segmented control: arrow keys switch Map and List.
 - List view: Tab or arrow keys through rows; Enter opens the concept panel (sheet on phone).
-- Map view: the map is one image; concept chips in the panel and the List view give the keyboard path. Escape closes the panel and returns focus to the node or row that opened it.
+- Map view: the nodes are focusable (Tab enters the map; arrow keys move along the links, Right to what builds on the concept, Left to what it builds on, Up and Down inside a column; Enter or Space opens the panel). Concept chips in the panel and the List view are the other paths. Escape closes the panel and returns focus to the node or row that opened it.
 
 **Acceptance criteria**
 - [ ] Every node shows its level number and every list row has a level chip plus "mastery N of 4" for screen readers; colour is never the only signal.
 - [ ] Phone opens in List view; desktop and tablet open in Map view.
-- [ ] The map has `role=img` with an accessible name that points to "Show as list".
+- [ ] The map is a `role=group` (not `role=img`, which would hide the focusable nodes) with an accessible name that points to "Show as list"; each node is a button named "Title, mastery N of 4: Level name".
 - [ ] Choosing a concept opens the panel (desktop), an overlay panel (tablet) or a sheet (phone); Back closes it; focus returns to the opener.
 - [ ] While the tablet overlay panel or the phone sheet is open, the page behind it is `inert`; the sheet has a visible "Close" button and focus moves to its heading on open.
 - [ ] "Builds on" and "Leads to" chips open that concept's panel.

@@ -35,16 +35,20 @@ function CommandDialog({
   children,
   className,
   showCloseButton = true,
+  contentProps,
   ...props
 }: React.ComponentProps<typeof Dialog> & {
   title?: string
   description?: string
   className?: string
   showCloseButton?: boolean
+  /** Extra props for the dialog's content, for example `onEscapeKeyDown`. */
+  contentProps?: Omit<React.ComponentProps<typeof DialogContent>, "className" | "children">
 }) {
   return (
     <Dialog {...props}>
       <DialogContent
+        {...contentProps}
         className={cn("overflow-hidden p-0", className)}
         showCloseButton={showCloseButton}
       >
@@ -63,8 +67,12 @@ function CommandDialog({
 
 function CommandInput({
   className,
+  trailing,
   ...props
-}: React.ComponentProps<typeof CommandPrimitive.Input>) {
+}: React.ComponentProps<typeof CommandPrimitive.Input> & {
+  /** Controls at the end of the search row, such as a microphone button. */
+  trailing?: React.ReactNode
+}) {
   return (
     <div
       data-slot="command-input-wrapper"
@@ -79,6 +87,7 @@ function CommandInput({
         )}
         {...props}
       />
+      {trailing}
     </div>
   )
 }

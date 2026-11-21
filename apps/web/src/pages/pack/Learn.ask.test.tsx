@@ -35,7 +35,7 @@ afterEach(() => {
   world.kernel = null;
 });
 
-function setup(options: { env?: Partial<Env>; replies?: string[] } = {}) {
+function setup(options: { env?: Partial<Env>; replies?: string[]; search?: string } = {}) {
   const env = testEnv(options.env);
   const replies = options.replies ?? ["It is the blood coming back to the heart."];
   const adapter = createFakeAdapter((req, call) => ({ text: replies[Math.min(call, replies.length - 1)]!, source: req.mode === "ONLY_IN_CLOUD" ? "cloud" : "device" }));
@@ -62,7 +62,7 @@ function setup(options: { env?: Partial<Env>; replies?: string[] } = {}) {
   }
   render(
     <TooltipProvider>
-      <MemoryRouter initialEntries={[`/w/w/packs/${pack.id}/learn/${CONCEPT}`]}>
+      <MemoryRouter initialEntries={[`/w/w/packs/${pack.id}/learn/${CONCEPT}${options.search ?? ""}`]}>
         <Routes>
           <Route path="/w/w/packs/:packId/learn/:conceptId" element={<Harness />} />
         </Routes>
@@ -87,6 +87,17 @@ async function openPanel() {
   await userEvent.click(await screen.findByRole("button", { name: "Ask about this" }));
   return screen.findByRole("complementary", { name: "Questions on this page" });
 }
+
+describe("Learn: opened by the command palette", () => {
+  it("?explain=simpler runs one simpler explanation on arrival and does not repeat it", async () => {
+    const { adapter } = setup({ search: "?explain=simpler", replies: ["Think of it as undoing the steps."] });
+    await screen.findByText("Think of it as undoing the steps.");
+    expect(adapter.calls).toHaveLength(1);
+    expect(JSON.stringify(adapter.calls[0]!.parts)).toMatch(/simpl/i);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(adapter.calls).toHaveLength(1);
+  });
+});
 
 describe("Learn: questions on a passage", () => {
   it("needs a selection to ask, quotes it, answers on the device and keeps follow-ups in the same thread", async () => {

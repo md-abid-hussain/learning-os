@@ -274,6 +274,26 @@ function Explainer({ barRef, run, conceptId, conceptTitle, language, passage, se
     }, [build, passage]),
   ) === "cloud";
 
+  // The command palette's "explain this simpler" arrives as `?explain=simpler`: run it once on the selected words (or the whole
+  // explanation), then drop the parameter so a reload or Back does not run it again. Deferred a tick so the page's own reset
+  // on opening a concept does not clear it.
+  const [params, setParams] = useSearchParams();
+  const wantsSimpler = params.get("explain") === "simpler";
+  const latest = useRef({ ask, blocked });
+  latest.current = { ask, blocked };
+  useEffect(() => {
+    if (!wantsSimpler) return;
+    const timer = setTimeout(() => {
+      if (!latest.current.blocked) latest.current.ask("simpler");
+      setParams((current) => {
+        const next = new URLSearchParams(current);
+        next.delete("explain");
+        return next;
+      }, { replace: true });
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [wantsSimpler, setParams]);
+
   // A finished explanation counts as the concept explained, with how long it took.
   useEffect(() => {
     if (state.status !== "done" || !state.trace || recorded.current === state.trace.taskId) return;
