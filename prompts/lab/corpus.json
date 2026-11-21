@@ -519,5 +519,10 @@
    "answer": "Each bulb is on a separate branch so the other branches still form complete loops.",
    "attempt": "Because bulbs make electricity"
   }
+ ],
+ "handwriting": [
+  { "id": "hw-linear-steps", "lines": ["3(x - 2) + 4 = 19", "3(x - 2) = 15", "x - 2 = 5", "x = 7"] },
+  { "id": "hw-wrong-step", "lines": ["2x + 6 = 20", "2x = 14", "x = 28"] },
+  { "id": "hw-sentence", "lines": ["Plants make food by photosynthesis", "using light, water and carbon dioxide"] }
  ]
 }

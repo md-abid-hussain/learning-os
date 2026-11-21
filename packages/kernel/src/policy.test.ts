@@ -32,6 +32,13 @@ describe("the policy table", () => {
     expect(kinds).toContain("pack.quick");
   });
 
+  it("starts reading handwriting on the device and lets it move to the cloud when unsure, unreadable or invalid, but never offline", () => {
+    expect(TASK_PROFILES["grade.ink"]).toMatchObject({ start: "device", staysOnDevice: false });
+    expect(TASK_PROFILES["grade.ink"].escalatesOn).toEqual(expect.arrayContaining(["invalid-output", "low-confidence", "no-first-word"]));
+    expect(escalationDecision(small("grade.ink"), testEnv(), "low-confidence")).toMatchObject({ escalate: true });
+    expect(escalationDecision(small("grade.ink"), testEnv({ online: false }), "low-confidence")).toEqual({ escalate: false, why: "offline" });
+  });
+
   it("keeps the device inside its budget, asks for predictable sampling everywhere, and never moves device-only or cloud work", () => {
     for (const kind of deviceKinds) {
       const profile = TASK_PROFILES[kind];

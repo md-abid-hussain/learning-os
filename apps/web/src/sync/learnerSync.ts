@@ -45,6 +45,13 @@ export function learnerStorage(uid: string): Stores {
   return opened;
 }
 
+/** Delete one person's study database from this device. Only for a guest who can never sign back in. */
+export async function deleteLearnerStorage(uid: string): Promise<void> {
+  const opened = learnerStorage(uid);
+  stores.delete(uid);
+  await opened.db.delete();
+}
+
 interface Running {
   uid: string;
   controller: SyncController;

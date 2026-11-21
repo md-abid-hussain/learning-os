@@ -12,8 +12,10 @@ import {
   signInWithEmailLink,
   signInWithPopup,
   signOut,
+  type Auth,
   type AuthCredential,
   type User,
+  type UserCredential,
 } from "firebase/auth";
 import { clearSessionState, setSessionOwner } from "../ai/runtime";
 import { getServices } from "../firebase";
@@ -22,10 +24,50 @@ import { AuthError, classify } from "./errors";
 export { AuthError, type AuthFailure } from "./errors";
 import { clearJoinLink } from "@/shell/nav";
 import { storage } from "../lib/storage";
-import { flushLearnerSync, startLearnerSync, stopLearnerSync } from "../sync/learnerSync";
+import { deleteLearnerStorage, flushLearnerSync, learnerStorage, requestSync, startLearnerSync, stopLearnerSync } from "../sync/learnerSync";
+import { getPackRepository, notifyPacksChanged } from "../packs/store";
+import { discardGuestWork, readGuestWork, writeGuestWork } from "./guestWork";
 import { openPersonalWorkspace, WorkspaceOpenError, type WorkspaceSummary } from "../workspace/bootstrap";
 
+const WORKSPACE_RETRY_MS = 30_000;
 const EMAIL_KEY = "learning-os:email-for-sign-in";
+/** Who was signed in last on this device, so a change of account is noticed even across a reload or an expired session. */
+const LAST_ACCOUNT_KEY = "learning-os:last-account";
+
+interface LastAccount {
+  uid: string;
+  guest: boolean;
+}
+
+function readLastAccount(): LastAccount | null {
+  try {
+    const parsed = JSON.parse(storage.get(LAST_ACCOUNT_KEY) ?? "null") as Partial<LastAccount> | null;
+    return parsed && typeof parsed.uid === "string" ? { uid: parsed.uid, guest: parsed.guest === true } : null;
+  } catch {
+    return null;
+  }
+}
+
+function rememberAccount(user: User | null): void {
+  if (user) storage.set(LAST_ACCOUNT_KEY, JSON.stringify({ uid: user.uid, guest: user.isAnonymous }));
+  else storage.remove(LAST_ACCOUNT_KEY);
+}
+
+/** The guest whose work is being copied into an account right now: its leftovers are deleted only after the copy. */
+let copyingFrom: string | null = null;
+
+/**
+ * Whatever the account that just left kept for itself on this device: the address a sign-in link went to, a pending
+ * invite, queued AI jobs, traces and usage. Runs on every change of account, not only on the Sign out button. A guest
+ * can never sign back in, so their packs and study history are deleted too (the person was warned before signing out).
+ */
+function clearLeavingAccount(leaving: LastAccount, nextUid: string | null): void {
+  storage.remove(EMAIL_KEY);
+  // A guest who opened an invite and then signs in to their account still wants to join.
+  if (!leaving.guest || nextUid === null) clearJoinLink();
+  clearSessionState(leaving.uid);
+  if (leaving.guest && copyingFrom !== leaving.uid) void discardGuestWork(leaving.uid, getPackRepository(), deleteLearnerStorage).then(notifyPacksChanged);
+}
 
 interface AuthState {
   status: "loading" | "signed-out" | "signed-in";
@@ -47,11 +89,42 @@ interface AuthState {
   /** Turn a guest into a full account and keep everything they did (Firebase account linking). */
   upgradeWithGoogle(): Promise<void>;
   /** Sign in to the account a guest tried to link, then bring the guest's work across. */
-  signInAndCopyGuestWork(credential: AuthCredential): Promise<void>;
+  signInAndCopyGuestWork(credential: AuthCredential): Promise<{ copied: boolean }>;
   signOutUser(): Promise<void>;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
+
+/**
+ * Sign in as another account. When a guest is signed in, their packs and study events are read first (a failure there
+ * stops before anything changes), then copied into the account's Personal workspace on this device, where the next sync
+ * uploads them. The guest's leftovers are deleted only after the copy. `copied` is false when the copy could not be
+ * finished: the person is signed in, and the guest's work stays on the device.
+ */
+async function switchAccount(auth: Auth, signIn: () => Promise<UserCredential>): Promise<{ copied: boolean }> {
+  const guest = auth.currentUser?.isAnonymous ? auth.currentUser.uid : null;
+  if (!guest) {
+    await signIn();
+    return { copied: false };
+  }
+  const repo = getPackRepository();
+  const work = await readGuestWork(guest, repo, learnerStorage(guest).events);
+  copyingFrom = guest;
+  try {
+    const { user } = await signIn();
+    try {
+      await writeGuestWork(work, user.uid, repo, learnerStorage(user.uid).events);
+    } catch {
+      return { copied: false };
+    }
+    notifyPacksChanged();
+    void requestSync({ force: true });
+    await discardGuestWork(guest, repo, deleteLearnerStorage);
+    return { copied: true };
+  } finally {
+    copyingFrom = null;
+  }
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const services = getServices();
@@ -69,6 +142,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let latest = 0;
     const unsubscribe = onAuthStateChanged(services.auth, async (next) => {
       const mine = ++latest;
+      const leaving = readLastAccount();
+      if (leaving && leaving.uid !== (next?.uid ?? null)) clearLeavingAccount(leaving, next?.uid ?? null);
+      rememberAccount(next);
       setSessionOwner(next?.uid ?? null);
       setUser(next);
       setStatus(next ? "signed-in" : "signed-out");
@@ -96,16 +172,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return stopLearnerSync;
   }, [services, uid]);
 
-  // The workspace could not be opened while offline: try again when the connection comes back.
+  // The workspace could not be opened: try again when the connection comes back, and every half minute while the
+  // server stays unreachable. A refusal (rules not deployed, no access) does not heal by waiting, so it is not retried.
   useEffect(() => {
     if (workspaceError === null) return;
     const retry = () => setAttempt((n) => n + 1);
     addEventListener("online", retry);
-    return () => removeEventListener("online", retry);
+    const timer = workspaceError === "unreachable" ? setInterval(() => navigator.onLine && retry(), WORKSPACE_RETRY_MS) : undefined;
+    return () => {
+      removeEventListener("online", retry);
+      clearInterval(timer);
+    };
   }, [workspaceError]);
 
   const refresh = useCallback(async () => {
-    await services?.auth.currentUser?.reload();
+    try {
+      await services?.auth.currentUser?.reload();
+    } finally {
+      // A linked guest is a full account now, even when the reload failed: a stale "guest" marker would delete their work.
+      rememberAccount(services?.auth.currentUser ?? null);
+    }
     setVersion((value) => value + 1);
   }, [services]);
 
@@ -143,7 +229,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             await linkWithCredential(auth.currentUser, EmailAuthProvider.credentialWithLink(email, href));
             await refresh();
           } else {
-            await signInWithEmailLink(auth, email, href);
+            // A guest who signs in to an account that already exists keeps their work: it is copied across.
+            await switchAccount(auth, () => signInWithEmailLink(auth, email, href));
           }
           storage.remove(EMAIL_KEY);
         }),
@@ -155,22 +242,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }),
       signInAndCopyGuestWork: (credential) =>
         run(async () => {
-          if (!auth) return;
-          // Nothing a guest can make is stored yet (packs, progress and notes arrive in later waves), so
-          // there is nothing to copy. The copy step belongs here, between reading the guest's data and
-          // signing in, and it must only ever write into the existing account's Personal workspace.
-          await signInWithCredential(auth, credential);
+          if (!auth) return { copied: false };
+          return switchAccount(auth, () => signInWithCredential(auth, credential));
         }),
       signOutUser: () =>
         run(async () => {
           if (!auth) return;
           // Hand the last study session to the server while the rules still know who this is. Bounded, never throws.
           await flushLearnerSync();
+          // Nothing of this person's stays behind for the next one: the change of account clears it (see clearLeavingAccount).
           await signOut(auth);
-          // Nothing of this person's stays behind for the next one on this device.
-          storage.remove(EMAIL_KEY);
-          clearJoinLink();
-          clearSessionState();
         }),
     };
     // `version` is a dependency on purpose: linking keeps the same user object, so the counter is what changes.
