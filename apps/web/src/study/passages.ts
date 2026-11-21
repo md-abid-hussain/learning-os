@@ -3,7 +3,7 @@ import type { Pack, Question } from "@learning-os/schema";
 
 /**
  * The passages of a pack, for the Kernel's passage lookup and the Study coach's `pack_lookup` tool: each concept's summary,
- * then the paragraphs of its standard explanation. Ids are `conceptId#n` (`#0` is the summary), stable for a given pack
+ * then the paragraphs of its standard explanation, then its key points. Ids are `conceptId#n` (`#0` is the summary), stable for a given pack
  * version, so a tool result can name a passage and the screen can find it again.
  */
 export function packPassages(pack: Pick<Pack, "concepts">, conceptIds?: readonly string[]): CodePassage[] {
@@ -17,6 +17,7 @@ export function packPassages(pack: Pick<Pack, "concepts">, conceptIds?: readonly
       .map((p) => p.trim())
       .filter(Boolean);
     paragraphs.forEach((text, i) => passages.push({ id: `${concept.id}#${i + 1}`, label: concept.title, text }));
+    if (concept.keyPoints?.length) passages.push({ id: `${concept.id}#key`, label: concept.title, text: `Key points: ${concept.keyPoints.join("; ")}` });
   }
   return passages;
 }
