@@ -1,3 +1,4 @@
+import type { CodeCheck } from "./codeChecks";
 import type { EscalationReason } from "./policy";
 
 /** The four inference modes of the Firebase AI Logic hybrid SDK. */
@@ -140,7 +141,7 @@ export type Part =
   | { type: "image"; mimeType: "image/png" | "image/jpeg"; base64: string }
   | { type: "file"; mimeType: FileMimeType; base64: string }
   /** A function call the model made (appears in history). */
-  | { type: "functionCall"; name: string; args: Record<string, unknown>; id?: string }
+  | { type: "functionCall"; name: string; args: Record<string, unknown>; id?: string; thoughtSignature?: string }
   /** The result of a function call, sent back to the model. */
   | { type: "functionResponse"; name: string; response: Record<string, unknown>; id?: string };
 
@@ -150,7 +151,7 @@ export interface Turn {
   parts: Part[];
 }
 
-/** A local function the model may ask to have called. `parameters` is a JSON schema object. */
+/** A local function the model may ask to have called. `parameters` is a standard JSON Schema object (what Zod produces); the adapter sends it as `parametersJsonSchema`. */
 export interface FunctionDeclaration {
   name: string;
   description: string;
@@ -161,6 +162,11 @@ export interface FunctionCall {
   name: string;
   args: Record<string, unknown>;
   id?: string;
+  /**
+   * An opaque token the model attaches to a call so it can pick up its own reasoning on the next turn. It must be sent back
+   * unchanged on the same call in the history, or the cloud models that use it refuse the turn.
+   */
+  thoughtSignature?: string;
 }
 
 export interface GroundingSource {
@@ -266,4 +272,6 @@ export interface Trace {
   needs?: CloudNeed[];
   /** Who set where this kind starts, when a runtime switch (this browser's, or Remote Config's) did and the table did not. */
   startOverride?: "local" | "remote";
+  /** What the Kernel worked out in plain code around the model run (sums, unit conversions, the passage picked), for the "checked in code" line. */
+  codeChecks?: CodeCheck[];
 }

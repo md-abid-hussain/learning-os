@@ -1,3 +1,4 @@
+import { runAfter, runBefore, type CodeCheck, type CodeChecksSpec } from "./codeChecks";
 import { estimateTextTokens, estimateTokens } from "./limits";
 import {
   DEFAULT_BUCKETS,
@@ -50,6 +51,12 @@ export interface Task extends Omit<TaskSpec, "inputTokensEst"> {
   codeExecution?: boolean;
   /** Google Search grounding (cloud only; implies "tools.search"). */
   searchGrounding?: boolean;
+  /**
+   * Work the Kernel does in plain code around the run, for a model that cannot call tools: the learner's sums and unit
+   * conversions and the best passage are checked first and handed to the model as facts; the sums in its answer are
+   * checked afterwards. The result is in the trace as "checked in code". Plain data, so a queued task can carry it.
+   */
+  codeChecks?: CodeChecksSpec;
   maxOutputTokens?: number;
   /** Speak the text with these voices (cloud only; implies "speech"). Used by the `speak` kind. */
   speech?: SpeechSpec;
@@ -101,6 +108,8 @@ export interface DoneResult {
   codeExecutions?: CodeExecutionResult[];
   /** Speech made by a `speak` task. */
   audio?: AudioOutput;
+  /** What code checked before and after the model ran (also in `trace.codeChecks`). */
+  codeChecks?: CodeCheck[];
   /** `estimated` is true when the SDK gave no counts and these are the Kernel's estimate. */
   usage: { inTokens: number; outTokens: number; estimated: boolean; thoughtTokens?: number; totalTokens?: number };
 }
@@ -190,7 +199,7 @@ export function createKernel(options: KernelOptions): Kernel {
     chunkable: task.chunkable,
     escalation: task.escalation,
     queueIfOffline: task.queueIfOffline,
-    inputTokensEst: task.inputTokensEst ?? estimateTokens(task.parts, task.system, task.history),
+    inputTokensEst: task.inputTokensEst ?? estimateTokens([...task.parts, ...runBefore(task.codeChecks).parts], task.system, task.history),
   });
 
   const plan = (task: Task) => route(spec(task), options.env());
@@ -224,11 +233,12 @@ export function createKernel(options: KernelOptions): Kernel {
     const taskId = newId();
     const startedAt = now();
     let firstChunkMs: number | null = null;
+    const before = runBefore(task.codeChecks);
     const request: GenerateRequest = {
       mode: decision.mode,
       modelClass: decision.modelClass,
       system: task.system,
-      parts: task.parts,
+      parts: before.parts.length > 0 ? [...task.parts, ...before.parts] : task.parts,
       history: task.history,
       schema: task.schema,
       functions: task.functions,
@@ -289,6 +299,7 @@ export function createKernel(options: KernelOptions): Kernel {
       return execute(task, moved.decision, onChunk, decision);
     }
     const { value: result, attempts } = outcome;
+    const codeChecks: CodeCheck[] = [...before.checks, ...runAfter(task.codeChecks, result.text)];
     const trace: Trace = {
       taskId,
       kind: task.kind,
@@ -309,6 +320,7 @@ export function createKernel(options: KernelOptions): Kernel {
       ...(result.source === "device" && result.sampling ? { sampling: result.sampling } : {}),
       ...(tracedNeeds(task).length > 0 ? { needs: tracedNeeds(task) } : {}),
       ...(startFor(task.kind, options.env()).source ? { startOverride: startFor(task.kind, options.env()).source } : {}),
+      ...(codeChecks.length > 0 ? { codeChecks } : {}),
     };
     options.onTrace?.(trace);
     const done: DoneResult = {
@@ -327,6 +339,7 @@ export function createKernel(options: KernelOptions): Kernel {
       ...(result.groundingSupports?.length ? { groundingSupports: result.groundingSupports } : {}),
       ...(result.codeExecutions?.length ? { codeExecutions: result.codeExecutions } : {}),
       ...(result.audio ? { audio: result.audio } : {}),
+      ...(codeChecks.length > 0 ? { codeChecks } : {}),
     };
     return done;
   }

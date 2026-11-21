@@ -6,6 +6,7 @@ import grade from "../../../../prompts/tutor/grade.json";
 import ask from "../../../../prompts/tutor/ask.json";
 import hint from "../../../../prompts/tutor/hint.json";
 import research from "../../../../prompts/tutor/research.json";
+import coach from "../../../../prompts/tutor/coach.json";
 
 /**
  * Tutor prompts are data (ADR-005): `prompts/tutor/*.json` is the source of truth and nothing here hard-codes prompt text.
@@ -33,6 +34,7 @@ export const COMMON = PromptFileSchema.parse(common);
 export const EXPLAIN = ExplainFileSchema.parse(explain);
 export const ASK = PromptFileSchema.extend({ template: z.string().min(1), threadNote: z.string().min(1) }).parse(ask);
 export const RESEARCH = PromptFileSchema.extend({ template: z.string().min(1) }).parse(research);
+export const COACH = PromptFileSchema.extend({ template: z.string().min(1) }).parse(coach);
 export const HINT = PromptFileSchema.extend({ template: z.string().min(1) }).parse(hint);
 export const GRADE = PromptFileSchema.extend({ template: z.string().min(1) }).parse(grade);
 
@@ -291,5 +293,21 @@ export function buildResearch(input: ResearchInput): ExplainRequest {
       ...(topic ? [dataPart("TOPIC", topic)] : []),
     ],
     maxOutputTokens: RESEARCH.maxOutputTokens ?? 900,
+  };
+}
+
+// ------------------------------------------------------------------ study coach (MD-362)
+
+export const COACH_LIMITS = { question: 400, maxWords: 160 } as const;
+
+/** The study coach's instructions and the learner's question as data. The coach reads the pack and progress through tools, not through this prompt. */
+export function buildCoach(question: string): ExplainRequest {
+  return {
+    system: COACH.system,
+    parts: [
+      { type: "text", text: renderTemplate(COACH.template, { maxWords: COACH_LIMITS.maxWords }) },
+      dataPart("QUESTION", clip(question, COACH_LIMITS.question)),
+    ],
+    maxOutputTokens: COACH.maxOutputTokens ?? 700,
   };
 }
