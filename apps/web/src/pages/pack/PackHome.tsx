@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { ChevronRight } from "lucide-react";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
@@ -12,12 +12,14 @@ import { useViewport } from "@/lib/platform";
 import { ACTION_LABEL, conceptRows, continueTarget, packLevel, secureCount, type ConceptAction, type ConceptRow } from "@/study/overview";
 import { conceptActionPath, learnPath } from "@/study/paths";
 import { PackNotes } from "@/components/study/PackNotes";
+import { StudyCoach } from "@/components/study/StudyCoach";
 import { Page } from "../Page";
 import { usePack } from "./PackLayout";
 
 /**
  * Pack home (S3.3): where the learner left off, and every concept with its mastery and the one next thing to do with it.
- * Mastery comes from the local event log, so it shows with the network off. Nothing on this screen is AI output.
+ * Mastery comes from the local event log, so it shows with the network off. The only AI output on this screen is the study
+ * coach's answer, which needs the cloud and is labelled as such.
  */
 export function PackHome() {
   const { pack, stored, state, base, workspaceId } = usePack();
@@ -31,6 +33,7 @@ export function PackHome() {
   const target = useMemo(() => continueTarget(pack, state, now), [pack, state, now]);
   const targetRow = rows.find((row) => row.concept.id === target.conceptId) ?? rows[0]!;
   const secure = secureCount(rows);
+  const [notesVersion, setNotesVersion] = useState(0);
 
   const meta = `${pack.concepts.length} ${pack.concepts.length === 1 ? "concept" : "concepts"} · ${pack.questions.length} ${pack.questions.length === 1 ? "question" : "questions"}`;
 
@@ -71,9 +74,10 @@ export function PackHome() {
 
       <div className="space-y-6">
         <ContinueCard base={base} row={targetRow} target={target} />
+        <StudyCoach workspaceId={workspaceId} onSaved={() => setNotesVersion((n) => n + 1)} />
         <ConceptList base={base} rows={rows} phone={phone} />
       </div>
-      <PackNotes workspaceId={workspaceId} packId={stored.packId} />
+      <PackNotes workspaceId={workspaceId} packId={stored.packId} version={notesVersion} />
     </Page>
   );
 }

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { LOW_CONFIDENCE_THRESHOLD, runStructured, type Kernel, type StayReason, type StructuredResult, type Task, type Trace } from "@learning-os/kernel";
+import { LOW_CONFIDENCE_THRESHOLD, runStructured, wrongChecks, type CodeCheck, type CodePassage, type Kernel, type StayReason, type StructuredResult, type Task, type Trace } from "@learning-os/kernel";
 import type { Question } from "@learning-os/schema";
 import { buildGrade, buildHint, HINT_LIMITS } from "@/ai/tutorPrompts";
 import { isEnglish } from "@/ai/tutorTasks";
@@ -130,6 +130,8 @@ export interface GradeOptions {
   privacy?: "device-only";
   signal?: AbortSignal;
   language: string;
+  /** The pack passages the Kernel may search for the one that bears on the question (checked in code, before the model runs). */
+  passages?: CodePassage[];
 }
 
 /** The Kernel task that grades one written answer. */
@@ -143,6 +145,8 @@ export function gradeTask(question: Question, answer: string, options: GradeOpti
     parts: request.parts,
     maxOutputTokens: request.maxOutputTokens,
     schema: gradeJsonSchema(),
+    // In plain code, before the model: the sums and conversions in the answer, and the passage that bears on the question.
+    codeChecks: { learnerText: answer, ...(options.passages?.length ? { lookup: { query: question.stem, passages: options.passages } } : {}) },
     // A grade has no screen to come back to if it waits in the queue, so offline it stops and the answer is kept instead.
     queueIfOffline: false,
     signal: options.signal,
@@ -177,6 +181,7 @@ export interface HintTaskInput {
   earlierHints: string[];
   language: string;
   signal?: AbortSignal;
+  passages?: CodePassage[];
 }
 
 /** The Kernel task that writes one hint for a wrong attempt. The text it returns must still pass `chooseHint`. */
@@ -195,6 +200,8 @@ export function hintTask(input: HintTaskInput): Task {
     maxOutputTokens: request.maxOutputTokens,
     queueIfOffline: false,
     signal: input.signal,
+    // Checked in code: the sums in the attempt before the model runs, the passage that bears on the question, and the sums in the hint after.
+    codeChecks: { learnerText: input.attempt, ...(input.passages?.length ? { lookup: { query: input.question.stem, passages: input.passages } } : {}) },
     ...(isEnglish(input.language) ? {} : { needs: ["non-english" as const] }),
   };
 }
@@ -208,3 +215,6 @@ export function tidyHint(text: string): string {
   const stop = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("? "));
   return stop > cut.length * 0.5 ? cut.slice(0, stop + 1) : `${cut}…`;
 }
+
+/** Whether code found a wrong sum or conversion in the hint the model wrote. Such a hint is not shown. */
+export const hintHasWrongSum = (checks: readonly CodeCheck[] | undefined): boolean => wrongChecks(checks).some((c) => c.stage === "after");

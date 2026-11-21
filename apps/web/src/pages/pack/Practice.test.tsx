@@ -105,7 +105,8 @@ describe("Practice: multiple choice", () => {
 
     await userEvent.click(screen.getByRole("radio", { name: /B\. 5n \+ 2/ }));
     await userEvent.click(screen.getByRole("button", { name: "Check" }));
-    expect(await screen.findByText(/Wrong\. The answer is A,/)).toBeTruthy();
+    // The screen-reader live region repeats this line after 50 ms, so on a slow machine there are two.
+    expect((await screen.findAllByText(/Wrong\. The answer is A,/)).length).toBeGreaterThan(0);
     expect(screen.getByText("Your answer")).toBeTruthy();
     expect(screen.getByText("Correct answer")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Added to your cards" })).toBeTruthy();
@@ -281,7 +282,7 @@ describe("Practice: written answers", () => {
     expect(await screen.findByText("Cloud: complete.")).toBeTruthy();
     expect(screen.queryByText("Device: unclear.")).toBeNull();
     expect(await screen.findByRole("button", { name: /^Cloud/ })).toBeTruthy();
-    expect(screen.getByText(/Checked in the cloud/)).toBeTruthy();
+    expect(screen.getAllByText(/Checked in the cloud/).length).toBeGreaterThan(0);
     expect(adapter.calls.map((c) => c.mode)).toEqual(["PREFER_ON_DEVICE", "ONLY_IN_CLOUD"]);
 
     // One answer is one attempt: the cloud's grade is written in place of the device's, which was never logged.

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { KernelError, StructuredOutputError, type RunTarget, type Trace } from "@learning-os/kernel";
+import { KernelError, StructuredOutputError, type CodePassage, type RunTarget, type Trace } from "@learning-os/kernel";
 import type { Question } from "@learning-os/schema";
 import { getKernel } from "@/ai/runtime";
 import { autoCloudCheck } from "./cloudCheckSetting";
@@ -35,7 +35,7 @@ function whyUnavailable(error: KernelError): Extract<GradeUi, { status: "unavail
  * Grades one written answer through the Kernel, and re-grades it in the cloud on request. Every call is `gradeAnswer`, so
  * routing, the schema and the one repair try are the Kernel's and `runStructured`'s; this hook only holds the screen state.
  */
-export function useGrader(question: Question, language: string) {
+export function useGrader(question: Question, language: string, passages?: CodePassage[]) {
   const [ui, setUi] = useState<GradeUi>({ status: "idle" });
   const abort = useRef<AbortController | null>(null);
   useEffect(() => () => abort.current?.abort(), []);
@@ -56,10 +56,10 @@ export function useGrader(question: Question, language: string) {
         return null;
       }
       const controller = begin();
-      const planned = kernel.plan(gradeTask(question, answer, { language, signal: controller.signal }));
+      const planned = kernel.plan(gradeTask(question, answer, { language, passages, signal: controller.signal }));
       setUi({ status: "checking", target: planned.action === "run" ? planned.target : "cloud" });
       try {
-        const result = await gradeAnswer(kernel, question, answer, { language, signal: controller.signal });
+        const result = await gradeAnswer(kernel, question, answer, { language, passages, signal: controller.signal });
         if (controller.signal.aborted) return null;
         if (result.status === "stayed") {
           setUi({ status: "idle" }); // only a cloud check can stay; a plain grade never does
@@ -72,7 +72,7 @@ export function useGrader(question: Question, language: string) {
         }
         setUi({ status: "graded", grade: result.grade, trace: result.trace, cloud: "idle" });
         // A grade the device was unsure of goes to the cloud by itself only if the person turned that on (and never offline).
-        if (result.grade.lowConfidence && autoCloudCheck.get() && kernel.canEscalate(gradeTask(question, answer, { language }), "low-confidence").escalate) {
+        if (result.grade.lowConfidence && autoCloudCheck.get() && kernel.canEscalate(gradeTask(question, answer, { language, passages }), "low-confidence").escalate) {
           void cloudCheck.current?.(answer);
         }
         return { ...result.grade, ranOn: result.trace.target };
@@ -97,7 +97,7 @@ export function useGrader(question: Question, language: string) {
       const controller = begin();
       setUi((now) => (now.status === "graded" ? { ...now, cloud: "checking" } : now));
       try {
-        const result = await gradeAnswer(kernel, question, answer, { language, cloud: true, signal: controller.signal });
+        const result = await gradeAnswer(kernel, question, answer, { language, passages, cloud: true, signal: controller.signal });
         if (controller.signal.aborted) return null;
         if (result.status === "queued" || result.status === "stayed") {
           setUi((now) => (now.status === "graded" ? { ...now, cloud: "unavailable" } : now));
