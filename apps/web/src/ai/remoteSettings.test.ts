@@ -15,6 +15,8 @@ describe("model names from Remote Config", () => {
     const bad = parseModelNames(from({ model_cloud_fast: "", model_cloud_smart: "Not A Model!", model_cloud_tools: "projects/x/models/y", model_cloud_deep: "x" }));
     expect(bad).toEqual(DEFAULT_MODELS);
     expect(parseModelNames(() => undefined)).toEqual(DEFAULT_MODELS);
+    expect(parseModelNames(from({ model_tts: "gemini-9-tts" })).tts).toBe("gemini-9-tts");
+    expect(parseModelNames(from({ model_tts: "No Good" })).tts).toBe(DEFAULT_MODELS.tts);
   });
 
   it("trims whitespace and rejects anything that could change the request path", () => {

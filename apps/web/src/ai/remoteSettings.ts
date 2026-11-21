@@ -16,6 +16,7 @@ export const REMOTE_KEYS = {
   cloudSmart: "model_cloud_smart",
   cloudTools: "model_cloud_tools",
   cloudDeep: "model_cloud_deep",
+  tts: "model_tts",
   starts: "start_overrides",
 } as const;
 
@@ -30,11 +31,13 @@ export function parseModelNames(read: (key: string) => string | undefined, defau
     return isModelName(value) ? value : fallback;
   };
   const cloudDeep = pick(REMOTE_KEYS.cloudDeep, defaults.cloudDeep);
+  const tts = pick(REMOTE_KEYS.tts, defaults.tts);
   return {
     cloudFast: pick(REMOTE_KEYS.cloudFast, defaults.cloudFast)!,
     cloudSmart: pick(REMOTE_KEYS.cloudSmart, defaults.cloudSmart)!,
     cloudTools: pick(REMOTE_KEYS.cloudTools, defaults.cloudTools)!,
     ...(cloudDeep ? { cloudDeep } : {}),
+    ...(tts ? { tts } : {}),
   };
 }
 

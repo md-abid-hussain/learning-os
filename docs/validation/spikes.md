@@ -9,7 +9,7 @@ Spike definitions are in [system design §9](../architecture/system-design.md#9-
 | S2 | Handwriting reading | Not started | |
 | S3 | SDK + App Check in installed PWA and extension | Not started | |
 | S4 | Real free-tier rate limits | Not started | |
-| S5 | TTS audio encoding and chunking in the browser | Not started | |
+| S5 | TTS audio encoding and chunking in the browser | Encoding and chunking pass; the speech model itself not yet run | Details below (2026-11-21) |
 | S6 | Membership rules and invites | Not started | |
 
 ## S0 details (2026-11-19)
@@ -76,3 +76,19 @@ Confirmed from Chrome's own `chrome://on-device-internals` (Chrome 158.0.8127.37
 - Installed: `gemma4_component` 2026.11.3.1140 (model folder 3,339 MiB). Listed but not installed: `gemma4_4b_component` and `gemma4_12b_component`. `nano_v3_gpu_component` (4.0 GB) began downloading once the CPU forcing was removed. Performance class VeryHigh; possible capabilities Image and Audio.
 - The log's timestamps show where the wait is: about 3 to 4 s between "Starting on-device session" and "Executing model" for every new session, then about 3 s to generate 120 words; prompts on an existing session execute at once. The first session after start also loads the model (about 16 s from session start to execution).
 - The GPU came from launching Chrome with `--disable-features=OnDeviceModelForceCpuBackend`. The flag that forces the CPU is `chrome://flags/#decisions-api`: Chrome's own description says it forces the Gemma 4 CPU backend to work around GPU scoring issues, for all built-in AI APIs. **To test the app on the GPU: enable the Gemma 4 flag (`#gemma4-for-built-in-ai`) and leave the Decisions API flag at Default.**
+
+## S5 details (2026-11-21)
+
+Question: can speech be compressed and chunked in the browser, so a 5-minute lesson fits in 3 chunks or fewer and plays offline? Run in Chrome (the app's own dev server) with `canEncodeOpus`, `encodeSpeech`, `buildOggOpus` and `splitAudio` from `apps/web/src/audio`, on a 60-second synthetic speech-like signal (24 kHz mono, 16-bit, as the speech model returns it). No speech model was called: the Spark project's access to the speech model is not confirmed (see below).
+
+| Check | Requirement | Result |
+|---|---|---|
+| Opus encoder in the browser | `AudioEncoder` supports Opus at 24 kHz | Pass: WebCodecs `AudioEncoder` (Opus, voice, 20 ms frames) |
+| Size | 5 minutes in 3 chunks or fewer of 900 KB | Pass: 60 s became 181,954 bytes (24.3 kbit/s), so 5 minutes is about 0.9 MB: 2 chunks of at most 800 KB. 30 minutes would be 8 chunks, the limit the schema sets |
+| Speed | Not a bottleneck | Pass: 60 s encoded in 0.4 s |
+| Container and playback | Plays in an `<audio>` element | Pass: the hand-written Ogg Opus file loads (`canPlayType` "probably"), reports 60.02 s, seeks and plays at 1.5x with no error. Page checksums and sequence verified by the file reader in the tests |
+| Chunks | Reassemble to the same bytes | Pass: tests split and rejoin any file (property test), find a missing, swapped or damaged piece, and check the 900 KB document limit; the emulator tests publish a 3-chunk lesson and download it with the real rules |
+| Offline | Plays with the network off | Pass by design and by test: the file is kept in IndexedDB (`learning-os-audio`) and played from a local blob URL; not tested on a real device with the network off |
+| Speech model on the free tier | `gemini-3.8-flash-tts` through Firebase AI Logic on Spark | Not verified: the build session had no access to the live project. The app says so plainly when the model refuses |
+
+Notes: the speech model's unary reply is a WAV and a streamed one is raw L16 at 24 kHz; both are read. Where each transcript line starts is estimated (the model gives no timestamps): exact at the start of every stretch of script, by share of words inside a stretch.

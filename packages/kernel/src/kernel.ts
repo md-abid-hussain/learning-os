@@ -23,6 +23,8 @@ import type {
   FunctionDeclaration,
   GenerateRequest,
   GenerateResult,
+  AudioOutput,
+  SpeechSpec,
   SamplingMode,
   GroundingSource,
   GroundingSupport,
@@ -49,6 +51,8 @@ export interface Task extends Omit<TaskSpec, "inputTokensEst"> {
   /** Google Search grounding (cloud only; implies "tools.search"). */
   searchGrounding?: boolean;
   maxOutputTokens?: number;
+  /** Speak the text with these voices (cloud only; implies "speech"). Used by the `speak` kind. */
+  speech?: SpeechSpec;
   /** On-device sampling. Default "most-predictable" for every kind of task; ask for "balanced" when variety matters. */
   sampling?: SamplingMode;
   inputTokensEst?: number;
@@ -73,6 +77,7 @@ export function deriveNeeds(task: Task): CloudNeed[] {
   if (task.functions && task.functions.length > 0) needs.add("tools.functions");
   if (task.codeExecution) needs.add("tools.code");
   if (task.searchGrounding) needs.add("tools.search");
+  if (task.speech) needs.add("speech");
   return [...needs];
 }
 
@@ -94,6 +99,8 @@ export interface DoneResult {
   groundingSources?: GroundingSource[];
   groundingSupports?: GroundingSupport[];
   codeExecutions?: CodeExecutionResult[];
+  /** Speech made by a `speak` task. */
+  audio?: AudioOutput;
   /** `estimated` is true when the SDK gave no counts and these are the Kernel's estimate. */
   usage: { inTokens: number; outTokens: number; estimated: boolean; thoughtTokens?: number; totalTokens?: number };
 }
@@ -227,6 +234,7 @@ export function createKernel(options: KernelOptions): Kernel {
       functions: task.functions,
       codeExecution: task.codeExecution,
       searchGrounding: task.searchGrounding,
+      speech: task.speech,
       // The kind's profile gives the defaults, and its output ceiling holds on the device.
       maxOutputTokens: outputLimit(task, decision),
       sampling: task.sampling ?? profileOf(task.kind).sampling,
@@ -318,6 +326,7 @@ export function createKernel(options: KernelOptions): Kernel {
       ...(result.groundingSources?.length ? { groundingSources: result.groundingSources } : {}),
       ...(result.groundingSupports?.length ? { groundingSupports: result.groundingSupports } : {}),
       ...(result.codeExecutions?.length ? { codeExecutions: result.codeExecutions } : {}),
+      ...(result.audio ? { audio: result.audio } : {}),
     };
     return done;
   }

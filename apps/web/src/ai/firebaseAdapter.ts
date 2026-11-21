@@ -31,9 +31,12 @@ export interface ModelNames {
   cloudTools: string;
   /** The deepest model, for hard problems and deep pack builds. Used only when the credits project is available. */
   cloudDeep?: string;
+  /** The text-to-speech model for audio lessons. */
+  tts?: string;
 }
 
 export const DEFAULT_MODELS: ModelNames = {
+  tts: "gemini-3.8-flash-tts",
   cloudFast: "gemini-3.5-flash-lite",
   cloudSmart: "gemini-4-hydrogen",
   cloudTools: "gemini-4-hydrogen",
@@ -55,6 +58,7 @@ export interface ModelRoute {
  * the default project and the route says so, so the deep tier is never a hard failure and never a silent substitution.
  */
 export function modelRoute(modelClass: ModelClass, names: ModelNames, hasCreditsProject: boolean): ModelRoute {
+  if (modelClass === "tts") return { project: "default", model: names.tts ?? DEFAULT_MODELS.tts! };
   if (modelClass === "cloudDeep") {
     return hasCreditsProject && names.cloudDeep
       ? { project: "credits", model: names.cloudDeep }
@@ -261,8 +265,42 @@ export function createFirebaseAdapter(ai: AI, models: () => ModelNames, options:
     return result;
   }
 
+  /** Text to speech: one unary call to the speech model, which answers with audio (a WAV file) instead of text. */
+  async function speak(req: GenerateRequest): Promise<GenerateResult> {
+    if (req.mode !== "ONLY_IN_CLOUD" || !req.speech?.voices.length) throw new Error("Speech needs a cloud request with at least one voice.");
+    const route = modelRoute("tts", models(), Boolean(creditsAi));
+    const { voices, languageCode } = req.speech;
+    const named = (v: { speaker?: string; voice: string }) => ({ voiceConfig: { prebuiltVoiceConfig: { voiceName: v.voice } } });
+    const model = getGenerativeModel(ai, {
+      mode: MODE[req.mode],
+      inCloudParams: {
+        model: route.model,
+        generationConfig: {
+          responseModalities: ["AUDIO"],
+          speechConfig:
+            voices.length > 1
+              ? { multiSpeakerVoiceConfig: { speakerVoiceConfigs: voices.map((v) => ({ speaker: v.speaker ?? v.voice, ...named(v) })) }, ...(languageCode ? { languageCode } : {}) }
+              : { ...named(voices[0]!), ...(languageCode ? { languageCode } : {}) },
+        },
+      },
+    });
+    const response = (await model.generateContent(req.parts.map(toFirebasePart), { signal: req.signal })).response;
+    const part = (response.candidates?.[0]?.content?.parts ?? []).find((p) => "inlineData" in p && p.inlineData?.data) as { inlineData: { mimeType: string; data: string } } | undefined;
+    if (!part) throw new Error("The speech model returned no audio.");
+    const usage = response.usageMetadata;
+    return {
+      text: "",
+      source: "cloud",
+      audio: { mimeType: part.inlineData.mimeType, base64: part.inlineData.data },
+      inTokens: usage?.promptTokenCount,
+      outTokens: usage?.candidatesTokenCount,
+      totalTokens: usage?.totalTokenCount,
+    };
+  }
+
   return {
     async generate(req, onChunk): Promise<GenerateResult> {
+      if (req.modelClass === "tts") return speak(req);
       const cloudOnly = req.mode === "ONLY_IN_CLOUD";
       // The hybrid SDK runs tools and chat history only in the cloud. A request that needs them and could run on the
       // device is a Kernel bug, so fail loudly rather than quietly leave the tools out.
@@ -362,6 +400,7 @@ export function createFirebaseAdapter(ai: AI, models: () => ModelNames, options:
         cloudSmart: modelRoute("cloudSmart", names, has),
         cloudTools: modelRoute("cloudTools", names, has),
         cloudDeep: modelRoute("cloudDeep", names, has),
+        tts: modelRoute("tts", names, has),
       };
     },
   };

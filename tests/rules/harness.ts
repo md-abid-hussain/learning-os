@@ -384,3 +384,29 @@ export const STAFF: Actor[] = ["owner", "admin", "teacher"];
 export const ADMINS: Actor[] = ["owner", "admin"];
 export const MEMBERS: Actor[] = ["owner", "admin", "teacher", "learner", "learner2"];
 export const SIGNED_IN: Actor[] = ["owner", "admin", "teacher", "learner", "learner2", "other"];
+
+/** An audio lesson document of a pack (packs/{pid}/audio/{aid}). */
+export const audioLessonData = (over: Record<string, unknown> = {}) => ({
+  conceptId: "c1",
+  packVersion: 1,
+  mode: "narration",
+  title: "Linear equations: a narrated lesson",
+  lines: [{ speaker: "Teacher A", text: "Hello.", startMs: 0 }],
+  durationMs: 60_000,
+  codec: "opus-ogg",
+  chunkCount: 2,
+  bytes: 1000,
+  checksum: HEX,
+  createdBy: "tessa",
+  createdAt: serverTimestamp(),
+  ...over,
+});
+/** One chunk of an audio lesson. */
+export const audioChunkData = (index = 0, size = 10, over: Record<string, unknown> = {}) => ({
+  index,
+  payload: Bytes.fromUint8Array(new Uint8Array(size)),
+  bytes: size,
+  checksum: HEX,
+  createdAt: serverTimestamp(),
+  ...over,
+});

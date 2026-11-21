@@ -40,6 +40,10 @@ rules_version = '2';
 //                                   conceptIndex, checksum?, publishedAt?, retiredAt?, createdBy, createdAt.
 //                                   Immutable once published; an Owner/Admin can only retire it. Never deleted.
 // .../versions/{v}/chunks/{c}       type, index, payload (Bytes, 1 byte .. 900 KB), bytes, checksum, createdAt
+// .../packs/{pid}/audio/{aid}       conceptId, packVersion, mode (narration|discussion), title, lines (transcript, <= 400),
+//                                   durationMs, codec ('opus-ogg'), chunkCount (<= 8), bytes, checksum, model?, createdBy, createdAt.
+//                                   Staff create and delete; never edited. Whoever can read the pack reads it.
+// .../audio/{aid}/chunks/{c}        index (0..7), payload (Bytes, 1 byte .. 900 KB), bytes, checksum, createdAt
 // workspaces/{wid}/assignments/{aid}  packId, version, batchIds, dueAt?, createdBy, createdAt
 // workspaces/{wid}/progress/{uid_pid} the learner model's ProgressSummary (v, modelVersion, packId, asOf, mastery, counts,
 //                                   lastActive; epoch ms) + uid + updatedAt  (learner writes own; staff read)
@@ -169,6 +173,10 @@ service cloud.firestore {
 
     function packPath(wid, pid) {
       return /databases/$(database)/documents/workspaces/$(wid)/packs/$(pid);
+    }
+
+    function audioPath(wid, pid, aid) {
+      return /databases/$(database)/documents/workspaces/$(wid)/packs/$(pid)/audio/$(aid);
     }
 
     function versionPath(wid, pid, v) {
@@ -376,6 +384,35 @@ service cloud.firestore {
              ((data.status == 'draft' && !('publishedAt' in data) && !('retiredAt' in data)) ||
               (data.status == 'published' && 'checksum' in data && data.get('publishedAt', null) is timestamp && !('retiredAt' in data)) ||
               (data.status == 'retired' && 'checksum' in data && data.get('publishedAt', null) is timestamp && data.get('retiredAt', null) is timestamp));
+    }
+
+    function isValidAudioLesson(data) {
+      return hasRequiredFields(['conceptId', 'packVersion', 'mode', 'title', 'lines', 'durationMs', 'codec', 'chunkCount', 'bytes', 'checksum', 'createdBy', 'createdAt']) &&
+             hasOnlyAllowedFields(['conceptId', 'packVersion', 'mode', 'title', 'lines', 'durationMs', 'codec', 'chunkCount', 'bytes', 'checksum', 'model', 'createdBy', 'createdAt']) &&
+             isIdStr(data.conceptId) &&
+             isBoundedInt(data.packVersion, 1, 99999) &&
+             data.mode in ['narration', 'discussion'] &&
+             isStr(data.title, 1, 120) &&
+             data.lines is list && data.lines.size() >= 1 && data.lines.size() <= 400 &&
+             isBoundedInt(data.durationMs, 1, 1800000) &&
+             data.codec == 'opus-ogg' &&
+             isBoundedInt(data.chunkCount, 1, 8) &&
+             isBoundedInt(data.bytes, 1, 7372800) &&
+             data.bytes <= data.chunkCount * 921600 &&
+             isSha256Hex(data.checksum) &&
+             (!('model' in data) || isStr(data.model, 1, 64)) &&
+             isStr(data.createdBy, 1, 128) &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidAudioChunk(data) {
+      return hasRequiredFields(['index', 'payload', 'bytes', 'checksum', 'createdAt']) &&
+             hasOnlyAllowedFields(['index', 'payload', 'bytes', 'checksum', 'createdAt']) &&
+             isBoundedInt(data.index, 0, 7) &&
+             data.payload is bytes && data.payload.size() >= 1 && data.payload.size() <= 921600 &&
+             data.bytes is int && data.bytes == data.payload.size() &&
+             isSha256Hex(data.checksum) &&
+             data.createdAt is timestamp;
     }
 
     function isValidChunk(data) {
@@ -1008,6 +1045,34 @@ service cloud.firestore {
         // up). Anything else is archived (visibility 'archived'), so its id can't be re-created and
         // pointed at the old published versions, which are never deleted.
         allow delete: if isStaff(wid) && resource.data.currentVersion == 0;
+
+        // Audio lessons: made once by staff, read by whoever can read the pack. They sit beside the versions because a
+        // published version never changes. A lesson is never edited; a new take is a new lesson.
+        match /audio/{aid} {
+          allow read: if canReadPack(wid, get(packPath(wid, pid)).data) ||
+                         (get(packPath(wid, pid)).data.visibility in ['published', 'assigned'] && hasLiveGrant(wid, pid));
+          allow create: if isStaff(wid) &&
+                           aid.matches('^[a-z0-9][a-z0-9_-]{0,63}$') &&
+                           existsAfter(packPath(wid, pid)) &&
+                           isValidAudioLesson(request.resource.data) &&
+                           request.resource.data.createdBy == request.auth.uid &&
+                           isNow(request.resource.data.createdAt);
+          allow delete: if isStaff(wid);
+
+          match /chunks/{c} {
+            allow read: if canReadPack(wid, get(packPath(wid, pid)).data) ||
+                           (get(packPath(wid, pid)).data.visibility in ['published', 'assigned'] && hasLiveGrant(wid, pid));
+            // A chunk is written together with its lesson (checked after the batch) and only for a slot the lesson has.
+            allow create: if isStaff(wid) &&
+                             c.matches('^[0-9]{1,2}$') &&
+                             existsAfter(audioPath(wid, pid, aid)) &&
+                             int(c) == request.resource.data.index &&
+                             request.resource.data.index < getAfter(audioPath(wid, pid, aid)).data.chunkCount &&
+                             isValidAudioChunk(request.resource.data) &&
+                             isNow(request.resource.data.createdAt);
+            allow delete: if isStaff(wid);
+          }
+        }
 
         match /versions/{v} {
           allow read: if isStaff(wid) ||

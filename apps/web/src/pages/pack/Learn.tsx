@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
-import { ArrowLeft, ArrowRight, Clock, Globe, MessageCircleQuestion } from "lucide-react";
+import { ArrowLeft, ArrowRight, Clock, Globe, Headphones, MessageCircleQuestion } from "lucide-react";
 import { cancelQueued } from "@/ai/runtime";
 import { explainTask, isEnglish } from "@/ai/tutorTasks";
 import { EXPLAIN_VARIANTS, VARIANT_ANOTHER, VARIANT_LABEL, type ExplainVariant } from "@/ai/tutorPrompts";
@@ -17,7 +17,7 @@ import { announce } from "@/lib/live";
 import { useViewport } from "@/lib/platform";
 import { storage } from "@/lib/storage";
 import { useTitle } from "@/lib/useTitle";
-import { learnPath, practicePath, researchPath, teachBackPath } from "@/study/paths";
+import { learnPath, listenPath, practicePath, researchPath, teachBackPath } from "@/study/paths";
 import { useReaderSelection } from "@/study/useReaderSelection";
 import { Page } from "../Page";
 import { AskPanel, useAskThreads } from "./AskPanel";
@@ -206,6 +206,12 @@ export function Learn() {
           <Link to={researchPath(workspaceId, { q: concept.title, packId: stored.packId, conceptId: concept.id })}>
             <Globe aria-hidden />
             Research this on the web
+          </Link>
+        </Button>
+        <Button asChild variant="ghost" className="pointer-coarse:h-11">
+          <Link to={listenPath(base, concept.id)}>
+            <Headphones aria-hidden />
+            Listen
           </Link>
         </Button>
         <Button asChild variant="outline" className="pointer-coarse:h-11 max-[599px]:w-full">
