@@ -146,7 +146,7 @@ export function App() {
         <Route path="/w/:wid" element={<RootRedirect />} />
 
         <Route path="/w/:wid/welcome" element={inShell(null, <Welcome />)} />
-        <Route path="/w/:wid/onboarding/:step" element={inShell(null, <Later><Onboarding /></Later>)} />
+        <Route path="/w/:wid/onboarding/:step" element={<ShellRoute showDock={false}><Later><Onboarding /></Later></ShellRoute>} />
         <Route path="/w/:wid/today" element={inShell("today", <Today />)} />
         <Route path="/w/:wid/planner" element={inShell("planner", <Later><Planner /></Later>)} />
         <Route path="/w/:wid/notes" element={inShell("notes", <Later><Notes /></Later>)} />

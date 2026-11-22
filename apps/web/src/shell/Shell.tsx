@@ -26,7 +26,7 @@ let lastPath: string | null = null;
  * top, the Dock (a rail, or a bottom bar on a phone), and the Stage, the only `main`. The Stage is a size
  * container: screens respond to its width, not the window's.
  */
-export function Shell({ children }: { children: ReactNode }) {
+export function Shell({ children, showDock = true }: { children: ReactNode; showDock?: boolean }) {
   const { workspace, workspaces, dock, admin, personalId } = useWorkspace();
   const auth = useAuth();
   const runtime = useRuntime();
@@ -93,7 +93,15 @@ export function Shell({ children }: { children: ReactNode }) {
         </a>
         <div id="sr-status" role="status" aria-live="polite" className="sr-only" />
 
-        <div className={phone ? "grid h-dvh w-full grid-cols-1 grid-rows-[auto_minmax(0,1fr)_auto]" : "grid h-dvh w-full grid-cols-[84px_minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)]"}>
+        <div
+          className={
+            phone
+              ? `grid h-dvh w-full grid-cols-1 ${showDock ? "grid-rows-[auto_minmax(0,1fr)_auto]" : "grid-rows-[auto_minmax(0,1fr)]"}`
+              : showDock
+                ? "grid h-dvh w-full grid-cols-[84px_minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)]"
+                : "grid h-dvh w-full grid-cols-1 grid-rows-[auto_minmax(0,1fr)]"
+          }
+        >
           <StatusBar
             workspace={workspace}
             workspaces={workspaces}
@@ -101,7 +109,7 @@ export function Shell({ children }: { children: ReactNode }) {
             onCreateAccount={() => account.setOpen(true)}
             onSignOut={() => (auth.user?.isAnonymous ? setConfirmSignOut(true) : void auth.signOutUser())}
           />
-          {!phone && (
+          {showDock && !phone && (
             <div className="row-start-2 min-h-0">
               <DesktopDock dock={dock} workspaceId={workspace.id} />
             </div>
@@ -109,7 +117,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <main id="stage" tabIndex={-1} className="@container/stage min-h-0 min-w-0 overflow-y-auto bg-background outline-none">
             {children}
           </main>
-          {phone && <PhoneDock dock={dock} workspaceId={workspace.id} />}
+          {showDock && phone && <PhoneDock dock={dock} workspaceId={workspace.id} />}
         </div>
 
         <CommandPalette items={items} loadCatalog={paletteCatalog} workspaceId={workspace.id} hasTeacherTests={dock.kind === "learner" && workspace.type !== "personal"} />

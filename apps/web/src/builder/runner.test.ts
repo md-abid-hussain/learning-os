@@ -64,10 +64,10 @@ describe("the build runner", () => {
   it("keeps concept and question ids when the same pack is built again", async () => {
     const again = PackSchema.parse({ ...pack, id: "lin-again" });
     await getPackRepository().save("w", again, { origin: "local", version: 1 });
-    const start = vi.fn(async () => outcome("complete"));
+    const start = vi.fn(async (_request: { options: { previous?: { packId: string; concepts: { id: string }[]; questions: { id: string }[] } } }) => outcome("complete"));
     setRunnerDeps({ createBuilder: () => fakeBuilder({ start: start as never }) });
     await startBuild({ ...job, id: "lin-again" }, [{ kind: "text", id: "pasted", text: "hello" }]);
-    const options = (start.mock.calls[0]?.[0] as { options: { previous?: { packId: string; concepts: { id: string }[]; questions: { id: string }[] } } }).options;
+    const options = start.mock.calls[0]![0].options;
     expect(options.previous?.packId).toBe("lin-again");
     expect(options.previous?.concepts.map((concept) => concept.id)).toEqual(again.concepts.map((concept) => concept.id));
     expect(options.previous?.questions.map((question) => question.id)).toEqual(again.questions.map((question) => question.id));

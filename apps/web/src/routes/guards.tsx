@@ -52,7 +52,7 @@ export function RootRedirect() {
  * The signed-in shell. The workspace comes from the URL (`/w/:wid`) or, for `/settings/...`, from the person's
  * own workspace. A workspace the person isn't in gets the "No access" state, still inside their own shell.
  */
-export function ShellRoute({ children, focus = false }: { children: ReactNode; focus?: boolean }) {
+export function ShellRoute({ children, focus = false, showDock = true }: { children: ReactNode; focus?: boolean; showDock?: boolean }) {
   const { wid } = useParams();
   const { user } = useAuth();
   const { workspace, loading, error } = useCurrentWorkspace();
@@ -81,7 +81,7 @@ export function ShellRoute({ children, focus = false }: { children: ReactNode; f
 
   return (
     <WorkspaceContext value={value}>
-      <Shell>
+      <Shell showDock={showDock}>
         {error && <Banner tone="warning" title="Your workspace couldn't be opened" text={error === "denied" ? "Your account can't reach its data yet, so nothing will sync." : "Nothing will sync until the connection is back. Studying still works."} />}
         {foreign ? <NoAccess home={homePath(value.workspace)} /> : children}
       </Shell>
