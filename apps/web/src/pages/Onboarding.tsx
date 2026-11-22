@@ -14,6 +14,7 @@ import { useWorkspace } from "@/shell/WorkspaceContext";
 import { RunBadge } from "@/components/ai/RunBadge";
 import { MasteryMeter } from "@/components/study/MasteryMeter";
 import { Card, CardContent } from "@/components/ui/card";
+import { clearHeldWritten, heldFromResult, rememberHeldWritten } from "@/study/heldWritten";
 import { GOAL_MINUTES, readGoal, writeGoal } from "@/study/goal";
 import { gradeAnswer, gradeTask, gradingStatusLine } from "@/study/grading";
 import { conceptRows } from "@/study/overview";
@@ -119,13 +120,22 @@ function Steps({ step }: { step: OnboardingStep }) {
         <CheckStep
           key={round}
           questions={questions}
-          onAnswer={(result, item, ranOn) => {
+          onAnswer={(result, item, ranOn, held) => {
             if (result === "correct") setKnown((count) => count + 1);
             if (countsAsSkip(result)) setSkipped((count) => count + 1);
             if (result === "ungraded") setUngraded((count) => count + 1);
             if (recordsStudyAnswer(result)) {
               const outcome = result === "correct" ? "correct" : result === "partial" ? "partial" : "incorrect";
               setAnswers((current) => [...current, { packId: item.packId, conceptId: item.conceptId, questionId: item.questionId, outcome, ...(ranOn ? { ranOn } : {}) }]);
+            }
+            if (held && user?.uid) {
+              rememberHeldWritten(sessionStorage, user.uid, workspace.id, {
+                questionId: item.questionId,
+                packId: item.packId,
+                conceptId: item.conceptId,
+                text: held.text,
+                ...(held.jobId ? { jobId: held.jobId } : {}),
+              });
             }
           }}
           onNext={() => go("start")}
@@ -170,6 +180,7 @@ function Steps({ step }: { step: OnboardingStep }) {
             go("today");
           }}
           onRetake={() => {
+            if (user?.uid) clearHeldWritten(sessionStorage, user.uid, workspace.id);
             setKnown(0);
             setSkipped(0);
             setUngraded(0);
@@ -327,7 +338,7 @@ function GoalStep({ draft, onDraft, uid, workspaceId, packsStatus, onBack, onNex
   );
 }
 
-function CheckStep({ questions, onAnswer, onNext }: { questions: ReturnType<typeof quickCheck>; onAnswer(result: QuickCheckResult, item: ReturnType<typeof quickCheck>[number], ranOn?: "device" | "cloud"): void; onNext(): void }) {
+function CheckStep({ questions, onAnswer, onNext }: { questions: ReturnType<typeof quickCheck>; onAnswer(result: QuickCheckResult, item: ReturnType<typeof quickCheck>[number], ranOn?: "device" | "cloud", held?: { text: string; jobId?: string }): void; onNext(): void }) {
   const [index, setIndex] = useState(0);
   const [choice, setChoice] = useState<string | null>(null);
   const [text, setText] = useState("");
@@ -350,9 +361,10 @@ function CheckStep({ questions, onAnswer, onNext }: { questions: ReturnType<type
     );
   }
   const letters = "ABCDEFGH";
-  function advance(result: QuickCheckResult, ranOn?: "device" | "cloud") {
+  function advance(result: QuickCheckResult, ranOn?: "device" | "cloud", jobId?: string) {
     if (!question) return;
-    onAnswer(result, question, ranOn);
+    const held = heldFromResult(result, text, jobId);
+    onAnswer(result, question, ranOn, held ?? undefined);
     setChoice(null);
     setText("");
     if (index + 1 >= questions.length) onNext();
@@ -373,6 +385,10 @@ function CheckStep({ questions, onAnswer, onNext }: { questions: ReturnType<type
     setNote(gradingStatusLine(planned));
     try {
       const result = await gradeAnswer(kernel, question.question, text.trim(), { language: question.language });
+      if (result.status === "queued") {
+        advance("ungraded", undefined, result.jobId);
+        return;
+      }
       const after = writtenSubmitAction({ text, hasKernel: true, grade: result.status === "done" ? "done" : "failed" });
       if (after === "grade" && result.status === "done") {
         const outcome = result.grade.outcome;
