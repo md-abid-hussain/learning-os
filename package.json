@@ -8,7 +8,11 @@
     "build": "pnpm --filter @learning-os/web build",
     "test": "pnpm -r --if-present test",
     "typecheck": "pnpm -r --if-present typecheck",
-    "test:rules": "npx -y firebase-tools@latest emulators:exec --only firestore --project demo-learning-os \"pnpm --filter @learning-os/rules-tests test:rules\""
+    "test:rules": "npx -y firebase-tools@latest emulators:exec --only firestore --project demo-learning-os \"pnpm --filter @learning-os/rules-tests test:rules\"",
+    "dev:credits": "pnpm --filter @learning-os/web dev --mode quota --port 5174 --strictPort",
+    "firebase": "npx -y firebase-tools@latest",
+    "deploy:rules:own": "npx -y firebase-tools@latest deploy --only firestore:rules,firestore:indexes --project own",
+    "deploy:rules:credits": "npx -y firebase-tools@latest deploy --only firestore:rules,firestore:indexes --project credits"
   },
   "devDependencies": {
     "typescript": "^7.0.2",
