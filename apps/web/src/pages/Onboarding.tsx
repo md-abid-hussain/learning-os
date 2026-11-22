@@ -315,7 +315,9 @@ function CheckStep({ questions, onAnswer, onNext }: { questions: ReturnType<type
   }
   return (
     <>
-      <PageHead title="A few quick questions" sub={`${index + 1} of ${questions.length}. It isn't a test, and skipping is fine. ${question.conceptTitle}.`} />
+      <PageHead title="A few quick questions" sub={`${questions.length} ${questions.length === 1 ? "question" : "questions"} to find your starting point. It isn't a test, and skipping is fine.`} />
+      <p className="text-caption font-medium text-muted-foreground">Question {index + 1} of {questions.length}</p>
+      <p className="text-caption text-muted-foreground">{question.conceptTitle}</p>
       {question.kind === "written" ? (
         <label className="block space-y-2">
           <span className="text-body font-medium">{question.stem}</span>
@@ -354,10 +356,9 @@ function CheckStep({ questions, onAnswer, onNext }: { questions: ReturnType<type
           onClick={() => (question.kind === "written" ? void submitWritten() : advance(choice === question.answer ? "correct" : "wrong"))}
           className="pointer-coarse:h-11"
         >
-          {index + 1 >= questions.length ? "See where you're starting" : "Next"}
+          {index + 1 >= questions.length ? "See my starting point" : "Next"}
         </Button>
       </div>
-      <p className="sr-only">Question {index + 1}</p>
     </>
   );
 }
@@ -434,7 +435,11 @@ function StartStep({
             ? "You have no multiple-choice questions yet, so everything starts at the beginning."
             : skippedAll
               ? "You skipped the quick questions, so everything starts at the beginning."
-              : `From your ${count} quick questions. Multiple choice is checked on this device, with no model call. This is a starting point, not a score.`
+              : gradedOn === "cloud"
+                ? `From your ${count} quick questions. Grading ran in the cloud. This is a starting point, not a score.`
+                : gradedOn === "device"
+                  ? `From your ${count} quick questions. Grading ran on this device. This is a starting point, not a score.`
+                  : `From your ${count} quick questions. Multiple choice is checked on this device, with no model call. This is a starting point, not a score.`
         }
       />
       {rows.map((pack) => (

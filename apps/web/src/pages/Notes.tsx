@@ -203,8 +203,9 @@ function NoteCard({ note, concept, workspaceId, showConcept = true }: { note: Lo
   return (
     <article className="space-y-2 rounded-lg border bg-card p-4">
       {showConcept && <p className="text-caption text-muted-foreground">{concept}</p>}
-      {note.anchor && <p className="rounded-md bg-muted px-2 py-1 font-reading">Highlight: {note.anchor}</p>}
-      <p className="whitespace-pre-wrap text-body">{note.body}</p>
+      {note.kind === "highlight" && note.anchor && <p className="rounded-md bg-mark px-2 py-1 font-reading text-foreground">{note.anchor}</p>}
+      {note.kind !== "highlight" && note.anchor && <p className="rounded-md bg-muted px-2 py-1 font-reading">{note.anchor}</p>}
+      {note.body.trim() && <p className="whitespace-pre-wrap text-body">{note.body}</p>}
       {note.ranOn && <RunBadge target={note.ranOn} />}
       <p className="flex flex-wrap items-center gap-3 text-caption text-muted-foreground">
         <Link to={to} className="underline-offset-4 hover:underline pointer-coarse:py-3">

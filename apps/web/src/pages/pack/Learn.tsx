@@ -120,7 +120,7 @@ export function Learn() {
   const [level, setLevel] = useState<Level>(savedLevel);
   const readerRef = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
-  const { selection, clear } = useReaderSelection(readerRef);
+  const { selection, clear, savedRange } = useReaderSelection(readerRef);
   const asks = useAskThreads();
   const [params, setParams] = useSearchParams();
   const askOpen = params.get("panel") === "ask";
@@ -259,6 +259,7 @@ export function Learn() {
         passage={selection || text}
         selection={selection}
         context={text}
+        highlightRange={savedRange}
         onAsk={() => openAsk(selection)}
       />
 
@@ -322,12 +323,14 @@ interface ExplainerProps {
   passage: string;
   selection: string;
   context: string;
+  /** The range from when the words were selected. A toolbar click has already cleared the browser selection. */
+  highlightRange(): Range | null;
   /** "Ask about this": start a question about the selected words. */
   onAsk(): void;
 }
 
 /** The explain bar and its result. Everything here that starts a model call goes through the Kernel. */
-function Explainer({ barRef, run, workspaceId, packId, level, conceptId, conceptTitle, language, passage, selection, context, onAsk }: ExplainerProps) {
+function Explainer({ barRef, run, workspaceId, packId, level, conceptId, conceptTitle, language, passage, selection, context, highlightRange, onAsk }: ExplainerProps) {
   const { record } = usePack();
   const { user } = useAuth();
   const { state, run: start, stop, reset } = run;
@@ -388,8 +391,7 @@ function Explainer({ barRef, run, workspaceId, packId, level, conceptId, concept
 
   const highlight = async () => {
     if (!user || !selection) return;
-    const liveRange = document.getSelection();
-    const range = liveRange && liveRange.rangeCount > 0 && !liveRange.isCollapsed ? liveRange.getRangeAt(0) : null;
+    const range = highlightRange();
     const undoPaint = range ? paintHighlight(range) : () => {};
     try {
       const note = newNote({ kind: "highlight", workspaceId, packId, conceptId, anchor: selection.slice(0, 500), body: "" });

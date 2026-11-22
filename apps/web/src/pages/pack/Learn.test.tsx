@@ -228,14 +228,36 @@ describe("Learn", () => {
     document.dispatchEvent(new Event("selectionchange"));
     const highlight = await screen.findByRole("button", { name: "Highlight" });
     expect((highlight as HTMLButtonElement).disabled).toBe(false);
+    const painted: Range[] = [];
+    class FakeHighlight {
+      add(next: Range) {
+        painted.push(next);
+      }
+      delete(next: Range) {
+        const at = painted.indexOf(next);
+        if (at >= 0) painted.splice(at, 1);
+      }
+    }
+    const host = globalThis as { Highlight?: unknown; CSS?: { highlights?: Map<string, FakeHighlight> } };
+    const previousHighlight = host.Highlight;
+    const previousRegistry = host.CSS?.highlights;
+    host.Highlight = FakeHighlight;
+    host.CSS ??= {};
+    host.CSS.highlights = new Map();
+    // Pressing the toolbar button clears the browser selection. The mark still uses the range from when the words were selected.
+    document.getSelection()!.removeAllRanges();
     await userEvent.click(highlight);
     await waitFor(async () => {
       const notes = await notesStore("learner-1").list("w", pack.id);
       expect(notes.some((note) => note.kind === "highlight" && note.anchor?.includes("reverse order"))).toBe(true);
     });
+    expect(painted.some((item) => item.toString().includes("reverse order"))).toBe(true);
     expect(world.toast).toHaveBeenCalledWith("Highlighted and saved to Notes", expect.objectContaining({ action: expect.objectContaining({ label: "Undo" }) }));
     const options = world.toast.mock.calls.at(-1)?.[1] as { action: { onClick(): void } };
     options.action.onClick();
+    expect(painted).toHaveLength(0);
+    host.Highlight = previousHighlight;
+    if (host.CSS) host.CSS.highlights = previousRegistry;
     await waitFor(async () => {
       const notes = await notesStore("learner-1").list("w", pack.id);
       expect(notes.filter((note) => note.kind === "highlight")).toHaveLength(0);
