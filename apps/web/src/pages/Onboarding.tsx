@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router";
 import { useAuth } from "@/auth/AuthProvider";
+import { deviceView } from "@/ai/deviceView";
 import { getKernel, prepareDevice, useRuntime } from "@/ai/runtime";
 import { ModelStatus } from "@/components/ai/ModelStatus";
 import { Button } from "@/components/ui/button";
@@ -18,6 +19,19 @@ import { gradeAnswer, gradeTask, gradingStatusLine } from "@/study/grading";
 import { conceptRows } from "@/study/overview";
 import type { TodayInput } from "@/study/today";
 import { isOnboardingStep, quickCheck, type OnboardingStep } from "@/study/onboarding";
+import {
+  countsAsSkip,
+  deviceStepSeenKey,
+  goalContinueStep,
+  isSkippedAll,
+  recordsStudyAnswer,
+  shouldSkipDeviceStep,
+  showDesktopNotNow,
+  startStepLead,
+  writtenSubmitAction,
+  type PacksStatus,
+  type QuickCheckResult,
+} from "./onboardingLead";
 import { applyEvent, type StudyEvent } from "@learning-os/learner-model";
 import { stateDocId } from "@learning-os/schema";
 import { loadStudyState, recordStudyEvent } from "@/study/learner";
@@ -68,6 +82,7 @@ function Steps({ step }: { step: OnboardingStep }) {
   const questions = useMemo(() => quickCheck(packs, 8, askWritten), [study, askWritten]);
   const [known, setKnown] = useState(0);
   const [skipped, setSkipped] = useState(0);
+  const [ungraded, setUngraded] = useState(0);
   const [round, setRound] = useState(0);
   const [answers, setAnswers] = useState<PendingAnswer[]>([]);
   const [goalDraft, setGoalDraft] = useState<GoalDraft>({ habit: false, label: "", date: "", minutes: 30 });
@@ -85,14 +100,18 @@ function Steps({ step }: { step: OnboardingStep }) {
     <Page>
       <p className="text-caption font-medium text-muted-foreground">Step {STEP_INDEX[step]} of 4</p>
       <Progress value={(STEP_INDEX[step] / 4) * 100} aria-label="Setup progress" />
-      {step === "device" && <DeviceStep onNext={() => go("goal")} />}
+      {step === "device" && <DeviceStep key={workspace.id} workspaceId={workspace.id} onNext={() => go("goal")} />}
       {step === "goal" && (
         <GoalStep
           draft={goalDraft}
           onDraft={setGoalDraft}
           uid={user?.uid ?? ""}
+          packsStatus={study.status}
           onBack={() => go("device")}
-          onNext={() => go(questions.length > 0 ? "quick-check" : "start")}
+          onNext={() => {
+            const next = goalContinueStep(study.status, questions.length);
+            if (next) go(next);
+          }}
         />
       )}
       {step === "quick-check" && (
@@ -101,8 +120,9 @@ function Steps({ step }: { step: OnboardingStep }) {
           questions={questions}
           onAnswer={(result, item, ranOn) => {
             if (result === "correct") setKnown((count) => count + 1);
-            if (result === "skip") setSkipped((count) => count + 1);
-            if (result !== "skip") {
+            if (countsAsSkip(result)) setSkipped((count) => count + 1);
+            if (result === "ungraded") setUngraded((count) => count + 1);
+            if (recordsStudyAnswer(result)) {
               const outcome = result === "correct" ? "correct" : result === "partial" ? "partial" : "incorrect";
               setAnswers((current) => [...current, { packId: item.packId, conceptId: item.conceptId, questionId: item.questionId, outcome, ...(ranOn ? { ranOn } : {}) }]);
             }
@@ -118,7 +138,8 @@ function Steps({ step }: { step: OnboardingStep }) {
           deps={deps}
           answers={answers}
           count={questions.length}
-          skippedAll={questions.length > 0 && skipped === questions.length && known === 0}
+          ungraded={ungraded}
+          skippedAll={isSkippedAll(questions.length, known, skipped, ungraded)}
           onToday={async () => {
             const pending = new Map<string, Promise<void>>();
             for (const answer of answers) {
@@ -150,6 +171,7 @@ function Steps({ step }: { step: OnboardingStep }) {
           onRetake={() => {
             setKnown(0);
             setSkipped(0);
+            setUngraded(0);
             setAnswers([]);
             setRound((value) => value + 1);
             go("quick-check");
@@ -160,32 +182,77 @@ function Steps({ step }: { step: OnboardingStep }) {
   );
 }
 
-function DeviceStep({ onNext }: { onNext(): void }) {
+function seenDeviceStep(workspaceId: string): boolean {
+  try {
+    return sessionStorage.getItem(deviceStepSeenKey(workspaceId)) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function markDeviceStepSeen(workspaceId: string): void {
+  try {
+    sessionStorage.setItem(deviceStepSeenKey(workspaceId), "1");
+  } catch {
+    // Storage can be blocked. The step still continues.
+  }
+}
+
+function DeviceStep({ onNext, workspaceId }: { onNext(): void; workspaceId: string }) {
+  const runtime = useRuntime();
+  const view = deviceView(runtime);
+  const onNextRef = useRef(onNext);
+  onNextRef.current = onNext;
+  // Skip only the first visit in this tab once the model is already ready. Checking can still become ready.
+  // The flag is set on that skip, and when the learner continues, so Back does not bounce.
+  const [leaving, setLeaving] = useState(() => shouldSkipDeviceStep(runtime.device, seenDeviceStep(workspaceId)));
+
+  useEffect(() => {
+    if (!shouldSkipDeviceStep(runtime.device, seenDeviceStep(workspaceId))) return;
+    markDeviceStepSeen(workspaceId);
+    setLeaving(true);
+    onNextRef.current();
+  }, [runtime.device, workspaceId]);
+
+  function continueOn() {
+    markDeviceStepSeen(workspaceId);
+    onNext();
+  }
+
+  if (leaving) return null;
+
   return (
     <>
       <PageHead title="Get this device ready" sub="Hints, explanations and grading can run on this device, so they keep working offline. It's a one-time download of a few gigabytes." />
       <ModelStatus
-        onNotNow={onNext}
+        onNotNow={continueOn}
         onStart={() => {
+          markDeviceStepSeen(workspaceId);
           void prepareDevice();
           onNext();
         }}
       />
       {isPhoneDevice && (
-        <Button onClick={onNext} className="pointer-coarse:h-11">
+        <Button onClick={continueOn} className="pointer-coarse:h-11">
           Continue
+        </Button>
+      )}
+      {showDesktopNotNow(isPhoneDevice, view) && (
+        <Button variant="ghost" onClick={continueOn} className="pointer-coarse:h-11">
+          Not now
         </Button>
       )}
     </>
   );
 }
 
-function GoalStep({ draft, onDraft, uid, onBack, onNext }: { draft: GoalDraft; onDraft(next: GoalDraft): void; uid: string; onBack(): void; onNext(): void }) {
+function GoalStep({ draft, onDraft, uid, packsStatus, onBack, onNext }: { draft: GoalDraft; onDraft(next: GoalDraft): void; uid: string; packsStatus: PacksStatus; onBack(): void; onNext(): void }) {
   const [dateError, setDateError] = useState(false);
   const dateRef = useRef<HTMLInputElement>(null);
   const { habit, label, date, minutes } = draft;
 
   function save() {
+    if (packsStatus !== "ready") return;
     if (!habit && !date) {
       setDateError(true);
       dateRef.current?.focus();
@@ -245,11 +312,13 @@ function GoalStep({ draft, onDraft, uid, onBack, onNext }: { draft: GoalDraft; o
           ))}
         </select>
       </label>
+      {packsStatus === "loading" && <p role="status">Opening your packs…</p>}
+      {packsStatus === "error" && <p role="alert">Your packs couldn't be opened, so the quick questions can't start yet.</p>}
       <div className="flex flex-wrap gap-2">
         <Button variant="ghost" onClick={onBack} className="pointer-coarse:h-11">
           Back
         </Button>
-        <Button onClick={save} className="pointer-coarse:h-11">
+        <Button onClick={save} disabled={packsStatus !== "ready"} className="pointer-coarse:h-11">
           Continue
         </Button>
       </div>
@@ -257,7 +326,7 @@ function GoalStep({ draft, onDraft, uid, onBack, onNext }: { draft: GoalDraft; o
   );
 }
 
-function CheckStep({ questions, onAnswer, onNext }: { questions: ReturnType<typeof quickCheck>; onAnswer(result: "correct" | "wrong" | "partial" | "skip", item: ReturnType<typeof quickCheck>[number], ranOn?: "device" | "cloud"): void; onNext(): void }) {
+function CheckStep({ questions, onAnswer, onNext }: { questions: ReturnType<typeof quickCheck>; onAnswer(result: QuickCheckResult, item: ReturnType<typeof quickCheck>[number], ranOn?: "device" | "cloud"): void; onNext(): void }) {
   const [index, setIndex] = useState(0);
   const [choice, setChoice] = useState<string | null>(null);
   const [text, setText] = useState("");
@@ -280,7 +349,7 @@ function CheckStep({ questions, onAnswer, onNext }: { questions: ReturnType<type
     );
   }
   const letters = "ABCDEFGH";
-  function advance(result: "correct" | "wrong" | "partial" | "skip", ranOn?: "device" | "cloud") {
+  function advance(result: QuickCheckResult, ranOn?: "device" | "cloud") {
     if (!question) return;
     onAnswer(result, question, ranOn);
     setChoice(null);
@@ -291,8 +360,10 @@ function CheckStep({ questions, onAnswer, onNext }: { questions: ReturnType<type
   async function submitWritten() {
     if (!question || question.kind !== "written" || grading) return;
     const kernel = getKernel();
-    if (!kernel || !text.trim()) {
-      advance("skip");
+    const before = writtenSubmitAction({ text, hasKernel: kernel !== null, grade: null });
+    if (before === "ignore") return;
+    if (before === "ungraded" || !kernel) {
+      advance("ungraded");
       return;
     }
     setGrading(true);
@@ -301,14 +372,15 @@ function CheckStep({ questions, onAnswer, onNext }: { questions: ReturnType<type
     setNote(gradingStatusLine(planned));
     try {
       const result = await gradeAnswer(kernel, question.question, text.trim(), { language: question.language });
-      if (result.status === "done") {
+      const after = writtenSubmitAction({ text, hasKernel: true, grade: result.status === "done" ? "done" : "failed" });
+      if (after === "grade" && result.status === "done") {
         const outcome = result.grade.outcome;
         const where = result.trace.target === "device" || result.trace.target === "cloud" ? result.trace.target : undefined;
         advance(outcome === "correct" ? "correct" : outcome === "partial" ? "partial" : "wrong", where);
-      } else advance("skip");
+      } else advance("ungraded");
     } catch {
       setNote("Written answers will be checked when you're back online.");
-      advance("skip");
+      advance("ungraded");
     } finally {
       setGrading(false);
     }
@@ -370,6 +442,7 @@ function StartStep({
   deps,
   answers,
   count,
+  ungraded,
   skippedAll,
   onToday,
   onRetake,
@@ -380,6 +453,7 @@ function StartStep({
   deps: ReturnType<typeof useStudyDeps>;
   answers: PendingAnswer[];
   count: number;
+  ungraded: number;
   skippedAll: boolean;
   onToday(): void | Promise<void>;
   onRetake(): void;
@@ -430,17 +504,7 @@ function StartStep({
     <>
       <PageHead
         title="Here's where you're starting"
-        sub={
-          count === 0
-            ? "You have no multiple-choice questions yet, so everything starts at the beginning."
-            : skippedAll
-              ? "You skipped the quick questions, so everything starts at the beginning."
-              : gradedOn === "cloud"
-                ? `From your ${count} quick questions. Grading ran in the cloud. This is a starting point, not a score.`
-                : gradedOn === "device"
-                  ? `From your ${count} quick questions. Grading ran on this device. This is a starting point, not a score.`
-                  : `From your ${count} quick questions. Multiple choice is checked on this device, with no model call. This is a starting point, not a score.`
-        }
+        sub={startStepLead({ count, skippedAll, gradedOn, ungraded })}
       />
       {rows.map((pack) => (
         <Card key={pack.title}>
