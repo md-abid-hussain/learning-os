@@ -10,6 +10,7 @@ import { announce } from "@/lib/live";
 import { isPhoneDevice } from "@/lib/platform";
 import { useTitle } from "@/lib/useTitle";
 import { useWorkspace } from "@/shell/WorkspaceContext";
+import { RunBadge } from "@/components/ai/RunBadge";
 import { MasteryMeter } from "@/components/study/MasteryMeter";
 import { Card, CardContent } from "@/components/ui/card";
 import { GOAL_MINUTES, readGoal, writeGoal } from "@/study/goal";
@@ -32,6 +33,7 @@ interface PendingAnswer {
   conceptId: string;
   questionId: string;
   outcome: "correct" | "partial" | "incorrect";
+  ranOn?: "device" | "cloud";
 }
 
 interface GoalDraft {
@@ -97,12 +99,12 @@ function Steps({ step }: { step: OnboardingStep }) {
         <CheckStep
           key={round}
           questions={questions}
-          onAnswer={(result, item) => {
+          onAnswer={(result, item, ranOn) => {
             if (result === "correct") setKnown((count) => count + 1);
             if (result === "skip") setSkipped((count) => count + 1);
             if (result !== "skip") {
               const outcome = result === "correct" ? "correct" : result === "partial" ? "partial" : "incorrect";
-              setAnswers((current) => [...current, { packId: item.packId, conceptId: item.conceptId, questionId: item.questionId, outcome }]);
+              setAnswers((current) => [...current, { packId: item.packId, conceptId: item.conceptId, questionId: item.questionId, outcome, ...(ranOn ? { ranOn } : {}) }]);
             }
           }}
           onNext={() => go("start")}
@@ -127,7 +129,15 @@ function Steps({ step }: { step: OnboardingStep }) {
                 previous.then(async () => {
                   const state = await loadStudyState(key, deps);
                   await recordStudyEvent(
-                    { packId: key, conceptId: answer.conceptId, type: "answered", questionId: answer.questionId, outcome: answer.outcome, confidence: answer.outcome === "correct" ? 1 : 0 },
+                    {
+                      packId: key,
+                      conceptId: answer.conceptId,
+                      type: "answered",
+                      questionId: answer.questionId,
+                      outcome: answer.outcome,
+                      confidence: answer.outcome === "correct" ? 1 : 0,
+                      ...(answer.ranOn ? { ranOn: answer.ranOn } : {}),
+                    },
                     state,
                     { deps },
                   );
@@ -247,7 +257,7 @@ function GoalStep({ draft, onDraft, uid, onBack, onNext }: { draft: GoalDraft; o
   );
 }
 
-function CheckStep({ questions, onAnswer, onNext }: { questions: ReturnType<typeof quickCheck>; onAnswer(result: "correct" | "wrong" | "partial" | "skip", item: ReturnType<typeof quickCheck>[number]): void; onNext(): void }) {
+function CheckStep({ questions, onAnswer, onNext }: { questions: ReturnType<typeof quickCheck>; onAnswer(result: "correct" | "wrong" | "partial" | "skip", item: ReturnType<typeof quickCheck>[number], ranOn?: "device" | "cloud"): void; onNext(): void }) {
   const [index, setIndex] = useState(0);
   const [choice, setChoice] = useState<string | null>(null);
   const [text, setText] = useState("");
@@ -270,9 +280,9 @@ function CheckStep({ questions, onAnswer, onNext }: { questions: ReturnType<type
     );
   }
   const letters = "ABCDEFGH";
-  function advance(result: "correct" | "wrong" | "partial" | "skip") {
+  function advance(result: "correct" | "wrong" | "partial" | "skip", ranOn?: "device" | "cloud") {
     if (!question) return;
-    onAnswer(result, question);
+    onAnswer(result, question, ranOn);
     setChoice(null);
     setText("");
     if (index + 1 >= questions.length) onNext();
@@ -291,7 +301,8 @@ function CheckStep({ questions, onAnswer, onNext }: { questions: ReturnType<type
       const result = await gradeAnswer(kernel, question.question, text.trim(), { language: question.language });
       if (result.status === "done") {
         const outcome = result.grade.outcome;
-        advance(outcome === "correct" ? "correct" : outcome === "partial" ? "partial" : "wrong");
+        const where = result.trace.target === "device" || result.trace.target === "cloud" ? result.trace.target : undefined;
+        advance(outcome === "correct" ? "correct" : outcome === "partial" ? "partial" : "wrong", where);
       } else advance("skip");
     } catch {
       setNote("Written answers will be checked when you're back online.");
@@ -371,6 +382,8 @@ function StartStep({
   onRetake(): void;
 }) {
   const minutes = uid ? readGoal(uid).minutes : 25;
+  const [saving, setSaving] = useState(false);
+  const gradedOn = answers.some((answer) => answer.ranOn === "cloud") ? "cloud" : answers.some((answer) => answer.ranOn === "device") ? "device" : null;
   const [rows, setRows] = useState<{ title: string; concepts: { id: string; title: string; level: 0 | 1 | 2 | 3 | 4 }[] }[]>([]);
   useEffect(() => {
     let live = true;
@@ -425,7 +438,10 @@ function StartStep({
       {rows.map((pack) => (
         <Card key={pack.title}>
           <CardContent className="space-y-2 p-4">
-            <h2 className="font-display text-title-s font-semibold">{pack.title}</h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-display text-title-s font-semibold">{pack.title}</h2>
+              {gradedOn && <RunBadge target={gradedOn} />}
+            </div>
             <ul className="space-y-2">
               {pack.concepts.map((concept) => (
                 <li key={concept.id} className="flex items-center justify-between gap-3">
@@ -449,7 +465,15 @@ function StartStep({
             Retake the quick questions
           </Button>
         )}
-        <Button onClick={() => void onToday()} className="pointer-coarse:h-11">
+        <Button
+          disabled={saving}
+          onClick={() => {
+            if (saving) return;
+            setSaving(true);
+            void Promise.resolve(onToday()).finally(() => setSaving(false));
+          }}
+          className="pointer-coarse:h-11"
+        >
           Start studying
         </Button>
       </div>
