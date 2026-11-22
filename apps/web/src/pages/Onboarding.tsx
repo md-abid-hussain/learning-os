@@ -123,12 +123,19 @@ function DeviceStep({ onNext }: { onNext(): void }) {
 }
 
 function GoalStep({ uid, onBack, onNext }: { uid: string; onBack(): void; onNext(): void }) {
-  const [habit, setHabit] = useState(true);
+  const [habit, setHabit] = useState(false);
   const [label, setLabel] = useState("");
   const [date, setDate] = useState("");
+  const [dateError, setDateError] = useState(false);
   const [minutes, setMinutes] = useState<number>(30);
+  const dateRef = useRef<HTMLInputElement>(null);
 
   function save() {
+    if (!habit && !date) {
+      setDateError(true);
+      dateRef.current?.focus();
+      return;
+    }
     const text = habit ? label.trim() : [label.trim(), date].filter(Boolean).join(" · ");
     if (uid) writeGoal(uid, { label: text, minutes });
     onNext();
@@ -155,7 +162,22 @@ function GoalStep({ uid, onBack, onNext }: { uid: string; onBack(): void; onNext
       {!habit && (
         <label className="block space-y-1">
           <span className="text-caption text-muted-foreground">Exam date</span>
-          <Input type="date" value={date} onChange={(event) => setDate(event.target.value)} />
+          <Input
+            ref={dateRef}
+            type="date"
+            value={date}
+            aria-invalid={dateError || undefined}
+            aria-describedby={dateError ? "goal-date-error" : undefined}
+            onChange={(event) => {
+              setDate(event.target.value);
+              if (event.target.value) setDateError(false);
+            }}
+          />
+          {dateError && (
+            <p id="goal-date-error" className="text-caption text-destructive">
+              Choose the date of your exam.
+            </p>
+          )}
         </label>
       )}
       <label className="block space-y-1">
