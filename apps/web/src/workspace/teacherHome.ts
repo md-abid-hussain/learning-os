@@ -6,7 +6,7 @@ import { listSubmissions, listTests, type TestRow } from "@/exam/tests";
 import { getPackRepository } from "@/packs/store";
 import { listAssignments } from "@/workspace/assignments";
 import { listBatches, listMembers, type BatchRow } from "@/workspace/groups";
-import { computeInsights, loadProgress } from "@/workspace/insights";
+import { computeInsights, loadProgress, type LearnerSummary } from "@/workspace/insights";
 
 export interface HomeBatch {
   id: string;
@@ -32,6 +32,31 @@ export interface HomeModel {
 
 const levelOf = (value: number | null): MasteryLevel | null => (value === null ? null : (Math.max(0, Math.min(4, Math.round(value))) as MasteryLevel));
 
+/**
+ * What one assigned pack adds to Teacher Home. `progress: null` means the read failed: the pack adds nothing, so a
+ * failed read is not counted as every learner being below Practising.
+ */
+export function signalsForPack(input: {
+  packId: string;
+  concepts: { id: string; title: string }[];
+  batches: { id: string; name: string; learners: { uid: string; name: string }[] }[];
+  progress: LearnerSummary[] | null;
+  now: number;
+}): { weeks: { batchId: string; active: number; total: number; level: MasteryLevel | null }[]; weak: HomeModel["weak"] } | null {
+  if (input.progress === null) return null;
+  const weeks: { batchId: string; active: number; total: number; level: MasteryLevel | null }[] = [];
+  let weak: HomeModel["weak"] = null;
+  for (const batch of input.batches) {
+    const insights = computeInsights({ concepts: input.concepts, learners: batch.learners, summaries: input.progress, now: input.now });
+    weeks.push({ batchId: batch.id, active: insights.activeThisWeek, total: insights.learners, level: levelOf(insights.averageLevel) });
+    const spot = insights.concepts.filter((concept) => concept.weak).sort((a, b) => b.belowCount - a.belowCount)[0];
+    if (spot && (!weak || spot.belowCount > weak.below)) {
+      weak = { batchId: batch.id, batchName: batch.name, packId: input.packId, title: spot.title, below: spot.belowCount, total: insights.learners };
+    }
+  }
+  return { weeks, weak };
+}
+
 /** The test with the most written answers still to confirm, or nothing when every queue is empty. */
 export function busiestQueue(counts: readonly { testId: string; count: number }[]): { testId: string; count: number } | null {
   return counts.filter((row) => row.count > 0).sort((a, b) => b.count - a.count)[0] ?? null;
@@ -49,13 +74,20 @@ export async function loadTeacherHome(db: Firestore, workspaceId: string, now = 
     listAssignments(db, workspaceId).catch(() => []),
   ]);
   const repo = getPackRepository();
-  const summaries = new Map<string, Awaited<ReturnType<typeof loadProgress>>>();
-  const progressFor = async (packId: string) => {
+  const summaries = new Map<string, LearnerSummary[]>();
+  const unread = new Set<string>();
+  const progressFor = async (packId: string): Promise<LearnerSummary[] | null> => {
+    if (unread.has(packId)) return null;
     const cached = summaries.get(packId);
     if (cached) return cached;
-    const rows = await loadProgress(db, workspaceId, packId).catch(() => []);
-    summaries.set(packId, rows);
-    return rows;
+    try {
+      const rows = await loadProgress(db, workspaceId, packId);
+      summaries.set(packId, rows);
+      return rows;
+    } catch {
+      unread.add(packId);
+      return null;
+    }
   };
 
   let weak: HomeModel["weak"] = null;
@@ -64,15 +96,18 @@ export async function loadTeacherHome(db: Firestore, workspaceId: string, now = 
     const stored = await repo.get(workspaceId, assignment.packId, assignment.version).catch(() => null);
     if (!stored) continue;
     const progress = await progressFor(assignment.packId);
-    for (const batchId of assignment.batchIds) {
-      const learners = members.filter((member) => member.role === "learner" && member.batchIds.includes(batchId)).map((member) => ({ uid: member.uid, name: member.displayName ?? "Learner" }));
-      const insights = computeInsights({ concepts: stored.pack.concepts.map((concept) => ({ id: concept.id, title: concept.title })), learners, summaries: progress, now });
-      week.set(batchId, { active: insights.activeThisWeek, total: insights.learners, level: levelOf(insights.averageLevel) });
-      const spot = insights.concepts.filter((concept) => concept.weak).sort((a, b) => b.belowCount - a.belowCount)[0];
-      if (spot && (!weak || spot.belowCount > weak.below)) {
-        weak = { batchId, batchName: batches.find((batch) => batch.id === batchId)?.name ?? "Batch", packId: assignment.packId, title: spot.title, below: spot.belowCount, total: insights.learners };
-      }
-    }
+    const learnersFor = (batchId: string) =>
+      members.filter((member) => member.role === "learner" && member.batchIds.includes(batchId)).map((member) => ({ uid: member.uid, name: member.displayName ?? "Learner" }));
+    const signal = signalsForPack({
+      packId: assignment.packId,
+      concepts: stored.pack.concepts.map((concept) => ({ id: concept.id, title: concept.title })),
+      batches: assignment.batchIds.map((batchId) => ({ id: batchId, name: batches.find((batch) => batch.id === batchId)?.name ?? "Batch", learners: learnersFor(batchId) })),
+      progress,
+      now,
+    });
+    if (!signal) continue;
+    for (const row of signal.weeks) week.set(row.batchId, { active: row.active, total: row.total, level: row.level });
+    if (signal.weak && (!weak || signal.weak.below > weak.below)) weak = signal.weak;
   }
 
   const queues: { testId: string; count: number }[] = [];

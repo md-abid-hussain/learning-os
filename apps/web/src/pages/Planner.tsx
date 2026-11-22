@@ -15,7 +15,7 @@ import { useWorkspace } from "@/shell/WorkspaceContext";
 import { GOAL_MINUTES, readGoal, writeGoal } from "@/study/goal";
 import { askRearrange } from "@/study/rearrange";
 import { useWorkspaceStudy } from "@/study/useWorkspaceStudy";
-import { buildWeek, type WeekDay } from "@/study/week";
+import { buildWeek, savedWeekKey, type WeekDay } from "@/study/week";
 import { usePolicy } from "@/workspace/policyStore";
 import { Page, PageHead } from "./Page";
 
@@ -45,7 +45,7 @@ export function Planner() {
   const now = useMemo(() => Date.now(), [study, goal, rest]);
   const deviceDays = study.status === "ready" ? buildWeek(study.inputs, now, { restSundays: rest, minutes: goal.minutes }) : null;
   const days = proposal?.days ?? chosen ?? deviceDays;
-  const weekStoreKey = uid && deviceDays?.[0] ? `learning-os:week:${uid}:${deviceDays[0].key}` : "";
+  const weekStoreKey = uid && deviceDays ? savedWeekKey(uid, workspace.id, now) : "";
 
   useEffect(() => {
     if (!weekStoreKey) return;
@@ -74,10 +74,16 @@ export function Planner() {
     else if (result.status === "queued") setQueued(true);
   }
 
+  function dropChosen() {
+    setChosen(null);
+    if (weekStoreKey) storage.remove(weekStoreKey);
+  }
+
   function toggleRest() {
     const next = !rest;
     setRest(next);
     if (uid) storage.set(restKey(uid), next ? "1" : "0");
+    dropChosen();
     announce("Plan updated");
   }
 
@@ -85,6 +91,7 @@ export function Planner() {
     const next = { label: draftLabel.trim(), minutes: draftMinutes };
     if (uid) writeGoal(uid, next);
     setGoal(uid ? readGoal(uid) : next);
+    dropChosen();
     setOpen(false);
     announce("Plan updated");
   }

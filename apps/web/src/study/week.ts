@@ -30,6 +30,14 @@ export function applyProposal(days: readonly WeekDay[], proposal: readonly Propo
 
 const DAY_MS = 86_400_000;
 
+/** A confirmed week belongs to one person, one workspace, and the calendar day it starts. A later day or another workspace does not read it. */
+export function savedWeekKey(uid: string, workspaceId: string, dayStart: number): string {
+  const date = new Date(dayStart);
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `learning-os:week:${uid}:${workspaceId}:${date.getFullYear()}-${month}-${day}`;
+}
+
 function labelFor(at: number, today: boolean): string {
   const date = new Date(at);
   const day = date.toLocaleDateString(undefined, { weekday: "short" });
