@@ -14,6 +14,7 @@ import { Markdown } from "@/components/Markdown";
 import { PackBar } from "@/components/study/PackNav";
 import { Segmented } from "@/components/study/Segmented";
 import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
 import { announce } from "@/lib/live";
 import { useAuth } from "@/auth/AuthProvider";
 import { useViewport } from "@/lib/platform";
@@ -83,6 +84,21 @@ function clearExplain(workspaceId: string, packId: string, conceptId: string, le
   } catch {
     // Nothing stored, or the tab blocked storage.
   }
+}
+
+/** Paint a saved highlight over the selected words. Returns a way to remove that paint. No-op where the browser has no Highlight API. */
+function paintHighlight(range: Range): () => void {
+  const css = (globalThis as { CSS?: { highlights?: { get(name: string): { add(range: Range): void; delete(range: Range): void } | undefined; set(name: string, value: { add(range: Range): void; delete(range: Range): void }): void } } }).CSS;
+  const Highlight = (globalThis as { Highlight?: new () => { add(range: Range): void; delete(range: Range): void } }).Highlight;
+  if (!css?.highlights || !Highlight) return () => {};
+  let bucket = css.highlights.get("learn-highlight");
+  if (!bucket) {
+    bucket = new Highlight();
+    css.highlights.set("learn-highlight", bucket);
+  }
+  const copy = range.cloneRange();
+  bucket.add(copy);
+  return () => bucket?.delete(copy);
 }
 
 function savedRun(saved: SavedExplain): KernelRunState {
@@ -370,6 +386,30 @@ function Explainer({ barRef, run, workspaceId, packId, level, conceptId, concept
     }
   };
 
+  const highlight = async () => {
+    if (!user || !selection) return;
+    const liveRange = document.getSelection();
+    const range = liveRange && liveRange.rangeCount > 0 && !liveRange.isCollapsed ? liveRange.getRangeAt(0) : null;
+    const undoPaint = range ? paintHighlight(range) : () => {};
+    try {
+      const note = newNote({ kind: "highlight", workspaceId, packId, conceptId, anchor: selection.slice(0, 500), body: "" });
+      await notesStore(user.uid).add(note);
+      toast("Highlighted and saved to Notes", {
+        action: {
+          label: "Undo",
+          onClick: () => {
+            undoPaint();
+            void notesStore(user.uid).remove(note.id);
+          },
+        },
+      });
+      announce("Highlighted and saved to Notes");
+    } catch {
+      undoPaint();
+      toast("That could not be saved on this device.");
+    }
+  };
+
   const dismiss = () => {
     closed.current = true;
     clearExplain(workspaceId, packId, conceptId, level);
@@ -450,6 +490,9 @@ function Explainer({ barRef, run, workspaceId, packId, level, conceptId, concept
         <Button type="button" size="sm" variant="secondary" disabled={!selection} onClick={onAsk} className="pointer-coarse:h-11">
           <MessageCircleQuestion aria-hidden />
           Ask about this
+        </Button>
+        <Button type="button" size="sm" variant="secondary" disabled={!selection || !user} onClick={() => void highlight()} className="pointer-coarse:h-11">
+          Highlight
         </Button>
         <span className="ml-auto">
           {planned === "queued" ? (

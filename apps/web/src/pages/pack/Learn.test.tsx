@@ -12,7 +12,8 @@ import { deleteNotesStore, notesStore } from "@/notes/notes";
 import { memoryStudyDeps } from "@/study/testing";
 import { usePackState } from "@/study/usePackState";
 
-const world = vi.hoisted(() => ({ kernel: null as Kernel | null }));
+const world = vi.hoisted(() => ({ kernel: null as Kernel | null, toast: vi.fn() }));
+vi.mock("sonner", () => ({ toast: world.toast }));
 vi.mock("@/auth/AuthProvider", () => ({ useAuth: () => ({ user: { uid: "learner-1" } }) }));
 vi.mock("@/ai/runtime", () => ({
   getKernel: () => world.kernel,
@@ -29,6 +30,7 @@ const CONCEPT = "two-step-equations";
 beforeEach(async () => {
   localStorage.clear();
   sessionStorage.clear();
+  world.toast.mockClear();
   await deleteNotesStore("learner-1");
   window.matchMedia ??= ((query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false, onchange: null })) as never;
 });
@@ -211,6 +213,33 @@ describe("Learn", () => {
     await screen.findByRole("heading", { level: 1 });
     expect(screen.queryByText("Think of a seesaw.")).toBeNull();
     expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
+  });
+
+  it("saves a highlight of the selected words and undo removes it", async () => {
+    setup();
+    await screen.findByRole("heading", { level: 1 });
+    expect((screen.getByRole("button", { name: "Highlight" }) as HTMLButtonElement).disabled).toBe(true);
+    const region = screen.getByRole("region", { name: "Explanation" });
+    const node = within(region).getByText(/reverse order/);
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    document.getSelection()!.removeAllRanges();
+    document.getSelection()!.addRange(range);
+    document.dispatchEvent(new Event("selectionchange"));
+    const highlight = await screen.findByRole("button", { name: "Highlight" });
+    expect((highlight as HTMLButtonElement).disabled).toBe(false);
+    await userEvent.click(highlight);
+    await waitFor(async () => {
+      const notes = await notesStore("learner-1").list("w", pack.id);
+      expect(notes.some((note) => note.kind === "highlight" && note.anchor?.includes("reverse order"))).toBe(true);
+    });
+    expect(world.toast).toHaveBeenCalledWith("Highlighted and saved to Notes", expect.objectContaining({ action: expect.objectContaining({ label: "Undo" }) }));
+    const options = world.toast.mock.calls.at(-1)?.[1] as { action: { onClick(): void } };
+    options.action.onClick();
+    await waitFor(async () => {
+      const notes = await notesStore("learner-1").list("w", pack.id);
+      expect(notes.filter((note) => note.kind === "highlight")).toHaveLength(0);
+    });
   });
 
   it("saves the explanation to notes with where it ran", async () => {

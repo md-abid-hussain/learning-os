@@ -9,7 +9,7 @@ import { LIMITS } from "@learning-os/schema";
  */
 export interface LocalNote {
   id: string;
-  kind: "note";
+  kind: "note" | "highlight";
   /** Markdown. */
   body: string;
   workspaceId: string;
@@ -127,6 +127,11 @@ export function researchNoteBody(question: string, answerWithChips: string, sour
   return fitNoteBody(`**Research: ${question.replace(/\s+/g, " ").trim()}**\n\n${answerWithChips.trim()}${list ? `\n\nSources\n\n${list}` : ""}\n\nWeb sources can be wrong. Check anything important with your teacher or textbook.`);
 }
 
-export function newNote(fields: Omit<LocalNote, "id" | "kind" | "createdAt" | "updatedAt">, now = Date.now(), id: string = crypto.randomUUID()): LocalNote {
-  return { id, kind: "note", createdAt: now, updatedAt: now, ...fields, body: fitNoteBody(fields.body) };
+export function newNote(
+  fields: Omit<LocalNote, "id" | "kind" | "createdAt" | "updatedAt"> & { kind?: LocalNote["kind"] },
+  now = Date.now(),
+  id: string = crypto.randomUUID(),
+): LocalNote {
+  const { kind = "note", ...rest } = fields;
+  return { id, kind, createdAt: now, updatedAt: now, ...rest, body: fitNoteBody(rest.body) };
 }
