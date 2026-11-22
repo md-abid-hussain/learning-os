@@ -8,11 +8,13 @@ import {
   ANSWER_STYLES,
   ANSWER_STYLE_LABELS,
   buildDevicePack,
+  devicePackId,
   DEVICE_PIECE_CHARS,
   DeviceBuildError,
   LEVELS,
   looksNonEnglish,
   PROFILE_FOR_STYLE,
+  previousFromPack,
   resolveBuildProfile,
   routePackBuild,
   splitIntoPieces,
@@ -41,6 +43,7 @@ import { announce } from "@/lib/live";
 import { useTitle } from "@/lib/useTitle";
 import { buildPath, reviewPath } from "@/builder/paths";
 import { startBuild, saveDraftPack } from "@/builder/runner";
+import { getPackRepository } from "@/packs/store";
 import { canBuild, classifyFile, FILE_ERRORS, MAX_PDF_PAGES, needsCloudReading, newPackId, pastedText, pasteRow, readImage, type SourceRow } from "@/builder/sources";
 import { useWorkspace } from "@/shell/WorkspaceContext";
 import { packBase } from "@/study/paths";
@@ -274,12 +277,22 @@ export function NewPack() {
     }
     const kernel = getKernel();
     if (!kernel) return setPhase({ status: "error", message: "Firebase is not configured, so there is no model to call." });
+    const packId = devicePackId(title.trim(), notes);
+    let previous: ReturnType<typeof previousFromPack> | undefined;
+    try {
+      const stored = await getPackRepository().get(workspace.id, packId);
+      previous = stored ? previousFromPack(stored.pack) : undefined;
+    } catch {
+      building.current = false;
+      setPhase({ status: "error", message: "The pack already on this device couldn't be read, so the build didn't start." });
+      return;
+    }
     const controller = new AbortController();
     abort.current = controller;
     setPhase({ status: "building", progress: null });
     try {
       const result = await buildDevicePack(
-        { title: title.trim(), text: notes, subjectProfile: profile.id, ...(subject.trim() ? { subject: subject.trim() } : {}), level: level || "General" },
+        { title: title.trim(), text: notes, subjectProfile: profile.id, ...(subject.trim() ? { subject: subject.trim() } : {}), level: level || "General", ...(previous ? { previous } : {}) },
         { kernel, prompts: loadDevicePrompts(), signal: controller.signal, onProgress: (progress) => setPhase({ status: "building", progress }) },
       );
       setLastTrace(result.runs.at(-1)?.trace ?? null);
