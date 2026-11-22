@@ -3,7 +3,7 @@ import { PackSchema, type Question } from "@learning-os/schema";
 import { describe, expect, it } from "vitest";
 import { createFakeAdapter, testEnv } from "../../../../packages/kernel/src/testing";
 import sample from "@/packs/samples/sample-math-8.json";
-import { LOW_CONFIDENCE, gradeAnswer, gradeJsonSchema, gradeSchemaFor, gradeTask, hintTask, tidyHint, toGrade } from "./grading";
+import { LOW_CONFIDENCE, gradeAnswer, gradeJsonSchema, gradeSchemaFor, gradeTask, gradingStatusLine, hintTask, tidyHint, toGrade } from "./grading";
 
 const pack = PackSchema.parse(sample);
 const written = pack.questions.find((q) => q.id === "q-one-explain") as Question; // rubric: both-sides, inverse, solution (1 mark each)
@@ -184,6 +184,14 @@ describe("gradeAnswer through the Kernel with a fake model", () => {
     const result = await gradeAnswer(kernel, written, "word ".repeat(30_000), { language: "en" });
     expect(adapter.calls[0]!.mode).toBe("ONLY_IN_CLOUD");
     expect(result.status).toBe("done");
+  });
+});
+
+describe("gradingStatusLine", () => {
+  it("names the device or the cloud, and stays generic when the grade cannot run yet", () => {
+    expect(gradingStatusLine("device")).toBe("Checking against the rubric on this device…");
+    expect(gradingStatusLine("cloud")).toBe("Asking the cloud…");
+    expect(gradingStatusLine("other")).toBe("Checking against the rubric…");
   });
 });
 

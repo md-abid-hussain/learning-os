@@ -14,7 +14,7 @@ import { RunBadge } from "@/components/ai/RunBadge";
 import { MasteryMeter } from "@/components/study/MasteryMeter";
 import { Card, CardContent } from "@/components/ui/card";
 import { GOAL_MINUTES, readGoal, writeGoal } from "@/study/goal";
-import { gradeAnswer } from "@/study/grading";
+import { gradeAnswer, gradeTask, gradingStatusLine } from "@/study/grading";
 import { conceptRows } from "@/study/overview";
 import type { TodayInput } from "@/study/today";
 import { isOnboardingStep, quickCheck, type OnboardingStep } from "@/study/onboarding";
@@ -296,7 +296,9 @@ function CheckStep({ questions, onAnswer, onNext }: { questions: ReturnType<type
       return;
     }
     setGrading(true);
-    setNote("Checking against the rubric…");
+    const decision = kernel.plan(gradeTask(question.question, text.trim(), { language: question.language }));
+    const planned = decision.action === "run" && (decision.target === "device" || decision.target === "cloud") ? decision.target : "other";
+    setNote(gradingStatusLine(planned));
     try {
       const result = await gradeAnswer(kernel, question.question, text.trim(), { language: question.language });
       if (result.status === "done") {
