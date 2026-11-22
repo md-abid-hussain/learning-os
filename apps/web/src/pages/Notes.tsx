@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { announce } from "@/lib/live";
 import { useTitle } from "@/lib/useTitle";
+import { RunBadge } from "@/components/ai/RunBadge";
 import { notesStore, newNote, type LocalNote } from "@/notes/notes";
 import { useWorkspace } from "@/shell/WorkspaceContext";
 import { learnPath } from "@/study/paths";
@@ -16,8 +17,8 @@ import { useWorkspaceStudy } from "@/study/useWorkspaceStudy";
 import { Page, PageHead } from "./Page";
 
 /**
- * Notes (S3.11): the learner's own notes for this workspace, on this device. Teachers never see them. Nothing here is an
- * AI result, so the list has no run badge.
+ * Notes (S3.11): the learner's own notes for this workspace, on this device. Teachers never see them. A note saved from
+ * an explanation keeps a badge for where that explanation ran.
  */
 export function Notes() {
   useTitle("Notes");
@@ -204,6 +205,7 @@ function NoteCard({ note, concept, workspaceId, showConcept = true }: { note: Lo
       {showConcept && <p className="text-caption text-muted-foreground">{concept}</p>}
       {note.anchor && <p className="rounded-md bg-muted px-2 py-1 font-reading">Highlight: {note.anchor}</p>}
       <p className="whitespace-pre-wrap text-body">{note.body}</p>
+      {note.ranOn && <RunBadge target={note.ranOn} />}
       <p className="flex flex-wrap items-center gap-3 text-caption text-muted-foreground">
         <Link to={to} className="underline-offset-4 hover:underline pointer-coarse:py-3">
           Open the concept

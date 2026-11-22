@@ -15,9 +15,11 @@ import { PackBar } from "@/components/study/PackNav";
 import { Segmented } from "@/components/study/Segmented";
 import { Button } from "@/components/ui/button";
 import { announce } from "@/lib/live";
+import { useAuth } from "@/auth/AuthProvider";
 import { useViewport } from "@/lib/platform";
 import { storage } from "@/lib/storage";
 import { useTitle } from "@/lib/useTitle";
+import { explainNoteBody, newNote, notesStore } from "@/notes/notes";
 import { citationsFor } from "@/study/conceptMap";
 import { learnPath, listenPath, practicePath, researchPath, teachBackPath } from "@/study/paths";
 import { useReaderSelection } from "@/study/useReaderSelection";
@@ -311,7 +313,10 @@ interface ExplainerProps {
 /** The explain bar and its result. Everything here that starts a model call goes through the Kernel. */
 function Explainer({ barRef, run, workspaceId, packId, level, conceptId, conceptTitle, language, passage, selection, context, onAsk }: ExplainerProps) {
   const { record } = usePack();
+  const { user } = useAuth();
   const { state, run: start, stop, reset } = run;
+  const [saved, setSaved] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
   const [last, setLast] = useState<{ variant: ExplainVariant; passage: string; previous?: string; subject: string; level: Level } | null>(null);
   const recorded = useRef<string | null>(null);
   // Close hides the answer for good. A remount that the learner did not ask for (device status, a pack reload) leaves this false and shows the saved one.
@@ -333,9 +338,36 @@ function Explainer({ barRef, run, workspaceId, packId, level, conceptId, concept
     // What the overline names: the selected words (plain text from the page), or the concept when the whole explanation is meant.
     const subject = selection ? (selection.length > 60 ? `${selection.slice(0, 60)}…` : selection) : conceptTitle;
     closed.current = false;
+    setSaved(false);
+    setSaveFailed(false);
     clearExplain(workspaceId, packId, conceptId, level);
     setLast({ variant, passage, previous, subject, level });
     void start(build(variant, passage, previous));
+  };
+
+  const saveNote = async () => {
+    const variant = shown?.variant;
+    const subject = shown?.subject;
+    const target = live.trace?.target;
+    const text = live.text.trim();
+    if (!user || saved || !variant || !subject || !text || (target !== "device" && target !== "cloud")) return;
+    try {
+      await notesStore(user.uid).add(
+        newNote({
+          workspaceId,
+          packId,
+          conceptId,
+          anchor: subject.slice(0, 500),
+          ranOn: target,
+          body: explainNoteBody(VARIANT_LABEL[variant], subject, text),
+        }),
+      );
+      setSaved(true);
+      setSaveFailed(false);
+      announce("Saved to notes.");
+    } catch {
+      setSaveFailed(true);
+    }
   };
 
   const dismiss = () => {
@@ -461,6 +493,9 @@ function Explainer({ barRef, run, workspaceId, packId, level, conceptId, concept
                   Simpler still
                 </Button>
               )}
+              <Button size="sm" variant="ghost" disabled={saved || !user} onClick={() => void saveNote()} className="pointer-coarse:h-11">
+                {saved ? "Saved to notes" : "Save to notes"}
+              </Button>
               <Button size="sm" variant="ghost" onClick={dismiss} className="pointer-coarse:h-11">
                 Close
               </Button>
@@ -468,6 +503,11 @@ function Explainer({ barRef, run, workspaceId, packId, level, conceptId, concept
           ) : undefined
         }
       />
+      {saveFailed && (
+        <p role="alert" className="text-caption text-destructive">
+          That could not be saved on this device.
+        </p>
+      )}
       {showLanguageNote && <p className="text-caption text-muted-foreground">On-device answers are in English, so the cloud answered this one.</p>}
     </section>
   );

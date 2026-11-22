@@ -8,10 +8,12 @@ import { createFakeAdapter, testEnv } from "../../../../../packages/kernel/src/t
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import sample from "@/packs/samples/sample-math-8.json";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { deleteNotesStore, notesStore } from "@/notes/notes";
 import { memoryStudyDeps } from "@/study/testing";
 import { usePackState } from "@/study/usePackState";
 
 const world = vi.hoisted(() => ({ kernel: null as Kernel | null }));
+vi.mock("@/auth/AuthProvider", () => ({ useAuth: () => ({ user: { uid: "learner-1" } }) }));
 vi.mock("@/ai/runtime", () => ({
   getKernel: () => world.kernel,
   useRuntime: () => ({ device: "ready", online: true }),
@@ -24,9 +26,10 @@ const { PackProvider } = await import("./PackLayout");
 const pack = PackSchema.parse(sample);
 const CONCEPT = "two-step-equations";
 
-beforeEach(() => {
+beforeEach(async () => {
   localStorage.clear();
   sessionStorage.clear();
+  await deleteNotesStore("learner-1");
   window.matchMedia ??= ((query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false, onchange: null })) as never;
 });
 afterEach(() => {
@@ -208,6 +211,21 @@ describe("Learn", () => {
     await screen.findByRole("heading", { level: 1 });
     expect(screen.queryByText("Think of a seesaw.")).toBeNull();
     expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
+  });
+
+  it("saves the explanation to notes with where it ran", async () => {
+    setup();
+    await screen.findByRole("heading", { level: 1 });
+    await userEvent.click(screen.getByRole("button", { name: "Simpler" }));
+    await screen.findByText("Think of a seesaw.");
+    await userEvent.click(screen.getByRole("button", { name: "Save to notes" }));
+    expect(await screen.findByRole("button", { name: "Saved to notes" })).toBeTruthy();
+    const notes = await notesStore("learner-1").list("w", pack.id);
+    expect(notes).toHaveLength(1);
+    expect(notes[0]?.conceptId).toBe(CONCEPT);
+    expect(notes[0]?.ranOn).toBe("device");
+    expect(notes[0]?.body).toContain("Think of a seesaw.");
+    expect(notes[0]?.body).toContain("Simpler");
   });
 
   it("drops a finished explanation when the explanation level changes", async () => {

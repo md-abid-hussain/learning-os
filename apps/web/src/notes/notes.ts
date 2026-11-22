@@ -17,6 +17,8 @@ export interface LocalNote {
   conceptId?: string;
   /** The words of the passage the note is about, when it comes from a question on a passage. */
   anchor?: string;
+  /** Where a saved explanation ran, so Notes can show that badge. Stays on this device with the note. */
+  ranOn?: "device" | "cloud";
   createdAt: number;
   updatedAt: number;
 }
@@ -107,6 +109,11 @@ export async function deleteNotesStore(uid: string): Promise<void> {
 export function fitNoteBody(body: string): string {
   const mark = "\n\n[cut]";
   return body.length <= LIMITS.noteBody ? body : `${body.slice(0, LIMITS.noteBody - mark.length)}${mark}`;
+}
+
+/** What to save when a learner keeps an explanation. The badge target is stored beside the text, not inside it. */
+export function explainNoteBody(variantLabel: string, subject: string, text: string): string {
+  return fitNoteBody(`**${variantLabel.replace(/\s+/g, " ").trim()} · ${subject.replace(/\s+/g, " ").trim()}**\n\n${text.trim()}`);
 }
 
 /** What to save when a learner keeps an answer to a question about a passage. */
