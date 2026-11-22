@@ -106,6 +106,7 @@ function Steps({ step }: { step: OnboardingStep }) {
           draft={goalDraft}
           onDraft={setGoalDraft}
           uid={user?.uid ?? ""}
+          workspaceId={workspace.id}
           packsStatus={study.status}
           onBack={() => go("device")}
           onNext={() => {
@@ -246,7 +247,7 @@ function DeviceStep({ onNext, workspaceId }: { onNext(): void; workspaceId: stri
   );
 }
 
-function GoalStep({ draft, onDraft, uid, packsStatus, onBack, onNext }: { draft: GoalDraft; onDraft(next: GoalDraft): void; uid: string; packsStatus: PacksStatus; onBack(): void; onNext(): void }) {
+function GoalStep({ draft, onDraft, uid, workspaceId, packsStatus, onBack, onNext }: { draft: GoalDraft; onDraft(next: GoalDraft): void; uid: string; workspaceId: string; packsStatus: PacksStatus; onBack(): void; onNext(): void }) {
   const [dateError, setDateError] = useState(false);
   const dateRef = useRef<HTMLInputElement>(null);
   const { habit, label, date, minutes } = draft;
@@ -259,7 +260,7 @@ function GoalStep({ draft, onDraft, uid, packsStatus, onBack, onNext }: { draft:
       return;
     }
     const text = habit ? label.trim() : [label.trim(), date].filter(Boolean).join(" · ");
-    if (uid) writeGoal(uid, { label: text, minutes });
+    if (uid) writeGoal(uid, { label: text, minutes }, workspaceId);
     onNext();
   }
 
@@ -458,7 +459,7 @@ function StartStep({
   onToday(): void | Promise<void>;
   onRetake(): void;
 }) {
-  const minutes = uid ? readGoal(uid).minutes : 25;
+  const minutes = uid ? readGoal(uid, workspaceId).minutes : 25;
   const [saving, setSaving] = useState(false);
   const gradedOn = answers.some((answer) => answer.ranOn === "cloud") ? "cloud" : answers.some((answer) => answer.ranOn === "device") ? "device" : null;
   const [rows, setRows] = useState<{ title: string; concepts: { id: string; title: string; level: 0 | 1 | 2 | 3 | 4 }[] }[]>([]);
