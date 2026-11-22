@@ -13,21 +13,12 @@ import { storage } from "@/lib/storage";
 import { useTitle } from "@/lib/useTitle";
 import { useWorkspace } from "@/shell/WorkspaceContext";
 import { GOAL_MINUTES, readGoal, writeGoal } from "@/study/goal";
+import { readRestSundays, writeRestSundays } from "@/study/rest";
 import { askRearrange, proposalFromText } from "@/study/rearrange";
 import { useWorkspaceStudy } from "@/study/useWorkspaceStudy";
 import { buildWeek, savedWeekKey, type WeekDay } from "@/study/week";
 import { usePolicy } from "@/workspace/policyStore";
 import { Page, PageHead } from "./Page";
-
-const restAccountKey = (uid: string) => `learning-os:rest-sundays:${uid}`;
-const restWorkspaceKey = (uid: string, workspaceId: string) => `learning-os:rest-sundays:${uid}:${workspaceId}`;
-
-/** This workspace's Sunday choice. When it has none yet, the account choice is kept. */
-function readRest(uid: string, workspaceId: string): boolean {
-  const scoped = storage.get(restWorkspaceKey(uid, workspaceId));
-  if (scoped !== null) return scoped === "1";
-  return storage.get(restAccountKey(uid)) === "1";
-}
 
 /**
  * Planner (S3.10): the next 7 days from the same on-device planner as Today. Changing the goal or resting on Sunday
@@ -40,7 +31,7 @@ export function Planner() {
   const study = useWorkspaceStudy(workspace);
   const uid = user?.uid ?? "";
   const [goal, setGoal] = useState(() => readGoal(uid, workspace.id));
-  const [rest, setRest] = useState(() => readRest(uid, workspace.id));
+  const [rest, setRest] = useState(() => readRestSundays(uid, workspace.id));
   const [open, setOpen] = useState(false);
   const [draftLabel, setDraftLabel] = useState(goal.label);
   const [draftMinutes, setDraftMinutes] = useState(goal.minutes);
@@ -65,7 +56,7 @@ export function Planner() {
     if (scopeSeen.current === scope) return;
     scopeSeen.current = scope;
     setGoal(readGoal(uid, workspace.id));
-    setRest(readRest(uid, workspace.id));
+    setRest(readRestSundays(uid, workspace.id));
     setProposal(null);
     const pending = activeJob.current;
     activeJob.current = null;
@@ -145,7 +136,7 @@ export function Planner() {
   function toggleRest() {
     const next = !rest;
     setRest(next);
-    if (uid) storage.set(restWorkspaceKey(uid, workspace.id), next ? "1" : "0");
+    if (uid) writeRestSundays(uid, workspace.id, next);
     dropChosen();
     announce("Plan updated");
   }
