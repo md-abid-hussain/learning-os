@@ -397,6 +397,17 @@ function SourceChips({ pack, concept, ownFile }: { pack: Parameters<typeof citat
   const index = Number(params.get("ref"));
   const citation = citations[index];
   const heading = useRef<HTMLHeadingElement>(null);
+  const chips = useRef<Array<HTMLButtonElement | null>>([]);
+  function close() {
+    const back = index;
+    setParams((current) => {
+      const next = new URLSearchParams(current);
+      next.delete("panel");
+      next.delete("ref");
+      return next;
+    }, { replace: true });
+    queueMicrotask(() => chips.current[back]?.focus());
+  }
   useEffect(() => {
     if (open) heading.current?.focus();
   }, [open, index]);
@@ -408,6 +419,9 @@ function SourceChips({ pack, concept, ownFile }: { pack: Parameters<typeof citat
           <li key={item.label}>
             <button
               type="button"
+              ref={(node) => {
+                chips.current[itemIndex] = node;
+              }}
               className="rounded-full border bg-primary-soft px-2.5 py-1 text-caption pointer-coarse:min-h-11 forced-colors:border-[CanvasText]"
               aria-label={item.name}
               onClick={() =>
@@ -430,12 +444,8 @@ function SourceChips({ pack, concept, ownFile }: { pack: Parameters<typeof citat
           className="space-y-3 rounded-lg border bg-card p-4"
           onKeyDown={(event) => {
             if (event.key !== "Escape") return;
-            setParams((current) => {
-              const next = new URLSearchParams(current);
-              next.delete("panel");
-              next.delete("ref");
-              return next;
-            }, { replace: true });
+            event.preventDefault();
+            close();
           }}
         >
           <div className="flex items-start justify-between gap-3">
@@ -448,14 +458,7 @@ function SourceChips({ pack, concept, ownFile }: { pack: Parameters<typeof citat
               variant="ghost"
               aria-label="Close source"
               className="pointer-coarse:h-11"
-              onClick={() =>
-                setParams((current) => {
-                  const next = new URLSearchParams(current);
-                  next.delete("panel");
-                  next.delete("ref");
-                  return next;
-                }, { replace: true })
-              }
+              onClick={close}
             >
               <X aria-hidden />
               Close source
