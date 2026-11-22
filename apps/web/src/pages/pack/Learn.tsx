@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
-import { ArrowLeft, ArrowRight, Clock, Globe, Headphones, MessageCircleQuestion } from "lucide-react";
+import { ArrowLeft, ArrowRight, Clock, Globe, Headphones, MessageCircleQuestion, X } from "lucide-react";
 import { cancelQueued } from "@/ai/runtime";
 import { explainTask, isEnglish } from "@/ai/tutorTasks";
 import { EXPLAIN_VARIANTS, VARIANT_ANOTHER, VARIANT_LABEL, type ExplainVariant } from "@/ai/tutorPrompts";
@@ -17,6 +17,7 @@ import { announce } from "@/lib/live";
 import { useViewport } from "@/lib/platform";
 import { storage } from "@/lib/storage";
 import { useTitle } from "@/lib/useTitle";
+import { citationsFor } from "@/study/conceptMap";
 import { learnPath, listenPath, practicePath, researchPath, teachBackPath } from "@/study/paths";
 import { useReaderSelection } from "@/study/useReaderSelection";
 import { Page } from "../Page";
@@ -140,6 +141,7 @@ export function Learn() {
           className="max-w-[68ch] rounded-md font-serif text-reader outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background max-[599px]:text-[17px]"
         >
           <Markdown lang={pack.language}>{text}</Markdown>
+          <SourceChips pack={pack} concept={concept} ownFile={stored.origin === "local" || pack.builtOn === "device"} />
         </div>
 
         {diagrams.map((diagram) => (
@@ -385,6 +387,92 @@ function Explainer({ barRef, run, conceptId, conceptTitle, language, passage, se
       />
       {showLanguageNote && <p className="text-caption text-muted-foreground">On-device answers are in English, so the cloud answered this one.</p>}
     </section>
+  );
+}
+
+function SourceChips({ pack, concept, ownFile }: { pack: Parameters<typeof citationsFor>[0]; concept: Parameters<typeof citationsFor>[1]; ownFile: boolean }) {
+  const [params, setParams] = useSearchParams();
+  const citations = citationsFor(pack, concept);
+  const open = params.get("panel") === "source";
+  const index = Number(params.get("ref"));
+  const citation = citations[index];
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (open) heading.current?.focus();
+  }, [open, index]);
+  if (citations.length === 0) return null;
+  return (
+    <div className="mt-4 space-y-3">
+      <ul className="flex flex-wrap gap-2">
+        {citations.map((item, itemIndex) => (
+          <li key={item.label}>
+            <button
+              type="button"
+              className="rounded-full border bg-primary-soft px-2.5 py-1 text-caption pointer-coarse:min-h-11 forced-colors:border-[CanvasText]"
+              aria-label={item.name}
+              onClick={() =>
+                setParams((current) => {
+                  const next = new URLSearchParams(current);
+                  next.set("panel", "source");
+                  next.set("ref", String(itemIndex));
+                  return next;
+                })
+              }
+            >
+              {item.label}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {open && (
+        <aside
+          aria-label="Source"
+          className="space-y-3 rounded-lg border bg-card p-4"
+          onKeyDown={(event) => {
+            if (event.key !== "Escape") return;
+            setParams((current) => {
+              const next = new URLSearchParams(current);
+              next.delete("panel");
+              next.delete("ref");
+              return next;
+            }, { replace: true });
+          }}
+        >
+          <div className="flex items-start justify-between gap-3">
+            <h2 ref={heading} tabIndex={-1} className="font-display text-title-s font-semibold outline-none">
+              {citation ? citation.label : "Source"}
+            </h2>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              aria-label="Close source"
+              className="pointer-coarse:h-11"
+              onClick={() =>
+                setParams((current) => {
+                  const next = new URLSearchParams(current);
+                  next.delete("panel");
+                  next.delete("ref");
+                  return next;
+                }, { replace: true })
+              }
+            >
+              <X aria-hidden />
+              Close source
+            </Button>
+          </div>
+          {citation ? (
+            <p className="text-caption text-muted-foreground">
+              {ownFile
+                ? "The original file stays on this device. The pack records the page, not a copy of the file."
+                : "The original file is on your teacher's device. The pack records the page, not a copy of the file."}
+            </p>
+          ) : (
+            <p className="text-body">This source isn't in the pack any more.</p>
+          )}
+        </aside>
+      )}
+    </div>
   );
 }
 

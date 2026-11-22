@@ -38,7 +38,7 @@ export function useCurrentWorkspace(): { workspace: WorkspaceSummary | null; loa
       if (group) return { workspace: { id: group.id, name: group.name, type: group.type, role: group.role }, loading: false, error: null };
       if (groupStatus === "loading") return { workspace: null, loading: true, error: null };
     }
-    if (workspace) return { workspace: devRole(workspace), loading: false, error: null };
+    if (workspace) return { workspace: devRole(workspace), loading: false, error: workspaceError };
     if (workspaceError) {
       const fallback: WorkspaceSummary = { id: personalWorkspaceId(user.uid), name: "Personal", type: "personal", role: "owner" };
       return { workspace: fallback, loading: false, error: workspaceError };

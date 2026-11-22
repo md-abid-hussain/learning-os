@@ -221,6 +221,18 @@ export function NewPack() {
   });
   const sourcesOf = (): SourceInput[] => rows.flatMap((r) => (r.source ? [r.source] : []));
 
+  // The offline notice says the sources are already on this device, so a titled pack with sources is saved as a draft.
+  useEffect(() => {
+    if (!offlineCloud || busy || !title.trim() || sourcesOf().length === 0) return;
+    const handle = window.setTimeout(() => {
+      const next = job();
+      void saveSources(next.id, sourcesOf())
+        .then(() => saveJob({ ...next, kind: "draft" }))
+        .catch(() => setPhase({ status: "error", message: "The sources couldn't be saved on this device. Free some space and try again." }));
+    }, 400);
+    return () => window.clearTimeout(handle);
+  }, [offlineCloud, busy, title, rows, subject, level, language, profileId, diagrams, verify, workspace.id]);
+
   async function saveDraft() {
     if (!title.trim()) return setPhase({ status: "error", message: "Give the pack a title first." });
     try {

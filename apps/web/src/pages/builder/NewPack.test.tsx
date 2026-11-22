@@ -84,6 +84,11 @@ describe("New pack", () => {
     fireEvent.change(screen.getByLabelText("Pasted text"), { target: { value: "x ".repeat(200) } });
     expect(screen.getByText("Building a pack needs the internet")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Build when online" })).toHaveProperty("disabled", false);
+    await waitFor(async () => {
+      const jobs = (await listJobs("g_team")).filter((job) => job.title === "Ratios");
+      expect(jobs).toHaveLength(1);
+      expect(await loadSources(jobs[0]!.id)).toHaveLength(1);
+    });
   });
 
   it("saves a draft with its sources on this device", async () => {

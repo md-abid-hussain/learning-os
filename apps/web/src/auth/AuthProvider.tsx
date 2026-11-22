@@ -162,7 +162,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setWorkspace(opened);
         rememberPersonal(next.uid, opened);
       } catch (error) {
-        if (mine === latest) setWorkspaceError(error instanceof WorkspaceOpenError ? error.reason : "unreachable");
+        if (mine !== latest) return;
+        const reason = error instanceof WorkspaceOpenError ? error.reason : "unreachable";
+        setWorkspaceError(reason);
+        // A denied read is not a workspace this account can use. An unreachable one keeps the last copy so study still opens.
+        if (reason === "denied") setWorkspace(null);
       }
     });
     return () => {

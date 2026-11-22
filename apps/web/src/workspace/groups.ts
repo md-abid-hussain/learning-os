@@ -7,6 +7,7 @@ import {
   getDoc,
   increment,
   getDocFromServer,
+  getDocs,
   getDocsFromServer,
   query,
   serverTimestamp,
@@ -328,7 +329,7 @@ export interface BatchRow {
 /** Batches the caller may read: staff all of them, a learner their own (a learner lists none; they read by id). */
 export function listBatches(db: Firestore, workspaceId: string): Promise<BatchRow[]> {
   return run(async () => {
-    const snap = await getDocsFromServer(collection(db, "workspaces", workspaceId, "batches"));
+    const snap = await getDocs(collection(db, "workspaces", workspaceId, "batches"));
     return snap.docs
       .map((d): BatchRow => ({ id: d.id, name: String(d.get("name")), createdAt: (d.get("createdAt") as Timestamp | undefined)?.toMillis() ?? null }))
       .sort((a, b) => a.name.localeCompare(b.name));

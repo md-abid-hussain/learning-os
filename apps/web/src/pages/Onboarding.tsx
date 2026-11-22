@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router";
 import { useAuth } from "@/auth/AuthProvider";
 import { prepareDevice } from "@/ai/runtime";
@@ -12,6 +12,9 @@ import { useTitle } from "@/lib/useTitle";
 import { useWorkspace } from "@/shell/WorkspaceContext";
 import { GOAL_MINUTES, writeGoal } from "@/study/goal";
 import { isOnboardingStep, quickCheck, type OnboardingStep } from "@/study/onboarding";
+import { stateDocId } from "@learning-os/schema";
+import { loadStudyState, recordStudyEvent } from "@/study/learner";
+import { useStudyDeps } from "@/study/useStudyDeps";
 import { useWorkspaceStudy } from "@/study/useWorkspaceStudy";
 import { Page, PageHead } from "./Page";
 
@@ -34,8 +37,12 @@ function Steps({ step }: { step: OnboardingStep }) {
   const { user } = useAuth();
   const navigate = useNavigate();
   const study = useWorkspaceStudy(workspace);
+  const deps = useStudyDeps();
   const packs = study.status === "ready" ? study.inputs.map((input) => input.pack) : [];
   const questions = useMemo(() => quickCheck(packs), [study]);
+  const [known, setKnown] = useState(0);
+  const [skipped, setSkipped] = useState(0);
+  const [round, setRound] = useState(0);
   const base = `/w/${workspace.id}/onboarding`;
   const go = (next: OnboardingStep | "today") => {
     announce(next === "today" ? "Today" : `Step ${STEP_INDEX[next]} of 4`);
@@ -52,8 +59,32 @@ function Steps({ step }: { step: OnboardingStep }) {
       <Progress value={(STEP_INDEX[step] / 4) * 100} aria-label="Setup progress" />
       {step === "device" && <DeviceStep onNext={() => go("goal")} />}
       {step === "goal" && <GoalStep uid={user?.uid ?? ""} onBack={() => go("device")} onNext={() => go(questions.length > 0 ? "quick-check" : "start")} />}
-      {step === "quick-check" && <CheckStep questions={questions} onNext={() => go("start")} />}
-      {step === "start" && <StartStep count={questions.length} onToday={() => go("today")} onRetake={() => go("quick-check")} />}
+      {step === "quick-check" && (
+        <CheckStep
+          key={round}
+          questions={questions}
+          workspaceId={workspace.id}
+          deps={deps}
+          onAnswer={(result) => {
+            if (result === "correct") setKnown((count) => count + 1);
+            if (result === "skip") setSkipped((count) => count + 1);
+          }}
+          onNext={() => go("start")}
+        />
+      )}
+      {step === "start" && (
+        <StartStep
+          count={questions.length}
+          skippedAll={questions.length > 0 && skipped === questions.length && known === 0}
+          onToday={() => go("today")}
+          onRetake={() => {
+            setKnown(0);
+            setSkipped(0);
+            setRound((value) => value + 1);
+            go("quick-check");
+          }}
+        />
+      )}
     </Page>
   );
 }
@@ -141,10 +172,10 @@ function GoalStep({ uid, onBack, onNext }: { uid: string; onBack(): void; onNext
   );
 }
 
-function CheckStep({ questions, onNext }: { questions: ReturnType<typeof quickCheck>; onNext(): void }) {
+function CheckStep({ questions, workspaceId, deps, onAnswer, onNext }: { questions: ReturnType<typeof quickCheck>; workspaceId: string; deps: ReturnType<typeof useStudyDeps>; onAnswer(result: "correct" | "wrong" | "skip"): void; onNext(): void }) {
   const [index, setIndex] = useState(0);
   const [choice, setChoice] = useState<string | null>(null);
-  const [known, setKnown] = useState(0);
+  const chain = useRef(Promise.resolve());
   const question = questions[index];
   if (!question) {
     return (
@@ -157,8 +188,28 @@ function CheckStep({ questions, onNext }: { questions: ReturnType<typeof quickCh
     );
   }
   const letters = "ABCDEFGH";
-  function advance(correct: boolean) {
-    if (correct) setKnown((count) => count + 1);
+  function advance(result: "correct" | "wrong" | "skip") {
+    if (!question) return;
+    const packId = question.packId;
+    const conceptId = question.conceptId;
+    const questionId = question.questionId;
+    const correct = result === "correct";
+    const outcome = correct ? "correct" : "incorrect";
+    chain.current = chain.current
+      .then(async () => {
+        const key = stateDocId(workspaceId, packId);
+        const state = await loadStudyState(key, deps);
+        await recordStudyEvent(
+          { packId: key, conceptId, type: "answered", questionId, outcome, confidence: correct ? 1 : 0 },
+          state,
+          { deps },
+        );
+      })
+      .then(
+        () => undefined,
+        () => undefined,
+      );
+    onAnswer(result);
     setChoice(null);
     if (index + 1 >= questions.length) onNext();
     else setIndex((value) => value + 1);
@@ -178,22 +229,31 @@ function CheckStep({ questions, onNext }: { questions: ReturnType<typeof quickCh
         ))}
       </fieldset>
       <div className="flex flex-wrap gap-2">
-        <Button variant="ghost" onClick={() => advance(false)} className="pointer-coarse:h-11">
+        <Button variant="ghost" onClick={() => advance("skip")} className="pointer-coarse:h-11">
           I don't know yet
         </Button>
-        <Button disabled={choice === null} onClick={() => advance(choice === question.answer)} className="pointer-coarse:h-11">
+        <Button disabled={choice === null} onClick={() => advance(choice === question.answer ? "correct" : "wrong")} className="pointer-coarse:h-11">
           {index + 1 >= questions.length ? "See where you're starting" : "Next"}
         </Button>
       </div>
-      <p className="sr-only">{known} known so far</p>
+      <p className="sr-only">Question {index + 1}</p>
     </>
   );
 }
 
-function StartStep({ count, onToday, onRetake }: { count: number; onToday(): void; onRetake(): void }) {
+function StartStep({ count, skippedAll, onToday, onRetake }: { count: number; skippedAll: boolean; onToday(): void; onRetake(): void }) {
   return (
     <>
-      <PageHead title="Here's where you're starting" sub={count > 0 ? `From your ${count} quick questions. Multiple choice is checked on this device, with no model call. This is a starting point, not a score.` : "You have no multiple-choice questions yet, so everything starts at the beginning."} />
+      <PageHead
+        title="Here's where you're starting"
+        sub={
+          count === 0
+            ? "You have no multiple-choice questions yet, so everything starts at the beginning."
+            : skippedAll
+              ? "You skipped the quick questions, so everything starts at the beginning."
+              : `From your ${count} quick questions. Multiple choice is checked on this device, with no model call. This is a starting point, not a score.`
+        }
+      />
       <div className="flex flex-wrap gap-2">
         {count > 0 && (
           <Button variant="ghost" onClick={onRetake} className="pointer-coarse:h-11">

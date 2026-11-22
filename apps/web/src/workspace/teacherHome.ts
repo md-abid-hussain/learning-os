@@ -43,7 +43,7 @@ export function busiestQueue(counts: readonly { testId: string; count: number }[
  */
 export async function loadTeacherHome(db: Firestore, workspaceId: string, now = Date.now()): Promise<HomeModel> {
   const [batches, tests, members, assignments] = await Promise.all([
-    listBatches(db, workspaceId),
+    listBatches(db, workspaceId).catch(() => [] as BatchRow[]),
     listTests(db, workspaceId).catch(() => [] as TestRow[]),
     listMembers(db, workspaceId).catch(() => []),
     listAssignments(db, workspaceId).catch(() => []),

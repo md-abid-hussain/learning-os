@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Check } from "lucide-react";
 import type { Trace } from "@learning-os/kernel";
 import { useAuth } from "@/auth/AuthProvider";
@@ -45,6 +45,21 @@ export function Planner() {
   const now = useMemo(() => Date.now(), [study, goal, rest]);
   const deviceDays = study.status === "ready" ? buildWeek(study.inputs, now, { restSundays: rest, minutes: goal.minutes }) : null;
   const days = proposal?.days ?? chosen ?? deviceDays;
+  const weekStoreKey = uid && deviceDays?.[0] ? `learning-os:week:${uid}:${deviceDays[0].key}` : "";
+
+  useEffect(() => {
+    if (!weekStoreKey) return;
+    const raw = storage.get(weekStoreKey);
+    if (!raw) return;
+    try {
+      const parsed = JSON.parse(raw) as WeekDay[];
+      const usable = Array.isArray(parsed) && parsed.length === 7 && parsed.every((day) => typeof day?.label === "string" && Array.isArray(day.tags));
+      if (usable) setChosen((current) => current ?? parsed);
+      else storage.remove(weekStoreKey);
+    } catch {
+      storage.remove(weekStoreKey);
+    }
+  }, [weekStoreKey]);
 
   async function rearrange() {
     if (!deviceDays) return;
@@ -139,6 +154,7 @@ export function Planner() {
             <Button
               onClick={() => {
                 setChosen(proposal.days);
+                if (weekStoreKey) storage.set(weekStoreKey, JSON.stringify(proposal.days));
                 setProposal(null);
                 announce("Plan updated");
               }}
@@ -152,7 +168,14 @@ export function Planner() {
           </div>
         )}
         {chosen && !proposal && (
-          <Button variant="ghost" onClick={() => setChosen(null)} className="pointer-coarse:h-11">
+          <Button
+            variant="ghost"
+            onClick={() => {
+              setChosen(null);
+              if (weekStoreKey) storage.remove(weekStoreKey);
+            }}
+            className="pointer-coarse:h-11"
+          >
             Back to the device plan
           </Button>
         )}
