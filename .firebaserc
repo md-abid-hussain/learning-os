@@ -1,5 +1,7 @@
 {
   "projects": {
-    "default": "learning-os-ai"
+    "default": "learning-os-ai",
+    "own": "learning-os-ai",
+    "credits": "fbailogic26vrt-3061"
   }
 }
