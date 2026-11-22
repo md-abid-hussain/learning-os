@@ -10,7 +10,11 @@ import { announce } from "@/lib/live";
 import { isPhoneDevice } from "@/lib/platform";
 import { useTitle } from "@/lib/useTitle";
 import { useWorkspace } from "@/shell/WorkspaceContext";
-import { GOAL_MINUTES, writeGoal } from "@/study/goal";
+import { MasteryMeter } from "@/components/study/MasteryMeter";
+import { Card, CardContent } from "@/components/ui/card";
+import { GOAL_MINUTES, readGoal, writeGoal } from "@/study/goal";
+import { conceptRows } from "@/study/overview";
+import type { TodayInput } from "@/study/today";
 import { isOnboardingStep, quickCheck, type OnboardingStep } from "@/study/onboarding";
 import { stateDocId } from "@learning-os/schema";
 import { loadStudyState, recordStudyEvent } from "@/study/learner";
@@ -74,6 +78,10 @@ function Steps({ step }: { step: OnboardingStep }) {
       )}
       {step === "start" && (
         <StartStep
+          inputs={study.status === "ready" ? study.inputs : []}
+          workspaceId={workspace.id}
+          uid={user?.uid ?? ""}
+          deps={deps}
           count={questions.length}
           skippedAll={questions.length > 0 && skipped === questions.length && known === 0}
           onToday={() => go("today")}
@@ -211,7 +219,7 @@ function CheckStep({ questions, workspaceId, deps, onAnswer, onNext }: { questio
       );
     onAnswer(result);
     setChoice(null);
-    if (index + 1 >= questions.length) onNext();
+    if (index + 1 >= questions.length) void chain.current.then(() => onNext());
     else setIndex((value) => value + 1);
   }
   return (
@@ -241,7 +249,44 @@ function CheckStep({ questions, workspaceId, deps, onAnswer, onNext }: { questio
   );
 }
 
-function StartStep({ count, skippedAll, onToday, onRetake }: { count: number; skippedAll: boolean; onToday(): void; onRetake(): void }) {
+function StartStep({
+  inputs,
+  workspaceId,
+  uid,
+  deps,
+  count,
+  skippedAll,
+  onToday,
+  onRetake,
+}: {
+  inputs: TodayInput[];
+  workspaceId: string;
+  uid: string;
+  deps: ReturnType<typeof useStudyDeps>;
+  count: number;
+  skippedAll: boolean;
+  onToday(): void;
+  onRetake(): void;
+}) {
+  const minutes = uid ? readGoal(uid).minutes : 25;
+  const [rows, setRows] = useState<{ title: string; concepts: { id: string; title: string; level: 0 | 1 | 2 | 3 | 4 }[] }[]>([]);
+  useEffect(() => {
+    let live = true;
+    void Promise.all(
+      inputs.map(async (input) => {
+        const state = await loadStudyState(stateDocId(workspaceId, input.pack.id), deps);
+        return {
+          title: input.pack.title,
+          concepts: conceptRows(input.pack, state, Date.now()).map((row) => ({ id: row.concept.id, title: row.concept.title, level: row.mastery.level })),
+        };
+      }),
+    ).then((loaded) => {
+      if (live) setRows(loaded);
+    });
+    return () => {
+      live = false;
+    };
+  }, [inputs, workspaceId, deps]);
   return (
     <>
       <PageHead
@@ -254,6 +299,27 @@ function StartStep({ count, skippedAll, onToday, onRetake }: { count: number; sk
               : `From your ${count} quick questions. Multiple choice is checked on this device, with no model call. This is a starting point, not a score.`
         }
       />
+      {rows.map((pack) => (
+        <Card key={pack.title}>
+          <CardContent className="space-y-2 p-4">
+            <h2 className="font-display text-title-s font-semibold">{pack.title}</h2>
+            <ul className="space-y-2">
+              {pack.concepts.map((concept) => (
+                <li key={concept.id} className="flex items-center justify-between gap-3">
+                  <span className="min-w-0 break-words text-body">{concept.title}</span>
+                  <MasteryMeter level={concept.level} of={concept.title} compact />
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      ))}
+      <Card>
+        <CardContent className="space-y-1 p-4">
+          <h2 className="font-display text-title-s font-semibold">Your first week</h2>
+          <p className="text-body text-muted-foreground">About {minutes} minutes a day. Today builds the first plan from these concepts.</p>
+        </CardContent>
+      </Card>
       <div className="flex flex-wrap gap-2">
         {count > 0 && (
           <Button variant="ghost" onClick={onRetake} className="pointer-coarse:h-11">
