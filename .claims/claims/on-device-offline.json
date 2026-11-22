@@ -1,6 +1,6 @@
 {
   "id": "on-device-offline",
-  "desc": "Capable devices tutor for free and offline with on-device Gemini Nano (desktop Chrome 139+ with enough hardware, or a supported Android device); other devices use the cloud automatically; on-device input is limited to about 9K tokens on web and 4,000 on Android.",
+  "desc": "Capable devices tutor for free and offline with Chrome's built-in Gemma 4 model (the hackathon's \"Gemini Nano 4\"): desktop Chrome 158 or later with the Gemma 4 flag, about 3 GB of GPU memory recommended and 20 GB free disk to install; other devices use the cloud automatically; on-device input is limited to about 9K tokens on web and 4,000 on Android.",
   "keywords": [
     "offline",
     "gemini nano",
@@ -10,12 +10,19 @@
     "every device",
     "local model"
   ],
-  "rev": 1,
+  "rev": 2,
   "history": [
     {
       "rev": 1,
       "desc": "Capable devices tutor for free and offline with on-device Gemini Nano (desktop Chrome 139+ with enough hardware, or a supported Android device); other devices use the cloud automatically; on-device input is limited to about 9K tokens on web and 4,000 on Android.",
       "at": "2026-11-19T18:15:05.710Z"
+    },
+    {
+      "rev": 2,
+      "desc": "Capable devices tutor for free and offline with Chrome's built-in Gemma 4 model (the hackathon's \"Gemini Nano 4\"): desktop Chrome 158 or later with the Gemma 4 flag, about 3 GB of GPU memory recommended and 20 GB free disk to install; other devices use the cloud automatically; on-device input is limited to about 9K tokens on web and 4,000 on Android.",
+      "at": "2026-11-22T10:11:04.991Z",
+      "by": "user",
+      "why": "Owner said \"Yes, do both\" on Nov 22, 2026 to updating on-device-offline with the Gemma 4 / Chrome 158 requirements."
     }
   ],
   "mentions": [
@@ -23,7 +30,7 @@
       "id": "m1",
       "kind": "text",
       "path": "PLAN.md",
-      "rev": 1,
+      "rev": 2,
       "anchor": "Capable devices then tutor for free and offline; other devices use the cloud automatically.",
       "line": 4
     },
@@ -31,7 +38,7 @@
       "id": "m2",
       "kind": "text",
       "path": "design/feature-map.html",
-      "rev": 1,
+      "rev": 2,
       "anchor": "Capable devices then tutor for free and offline, and other devices use the cloud automatically.",
       "line": 120
     },
@@ -39,7 +46,7 @@
       "id": "m3",
       "kind": "text",
       "path": "design/feature-map.html",
-      "rev": 1,
+      "rev": 2,
       "anchor": "No cost per question, and works offline",
       "line": 466
     },
@@ -47,7 +54,7 @@
       "id": "m4",
       "kind": "text",
       "path": "docs/architecture/system-design.md",
-      "rev": 1,
+      "rev": 2,
       "anchor": "Core study loop (F4) works with no network after first sync",
       "line": 32
     },
@@ -55,7 +62,7 @@
       "id": "m5",
       "kind": "text",
       "path": "docs/architecture/system-design.md",
-      "rev": 1,
+      "rev": 2,
       "anchor": "Interactive study costs nothing per question on devices with a local model",
       "line": 34
     },
@@ -63,15 +70,15 @@
       "id": "m6",
       "kind": "text",
       "path": "docs/architecture/system-design.md",
-      "rev": 1,
-      "anchor": "Web on-device: Chrome desktop 139+, single-turn, text + JPEG/PNG in, text/JSON out, ~9K tokens, no tools",
+      "rev": 2,
+      "anchor": "| Web on-device: Chrome desktop 158+ (Gemma 4 flag), single-turn, text + JPEG/PNG in, text/JSON out, ~9K tokens, no tools | Hybrid web docs **[verified]** | On-device prompts budgeted to ≤ 6K tokens; chat and tools are cloud-only |",
       "line": 53
     },
     {
       "id": "m7",
       "kind": "text",
       "path": "docs/architecture/system-design.md",
-      "rev": 1,
+      "rev": 2,
       "anchor": "Android on-device: ≤ 4,000 tokens, ≤ 256 output tokens advised",
       "line": 54
     },
@@ -79,16 +86,16 @@
       "id": "m8",
       "kind": "text",
       "path": "docs/architecture/system-design.md",
-      "rev": 1,
-      "anchor": "roughly 22 GB free disk, and a GPU with > 4 GB VRAM or 16 GB RAM",
-      "line": 368,
+      "rev": 2,
+      "anchor": "about 20 GB free disk to install, and about 3 GB of GPU memory recommended",
+      "line": 400,
       "note": "hardware requirement, recalled not verified"
     },
     {
       "id": "m9",
       "kind": "text",
       "path": "docs/architecture/adr/ADR-003-kernel-routing.md",
-      "rev": 1,
+      "rev": 2,
       "anchor": "Kernel must track SDK and platform limits (web ~9K tokens, Android 4K).",
       "line": 53
     },
@@ -96,15 +103,15 @@
       "id": "m10",
       "kind": "text",
       "path": "docs/validation/spikes.md",
-      "rev": 1,
-      "anchor": "| Chrome | 139 or later | 158.0.8127.36 | Pass |",
+      "rev": 2,
+      "anchor": "| Chrome | 158 or later | 158.0.8127.36 | Pass |",
       "line": 20
     },
     {
       "id": "m11",
       "kind": "text",
       "path": "README.md",
-      "rev": 1,
+      "rev": 2,
       "anchor": "Capable devices then tutor for free and offline; other devices use the cloud automatically.",
       "line": 3
     },
@@ -112,15 +119,15 @@
       "id": "m12",
       "kind": "text",
       "path": "README.md",
-      "rev": 1,
-      "anchor": "On-device tutoring needs Chrome 139 or later on a desktop computer with enough memory for the local model.",
+      "rev": 2,
+      "anchor": "- On-device tutoring needs Chrome 158 or later (with the Gemma 4 flag) on a desktop computer with enough GPU memory for the local model.",
       "line": 15
     },
     {
       "id": "m13",
       "kind": "code",
       "path": "packages/kernel/src/limits.ts",
-      "rev": 1,
+      "rev": 2,
       "anchor": "export const ON_DEVICE_TOKEN_LIMIT: Record<Platform, number> = { web: 9216, android: 4000 };",
       "line": 4,
       "block": "6cf9302abee4",
@@ -130,7 +137,7 @@
       "id": "m14",
       "kind": "code",
       "path": "packages/kernel/src/limits.ts",
-      "rev": 1,
+      "rev": 2,
       "anchor": "export const ON_DEVICE_INPUT_BUDGET: Record<Platform, number> = { web: 6000, android: 3000 };",
       "line": 7,
       "block": "202304ca7653",
@@ -140,46 +147,46 @@
       "id": "m15",
       "kind": "text",
       "path": "docs/design/screen-specs.md",
-      "rev": 1,
+      "rev": 2,
       "anchor": "Offline tutoring needs Chrome on a capable desktop or laptop",
-      "line": 564,
+      "line": 581,
       "note": "cloud-only state"
     },
     {
       "id": "m16",
       "kind": "text",
       "path": "apps/web/src/pages/SignIn.tsx",
-      "rev": 1,
-      "note": "sign-in pitch",
+      "rev": 2,
       "anchor": "Tutoring on capable devices.",
-      "line": 24
+      "line": 24,
+      "note": "sign-in pitch"
     },
     {
       "id": "m17",
       "kind": "text",
       "path": "apps/web/src/components/ai/ModelStatus.tsx",
-      "rev": 1,
-      "note": "model status, no local model",
+      "rev": 2,
       "anchor": "Offline tutoring needs Chrome on a capable desktop or laptop.",
-      "line": 62
+      "line": 63,
+      "note": "model status, no local model"
     },
     {
       "id": "m18",
       "kind": "text",
       "path": "apps/web/src/components/ai/ModelStatus.tsx",
-      "rev": 1,
-      "note": "model status, ready",
+      "rev": 2,
       "anchor": "Hints, explanations and grading now run on this device, online or off.",
-      "line": 55
+      "line": 56,
+      "note": "model status, ready"
     },
     {
       "id": "m19",
       "kind": "text",
       "path": "apps/web/src/shell/StatusChips.tsx",
-      "rev": 1,
-      "note": "offline popover",
+      "rev": 2,
       "anchor": "On-device tutoring still works. Your progress is saved on this device and syncs when you're back online.",
-      "line": 34
+      "line": 36,
+      "note": "offline popover"
     }
   ],
   "next": 20

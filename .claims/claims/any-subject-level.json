@@ -1,0 +1,46 @@
+{
+  "id": "any-subject-level",
+  "desc": "A learning workspace for any subject and level; the learner types their own subject and level is optional, with no fixed list of subjects.",
+  "keywords": [
+    "any subject",
+    "any level",
+    "free text subject",
+    "level-agnostic",
+    "bring your own curriculum"
+  ],
+  "rev": 1,
+  "history": [
+    {
+      "rev": 1,
+      "desc": "A learning workspace for any subject and level; the learner types their own subject and level is optional, with no fixed list of subjects.",
+      "at": "2026-11-22T10:12:01.571Z"
+    }
+  ],
+  "mentions": [
+    {
+      "id": "m1",
+      "kind": "text",
+      "path": "README.md",
+      "rev": 1,
+      "anchor": "A learning workspace for any subject and level.",
+      "line": 3
+    },
+    {
+      "id": "m2",
+      "kind": "text",
+      "path": "PLAN.md",
+      "rev": 1,
+      "anchor": "Bring-your-own-curriculum is what makes it level-agnostic and global: the material defines the level.",
+      "line": 38
+    },
+    {
+      "id": "m3",
+      "kind": "text",
+      "path": "docs/design/screen-specs.md",
+      "rev": 1,
+      "anchor": "There is no list of subjects.",
+      "line": 803
+    }
+  ],
+  "next": 4
+}

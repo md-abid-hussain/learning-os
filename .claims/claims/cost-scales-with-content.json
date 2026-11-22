@@ -93,11 +93,20 @@
       "kind": "text",
       "path": "README.md",
       "rev": 1,
-      "note": "README pitch",
       "anchor": "AI cost grows mainly with the amount of content, not the number of students.",
-      "line": 5
+      "line": 5,
+      "note": "README pitch"
+    },
+    {
+      "id": "m10",
+      "kind": "text",
+      "path": "apps/web/src/pages/pack/Listen.tsx",
+      "rev": 1,
+      "note": "Listen audio is made once per pack (PR 54)",
+      "anchor": "Made once and shared: every learner plays the same audio, so it uses the cloud once, not once per learner.",
+      "line": 290
     }
   ],
-  "next": 10,
+  "next": 11,
   "noCode": "No application code exists yet; the on-device share and cloud-call figures are design assumptions until the Hybrid Lab measures them."
 }

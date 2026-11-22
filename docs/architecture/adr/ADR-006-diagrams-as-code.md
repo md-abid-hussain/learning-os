@@ -5,7 +5,7 @@
 **Deciders:** Project owner
 
 ## Context
-Packs need diagrams. Image-generating models require billing, which is only available through the quota account until about Nov 23. Judging happens after that. Media must be small enough for Firestore chunks.
+Packs need diagrams. Image-generating models require billing, which is only available through the quota account until about Nov 24. Judging happens after that. Media must be small enough for Firestore chunks.
 
 ## Decision
 The default diagram path is text: `gemini-4-hydrogen` writes SVG or Mermaid, which is sanitised and stored as text. Image diagrams from Nano Banana models are an optional enrichment, used for the demo packs while credits last and stored as compressed WebP.
@@ -55,5 +55,5 @@ A feature that breaks during judging is worse than a plainer one that works. Opt
 
 ## Action Items
 1. [ ] SVG sanitiser profile and render validation
-2. [ ] Generate image diagrams for the three demo packs before ~Nov 23 and store them in the main project
+2. [ ] Generate image diagrams for the three demo packs before ~Nov 24 and store them in the main project
 3. [ ] Remote Config flag `diagrams.image.enabled`

@@ -150,7 +150,25 @@
       "anchor": "\"cloud-limit-reached\": \"Your workspace has used today's cloud allowance.",
       "line": 43,
       "note": "route reason label"
+    },
+    {
+      "id": "m17",
+      "kind": "text",
+      "path": "apps/web/src/pages/workspace/Policy.tsx",
+      "rev": 1,
+      "note": "limits advisory, applied by the app (PR 37)",
+      "anchor": "This is a guide, not a hard cap: each learner's device counts its own cloud runs, so someone using more than one device can go past it.",
+      "line": 113
+    },
+    {
+      "id": "m18",
+      "kind": "text",
+      "path": "apps/web/src/pages/Snap.tsx",
+      "rev": 1,
+      "note": "Snap cloud-limit message (PR 33)",
+      "anchor": "Your workspace has used today's cloud allowance.",
+      "line": 212
     }
   ],
-  "next": 17
+  "next": 19
 }
