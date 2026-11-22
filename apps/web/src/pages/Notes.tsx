@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { Plus } from "lucide-react";
 import { useAuth } from "@/auth/AuthProvider";
+import { Markdown } from "@/components/Markdown";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
@@ -205,7 +206,11 @@ function NoteCard({ note, concept, workspaceId, showConcept = true }: { note: Lo
       {showConcept && <p className="text-caption text-muted-foreground">{concept}</p>}
       {note.kind === "highlight" && note.anchor && <p className="rounded-md bg-mark px-2 py-1 font-reading text-foreground">{note.anchor}</p>}
       {note.kind !== "highlight" && note.anchor && <p className="rounded-md bg-muted px-2 py-1 font-reading">{note.anchor}</p>}
-      {note.body.trim() && <p className="whitespace-pre-wrap text-body">{note.body}</p>}
+      {note.body.trim() && (
+        <div className="text-body">
+          <Markdown>{note.body}</Markdown>
+        </div>
+      )}
       {note.ranOn && <RunBadge target={note.ranOn} />}
       <p className="flex flex-wrap items-center gap-3 text-caption text-muted-foreground">
         <Link to={to} className="underline-offset-4 hover:underline pointer-coarse:py-3">
