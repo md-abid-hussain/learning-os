@@ -105,6 +105,9 @@ export function Today() {
               </Button>
             )}
             <Button asChild variant="ghost" className="pointer-coarse:h-11">
+              <Link to={`/w/${workspace.id}/onboarding/device`}>Get this device ready</Link>
+            </Button>
+            <Button asChild variant="ghost" className="pointer-coarse:h-11">
               <Link to={`/w/${personalId}/builder/new`}>
                 <Plus aria-hidden />
                 Add your own notes

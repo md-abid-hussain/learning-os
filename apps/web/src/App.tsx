@@ -83,6 +83,7 @@ const TeachBack = lazy(() => import("@/pages/pack/TeachBack").then((m) => ({ def
 const ConceptMap = lazy(() => import("@/pages/pack/ConceptMap").then((m) => ({ default: m.ConceptMap })));
 const Learn = lazy(() => import("@/pages/pack/Learn").then((m) => ({ default: m.Learn })));
 const Listen = lazy(() => import("@/pages/pack/Listen").then((m) => ({ default: m.Listen })));
+const Onboarding = lazy(() => import("@/pages/Onboarding").then((m) => ({ default: m.Onboarding })));
 const KernelLab = lazy(() => import("@/views/KernelLab").then((m) => ({ default: m.KernelLab })));
 const Notes = lazy(() => import("@/pages/Notes").then((m) => ({ default: m.Notes })));
 const Planner = lazy(() => import("@/pages/Planner").then((m) => ({ default: m.Planner })));
@@ -145,6 +146,7 @@ export function App() {
         <Route path="/w/:wid" element={<RootRedirect />} />
 
         <Route path="/w/:wid/welcome" element={inShell(null, <Welcome />)} />
+        <Route path="/w/:wid/onboarding/:step" element={inShell(null, <Later><Onboarding /></Later>)} />
         <Route path="/w/:wid/today" element={inShell("today", <Today />)} />
         <Route path="/w/:wid/planner" element={inShell("planner", <Later><Planner /></Later>)} />
         <Route path="/w/:wid/notes" element={inShell("notes", <Later><Notes /></Later>)} />
