@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import type { Trace } from "@learning-os/kernel";
 import { useAuth } from "@/auth/AuthProvider";
-import { getKernel } from "@/ai/runtime";
+import { cancelQueued, getKernel, onQueuedJobDone } from "@/ai/runtime";
 import { RunBadge } from "@/components/ai/RunBadge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -13,13 +13,21 @@ import { storage } from "@/lib/storage";
 import { useTitle } from "@/lib/useTitle";
 import { useWorkspace } from "@/shell/WorkspaceContext";
 import { GOAL_MINUTES, readGoal, writeGoal } from "@/study/goal";
-import { askRearrange } from "@/study/rearrange";
+import { askRearrange, proposalFromText } from "@/study/rearrange";
 import { useWorkspaceStudy } from "@/study/useWorkspaceStudy";
 import { buildWeek, savedWeekKey, type WeekDay } from "@/study/week";
 import { usePolicy } from "@/workspace/policyStore";
 import { Page, PageHead } from "./Page";
 
-const restKey = (uid: string) => `learning-os:rest-sundays:${uid}`;
+const restAccountKey = (uid: string) => `learning-os:rest-sundays:${uid}`;
+const restWorkspaceKey = (uid: string, workspaceId: string) => `learning-os:rest-sundays:${uid}:${workspaceId}`;
+
+/** This workspace's Sunday choice. When it has none yet, the account choice is kept. */
+function readRest(uid: string, workspaceId: string): boolean {
+  const scoped = storage.get(restWorkspaceKey(uid, workspaceId));
+  if (scoped !== null) return scoped === "1";
+  return storage.get(restAccountKey(uid)) === "1";
+}
 
 /**
  * Planner (S3.10): the next 7 days from the same on-device planner as Today. Changing the goal or resting on Sunday
@@ -31,21 +39,54 @@ export function Planner() {
   const { workspace } = useWorkspace();
   const study = useWorkspaceStudy(workspace);
   const uid = user?.uid ?? "";
-  const [goal, setGoal] = useState(() => readGoal(uid));
-  const [rest, setRest] = useState(() => storage.get(restKey(uid)) === "1");
+  const [goal, setGoal] = useState(() => readGoal(uid, workspace.id));
+  const [rest, setRest] = useState(() => readRest(uid, workspace.id));
   const [open, setOpen] = useState(false);
   const [draftLabel, setDraftLabel] = useState(goal.label);
   const [draftMinutes, setDraftMinutes] = useState(goal.minutes);
   const [asking, setAsking] = useState(false);
-  const [queued, setQueued] = useState(false);
+  const [jobId, setJobId] = useState<string | null>(null);
   const [proposal, setProposal] = useState<{ days: WeekDay[]; trace: Trace } | null>(null);
   const [chosen, setChosen] = useState<WeekDay[] | null>(null);
+  const queuedDays = useRef<WeekDay[] | null>(null);
+  const activeJob = useRef<string | null>(null);
+  const workspaceRef = useRef(workspace.id);
+  workspaceRef.current = workspace.id;
+  const scope = `${uid}\n${workspace.id}`;
+  const scopeSeen = useRef(scope);
   const policy = usePolicy();
 
   const now = useMemo(() => Date.now(), [study, goal, rest]);
   const deviceDays = study.status === "ready" ? buildWeek(study.inputs, now, { restSundays: rest, minutes: goal.minutes }) : null;
   const days = proposal?.days ?? chosen ?? deviceDays;
   const weekStoreKey = uid && deviceDays ? savedWeekKey(uid, workspace.id, now) : "";
+
+  useEffect(() => {
+    if (scopeSeen.current === scope) return;
+    scopeSeen.current = scope;
+    setGoal(readGoal(uid, workspace.id));
+    setRest(readRest(uid, workspace.id));
+    setProposal(null);
+    const pending = activeJob.current;
+    activeJob.current = null;
+    queuedDays.current = null;
+    setJobId(null);
+    if (pending) void cancelQueued(pending);
+  }, [scope, uid, workspace.id]);
+
+  useEffect(() => {
+    if (!jobId) return;
+    return onQueuedJobDone((job, result) => {
+      if (job.id !== activeJob.current) return;
+      const sent = queuedDays.current;
+      activeJob.current = null;
+      queuedDays.current = null;
+      setJobId(null);
+      if (!sent) return;
+      const next = proposalFromText(sent, result.text);
+      if (next && result.trace) setProposal({ days: next, trace: result.trace });
+    });
+  }, [jobId]);
 
   useEffect(() => {
     if (!weekStoreKey) return;
@@ -65,13 +106,35 @@ export function Planner() {
     if (!deviceDays) return;
     const kernel = getKernel();
     if (!kernel) return;
+    const previous = activeJob.current;
+    activeJob.current = null;
+    queuedDays.current = null;
+    setJobId(null);
+    if (previous) void cancelQueued(previous);
     setAsking(true);
-    setQueued(false);
     setProposal(null);
-    const result = await askRearrange(kernel, deviceDays, goal.minutes);
+    const sent = deviceDays;
+    const sentFor = workspace.id;
+    const result = await askRearrange(kernel, sent, goal.minutes);
     setAsking(false);
+    if (workspaceRef.current !== sentFor) {
+      if (result.status === "queued") void cancelQueued(result.jobId);
+      return;
+    }
     if (result.status === "proposal") setProposal(result);
-    else if (result.status === "queued") setQueued(true);
+    else if (result.status === "queued") {
+      queuedDays.current = sent;
+      activeJob.current = result.jobId;
+      setJobId(result.jobId);
+    }
+  }
+
+  function cancelRearrange() {
+    const id = activeJob.current ?? jobId;
+    activeJob.current = null;
+    queuedDays.current = null;
+    setJobId(null);
+    if (id) void cancelQueued(id);
   }
 
   function dropChosen() {
@@ -82,15 +145,15 @@ export function Planner() {
   function toggleRest() {
     const next = !rest;
     setRest(next);
-    if (uid) storage.set(restKey(uid), next ? "1" : "0");
+    if (uid) storage.set(restWorkspaceKey(uid, workspace.id), next ? "1" : "0");
     dropChosen();
     announce("Plan updated");
   }
 
   function saveGoal() {
     const next = { label: draftLabel.trim(), minutes: draftMinutes };
-    if (uid) writeGoal(uid, next);
-    setGoal(uid ? readGoal(uid) : next);
+    if (uid) writeGoal(uid, next, workspace.id);
+    setGoal(uid ? readGoal(uid, workspace.id) : next);
     dropChosen();
     setOpen(false);
     announce("Plan updated");
@@ -187,10 +250,15 @@ export function Planner() {
           </Button>
         )}
         {asking && <p role="status">Asking the cloud…</p>}
-        {queued && (
-          <p role="status" className="text-body">
-            You're offline. This will run when you're back online.
-          </p>
+        {jobId && (
+          <div className="flex flex-wrap items-center gap-2">
+            <p role="status" className="text-body">
+              You're offline. This will run when you're back online.
+            </p>
+            <Button variant="ghost" onClick={cancelRearrange} className="pointer-coarse:h-11">
+              Cancel
+            </Button>
+          </div>
         )}
         {!policy.policy.deviceOnly && (
           <div className="space-y-1">

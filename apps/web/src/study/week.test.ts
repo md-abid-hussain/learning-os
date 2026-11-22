@@ -40,4 +40,13 @@ describe("buildWeek", () => {
     expect(next.map((day) => day.label)).toEqual(days.map((day) => day.label));
     expect(next[0]!.tags.map((tag) => tag.label)).toEqual(["Variables"]);
   });
+
+  it("keeps a rest day when a proposal would turn it into a work day", () => {
+    const days = buildWeek([input()], SUNDAY, { restSundays: true, minutes: 25 });
+    const next = applyProposal(days, days.map(() => ({ tags: ["Variables"], rest: false })));
+    expect(next[0]).toEqual(days[0]);
+    expect(next[0]).toMatchObject({ rest: true, minutes: 0, tags: [] });
+    expect(next[1]!.rest).toBe(false);
+    expect(next[1]!.tags.map((tag) => tag.label)).toEqual(["Variables"]);
+  });
 });

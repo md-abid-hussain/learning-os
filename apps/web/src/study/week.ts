@@ -18,7 +18,8 @@ export interface ProposedDay {
 export function applyProposal(days: readonly WeekDay[], proposal: readonly ProposedDay[]): WeekDay[] {
   return days.map((day, index) => {
     const next = proposal[index];
-    if (!next) return day;
+    // A rest day stays a rest day: a model cannot turn it into a work day.
+    if (!next || day.rest) return day;
     return {
       ...day,
       rest: next.rest,

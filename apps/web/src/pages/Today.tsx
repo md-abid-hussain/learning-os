@@ -51,7 +51,7 @@ export function Today() {
   const study = useWorkspaceStudy(workspace);
   const phone = useViewport() === "phone";
   // The plan is worked out when the screen opens and when the learner's packs or events change.
-  const minutes = user ? readGoal(user.uid).minutes : undefined;
+  const minutes = user ? readGoal(user.uid, workspace.id).minutes : undefined;
   const plan = useMemo(() => (study.status === "ready" ? buildToday(study.inputs, Date.now(), minutes) : null), [study, minutes]);
 
   const showCard = view === "not-set-up" ? !notNow : view === "ready" ? !readyShown : true;

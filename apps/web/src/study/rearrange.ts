@@ -23,14 +23,14 @@ export function rearrangeTask(days: readonly WeekDay[], minutes: number): Task {
 
 export type RearrangeResult =
   | { status: "proposal"; days: WeekDay[]; trace: Trace }
-  | { status: "queued" }
+  | { status: "queued"; jobId: string }
   | { status: "allowance" }
   | { status: "failed" };
 
 export async function askRearrange(kernel: Kernel, days: readonly WeekDay[], minutes: number): Promise<RearrangeResult> {
   try {
     const result = await runStructured(kernel, rearrangeTask(days, minutes), ReplySchema);
-    if (result.status === "queued") return { status: "queued" };
+    if (result.status === "queued") return { status: "queued", jobId: result.jobId };
     const proposal: ProposedDay[] = result.value.days;
     const trace = result.runs.at(-1)?.trace;
     if (!trace) return { status: "failed" };
@@ -39,4 +39,17 @@ export async function askRearrange(kernel: Kernel, days: readonly WeekDay[], min
     if (error instanceof KernelError && error.code === "CLOUD_LIMIT_REACHED") return { status: "allowance" };
     return { status: "failed" };
   }
+}
+
+/** A queued rearrange's text, checked with the same schema, then laid onto these days. Null when it is not that JSON. */
+export function proposalFromText(days: readonly WeekDay[], text: string): WeekDay[] | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  const checked = ReplySchema.safeParse(parsed);
+  if (!checked.success) return null;
+  return applyProposal(days, checked.data.days);
 }

@@ -10,10 +10,10 @@ export interface StudyGoal {
   minutes: number;
 }
 
-const key = (uid: string) => `learning-os:goal:${uid}`;
+const accountKey = (uid: string) => `learning-os:goal:${uid}`;
+const workspaceKey = (uid: string, workspaceId: string) => `learning-os:goal:${uid}:${workspaceId}`;
 
-export function readGoal(uid: string): StudyGoal {
-  const raw = storage.get(key(uid));
+function parseGoal(raw: string | null): StudyGoal {
   if (!raw) return { label: "", minutes: DEFAULT_MINUTES };
   try {
     const value = JSON.parse(raw) as { label?: unknown; minutes?: unknown };
@@ -25,7 +25,21 @@ export function readGoal(uid: string): StudyGoal {
   }
 }
 
-export function writeGoal(uid: string, goal: StudyGoal) {
+/**
+ * The goal for this workspace when one has been saved there. Otherwise the account goal, so a choice made
+ * before workspaces were stored on their own key is kept. `readGoal(uid)` still reads only the account goal.
+ */
+export function readGoal(uid: string, workspaceId?: string): StudyGoal {
+  if (workspaceId) {
+    const scoped = storage.get(workspaceKey(uid, workspaceId));
+    if (scoped !== null) return parseGoal(scoped);
+  }
+  return parseGoal(storage.get(accountKey(uid)));
+}
+
+/** Saves on the workspace key when a workspace is given, and on the account key when it is not. */
+export function writeGoal(uid: string, goal: StudyGoal, workspaceId?: string) {
   const minutes = GOAL_MINUTES.includes(goal.minutes as (typeof GOAL_MINUTES)[number]) ? goal.minutes : DEFAULT_MINUTES;
-  storage.set(key(uid), JSON.stringify({ label: goal.label.trim().slice(0, 80), minutes }));
+  const payload = JSON.stringify({ label: goal.label.trim().slice(0, 80), minutes });
+  storage.set(workspaceId ? workspaceKey(uid, workspaceId) : accountKey(uid), payload);
 }
