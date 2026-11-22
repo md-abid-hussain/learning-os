@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router";
 import { useAuth } from "@/auth/AuthProvider";
-import { prepareDevice } from "@/ai/runtime";
+import { getKernel, prepareDevice, useRuntime } from "@/ai/runtime";
 import { ModelStatus } from "@/components/ai/ModelStatus";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,6 +13,7 @@ import { useWorkspace } from "@/shell/WorkspaceContext";
 import { MasteryMeter } from "@/components/study/MasteryMeter";
 import { Card, CardContent } from "@/components/ui/card";
 import { GOAL_MINUTES, readGoal, writeGoal } from "@/study/goal";
+import { gradeAnswer } from "@/study/grading";
 import { conceptRows } from "@/study/overview";
 import type { TodayInput } from "@/study/today";
 import { isOnboardingStep, quickCheck, type OnboardingStep } from "@/study/onboarding";
@@ -21,6 +22,7 @@ import { stateDocId } from "@learning-os/schema";
 import { loadStudyState, recordStudyEvent } from "@/study/learner";
 import { useStudyDeps } from "@/study/useStudyDeps";
 import { useWorkspaceStudy } from "@/study/useWorkspaceStudy";
+import { usePolicy } from "@/workspace/policyStore";
 import { Page, PageHead } from "./Page";
 
 const STEP_INDEX: Record<OnboardingStep, number> = { device: 1, goal: 2, "quick-check": 3, start: 4 };
@@ -29,7 +31,7 @@ interface PendingAnswer {
   packId: string;
   conceptId: string;
   questionId: string;
-  outcome: "correct" | "incorrect";
+  outcome: "correct" | "partial" | "incorrect";
 }
 
 interface GoalDraft {
@@ -58,7 +60,10 @@ function Steps({ step }: { step: OnboardingStep }) {
   const study = useWorkspaceStudy(workspace);
   const deps = useStudyDeps();
   const packs = study.status === "ready" ? study.inputs.map((input) => input.pack) : [];
-  const questions = useMemo(() => quickCheck(packs), [study]);
+  const policy = usePolicy();
+  const runtime = useRuntime();
+  const askWritten = !policy.policy.deviceOnly || runtime.device === "ready";
+  const questions = useMemo(() => quickCheck(packs, 8, askWritten), [study, askWritten]);
   const [known, setKnown] = useState(0);
   const [skipped, setSkipped] = useState(0);
   const [round, setRound] = useState(0);
@@ -96,7 +101,8 @@ function Steps({ step }: { step: OnboardingStep }) {
             if (result === "correct") setKnown((count) => count + 1);
             if (result === "skip") setSkipped((count) => count + 1);
             if (result !== "skip") {
-              setAnswers((current) => [...current, { packId: item.packId, conceptId: item.conceptId, questionId: item.questionId, outcome: result === "correct" ? "correct" : "incorrect" }]);
+              const outcome = result === "correct" ? "correct" : result === "partial" ? "partial" : "incorrect";
+              setAnswers((current) => [...current, { packId: item.packId, conceptId: item.conceptId, questionId: item.questionId, outcome }]);
             }
           }}
           onNext={() => go("start")}
@@ -241,10 +247,18 @@ function GoalStep({ draft, onDraft, uid, onBack, onNext }: { draft: GoalDraft; o
   );
 }
 
-function CheckStep({ questions, onAnswer, onNext }: { questions: ReturnType<typeof quickCheck>; onAnswer(result: "correct" | "wrong" | "skip", item: ReturnType<typeof quickCheck>[number]): void; onNext(): void }) {
+function CheckStep({ questions, onAnswer, onNext }: { questions: ReturnType<typeof quickCheck>; onAnswer(result: "correct" | "wrong" | "partial" | "skip", item: ReturnType<typeof quickCheck>[number]): void; onNext(): void }) {
   const [index, setIndex] = useState(0);
   const [choice, setChoice] = useState<string | null>(null);
+  const [text, setText] = useState("");
+  const [grading, setGrading] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
   const question = questions[index];
+  useEffect(() => {
+    setText("");
+    setChoice(null);
+    setNote(null);
+  }, [index]);
   if (!question) {
     return (
       <>
@@ -256,42 +270,77 @@ function CheckStep({ questions, onAnswer, onNext }: { questions: ReturnType<type
     );
   }
   const letters = "ABCDEFGH";
-  function advance(result: "correct" | "wrong" | "skip") {
+  function advance(result: "correct" | "wrong" | "partial" | "skip") {
     if (!question) return;
     onAnswer(result, question);
     setChoice(null);
+    setText("");
     if (index + 1 >= questions.length) onNext();
     else setIndex((value) => value + 1);
+  }
+  async function submitWritten() {
+    if (!question || question.kind !== "written" || grading) return;
+    const kernel = getKernel();
+    if (!kernel || !text.trim()) {
+      advance("skip");
+      return;
+    }
+    setGrading(true);
+    setNote("Checking against the rubric…");
+    try {
+      const result = await gradeAnswer(kernel, question.question, text.trim(), { language: question.language });
+      if (result.status === "done") {
+        const outcome = result.grade.outcome;
+        advance(outcome === "correct" ? "correct" : outcome === "partial" ? "partial" : "wrong");
+      } else advance("skip");
+    } catch {
+      setNote("Written answers will be checked when you're back online.");
+      advance("skip");
+    } finally {
+      setGrading(false);
+    }
   }
   return (
     <>
       <PageHead title="A few quick questions" sub={`${index + 1} of ${questions.length}. It isn't a test, and skipping is fine. ${question.conceptTitle}.`} />
-      <fieldset
-        className="space-y-2"
-        onKeyDown={(event) => {
-          const letter = event.key.toLowerCase();
-          const optionIndex = "abcdefgh".indexOf(letter);
-          const option = optionIndex >= 0 ? question.options[optionIndex] : undefined;
-          if (!option) return;
-          event.preventDefault();
-          setChoice(option);
-        }}
-      >
-        <legend className="text-body font-medium">{question.stem}</legend>
-        {question.options.map((option, optionIndex) => (
-          <label key={option} className="flex items-start gap-2 rounded-md border bg-card p-3 pointer-coarse:min-h-11">
-            <input type="radio" name="check" checked={choice === option} onChange={() => setChoice(option)} />
-            <span>
-              {letters[optionIndex]}. {option}
-            </span>
-          </label>
-        ))}
-      </fieldset>
+      {question.kind === "written" ? (
+        <label className="block space-y-2">
+          <span className="text-body font-medium">{question.stem}</span>
+          <textarea value={text} onChange={(event) => setText(event.target.value)} rows={4} className="w-full rounded-md border bg-transparent px-3 py-2 text-body pointer-coarse:min-h-11" />
+        </label>
+      ) : (
+        <fieldset
+          className="space-y-2"
+          onKeyDown={(event) => {
+            const letter = event.key.toLowerCase();
+            const optionIndex = "abcdefgh".indexOf(letter);
+            const option = optionIndex >= 0 ? question.options[optionIndex] : undefined;
+            if (!option) return;
+            event.preventDefault();
+            setChoice(option);
+          }}
+        >
+          <legend className="text-body font-medium">{question.stem}</legend>
+          {question.options.map((option, optionIndex) => (
+            <label key={option} className="flex items-start gap-2 rounded-md border bg-card p-3 pointer-coarse:min-h-11">
+              <input type="radio" name="check" checked={choice === option} onChange={() => setChoice(option)} />
+              <span>
+                {letters[optionIndex]}. {option}
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      )}
+      {note && <p role="status">{note}</p>}
       <div className="flex flex-wrap gap-2">
-        <Button variant="ghost" onClick={() => advance("skip")} className="pointer-coarse:h-11">
+        <Button variant="ghost" onClick={() => advance("skip")} disabled={grading} className="pointer-coarse:h-11">
           I don't know yet
         </Button>
-        <Button disabled={choice === null} onClick={() => advance(choice === question.answer ? "correct" : "wrong")} className="pointer-coarse:h-11">
+        <Button
+          disabled={grading || (question.kind === "written" ? text.trim() === "" : choice === null)}
+          onClick={() => (question.kind === "written" ? void submitWritten() : advance(choice === question.answer ? "correct" : "wrong"))}
+          className="pointer-coarse:h-11"
+        >
           {index + 1 >= questions.length ? "See where you're starting" : "Next"}
         </Button>
       </div>
