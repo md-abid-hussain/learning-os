@@ -82,7 +82,7 @@ describe("Cards", () => {
     const answer = document.querySelector("section[aria-label=Answer]")!;
     expect(answer.hasAttribute("inert")).toBe(true);
     expect(front.hasAttribute("inert")).toBe(false);
-    expect(screen.getByText("Cards work with no internet. Mistakes from practice and Snap & Solve become cards automatically.")).toBeTruthy();
+    expect(screen.getByText("Cards work with no internet. A wrong answer in practice becomes a card automatically.")).toBeTruthy();
   });
 
   it("turns the card, shows four ratings with the scheduler's intervals, and writes card_reviewed with the pressed rating", async () => {

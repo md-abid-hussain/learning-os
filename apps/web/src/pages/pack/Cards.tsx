@@ -23,7 +23,7 @@ const RATINGS = [
   { rating: 4, key: "easy", label: "Easy" },
 ] as const;
 
-const FOOTNOTE = "Cards work with no internet. Mistakes from practice and Snap & Solve become cards automatically.";
+const FOOTNOTE = "Cards work with no internet. A wrong answer in practice becomes a card automatically.";
 
 /**
  * Cards (S3.7): spaced repetition over the flashcards that wrong answers made, scheduled by FSRS on this device. No Kernel call,
@@ -83,7 +83,7 @@ function NoneDue({ nextDue, anywayAvailable, onAnyway }: { nextDue?: number; any
           </EmptyMedia>
           <h2 className="font-display text-title-s font-semibold">No cards due</h2>
           <EmptyDescription>
-            New mistakes from practice and Snap & Solve become cards automatically.
+            A wrong answer in practice becomes a card automatically.
             {nextDue !== undefined && ` Next review in ${formatInterval(nextDue - Date.now())}.`}
           </EmptyDescription>
         </EmptyHeader>
@@ -205,10 +205,10 @@ interface FlashCardProps {
 function FlashCard({ card, number, total, flipped, onFlip, showRef, answerRef }: FlashCardProps) {
   const { front, back } = cardFace(card.question);
   const titleId = `card-q-${card.question.id}`;
-  const face = "col-start-1 row-start-1 flex min-h-[320px] flex-col gap-4 rounded-lg border bg-card p-5 transition duration-[320ms] motion-reduce:transition-opacity max-[599px]:min-h-[420px]";
+  const face = "col-start-1 row-start-1 flex min-h-[320px] min-w-0 flex-col gap-4 break-words rounded-lg border bg-card p-5 transition duration-[320ms] motion-reduce:transition-opacity max-[599px]:min-h-[420px]";
   return (
-    <div className="grid">
-      <section aria-labelledby={titleId} inert={flipped} aria-hidden={flipped} className={cn(face, flipped ? "pointer-events-none opacity-0 motion-safe:[transform:rotateY(90deg)]" : "opacity-100")}>
+    <div className="grid min-w-0 overflow-hidden [perspective:1000px]">
+      <section aria-labelledby={titleId} inert={flipped} aria-hidden={flipped} className={cn(face, "min-w-0 [backface-visibility:hidden]", flipped ? "pointer-events-none opacity-0 motion-safe:[transform:rotateY(90deg)]" : "opacity-100")}>
         <p className="text-caption font-medium uppercase tracking-wide text-muted-foreground">
           {card.conceptTitle} · Card {number} of {total}
         </p>
@@ -227,7 +227,7 @@ function FlashCard({ card, number, total, flipped, onFlip, showRef, answerRef }:
         aria-label="Answer"
         inert={!flipped}
         aria-hidden={!flipped}
-        className={cn(face, !flipped ? "pointer-events-none opacity-0 motion-safe:[transform:rotateY(-90deg)]" : "opacity-100")}
+        className={cn(face, "min-w-0 [backface-visibility:hidden]", !flipped ? "pointer-events-none opacity-0 motion-safe:[transform:rotateY(-90deg)]" : "opacity-100")}
       >
         <p className="text-caption font-medium uppercase tracking-wide text-muted-foreground">Answer</p>
         <div ref={answerRef} tabIndex={-1} className="font-serif text-reader outline-none">

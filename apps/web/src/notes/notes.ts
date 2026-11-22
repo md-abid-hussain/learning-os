@@ -25,6 +25,8 @@ export interface NotesStore {
   add(note: LocalNote): Promise<void>;
   /** The notes of one pack in one workspace, newest first. */
   list(workspaceId: string, packId: string): Promise<LocalNote[]>;
+  /** Every note in one workspace, newest first. */
+  listWorkspace(workspaceId: string): Promise<LocalNote[]>;
   remove(id: string): Promise<void>;
 }
 
@@ -36,6 +38,12 @@ export class MemoryNotesStore implements NotesStore {
   async list(workspaceId: string, packId: string) {
     return [...this.notes.values()]
       .filter((n) => n.workspaceId === workspaceId && n.packId === packId)
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .map((n) => structuredClone(n));
+  }
+  async listWorkspace(workspaceId: string) {
+    return [...this.notes.values()]
+      .filter((n) => n.workspaceId === workspaceId)
       .sort((a, b) => b.createdAt - a.createdAt)
       .map((n) => structuredClone(n));
   }
@@ -62,6 +70,9 @@ export class DexieNotesStore implements NotesStore {
   }
   async list(workspaceId: string, packId: string) {
     return (await this.db.notes.where("[workspaceId+packId]").equals([workspaceId, packId]).toArray()).sort((a, b) => b.createdAt - a.createdAt);
+  }
+  async listWorkspace(workspaceId: string) {
+    return (await this.db.notes.filter((note) => note.workspaceId === workspaceId).toArray()).sort((a, b) => b.createdAt - a.createdAt);
   }
   async remove(id: string) {
     await this.db.notes.delete(id);

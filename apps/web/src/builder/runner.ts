@@ -122,8 +122,13 @@ export async function startBuild(job: BuilderJob, sources: SourceInput[]): Promi
   const profile = loadProfiles().find((p) => p.id === job.profileId) ?? loadProfiles()[0];
   if (!profile) return publish({ ...idle(job.id), error: "No subject profile is available." });
   const saved: BuilderJob = { ...job, kind: "build", updatedAt: Date.now() };
-  await saveSources(job.id, sources);
-  await saveJob(saved);
+  try {
+    await saveSources(job.id, sources);
+    await saveJob(saved);
+  } catch {
+    publish({ ...idle(job.id), error: "The sources couldn't be saved on this device. Free some space and try again." });
+    return;
+  }
   await execute(saved, (builder, signal) =>
     builder.start({
       sources,

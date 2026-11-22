@@ -7,6 +7,7 @@ import {
   ANSWER_STYLES,
   PROFILE_FOR_STYLE,
   styleOfProfile,
+  resolveBuildProfile,
   suggestAnswerStyle,
   DEFAULT_PROFILE_ID,
   SubjectProfileSchema,
@@ -243,6 +244,15 @@ describe("answer styles", () => {
     expect(styleOfProfile("science")).toBe("calculations");
     expect(styleOfProfile("something-new")).toBe("facts");
     expect(styleOfProfile(undefined)).toBe("facts");
+  });
+
+  it("builds with the detected profile, and switches only when the person picks a different answer style", () => {
+    expect(resolveBuildProfile(profiles, MATERIAL.medicine!, null).id).toBe("medicine");
+    expect(resolveBuildProfile(profiles, MATERIAL.science!, null).id).toBe("science");
+    // Confirming the suggested style keeps the specific profile. School maths is the calculations fallback, not this chapter.
+    expect(resolveBuildProfile(profiles, MATERIAL.science!, "calculations").id).toBe("science");
+    expect(resolveBuildProfile(profiles, MATERIAL.medicine!, "written").id).toBe("humanities");
+    expect(resolveBuildProfile(profiles, "Notes about my week", null).id).toBe("general");
   });
 
   it("suggests a style from the subject and notes, and nothing when they point nowhere", () => {

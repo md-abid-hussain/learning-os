@@ -1656,11 +1656,11 @@ Shared rules for every screen in this wave:
 | Back | Space or "Show answer" | Side label "Answer · from slide 14"; answer in the reading face; rating row "Again" "under a minute · key 1", "Hard" "10 minutes · key 2", "Good" "3 days · key 3", "Easy" "8 days · key 4". |
 | Rated | After a rating | Next card slides in; Toast "Next review in 3 days" (interval of the chosen rating). |
 | Session done | Last due card rated | Success icon, heading "12 cards reviewed", text "Next cards are due tomorrow (5). Hardest today: afterload.", button "Back to Today". |
-| Nothing due | Cards tab with no due cards | EmptyState: heading "No cards due", text "New mistakes from practice and Snap & Solve become cards automatically. Next review: tomorrow.", ghost button "Review anyway". |
+| Nothing due | Cards tab with no due cards | EmptyState: heading "No cards due", text "A wrong answer in practice becomes a card automatically." Then, when a later card exists, " Next review in …". Ghost button "Review anyway". |
 
 **Copy**
 - Pack bar: "Library", "Cardiac output and its regulation", "Available offline"; route tabs as in S3.4.
-- Footnote "Cards work with no internet. Mistakes from practice and Snap & Solve become cards automatically."
+- Footnote "Cards work with no internet. A wrong answer in practice becomes a card automatically."
 - Button "Show answer"; front hint "Show the answer with the button or Space".
 - Board intro: "Spaced repetition runs entirely on the device: no AI, no network."
 - Interval labels on rating buttons come from the FSRS schedule for that card; the drawn values are sample data.

@@ -108,6 +108,16 @@ export function BuildProgress() {
       </Page>
     );
   }
+  if (!job && !report && live.error) {
+    return (
+      <Page>
+        <Alert variant="destructive" role="alert">
+          <AlertTitle>The build didn't start</AlertTitle>
+          <AlertDescription className="text-foreground">{live.error}</AlertDescription>
+        </Alert>
+      </Page>
+    );
+  }
   if (!job && !report) {
     return (
       <Page>

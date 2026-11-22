@@ -1,7 +1,7 @@
 import { isAbortError, runStructured, type Kernel } from "@learning-os/kernel";
 import { z } from "zod";
 import { shortHash } from "./ids";
-import { DEFAULT_PROFILE_ID, styleOfProfile, type AnswerStyle, type SubjectProfile } from "./profiles";
+import { DEFAULT_PROFILE_ID, PROFILE_FOR_STYLE, profileById, styleOfProfile, type AnswerStyle, type SubjectProfile } from "./profiles";
 import { cleanSetting, delimitSource, renderTemplate, systemFor, type PromptSet } from "./prompts";
 
 /**
@@ -116,4 +116,18 @@ export async function detectProfile(input: DetectInput): Promise<ProfileDetectio
 export function suggestAnswerStyle(profiles: Record<string, SubjectProfile>, material: string): AnswerStyle | undefined {
   const id = detectByKeywords(profiles, material);
   return id ? styleOfProfile(id) : undefined;
+}
+
+/**
+ * Which profile a build uses. A detected subject (medicine, science, and the rest) is kept when the person leaves the
+ * suggested answer style alone, including when they confirm that same style. Picking a different style uses that style's
+ * profile. Nothing detected falls back to the general profile.
+ */
+export function resolveBuildProfile(profiles: Record<string, SubjectProfile>, material: string, chosen: AnswerStyle | null): SubjectProfile {
+  const detectedId = detectByKeywords(profiles, material);
+  const detected = detectedId ? profiles[detectedId] : undefined;
+  if (chosen && !(detected && styleOfProfile(detected.id) === chosen)) {
+    return profiles[PROFILE_FOR_STYLE[chosen]] ?? detected ?? profileById(profiles, undefined);
+  }
+  return detected ?? profileById(profiles, DEFAULT_PROFILE_ID);
 }
