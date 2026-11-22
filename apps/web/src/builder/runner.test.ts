@@ -4,6 +4,7 @@ import { PackSchema } from "@learning-os/schema";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import sample from "@/packs/samples/sample-math-8.json";
 import { loadJob, loadSources, type BuilderJob } from "@/ai/buildStore";
+import { getPackRepository } from "@/packs/store";
 
 vi.mock("@/ai/runtime", () => ({ getKernel: () => null, getModelRoutes: () => null }));
 const { cancelBuild, getSnapshot, isRunning, resumeBuild, setRunnerDeps, startBuild } = await import("./runner");
@@ -58,6 +59,18 @@ describe("the build runner", () => {
     cancelBuild("lin-1");
     await run;
     expect(seen?.aborted).toBe(true);
+  });
+
+  it("keeps concept and question ids when the same pack is built again", async () => {
+    const again = PackSchema.parse({ ...pack, id: "lin-again" });
+    await getPackRepository().save("w", again, { origin: "local", version: 1 });
+    const start = vi.fn(async () => outcome("complete"));
+    setRunnerDeps({ createBuilder: () => fakeBuilder({ start: start as never }) });
+    await startBuild({ ...job, id: "lin-again" }, [{ kind: "text", id: "pasted", text: "hello" }]);
+    const options = (start.mock.calls[0]?.[0] as { options: { previous?: { packId: string; concepts: { id: string }[]; questions: { id: string }[] } } }).options;
+    expect(options.previous?.packId).toBe("lin-again");
+    expect(options.previous?.concepts.map((concept) => concept.id)).toEqual(again.concepts.map((concept) => concept.id));
+    expect(options.previous?.questions.map((question) => question.id)).toEqual(again.questions.map((question) => question.id));
   });
 
   it("says plainly when a resume has lost its sources, and never shows the builder's own error text", async () => {

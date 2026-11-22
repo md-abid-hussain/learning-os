@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { buildReport, createPackBuilder, type BuildOutcome, type BuildReport, type PackBuilder, type SourceInput } from "@learning-os/pack-builder";
+import { buildReport, createPackBuilder, previousFromPack, type BuildOutcome, type BuildReport, type PackBuilder, type SourceInput } from "@learning-os/pack-builder";
 import type { Pack } from "@learning-os/schema";
 import { getKernel, getModelRoutes } from "@/ai/runtime";
 import { loadProfiles, loadPromptSet } from "@/ai/packBuilderData";
@@ -129,12 +129,24 @@ export async function startBuild(job: BuilderJob, sources: SourceInput[]): Promi
     publish({ ...idle(job.id), error: "The sources couldn't be saved on this device. Free some space and try again." });
     return;
   }
+  const stored = await getPackRepository().get(job.workspaceId, job.id).catch(() => null);
+  const previous = stored ? previousFromPack(stored.pack) : undefined;
   await execute(saved, (builder, signal) =>
     builder.start({
       sources,
       buildId: job.id,
       signal,
-      options: { title: job.title, packId: job.id, profile, ...(job.subject ? { subject: job.subject } : {}), level: job.level, language: job.language, tier: job.tier, steps: job.steps },
+      options: {
+        title: job.title,
+        packId: job.id,
+        profile,
+        ...(job.subject ? { subject: job.subject } : {}),
+        level: job.level,
+        language: job.language,
+        tier: job.tier,
+        steps: job.steps,
+        ...(previous ? { previous } : {}),
+      },
     }),
   );
 }
