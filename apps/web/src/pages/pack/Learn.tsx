@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { ArrowLeft, ArrowRight, Clock, Globe, Headphones, MessageCircleQuestion, X } from "lucide-react";
+import type { Trace } from "@learning-os/kernel";
 import { cancelQueued } from "@/ai/runtime";
 import { explainTask, isEnglish } from "@/ai/tutorTasks";
 import { EXPLAIN_VARIANTS, VARIANT_ANOTHER, VARIANT_LABEL, type ExplainVariant } from "@/ai/tutorPrompts";
-import { useKernelRun } from "@/ai/useKernelRun";
+import { useKernelRun, type KernelRunState } from "@/ai/useKernelRun";
 import { usePlannedRun } from "@/ai/usePlannedRun";
 import { RunHint } from "@/components/ai/RunBadge";
 import { StreamText } from "@/components/ai/StreamText";
@@ -40,6 +41,52 @@ function savedLevel(): Level {
   return LEVELS.some((l) => l.value === value) ? (value as Level) : "standard";
 }
 
+/** A finished explanation for this visit. Kept in the tab so a remount (the page stays on the same concept) does not drop it. */
+interface SavedExplain {
+  v: 1;
+  variant: ExplainVariant;
+  subject: string;
+  text: string;
+  trace: Trace;
+}
+
+function explainKey(workspaceId: string, packId: string, conceptId: string, level: Level): string {
+  return `learning-os:explain:${workspaceId}:${packId}:${conceptId}:${level}`;
+}
+
+function readExplain(workspaceId: string, packId: string, conceptId: string, level: Level): SavedExplain | null {
+  try {
+    const raw = sessionStorage.getItem(explainKey(workspaceId, packId, conceptId, level));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<SavedExplain>;
+    if (parsed.v !== 1 || typeof parsed.text !== "string" || parsed.text.length === 0 || !parsed.trace || typeof parsed.subject !== "string") return null;
+    if (!EXPLAIN_VARIANTS.includes(parsed.variant as ExplainVariant)) return null;
+    return parsed as SavedExplain;
+  } catch {
+    return null;
+  }
+}
+
+function writeExplain(workspaceId: string, packId: string, conceptId: string, level: Level, saved: SavedExplain): void {
+  try {
+    sessionStorage.setItem(explainKey(workspaceId, packId, conceptId, level), JSON.stringify(saved));
+  } catch {
+    // The tab refused the write (private mode, or it is full). The answer still shows until the page is left.
+  }
+}
+
+function clearExplain(workspaceId: string, packId: string, conceptId: string, level: Level): void {
+  try {
+    sessionStorage.removeItem(explainKey(workspaceId, packId, conceptId, level));
+  } catch {
+    // Nothing stored, or the tab blocked storage.
+  }
+}
+
+function savedRun(saved: SavedExplain): KernelRunState {
+  return { status: "done", text: saved.text, plannedTarget: saved.trace.target, trace: saved.trace, rejected: null, jobId: null, sources: [], supports: [] };
+}
+
 /**
  * Learn (S3.4): a concept's explanation at the learner's chosen level, straight from the pack (no AI, no badge), its diagrams
  * and worked examples, and "explain it another way" on the selected words. The explanations stream through the Kernel: on this
@@ -69,14 +116,25 @@ export function Learn() {
   }, [concept, record]);
 
   // A new concept or level is a new passage: drop the selection and any explanation of the old one.
+  // The callbacks stay in refs so a shell re-render (the device-status chip updates on its own) cannot
+  // run this again and wipe an explanation the learner did not close.
   const run = useKernelRun();
   const { reset } = run;
   const { reset: resetAsks } = asks;
+  const dropRef = useRef({ clear, reset, resetAsks });
+  dropRef.current = { clear, reset, resetAsks };
+  const placeRef = useRef({ workspaceId, packId: stored.packId, conceptId, level });
   useEffect(() => {
-    clear();
-    reset();
-    resetAsks();
-  }, [conceptId, level, clear, reset, resetAsks]);
+    const drop = dropRef.current;
+    drop.clear();
+    drop.reset();
+    drop.resetAsks();
+    const prev = placeRef.current;
+    const same =
+      prev.workspaceId === workspaceId && prev.packId === stored.packId && prev.conceptId === conceptId && prev.level === level;
+    if (!same) clearExplain(prev.workspaceId, prev.packId, prev.conceptId, prev.level);
+    placeRef.current = { workspaceId, packId: stored.packId, conceptId, level };
+  }, [conceptId, level, workspaceId, stored.packId]);
 
   // "Ask about this" opens the panel (`?panel=ask`, so Back closes it) with the selection quoted, and the cursor in the input.
   const openAsk = (passage: string) => {
@@ -174,6 +232,9 @@ export function Learn() {
       <Explainer
         barRef={barRef}
         run={run}
+        workspaceId={workspaceId}
+        packId={stored.packId}
+        level={level}
         conceptId={concept.id}
         conceptTitle={concept.title}
         language={pack.language}
@@ -233,6 +294,9 @@ export function Learn() {
 interface ExplainerProps {
   barRef: React.RefObject<HTMLDivElement | null>;
   run: ReturnType<typeof useKernelRun>;
+  workspaceId: string;
+  packId: string;
+  level: Level;
   conceptId: string;
   conceptTitle: string;
   language: string;
@@ -245,11 +309,16 @@ interface ExplainerProps {
 }
 
 /** The explain bar and its result. Everything here that starts a model call goes through the Kernel. */
-function Explainer({ barRef, run, conceptId, conceptTitle, language, passage, selection, context, onAsk }: ExplainerProps) {
-  const { pack, record } = usePack();
+function Explainer({ barRef, run, workspaceId, packId, level, conceptId, conceptTitle, language, passage, selection, context, onAsk }: ExplainerProps) {
+  const { record } = usePack();
   const { state, run: start, stop, reset } = run;
-  const [last, setLast] = useState<{ variant: ExplainVariant; passage: string; previous?: string; subject: string } | null>(null);
+  const [last, setLast] = useState<{ variant: ExplainVariant; passage: string; previous?: string; subject: string; level: Level } | null>(null);
   const recorded = useRef<string | null>(null);
+  // Close hides the answer for good. A remount that the learner did not ask for (device status, a pack reload) leaves this false and shows the saved one.
+  const closed = useRef(false);
+  useEffect(() => {
+    closed.current = false;
+  }, [workspaceId, packId, conceptId, level]);
 
   const build = useCallback(
     (variant: ExplainVariant, from: string, previous?: string) => explainTask({ conceptTitle, variant, passage: from, context, language, previous }),
@@ -263,8 +332,17 @@ function Explainer({ barRef, run, conceptId, conceptTitle, language, passage, se
   const ask = (variant: ExplainVariant, previous?: string) => {
     // What the overline names: the selected words (plain text from the page), or the concept when the whole explanation is meant.
     const subject = selection ? (selection.length > 60 ? `${selection.slice(0, 60)}…` : selection) : conceptTitle;
-    setLast({ variant, passage, previous, subject });
+    closed.current = false;
+    clearExplain(workspaceId, packId, conceptId, level);
+    setLast({ variant, passage, previous, subject, level });
     void start(build(variant, passage, previous));
+  };
+
+  const dismiss = () => {
+    closed.current = true;
+    clearExplain(workspaceId, packId, conceptId, level);
+    setLast(null);
+    reset();
   };
 
   const retry = () => {
@@ -302,16 +380,21 @@ function Explainer({ barRef, run, conceptId, conceptTitle, language, passage, se
     return () => clearTimeout(timer);
   }, [wantsSimpler, setParams]);
 
-  // A finished explanation counts as the concept explained, with how long it took.
+  // A finished explanation counts as the concept explained, with how long it took, and stays for this visit.
   useEffect(() => {
-    if (state.status !== "done" || !state.trace || recorded.current === state.trace.taskId) return;
+    if (state.status !== "done" || !state.trace || !last || last.level !== level || recorded.current === state.trace.taskId) return;
     recorded.current = state.trace.taskId;
+    writeExplain(workspaceId, packId, conceptId, level, { v: 1, variant: last.variant, subject: last.subject, text: state.text, trace: state.trace });
     void record({ conceptId, type: "explained", durationMs: Math.round(state.trace.latencyMs), ranOn: state.trace.target });
     announce(`${state.trace.target === "device" ? "Explained on this device" : "Explained by the cloud"}.`);
-  }, [state.status, state.trace, record, conceptId]);
+  }, [state.status, state.trace, state.text, last, record, conceptId, workspaceId, packId, level]);
+
+  const kept = state.status === "idle" && !closed.current ? readExplain(workspaceId, packId, conceptId, level) : null;
+  const live = kept ? savedRun(kept) : state;
+  const shown = last ?? (kept ? { variant: kept.variant, passage, subject: kept.subject } : null);
 
   const english = isEnglish(language);
-  const showLanguageNote = state.status === "done" && !english;
+  const showLanguageNote = live.status === "done" && !english;
 
   return (
     <section aria-labelledby="explain-title" className="space-y-3">
@@ -354,31 +437,31 @@ function Explainer({ barRef, run, conceptId, conceptTitle, language, passage, se
       </p>
 
       <StreamText
-        state={state}
+        state={live}
         onStop={stop}
         onRetry={retry}
         onUseCloud={cloudAvailable ? useCloud : undefined}
         onCancel={state.jobId ? () => void cancelQueued(state.jobId!).then(reset) : undefined}
         lang={english ? undefined : language}
-        header={last && state.status !== "idle" ? `${VARIANT_LABEL[last.variant]} · ${last.subject}` : undefined}
+        header={shown && live.status !== "idle" ? `${VARIANT_LABEL[shown.variant]} · ${shown.subject}` : undefined}
         actions={
-          last ? (
+          shown && live.status === "done" ? (
             <>
-              {last.variant !== "simpler" ? (
+              {shown.variant !== "simpler" ? (
                 <>
-                  <Button size="sm" variant="secondary" onClick={() => ask("simpler", state.text)} className="pointer-coarse:h-11">
+                  <Button size="sm" variant="secondary" onClick={() => ask("simpler", live.text)} className="pointer-coarse:h-11">
                     Simpler
                   </Button>
-                  <Button size="sm" variant="secondary" onClick={() => ask(last.variant, state.text)} className="pointer-coarse:h-11">
-                    {VARIANT_ANOTHER[last.variant]}
+                  <Button size="sm" variant="secondary" onClick={() => ask(shown.variant, live.text)} className="pointer-coarse:h-11">
+                    {VARIANT_ANOTHER[shown.variant]}
                   </Button>
                 </>
               ) : (
-                <Button size="sm" variant="secondary" onClick={() => ask("simpler", state.text)} className="pointer-coarse:h-11">
+                <Button size="sm" variant="secondary" onClick={() => ask("simpler", live.text)} className="pointer-coarse:h-11">
                   Simpler still
                 </Button>
               )}
-              <Button size="sm" variant="ghost" onClick={reset} className="pointer-coarse:h-11">
+              <Button size="sm" variant="ghost" onClick={dismiss} className="pointer-coarse:h-11">
                 Close
               </Button>
             </>

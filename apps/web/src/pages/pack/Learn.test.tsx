@@ -26,6 +26,7 @@ const CONCEPT = "two-step-equations";
 
 beforeEach(() => {
   localStorage.clear();
+  sessionStorage.clear();
   window.matchMedia ??= ((query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false, onchange: null })) as never;
 });
 afterEach(() => {
@@ -178,6 +179,45 @@ describe("Learn", () => {
     region.focus();
     await userEvent.keyboard("e");
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Simpler" }));
+  });
+
+  it("keeps a finished explanation when the page is opened again in the same visit", async () => {
+    setup();
+    await screen.findByRole("heading", { level: 1 });
+    await userEvent.click(screen.getByRole("button", { name: "Simpler" }));
+    expect(await screen.findByText("Think of a seesaw.")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Close" })).toBeTruthy();
+
+    cleanup();
+    const { adapter } = setup();
+    expect(await screen.findByText("Think of a seesaw.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Close" })).toBeTruthy();
+    expect(adapter.calls).toHaveLength(0);
+  });
+
+  it("drops a finished explanation on Close, and does not bring it back", async () => {
+    setup();
+    await screen.findByRole("heading", { level: 1 });
+    await userEvent.click(screen.getByRole("button", { name: "Simpler" }));
+    await screen.findByText("Think of a seesaw.");
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByText("Think of a seesaw.")).toBeNull();
+
+    cleanup();
+    setup();
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.queryByText("Think of a seesaw.")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
+  });
+
+  it("drops a finished explanation when the explanation level changes", async () => {
+    setup();
+    await screen.findByRole("heading", { level: 1 });
+    await userEvent.click(screen.getByRole("button", { name: "Simpler" }));
+    await screen.findByText("Think of a seesaw.");
+    await userEvent.click(screen.getByRole("radio", { name: "Simple" }));
+    expect(screen.queryByText("Think of a seesaw.")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
   });
 
   it("links to the previous concept and to practice for this concept", async () => {
