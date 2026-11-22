@@ -102,7 +102,7 @@ export function createTest(db: Firestore, person: Person, workspaceId: string, t
 /** Every test of the workspace (staff), newest first. */
 export function listTests(db: Firestore, workspaceId: string): Promise<TestRow[]> {
   return run(async () => {
-    const snap = await getDocsFromServer(collection(db, "workspaces", workspaceId, "tests"));
+    const snap = await getDocs(collection(db, "workspaces", workspaceId, "tests"));
     return snap.docs.map((d) => toRow(d.id, d)).sort((a, b) => b.opensAt - a.opensAt);
   });
 }

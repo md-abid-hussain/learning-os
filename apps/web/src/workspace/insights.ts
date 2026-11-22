@@ -1,4 +1,4 @@
-import { collection, getDocsFromServer, query, where, type Firestore } from "firebase/firestore";
+import { collection, getDocs, query, where, type Firestore } from "firebase/firestore";
 
 /*
  * Insights (screen spec S4.4): what a teacher may see of a batch on a pack. The only source is the progress summaries
@@ -24,7 +24,7 @@ const num = (value: unknown): number => (typeof value === "number" && Number.isF
 
 /** The summaries of every learner for one pack (staff only; a failed read throws). */
 export async function loadProgress(db: Firestore, workspaceId: string, packId: string): Promise<LearnerSummary[]> {
-  const snap = await getDocsFromServer(query(collection(db, "workspaces", workspaceId, "progress"), where("packId", "==", packId)));
+  const snap = await getDocs(query(collection(db, "workspaces", workspaceId, "progress"), where("packId", "==", packId)));
   return snap.docs.map((d) => {
     const mastery: LearnerSummary["mastery"] = {};
     for (const [concept, value] of Object.entries((d.get("mastery") as Record<string, Record<string, unknown>> | undefined) ?? {})) {

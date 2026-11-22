@@ -283,7 +283,7 @@ export interface MemberRow {
 /** Every member of the workspace (staff only). */
 export function listMembers(db: Firestore, workspaceId: string): Promise<MemberRow[]> {
   return run(async () => {
-    const snap = await getDocsFromServer(collection(db, "workspaces", workspaceId, "members"));
+    const snap = await getDocs(collection(db, "workspaces", workspaceId, "members"));
     return snap.docs
       .map((d): MemberRow => ({
         uid: d.id,

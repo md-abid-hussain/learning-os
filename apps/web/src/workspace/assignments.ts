@@ -1,4 +1,4 @@
-import { Timestamp, collection, deleteDoc, doc, getDocFromServer, getDocsFromServer, serverTimestamp, writeBatch, type Firestore } from "firebase/firestore";
+import { Timestamp, collection, deleteDoc, doc, getDocFromServer, getDocs, serverTimestamp, writeBatch, type Firestore } from "firebase/firestore";
 import { newToken } from "@learning-os/schema";
 import { GroupError, type Person } from "./groups";
 
@@ -38,7 +38,7 @@ export interface AssignmentRow {
 /** Every assignment of the workspace (staff). */
 export function listAssignments(db: Firestore, workspaceId: string): Promise<AssignmentRow[]> {
   return run(async () => {
-    const snap = await getDocsFromServer(collection(db, "workspaces", workspaceId, "assignments"));
+    const snap = await getDocs(collection(db, "workspaces", workspaceId, "assignments"));
     return snap.docs
       .map((d): AssignmentRow => ({
         id: d.id,
