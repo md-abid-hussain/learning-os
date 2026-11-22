@@ -220,25 +220,27 @@ function CheckStep({ questions, workspaceId, deps, onAnswer, onNext }: { questio
   const letters = "ABCDEFGH";
   function advance(result: "correct" | "wrong" | "skip") {
     if (!question) return;
-    const packId = question.packId;
-    const conceptId = question.conceptId;
-    const questionId = question.questionId;
-    const correct = result === "correct";
-    const outcome = correct ? "correct" : "incorrect";
-    chain.current = chain.current
-      .then(async () => {
-        const key = stateDocId(workspaceId, packId);
-        const state = await loadStudyState(key, deps);
-        await recordStudyEvent(
-          { packId: key, conceptId, type: "answered", questionId, outcome, confidence: correct ? 1 : 0 },
-          state,
-          { deps },
+    // A skip is not an answer. Writing it as incorrect would leave "Not started" and create a card.
+    if (result !== "skip") {
+      const packId = question.packId;
+      const conceptId = question.conceptId;
+      const questionId = question.questionId;
+      const outcome = result === "correct" ? "correct" : "incorrect";
+      chain.current = chain.current
+        .then(async () => {
+          const key = stateDocId(workspaceId, packId);
+          const state = await loadStudyState(key, deps);
+          await recordStudyEvent(
+            { packId: key, conceptId, type: "answered", questionId, outcome, confidence: result === "correct" ? 1 : 0 },
+            state,
+            { deps },
+          );
+        })
+        .then(
+          () => undefined,
+          () => undefined,
         );
-      })
-      .then(
-        () => undefined,
-        () => undefined,
-      );
+    }
     onAnswer(result);
     setChoice(null);
     if (index + 1 >= questions.length) void chain.current.then(() => onNext());
