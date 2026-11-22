@@ -148,10 +148,28 @@
       "kind": "text",
       "path": "docs/architecture/adr/ADR-009-realtime-database-live-rooms.md",
       "rev": 1,
-      "note": "why live rooms don't use Firestore",
       "anchor": "Each answer and presence heartbeat counts against 20K writes and 50K reads per day",
-      "line": 30
+      "line": 30,
+      "note": "why live rooms don't use Firestore"
+    },
+    {
+      "id": "m17",
+      "kind": "text",
+      "path": "docs/validation/spikes.md",
+      "rev": 1,
+      "note": "S5 measured audio size; system-design.md still assumes ~2 MB per pack with 5 min audio (conservative, not contradictory) (PR 54)",
+      "anchor": "so 5 minutes is about 0.9 MB: 2 chunks of at most 800 KB. 30 minutes would be 8 chunks",
+      "line": 87
+    },
+    {
+      "id": "m18",
+      "kind": "text",
+      "path": "docs/architecture/adr/ADR-002-media-storage.md",
+      "rev": 1,
+      "note": "ADR-002 amendment, audio chunks (PR 54)",
+      "anchor": "Spike S5 measured about 0.9 MB for 5 minutes",
+      "line": 14
     }
   ],
-  "next": 17
+  "next": 19
 }

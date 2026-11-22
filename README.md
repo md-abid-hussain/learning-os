@@ -12,7 +12,7 @@ Built for the #BuildHybridAI 2026 hackathon on Firebase AI Logic hybrid inferenc
 
 - Every AI call goes through one Kernel built on the Firebase AI Logic SDK. It decides whether a task runs on the device or in the cloud, and records where it ran.
 - The app runs on Firebase's free Spark plan with no application server.
-- On-device tutoring needs Chrome 139 or later on a desktop computer with enough memory for the local model.
+- On-device tutoring needs Chrome 158 or later (with the Gemma 4 flag) on a desktop computer with enough GPU memory for the local model.
 
 ## Repository layout
 
@@ -25,7 +25,7 @@ Built for the #BuildHybridAI 2026 hackathon on Firebase AI Logic hybrid inferenc
 
 ## Run it locally
 
-Requirements: Node.js 20 or later, pnpm, Chrome 139 or later.
+Requirements: Node.js 20 or later, pnpm, Chrome 158 or later.
 
 ```bash
 pnpm install

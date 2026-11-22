@@ -112,19 +112,37 @@
       "kind": "text",
       "path": "apps/web/src/pages/Today.tsx",
       "rev": 1,
-      "note": "Today, first run",
       "anchor": "Your own notes become a pack in your Personal workspace.",
-      "line": 84
+      "line": 84,
+      "note": "Today, first run"
     },
     {
       "id": "m12",
       "kind": "text",
       "path": "README.md",
       "rev": 1,
-      "note": "setup steps",
       "anchor": "Enable Authentication (Google, Anonymous and Email link)",
-      "line": 45
+      "line": 45,
+      "note": "setup steps"
+    },
+    {
+      "id": "m13",
+      "kind": "text",
+      "path": "apps/web/src/shell/UpgradeDialog.tsx",
+      "rev": 1,
+      "note": "guest upgrade toast (PR 41)",
+      "anchor": "Your guest work is now in your Personal workspace",
+      "line": 83
+    },
+    {
+      "id": "m14",
+      "kind": "text",
+      "path": "apps/web/src/pages/SignInFinish.tsx",
+      "rev": 1,
+      "note": "guest upgrade into existing account (PR 41)",
+      "anchor": "and we'll copy your guest work into it",
+      "line": 183
     }
   ],
-  "next": 13
+  "next": 15
 }

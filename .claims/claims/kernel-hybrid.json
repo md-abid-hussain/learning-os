@@ -125,10 +125,19 @@
       "kind": "text",
       "path": "apps/web/src/pages/Device.tsx",
       "rev": 1,
-      "note": "device page",
       "anchor": "Short tasks like hints, explanations and grading run on this device when it's ready. Longer tasks, web research and audio use the cloud. Every result shows where it ran.",
-      "line": 72
+      "line": 72,
+      "note": "device page"
+    },
+    {
+      "id": "m14",
+      "kind": "text",
+      "path": "apps/web/src/components/study/DictationMic.tsx",
+      "rev": 1,
+      "note": "dictation result says where each step ran (PR 48)",
+      "anchor": "Transcribed in the cloud, tidied up on this device.",
+      "line": 55
     }
   ],
-  "next": 14
+  "next": 15
 }

@@ -17,11 +17,11 @@ Spike definitions are in [system design §9](../architecture/system-design.md#9-
 | Check | Requirement | This PC | Result |
 |---|---|---|---|
 | OS | Windows 10/11 | Windows 11 Home, build 26200 | Pass |
-| Chrome | 139 or later | 158.0.8127.36 | Pass |
+| Chrome | 158 or later | 158.0.8127.36 | Pass |
 | RAM | 16 GB (CPU path) | 31.6 GB | Pass |
-| GPU memory | More than 4 GB | NVIDIA RTX 4080 Laptop, 12 GB | Pass |
+| GPU memory | About 3 GB recommended | NVIDIA RTX 4080 Laptop, 12 GB | Pass |
 | CPU | 4+ cores | Intel i9-14900HX, 24 cores | Pass |
-| Free disk | About 22 GB | 913 GB on C: | Pass |
+| Free disk | About 20 GB | 913 GB on C: | Pass |
 | Model downloaded | Present | `v3Nano` (base 2025.06.30.1229), GPU build, 4.07 GB, component 2025.8.8.1141, downloaded 2026-09-12 | Pass |
 | Chrome flags | Multimodal Prompt API flag; "Gemma 4 for Built-in AI" for Nano 4 | Enabled (read from Chrome's settings file): Gemma 4 for built-in AI, multimodal input, sampling mode, tool use, decisions API | Pass |
 | Prompt API present | `LanguageModel` exists in a normal page | Yes (run by the user in the DevTools console) | Pass |

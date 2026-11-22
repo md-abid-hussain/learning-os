@@ -50,7 +50,7 @@ Facts marked **[assumed]** must be confirmed by a validation spike (§9).
 | Judging Dec 10–16, after quota accounts expire | Rules + quota form **[verified]** | Every Must feature runs on free tier + on-device |
 | Spark plan: no Cloud Functions, no Cloud Storage | Storage FAQ **[verified]** | Client-only architecture, media in Firestore chunks ([ADR-001](adr/ADR-001-client-only-spark.md), [ADR-002](adr/ADR-002-media-storage.md)) |
 | Linking billing makes all Gemini Developer API use pay-as-you-go | Pricing docs **[verified]** | Stay on Spark for the main project |
-| Web on-device: Chrome desktop 139+, single-turn, text + JPEG/PNG in, text/JSON out, ~9K tokens, no tools | Hybrid web docs **[verified]** | On-device prompts budgeted to ≤ 6K tokens; chat and tools are cloud-only |
+| Web on-device: Chrome desktop 158+ (Gemma 4 flag), single-turn, text + JPEG/PNG in, text/JSON out, ~9K tokens, no tools | Hybrid web docs **[verified]** | On-device prompts budgeted to ≤ 6K tokens; chat and tools are cloud-only |
 | Android on-device: ≤ 4,000 tokens, ≤ 256 output tokens advised, foreground only, per-app quota, English/Korean validated | Hybrid Android docs **[verified]** | Smaller budgets per platform, backoff on BUSY |
 | Hybrid mode doesn't support Live API, server prompt templates, or count tokens | Hybrid docs **[verified]** | Those features use cloud-only model instances |
 | Firestore: 1 MiB per document; free quota 1 GiB, 50K reads, 20K writes per day | Firestore docs **[verified]** | Packs chunked; events batched per session |
@@ -395,9 +395,9 @@ By this estimate the free plan carries about 1,600 daily learners, which covers 
 | Search grounding, code execution, function calling, chat | High, cloud only | Models page | Not available on-device; routed by rule 1 |
 | TTS audio lessons | High | TTS models are free tier | Browser-side Opus encoding needed (spike S5) |
 | Voice viva (Live API) | Medium | Free preview model; not usable in hybrid | Could-ship; cloud-only instance |
-| Image diagrams, Argon/Carbon | High until ~Nov 23 | Quota account | Not a runtime dependency |
+| Image diagrams, Argon/Carbon | High until ~Nov 24 | Quota account | Not a runtime dependency |
 | PWA install + offline | High | Standard web platform | Model download needs a user gesture and disk space |
-| Local model hardware requirements | Medium **[assumed]** | Chrome built-in AI needs a capable machine (roughly 22 GB free disk, and a GPU with > 4 GB VRAM or 16 GB RAM) | Verify on the dev PC (spike S0); cloud fallback otherwise |
+| Local model hardware requirements | Medium **[assumed]** | Chrome built-in AI needs a capable machine (about 20 GB free disk to install, and about 3 GB of GPU memory recommended) | Verify on the dev PC (spike S0); cloud fallback otherwise |
 | Chrome extension with Prompt API + App Check | Medium **[assumed]** | Prompt API is available to extensions; reCAPTCHA doesn't fit extension pages | Debug token for submission; run AI in the side panel page (spike S3) |
 | Smart dictation | Medium | Cloud transcription through Firebase AI Logic, then on-device clean-up via the Kernel ([ADR-008](adr/ADR-008-speech-input.md)) | Needs a connection by default; the platform's speech input stays off unless the organisers approve it |
 | Android on-device | Medium | Docs + device list | No confirmed Nano 4 device; could-ship |

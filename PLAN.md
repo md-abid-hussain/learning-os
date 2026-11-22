@@ -5,8 +5,8 @@
 
 Working name: **Learning OS** (final name TBD: candidates Syllabi, Lumen, Kernel, PackLearn).
 Detailed design: [docs/](docs/README.md) (system design, ADRs, testing strategy, design system). Where this plan and those documents differ, the documents win.
-Deadline: **Mon Nov 30, 2:00 PM PT = Tue Dec 1, 3:30 AM IST**. Internal freeze: **Nov 30, 8:00 PM IST**.
-Quota account (paid models) active **~Nov 19–23**. All paid-model work is front-loaded into that window.
+Deadline: **Mon Nov 30, 2:00 PM PT = Tue Dec 1, 3:30 AM IST**. Feature freeze: **Nov 27**. Final freeze: **Nov 30, 8:00 PM IST**.
+Quota account (paid models) active **~Nov 20–24**. All paid-model work is front-loaded into that window.
 
 ---
 
@@ -230,7 +230,7 @@ learning-os/
 | Dates | Wave | Milestone |
 |---|---|---|
 | **Nov 19–20** | 0–1 | Validation spikes. Firebase project (own account) with AI Logic and App Check; quota project set up separately. Foundations: sign-in, workspaces, app shell, Kernel. |
-| **Nov 20–23** | 2 | Material to pack, inside the quota window (about Nov 19–23): pack generation, SVG diagrams, image diagrams and Argon deep mode with credits. Three demo packs saved to the main project. Hydrogen vs Argon comparison captured. |
+| **Nov 20–23** | 2 | Material to pack, inside the quota window (about Nov 20–24): pack generation, SVG diagrams, image diagrams and Argon deep mode with credits. Three demo packs saved to the main project. Hydrogen vs Argon comparison captured. |
 | **Nov 23–24** | 3 | Study loop: device readiness, Explain, practice with on-device grading, flashcards, learner model, adaptive plan, Snap & Solve, sync. |
 | **Nov 25** | 4 | Teacher and admin: batches, mastery dashboard, usage and savings meter, tests. Sprint 3 quota request by **Nov 25, 10 AM PT** if needed. |
 | **Nov 26** | 5 | Natural input: ink canvas, handwritten grading, smart dictation, command palette, teach-back, concept map. |
@@ -267,7 +267,7 @@ learning-os/
 |---|---|
 | Scope (14 apps) | One Kernel, one pack format, one design system; apps are thin views. Must-ship: Pack Builder, Study Pack, Snap & Solve, Answer Check, Explain, adaptive daily plan, Console. Should-ship: Ink, Dictation, Doubt Chat, Listen, Research, extension. Could-ship: Voice Viva, Planner actions, Android. |
 | On-device quality for grading/quizzes | Pack provides rubric + answers so Nano judges against them, not from scratch; agreement measured in Hybrid Lab |
-| Quota account expires (~Nov 23) | Main product lives in own Firebase project; paid-model outputs saved there; app degrades gracefully without paid models |
+| Quota account expires (~Nov 24) | Main product lives in own Firebase project; paid-model outputs saved there; app degrades gracefully without paid models |
 | Free-tier rate limits | Kernel backoff on 429/503, budget caps, model names in Remote Config |
 | Large media on the free plan | Small assets in Firestore/Hosting; Storage only if moving to Blaze |
 | Non-English learners | Cloud handles other languages; on-device targets English first |
@@ -280,7 +280,7 @@ learning-os/
 Each wave leaves a submittable product. Waves 1–4 are the product, wave 5 is the differentiator, 6–7 as time allows.
 
 1. **Foundations:** sign-in, workspaces, roles; app shell + design system; Kernel (scheduler, traces, offline queue); pack format + subject profiles; App Check; Remote Config prompt store.
-2. **Material to pack** (uses quota credits, until ~Nov 23): source upload; pack generation, review, regenerate; diagrams as code (SVG/Mermaid, free tier); image diagrams + deep mode (credits); publish, versions, offline sync.
+2. **Material to pack** (uses quota credits, until ~Nov 24): source upload; pack generation, review, regenerate; diagrams as code (SVG/Mermaid, free tier); image diagrams + deep mode (credits); publish, versions, offline sync.
 3. **Study loop:** device readiness; Explain; practice with on-device rubric grading; flashcards; learner model, adaptive plan, cross-device sync; Snap & Solve.
 4. **Teacher and admin value:** batches, assignment; mastery dashboard; cost meter; tests; remedial pack; sharing by link.
 5. **Natural input:** ink canvas (stylus/finger/mouse); handwritten answer grading on-device; smart dictation with on-device clean-up; command palette + voice commands; teach-back; concept map; source citations.
