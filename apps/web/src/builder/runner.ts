@@ -1,9 +1,9 @@
 import { useSyncExternalStore } from "react";
-import { buildReport, createPackBuilder, type BuildOutcome, type BuildReport, type PackBuilder, type SourceInput } from "@learning-os/pack-builder";
+import { buildReport, createPackBuilder, previousFromPack, type BuildOutcome, type BuildReport, type PackBuilder, type SourceInput } from "@learning-os/pack-builder";
 import type { Pack } from "@learning-os/schema";
 import { getKernel, getModelRoutes } from "@/ai/runtime";
 import { loadProfiles, loadPromptSet } from "@/ai/packBuilderData";
-import { indexedDbCheckpointStore, loadSources, saveJob, saveSources, type BuilderJob } from "@/ai/buildStore";
+import { deleteJob, indexedDbCheckpointStore, loadJob, loadSources, saveJob, saveSources, type BuilderJob } from "@/ai/buildStore";
 import { getPackRepository, notifyPacksChanged } from "@/packs/store";
 
 /*
@@ -122,14 +122,41 @@ export async function startBuild(job: BuilderJob, sources: SourceInput[]): Promi
   const profile = loadProfiles().find((p) => p.id === job.profileId) ?? loadProfiles()[0];
   if (!profile) return publish({ ...idle(job.id), error: "No subject profile is available." });
   const saved: BuilderJob = { ...job, kind: "build", updatedAt: Date.now() };
-  await saveSources(job.id, sources);
-  await saveJob(saved);
+  try {
+    await saveSources(job.id, sources);
+    await saveJob(saved);
+  } catch {
+    if (!(await loadJob(job.id).catch(() => undefined))) await deleteJob(job.id).catch(() => undefined);
+    publish({ ...idle(job.id), error: "The sources couldn't be saved on this device. Free some space and try again." });
+    return;
+  }
+  let previous: ReturnType<typeof previousFromPack> | undefined;
+  try {
+    const stored = await getPackRepository().get(job.workspaceId, job.id);
+    // Null is a first build. A pack that is already on this device keeps its concept and question ids.
+    previous = stored ? previousFromPack(stored.pack) : undefined;
+  } catch (error) {
+    // The job was saved above. Leaving it would let a later resume build the new sources with no previous pack.
+    await deleteJob(job.id).catch(() => undefined);
+    publish({ ...idle(job.id), error: "The pack already on this device couldn't be read, so the build didn't start." });
+    throw error;
+  }
   await execute(saved, (builder, signal) =>
     builder.start({
       sources,
       buildId: job.id,
       signal,
-      options: { title: job.title, packId: job.id, profile, ...(job.subject ? { subject: job.subject } : {}), level: job.level, language: job.language, tier: job.tier, steps: job.steps },
+      options: {
+        title: job.title,
+        packId: job.id,
+        profile,
+        ...(job.subject ? { subject: job.subject } : {}),
+        level: job.level,
+        language: job.language,
+        tier: job.tier,
+        steps: job.steps,
+        ...(previous ? { previous } : {}),
+      },
     }),
   );
 }

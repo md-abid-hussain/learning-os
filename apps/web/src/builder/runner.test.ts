@@ -4,6 +4,7 @@ import { PackSchema } from "@learning-os/schema";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import sample from "@/packs/samples/sample-math-8.json";
 import { loadJob, loadSources, type BuilderJob } from "@/ai/buildStore";
+import { getPackRepository } from "@/packs/store";
 
 vi.mock("@/ai/runtime", () => ({ getKernel: () => null, getModelRoutes: () => null }));
 const { cancelBuild, getSnapshot, isRunning, resumeBuild, setRunnerDeps, startBuild } = await import("./runner");
@@ -58,6 +59,41 @@ describe("the build runner", () => {
     cancelBuild("lin-1");
     await run;
     expect(seen?.aborted).toBe(true);
+  });
+
+  it("removes the job when the pack on this device cannot be read, and does not build", async () => {
+    const start = vi.fn(async () => outcome("complete", true));
+    setRunnerDeps({ createBuilder: () => fakeBuilder({ start: start as never }) });
+    const repo = getPackRepository();
+    const get = vi.spyOn(repo, "get").mockRejectedValueOnce(new Error("unreadable"));
+    try {
+      await expect(startBuild({ ...job, id: "lin-unread" }, [{ kind: "text", id: "pasted", text: "hello" }])).rejects.toThrow(/unreadable/);
+      expect(await loadJob("lin-unread")).toBeUndefined();
+      expect(await loadSources("lin-unread")).toBeUndefined();
+      expect(start).not.toHaveBeenCalled();
+      expect(getSnapshot("lin-unread").error).toMatch(/couldn't be read/);
+    } finally {
+      get.mockRestore();
+    }
+  });
+
+  it("starts a first build with no previous pack when none is saved on this device", async () => {
+    const start = vi.fn(async (_request: { options: { previous?: unknown } }) => outcome("complete"));
+    setRunnerDeps({ createBuilder: () => fakeBuilder({ start: start as never }) });
+    await startBuild({ ...job, id: "lin-first" }, []);
+    expect(start.mock.calls[0]![0].options.previous).toBeUndefined();
+  });
+
+  it("keeps concept and question ids when the same pack is built again", async () => {
+    const again = PackSchema.parse({ ...pack, id: "lin-again" });
+    await getPackRepository().save("w", again, { origin: "local", version: 1 });
+    const start = vi.fn(async (_request: { options: { previous?: { packId: string; concepts: { id: string }[]; questions: { id: string }[] } } }) => outcome("complete"));
+    setRunnerDeps({ createBuilder: () => fakeBuilder({ start: start as never }) });
+    await startBuild({ ...job, id: "lin-again" }, [{ kind: "text", id: "pasted", text: "hello" }]);
+    const options = start.mock.calls[0]![0].options;
+    expect(options.previous?.packId).toBe("lin-again");
+    expect(options.previous?.concepts.map((concept) => concept.id)).toEqual(again.concepts.map((concept) => concept.id));
+    expect(options.previous?.questions.map((question) => question.id)).toEqual(again.questions.map((question) => question.id));
   });
 
   it("says plainly when a resume has lost its sources, and never shows the builder's own error text", async () => {

@@ -134,6 +134,13 @@ export interface GradeOptions {
   passages?: CodePassage[];
 }
 
+/** The line shown while a written answer is being graded. The target is where the Kernel would run it now. */
+export function gradingStatusLine(planned: "device" | "cloud" | "other"): string {
+  if (planned === "device") return "Checking against the rubric on this device…";
+  if (planned === "cloud") return "Asking the cloud…";
+  return "Checking against the rubric…";
+}
+
 /** The Kernel task that grades one written answer. */
 export function gradeTask(question: Question, answer: string, options: GradeOptions): Task {
   const request = buildGrade({ stem: question.stem, rubric: question.rubric!.criteria, reference: question.answer, answer });

@@ -8,10 +8,13 @@ import { createFakeAdapter, testEnv } from "../../../../../packages/kernel/src/t
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import sample from "@/packs/samples/sample-math-8.json";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { deleteNotesStore, notesStore } from "@/notes/notes";
 import { memoryStudyDeps } from "@/study/testing";
 import { usePackState } from "@/study/usePackState";
 
-const world = vi.hoisted(() => ({ kernel: null as Kernel | null }));
+const world = vi.hoisted(() => ({ kernel: null as Kernel | null, toast: vi.fn() }));
+vi.mock("sonner", () => ({ toast: world.toast }));
+vi.mock("@/auth/AuthProvider", () => ({ useAuth: () => ({ user: { uid: "learner-1" } }) }));
 vi.mock("@/ai/runtime", () => ({
   getKernel: () => world.kernel,
   useRuntime: () => ({ device: "ready", online: true }),
@@ -24,8 +27,11 @@ const { PackProvider } = await import("./PackLayout");
 const pack = PackSchema.parse(sample);
 const CONCEPT = "two-step-equations";
 
-beforeEach(() => {
+beforeEach(async () => {
   localStorage.clear();
+  sessionStorage.clear();
+  world.toast.mockClear();
+  await deleteNotesStore("learner-1");
   window.matchMedia ??= ((query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false, onchange: null })) as never;
 });
 afterEach(() => {
@@ -178,6 +184,109 @@ describe("Learn", () => {
     region.focus();
     await userEvent.keyboard("e");
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Simpler" }));
+  });
+
+  it("keeps a finished explanation when the page is opened again in the same visit", async () => {
+    setup();
+    await screen.findByRole("heading", { level: 1 });
+    await userEvent.click(screen.getByRole("button", { name: "Simpler" }));
+    expect(await screen.findByText("Think of a seesaw.")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Close" })).toBeTruthy();
+
+    cleanup();
+    const { adapter } = setup();
+    expect(await screen.findByText("Think of a seesaw.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Close" })).toBeTruthy();
+    expect(adapter.calls).toHaveLength(0);
+  });
+
+  it("drops a finished explanation on Close, and does not bring it back", async () => {
+    setup();
+    await screen.findByRole("heading", { level: 1 });
+    await userEvent.click(screen.getByRole("button", { name: "Simpler" }));
+    await screen.findByText("Think of a seesaw.");
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByText("Think of a seesaw.")).toBeNull();
+
+    cleanup();
+    setup();
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.queryByText("Think of a seesaw.")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
+  });
+
+  it("saves a highlight of the selected words and undo removes it", async () => {
+    setup();
+    await screen.findByRole("heading", { level: 1 });
+    expect((screen.getByRole("button", { name: "Highlight" }) as HTMLButtonElement).disabled).toBe(true);
+    const region = screen.getByRole("region", { name: "Explanation" });
+    const node = within(region).getByText(/reverse order/);
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    document.getSelection()!.removeAllRanges();
+    document.getSelection()!.addRange(range);
+    document.dispatchEvent(new Event("selectionchange"));
+    const highlight = await screen.findByRole("button", { name: "Highlight" });
+    expect((highlight as HTMLButtonElement).disabled).toBe(false);
+    const painted: Range[] = [];
+    class FakeHighlight {
+      add(next: Range) {
+        painted.push(next);
+      }
+      delete(next: Range) {
+        const at = painted.indexOf(next);
+        if (at >= 0) painted.splice(at, 1);
+      }
+    }
+    const host = globalThis as { Highlight?: unknown; CSS?: { highlights?: Map<string, FakeHighlight> } };
+    const previousHighlight = host.Highlight;
+    const previousRegistry = host.CSS?.highlights;
+    host.Highlight = FakeHighlight;
+    host.CSS ??= {};
+    host.CSS.highlights = new Map();
+    // Pressing the toolbar button clears the browser selection. The mark still uses the range from when the words were selected.
+    document.getSelection()!.removeAllRanges();
+    await userEvent.click(highlight);
+    await waitFor(async () => {
+      const notes = await notesStore("learner-1").list("w", pack.id);
+      expect(notes.some((note) => note.kind === "highlight" && note.anchor?.includes("reverse order"))).toBe(true);
+    });
+    expect(painted.some((item) => item.toString().includes("reverse order"))).toBe(true);
+    expect(world.toast).toHaveBeenCalledWith("Highlighted and saved to Notes", expect.objectContaining({ action: expect.objectContaining({ label: "Undo" }) }));
+    const options = world.toast.mock.calls.at(-1)?.[1] as { action: { onClick(): void } };
+    options.action.onClick();
+    expect(painted).toHaveLength(0);
+    host.Highlight = previousHighlight;
+    if (host.CSS) host.CSS.highlights = previousRegistry;
+    await waitFor(async () => {
+      const notes = await notesStore("learner-1").list("w", pack.id);
+      expect(notes.filter((note) => note.kind === "highlight")).toHaveLength(0);
+    });
+  });
+
+  it("saves the explanation to notes with where it ran", async () => {
+    setup();
+    await screen.findByRole("heading", { level: 1 });
+    await userEvent.click(screen.getByRole("button", { name: "Simpler" }));
+    await screen.findByText("Think of a seesaw.");
+    await userEvent.click(screen.getByRole("button", { name: "Save to notes" }));
+    expect(await screen.findByRole("button", { name: "Saved to notes" })).toBeTruthy();
+    const notes = await notesStore("learner-1").list("w", pack.id);
+    expect(notes).toHaveLength(1);
+    expect(notes[0]?.conceptId).toBe(CONCEPT);
+    expect(notes[0]?.ranOn).toBe("device");
+    expect(notes[0]?.body).toContain("Think of a seesaw.");
+    expect(notes[0]?.body).toContain("Simpler");
+  });
+
+  it("drops a finished explanation when the explanation level changes", async () => {
+    setup();
+    await screen.findByRole("heading", { level: 1 });
+    await userEvent.click(screen.getByRole("button", { name: "Simpler" }));
+    await screen.findByText("Think of a seesaw.");
+    await userEvent.click(screen.getByRole("radio", { name: "Simple" }));
+    expect(screen.queryByText("Think of a seesaw.")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
   });
 
   it("links to the previous concept and to practice for this concept", async () => {

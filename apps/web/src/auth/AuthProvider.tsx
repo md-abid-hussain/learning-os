@@ -28,6 +28,7 @@ import { deleteLearnerStorage, flushLearnerSync, learnerStorage, requestSync, st
 import { getPackRepository, notifyPacksChanged } from "../packs/store";
 import { discardGuestWork, readGuestWork, writeGuestWork } from "./guestWork";
 import { openPersonalWorkspace, WorkspaceOpenError, type WorkspaceSummary } from "../workspace/bootstrap";
+import { forgetPersonal, readRememberedPersonal, rememberPersonal } from "../workspace/remember";
 
 const WORKSPACE_RETRY_MS = 30_000;
 const EMAIL_KEY = "learning-os:email-for-sign-in";
@@ -148,14 +149,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSessionOwner(next?.uid ?? null);
       setUser(next);
       setStatus(next ? "signed-in" : "signed-out");
-      setWorkspace(null);
       setWorkspaceError(null);
-      if (!next) return;
+      if (!next) {
+        setWorkspace(null);
+        return;
+      }
+      // Show the last Personal workspace for this person immediately. The read below replaces it.
+      setWorkspace(readRememberedPersonal(next.uid));
       try {
         const opened = await openPersonalWorkspace(services.db, next);
-        if (mine === latest) setWorkspace(opened);
+        if (mine !== latest) return;
+        setWorkspace(opened);
+        rememberPersonal(next.uid, opened);
       } catch (error) {
-        if (mine === latest) setWorkspaceError(error instanceof WorkspaceOpenError ? error.reason : "unreachable");
+        if (mine !== latest) return;
+        const reason = error instanceof WorkspaceOpenError ? error.reason : "unreachable";
+        setWorkspaceError(reason);
+        // A denied read is not a workspace this account can use. An unreachable one keeps the last copy so study still opens.
+        if (reason === "denied") {
+          setWorkspace(null);
+          forgetPersonal(next.uid);
+        }
       }
     });
     return () => {

@@ -376,6 +376,12 @@
   }
 }
 
+/* A highlight saved from Learn. The CSS Highlight API paints the selection without rewriting the reader's markup. */
+::highlight(learn-highlight) {
+  background-color: var(--mark);
+  color: var(--foreground);
+}
+
 /* Reduced motion removes movement everywhere; fades stay under 120 ms. */
 @media (prefers-reduced-motion: reduce) {
   *,

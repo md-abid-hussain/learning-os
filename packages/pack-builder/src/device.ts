@@ -1,8 +1,9 @@
 import { runStructured, StructuredOutputError, type DoneResult, type Kernel, type Task } from "@learning-os/kernel";
 import { PACK_SCHEMA_VERSION, PackSchema, QuestionSchema, type Pack } from "@learning-os/schema";
 import { z } from "zod";
-import { normalizeText, shortHash, slug, uniqueId } from "./ids";
+import { assignStableIds, normalizeText, shortHash, slug } from "./ids";
 import { cleanSetting, delimitSource, PromptError, PromptSchema, renderTemplate, RulesSchema, type Prompt, type Rules } from "./prompts";
+import type { PreviousBuild } from "./types";
 
 /**
  * The device tier (ADR-003): short notes become a pack with the on-device model alone. Each step is one small
@@ -192,6 +193,13 @@ export interface DeviceBuildInput {
   level: string;
   /** Questions per concept (2 or 3). */
   questionsPerConcept?: number;
+  /** An earlier build of the same notes. Matching concept titles and question stems keep their ids. */
+  previous?: PreviousBuild;
+}
+
+/** The id a device pack gets from its title and notes, so a rebuild of the same notes finds the pack already on this device. */
+export function devicePackId(title: string, text: string): string {
+  return `${slug(cleanSetting(title, 120) || "My notes", "pack", 40)}-${shortHash(text)}`;
 }
 
 export type DeviceBuildStep = "outline" | "explain" | "questions" | "hints" | "assemble";
@@ -355,7 +363,13 @@ export async function buildDevicePack(input: DeviceBuildInput, deps: DeviceBuild
       deps.onProgress?.({ step: "hints", done, total, label: `Skipped: ${concept.title}` });
       continue;
     }
-    const id = uniqueId(slug(concept.title, "concept", 40), takenConcepts);
+    const id = assignStableIds(
+      [concept],
+      (item) => item.title,
+      (input.previous?.concepts ?? []).filter((item) => !takenConcepts.has(item.id)).map((item) => ({ id: item.id, text: item.title })),
+      (item) => slug(item.title, "concept", 40),
+      takenConcepts,
+    )[0]!;
     concepts.push({
       id,
       title: concept.title,
@@ -407,10 +421,17 @@ export async function buildDevicePack(input: DeviceBuildInput, deps: DeviceBuild
     tick("hints", `Hints: ${concept.title}`);
     if (!hinted) flags.push({ code: "hints-skipped", message: `The questions for "${concept.title}" have no hints.` });
 
+    const questionIds = assignStableIds(
+      valid,
+      (item) => item.raw.stem,
+      (input.previous?.questions ?? []).filter((item) => item.conceptIds.includes(id)).map((item) => ({ id: item.id, text: item.stem })),
+      (item) => `${id.slice(0, 40)}-q-${shortHash(normalizeText(item.raw.stem))}`,
+      takenQuestions,
+    );
     valid.forEach(({ raw, answer }, index) => {
       const ladder = (hinted?.ladders.find((l) => l.question === index + 1)?.hints ?? []).filter((h) => !leaksAnswer(h, answer)).slice(0, 3);
       const candidate = {
-        id: uniqueId(`${id.slice(0, 40)}-q-${shortHash(normalizeText(raw.stem))}`, takenQuestions),
+        id: questionIds[index]!,
         conceptIds: [id],
         type: raw.type,
         stem: raw.stem,
@@ -432,7 +453,7 @@ export async function buildDevicePack(input: DeviceBuildInput, deps: DeviceBuild
   announce("assemble", "Putting the pack together");
   const parsed = PackSchema.safeParse({
     schemaVersion: PACK_SCHEMA_VERSION,
-    id: `${slug(title, "pack", 40)}-${shortHash(input.text)}`,
+    id: input.previous?.packId ?? devicePackId(title, input.text),
     title,
     subjectProfile: input.subjectProfile,
     ...(cleanSetting(input.subject ?? "", 80) ? { subject: cleanSetting(input.subject ?? "", 80) } : {}),

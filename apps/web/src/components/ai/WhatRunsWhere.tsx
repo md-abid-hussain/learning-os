@@ -58,8 +58,8 @@ export function WhatRunsWhere() {
   const [auto, setAuto] = useState(autoCloudCheck.get());
   return (
     <div className="space-y-4">
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-body">
+      <div className="min-w-0 overflow-x-auto">
+        <table className="w-full min-w-[36rem] text-left text-body">
           <caption className="sr-only">What runs on this device and what runs in the cloud</caption>
           <thead>
             <tr className="border-b text-caption text-muted-foreground">

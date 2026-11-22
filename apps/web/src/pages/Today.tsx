@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { PolicyNotice } from "@/components/PolicyNotice";
 import { Link } from "react-router";
 import { CalendarRange, Package, Plus } from "lucide-react";
+import { useAuth } from "@/auth/AuthProvider";
 import { deviceView } from "@/ai/deviceView";
 import { useRuntime } from "@/ai/runtime";
 import { ModelStatus } from "@/components/ai/ModelStatus";
@@ -11,6 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useViewport } from "@/lib/platform";
 import { storage } from "@/lib/storage";
 import { buildToday } from "@/study/today";
+import { readGoal } from "@/study/goal";
 import { useWorkspaceStudy } from "@/study/useWorkspaceStudy";
 import { useTitle } from "@/lib/useTitle";
 import { useWorkspace } from "@/shell/WorkspaceContext";
@@ -35,6 +37,7 @@ export function todayLabel(date = new Date()): string {
 export function Today() {
   useTitle("Today");
   const { workspace, personalId } = useWorkspace();
+  const { user } = useAuth();
   const runtime = useRuntime();
   const view = deviceView(runtime);
   const [notNow, setNotNow] = useState(() => storage.get(NOT_NOW_KEY) === "1");
@@ -48,7 +51,8 @@ export function Today() {
   const study = useWorkspaceStudy(workspace);
   const phone = useViewport() === "phone";
   // The plan is worked out when the screen opens and when the learner's packs or events change.
-  const plan = useMemo(() => (study.status === "ready" ? buildToday(study.inputs, Date.now()) : null), [study]);
+  const minutes = user ? readGoal(user.uid, workspace.id).minutes : undefined;
+  const plan = useMemo(() => (study.status === "ready" ? buildToday(study.inputs, Date.now(), minutes) : null), [study, minutes]);
 
   const showCard = view === "not-set-up" ? !notNow : view === "ready" ? !readyShown : true;
 
@@ -100,6 +104,9 @@ export function Today() {
                 </Link>
               </Button>
             )}
+            <Button asChild variant="ghost" className="pointer-coarse:h-11">
+              <Link to={`/w/${workspace.id}/onboarding/device`}>Get this device ready</Link>
+            </Button>
             <Button asChild variant="ghost" className="pointer-coarse:h-11">
               <Link to={`/w/${personalId}/builder/new`}>
                 <Plus aria-hidden />

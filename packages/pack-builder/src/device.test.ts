@@ -14,6 +14,7 @@ import {
   type DeviceProgress,
   type TierInput,
 } from "./device";
+import { previousFromPack } from "./ids";
 import { loadDevicePrompts } from "./test-utils";
 
 const base: TierInput = { chars: 3_000, hasPdf: false, deviceReady: true, online: true };
@@ -196,6 +197,21 @@ describe("building a pack on the device", () => {
     const { pack, flags } = await buildDevicePack(input, { kernel, prompts });
     expect(pack.questions.some((q) => q.type === "mcq")).toBe(false);
     expect(flags.map((f) => f.code)).toContain("question-dropped");
+  });
+
+  it("keeps the pack, concept and question ids when the same notes are built again", async () => {
+    const { kernel } = setup();
+    const first = await buildDevicePack(input, { kernel, prompts });
+    const target = first.pack.concepts[0]!;
+    const related = first.pack.questions.find((question) => question.conceptIds.includes(target.id))!;
+    const previous = previousFromPack(first.pack);
+    previous.packId = "kept-pack";
+    previous.concepts = previous.concepts.map((concept) => (concept.id === target.id ? { ...concept, id: "kept-concept" } : concept));
+    previous.questions = previous.questions.map((question) => (question.id === related.id ? { ...question, id: "kept-question", conceptIds: ["kept-concept"] } : question));
+    const second = await buildDevicePack({ ...input, previous }, { kernel, prompts });
+    expect(second.pack.id).toBe("kept-pack");
+    expect(second.pack.concepts.find((concept) => concept.title === target.title)?.id).toBe("kept-concept");
+    expect(second.pack.questions.find((question) => question.stem === related.stem)?.id).toBe("kept-question");
   });
 
   it("removes a hint that gives the answer away", async () => {

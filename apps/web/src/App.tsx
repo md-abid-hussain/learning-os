@@ -46,13 +46,7 @@ const WAVE: Record<AppId, string> = {
 };
 
 /** Dock apps whose screens are not built yet. Each route exists, so navigation, guards and the Dock all work. */
-const STUBS: { app: AppId; path: string }[] = [
-  { app: "notes", path: "notes" },
-  { app: "planner", path: "planner" },
-  { app: "home", path: "home" },
-  { app: "builder", path: "builder/*" },
-  { app: "plan", path: "plan" },
-];
+const STUBS: { app: AppId; path: string }[] = [{ app: "builder", path: "builder/*" }];
 
 // The study screens carry the Markdown and formula renderer (KaTeX), the largest part of the app. They load when a pack is
 // opened, as separate files that the service worker caches with the rest of the shell, so they still open offline.
@@ -89,7 +83,12 @@ const TeachBack = lazy(() => import("@/pages/pack/TeachBack").then((m) => ({ def
 const ConceptMap = lazy(() => import("@/pages/pack/ConceptMap").then((m) => ({ default: m.ConceptMap })));
 const Learn = lazy(() => import("@/pages/pack/Learn").then((m) => ({ default: m.Learn })));
 const Listen = lazy(() => import("@/pages/pack/Listen").then((m) => ({ default: m.Listen })));
+const Onboarding = lazy(() => import("@/pages/Onboarding").then((m) => ({ default: m.Onboarding })));
 const KernelLab = lazy(() => import("@/views/KernelLab").then((m) => ({ default: m.KernelLab })));
+const Notes = lazy(() => import("@/pages/Notes").then((m) => ({ default: m.Notes })));
+const Planner = lazy(() => import("@/pages/Planner").then((m) => ({ default: m.Planner })));
+const TeacherHome = lazy(() => import("@/pages/workspace/TeacherHome").then((m) => ({ default: m.TeacherHome })));
+const Plan = lazy(() => import("@/pages/workspace/Plan").then((m) => ({ default: m.Plan })));
 
 function Later({ children }: { children: ReactNode }) {
   return (
@@ -147,7 +146,12 @@ export function App() {
         <Route path="/w/:wid" element={<RootRedirect />} />
 
         <Route path="/w/:wid/welcome" element={inShell(null, <Welcome />)} />
+        <Route path="/w/:wid/onboarding/:step" element={<ShellRoute showDock={false}><Later><Onboarding /></Later></ShellRoute>} />
         <Route path="/w/:wid/today" element={inShell("today", <Today />)} />
+        <Route path="/w/:wid/planner" element={inShell("planner", <Later><Planner /></Later>)} />
+        <Route path="/w/:wid/notes" element={inShell("notes", <Later><Notes /></Later>)} />
+        <Route path="/w/:wid/home" element={inShell("home", <Later><TeacherHome /></Later>)} />
+        <Route path="/w/:wid/plan" element={inShell("plan", <Later><Plan /></Later>)} />
         <Route path="/w/:wid/progress" element={inShell("progress", <Later><Progress /></Later>)} />
         <Route path="/w/:wid/snap" element={inShell("snap", <Later><Snap /></Later>)} />
         <Route path="/w/:wid/snap/:snapId" element={inShell("snap", <Later><Snap /></Later>)} />

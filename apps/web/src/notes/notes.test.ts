@@ -12,6 +12,7 @@ describe("notes on a pack", () => {
     expect((await store.list("w1", "p1")).map((n) => n.body)).toEqual(["new", "old"]);
     await store.remove("b");
     expect((await store.list("w1", "p1")).map((n) => n.id)).toEqual(["a"]);
+    expect((await store.listWorkspace("w1")).map((n) => n.body)).toEqual(["other pack", "old"]);
   });
 
   it("keeps a note inside the schema's size limit", () => {

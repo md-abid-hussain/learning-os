@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useAuth } from "@/auth/AuthProvider";
 import { getServices } from "@/firebase";
-import { listMyGroups, type Membership } from "./groups";
+import { GroupError, listMyGroups, type Membership } from "./groups";
+import { forgetGroups, readRememberedGroups, rememberGroups } from "./remember";
 
 interface Memberships {
   /** The group and organisation workspaces the person belongs to. The Personal one comes from sign-in. */
@@ -30,9 +31,24 @@ export function MembershipProvider({ children }: { children: ReactNode }) {
       return;
     }
     let alive = true;
+    const cached = readRememberedGroups(uid);
+    setState((current) => {
+      // A reload asked to wait, so a workspace just created is not reported as missing from the old list.
+      if (current.uid === uid && current.status === "loading") return current;
+      return cached ? { uid, groups: cached, status: "ready" } : { uid, groups: [], status: "loading" };
+    });
     listMyGroups(services.db, uid).then(
-      (groups) => alive && setState({ uid, groups, status: "ready" }),
-      () => alive && setState((s) => ({ uid, groups: s.uid === uid ? s.groups : [], status: "error" })),
+      (groups) => {
+        if (!alive) return;
+        rememberGroups(uid, groups);
+        setState({ uid, groups, status: "ready" });
+      },
+      (error) => {
+        if (!alive) return;
+        const denied = error instanceof GroupError && error.code === "denied";
+        if (denied) forgetGroups(uid);
+        setState((s) => ({ uid, groups: denied || s.uid !== uid ? [] : s.groups, status: "error" }));
+      },
     );
     return () => {
       alive = false;

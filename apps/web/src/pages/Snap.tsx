@@ -364,9 +364,22 @@ function HintStatus({ snap }: { snap: Snap }) {
       </section>
     );
   }
-  if (snap.hintStatus === "failed") return <p role="alert" className="text-body text-destructive">We couldn't write that hint. Try again.</p>;
-  if (snap.hintStatus === "blocked")
-    return <p role="alert" className="text-body">{snap.hintBlocked === "CLOUD_LIMIT_REACHED" ? "Your workspace has used today's cloud allowance, and this device can't write hints yet." : "Hints need the on-device model or a connection right now."}</p>;
+  if (snap.hintStatus === "failed" || snap.hintStatus === "blocked") {
+    const reason =
+      snap.hintStatus === "failed"
+        ? "We couldn't write that hint."
+        : snap.hintBlocked === "CLOUD_LIMIT_REACHED"
+          ? "Your workspace has used today's cloud allowance, and this device can't write hints yet."
+          : "Hints need the on-device model or a connection right now.";
+    return (
+      <section role="alert" className="flex flex-wrap items-center gap-3">
+        <p className={snap.hintStatus === "failed" ? "text-body text-destructive" : "text-body"}>{reason}</p>
+        <Button variant="secondary" size="sm" onClick={() => void snapSession.showHint(snap.id)} className="pointer-coarse:h-11">
+          Try again
+        </Button>
+      </section>
+    );
+  }
   return null;
 }
 

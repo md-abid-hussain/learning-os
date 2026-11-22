@@ -68,7 +68,7 @@ describe("New pack", () => {
     expect(screen.getByText("This will be built in the cloud")).toBeTruthy();
     expect(screen.getByText(/no on-device model ready/)).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Build pack" }));
-    expect(startBuild).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(startBuild).toHaveBeenCalledTimes(1));
     const [job, sources] = startBuild.mock.calls[0] as unknown as [{ workspaceId: string; title: string; steps: object }, { kind: string }[]];
     expect(job).toMatchObject({ workspaceId: "g_team", title: "Ratios", steps: { diagrams: true, verify: true } });
     expect(sources.map((s) => s.kind)).toEqual(["text"]);
@@ -84,6 +84,11 @@ describe("New pack", () => {
     fireEvent.change(screen.getByLabelText("Pasted text"), { target: { value: "x ".repeat(200) } });
     expect(screen.getByText("Building a pack needs the internet")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Build when online" })).toHaveProperty("disabled", false);
+    await waitFor(async () => {
+      const jobs = (await listJobs("g_team")).filter((job) => job.title === "Ratios");
+      expect(jobs).toHaveLength(1);
+      expect(await loadSources(jobs[0]!.id)).toHaveLength(1);
+    });
   });
 
   it("saves a draft with its sources on this device", async () => {
@@ -94,7 +99,7 @@ describe("New pack", () => {
     await user.type(screen.getByLabelText("Pasted text"), "Angles in a triangle add to 180.");
     await user.click(screen.getByRole("button", { name: "Save draft" }));
     await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/w/g_team/library"));
-    const jobs = await listJobs("g_team");
+    const jobs = (await listJobs("g_team")).filter((job) => job.title === "Geometry");
     expect(jobs).toHaveLength(1);
     expect(jobs[0]).toMatchObject({ kind: "draft", title: "Geometry" });
     expect(await loadSources(jobs[0]!.id)).toHaveLength(1);
@@ -138,6 +143,22 @@ describe("New pack: subject, level and answer style", () => {
     await user.click(screen.getByRole("radio", { name: "Written answers" }));
     expect(screen.getByText("Chosen by you")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Build pack" }));
+    await waitFor(() => expect(startBuild).toHaveBeenCalled());
     expect((startBuild.mock.calls as unknown as unknown[][])[0]![0]).toMatchObject({ subject: "Spring Boot", level: "Advanced", profileId: "humanities" });
+  });
+
+  it("keeps a detected medicine profile when the suggested facts style is left as it is", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.type(screen.getByLabelText("Pack title"), "Cardiac output");
+    await user.type(screen.getByPlaceholderText(SUBJECT), "Medicine");
+    await user.click(screen.getByRole("button", { name: "Paste text" }));
+    fireEvent.change(screen.getByLabelText("Pasted text"), {
+      target: { value: "The patient had a clinical diagnosis after a symptom of low blood pressure of 80 mmHg; physiology of cardiac output and drug therapy." },
+    });
+    expect(screen.getByText(/Detected from your material/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Build pack" }));
+    await waitFor(() => expect(startBuild).toHaveBeenCalled());
+    expect((startBuild.mock.calls as unknown as unknown[][])[0]![0]).toMatchObject({ subject: "Medicine", profileId: "medicine" });
   });
 });

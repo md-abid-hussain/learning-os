@@ -8,11 +8,14 @@ import {
   ANSWER_STYLES,
   ANSWER_STYLE_LABELS,
   buildDevicePack,
+  devicePackId,
   DEVICE_PIECE_CHARS,
   DeviceBuildError,
   LEVELS,
   looksNonEnglish,
   PROFILE_FOR_STYLE,
+  previousFromPack,
+  resolveBuildProfile,
   routePackBuild,
   splitIntoPieces,
   styleOfProfile,
@@ -40,6 +43,7 @@ import { announce } from "@/lib/live";
 import { useTitle } from "@/lib/useTitle";
 import { buildPath, reviewPath } from "@/builder/paths";
 import { startBuild, saveDraftPack } from "@/builder/runner";
+import { getPackRepository } from "@/packs/store";
 import { canBuild, classifyFile, FILE_ERRORS, MAX_PDF_PAGES, needsCloudReading, newPackId, pastedText, pasteRow, readImage, type SourceRow } from "@/builder/sources";
 import { useWorkspace } from "@/shell/WorkspaceContext";
 import { packBase } from "@/study/paths";
@@ -107,6 +111,8 @@ export function NewPack() {
   const [lastTrace, setLastTrace] = useState<Trace | null>(null);
   const [dragging, setDragging] = useState(false);
   const abort = useRef<AbortController | null>(null);
+  /** Set before a build is saved, so the offline draft timer cannot write kind "draft" over kind "build". */
+  const building = useRef(false);
   const picker = useRef<HTMLInputElement>(null);
   const id = useRef(draftId ?? "");
   // Leaving the screen stops an on-device build in progress: it must not finish later and pull the person to its pack.
@@ -145,9 +151,11 @@ export function NewPack() {
   const hasReading = rows.some((r) => r.status === "reading");
 
   const notes = pastedText(rows);
-  const suggested = useMemo(() => suggestAnswerStyle(profileMap, `${subject} ${title} ${notes}`), [profileMap, subject, title, notes]);
-  const style: AnswerStyle = chosenStyle ?? suggested ?? "facts";
-  const profile = profileMap[PROFILE_FOR_STYLE[style]] ?? profiles[0];
+  const material = `${subject} ${title} ${notes}`;
+  const profile = useMemo(() => (profiles.length ? resolveBuildProfile(profileMap, material, chosenStyle) : undefined), [profileMap, profiles.length, material, chosenStyle]);
+  const style: AnswerStyle = chosenStyle ?? (profile ? styleOfProfile(profile.id) : "facts");
+  const detectedStyle = useMemo(() => suggestAnswerStyle(profileMap, material), [profileMap, material]);
+  const suggested = chosenStyle === null ? detectedStyle ?? null : null;
   const profileId = profile?.id ?? PROFILE_FOR_STYLE[style];
   const decision = routePackBuild({
     chars: notes.length,
@@ -218,6 +226,19 @@ export function NewPack() {
   });
   const sourcesOf = (): SourceInput[] => rows.flatMap((r) => (r.source ? [r.source] : []));
 
+  // The offline notice says the sources are already on this device, so a titled pack with sources is saved as a draft.
+  useEffect(() => {
+    if (!offlineCloud || busy || !title.trim() || sourcesOf().length === 0) return;
+    const handle = window.setTimeout(() => {
+      if (building.current) return;
+      const next = job();
+      void saveSources(next.id, sourcesOf())
+        .then(() => (building.current ? undefined : saveJob({ ...next, kind: "draft" })))
+        .catch(() => setPhase({ status: "error", message: "The sources couldn't be saved on this device. Free some space and try again." }));
+    }, 400);
+    return () => window.clearTimeout(handle);
+  }, [offlineCloud, busy, title, rows, subject, level, language, profileId, diagrams, verify, workspace.id]);
+
   async function saveDraft() {
     if (!title.trim()) return setPhase({ status: "error", message: "Give the pack a title first." });
     try {
@@ -234,24 +255,44 @@ export function NewPack() {
 
   async function build() {
     if (!ready || !profile) return;
+    building.current = true;
     setPhase({ status: "starting" });
     setLastTrace(null);
     if (decision.tier === "cloud") {
       const next = job();
       const sources = sourcesOf();
-      // The build runs in the background (it keeps going if the teacher leaves); the progress screen shows it.
+      try {
+        // The progress page reads this job as soon as it opens, so the save has to finish before navigation.
+        await saveSources(next.id, sources);
+        await saveJob({ ...next, kind: "build" });
+      } catch {
+        building.current = false;
+        setPhase({ status: "error", message: "The sources couldn't be saved on this device. Free some space and try again." });
+        return;
+      }
+      // The build keeps going if the teacher leaves; the progress screen shows it.
       void startBuild(next, sources);
       navigate(buildPath(workspace.id, next.id));
       return;
     }
     const kernel = getKernel();
     if (!kernel) return setPhase({ status: "error", message: "Firebase is not configured, so there is no model to call." });
+    const packId = devicePackId(title.trim(), notes);
+    let previous: ReturnType<typeof previousFromPack> | undefined;
+    try {
+      const stored = await getPackRepository().get(workspace.id, packId);
+      previous = stored ? previousFromPack(stored.pack) : undefined;
+    } catch {
+      building.current = false;
+      setPhase({ status: "error", message: "The pack already on this device couldn't be read, so the build didn't start." });
+      return;
+    }
     const controller = new AbortController();
     abort.current = controller;
     setPhase({ status: "building", progress: null });
     try {
       const result = await buildDevicePack(
-        { title: title.trim(), text: notes, subjectProfile: profile.id, ...(subject.trim() ? { subject: subject.trim() } : {}), level: level || "General" },
+        { title: title.trim(), text: notes, subjectProfile: profile.id, ...(subject.trim() ? { subject: subject.trim() } : {}), level: level || "General", ...(previous ? { previous } : {}) },
         { kernel, prompts: loadDevicePrompts(), signal: controller.signal, onProgress: (progress) => setPhase({ status: "building", progress }) },
       );
       setLastTrace(result.runs.at(-1)?.trace ?? null);
@@ -262,6 +303,7 @@ export function NewPack() {
       // A person studying their own notes goes straight to the pack; a teacher reviews it first.
       navigate(personalStart ? packBase(workspace.id, result.pack.id) : reviewPath(workspace.id, result.pack.id));
     } catch (error) {
+      building.current = false;
       setPhase(controller.signal.aborted ? { status: "idle" } : { status: "error", message: messageFor(error) });
     } finally {
       abort.current = null;
@@ -430,7 +472,13 @@ export function NewPack() {
 
       <fieldset className="space-y-2">
         <legend className="font-display text-title-s font-semibold">What to include</legend>
-        <Include label="Explanations at three levels" sub="Simple, standard and deep" checked disabled />
+        <Include
+          label="Explanations at three levels"
+          sub="Simple, standard and deep"
+          checked={decision.tier !== "device"}
+          disabled
+          note={decision.tier === "device" ? "On this device the deeper explanation repeats the standard one." : undefined}
+        />
         <Include label="Questions, hints and rubrics" sub="Hints never give the final answer" checked disabled />
         <Include label="Diagrams" sub="Drawn as clean line art" checked={diagrams} onChange={setDiagrams} disabled={busy || decision.tier === "device"} note={decision.tier === "device" ? "Not drawn when built on this device." : undefined} />
         <Include label="Check numeric answer keys" sub="Runs the maths to confirm each answer" checked={verify} onChange={setVerify} disabled={busy || decision.tier === "device"} note={decision.tier === "device" ? "Not checked when built on this device." : undefined} />

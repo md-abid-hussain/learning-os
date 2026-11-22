@@ -81,12 +81,14 @@ export function Device() {
         <CardContent className="space-y-3 px-5">
           <h2 className="font-display text-title-s font-semibold">What runs where</h2>
           <WhatRunsWhere />
-          <Button asChild variant="outline" className="pointer-coarse:h-11">
-            <Link to="/settings/hybrid-lab">Open the Hybrid Lab</Link>
-          </Button>
-          <Button asChild variant="outline" className="ml-2 pointer-coarse:h-11">
-            <Link to="/settings/usage">See your usage</Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline" className="pointer-coarse:h-11">
+              <Link to="/settings/hybrid-lab">Open the Hybrid Lab</Link>
+            </Button>
+            <Button asChild variant="outline" className="pointer-coarse:h-11">
+              <Link to="/settings/usage">See your usage</Link>
+            </Button>
+          </div>
         </CardContent>
       </Card>
 
