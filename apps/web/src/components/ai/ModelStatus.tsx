@@ -234,6 +234,11 @@ export function ModelStatus({ className, onNotNow, onStart, showShare = false }:
               Try again
             </Button>
           )}
+          {onNotNow && view !== "not-set-up" && (
+            <Button variant="ghost" onClick={onNotNow} className="pointer-coarse:h-11">
+              Not now
+            </Button>
+          )}
         </div>
       </div>
     </section>

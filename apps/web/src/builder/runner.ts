@@ -3,7 +3,7 @@ import { buildReport, createPackBuilder, previousFromPack, type BuildOutcome, ty
 import type { Pack } from "@learning-os/schema";
 import { getKernel, getModelRoutes } from "@/ai/runtime";
 import { loadProfiles, loadPromptSet } from "@/ai/packBuilderData";
-import { indexedDbCheckpointStore, loadSources, saveJob, saveSources, type BuilderJob } from "@/ai/buildStore";
+import { deleteJob, indexedDbCheckpointStore, loadJob, loadSources, saveJob, saveSources, type BuilderJob } from "@/ai/buildStore";
 import { getPackRepository, notifyPacksChanged } from "@/packs/store";
 
 /*
@@ -126,11 +126,18 @@ export async function startBuild(job: BuilderJob, sources: SourceInput[]): Promi
     await saveSources(job.id, sources);
     await saveJob(saved);
   } catch {
+    if (!(await loadJob(job.id).catch(() => undefined))) await deleteJob(job.id).catch(() => undefined);
     publish({ ...idle(job.id), error: "The sources couldn't be saved on this device. Free some space and try again." });
     return;
   }
-  const stored = await getPackRepository().get(job.workspaceId, job.id).catch(() => null);
-  const previous = stored ? previousFromPack(stored.pack) : undefined;
+  let previous: ReturnType<typeof previousFromPack> | undefined;
+  try {
+    const stored = await getPackRepository().get(job.workspaceId, job.id);
+    previous = stored ? previousFromPack(stored.pack) : undefined;
+  } catch {
+    publish({ ...idle(job.id), error: "The pack already on this device couldn't be read, so the build didn't start." });
+    return;
+  }
   await execute(saved, (builder, signal) =>
     builder.start({
       sources,

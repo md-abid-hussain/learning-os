@@ -108,6 +108,8 @@ export function NewPack() {
   const [lastTrace, setLastTrace] = useState<Trace | null>(null);
   const [dragging, setDragging] = useState(false);
   const abort = useRef<AbortController | null>(null);
+  /** Set before a build is saved, so the offline draft timer cannot write kind "draft" over kind "build". */
+  const building = useRef(false);
   const picker = useRef<HTMLInputElement>(null);
   const id = useRef(draftId ?? "");
   // Leaving the screen stops an on-device build in progress: it must not finish later and pull the person to its pack.
@@ -225,9 +227,10 @@ export function NewPack() {
   useEffect(() => {
     if (!offlineCloud || busy || !title.trim() || sourcesOf().length === 0) return;
     const handle = window.setTimeout(() => {
+      if (building.current) return;
       const next = job();
       void saveSources(next.id, sourcesOf())
-        .then(() => saveJob({ ...next, kind: "draft" }))
+        .then(() => (building.current ? undefined : saveJob({ ...next, kind: "draft" })))
         .catch(() => setPhase({ status: "error", message: "The sources couldn't be saved on this device. Free some space and try again." }));
     }, 400);
     return () => window.clearTimeout(handle);
@@ -249,6 +252,7 @@ export function NewPack() {
 
   async function build() {
     if (!ready || !profile) return;
+    building.current = true;
     setPhase({ status: "starting" });
     setLastTrace(null);
     if (decision.tier === "cloud") {
@@ -259,6 +263,7 @@ export function NewPack() {
         await saveSources(next.id, sources);
         await saveJob({ ...next, kind: "build" });
       } catch {
+        building.current = false;
         setPhase({ status: "error", message: "The sources couldn't be saved on this device. Free some space and try again." });
         return;
       }
@@ -285,6 +290,7 @@ export function NewPack() {
       // A person studying their own notes goes straight to the pack; a teacher reviews it first.
       navigate(personalStart ? packBase(workspace.id, result.pack.id) : reviewPath(workspace.id, result.pack.id));
     } catch (error) {
+      building.current = false;
       setPhase(controller.signal.aborted ? { status: "idle" } : { status: "error", message: messageFor(error) });
     } finally {
       abort.current = null;

@@ -28,7 +28,7 @@ import { deleteLearnerStorage, flushLearnerSync, learnerStorage, requestSync, st
 import { getPackRepository, notifyPacksChanged } from "../packs/store";
 import { discardGuestWork, readGuestWork, writeGuestWork } from "./guestWork";
 import { openPersonalWorkspace, WorkspaceOpenError, type WorkspaceSummary } from "../workspace/bootstrap";
-import { readRememberedPersonal, rememberPersonal } from "../workspace/remember";
+import { forgetPersonal, readRememberedPersonal, rememberPersonal } from "../workspace/remember";
 
 const WORKSPACE_RETRY_MS = 30_000;
 const EMAIL_KEY = "learning-os:email-for-sign-in";
@@ -166,7 +166,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const reason = error instanceof WorkspaceOpenError ? error.reason : "unreachable";
         setWorkspaceError(reason);
         // A denied read is not a workspace this account can use. An unreachable one keeps the last copy so study still opens.
-        if (reason === "denied") setWorkspace(null);
+        if (reason === "denied") {
+          setWorkspace(null);
+          forgetPersonal(next.uid);
+        }
       }
     });
     return () => {

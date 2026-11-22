@@ -51,6 +51,11 @@ export function rememberPersonal(uid: string, workspace: WorkspaceSummary) {
   storage.set(workspaceKey(uid), JSON.stringify({ id: workspace.id, name: workspace.name, type: workspace.type, role: workspace.role }));
 }
 
+/** A denied open must not come back from this browser on the next attempt. */
+export function forgetPersonal(uid: string) {
+  storage.remove(workspaceKey(uid));
+}
+
 /** Group memberships last read for this person. `null` means this browser has never stored a list for them. */
 export function readRememberedGroups(uid: string): Membership[] | null {
   const value = readJson(groupsKey(uid));
@@ -63,6 +68,10 @@ export function readRememberedGroups(uid: string): Membership[] | null {
     groups.push({ id: item.id, name: item.name, type: item.type, role: item.role, batchIds });
   }
   return groups;
+}
+
+export function forgetGroups(uid: string) {
+  storage.remove(groupsKey(uid));
 }
 
 export function rememberGroups(uid: string, groups: Membership[]) {

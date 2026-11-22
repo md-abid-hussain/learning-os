@@ -16,6 +16,7 @@ import { GOAL_MINUTES, readGoal, writeGoal } from "@/study/goal";
 import { conceptRows } from "@/study/overview";
 import type { TodayInput } from "@/study/today";
 import { isOnboardingStep, quickCheck, type OnboardingStep } from "@/study/onboarding";
+import { applyEvent, type StudyEvent } from "@learning-os/learner-model";
 import { stateDocId } from "@learning-os/schema";
 import { loadStudyState, recordStudyEvent } from "@/study/learner";
 import { useStudyDeps } from "@/study/useStudyDeps";
@@ -23,6 +24,20 @@ import { useWorkspaceStudy } from "@/study/useWorkspaceStudy";
 import { Page, PageHead } from "./Page";
 
 const STEP_INDEX: Record<OnboardingStep, number> = { device: 1, goal: 2, "quick-check": 3, start: 4 };
+
+interface PendingAnswer {
+  packId: string;
+  conceptId: string;
+  questionId: string;
+  outcome: "correct" | "incorrect";
+}
+
+interface GoalDraft {
+  habit: boolean;
+  label: string;
+  date: string;
+  minutes: number;
+}
 
 /**
  * Onboarding (S3.2): get the device ready, record a goal, then a short multiple-choice check with no model call.
@@ -47,6 +62,8 @@ function Steps({ step }: { step: OnboardingStep }) {
   const [known, setKnown] = useState(0);
   const [skipped, setSkipped] = useState(0);
   const [round, setRound] = useState(0);
+  const [answers, setAnswers] = useState<PendingAnswer[]>([]);
+  const [goalDraft, setGoalDraft] = useState<GoalDraft>({ habit: false, label: "", date: "", minutes: 30 });
   const base = `/w/${workspace.id}/onboarding`;
   const go = (next: OnboardingStep | "today") => {
     announce(next === "today" ? "Today" : `Step ${STEP_INDEX[next]} of 4`);
@@ -62,16 +79,25 @@ function Steps({ step }: { step: OnboardingStep }) {
       <p className="text-caption font-medium text-muted-foreground">Step {STEP_INDEX[step]} of 4</p>
       <Progress value={(STEP_INDEX[step] / 4) * 100} aria-label="Setup progress" />
       {step === "device" && <DeviceStep onNext={() => go("goal")} />}
-      {step === "goal" && <GoalStep uid={user?.uid ?? ""} onBack={() => go("device")} onNext={() => go(questions.length > 0 ? "quick-check" : "start")} />}
+      {step === "goal" && (
+        <GoalStep
+          draft={goalDraft}
+          onDraft={setGoalDraft}
+          uid={user?.uid ?? ""}
+          onBack={() => go("device")}
+          onNext={() => go(questions.length > 0 ? "quick-check" : "start")}
+        />
+      )}
       {step === "quick-check" && (
         <CheckStep
           key={round}
           questions={questions}
-          workspaceId={workspace.id}
-          deps={deps}
-          onAnswer={(result) => {
+          onAnswer={(result, item) => {
             if (result === "correct") setKnown((count) => count + 1);
             if (result === "skip") setSkipped((count) => count + 1);
+            if (result !== "skip") {
+              setAnswers((current) => [...current, { packId: item.packId, conceptId: item.conceptId, questionId: item.questionId, outcome: result === "correct" ? "correct" : "incorrect" }]);
+            }
           }}
           onNext={() => go("start")}
         />
@@ -82,12 +108,33 @@ function Steps({ step }: { step: OnboardingStep }) {
           workspaceId={workspace.id}
           uid={user?.uid ?? ""}
           deps={deps}
+          answers={answers}
           count={questions.length}
           skippedAll={questions.length > 0 && skipped === questions.length && known === 0}
-          onToday={() => go("today")}
+          onToday={async () => {
+            const pending = new Map<string, Promise<void>>();
+            for (const answer of answers) {
+              const key = stateDocId(workspace.id, answer.packId);
+              const previous = pending.get(key) ?? Promise.resolve();
+              pending.set(
+                key,
+                previous.then(async () => {
+                  const state = await loadStudyState(key, deps);
+                  await recordStudyEvent(
+                    { packId: key, conceptId: answer.conceptId, type: "answered", questionId: answer.questionId, outcome: answer.outcome, confidence: answer.outcome === "correct" ? 1 : 0 },
+                    state,
+                    { deps },
+                  );
+                }),
+              );
+            }
+            await Promise.all(pending.values());
+            go("today");
+          }}
           onRetake={() => {
             setKnown(0);
             setSkipped(0);
+            setAnswers([]);
             setRound((value) => value + 1);
             go("quick-check");
           }}
@@ -113,22 +160,14 @@ function DeviceStep({ onNext }: { onNext(): void }) {
           Continue
         </Button>
       )}
-      {!isPhoneDevice && (
-        <Button variant="ghost" onClick={onNext} className="pointer-coarse:h-11">
-          Continue
-        </Button>
-      )}
     </>
   );
 }
 
-function GoalStep({ uid, onBack, onNext }: { uid: string; onBack(): void; onNext(): void }) {
-  const [habit, setHabit] = useState(false);
-  const [label, setLabel] = useState("");
-  const [date, setDate] = useState("");
+function GoalStep({ draft, onDraft, uid, onBack, onNext }: { draft: GoalDraft; onDraft(next: GoalDraft): void; uid: string; onBack(): void; onNext(): void }) {
   const [dateError, setDateError] = useState(false);
-  const [minutes, setMinutes] = useState<number>(30);
   const dateRef = useRef<HTMLInputElement>(null);
+  const { habit, label, date, minutes } = draft;
 
   function save() {
     if (!habit && !date) {
@@ -147,17 +186,17 @@ function GoalStep({ uid, onBack, onNext }: { uid: string; onBack(): void; onNext
       <fieldset className="space-y-2">
         <legend className="text-body font-medium">My goal</legend>
         <label className="flex items-start gap-2 pointer-coarse:min-h-11">
-          <input type="radio" name="goal" checked={!habit} onChange={() => setHabit(false)} />
+          <input type="radio" name="goal" checked={!habit} onChange={() => onDraft({ ...draft, habit: false })} />
           <span>An exam on a date</span>
         </label>
         <label className="flex items-start gap-2 pointer-coarse:min-h-11">
-          <input type="radio" name="goal" checked={habit} onChange={() => setHabit(true)} />
+          <input type="radio" name="goal" checked={habit} onChange={() => onDraft({ ...draft, habit: true })} />
           <span>A steady weekly habit</span>
         </label>
       </fieldset>
       <label className="block space-y-1">
         <span className="text-caption text-muted-foreground">{habit ? "What are you keeping up with?" : "Exam"}</span>
-        <Input value={label} onChange={(event) => setLabel(event.target.value)} maxLength={80} />
+        <Input value={label} onChange={(event) => onDraft({ ...draft, label: event.target.value })} maxLength={80} />
       </label>
       {!habit && (
         <label className="block space-y-1">
@@ -169,7 +208,7 @@ function GoalStep({ uid, onBack, onNext }: { uid: string; onBack(): void; onNext
             aria-invalid={dateError || undefined}
             aria-describedby={dateError ? "goal-date-error" : undefined}
             onChange={(event) => {
-              setDate(event.target.value);
+              onDraft({ ...draft, date: event.target.value });
               if (event.target.value) setDateError(false);
             }}
           />
@@ -182,7 +221,7 @@ function GoalStep({ uid, onBack, onNext }: { uid: string; onBack(): void; onNext
       )}
       <label className="block space-y-1">
         <span className="text-caption text-muted-foreground">Time on a normal day</span>
-        <select className="h-9 w-full rounded-md border bg-transparent px-3 text-body pointer-coarse:h-11" value={minutes} onChange={(event) => setMinutes(Number(event.target.value))}>
+        <select className="h-9 w-full rounded-md border bg-transparent px-3 text-body pointer-coarse:h-11" value={minutes} onChange={(event) => onDraft({ ...draft, minutes: Number(event.target.value) })}>
           {GOAL_MINUTES.map((value) => (
             <option key={value} value={value}>
               {value} minutes
@@ -202,10 +241,9 @@ function GoalStep({ uid, onBack, onNext }: { uid: string; onBack(): void; onNext
   );
 }
 
-function CheckStep({ questions, workspaceId, deps, onAnswer, onNext }: { questions: ReturnType<typeof quickCheck>; workspaceId: string; deps: ReturnType<typeof useStudyDeps>; onAnswer(result: "correct" | "wrong" | "skip"): void; onNext(): void }) {
+function CheckStep({ questions, onAnswer, onNext }: { questions: ReturnType<typeof quickCheck>; onAnswer(result: "correct" | "wrong" | "skip", item: ReturnType<typeof quickCheck>[number]): void; onNext(): void }) {
   const [index, setIndex] = useState(0);
   const [choice, setChoice] = useState<string | null>(null);
-  const chain = useRef(Promise.resolve());
   const question = questions[index];
   if (!question) {
     return (
@@ -220,36 +258,25 @@ function CheckStep({ questions, workspaceId, deps, onAnswer, onNext }: { questio
   const letters = "ABCDEFGH";
   function advance(result: "correct" | "wrong" | "skip") {
     if (!question) return;
-    // A skip is not an answer. Writing it as incorrect would leave "Not started" and create a card.
-    if (result !== "skip") {
-      const packId = question.packId;
-      const conceptId = question.conceptId;
-      const questionId = question.questionId;
-      const outcome = result === "correct" ? "correct" : "incorrect";
-      chain.current = chain.current
-        .then(async () => {
-          const key = stateDocId(workspaceId, packId);
-          const state = await loadStudyState(key, deps);
-          await recordStudyEvent(
-            { packId: key, conceptId, type: "answered", questionId, outcome, confidence: result === "correct" ? 1 : 0 },
-            state,
-            { deps },
-          );
-        })
-        .then(
-          () => undefined,
-          () => undefined,
-        );
-    }
-    onAnswer(result);
+    onAnswer(result, question);
     setChoice(null);
-    if (index + 1 >= questions.length) void chain.current.then(() => onNext());
+    if (index + 1 >= questions.length) onNext();
     else setIndex((value) => value + 1);
   }
   return (
     <>
       <PageHead title="A few quick questions" sub={`${index + 1} of ${questions.length}. It isn't a test, and skipping is fine. ${question.conceptTitle}.`} />
-      <fieldset className="space-y-2">
+      <fieldset
+        className="space-y-2"
+        onKeyDown={(event) => {
+          const letter = event.key.toLowerCase();
+          const optionIndex = "abcdefgh".indexOf(letter);
+          const option = optionIndex >= 0 ? question.options[optionIndex] : undefined;
+          if (!option) return;
+          event.preventDefault();
+          setChoice(option);
+        }}
+      >
         <legend className="text-body font-medium">{question.stem}</legend>
         {question.options.map((option, optionIndex) => (
           <label key={option} className="flex items-start gap-2 rounded-md border bg-card p-3 pointer-coarse:min-h-11">
@@ -278,6 +305,7 @@ function StartStep({
   workspaceId,
   uid,
   deps,
+  answers,
   count,
   skippedAll,
   onToday,
@@ -287,9 +315,10 @@ function StartStep({
   workspaceId: string;
   uid: string;
   deps: ReturnType<typeof useStudyDeps>;
+  answers: PendingAnswer[];
   count: number;
   skippedAll: boolean;
-  onToday(): void;
+  onToday(): void | Promise<void>;
   onRetake(): void;
 }) {
   const minutes = uid ? readGoal(uid).minutes : 25;
@@ -298,7 +327,28 @@ function StartStep({
     let live = true;
     void Promise.all(
       inputs.map(async (input) => {
-        const state = await loadStudyState(stateDocId(workspaceId, input.pack.id), deps);
+        const key = stateDocId(workspaceId, input.pack.id);
+        let state = await loadStudyState(key, deps);
+        answers.forEach((answer, index) => {
+          if (answer.packId !== input.pack.id) return;
+          const event: StudyEvent = {
+            v: 1,
+            id: `preview-${index}-${answer.questionId}`,
+            ts: Date.now() + index,
+            deviceId: "preview",
+            packId: key,
+            conceptId: answer.conceptId,
+            questionId: answer.questionId,
+            type: "answered",
+            outcome: answer.outcome,
+            confidence: answer.outcome === "correct" ? 1 : 0,
+          };
+          try {
+            state = applyEvent(state, event);
+          } catch {
+            // A clock behind the log cannot preview this answer. The saved round is written when studying starts.
+          }
+        });
         return {
           title: input.pack.title,
           concepts: conceptRows(input.pack, state, Date.now()).map((row) => ({ id: row.concept.id, title: row.concept.title, level: row.mastery.level })),
@@ -310,7 +360,7 @@ function StartStep({
     return () => {
       live = false;
     };
-  }, [inputs, workspaceId, deps]);
+  }, [inputs, workspaceId, deps, answers]);
   return (
     <>
       <PageHead
@@ -350,7 +400,7 @@ function StartStep({
             Retake the quick questions
           </Button>
         )}
-        <Button onClick={onToday} className="pointer-coarse:h-11">
+        <Button onClick={() => void onToday()} className="pointer-coarse:h-11">
           Start studying
         </Button>
       </div>

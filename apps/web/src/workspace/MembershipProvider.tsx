@@ -1,8 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useAuth } from "@/auth/AuthProvider";
 import { getServices } from "@/firebase";
-import { listMyGroups, type Membership } from "./groups";
-import { readRememberedGroups, rememberGroups } from "./remember";
+import { GroupError, listMyGroups, type Membership } from "./groups";
+import { forgetGroups, readRememberedGroups, rememberGroups } from "./remember";
 
 interface Memberships {
   /** The group and organisation workspaces the person belongs to. The Personal one comes from sign-in. */
@@ -43,7 +43,12 @@ export function MembershipProvider({ children }: { children: ReactNode }) {
         rememberGroups(uid, groups);
         setState({ uid, groups, status: "ready" });
       },
-      () => alive && setState((s) => ({ uid, groups: s.uid === uid ? s.groups : [], status: "error" })),
+      (error) => {
+        if (!alive) return;
+        const denied = error instanceof GroupError && error.code === "denied";
+        if (denied) forgetGroups(uid);
+        setState((s) => ({ uid, groups: denied || s.uid !== uid ? [] : s.groups, status: "error" }));
+      },
     );
     return () => {
       alive = false;
