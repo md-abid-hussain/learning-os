@@ -133,10 +133,13 @@ export async function startBuild(job: BuilderJob, sources: SourceInput[]): Promi
   let previous: ReturnType<typeof previousFromPack> | undefined;
   try {
     const stored = await getPackRepository().get(job.workspaceId, job.id);
+    // Null is a first build. A pack that is already on this device keeps its concept and question ids.
     previous = stored ? previousFromPack(stored.pack) : undefined;
-  } catch {
+  } catch (error) {
+    // The job was saved above. Leaving it would let a later resume build the new sources with no previous pack.
+    await deleteJob(job.id).catch(() => undefined);
     publish({ ...idle(job.id), error: "The pack already on this device couldn't be read, so the build didn't start." });
-    return;
+    throw error;
   }
   await execute(saved, (builder, signal) =>
     builder.start({

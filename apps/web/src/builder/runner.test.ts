@@ -61,6 +61,29 @@ describe("the build runner", () => {
     expect(seen?.aborted).toBe(true);
   });
 
+  it("removes the job when the pack on this device cannot be read, and does not build", async () => {
+    const start = vi.fn(async () => outcome("complete", true));
+    setRunnerDeps({ createBuilder: () => fakeBuilder({ start: start as never }) });
+    const repo = getPackRepository();
+    const get = vi.spyOn(repo, "get").mockRejectedValueOnce(new Error("unreadable"));
+    try {
+      await expect(startBuild({ ...job, id: "lin-unread" }, [{ kind: "text", id: "pasted", text: "hello" }])).rejects.toThrow(/unreadable/);
+      expect(await loadJob("lin-unread")).toBeUndefined();
+      expect(await loadSources("lin-unread")).toBeUndefined();
+      expect(start).not.toHaveBeenCalled();
+      expect(getSnapshot("lin-unread").error).toMatch(/couldn't be read/);
+    } finally {
+      get.mockRestore();
+    }
+  });
+
+  it("starts a first build with no previous pack when none is saved on this device", async () => {
+    const start = vi.fn(async (_request: { options: { previous?: unknown } }) => outcome("complete"));
+    setRunnerDeps({ createBuilder: () => fakeBuilder({ start: start as never }) });
+    await startBuild({ ...job, id: "lin-first" }, []);
+    expect(start.mock.calls[0]![0].options.previous).toBeUndefined();
+  });
+
   it("keeps concept and question ids when the same pack is built again", async () => {
     const again = PackSchema.parse({ ...pack, id: "lin-again" });
     await getPackRepository().save("w", again, { origin: "local", version: 1 });
