@@ -13,23 +13,23 @@ const routeState: RouteState = { kind: "device", detail: "Gemma 4 · fast · 1.8
 
 export function TopBar() {
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-line bg-paper/90 px-4 backdrop-blur md:h-16 md:px-8">
-      <ProductMark className="size-7 rounded-lg md:hidden" />
+    <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-line bg-paper/90 px-4 backdrop-blur sm:h-16 sm:px-8">
+      <ProductMark className="size-7 rounded-lg sm:hidden" />
       <button
         type="button"
         onClick={() => openOmnibar()}
-        className="hidden h-10 w-[min(360px,40vw)] items-center gap-2.5 rounded-control border border-line bg-surface px-3.5 text-small text-ink-2 transition-colors hover:border-ink-2 md:flex"
+        className="hidden h-10 w-[min(360px,40vw)] items-center gap-2.5 rounded-control border border-line bg-surface px-3.5 text-small text-ink-2 transition-colors hover:border-ink-2 sm:flex"
       >
         <Search aria-hidden="true" className="size-4" />
         <span className="flex-1 text-left">Ask or add anything</span>
         <kbd className="rounded-md border border-line px-1.5 font-mono text-caption">⌘K</kbd>
       </button>
       <div className="flex-1" />
-      <div className="hidden md:block">
+      <div className="hidden sm:block">
         <JobsTray />
       </div>
       <RouteChip state={routeState} aria-label="Where AI runs: on this device. Open details" />
-      <div className="hidden md:block">
+      <div className="hidden sm:block">
         <AccountMenu />
       </div>
     </header>

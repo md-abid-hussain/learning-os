@@ -32,7 +32,7 @@ export function Shell() {
       <Rail />
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar />
-        <main id="main" tabIndex={-1} className="flex-1 px-4 pb-[calc(76px+2rem)] pt-6 outline-none md:px-8 md:pb-12 md:pt-10">
+        <main id="main" tabIndex={-1} className="flex-1 px-4 pb-[calc(76px+2rem)] pt-6 outline-none sm:px-8 sm:pb-12 sm:pt-10">
           <div className="mx-auto w-full max-w-[1200px]">
             <Outlet />
           </div>
