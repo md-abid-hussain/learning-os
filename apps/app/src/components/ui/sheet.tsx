@@ -1,0 +1,43 @@
+import { X } from "lucide-react";
+import { Dialog } from "radix-ui";
+import type { ComponentProps } from "react";
+import { cn } from "@/lib/utils";
+
+export const Sheet = Dialog.Root;
+export const SheetTrigger = Dialog.Trigger;
+export const SheetClose = Dialog.Close;
+export const SheetTitle = Dialog.Title;
+export const SheetDescription = Dialog.Description;
+
+/** Side or bottom sheet on Radix Dialog (focus trap, Escape, labelled). Used for routing detail and jobs. */
+export function SheetContent({
+  className,
+  children,
+  side = "right",
+  ...props
+}: ComponentProps<typeof Dialog.Content> & { side?: "right" | "bottom" }) {
+  return (
+    <Dialog.Portal>
+      <Dialog.Overlay className="fixed inset-0 z-40 bg-ink/30 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0" />
+      <Dialog.Content
+        className={cn(
+          "fixed z-50 flex flex-col gap-4 bg-surface p-6 shadow-float outline-none data-[state=open]:animate-in data-[state=closed]:animate-out",
+          side === "right" &&
+            "inset-y-0 right-0 w-[min(440px,100vw)] border-l border-line data-[state=open]:slide-in-from-right data-[state=closed]:slide-out-to-right",
+          side === "bottom" &&
+            "inset-x-0 bottom-0 max-h-[85dvh] rounded-t-sheet border-t border-line data-[state=open]:slide-in-from-bottom data-[state=closed]:slide-out-to-bottom",
+          className,
+        )}
+        {...props}
+      >
+        {children}
+        <Dialog.Close
+          aria-label="Close"
+          className="absolute right-4 top-4 grid size-10 place-items-center rounded-full text-ink-2 hover:bg-surface-2 hover:text-ink"
+        >
+          <X aria-hidden="true" className="size-5" />
+        </Dialog.Close>
+      </Dialog.Content>
+    </Dialog.Portal>
+  );
+}

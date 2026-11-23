@@ -1,0 +1,71 @@
+import { NavLink } from "react-router";
+import { cn } from "@/lib/utils";
+import { primaryNav, useRailCourses } from "./nav";
+import { ProductMark } from "./ProductMark";
+
+const toneDot = { device: "bg-device", cloud: "bg-cloud", warn: "bg-warn" } as const;
+
+/** Left rail: icons only from 768 px, with labels from 1280 px (design-direction §4). Hidden on phones, where the bottom bar takes over. */
+export function Rail() {
+  const courses = useRailCourses();
+  return (
+    <nav
+      aria-label="Main"
+      className="sticky top-0 hidden h-dvh shrink-0 flex-col gap-1.5 border-r border-line bg-paper px-3 py-6 sm:flex min-[1280px]:px-4"
+      style={{ width: "var(--rail-w)" }}
+    >
+      <NavLink to="/" className="mb-5 flex items-center gap-2.5 px-2.5 min-[1280px]:px-3.5" aria-label="Learning OS home">
+        <ProductMark />
+        <span className="hidden text-[17px] font-semibold min-[1280px]:inline">Learning OS</span>
+      </NavLink>
+      {primaryNav.map(({ to, label, icon: Icon, end }) => (
+        <NavLink
+          key={to}
+          to={to}
+          end={end}
+          viewTransition
+          title={label}
+          className={({ isActive }) =>
+            cn(
+              "flex h-11 items-center gap-3 rounded-[10px] px-3.5 text-body text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink max-[1279px]:justify-center max-[1279px]:px-0",
+              isActive && "bg-surface-2 font-semibold text-ink",
+            )
+          }
+        >
+          <Icon aria-hidden="true" className="size-5 shrink-0" />
+          <span className="hidden min-[1280px]:inline">{label}</span>
+          <span className="sr-only min-[1280px]:hidden">{label}</span>
+        </NavLink>
+      ))}
+
+      <div className="mt-7 hidden min-[1280px]:block">
+        <div className="px-3.5 pb-1 text-caption font-medium tracking-[0.06em] text-ink-2">COURSES</div>
+        <ul className="flex flex-col gap-1.5">
+          {courses.map((c) => (
+            <li key={c.id}>
+              <NavLink
+                to={`/course/${c.id}`}
+                viewTransition
+                className={({ isActive }) =>
+                  cn(
+                    "flex h-11 items-center gap-3 rounded-[10px] px-3.5 text-body text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink",
+                    isActive && "bg-surface-2 font-semibold text-ink",
+                  )
+                }
+              >
+                <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", toneDot[c.tone])} />
+                <span className="truncate">{c.title}</span>
+              </NavLink>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className="flex-1" />
+      <div className="hidden rounded-card border border-line bg-surface p-3.5 min-[1280px]:block">
+        <div className="text-small text-ink-2">Offline tutoring</div>
+        <div className="mt-1 text-body font-semibold text-device">Ready on this device</div>
+      </div>
+    </nav>
+  );
+}
