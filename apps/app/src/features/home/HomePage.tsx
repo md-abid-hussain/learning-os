@@ -65,7 +65,7 @@ export function Component() {
 
       <div className="mt-2 grid gap-4 sm:grid-cols-2 sm:gap-6 min-[1100px]:grid-cols-[1.2fr_1fr_1fr]">
         <Reveal index={3} className="sm:col-span-2 min-[1100px]:col-span-1">
-          <SpotlightCard className="flex h-full min-h-[240px] flex-col gap-3 p-6 sm:p-7">
+          <SpotlightCard className="flex h-full min-h-[240px] flex-col gap-3 p-6 sm:p-7 sm:p-7">
             <div className="text-small tracking-[0.04em] text-ink-2">UP NEXT · EXAM IN 9 DAYS</div>
             <div className="font-serif text-[34px] leading-[38px]">Process scheduling</div>
             <div className="text-body text-ink-2">Operating Systems · Unit 3 of 8</div>
@@ -81,30 +81,30 @@ export function Component() {
           </SpotlightCard>
         </Reveal>
         <Reveal index={4}>
-          <SpotlightCard className="flex h-full min-h-[240px] flex-col gap-3.5 p-6">
+          <SpotlightCard className="flex h-full min-h-[240px] flex-col gap-5 p-6 sm:p-7">
             <div className="text-small tracking-[0.04em] text-ink-2">RUNNING</div>
             <div>
-              <div className="flex items-center justify-between gap-3 text-body">
+              <div className="flex items-center justify-between gap-4 text-body leading-6">
                 <span>Computer Networks · unit 4 of 8</span>
                 <Chip tone="cloud" className="py-0.5">Cloud</Chip>
               </div>
-              <div className="mt-2.5 h-1.5 rounded-full bg-surface-2"><div className="h-1.5 w-1/2 rounded-full" style={{ background: "var(--signal)" }} /></div>
+              <div className="mt-3 h-1.5 rounded-full bg-surface-2"><div className="h-1.5 w-1/2 rounded-full" style={{ background: "var(--signal)" }} /></div>
             </div>
             <div>
-              <div className="flex items-center justify-between gap-3 text-body">
+              <div className="flex items-center justify-between gap-4 text-body leading-6">
                 <span>Indexing 3 sources</span>
                 <Chip tone="device" className="py-0.5">Device</Chip>
               </div>
-              <div className="mt-2.5 h-1.5 rounded-full bg-surface-2"><div className="h-1.5 w-4/5 rounded-full bg-device" /></div>
+              <div className="mt-3 h-1.5 rounded-full bg-surface-2"><div className="h-1.5 w-4/5 rounded-full bg-device" /></div>
             </div>
             <div className="mt-auto text-small text-ink-2">Keeps going while Learning OS is open.</div>
           </SpotlightCard>
         </Reveal>
         <Reveal index={5}>
-          <SpotlightCard className="flex h-full min-h-[240px] flex-col gap-3 p-6">
+          <SpotlightCard className="flex h-full min-h-[240px] flex-col gap-3 p-6 sm:p-7">
             <div className="text-small tracking-[0.04em] text-ink-2">SUGGESTED FOR YOU</div>
             {["Build a revision quiz for the Operating Systems exam", "Turn today's lecture page into flashcards", "Two captures are waiting from the extension"].map((t) => (
-              <div key={t} className="rounded-[10px] bg-paper p-3 text-body">{t}</div>
+              <div key={t} className="rounded-[10px] bg-paper px-4 py-3 text-body">{t}</div>
             ))}
           </SpotlightCard>
         </Reveal>
