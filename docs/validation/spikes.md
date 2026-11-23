@@ -7,7 +7,7 @@ Spike definitions are in [system design §9](../architecture/system-design.md#9-
 | S0 | Does the dev PC run the local model in Chrome? | **Passed, speed open** (2026-11-20) | Text and image prompts both answer correctly on-device in desktop Chrome. Answers are slower than expected for this hardware; a GPU check is needed. |
 | S1 | On-device rubric grading quality | Not started | |
 | S2 | Handwriting reading | Not started | |
-| S3 | SDK + App Check in installed PWA and extension | Not started | |
+| S3 | SDK + App Check in installed PWA and extension | **Extension: partly passed, on-device answer and cloud call not yet seen** (2026-11-23); installed PWA not started | Details below |
 | S4 | Real free-tier rate limits | Not started | |
 | S5 | TTS audio encoding and chunking in the browser | Encoding and chunking pass; the speech model itself not yet run | Details below (2026-11-21) |
 | S6 | Membership rules and invites | Not started | |
@@ -76,6 +76,26 @@ Confirmed from Chrome's own `chrome://on-device-internals` (Chrome 158.0.8127.37
 - Installed: `gemma4_component` 2026.11.3.1140 (model folder 3,339 MiB). Listed but not installed: `gemma4_4b_component` and `gemma4_12b_component`. `nano_v3_gpu_component` (4.0 GB) began downloading once the CPU forcing was removed. Performance class VeryHigh; possible capabilities Image and Audio.
 - The log's timestamps show where the wait is: about 3 to 4 s between "Starting on-device session" and "Executing model" for every new session, then about 3 s to generate 120 words; prompts on an existing session execute at once. The first session after start also loads the model (about 16 s from session start to execution).
 - The GPU came from launching Chrome with `--disable-features=OnDeviceModelForceCpuBackend`. The flag that forces the CPU is `chrome://flags/#decisions-api`: Chrome's own description says it forces the Gemma 4 CPU backend to work around GPU scoring issues, for all built-in AI APIs. **To test the app on the GPU: enable the Gemma 4 flag (`#gemma4-for-built-in-ai`) and leave the Decisions API flag at Default.**
+
+## S3 details: Firebase AI Logic in a Chrome extension (2026-11-23, MD-255 / MD-306)
+
+Run in Chrome 158 with the extension from `apps/extension` loaded unpacked (Manifest V3, side panel page, built with Vite, `firebase` 13.4 with the hybrid `firebase/ai` SDK and App Check). The panel page opens as `chrome-extension://<id>/sidepanel.html`.
+
+| Check | Result |
+|---|---|
+| SDK bundles and starts in an extension page | **Pass.** `initializeApp`, `initializeAppCheck`, `getAI` and `getGenerativeModel` run with no console error and no CSP violation (default MV3 CSP, no `unsafe-eval`, no inline script). The bundle is one 560 kB file |
+| `LanguageModel` (Prompt API) in the extension page | **Pass.** It is present and `availability()` answers (`downloadable`, then `downloading`). No manifest permission is needed |
+| SDK on-device path starts | **Pass.** The panel's "Get the on-device model" button calls the SDK's `initializeDeviceModel`; its progress callback ran and reported 7%, 16%, 20%, 26% within 40 s, so the SDK drives Chrome's download from an extension page |
+| Answer produced on the device through the SDK | **Not seen yet.** No profile finished the model download: Chrome windows used for this were closed by other sessions mid-download. To do: open a profile that has the model, highlight text, Explain this, and read "On this device" in the chip |
+| App Check, debug token, in the extension | **The request is made and reaches Google; the answer was 403.** The SDK calls `content-firebaseappcheck.googleapis.com/.../exchangeDebugToken` from the extension page (cross-origin from a `chrome-extension://` origin works, no `host_permissions` needed). It returned 403 `PERMISSION_DENIED`. The same 403 comes from a plain request outside any browser, with or without a localhost `Origin`, so the cause is the token or key, not the extension: the debug token in `.env.local` is not registered for the `learning-os-ai` web app (the notes in `docs/dev/firebase-projects.md` describe this 403). Owner: register it, then rerun "Use the cloud for this" |
+| App Check in production | **Does not work in an extension, by design.** reCAPTCHA Enterprise loads a script from google.com, which Manifest V3 forbids in extension pages, and it needs a web origin. A production build therefore has no App Check, and cloud calls will be rejected wherever App Check is enforced. On-device answers do not call the network, so they still work |
+
+Options for the cloud path in a shipped extension, in order of effort:
+1. **On-device only in the extension** (what is built): the cloud is a button the learner presses, and it fails with the App Check error until one of the options below is done.
+2. **Custom App Check provider:** a `CustomProvider` that gets a token another way (for example from the web app through `externally_connectable` messaging, so the extension borrows the signed-in web app's attestation). Needs the web app to expose it.
+3. **Open the web app** for cloud work and pass the passage in a link or the clipboard.
+
+Sign-in: `signInWithPopup` and `signInWithRedirect` do not work in extension pages. The route is `chrome.identity.launchWebAuthFlow` with a Google OAuth client tied to the extension's id (a `key` in the manifest pins the id), then `signInWithCredential`. That needs a new OAuth client in the Google Cloud console, which is the owner's. So "Save to library" keeps the passage in the browser and offers a note to copy into the web app, and this is the follow-up.
 
 ## S5 details (2026-11-21)
 
