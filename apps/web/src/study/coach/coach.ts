@@ -33,7 +33,7 @@ export function runCoach(deps: CoachDeps): Promise<AgentResult> {
     system: request.system,
     input: request.parts,
     tools: [
-      packLookupTool(deps.pack),
+      packLookupTool(deps.pack, { kernel: deps.kernel }),
       learnerProgressTool(deps.pack, { state: deps.state, now }),
       saveToLibraryTool(deps.pack, { confirm: deps.confirm, save: deps.save }),
     ],
@@ -69,7 +69,11 @@ function argsText(args: Record<string, unknown>): string {
 }
 
 function resultText(name: string, response: Record<string, unknown>): string {
-  if (name === "pack_lookup") return `${response.found ?? 0} passage${response.found === 1 ? "" : "s"} found`;
+  if (name === "pack_lookup") {
+    const found = `${response.found ?? 0} result${response.found === 1 ? "" : "s"}`;
+    const how = response.ranked === "device" ? "found by search, ranked on this device" : response.ranked === "cloud" ? "found by search, ranked in the cloud" : "found by search";
+    return `${found}, ${how}`;
+  }
   if (name === "learner_progress") {
     const concepts = Array.isArray(response.concepts) ? response.concepts.length : 0;
     return `${concepts} concept${concepts === 1 ? "" : "s"}, ${response.cardsDue ?? 0} card${response.cardsDue === 1 ? "" : "s"} due`;

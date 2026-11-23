@@ -25,6 +25,8 @@ export type TaskKind =
   | "quiz"
   | "plan"
   | "classify"
+  /** Putting a handful of search results in the order that best answers a question (the search itself is plain code). */
+  | "rerank"
   | "cleanup"
   /** Speech to text for dictation: the recording goes to the cloud, which is the only place that takes audio. */
   | "transcribe"

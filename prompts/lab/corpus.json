@@ -521,8 +521,155 @@
   }
  ],
  "handwriting": [
-  { "id": "hw-linear-steps", "lines": ["3(x - 2) + 4 = 19", "3(x - 2) = 15", "x - 2 = 5", "x = 7"] },
-  { "id": "hw-wrong-step", "lines": ["2x + 6 = 20", "2x = 14", "x = 28"] },
-  { "id": "hw-sentence", "lines": ["Plants make food by photosynthesis", "using light, water and carbon dioxide"] }
- ]
+  {
+   "id": "hw-linear-steps",
+   "lines": [
+    "3(x - 2) + 4 = 19",
+    "3(x - 2) = 15",
+    "x - 2 = 5",
+    "x = 7"
+   ]
+  },
+  {
+   "id": "hw-wrong-step",
+   "lines": [
+    "2x + 6 = 20",
+    "2x = 14",
+    "x = 28"
+   ]
+  },
+  {
+   "id": "hw-sentence",
+   "lines": [
+    "Plants make food by photosynthesis",
+    "using light, water and carbon dioxide"
+   ]
+  }
+ ],
+ "search": {
+  "passages": [
+   {
+    "id": "photo-1",
+    "label": "Photosynthesis",
+    "text": "Plants make glucose from carbon dioxide and water using light energy absorbed by chlorophyll, and release oxygen."
+   },
+   {
+    "id": "photo-2",
+    "label": "Photosynthesis",
+    "text": "The light reactions happen in the thylakoid membranes, where light splits water and makes ATP and NADPH."
+   },
+   {
+    "id": "resp-1",
+    "label": "Respiration",
+    "text": "Cells break down glucose with oxygen to release energy as ATP, producing carbon dioxide and water."
+   },
+   {
+    "id": "resp-2",
+    "label": "Respiration",
+    "text": "Without oxygen, cells use anaerobic respiration; muscles make lactic acid and yeast makes ethanol and carbon dioxide."
+   },
+   {
+    "id": "osmosis",
+    "label": "Osmosis",
+    "text": "Osmosis is the net movement of water through a partially permeable membrane from a dilute solution to a concentrated one."
+   },
+   {
+    "id": "diffusion",
+    "label": "Diffusion",
+    "text": "Diffusion is the net movement of particles from a region of higher concentration to a region of lower concentration."
+   },
+   {
+    "id": "quad-1",
+    "label": "Quadratic equations",
+    "text": "A quadratic equation ax^2 + bx + c = 0 can be solved by factorising, completing the square or using the quadratic formula."
+   },
+   {
+    "id": "quad-2",
+    "label": "Quadratic equations",
+    "text": "The discriminant b^2 - 4ac tells you how many real roots a quadratic has: two, one repeated, or none."
+   },
+   {
+    "id": "lin-1",
+    "label": "Linear equations",
+    "text": "To solve a linear equation, do the same operation to both sides until the unknown is alone on one side."
+   },
+   {
+    "id": "pyth",
+    "label": "Pythagoras' theorem",
+    "text": "In a right-angled triangle the square of the hypotenuse equals the sum of the squares of the other two sides."
+   },
+   {
+    "id": "newton-2",
+    "label": "Newton's second law",
+    "text": "Force equals mass times acceleration, so the same force gives a lighter object a larger acceleration."
+   },
+   {
+    "id": "newton-3",
+    "label": "Newton's third law",
+    "text": "When one object pushes on another, the second pushes back on the first with an equal force in the opposite direction."
+   },
+   {
+    "id": "ohm",
+    "label": "Ohm's law",
+    "text": "The current through a conductor is proportional to the potential difference across it when the temperature stays constant: V = IR."
+   },
+   {
+    "id": "fractions",
+    "label": "Adding fractions",
+    "text": "To add fractions, first give them a common denominator, then add the numerators and keep the denominator."
+   }
+  ],
+  "queries": [
+   {
+    "id": "q-glucose",
+    "query": "how do green plants manufacture sugar from sunlight",
+    "expected": "photo-1"
+   },
+   {
+    "id": "q-energy",
+    "query": "where does the body get its energy from food and air",
+    "expected": "resp-1"
+   },
+   {
+    "id": "q-muscle",
+    "query": "why do my muscles burn when I sprint without enough air",
+    "expected": "resp-2"
+   },
+   {
+    "id": "q-water",
+    "query": "why does a raisin swell up in water",
+    "expected": "osmosis"
+   },
+   {
+    "id": "q-roots",
+    "query": "how can I tell if x^2 + 4x + 4 = 0 has any solutions",
+    "expected": "quad-2"
+   },
+   {
+    "id": "q-hyp",
+    "query": "longest side of a right triangle from the other two",
+    "expected": "pyth"
+   },
+   {
+    "id": "q-push",
+    "query": "why does a rifle kick back when it fires",
+    "expected": "newton-3"
+   },
+   {
+    "id": "q-light",
+    "query": "same push on a small trolley and a heavy one, which speeds up more",
+    "expected": "newton-2"
+   },
+   {
+    "id": "q-volt",
+    "query": "relationship between voltage and current in a wire",
+    "expected": "ohm"
+   },
+   {
+    "id": "q-denom",
+    "query": "one half plus one third",
+    "expected": "fractions"
+   }
+  ]
+ }
 }
