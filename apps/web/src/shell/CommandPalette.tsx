@@ -134,6 +134,7 @@ export function CommandPalette({ items, loadCatalog, workspaceId, hasTeacherTest
       setQuery("");
       setUnderstanding({ state: "idle" });
       setConfirming(null);
+      setSelected("");
     }
   }, [open]);
 

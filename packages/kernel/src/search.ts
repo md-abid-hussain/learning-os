@@ -119,7 +119,8 @@ export class Bm25Index<D extends SearchDoc = SearchDoc> {
 
   /** Documents best first; those that match nothing are left out. Ties keep the order the documents were added in. */
   search(query: string, limit = 10): SearchHit<D>[] {
-    const terms = [...new Set(tokenize(query))];
+    // A very long query is cut: the first words say what it is about, and the work grows with their number.
+    const terms = [...new Set(tokenize(query.slice(0, 2000)))].slice(0, 200);
     if (terms.length === 0 || this.docs.length === 0 || limit <= 0) return [];
     const n = this.docs.length;
     const scores = new Map<number, number>();
