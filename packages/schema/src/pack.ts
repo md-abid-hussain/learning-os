@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { EntityId } from "./ids";
 
 export const PACK_SCHEMA_VERSION = 1;
 
@@ -96,6 +97,9 @@ export const PackSchema = z
     diagrams: z.array(DiagramSchema).default([]),
     /** Where the content was written: the cloud builder (also what a pack without this field is) or a small on-device model. */
     builtOn: z.enum(["cloud", "device"]).optional(),
+    /** The course and unit this pack was built for (the rebuild's course model). Packs built before it have neither. */
+    courseId: EntityId.optional(),
+    unitId: EntityId.optional(),
   })
   .superRefine((pack, ctx) => {
     const conceptIds = new Set(pack.concepts.map((c) => c.id));

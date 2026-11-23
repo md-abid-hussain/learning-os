@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TASK_PROFILES, type RouteReason } from "@learning-os/kernel";
+import { REBUILD_TASK_KINDS, TASK_PROFILES, type RouteReason } from "@learning-os/kernel";
 import { cloudReasonOf } from "@/ai/shareMeter";
 import { handoffLong, handoffShort, REASON_LONG, REASON_SHORT } from "./labels";
 import { cloudReasonLabel } from "./ShareMeter";
@@ -35,7 +35,7 @@ describe("the handoff reason in plain words", () => {
 describe("What runs where", () => {
   it("is made from the policy table: every visible kind of work appears once, device work first", () => {
     const rows = policyRows();
-    const labels = Object.values(TASK_PROFILES).filter((p) => !["warmup", "probe"].includes(p.kind)).map((p) => p.label);
+    const labels = Object.values(TASK_PROFILES).filter((p) => !["warmup", "probe", ...REBUILD_TASK_KINDS].includes(p.kind as never)).map((p) => p.label);
     expect(new Set(rows.map((r) => r.what))).toEqual(new Set(labels));
     expect(rows[0]!.starts).toBe("On this device");
     expect(rows.at(-1)!.starts).toBe("The cloud");

@@ -1,10 +1,10 @@
-import { REFUSAL_WORDS, startFor, startRefusal, TASK_PROFILES, type StartSetting, type TaskKind } from "@learning-os/kernel";
+import { REBUILD_TASK_KINDS, REFUSAL_WORDS, startFor, startRefusal, TASK_PROFILES, type StartSetting, type TaskKind } from "@learning-os/kernel";
 import { currentModels, remoteStatus } from "@/ai/remoteSettings";
 import { clearLocalStarts, localStarts, remoteStarts, setLocalStart, useStartSwitches } from "@/ai/startSwitches";
 import { Button } from "@/components/ui/button";
 
 /** Plumbing kinds a person never runs; they stay as the table says. */
-const HIDDEN = new Set<TaskKind>(["warmup", "probe"]);
+const HIDDEN = new Set<TaskKind>(["warmup", "probe", ...REBUILD_TASK_KINDS]);
 
 type Choice = "follow" | StartSetting;
 
