@@ -187,7 +187,25 @@
       "anchor": "On-device tutoring still works. Your progress is saved on this device and syncs when you're back online.",
       "line": 36,
       "note": "offline popover"
+    },
+    {
+      "id": "m20",
+      "kind": "text",
+      "path": "apps/web/src/pages/Onboarding.tsx",
+      "rev": 2,
+      "note": "setup device step",
+      "anchor": "Hints, explanations and grading can run on this device, so they keep working offline.",
+      "line": 238
+    },
+    {
+      "id": "m21",
+      "kind": "text",
+      "path": "apps/web/src/pages/pack/Cards.tsx",
+      "rev": 2,
+      "note": "Cards footnote",
+      "anchor": "Cards work with no internet.",
+      "line": 26
     }
   ],
-  "next": 20
+  "next": 22
 }

@@ -32,7 +32,7 @@
       "path": "docs/architecture/system-design.md",
       "rev": 1,
       "anchor": "without exposing the learner's private notes or raw event log",
-      "line": 220,
+      "line": 224,
       "note": "why progress summaries are a separate document"
     },
     {
@@ -58,7 +58,7 @@
       "path": "docs/design/screen-specs.md",
       "rev": 1,
       "anchor": "Teachers don't see your notes",
-      "line": 1782,
+      "line": 1799,
       "note": "visibility note"
     },
     {
@@ -75,19 +75,37 @@
       "kind": "text",
       "path": "apps/web/src/components/study/PackNotes.tsx",
       "rev": 1,
-      "note": "pack notes panel privacy line (PR 47)",
       "anchor": "Only you can see these. They are saved on this device.",
-      "line": 35
+      "line": 35,
+      "note": "pack notes panel privacy line (PR 47)"
     },
     {
       "id": "m8",
       "kind": "text",
       "path": "apps/web/src/pages/workspace/Insights.tsx",
       "rev": 1,
-      "note": "Insights privacy line (PR 34)",
       "anchor": "Answers and learners' notes aren't shown to teachers.",
-      "line": 196
+      "line": 196,
+      "note": "Insights privacy line (PR 34)"
+    },
+    {
+      "id": "m9",
+      "kind": "text",
+      "path": "apps/web/src/pages/Notes.tsx",
+      "rev": 1,
+      "note": "Notes page subtitle",
+      "anchor": "Your highlights and notes. Teachers in this workspace don't see them.",
+      "line": 90
+    },
+    {
+      "id": "m10",
+      "kind": "text",
+      "path": "apps/web/src/pages/Notes.tsx",
+      "rev": 1,
+      "note": "Notes empty state",
+      "anchor": "Highlight text while you learn, or add a note to any concept. Teachers don't see your notes.",
+      "line": 117
     }
   ],
-  "next": 9
+  "next": 11
 }

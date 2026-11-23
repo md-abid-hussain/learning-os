@@ -1,0 +1,39 @@
+{
+  "id": "practice-mistakes-become-cards",
+  "desc": "A wrong answer in practice automatically becomes a flashcard scheduled for spaced review.",
+  "keywords": [
+    "becomes a card",
+    "wrong answer",
+    "flashcard",
+    "mistakes"
+  ],
+  "rev": 1,
+  "history": [
+    {
+      "rev": 1,
+      "desc": "A wrong answer in practice automatically becomes a flashcard scheduled for spaced review.",
+      "at": "2026-11-23T17:44:19.154Z"
+    }
+  ],
+  "mentions": [
+    {
+      "id": "m1",
+      "kind": "text",
+      "path": "apps/web/src/pages/pack/Cards.tsx",
+      "rev": 1,
+      "note": "Cards footnote",
+      "anchor": "A wrong answer in practice becomes a card automatically.",
+      "line": 26
+    },
+    {
+      "id": "m2",
+      "kind": "text",
+      "path": "docs/design/screen-specs.md",
+      "rev": 1,
+      "note": "Cards empty state spec",
+      "anchor": "A wrong answer in practice becomes a card automatically.",
+      "line": 1659
+    }
+  ],
+  "next": 3
+}
