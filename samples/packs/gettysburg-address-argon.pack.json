@@ -1,0 +1,1266 @@
+{
+  "schemaVersion": 1,
+  "id": "gettysburg-address-argon",
+  "title": "Gettysburg Address (Argon)",
+  "subjectProfile": "humanities",
+  "subject": "US history",
+  "level": "High school",
+  "language": "en",
+  "concepts": [
+    {
+      "id": "founding-principles-of-the-nation",
+      "title": "Founding Principles of the Nation",
+      "summary": "Lincoln opens the Gettysburg Address on November 19, 1863, by referencing the founding of a new nation \"four score and seven years ago\" on the continent. He states that this nation was \"conceived in Liberty\" and dedicated to the proposition that \"all men are created equal.\"",
+      "prerequisites": [],
+      "explanations": {
+        "simple": "On November 19, 1863, Abraham Lincoln began the Gettysburg Address by looking back to the past. He states that \"Four score and seven years ago,\" \"our fathers\" created a \"new nation\" on the continent. In Lincoln's view, this nation was \"conceived in Liberty\" and committed to a central idea, or \"proposition\": that \"all men are created equal.\"",
+        "standard": "In the opening sentence of the Gettysburg Address, delivered on November 19, 1863, Abraham Lincoln frames the origins of the country around specific principles. Rather than simply citing a date, he speaks of a time \"Four score and seven years ago\" when \"our fathers brought forth on this continent, a new nation.\" \n\nNotice how Lincoln characterizes this founding. The text explicitly states two things about the new nation:\n1. It was \"conceived in Liberty.\"\n2. It was \"dedicated to the proposition that all men are created equal.\"\n\nBy opening his speech this way, Lincoln presents his view that the nation's very identity is tied not just to geography or history, but to an active commitment to liberty and equality.",
+        "deep": "When reading a primary source like the Gettysburg Address (November 19, 1863), it is helpful to separate the exact words on the page from the argument the speaker is building through those words. \n\nIn the first sentence, Abraham Lincoln states: \"Four score and seven years ago our fathers brought forth on this continent, a new nation, conceived in Liberty, and dedicated to the proposition that all men are created equal.\"\n\nConsider the specific terms Lincoln chooses to define the nation's origin:\n* **\"Our fathers brought forth\":** Lincoln attributes the creation of the nation to a shared ancestry (\"our fathers\") acting \"on this continent.\"\n* **\"Conceived in Liberty\":** He uses the language of birth (\"brought forth,\" \"conceived\") to argue that \"Liberty\" was the very condition under which the nation began.\n* **\"Dedicated to the proposition that all men are created equal\":** A \"proposition\" is a statement or principle put forward to be proven or upheld. In Lincoln's framing, the nation was purposefully \"dedicated\" to the idea that \"all men are created equal.\"\n\nNotice what the source material does and does not explicitly cover: Lincoln does not name specific documents or historical figures in this opening sentence. Instead, he offers a distinct interpretation of the founding, distilling the nation's origin down to twin principles—\"Liberty\" and the proposition that \"all men are created equal\"—which serves as the baseline for the rest of his address."
+      },
+      "sourceRefs": [
+        {
+          "sourceId": "pasted"
+        }
+      ]
+    },
+    {
+      "id": "the-civil-war-as-a-test-of-endurance",
+      "title": "The Civil War as a Test of Endurance",
+      "summary": "Lincoln frames the ongoing civil war as a test of whether a nation conceived in liberty and dedicated to equality can long endure.",
+      "prerequisites": [
+        "founding-principles-of-the-nation"
+      ],
+      "explanations": {
+        "simple": "In the second sentence of the Gettysburg Address, Abraham Lincoln turns from the past to the present: \"Now we are engaged in a great civil war.\" In Lincoln's view, this war is a direct test. It tests whether the nation described in the opening sentence—or any nation \"so conceived and so dedicated\"—\"can long endure.\"",
+        "standard": "Moving from the founding of the nation to the crisis of November 19, 1863, Abraham Lincoln states: \"Now we are engaged in a great civil war, testing whether that nation, or any nation so conceived and so dedicated, can long endure.\"\n\nNotice how the text separates the historical fact of the conflict (\"we are engaged in a great civil war\") from Lincoln's interpretation of its meaning (\"testing whether... can long endure\"). Moreover, Lincoln expands the stakes beyond the single nation brought forth \"on this continent.\" By adding the phrase \"or any nation so conceived and so dedicated,\" he frames the civil war as a broader test of whether any country built on Liberty and the proposition of human equality can survive over time.",
+        "deep": "In the opening of the second paragraph, Abraham Lincoln connects the prerequisite concept—the Founding Principles of the Nation—directly to the present conflict of November 19, 1863. Having established that the fathers brought forth a nation \"conceived in Liberty, and dedicated to the proposition that all men are created equal,\" he shifts to the present tense: \"Now we are engaged in a great civil war, testing whether that nation, or any nation so conceived and so dedicated, can long endure.\"\n\n```mermaid\ngraph LR\n    A[\"Nation 'conceived in Liberty' and 'dedicated to the proposition that all men are created equal'\"] --> B[\"Engaged in a 'great civil war'\"]\n    B --> C[\"Tests whether 'that nation, or any nation so conceived and so dedicated, can long endure'\"]\n```\n\nAs historians reading this primary source, we can look closely at how Lincoln constructs his argument:\n1. **Linking back to the founding principles:** The words \"so conceived and so dedicated\" directly echo the first paragraph's \"conceived in Liberty, and dedicated to the proposition that all men are created equal.\" In Lincoln's view, the war is not separate from the nation's founding principles; it is a trial of them.\n2. **Universalizing the test:** Lincoln does not limit the test to \"that nation\" alone. By adding \"or any nation so conceived and so dedicated,\" he argues that the survival of this specific kind of nationhood—one defined by its conception in Liberty and dedication to equality—is being tested by the civil war.\n3. **What the source leaves open:** Notice that the text of the address does not detail the military campaigns, specific battles, or political disputes of the war. Instead, Lincoln presents the war solely through the lens of endurance: whether such a nation \"can long endure.\""
+      },
+      "sourceRefs": [
+        {
+          "sourceId": "pasted"
+        }
+      ]
+    },
+    {
+      "id": "occasion-and-purpose-of-the-gathering",
+      "title": "Occasion and Purpose of the Gathering",
+      "summary": "The speaker and audience have met on a great battlefield of the war to dedicate a portion of the field as a final resting place for those who gave their lives so that the nation might live, which Lincoln notes is \"altogether fitting and proper.\"",
+      "prerequisites": [
+        "the-civil-war-as-a-test-of-endurance"
+      ],
+      "explanations": {
+        "simple": "On November 19, 1863, Abraham Lincoln and his audience gathered on a great battlefield of the civil war. The text states that their direct purpose was to dedicate part of that battlefield as a final resting place for the people who gave their lives so that the nation might live. Lincoln expresses the view that doing this is \"altogether fitting and proper.\"",
+        "standard": "In the second paragraph of the Gettysburg Address (delivered on November 19, 1863), Abraham Lincoln moves from the broad context of the \"great civil war\" to the immediate occasion of the gathering. The text explicitly states three facts about why they are there:\n\n1. **The Location:** They have met on \"a great battle-field of that war.\"\n2. **The Purpose:** They have come \"to dedicate a portion of that field, as a final resting place for those who here gave their lives that that nation might live.\"\n3. **Lincoln's Judgment:** Lincoln states his view that \"It is altogether fitting and proper that we should do this.\"\n\nIn a seminar discussion, we might observe how Lincoln connects individual sacrifice (\"gave their lives\") directly to national survival (\"that that nation might live\"), before evaluating the ceremony itself as completely appropriate.",
+        "deep": "Building on the prerequisite understanding of the Civil War as a test of whether a nation \"conceived in Liberty, and dedicated to the proposition that all men are created equal\" can long endure, Abraham Lincoln narrows his focus to the immediate setting on November 19, 1863: \"We are met on a great battle-field of that war.\"\n\nTo analyze this passage carefully, we must separate what the source explicitly states from how we interpret its rhetorical structure:\n\n* **What the text states:** Lincoln identifies the physical gathering place (\"a great battle-field of that war\") and the formal purpose of the assembly: \"to dedicate a portion of that field, as a final resting place for those who here gave their lives that that nation might live.\" He then offers his explicit assessment of this formal purpose: \"It is altogether fitting and proper that we should do this.\"\n* **Analytical connection to the prerequisite:** Notice how Lincoln frames the purpose of the fallen soldiers' sacrifice. In the previous sentence, the war is testing whether \"that nation... can long endure.\" Here, the fallen are described as those who \"gave their lives that that nation might live.\" Within Lincoln's stated view, the individual deaths on this specific battlefield are directly tied to the survival of the nation being tested.\n\n```mermaid\ngraph TD\n    A[\"Great civil war testing if the nation can long endure\"] --> B[\"Meeting on a great battle-field of that war\"]\n    B --> C[\"Purpose: Dedicate a portion of the field as a final resting place\"]\n    C --> D[\"For those who gave their lives that that nation might live\"]\n    D --> E[\"Lincoln's assessment: 'It is altogether fitting and proper that we should do this'\"]\n```\n\nNote what the source material does not cover: the text itself does not name the specific battle beyond the title (\"The Gettysburg Address\"), nor does it give the number of casualties or describe the physical cemetery. It focuses entirely on the moral and national purpose of the dedication."
+      },
+      "sourceRefs": [
+        {
+          "sourceId": "pasted"
+        }
+      ]
+    },
+    {
+      "id": "consecration-of-the-battlefield-by-the-soldiers",
+      "title": "Consecration of the Battlefield by the Soldiers",
+      "summary": "Lincoln asserts that the living cannot truly dedicate, consecrate, or hallow the ground because the brave men, living and dead, who struggled there have already consecrated it far beyond anyone's power to add or detract. He contrasts the forgettable nature of the words spoken there with the unforgettable actions of those who fought.",
+      "prerequisites": [
+        "occasion-and-purpose-of-the-gathering"
+      ],
+      "explanations": {
+        "simple": "In the Gettysburg Address on November 19, 1863, Abraham Lincoln argues that the people gathered at the battlefield cannot truly make the ground sacred. In his view, the soldiers who fought there—both those who survived and those who died—have already made the ground sacred through their actions. He also states that while people will quickly forget the speeches made that day, the world will never forget what the soldiers did on that field.",
+        "standard": "In the third paragraph of the Gettysburg Address (November 19, 1863), Abraham Lincoln shifts from the official purpose of the ceremony to a deeper reflection on who truly makes the battlefield sacred. \n\n**What the text states:**\n* Lincoln declares that \"in a larger sense, we can not dedicate -- we can not consecrate -- we can not hallow -- this ground.\"\n* He states that \"The brave men, living and dead, who struggled here, have consecrated it, far above our poor power to add or detract.\"\n* He contrasts the speeches of the ceremony with the actions of the soldiers: \"The world will little note, nor long remember what we say here, but it can never forget what they did here.\"\n\n**Understanding Lincoln's argument:**\nIn Lincoln's view, ceremonies and speeches have very limited power compared to physical struggle and sacrifice. Notice that he includes both the \"living and dead\" among the \"brave men\" who consecrated the field, recognizing everyone who fought there. By placing their deeds \"far above our poor power to add or detract,\" Lincoln invites his listeners to view the soldiers' actions as the true consecration of the ground, superior to any spoken words.",
+        "deep": "Building on our earlier look at the occasion and purpose of the gathering—where Abraham Lincoln notes that it is \"altogether fitting and proper\" for the crowd to dedicate a portion of the battle-field as a final resting place—Lincoln immediately introduces a tension in his November 19, 1863 address. He pivots with the phrase, \"But, in a larger sense...\"\n\n**What the text states:**\n1. **The limits of the living:** Lincoln uses a three-part repetition to emphasize what the audience cannot do: \"we can not dedicate -- we can not consecrate -- we can not hallow -- this ground.\"\n2. **The achievement of the soldiers:** He attributes the true consecration to \"The brave men, living and dead, who struggled here,\" stating they have consecrated it \"far above our poor power to add or detract.\"\n3. **Words versus deeds:** He predicts that \"The world will little note, nor long remember what we say here, but it can never forget what they did here.\"\n\n**Analyzing Lincoln's perspective and nuances:**\n* **Ceremonial vs. Larger Sense:** Lincoln does not reject the ceremony outright; he has just called it \"altogether fitting and proper.\" Instead, he distinguishes between the formal, ceremonial act of dedicating a cemetery and a \"larger sense\" of sacredness. In Lincoln's view, ceremonial words cannot add to or take away from (\"add or detract\") the sacredness already created by the struggle itself.\n* **An inclusive nuance (\"living and dead\"):** While the gathering's specific purpose was to dedicate a final resting place for \"those who here gave their lives,\" Lincoln expands his recognition when discussing the consecration of the ground. By explicitly naming \"The brave men, living and dead, who struggled here,\" Lincoln asserts that all who fought at the battle-field shared in making the ground sacred, not only those who died.\n* **The contrast of memory:** Lincoln sets up a sharp contrast between speech (\"what we say here\") and action (\"what they did here\"). In his view, spoken words at a ceremony are fleeting and easily forgotten, whereas the physical struggle of the soldiers leaves a permanent mark on the world's memory."
+      },
+      "sourceRefs": [
+        {
+          "sourceId": "pasted"
+        }
+      ]
+    },
+    {
+      "id": "the-unfinished-work-and-duty-of-the-living",
+      "title": "The Unfinished Work and Duty of the Living",
+      "summary": "Rather than dedicating the ground, the living must dedicate themselves to the \"unfinished work\" and \"great task remaining\" that the soldiers nobly advanced. The living are called to take increased devotion from the honored dead and resolve that they shall not have died in vain.",
+      "prerequisites": [
+        "consecration-of-the-battlefield-by-the-soldiers"
+      ],
+      "explanations": {
+        "simple": "Because the soldiers have already consecrated the battlefield through their struggle, Abraham Lincoln argues that the people who are still alive have a different duty. Instead of dedicating the ground, the living must dedicate themselves to finishing the work that the soldiers fought for. By taking inspiration from the fallen soldiers, the living can make sure that those soldiers did not die for nothing.",
+        "standard": "In the Gettysburg Address (November 19, 1863), Abraham Lincoln shifts the focus from the physical battlefield to the obligation of the audience. Having established that the soldiers who fought there have already consecrated the ground, Lincoln states what is required of the survivors: \"It is for us the living, rather, to be dedicated here to the unfinished work which they who fought here have thus far so nobly advanced.\"\n\nLincoln frames this duty as a transfer of commitment from the dead to the living:\n* **Dedication to the task:** The living must dedicate themselves to \"the great task remaining before us.\"\n* **Increased devotion:** From the \"honored dead,\" the living should take \"increased devotion to that cause for which they gave the last full measure of devotion.\"\n* **A solemn resolution:** The living must \"highly resolve that these dead shall not have died in vain.\"\n\nWait to consider how Lincoln builds his argument: he turns a ceremony meant to dedicate a cemetery into a call for the living to dedicate themselves to a continuing cause.",
+        "deep": "In the final movement of the Gettysburg Address (November 19, 1863), Abraham Lincoln resolves the tension he introduced earlier regarding the ceremony's purpose. Because the \"brave men, living and dead, who struggled here\" have already consecrated the ground far above anyone's \"poor power to add or detract,\" the living cannot meaningfully dedicate the battlefield. Instead, Lincoln reverses the object of dedication: it is not the ground that must be dedicated by the living, but \"us the living\" who must be dedicated at that place.\n\nLincoln defines this duty through two parallel phrases:\n1. **\"The unfinished work\"** which those who fought at the battlefield \"have thus far so nobly advanced.\"\n2. **\"The great task remaining before us.\"**\n\nNotice how Lincoln connects the actions of the soldiers to the duty of the survivors. The text states that the \"honored dead\" gave \"the last full measure of devotion\" to their cause. In response, the living are called to draw \"increased devotion\" to that same cause directly from the example of the dead. \n\n```mermaid\ngraph LR\n    A[Honored dead gave the last full measure of devotion] --> B[The living take increased devotion to that cause]\n    B --> C[The living dedicate themselves to the unfinished work and great task remaining]\n    C --> D[Highly resolve that these dead shall not have died in vain]\n```\n\nFrom an analytical standpoint, this section shows Lincoln's view that the meaning of the soldiers' sacrifice depends on what the living do next. To ensure \"that these dead shall not have died in vain,\" the living must actively carry forward the work the soldiers advanced. The source material does not specify detailed policy steps or military strategies within the phrase \"unfinished work\"; rather, it presents the duty in terms of devotion and resolution toward the cause for which the soldiers fell."
+      },
+      "sourceRefs": [
+        {
+          "sourceId": "pasted"
+        }
+      ]
+    },
+    {
+      "id": "a-new-birth-of-freedom-and-popular-government",
+      "title": "A New Birth of Freedom and Popular Government",
+      "summary": "Lincoln concludes with the resolution that the nation, under God, shall experience a \"new birth of freedom,\" and that \"government of the people, by the people, for the people, shall not perish from the earth.\"",
+      "prerequisites": [
+        "founding-principles-of-the-nation",
+        "the-unfinished-work-and-duty-of-the-living"
+      ],
+      "explanations": {
+        "simple": "At the end of the Gettysburg Address on November 19, 1863, Abraham Lincoln asks the living to make a firm promise. He states that the nation, under God, must have a \"new birth of freedom.\" By doing this, the living ensure that the soldiers did not die in vain, and that a government \"of the people, by the people, for the people\" will not disappear from the earth.",
+        "standard": "In the closing lines of the Gettysburg Address (November 19, 1863), Abraham Lincoln defines the ultimate outcome of the \"great task remaining before us.\" He calls on the audience to \"highly resolve\" that the fallen soldiers \"shall not have died in vain.\"\n\nLincoln's resolution contains two explicit goals:\n1. **A New Birth of Freedom:** The text states \"that this nation, under God, shall have a new birth of freedom.\"\n2. **The Survival of Popular Government:** He concludes with the promise \"that government of the people, by the people, for the people, shall not perish from the earth.\"\n\nWhen we separate what the text states from how we interpret it, we notice that Lincoln explicitly names a \"new birth of freedom\" and a government centered on \"the people,\" while leaving the specific political or legal policies of that new birth unspoken in this brief address.",
+        "deep": "In the culmination of his November 19, 1863 address, Abraham Lincoln connects the nation's founding principles and the unfinished work of the living to a final, overarching resolution. \n\nEarlier in the text, Lincoln notes that the nation was \"conceived in Liberty, and dedicated to the proposition that all men are created equal.\" By the conclusion, after acknowledging the sacrifice of the \"honored dead,\" he argues that the living must resolve \"that this nation, under God, shall have a new birth of freedom -- and that government of the people, by the people, for the people, shall not perish from the earth.\"\n\n```mermaid\ngraph LR\n    A[Nation Conceived in Liberty] --> B[Devotion of the Living to the Unfinished Work]\n    B --> C[New Birth of Freedom]\n    B --> D[Government of, by, and for the People Shall Not Perish]\n```\n\nFrom an analytical standpoint, we can distinguish between Lincoln's explicit text and our structural interpretation of his argument:\n* **What the text states:** Lincoln states that the living must \"highly resolve\" that the dead \"shall not have died in vain,\" that the nation \"under God, shall have a new birth of freedom,\" and that \"government of the people, by the people, for the people, shall not perish from the earth.\"\n* **Interpretation of the structure:** One can interpret the phrase \"new birth of freedom\" as a deliberate bookend to the opening line's nation \"brought forth\" and \"conceived in Liberty.\" In this view, the sacrifice at the battlefield and the \"increased devotion\" of the living do not merely preserve the nation as it was, but renew its founding commitment to freedom.\n* **Limits of the source material:** Notice also what the source material does not cover. While Lincoln calls for a \"new birth of freedom\" and defines the government as \"of the people, by the people, for the people,\" the text itself does not detail specific constitutional amendments, emancipation policies, or voting laws. As historians, we must recognize where Lincoln's spoken words end and where broader historical interpretation begins."
+      },
+      "sourceRefs": [
+        {
+          "sourceId": "pasted"
+        }
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "id": "founding-principles-of-the-nation-q-oqpnb94n",
+      "conceptIds": [
+        "founding-principles-of-the-nation"
+      ],
+      "type": "mcq",
+      "stem": "According to the opening sentence of Abraham Lincoln's Gettysburg Address, to what specific \"proposition\" was the new nation dedicated?",
+      "options": [
+        "That all men are created equal",
+        "That the nation was brought forth on this continent",
+        "That our fathers conceived the nation four score and seven years ago",
+        "That the nation would never face a test of its principles"
+      ],
+      "answer": "That all men are created equal",
+      "hintLadder": [
+        "Look closely at the very end of the first sentence of the Gettysburg Address, right after the words \"dedicated to the proposition that...\"",
+        "Lincoln states that the nation was \"conceived in Liberty, and dedicated to the proposition that all men are created equal.\""
+      ]
+    },
+    {
+      "id": "founding-principles-of-the-nation-q-owb089li",
+      "conceptIds": [
+        "founding-principles-of-the-nation"
+      ],
+      "type": "mcq",
+      "stem": "In the opening line of the Gettysburg Address (November 19, 1863), who does Lincoln state \"brought forth on this continent, a new nation\"?",
+      "options": [
+        "Our fathers",
+        "Abraham Lincoln",
+        "The living and the dead",
+        "The people of the earth"
+      ],
+      "answer": "Our fathers",
+      "hintLadder": [
+        "Re-read the phrases right after \"Four score and seven years ago\" in the first sentence.",
+        "The text states: \"Four score and seven years ago our fathers brought forth on this continent, a new nation...\""
+      ]
+    },
+    {
+      "id": "founding-principles-of-the-nation-q-m4hvd1u6",
+      "conceptIds": [
+        "founding-principles-of-the-nation"
+      ],
+      "type": "short",
+      "stem": "Based on the first sentence of the Gettysburg Address, identify the two foundational ideals that Abraham Lincoln links to the origin of the \"new nation,\" and support your answer with direct quotes from the text.",
+      "answer": "In the opening sentence, Abraham Lincoln links the origin of the new nation to the ideals of liberty and human equality. Specifically, he states that the nation was \"conceived in Liberty\" and that it was \"dedicated to the proposition that all men are created equal.\"",
+      "hintLadder": [
+        "Examine the two phrases that follow the words \"a new nation\" in the first sentence of the address.",
+        "Look for how Lincoln describes the nation being \"conceived\" and what \"proposition\" he says it was \"dedicated to.\""
+      ],
+      "rubric": {
+        "criteria": [
+          {
+            "id": "c1",
+            "description": "Claims that Lincoln links the nation's origin to both liberty and equality.",
+            "marks": 1
+          },
+          {
+            "id": "c2",
+            "description": "Cites the textual evidence that the nation was \"conceived in Liberty.\"",
+            "marks": 1
+          },
+          {
+            "id": "c3",
+            "description": "Cites the textual evidence that the nation was \"dedicated to the proposition that all men are created equal.\"",
+            "marks": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "founding-principles-of-the-nation-q-zrdvyc6w",
+      "conceptIds": [
+        "founding-principles-of-the-nation"
+      ],
+      "type": "short",
+      "stem": "Analyze what Abraham Lincoln's use of the phrase \"dedicated to the proposition\" suggests about his view of the nation's founding. Use evidence from the opening sentence of the Gettysburg Address to support your reasoning.",
+      "answer": "By stating that the new nation was \"dedicated to the proposition that all men are created equal,\" Lincoln suggests in his view that the nation was founded with a purposeful commitment to a central principle or idea. Calling equality a \"proposition\" to which the nation was \"dedicated\" frames the founding not merely as the creation of a place \"on this continent,\" but as an intentional effort by \"our fathers\" to uphold a specific standard of human equality.",
+      "hintLadder": [
+        "Think about what the words \"dedicated\" and \"proposition\" mean when describing why a country was created.",
+        "Connect the phrase \"dedicated to the proposition that all men are created equal\" to how Lincoln views the purpose of what \"our fathers brought forth.\""
+      ],
+      "rubric": {
+        "criteria": [
+          {
+            "id": "c1",
+            "description": "Makes an analytical claim about how the phrase \"dedicated to the proposition\" frames the founding in Lincoln's view (e.g., as a purposeful commitment to an idea or principle).",
+            "marks": 1
+          },
+          {
+            "id": "c2",
+            "description": "Accurately quotes or references the phrase \"dedicated to the proposition that all men are created equal\" (or \"our fathers brought forth on this continent, a new nation\").",
+            "marks": 1
+          },
+          {
+            "id": "c3",
+            "description": "Explains how this language distinguishes the founding as an ideological commitment rather than just a physical or historical event.",
+            "marks": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "founding-principles-of-the-nation-q-dqytu4c1",
+      "conceptIds": [
+        "founding-principles-of-the-nation"
+      ],
+      "type": "long",
+      "stem": "How does Abraham Lincoln construct an argument about the identity of the United States in the opening sentence of the Gettysburg Address (November 19, 1863)? In your response, formulate a clear claim, cite specific phrases from the opening sentence as evidence, explain how Lincoln's word choices support your analysis, and consider an alternative way someone might view a nation's founding that differs from Lincoln's framing.",
+      "answer": "In the opening sentence of the Gettysburg Address on November 19, 1863, Abraham Lincoln argues that the identity of the nation is defined by shared heritage and a commitment to universal ideals rather than mere territory or law. \n\nAs evidence, Lincoln states that \"Four score and seven years ago our fathers brought forth on this continent, a new nation, conceived in Liberty, and dedicated to the proposition that all men are created equal.\" \n\nLincoln's specific word choices reinforce this ideological view of the founding. By referring to the founders as \"our fathers\" and using birth imagery—\"brought forth\" and \"conceived in Liberty\"—he portrays liberty as part of the nation's natural origin and connects his audience to a shared family lineage. Furthermore, by stating that the nation was \"dedicated to the proposition that all men are created equal,\" Lincoln frames the country as an ongoing commitment to an essential truth about human equality.\n\nA counter-view or alternative interpretation of a nation's founding might define a country simply by its physical borders (\"on this continent\") or by legal and political facts rather than abstract ideals. However, Lincoln explicitly rejects a purely geographic definition by immediately pairing the location on the continent with the moral ideals of \"Liberty\" and the \"proposition that all men are created equal.\"",
+      "hintLadder": [
+        "Break your response into four parts: your main claim about how Lincoln defines the nation, exact quotes from the first sentence, an explanation of words like \"our fathers,\" \"conceived,\" and \"proposition,\" and a contrast with another way a nation's founding could be described.",
+        "Consider how Lincoln moves from time and place (\"Four score and seven years ago,\" \"on this continent\") to family and ideas (\"our fathers,\" \"conceived in Liberty,\" \"dedicated to the proposition that all men are created equal\"), and contrast this idea-centered view with a purely geographical view."
+      ],
+      "rubric": {
+        "criteria": [
+          {
+            "id": "c1",
+            "description": "States a clear claim regarding how Lincoln defines the nation's identity in the opening sentence.",
+            "marks": 1
+          },
+          {
+            "id": "c2",
+            "description": "Provides direct textual evidence from the first sentence (such as \"our fathers brought forth,\" \"conceived in Liberty,\" and \"dedicated to the proposition that all men are created equal\").",
+            "marks": 1
+          },
+          {
+            "id": "c3",
+            "description": "Analyzes how Lincoln's word choices (e.g., birth imagery or the term \"proposition\") build his interpretation of the founding.",
+            "marks": 1
+          },
+          {
+            "id": "c4",
+            "description": "Presents and addresses a counter-view or alternative way of framing a nation's founding (such as defining it purely by geography or physical existence rather than ideals).",
+            "marks": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "founding-principles-of-the-nation-q-vau28u1j",
+      "conceptIds": [
+        "founding-principles-of-the-nation"
+      ],
+      "type": "long",
+      "stem": "Compare the historical facts of the nation's creation that Abraham Lincoln states in the opening sentence of the Gettysburg Address with the ideological principles he attaches to that creation. How does Lincoln weave them together? Support your analysis with evidence from the text, reasoning, and an evaluation of whether one aspect carries more weight in his sentence.",
+      "answer": "In the opening sentence of the Gettysburg Address (November 19, 1863), Abraham Lincoln weaves together the historical facts of when, where, and by whom the nation was established with the ideological principles of liberty and equality, ultimately giving greater weight to the principles as the true essence of the nation.\n\nFor the historical circumstances, Lincoln cites a specific timeframe (\"Four score and seven years ago\"), the actors (\"our fathers\"), the location (\"on this continent\"), and the result (\"brought forth... a new nation\"). For the ideological principles, he states that this nation was \"conceived in Liberty, and dedicated to the proposition that all men are created equal.\"\n\nLincoln connects these two aspects by using the historical creation—the act of \"our fathers\" bringing forth \"a new nation\"—as the vessel for the ideals. The words \"conceived\" and \"dedicated\" bridge the historical event and the principles: the physical birth of the nation happened \"in Liberty,\" and its purpose was immediately anchored \"to the proposition that all men are created equal.\"\n\nOne might argue from a counter-view that the historical and geographic facts (\"Four score and seven years ago,\" \"on this continent\") are primary because they establish the concrete reality of the nation first. However, Lincoln's sentence structure builds toward the ideals at the end, showing that in his view, the time and place are important because they mark the birth of a nation defined by \"Liberty\" and \"the proposition that all men are created equal.\"",
+      "hintLadder": [
+        "First, list the words in the opening sentence that tell us *when*, *where*, and *who* created the nation. Next, list the words that tell us *what ideals* the nation stands for.",
+        "Show how Lincoln connects the historical facts (\"Four score and seven years ago our fathers brought forth on this continent, a new nation\") to the principles (\"conceived in Liberty, and dedicated to the proposition that all men are created equal\"), and weigh both sides of which part is more central to his statement."
+      ],
+      "rubric": {
+        "criteria": [
+          {
+            "id": "c1",
+            "description": "Formulates a clear claim comparing the historical/factual elements and the ideological principles in the first sentence.",
+            "marks": 1
+          },
+          {
+            "id": "c2",
+            "description": "Cites specific textual evidence for both the historical setting (\"Four score and seven years ago,\" \"our fathers,\" \"on this continent\") and the principles (\"conceived in Liberty,\" \"dedicated to the proposition that all men are created equal\").",
+            "marks": 1
+          },
+          {
+            "id": "c3",
+            "description": "Explains the reasoning for how Lincoln links the historical event to the founding ideals through terms like \"brought forth,\" \"conceived,\" and \"dedicated.\"",
+            "marks": 1
+          },
+          {
+            "id": "c4",
+            "description": "Evaluates a counter-view or alternative weighting of the historical facts versus the ideological principles using evidence from the sentence.",
+            "marks": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "the-civil-war-as-a-test-of-endurance-q-ge4suu71",
+      "conceptIds": [
+        "the-civil-war-as-a-test-of-endurance"
+      ],
+      "type": "mcq",
+      "stem": "In the Gettysburg Address, how does Abraham Lincoln describe the fundamental purpose or meaning of the \"great civil war\"?",
+      "options": [
+        "As a test of whether that nation, or any nation so conceived and so dedicated, can long endure.",
+        "As a struggle to expand the boundaries of the new nation across the continent.",
+        "As a conflict to replace the founding proposition established four score and seven years ago.",
+        "As an effort to show that the world will long remember what is said at the battlefield."
+      ],
+      "answer": "As a test of whether that nation, or any nation so conceived and so dedicated, can long endure.",
+      "hintLadder": [
+        "Look at the very first sentence of the second paragraph in the source text.",
+        "Find the word \"testing\" in the second paragraph and see what follows it."
+      ]
+    },
+    {
+      "id": "the-civil-war-as-a-test-of-endurance-q-rnwq91i8",
+      "conceptIds": [
+        "the-civil-war-as-a-test-of-endurance"
+      ],
+      "type": "mcq",
+      "stem": "When Lincoln asks whether \"that nation, or any nation so conceived and so dedicated, can long endure,\" what do the words \"so conceived and so dedicated\" refer back to in the text?",
+      "options": [
+        "Being conceived in Liberty, and dedicated to the proposition that all men are created equal.",
+        "Being conceived in a great civil war, and dedicated on a great battle-field.",
+        "Being conceived by the living, and dedicated as a final resting place.",
+        "Being conceived under God, and dedicated by the world."
+      ],
+      "answer": "Being conceived in Liberty, and dedicated to the proposition that all men are created equal.",
+      "hintLadder": [
+        "Compare the phrasing in the first sentence of the second paragraph with the first sentence of the first paragraph.",
+        "Look at how the words \"conceived\" and \"dedicated\" are first used by Lincoln when describing what \"our fathers brought forth.\""
+      ]
+    },
+    {
+      "id": "the-civil-war-as-a-test-of-endurance-q-23f42d6m",
+      "conceptIds": [
+        "the-civil-war-as-a-test-of-endurance"
+      ],
+      "type": "short",
+      "stem": "Analyze how Abraham Lincoln widens the stakes of the \"great civil war\" beyond just the nation brought forth by \"our fathers.\" Support your answer with exact phrasing from the text.",
+      "answer": "In Abraham Lincoln's view, the \"great civil war\" is not only testing the survival of \"that nation\" brought forth by the fathers, but also \"any nation so conceived and so dedicated.\" By adding the phrase \"or any nation so conceived and so dedicated,\" Lincoln interprets the war as a test of whether any nation built upon Liberty and the proposition that all men are created equal \"can long endure.\"",
+      "hintLadder": [
+        "Look closely at the first sentence of the second paragraph and notice the two subjects Lincoln says are being tested.",
+        "Find the phrase that immediately follows \"testing whether that nation...\" and explain how it expands Lincoln's claim."
+      ],
+      "rubric": {
+        "criteria": [
+          {
+            "id": "c1",
+            "description": "Makes a clear claim that, in Lincoln's view, the war tests not only this specific nation but any nation founded on the same principles.",
+            "marks": 1
+          },
+          {
+            "id": "c2",
+            "description": "Cites the exact evidence from the source: \"that nation, or any nation so conceived and so dedicated.\"",
+            "marks": 1
+          },
+          {
+            "id": "c3",
+            "description": "Explains how this phrasing connects the survival (\"can long endure\") of the nation to its founding principles of Liberty and equality.",
+            "marks": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "the-civil-war-as-a-test-of-endurance-q-1pheam18",
+      "conceptIds": [
+        "the-civil-war-as-a-test-of-endurance"
+      ],
+      "type": "short",
+      "stem": "Based on the first two paragraphs of the Gettysburg Address, explain how Lincoln connects the founding principles of the nation to the conflict occurring in the present (\"Now\"). Use evidence from the source to support your analysis.",
+      "answer": "Lincoln connects the past to the present by using the exact terms of the nation's founding to define what the present war is testing. In the first paragraph, he states that the nation was \"conceived in Liberty, and dedicated to the proposition that all men are created equal.\" In the second paragraph, shifting to \"Now we are engaged in a great civil war,\" he argues that the war is \"testing whether that nation, or any nation so conceived and so dedicated, can long endure.\" In Lincoln's view, the present war is a direct test of the endurance of those founding principles.",
+      "hintLadder": [
+        "Compare the words Lincoln uses to describe the \"new nation\" in the first paragraph with the words he uses to describe what is being tested in the second paragraph.",
+        "Look at how \"conceived in Liberty, and dedicated to the proposition...\" is echoed by \"so conceived and so dedicated\" when Lincoln describes the test of the \"great civil war.\""
+      ],
+      "rubric": {
+        "criteria": [
+          {
+            "id": "c1",
+            "description": "Identifies the founding principles from the first paragraph (\"conceived in Liberty, and dedicated to the proposition that all men are created equal\").",
+            "marks": 1
+          },
+          {
+            "id": "c2",
+            "description": "Quotes or accurately cites the parallel phrasing in the second paragraph (\"Now we are engaged in a great civil war, testing whether that nation, or any nation so conceived and so dedicated, can long endure\").",
+            "marks": 1
+          },
+          {
+            "id": "c3",
+            "description": "Explains the reasoning: in Lincoln's view, the civil war is a test of whether a nation built on those specific founding principles can survive over time.",
+            "marks": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "the-civil-war-as-a-test-of-endurance-q-uzp3sb38",
+      "conceptIds": [
+        "the-civil-war-as-a-test-of-endurance"
+      ],
+      "type": "long",
+      "stem": "A fellow student argues: \"In the opening of the second paragraph of the Gettysburg Address, Lincoln describes the civil war only as a local struggle over whether the specific nation created four score and seven years ago will survive.\" Evaluate this claim using evidence from the first two paragraphs of the text.",
+      "answer": "The student's claim is only partially supported by the text and overlooks how Abraham Lincoln broadens the meaning of the war. It is true that Lincoln first points to the specific nation brought forth \"Four score and seven years ago\" on \"this continent,\" which was \"conceived in Liberty, and dedicated to the proposition that all men are created equal.\" When he shifts to the present—\"Now we are engaged in a great civil war\"—he states that the war is \"testing whether that nation... can long endure.\" This part of the text supports the view that the survival of that specific nation is at stake.\n\nHowever, a counter-view is necessary because Lincoln immediately expands the test beyond \"that nation.\" He explicitly states that the war is testing \"whether that nation, or any nation so conceived and so dedicated, can long endure.\" By including \"or any nation so conceived and so dedicated,\" Lincoln presents the war not merely as a test of one nation's survival, but as a broader test of whether any nation built upon Liberty and equality can survive.",
+      "hintLadder": [
+        "Look at the first sentence of the second paragraph: does Lincoln mention only \"that nation,\" or does he include something wider?",
+        "Weigh both parts of Lincoln's phrase \"testing whether that nation, or any nation so conceived and so dedicated, can long endure\" to address what the student gets right and what the student misses."
+      ],
+      "rubric": {
+        "criteria": [
+          {
+            "id": "c1",
+            "description": "States a clear argument evaluating the student's claim (recognizing that while Lincoln does say \"that nation\" is being tested, he does not limit the test to that nation alone).",
+            "marks": 1
+          },
+          {
+            "id": "c2",
+            "description": "Provides evidence from the text showing the link to the specific nation founded in the past (\"that nation\" brought forth \"Four score and seven years ago\").",
+            "marks": 1
+          },
+          {
+            "id": "c3",
+            "description": "Provides the counter-evidence from the text that challenges the student's claim: \"or any nation so conceived and so dedicated, can long endure.\"",
+            "marks": 1
+          },
+          {
+            "id": "c4",
+            "description": "Explains how Lincoln's reasoning connects the phrase \"so conceived and so dedicated\" back to \"conceived in Liberty, and dedicated to the proposition that all men are created equal,\" turning the war into a test of whether any such nation can endure.",
+            "marks": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "the-civil-war-as-a-test-of-endurance-q-rx2w1or8",
+      "conceptIds": [
+        "the-civil-war-as-a-test-of-endurance"
+      ],
+      "type": "long",
+      "stem": "Analyze how Abraham Lincoln frames the \"great civil war\" in the Gettysburg Address. In your response, distinguish between the factual situation Lincoln states and his interpretation of what the war represents, and consider what aspects of the war the text does not cover.",
+      "answer": "In the second paragraph of the Gettysburg Address, delivered on November 19, 1863, Abraham Lincoln frames the ongoing conflict by moving from a statement of the immediate situation to an interpretation of its deeper meaning. First, he states the present situation: \"Now we are engaged in a great civil war\" and notes that \"We are met on a great battle-field of that war.\" \n\nSecond, Lincoln offers his interpretation of what this war means. In his view, the war is \"testing whether that nation, or any nation so conceived and so dedicated, can long endure.\" By referring back to the first paragraph—where the nation is described as \"conceived in Liberty, and dedicated to the proposition that all men are created equal\"—Lincoln argues that the war is a test of endurance for both this nation and the very idea of a nation founded on Liberty and equality.\n\nFinally, considering the limits of the source, the text does not cover the specific political or military details of the civil war, nor does it name the opposing sides. Instead, Lincoln focuses entirely on the war as an overarching test of endurance for a nation \"so conceived and so dedicated.\"",
+      "hintLadder": [
+        "Separate the sentence \"Now we are engaged in a great civil war, testing whether that nation, or any nation so conceived and so dedicated, can long endure\" into what is happening and what Lincoln says it means.",
+        "Be sure to include exact quotes from the first two paragraphs and note what details about the war the source text leaves out."
+      ],
+      "rubric": {
+        "criteria": [
+          {
+            "id": "c1",
+            "description": "Distinguishes the stated situation (\"Now we are engaged in a great civil war\") from Lincoln's interpretation of its purpose (\"testing whether that nation, or any nation so conceived and so dedicated, can long endure\").",
+            "marks": 1
+          },
+          {
+            "id": "c2",
+            "description": "Cites specific textual evidence from the first and second paragraphs to show what is being tested (\"conceived in Liberty, and dedicated to the proposition that all men are created equal\").",
+            "marks": 1
+          },
+          {
+            "id": "c3",
+            "description": "Explains Lincoln's reasoning that the war tests the long-term survival (\"can long endure\") of any nation built on these founding principles.",
+            "marks": 1
+          },
+          {
+            "id": "c4",
+            "description": "Notes the scope/limits of the source material (e.g., that the text frames the war as a test of endurance rather than detailing military events or naming opposing factions).",
+            "marks": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "occasion-and-purpose-of-the-gathering-q-fft6f9w7",
+      "conceptIds": [
+        "occasion-and-purpose-of-the-gathering"
+      ],
+      "type": "mcq",
+      "stem": "According to Abraham Lincoln in the Gettysburg Address, what is the specific purpose for which the speaker and audience have gathered on the battlefield?",
+      "options": [
+        "To dedicate a portion of the field as a final resting place for those who gave their lives that the nation might live.",
+        "To sign a formal treaty ending the great civil war on the continent.",
+        "To celebrate the four score and seven years since the nation was brought forth.",
+        "To debate whether all men are created equal."
+      ],
+      "answer": "To dedicate a portion of the field as a final resting place for those who gave their lives that the nation might live.",
+      "hintLadder": [
+        "Look at the second paragraph of the speech, right after Lincoln mentions \"a great battle-field of that war.\"",
+        "Find the sentence that begins with \"We have come to dedicate...\" to see the exact reason for the gathering."
+      ]
+    },
+    {
+      "id": "occasion-and-purpose-of-the-gathering-q-8jl6wa6g",
+      "conceptIds": [
+        "occasion-and-purpose-of-the-gathering"
+      ],
+      "type": "mcq",
+      "stem": "How does Lincoln explicitly characterize the act of dedicating a portion of the battlefield as a final resting place?",
+      "options": [
+        "He states that it is \"altogether fitting and proper that we should do this.\"",
+        "He argues that it is unnecessary because the war is still testing the nation.",
+        "He describes it as a task that the world will long remember.",
+        "He claims that it is the only way the nation can long endure."
+      ],
+      "answer": "He states that it is \"altogether fitting and proper that we should do this.\"",
+      "hintLadder": [
+        "Check the final sentence of the second paragraph in the source text.",
+        "Look for the two adjectives Lincoln pairs together to describe why \"we should do this.\""
+      ]
+    },
+    {
+      "id": "occasion-and-purpose-of-the-gathering-q-fy5n1u6n",
+      "conceptIds": [
+        "occasion-and-purpose-of-the-gathering"
+      ],
+      "type": "short",
+      "stem": "Analyze how Abraham Lincoln connects the immediate occasion of the gathering to the broader struggle of the Civil War described earlier in the second paragraph. Support your analysis with direct evidence from the text.",
+      "answer": "Lincoln connects the immediate gathering to the broader struggle of the Civil War by linking the location and the sacrifice of the dead directly to the survival of the nation. First, he states that the gathering takes place \"on a great battle-field of that war,\" which is testing whether the nation \"can long endure.\" Second, he states that the final resting place is for those who \"gave their lives that that nation might live.\" Through this phrasing, Lincoln views the soldiers' deaths at this specific site as the direct means by which the nation passes its test of endurance.",
+      "hintLadder": [
+        "Compare the first sentence of the second paragraph (about the \"great civil war\") with the next two sentences (about why they have met on the battlefield).",
+        "Include a direct quote showing what the soldiers gave their lives for, and explain how that relates to whether the nation \"can long endure.\""
+      ],
+      "rubric": {
+        "criteria": [
+          {
+            "id": "c1",
+            "description": "Makes a clear claim linking the immediate gathering/dedication on the battlefield to the broader test of the nation's survival in the Civil War.",
+            "marks": 1
+          },
+          {
+            "id": "c2",
+            "description": "Cites direct evidence from the text, such as \"a great battle-field of that war\" and \"gave their lives that that nation might live.\"",
+            "marks": 1
+          },
+          {
+            "id": "c3",
+            "description": "Provides reasoning that explains how the phrase \"that that nation might live\" directly echoes the war's test of whether the nation \"can long endure.\"",
+            "marks": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "occasion-and-purpose-of-the-gathering-q-aqeu0hag",
+      "conceptIds": [
+        "occasion-and-purpose-of-the-gathering"
+      ],
+      "type": "short",
+      "stem": "Identify Abraham Lincoln's stated view on the appropriateness of dedicating the cemetery, and explain why he views the fallen soldiers as deserving of this dedication according to the second paragraph.",
+      "answer": "Lincoln's stated view is that dedicating a portion of the field as a final resting place is \"altogether fitting and proper that we should do this.\" According to the second paragraph, he views the fallen soldiers as deserving of this dedication because they \"here gave their lives that that nation might live.\" In Lincoln's view, because these individuals sacrificed their own lives to preserve the life of the nation during a great civil war, it is completely appropriate for the living to formally dedicate their final resting place.",
+      "hintLadder": [
+        "Look at the last two sentences of the second paragraph for Lincoln's exact words about why they have come and how he judges the act.",
+        "Quote Lincoln's phrase \"altogether fitting and proper\" and connect it to what the soldiers did on that field (\"gave their lives that that nation might live\")."
+      ],
+      "rubric": {
+        "criteria": [
+          {
+            "id": "c1",
+            "description": "Identifies and quotes Lincoln's explicit view that the dedication is \"altogether fitting and proper that we should do this.\"",
+            "marks": 1
+          },
+          {
+            "id": "c2",
+            "description": "Cites the text's description of the soldiers as \"those who here gave their lives that that nation might live.\"",
+            "marks": 1
+          },
+          {
+            "id": "c3",
+            "description": "Explains the reasoning connecting the soldiers' sacrifice of their lives for the nation's survival to the appropriateness of dedicating their final resting place.",
+            "marks": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "occasion-and-purpose-of-the-gathering-q-3af1a4q5",
+      "conceptIds": [
+        "occasion-and-purpose-of-the-gathering"
+      ],
+      "type": "long",
+      "stem": "In the second paragraph of the Gettysburg Address, Lincoln describes the purpose of the gathering in just three sentences. Construct an argument evaluating how Lincoln uses contrast between life and death in this passage to define the purpose of the ceremony, and address a potential counter-view regarding whether the ceremony is solely about mourning the dead.",
+      "answer": "In the second paragraph of the Gettysburg Address, Abraham Lincoln defines the purpose of the gathering by contrasting individual death with national life. He states that the audience has met on \"a great battle-field of that war\" to \"dedicate a portion of that field, as a final resting place for those who here gave their lives that that nation might live.\" Here, Lincoln contrasts the physical death of the soldiers (\"gave their lives\" and \"final resting place\") with the continued existence of the country (\"that that nation might live\"). His reasoning shows that the ceremony is \"altogether fitting and proper\" because the dead surrendered their own lives specifically to sustain the life of the nation being tested by the \"great civil war.\" A potential counter-view might argue that the occasion is simply a private or local mourning ceremony to bury the dead on a battlefield. However, the text refutes this narrower view: Lincoln explicitly ties the \"final resting place\" to the survival of \"that nation\" conceived in Liberty and dedicated to equality, demonstrating that the ceremony's purpose is inherently national as well as commemorative.",
+      "hintLadder": [
+        "Examine the wording in the sentence: \"We have come to dedicate a portion of that field, as a final resting place for those who here gave their lives that that nation might live.\"",
+        "Structure your response with a clear claim about the contrast between \"gave their lives\" and \"that that nation might live,\" support it with quotes, explain the reasoning, and address the counter-view that the gathering is merely a routine burial without national significance."
+      ],
+      "rubric": {
+        "criteria": [
+          {
+            "id": "c1",
+            "description": "Presents a clear claim arguing that Lincoln defines the ceremony's purpose through the contrast between the soldiers' deaths and the nation's life.",
+            "marks": 1
+          },
+          {
+            "id": "c2",
+            "description": "Cites accurate textual evidence, including \"final resting place,\" \"gave their lives,\" \"that that nation might live,\" and \"altogether fitting and proper.\"",
+            "marks": 1
+          },
+          {
+            "id": "c3",
+            "description": "Explains how the contrast between the soldiers dying and the nation living elevates the dedication of the battlefield.",
+            "marks": 1
+          },
+          {
+            "id": "c4",
+            "description": "Addresses and counters a contrasting view (such as the view that the gathering is solely about mourning or burial rather than national survival) using evidence from the text.",
+            "marks": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "occasion-and-purpose-of-the-gathering-q-2wzdl4xv",
+      "conceptIds": [
+        "occasion-and-purpose-of-the-gathering"
+      ],
+      "type": "long",
+      "stem": "Compare the scope of the conflict described at the beginning of the second paragraph with the specific action the audience has gathered to perform at the end of the second paragraph. How does Lincoln move from the general to the specific, and why might a reader view this transition as central to understanding the occasion?",
+      "answer": "In the second paragraph of the Gettysburg Address, Lincoln moves deliberately from the general scope of a national crisis to the specific action of dedicating a portion of a battlefield. He begins at the broadest level, stating, \"Now we are engaged in a great civil war, testing whether that nation, or any nation so conceived and so dedicated, can long endure.\" He then narrows the focus to a specific geographic site: \"We are met on a great battle-field of that war.\" Finally, he narrows it further to a specific portion of that site and a specific ceremonial act: \"We have come to dedicate a portion of that field, as a final resting place for those who here gave their lives that that nation might live,\" concluding that \"It is altogether fitting and proper that we should do this.\" This progression from the war as a whole, to one battlefield, to \"a portion of that field\" shows how the abstract test of a nation's endurance is played out in a real physical place. While a counter-view might suggest that dedicating \"a portion of that field\" is a minor event compared to the \"great civil war\" testing \"any nation so conceived and so dedicated,\" Lincoln's text demonstrates that the two are inseparable because the soldiers buried in that portion died specifically \"that that nation might live.\"",
+      "hintLadder": [
+        "Trace the scale of each sentence in the second paragraph: from \"a great civil war\" (and \"any nation\"), to \"a great battle-field of that war,\" to \"a portion of that field.\"",
+        "Make sure to include a claim about this progression from general to specific, quote each stage from the text, explain why this links the ceremony to the war's test, and consider a counter-view about the smallness of dedicating just \"a portion\" of a field."
+      ],
+      "rubric": {
+        "criteria": [
+          {
+            "id": "c1",
+            "description": "Makes a clear claim comparing the broad national/universal scope of the war with the specific, localized act of dedicating a portion of the battlefield.",
+            "marks": 1
+          },
+          {
+            "id": "c2",
+            "description": "Supports the comparison with precise evidence from the text (\"a great civil war,\" \"a great battle-field of that war,\" \"a portion of that field, as a final resting place\").",
+            "marks": 1
+          },
+          {
+            "id": "c3",
+            "description": "Analyzes the reasoning behind this narrowing focus, showing how the specific ceremony embodies the broader test of national endurance.",
+            "marks": 1
+          },
+          {
+            "id": "c4",
+            "description": "Considers and responds to a counter-view regarding the difference in scale between the great civil war and the dedication of a portion of one field.",
+            "marks": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "consecration-of-the-battlefield-by-the-s-q-yex3h9rm",
+      "conceptIds": [
+        "consecration-of-the-battlefield-by-the-soldiers"
+      ],
+      "type": "mcq",
+      "stem": "According to Abraham Lincoln in the Gettysburg Address, who has truly consecrated the battle-field ground?",
+      "options": [
+        "The brave men, living and dead, who struggled there",
+        "Only the honored dead who gave their lives for the nation",
+        "The speakers and citizens who gathered on November 19, 1863",
+        "The fathers who brought forth the nation four score and seven years ago"
+      ],
+      "answer": "The brave men, living and dead, who struggled there",
+      "hintLadder": [
+        "Look closely at the sentence in the third paragraph that immediately follows 'we can not hallow -- this ground.'",
+        "Notice whether Lincoln includes only those who died on the field, or a broader group of people who struggled there."
+      ]
+    },
+    {
+      "id": "consecration-of-the-battlefield-by-the-s-q-b6wow5gn",
+      "conceptIds": [
+        "consecration-of-the-battlefield-by-the-soldiers"
+      ],
+      "type": "mcq",
+      "stem": "In the Gettysburg Address, what contrast does Abraham Lincoln draw between what is said at the gathering and what was done on the battle-field?",
+      "options": [
+        "The world will barely notice or remember what is said there, but it can never forget what the soldiers did there.",
+        "What is said at the ceremony will add sacred meaning to what the soldiers did on the battle-field.",
+        "The world will remember the speeches forever, just as it will remember what the soldiers did there.",
+        "What is said there will detract from the power of what the brave men did on the battle-field."
+      ],
+      "answer": "The world will barely notice or remember what is said there, but it can never forget what the soldiers did there.",
+      "hintLadder": [
+        "Find the sentence in the third paragraph that compares 'what we say here' with 'what they did here.'",
+        "Consider what Lincoln says the 'world' will remember and what it will forget."
+      ]
+    },
+    {
+      "id": "consecration-of-the-battlefield-by-the-s-q-p23azrls",
+      "conceptIds": [
+        "consecration-of-the-battlefield-by-the-soldiers"
+      ],
+      "type": "short",
+      "stem": "Analyze why Abraham Lincoln argues that the people gathered at Gettysburg cannot consecrate or hallow the battle-field. Support your analysis with direct evidence from the text.",
+      "answer": "Abraham Lincoln argues that the people gathered at the ceremony cannot consecrate or hallow the ground because the soldiers who fought there have already done so through their struggle. In the text, he states that 'The brave men, living and dead, who struggled here, have consecrated it, far above our poor power to add or detract.' In Lincoln's view, the physical struggle and sacrifice of the soldiers created a level of sacredness that spoken words or ceremonies by the audience are powerless to increase or diminish.",
+      "hintLadder": [
+        "Examine the opening sentences of the third paragraph, beginning with 'But, in a larger sense...'",
+        "Identify who Lincoln says has already consecrated the ground and what he says about 'our poor power.'"
+      ],
+      "rubric": {
+        "criteria": [
+          {
+            "id": "c1",
+            "description": "Claim: States Lincoln's view that the audience cannot consecrate the ground because the soldiers who fought there have already consecrated it.",
+            "marks": 1
+          },
+          {
+            "id": "c2",
+            "description": "Evidence: Quotes or accurately paraphrases the text regarding 'The brave men, living and dead, who struggled here' and 'our poor power to add or detract.'",
+            "marks": 1
+          },
+          {
+            "id": "c3",
+            "description": "Reasoning: Explains that in Lincoln's argument, the physical struggle of the soldiers surpasses the power of ceremonial speeches or actions to add to or diminish the ground's sacredness.",
+            "marks": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "consecration-of-the-battlefield-by-the-s-q-2o1eyyar",
+      "conceptIds": [
+        "consecration-of-the-battlefield-by-the-soldiers"
+      ],
+      "type": "short",
+      "stem": "Compare what Abraham Lincoln states the world will react to regarding 'what we say here' versus 'what they did here.' Use evidence from the text to explain how this comparison supports his view on the consecration of the ground.",
+      "answer": "In the Gettysburg Address, Lincoln contrasts the temporary impact of the speeches at the ceremony with the permanent impact of the soldiers' actions. He states that 'The world will little note, nor long remember what we say here, but it can never forget what they did here.' This comparison supports his argument that the living only have 'poor power to add or detract' through a dedication ceremony, whereas the brave men who struggled on the battle-field performed unforgettable deeds that truly consecrated the ground.",
+      "hintLadder": [
+        "Locate the sentence in the third paragraph where Lincoln directly compares 'what we say here' and 'what they did here.'",
+        "Connect how the world's memory of words versus deeds relates to why the soldiers, rather than the speakers, are the ones who consecrated the ground."
+      ],
+      "rubric": {
+        "criteria": [
+          {
+            "id": "c1",
+            "description": "Claim: Identifies Lincoln's contrast between the forgettable nature of the words spoken at the gathering and the unforgettable nature of the soldiers' actions.",
+            "marks": 1
+          },
+          {
+            "id": "c2",
+            "description": "Evidence: Quotes or accurately paraphrases 'The world will little note, nor long remember what we say here, but it can never forget what they did here.'",
+            "marks": 1
+          },
+          {
+            "id": "c3",
+            "description": "Reasoning: Explains how this contrast supports Lincoln's broader view that actions and struggle, rather than ceremonial words, are what truly consecrate the battle-field.",
+            "marks": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "consecration-of-the-battlefield-by-the-s-q-dqv3fkbv",
+      "conceptIds": [
+        "consecration-of-the-battlefield-by-the-soldiers"
+      ],
+      "type": "long",
+      "stem": "In the second paragraph of the Gettysburg Address, Abraham Lincoln states that 'We have come to dedicate a portion of that field... It is altogether fitting and proper that we should do this.' Yet in the third paragraph, he asserts, 'But, in a larger sense, we can not dedicate -- we can not consecrate -- we can not hallow -- this ground.' \n\nEvaluate how Lincoln resolves this apparent contradiction. In your response, formulate a clear argument, cite evidence from both paragraphs, explain the reasoning behind Lincoln's shift in perspective, and address why his second statement does not simply cancel out his first.",
+      "answer": "In the Gettysburg Address (November 19, 1863), Abraham Lincoln sets up a contrast between the formal ceremony of dedicating a cemetery and the deeper, spiritual consecration of the battle-field. Rather than contradicting himself, Lincoln distinguishes between what is socially appropriate for the living to do and what has already been accomplished in a 'larger sense' by the soldiers.\n\nIn the second paragraph, Lincoln acknowledges the immediate occasion: the audience has gathered on a great battle-field to 'dedicate a portion of that field, as a final resting place for those who here gave their lives that that nation might live,' calling this official act 'altogether fitting and proper.' However, in the third paragraph, he pivots with the qualifier 'But, in a larger sense, we can not dedicate -- we can not consecrate -- we can not hallow -- this ground.' He supports this by stating that 'The brave men, living and dead, who struggled here, have consecrated it, far above our poor power to add or detract,' and notes that the world will not long remember 'what we say here, but it can never forget what they did here.'\n\nLincoln's reasoning relies on separating the formal ritual from the ultimate meaning of the site. One might initially view his claim that 'we can not dedicate' as cancelling out his earlier statement that it is 'fitting and proper' to dedicate the field. However, Lincoln resolves this through the phrase 'in a larger sense.' While the formal ceremony is a proper gesture of respect by the living, Lincoln argues that in a deeper sense, human speech ('what we say here') possesses only 'poor power' compared to the physical sacrifice and struggle ('what they did here') that has already permanently hallowed the ground.",
+      "hintLadder": [
+        "Look closely at the transition phrase Lincoln uses at the very start of the third paragraph: 'But, in a larger sense...'",
+        "Consider how an action can be 'fitting and proper' as a formal ceremony, while still being limited in its power compared to the actual struggle of the 'brave men, living and dead.'"
+      ],
+      "rubric": {
+        "criteria": [
+          {
+            "id": "c1",
+            "description": "Claim: Presents a clear argument explaining that Lincoln distinguishes between a formal, proper ceremonial dedication and a deeper ('in a larger sense') consecration through action.",
+            "marks": 1
+          },
+          {
+            "id": "c2",
+            "description": "Evidence: Accurately cites or quotes evidence from both paragraphs, such as 'altogether fitting and proper' and 'in a larger sense, we can not dedicate -- we can not consecrate -- we can not hallow -- this ground' / 'The brave men, living and dead, who struggled here, have consecrated it.'",
+            "marks": 1
+          },
+          {
+            "id": "c3",
+            "description": "Reasoning: Explains how the contrast between 'our poor power' (or 'what we say here') and the soldiers' struggle ('what they did here') justifies Lincoln's shift from the ceremonial purpose to the larger meaning.",
+            "marks": 1
+          },
+          {
+            "id": "c4",
+            "description": "Counter-view: Addresses the apparent contradiction (that saying 'we can not dedicate' seems to negate that it is 'fitting and proper' to dedicate) and explains how the qualifier 'in a larger sense' resolves it.",
+            "marks": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "consecration-of-the-battlefield-by-the-s-q-mgiw05da",
+      "conceptIds": [
+        "consecration-of-the-battlefield-by-the-soldiers"
+      ],
+      "type": "long",
+      "stem": "Analyze how Abraham Lincoln defines who is responsible for consecrating the battle-field in the Gettysburg Address. In your answer, compare the group of soldiers he mentions when discussing the purpose of the cemetery in the second paragraph with the group he credits with consecrating the ground in the third paragraph, using specific evidence from the text.",
+      "answer": "In the Gettysburg Address, Abraham Lincoln carefully defines who consecrated the battle-field by expanding his focus from those who died there to all who fought there.\n\nIn the second paragraph, when describing the specific purpose of the gathering, Lincoln states that they have come to dedicate a final resting place 'for those who here gave their lives that that nation might live.' Here, the focus is specifically on the soldiers who died on the battle-field. However, in the third paragraph, when explaining why the audience cannot consecrate or hallow the ground 'in a larger sense,' Lincoln broadens the group. He states that 'The brave men, living and dead, who struggled here, have consecrated it, far above our poor power to add or detract.' \n\nOne might assume that because the ceremony is to dedicate a cemetery—a 'final resting place'—only the dead are responsible for making the ground sacred. However, by explicitly stating 'living and dead,' Lincoln argues that the act of struggling on the battle-field ('what they did here') is what consecrated the ground. In Lincoln's view, every brave man who fought in the battle contributed to hallowing the field far beyond the power of the ceremony's participants to add or detract.",
+      "hintLadder": [
+        "Compare the exact words Lincoln uses to describe the soldiers in the second paragraph ('those who here...') with the words he uses in the third paragraph ('The brave men...').",
+        "Explain why including both the 'living and dead' is important to Lincoln's point about what truly consecrated the ground ('struggled here' / 'what they did here')."
+      ],
+      "rubric": {
+        "criteria": [
+          {
+            "id": "c1",
+            "description": "Claim: Argues that Lincoln broadens his recognition from the fallen soldiers being buried to all soldiers—both living and dead—who fought on the battle-field when defining who consecrated the ground.",
+            "marks": 1
+          },
+          {
+            "id": "c2",
+            "description": "Evidence: Cites both 'those who here gave their lives' from the second paragraph and 'The brave men, living and dead, who struggled here, have consecrated it' from the third paragraph.",
+            "marks": 1
+          },
+          {
+            "id": "c3",
+            "description": "Reasoning: Explains that in Lincoln's view, it was the shared struggle and actions on the field ('struggled here' / 'what they did here') that consecrated the ground.",
+            "marks": 1
+          },
+          {
+            "id": "c4",
+            "description": "Counter-view: Addresses the narrower view that a cemetery dedication only honors the dead, showing how Lincoln's explicit inclusion of 'living and dead' expands the credit for consecrating the field.",
+            "marks": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "the-unfinished-work-and-duty-of-the-livi-q-qggmxjfj",
+      "conceptIds": [
+        "the-unfinished-work-and-duty-of-the-living"
+      ],
+      "type": "mcq",
+      "stem": "According to Abraham Lincoln in the Gettysburg Address, what should \"us the living\" be dedicated to at the battlefield?",
+      "options": [
+        "The unfinished work which they who fought here have thus far so nobly advanced",
+        "Consecrating and hallowing the ground above the power of the soldiers",
+        "Ensuring the world will long remember what is said at the ceremony",
+        "Adding to the consecration of the final resting place through spoken words"
+      ],
+      "answer": "The unfinished work which they who fought here have thus far so nobly advanced",
+      "hintLadder": [
+        "Look at the sentence in the source text that begins with \"It is for us the living, rather...\"",
+        "Lincoln contrasts dedicating the ground with dedicating the living to something the soldiers \"nobly advanced.\""
+      ]
+    },
+    {
+      "id": "the-unfinished-work-and-duty-of-the-livi-q-swj757x2",
+      "conceptIds": [
+        "the-unfinished-work-and-duty-of-the-living"
+      ],
+      "type": "mcq",
+      "stem": "In the Gettysburg Address, what does Lincoln say the living should take from the \"honored dead\"?",
+      "options": [
+        "Increased devotion to that cause for which they gave the last full measure of devotion",
+        "The poor power to add or detract from the consecration of the field",
+        "A final resting place on a portion of the great battle-field",
+        "A record of what was said here so the world will not forget"
+      ],
+      "answer": "Increased devotion to that cause for which they gave the last full measure of devotion",
+      "hintLadder": [
+        "Find the phrase \"from these honored dead\" in the third paragraph of the address.",
+        "Lincoln connects what the dead gave (\"the last full measure of devotion\") to what the living must now take from them."
+      ]
+    },
+    {
+      "id": "the-unfinished-work-and-duty-of-the-livi-q-uy83cvh1",
+      "conceptIds": [
+        "the-unfinished-work-and-duty-of-the-living"
+      ],
+      "type": "short",
+      "stem": "Analyze how Abraham Lincoln shifts the meaning of the word \"dedicate\" when describing the duty of the living. Support your analysis with direct evidence from the text.",
+      "answer": "Lincoln shifts the meaning of \"dedicate\" from a ceremonial act directed at the physical ground to a personal commitment required of the living audience. While he states that \"we can not dedicate... this ground\" because the soldiers already consecrated it, he argues that \"It is for us the living, rather, to be dedicated here to the unfinished work\" and \"to the great task remaining before us.\" Thus, in Lincoln's view, the living become the ones being dedicated to a continuing cause rather than the ones dedicating a cemetery.",
+      "hintLadder": [
+        "Compare how Lincoln uses the word \"dedicate\" in the phrase \"we can not dedicate... this ground\" with how he uses \"dedicated\" in the sentences that follow.",
+        "State a clear claim about who or what is being dedicated, quote the phrase \"unfinished work\" or \"great task remaining,\" and explain the shift."
+      ],
+      "rubric": {
+        "criteria": [
+          {
+            "id": "c1",
+            "description": "Makes a clear claim identifying the shift from dedicating the physical ground to the living dedicating themselves.",
+            "marks": 1
+          },
+          {
+            "id": "c2",
+            "description": "Cites accurate textual evidence, such as \"we can not dedicate... this ground\" and \"for us the living, rather, to be dedicated here to the unfinished work\" or \"great task remaining before us.\"",
+            "marks": 1
+          },
+          {
+            "id": "c3",
+            "description": "Explains the reasoning behind the shift: because the soldiers already consecrated the ground through their struggle, the duty of the living is to commit to the continuing cause.",
+            "marks": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "the-unfinished-work-and-duty-of-the-livi-q-w7q4fiy7",
+      "conceptIds": [
+        "the-unfinished-work-and-duty-of-the-living"
+      ],
+      "type": "short",
+      "stem": "Compare the \"devotion\" of the honored dead with the \"devotion\" Lincoln calls for from the living. Use evidence from the text to explain how the two are connected.",
+      "answer": "In the Gettysburg Address, Lincoln describes the devotion of the \"honored dead\" as complete, stating that they gave \"the last full measure of devotion\" by giving their lives. In comparison, the devotion of the living is an ongoing obligation inspired by that sacrifice: Lincoln urges that \"from these honored dead we take increased devotion to that cause.\" The two are connected because the ultimate sacrifice of the dead serves as the source that compels the living to resolve \"that these dead shall not have died in vain.\"",
+      "hintLadder": [
+        "Look closely at the clause: \"that from these honored dead we take increased devotion to that cause for which they gave the last full measure of devotion.\"",
+        "Contrast what the dead gave (\"the last full measure of devotion\") with what the living must take (\"increased devotion\"), and explain how the dead's sacrifice motivates the living."
+      ],
+      "rubric": {
+        "criteria": [
+          {
+            "id": "c1",
+            "description": "Identifies the nature of the dead's devotion using textual evidence (\"gave the last full measure of devotion\").",
+            "marks": 1
+          },
+          {
+            "id": "c2",
+            "description": "Identifies what is required of the living using textual evidence (\"take increased devotion to that cause\").",
+            "marks": 1
+          },
+          {
+            "id": "c3",
+            "description": "Explains the connection between the two: the sacrifice of the dead inspires the living to continue the cause so \"that these dead shall not have died in vain.\"",
+            "marks": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "the-unfinished-work-and-duty-of-the-livi-q-hxjrvovq",
+      "conceptIds": [
+        "the-unfinished-work-and-duty-of-the-living"
+      ],
+      "type": "long",
+      "stem": "Develop an argument explaining why Abraham Lincoln concludes that the living must \"highly resolve that these dead shall not have died in vain.\" How does he build this argument from the contrast between the actions of the soldiers and the words of the living, and how does he address the view that the ceremony's purpose is simply to dedicate a cemetery?",
+      "answer": "In the Gettysburg Address, Abraham Lincoln argues that the living must \"highly resolve that these dead shall not have died in vain\" because the cause the soldiers fought for is still an \"unfinished work.\" \n\nLincoln builds this argument by first addressing the conventional view of the ceremony's purpose: that the audience has gathered \"to dedicate a portion of that field, as a final resting place,\" which he acknowledges is \"altogether fitting and proper.\" However, he counters this view \"in a larger sense,\" declaring that \"we can not dedicate -- we can not consecrate -- we can not hallow -- this ground.\" \n\nTo support this, he contrasts the spoken words of the living with the deeds of the soldiers. He notes that \"The world will little note, nor long remember what we say here, but it can never forget what they did here,\" because \"The brave men, living and dead, who struggled here, have consecrated it, far above our poor power to add or detract.\" \n\nBecause the soldiers' work is not yet complete, their sacrifice alone cannot guarantee the outcome of the struggle. Therefore, Lincoln reasons that the living must dedicate themselves to \"the unfinished work which they who fought here have thus far so nobly advanced\" and \"the great task remaining before us.\" By taking \"increased devotion to that cause for which they gave the last full measure of devotion,\" the living ensure that the soldiers' deaths achieve their purpose and are not \"in vain.\"",
+      "hintLadder": [
+        "Consider how Lincoln moves from what is \"altogether fitting and proper\" to what is true \"in a larger sense,\" and finally to what is \"for us the living, rather, to be dedicated here.\"",
+        "Make sure your essay includes a central claim, quotes evidence about the \"unfinished work\" and \"last full measure of devotion,\" explains why the soldiers' sacrifice could be \"in vain\" without the living's action, and addresses the initial view that they are only there to dedicate a resting place."
+      ],
+      "rubric": {
+        "criteria": [
+          {
+            "id": "c1",
+            "description": "Presents a clear argument explaining that the resolution is necessary because the cause for which the soldiers died remains an \"unfinished work.\"",
+            "marks": 1
+          },
+          {
+            "id": "c2",
+            "description": "Cites specific textual evidence comparing the words of the living with the deeds of the soldiers (e.g., \"unfinished work,\" \"great task remaining,\" \"last full measure of devotion\").",
+            "marks": 1
+          },
+          {
+            "id": "c3",
+            "description": "Explains the reasoning connecting the soldiers' past actions (\"nobly advanced\" the work) to the living's present duty to finish the task so the deaths are not \"in vain.\"",
+            "marks": 1
+          },
+          {
+            "id": "c4",
+            "description": "Addresses the counter-view or initial premise mentioned in the text—that it is \"altogether fitting and proper\" to dedicate the cemetery ground—and explains how Lincoln supersedes it \"in a larger sense.\"",
+            "marks": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "the-unfinished-work-and-duty-of-the-livi-q-aws9w96w",
+      "conceptIds": [
+        "the-unfinished-work-and-duty-of-the-living"
+      ],
+      "type": "long",
+      "stem": "Analyze how Lincoln characterizes the relationship between the soldiers (\"they who fought here\" and \"these honored dead\") and \"us the living.\" In your response, evaluate how Lincoln redefines the audience's role from passive observers at a ceremony to active participants in a continuing struggle.",
+      "answer": "In the Gettysburg Address, Abraham Lincoln characterizes the relationship between the soldiers and \"us the living\" as a shared partnership across time, where the living must inherit and complete the cause begun by those who fought.\n\nInitially, the audience might view themselves as passive observers or mourners who have come \"to dedicate a portion of that field, as a final resting place for those who here gave their lives.\" Lincoln challenges this passive role by pointing out the limitation of their ceremony: the living possess only a \"poor power to add or detract\" compared to \"The brave men, living and dead, who struggled here,\" and the world \"will little note, nor long remember what we say here.\"\n\nHaving shown that passive speech cannot match the soldiers' deeds, Lincoln redefines the living as active participants who must carry the struggle forward. He states that the soldiers have \"thus far so nobly advanced\" an \"unfinished work.\" By describing the work as \"unfinished\" and as \"the great task remaining before us,\" Lincoln makes the living responsible for its completion. Furthermore, he calls on the living to draw \"increased devotion\" directly from the \"honored dead\" who gave \"the last full measure of devotion,\" and to \"highly resolve that these dead shall not have died in vain.\" In doing so, Lincoln transforms the living from ceremonial speakers into dedicated actors bound to the soldiers' cause.",
+      "hintLadder": [
+        "Trace how the role of \"we\" and \"us the living\" changes from the second paragraph of the speech to the third paragraph.",
+        "Structure your analysis with a clear claim about the relationship between the dead and the living, textual evidence (such as \"nobly advanced,\" \"unfinished work,\" and \"increased devotion\"), reasoning on how the task passes to the living, and discussion of the contrast with the passive ceremonial role."
+      ],
+      "rubric": {
+        "criteria": [
+          {
+            "id": "c1",
+            "description": "Makes a clear claim characterizing the relationship between the soldiers and the living as a transfer of responsibility or shared commitment to a cause.",
+            "marks": 1
+          },
+          {
+            "id": "c2",
+            "description": "Supports the analysis with direct quotes from the source text, such as \"unfinished work which they who fought here have thus far so nobly advanced,\" \"great task remaining before us,\" and \"last full measure of devotion.\"",
+            "marks": 1
+          },
+          {
+            "id": "c3",
+            "description": "Explains the reasoning for how the audience's role changes: because the work was only \"advanced\" by the soldiers and remains \"unfinished,\" the living must become active participants to prevent the dead from having \"died in vain.\"",
+            "marks": 1
+          },
+          {
+            "id": "c4",
+            "description": "Addresses the alternative/initial view of the audience's role—merely gathering to speak words and dedicate a final resting place—and shows how Lincoln contrasts \"what we say here\" with \"what they did here.\"",
+            "marks": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "a-new-birth-of-freedom-and-popular-gover-q-zg481bwc",
+      "conceptIds": [
+        "a-new-birth-of-freedom-and-popular-government"
+      ],
+      "type": "mcq",
+      "stem": "According to the conclusion of the Gettysburg Address, what does Abraham Lincoln call on the living to \"highly resolve\" regarding the nation under God?",
+      "options": [
+        "That it shall have a new birth of freedom.",
+        "That it shall consecrate and hallow the battlefield with new monuments.",
+        "That the world will long remember the exact words spoken at Gettysburg.",
+        "That the civil war will immediately end without further struggle."
+      ],
+      "answer": "That it shall have a new birth of freedom.",
+      "hintLadder": [
+        "Look at the final sentence of the speech, right after Lincoln mentions that \"these dead shall not have died in vain.\"",
+        "Lincoln states a specific phrase about freedom for \"this nation, under God.\" Which option matches his exact words?"
+      ]
+    },
+    {
+      "id": "a-new-birth-of-freedom-and-popular-gover-q-b2xw5knx",
+      "conceptIds": [
+        "a-new-birth-of-freedom-and-popular-government"
+      ],
+      "type": "mcq",
+      "stem": "How does Abraham Lincoln describe the form of government that he resolves \"shall not perish from the earth\"?",
+      "options": [
+        "Government of the people, by the people, for the people",
+        "Government conceived in liberty and consecrated by soldiers",
+        "Government of the living, by the brave, for the honored dead",
+        "Government dedicated to the unfinished work of the fathers"
+      ],
+      "answer": "Government of the people, by the people, for the people",
+      "hintLadder": [
+        "Check the very last clause of the Gettysburg Address.",
+        "Lincoln repeats a three-part phrase centered on the word \"people.\" Find the option that uses his exact wording."
+      ]
+    },
+    {
+      "id": "a-new-birth-of-freedom-and-popular-gover-q-zrai4i32",
+      "conceptIds": [
+        "a-new-birth-of-freedom-and-popular-government"
+      ],
+      "type": "short",
+      "stem": "Analyze how Abraham Lincoln connects the sacrifice of the \"honored dead\" to the survival of popular government in the final sentence of the Gettysburg Address. Use specific evidence from the text to support your analysis.",
+      "answer": "In the final sentence of the Gettysburg Address, Abraham Lincoln argues that the living must honor the sacrifice of the fallen soldiers by ensuring the survival of both freedom and popular government. As evidence, Lincoln states that the living must take \"increased devotion to that cause for which they gave the last full measure of devotion\" and \"highly resolve that these dead shall not have died in vain.\" In Lincoln's view, ensuring they did not die in vain requires the resolution that the nation \"shall have a new birth of freedom\" and \"that government of the people, by the people, for the people, shall not perish from the earth.\"",
+      "hintLadder": [
+        "Focus on the chain of clauses in the last sentence, starting with \"that from these honored dead...\" and ending with \"shall not perish from the earth.\"",
+        "State your claim about how the dead and the government are linked, quote the phrases \"shall not have died in vain\" and \"government of the people, by the people, for the people,\" and explain how the resolution of the living connects them."
+      ],
+      "rubric": {
+        "criteria": [
+          {
+            "id": "c1",
+            "description": "Makes a clear claim linking the sacrifice of the dead to the resolution of the living to preserve popular government.",
+            "marks": 1
+          },
+          {
+            "id": "c2",
+            "description": "Cites direct evidence from the text, such as 'these dead shall not have died in vain' and 'government of the people, by the people, for the people, shall not perish from the earth.'",
+            "marks": 1
+          },
+          {
+            "id": "c3",
+            "description": "Explains the reasoning in Lincoln's view: that the living prevent the deaths from being in vain by dedicating themselves to the 'new birth of freedom' and the endurance of popular government.",
+            "marks": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "a-new-birth-of-freedom-and-popular-gover-q-gi06wr1m",
+      "conceptIds": [
+        "a-new-birth-of-freedom-and-popular-government"
+      ],
+      "type": "short",
+      "stem": "Compare the phrase \"conceived in Liberty\" in the opening sentence of the Gettysburg Address with the phrase \"a new birth of freedom\" in the closing sentence. Support your comparison with evidence from the source text.",
+      "answer": "In the Gettysburg Address, Abraham Lincoln uses imagery of birth and freedom at both the beginning and the end of his speech to frame the nation's purpose. In the opening sentence, he states that the \"fathers brought forth\" a new nation \"conceived in Liberty.\" In the closing sentence, he resolves that \"this nation, under God, shall have a new birth of freedom.\" By comparing the two, we can interpret Lincoln's view as presenting the outcome of the \"unfinished work\" not just as preserving the original nation \"brought forth\" at its founding, but as giving it a renewed life—a \"new birth\"—rooted in freedom.",
+      "hintLadder": [
+        "Look at the words Lincoln uses to describe the beginning of the nation in the first paragraph and the future of the nation in the last paragraph.",
+        "Quote both \"conceived in Liberty\" (or \"brought forth\") and \"a new birth of freedom,\" and explain how both use birth/life imagery to describe the nation's relationship to freedom across time."
+      ],
+      "rubric": {
+        "criteria": [
+          {
+            "id": "c1",
+            "description": "States a clear comparative claim identifying how both the opening and closing sentences connect the nation to concepts of birth/conception and liberty/freedom.",
+            "marks": 1
+          },
+          {
+            "id": "c2",
+            "description": "Provides accurate textual evidence from both parts of the speech ('brought forth' / 'conceived in Liberty' and 'new birth of freedom').",
+            "marks": 1
+          },
+          {
+            "id": "c3",
+            "description": "Provides reasoning that distinguishes the literal text from the structural interpretation of how the 'new birth' renews the original founding after the sacrifice of the war.",
+            "marks": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "a-new-birth-of-freedom-and-popular-gover-q-ru5wc3oy",
+      "conceptIds": [
+        "a-new-birth-of-freedom-and-popular-government"
+      ],
+      "type": "long",
+      "stem": "Construct an argument analyzing how Abraham Lincoln defines the ultimate purpose of the \"great task remaining before us\" in the conclusion of the Gettysburg Address. In your response, be sure to:\n1. Make a clear claim about what Lincoln resolves the nation must achieve.\n2. Provide specific evidence from the concluding lines of the text.\n3. Explain how this conclusion addresses the central test of the war mentioned earlier in the address.\n4. Address a potential counter-view or limitation regarding what the text explicitly states versus what it leaves unstated.",
+      "answer": "In the conclusion of the Gettysburg Address (November 19, 1863), Abraham Lincoln defines the ultimate purpose of the \"great task remaining before us\" as an active commitment by the living to renew national freedom and guarantee the survival of popular government worldwide.\n\nLincoln supports this vision through a series of explicit resolutions at the close of his speech. He calls on the living to take \"increased devotion to that cause for which they gave the last full measure of devotion\" and to \"highly resolve that these dead shall not have died in vain.\" He then specifies what that resolution entails: \"that this nation, under God, shall have a new birth of freedom -- and that government of the people, by the people, for the people, shall not perish from the earth.\"\n\nIn Lincoln's view, this final resolution directly answers the central crisis introduced earlier in the address. In the second paragraph, Lincoln states that the civil war is \"testing whether that nation, or any nation so conceived and so dedicated, can long endure.\" By concluding that popular government \"shall not perish from the earth,\" Lincoln moves from a question of whether such a nation can endure to a firm resolution by the living that it will endure through a \"new birth of freedom.\"\n\nHowever, when evaluating this text as historical evidence, one must consider a counter-view regarding the limits of what Lincoln explicitly states. A reader might look to the phrase \"new birth of freedom\" to find specific legal or political policies for the post-war nation. Yet the text itself is silent on specific policy mechanisms or legal definitions, offering instead a broad philosophical resolution centered on \"freedom\" and \"government of the people, by the people, for the people.\" Separating the explicit text from broader interpretation allows us to see how Lincoln frames the war's meaning without overclaiming what the document itself details.",
+      "hintLadder": [
+        "Review the last two sentences of the third paragraph, and look back at the first sentence of the second paragraph to see how the beginning of the war's \"test\" connects to the final resolution.",
+        "Make sure your essay includes: (1) a thesis on Lincoln's final resolution, (2) direct quotes like \"new birth of freedom\" and \"shall not perish from the earth\", (3) a link back to whether the nation \"can long endure\", and (4) an acknowledgment of what the speech leaves unstated compared to what we interpret."
+      ],
+      "rubric": {
+        "criteria": [
+          {
+            "id": "c1",
+            "description": "Articulates a clear claim/thesis defining the ultimate purpose of the 'great task' in Lincoln's conclusion (achieving a new birth of freedom and preserving popular government).",
+            "marks": 1
+          },
+          {
+            "id": "c2",
+            "description": "Cites accurate textual evidence from the conclusion, including 'new birth of freedom' and 'government of the people, by the people, for the people, shall not perish from the earth.'",
+            "marks": 1
+          },
+          {
+            "id": "c3",
+            "description": "Explains the reasoning connecting the final resolution ('shall not perish from the earth') back to the earlier problem stated in the speech (testing whether the nation 'can long endure').",
+            "marks": 1
+          },
+          {
+            "id": "c4",
+            "description": "Addresses a counter-view or limitation by separating what Lincoln's text explicitly states (general principles of freedom and popular government) from what it leaves unstated or open to interpretation.",
+            "marks": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "a-new-birth-of-freedom-and-popular-gover-q-nnx32v56",
+      "conceptIds": [
+        "a-new-birth-of-freedom-and-popular-government"
+      ],
+      "type": "long",
+      "stem": "Evaluate the role of \"the people\" and \"us the living\" in the closing argument of the Gettysburg Address. How does Abraham Lincoln shift the focus from the fallen soldiers at Gettysburg to the survival of popular government \"from the earth\"? Support your analysis with direct evidence, clear reasoning, and a consideration of an alternative reading of the speech's purpose.",
+      "answer": "In the closing argument of the Gettysburg Address, Abraham Lincoln shifts the focus from a local commemoration of fallen soldiers to a global defense of popular government, placing the responsibility entirely on \"us the living.\"\n\nLincoln builds this progression with precise textual evidence. He transitions from \"these honored dead\" who gave \"the last full measure of devotion\" to \"us the living,\" stating that it is for the living \"to be here dedicated to the great task remaining before us.\" This task culminates in the resolution \"that this nation, under God, shall have a new birth of freedom -- and that government of the people, by the people, for the people, shall not perish from the earth.\"\n\nThrough this reasoning, Lincoln expands the scope of the gathering. The soldiers struggled on a single \"great battle-field,\" and the audience gathered to dedicate \"a portion of that field.\" Yet, in Lincoln's view, the cause for which they died is not confined to Gettysburg or even exclusively to the survival of one government; it is the preservation of \"government of the people, by the people, for the people\" so that it does not perish \"from the earth.\" The living become the bridge between the local sacrifice of the dead and the global survival of popular government.\n\nAn alternative reading of the speech might argue that the primary purpose of the address is simply to mourn and dedicate a cemetery, since Lincoln initially notes in the second paragraph that they have come \"to dedicate a portion of that field, as a final resting place\" and calls this \"altogether fitting and proper.\" However, Lincoln himself counters this narrow view in the third paragraph by stating that \"in a larger sense, we can not dedicate... this ground,\" thereby redirecting the audience toward the unfinished work and the preservation of popular government.",
+      "hintLadder": [
+        "Trace how the text moves from \"a portion of that field\" and \"these honored dead\" to \"us the living\" and finally to \"from the earth.\"",
+        "Structure your answer with: (1) a claim about how Lincoln shifts the scope from the battlefield to the survival of popular government, (2) quotes showing this shift, (3) reasoning on how \"the living\" connect the dead to \"government of the people, by the people, for the people,\" and (4) a counter-view based on the initial cemetery dedication purpose mentioned in paragraph two."
+      ],
+      "rubric": {
+        "criteria": [
+          {
+            "id": "c1",
+            "description": "Presents a clear claim explaining how Lincoln shifts responsibility to the living and expands the scope from the battlefield to the survival of popular government on earth.",
+            "marks": 1
+          },
+          {
+            "id": "c2",
+            "description": "Integrates direct evidence from the text, such as 'us the living,' 'these honored dead,' 'new birth of freedom,' and 'government of the people, by the people, for the people, shall not perish from the earth.'",
+            "marks": 1
+          },
+          {
+            "id": "c3",
+            "description": "Explains the reasoning behind this shift, showing how the devotion of the living ensures the soldiers' local sacrifice preserves popular government globally ('from the earth').",
+            "marks": 1
+          },
+          {
+            "id": "c4",
+            "description": "Considers an alternative reading or counter-view (such as the narrower initial purpose of dedicating a resting place mentioned in the second paragraph) and explains how Lincoln's text addresses it.",
+            "marks": 1
+          }
+        ]
+      }
+    }
+  ],
+  "workedExamples": [
+    {
+      "id": "founding-principles-of-the-nation-we-u29jpe84",
+      "conceptIds": [
+        "founding-principles-of-the-nation"
+      ],
+      "problem": "Analyze how Abraham Lincoln uses the language of family and birth in the first sentence of the Gettysburg Address (November 19, 1863) to characterize the founding of the nation. Separate what the text directly states from the interpretation of why this language is effective.",
+      "steps": [
+        "Step 1: Identify what the source material directly states. On November 19, 1863, Lincoln says: \"Four score and seven years ago our fathers brought forth on this continent, a new nation, conceived in Liberty, and dedicated to the proposition that all men are created equal.\"",
+        "Step 2: Isolate the specific words related to family and birth in the text. Lincoln uses the phrases \"our fathers,\" \"brought forth,\" and \"conceived in Liberty.\"",
+        "Step 3: Formulate an analytical claim separating Lincoln's stated words from our interpretation of his rhetoric. Claim: In his view of the founding, Lincoln uses metaphors of ancestry and birth to portray the nation and its liberty as a living inheritance shared by his audience.",
+        "Step 4: Connect the textual evidence to the claim with reasoning. By calling the founders \"our fathers,\" Lincoln invites listeners to see themselves as descendants with a shared heritage. By stating the nation was \"brought forth\" and \"conceived in Liberty,\" he presents \"Liberty\" not as an afterthought, but as the very life-source present at the nation's beginning, before concluding that this new life was \"dedicated to the proposition that all men are created equal.\""
+      ]
+    },
+    {
+      "id": "the-civil-war-as-a-test-of-endurance-we-f2epsvqy",
+      "conceptIds": [
+        "the-civil-war-as-a-test-of-endurance"
+      ],
+      "problem": "How does Abraham Lincoln use the opening sentence of the second paragraph to define the stakes of the Civil War? Support your analysis with evidence from the source.",
+      "steps": [
+        "Identify the claim: In Abraham Lincoln's view, the Civil War is a test of survival not only for the nation founded four score and seven years ago, but for any nation built on the principles of Liberty and human equality.",
+        "Locate the evidence in the source text: Lincoln states, \"Now we are engaged in a great civil war, testing whether that nation, or any nation so conceived and so dedicated, can long endure.\"",
+        "Connect the evidence to the prerequisite concept: The words \"so conceived and so dedicated\" directly refer back to the first paragraph, where Lincoln states the nation was \"conceived in Liberty, and dedicated to the proposition that all men are created equal.\"",
+        "Explain the reasoning: By pairing \"that nation\" with \"or any nation so conceived and so dedicated,\" Lincoln argues that the war is testing whether a country founded on Liberty and equality \"can long endure.\""
+      ]
+    },
+    {
+      "id": "occasion-and-purpose-of-the-gathering-we-j654ihoi",
+      "conceptIds": [
+        "occasion-and-purpose-of-the-gathering"
+      ],
+      "problem": "Using only the second paragraph of the Gettysburg Address, distinguish between the factual statements Lincoln makes about the occasion of the gathering and the value judgment he expresses about it.",
+      "steps": [
+        "Step 1: Read the last three sentences of the second paragraph: \"We are met on a great battle-field of that war. We have come to dedicate a portion of that field, as a final resting place for those who here gave their lives that that nation might live. It is altogether fitting and proper that we should do this.\"",
+        "Step 2: Identify the statements describing the setting and purpose of the occasion: Lincoln states that the audience is \"met on a great battle-field of that war\" and that their purpose is \"to dedicate a portion of that field, as a final resting place for those who here gave their lives that that nation might live.\"",
+        "Step 3: Identify Lincoln's explicit value judgment about performing this dedication: He states, \"It is altogether fitting and proper that we should do this.\"",
+        "Step 4: Synthesize the distinction: The text states the location (\"a great battle-field\") and the formal act (\"to dedicate a portion of that field, as a final resting place\"), and then explicitly offers Lincoln's assessment that performing this act for those who died for the nation's survival is \"altogether fitting and proper.\""
+      ]
+    },
+    {
+      "id": "consecration-of-the-battlefield-by-the-s-we-w0uu97y3",
+      "conceptIds": [
+        "consecration-of-the-battlefield-by-the-soldiers"
+      ],
+      "problem": "How does Abraham Lincoln use the contrast between words and actions in the third paragraph of the Gettysburg Address to support his claim that the living cannot consecrate the battle-field? Use specific evidence from the text to separate what Lincoln states from how his argument works.",
+      "steps": [
+        "Identify Lincoln's main claim in the text: At the start of the third paragraph, Lincoln states, 'But, in a larger sense, we can not dedicate -- we can not consecrate -- we can not hallow -- this ground.'",
+        "Locate the evidence regarding actions on the battle-field: Lincoln states that 'The brave men, living and dead, who struggled here, have consecrated it, far above our poor power to add or detract.'",
+        "Locate the evidence contrasting words and actions: Lincoln states, 'The world will little note, nor long remember what we say here, but it can never forget what they did here.'",
+        "Explain the reasoning connecting the evidence to the claim: In Lincoln's view, spoken words at a ceremony ('what we say here') are fleeting and hold only 'poor power,' whereas physical struggle and sacrifice ('what they did here') leave a permanent mark on the world's memory. Therefore, the soldiers' unforgettable actions have already fully consecrated the ground in a way that forgettable speeches cannot add to or diminish."
+      ]
+    },
+    {
+      "id": "the-unfinished-work-and-duty-of-the-livi-we-g438833c",
+      "conceptIds": [
+        "the-unfinished-work-and-duty-of-the-living"
+      ],
+      "problem": "How does Abraham Lincoln use the concept of \"unfinished work\" to connect the past actions of the soldiers to the future duty of the living? Build a step-by-step analysis using evidence from the text.",
+      "steps": [
+        "Identify the past actions of the soldiers: The text states that \"they who fought here\" have \"thus far so nobly advanced\" a specific work, and that \"these honored dead\" gave \"the last full measure of devotion\" to their cause.",
+        "Identify the current state of that cause: Lincoln calls it \"the unfinished work\" and \"the great task remaining before us,\" showing that although the battle at this field is over, the larger struggle is not yet complete.",
+        "Determine the duty of the living: Because the work is unfinished and the ground is already consecrated by the soldiers, Lincoln argues that \"It is for us the living, rather, to be dedicated here\" to that remaining task.",
+        "Connect past sacrifice to future resolution: Lincoln links the dead and the living by stating that \"from these honored dead we take increased devotion to that cause\" and that the living must \"highly resolve that these dead shall not have died in vain.\"",
+        "Synthesize the argument: In Lincoln's view, calling the cause \"unfinished work\" means the soldiers' past sacrifice can only achieve its full purpose if the living actively dedicate themselves to completing what the soldiers advanced."
+      ]
+    },
+    {
+      "id": "a-new-birth-of-freedom-and-popular-gover-we-895bsrcy",
+      "conceptIds": [
+        "a-new-birth-of-freedom-and-popular-government"
+      ],
+      "problem": "How does Abraham Lincoln structure his final resolution in the Gettysburg Address to connect the past sacrifice of the soldiers to the future of popular government? Separate what the text explicitly states from how we interpret its structure.",
+      "steps": [
+        "Identify the explicit text at the end of the source material: Lincoln states that from \"these honored dead we take increased devotion to that cause for which they gave the last full measure of devotion.\"",
+        "Trace the three parts of the resolution that follow the words \"that we here highly resolve\": (1) \"that these dead shall not have died in vain\", (2) \"that this nation, under God, shall have a new birth of freedom\", and (3) \"that government of the people, by the people, for the people, shall not perish from the earth.\"",
+        "Separate statement from interpretation: The text explicitly states these three goals as the resolution of \"us the living.\" As an interpretation of Lincoln's argument, we can see a cause-and-effect chain: the living prevent the soldiers' deaths from being in vain by achieving a \"new birth of freedom,\" which in turn ensures that popular government (\"of the people, by the people, for the people\") survives on earth.",
+        "Synthesize the finding: Lincoln structures the conclusion so that remembering the past sacrifice of the dead directly requires the living to secure the future of freedom and popular government."
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "id": "consecration-of-the-battlefield-by-the-soldiers-diagram",
+      "conceptId": "consecration-of-the-battlefield-by-the-soldiers",
+      "format": "mermaid",
+      "content": "flowchart TD\n    A[Consecrating the Gettysburg Battlefield] --> B[The Living at the Ceremony]\n    A --> C[The Brave Men, Living and Dead]\n    B --> D[Action: What we say here]\n    C --> E[Action: What they struggled and did here]\n    D --> F[Power: Cannot truly dedicate, consecrate, or hallow]\n    E --> G[Power: Consecrated far above our poor power to add or detract]\n    F --> H[Legacy: The world will little note, nor long remember]\n    G --> I[Legacy: The world can never forget]",
+      "alt": "A flowchart contrasting the speakers at the ceremony with the soldiers who fought at Gettysburg: the living speak words with poor power that the world will little note nor long remember, while the brave men living and dead struggled and consecrated the ground through actions the world can never forget."
+    }
+  ]
+}
