@@ -46,7 +46,7 @@
       "path": "docs/design/screen-specs.md",
       "rev": 2,
       "anchor": "On-device output is in English only at launch.",
-      "line": 1189
+      "line": 1206
     },
     {
       "id": "m4",
@@ -54,7 +54,7 @@
       "path": "docs/design/screen-specs.md",
       "rev": 2,
       "anchor": "name English as the only on-device language",
-      "line": 583
+      "line": 600
     },
     {
       "id": "m5",
@@ -69,19 +69,28 @@
       "kind": "text",
       "path": "apps/web/src/components/ai/ModelStatus.tsx",
       "rev": 2,
-      "note": "model status, ready",
       "anchor": "On-device answers are in English. Other languages use the cloud.",
-      "line": 55
+      "line": 56,
+      "note": "model status, ready"
     },
     {
       "id": "m7",
       "kind": "text",
       "path": "apps/web/src/pages/Device.tsx",
       "rev": 2,
-      "note": "device page, languages row",
       "anchor": "English (other languages use the cloud)",
-      "line": 84
+      "line": 128,
+      "note": "device page, languages row"
+    },
+    {
+      "id": "m8",
+      "kind": "text",
+      "path": "apps/web/src/pages/pack/Learn.tsx",
+      "rev": 2,
+      "note": "Learn language note",
+      "anchor": "On-device answers are in English, so the cloud answered this one.",
+      "line": 556
     }
   ],
-  "next": 8
+  "next": 9
 }
