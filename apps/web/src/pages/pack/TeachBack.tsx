@@ -296,7 +296,7 @@ export function TeachBack() {
             title={stage.why === "allowance" ? "Teach-back checks are paused until next month" : stage.why === "offline" ? "You're offline" : "Teach-back can't be checked here"}
             text={
               stage.why === "allowance"
-                ? "Your workspace has used this month's cloud allowance. Ask your teacher if you need it sooner."
+                ? "Your workspace has used today's cloud allowance. Ask your teacher if you need it sooner."
                 : stage.why === "offline"
                   ? "There's no model ready on this device to check it. Your explanation is saved; try again when you're back online."
                   : "Your workspace keeps this on the device, and the model on this device isn't ready. Your explanation is saved."

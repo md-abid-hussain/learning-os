@@ -89,7 +89,7 @@
       "path": "packages/kernel/src/types.ts",
       "rev": 1,
       "anchor": "export type InferenceMode = \"PREFER_ON_DEVICE\" | \"ONLY_ON_DEVICE\" | \"PREFER_IN_CLOUD\" | \"ONLY_IN_CLOUD\";",
-      "line": 2,
+      "line": 5,
       "block": "d2f0497e328a",
       "note": "the four modes"
     },
@@ -108,7 +108,7 @@
       "path": "docs/design/screen-specs.md",
       "rev": 1,
       "anchor": "transcribed in the cloud through Firebase AI Logic",
-      "line": 2730,
+      "line": 2752,
       "note": "Dictation purpose"
     },
     {
@@ -117,7 +117,7 @@
       "path": "docs/design/screen-specs.md",
       "rev": 1,
       "anchor": "Firebase AI Logic Android SDK, not ML Kit",
-      "line": 3314,
+      "line": 3350,
       "note": "Android route"
     },
     {
@@ -126,7 +126,7 @@
       "path": "apps/web/src/pages/Device.tsx",
       "rev": 1,
       "anchor": "Short tasks like hints, explanations and grading run on this device when it's ready. Longer tasks, web research and audio use the cloud. Every result shows where it ran.",
-      "line": 72,
+      "line": 116,
       "note": "device page"
     },
     {
@@ -134,10 +134,28 @@
       "kind": "text",
       "path": "apps/web/src/components/study/DictationMic.tsx",
       "rev": 1,
-      "note": "dictation result says where each step ran (PR 48)",
       "anchor": "Transcribed in the cloud, tidied up on this device.",
-      "line": 55
+      "line": 55,
+      "note": "dictation result says where each step ran (PR 48)"
+    },
+    {
+      "id": "m15",
+      "kind": "text",
+      "path": "apps/web/src/pages/onboardingLead.ts",
+      "rev": 1,
+      "note": "setup quick check, device",
+      "anchor": "Grading ran on this device. This is a starting point, not a score.",
+      "line": 65
+    },
+    {
+      "id": "m16",
+      "kind": "text",
+      "path": "apps/web/src/pages/onboardingLead.ts",
+      "rev": 1,
+      "note": "setup quick check, cloud",
+      "anchor": "Grading ran in the cloud. This is a starting point, not a score.",
+      "line": 63
     }
   ],
-  "next": 15
+  "next": 17
 }
