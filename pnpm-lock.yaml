@@ -316,6 +316,16 @@ importers:
         specifier: ^7.4.1
         version: 7.4.1
 
+  packages/jobs:
+    dependencies:
+      '@learning-os/schema':
+        specifier: workspace:*
+        version: link:../schema
+    devDependencies:
+      fast-check:
+        specifier: ^4.10.3
+        version: 4.10.3
+
   packages/kernel:
     dependencies:
       zod:
@@ -370,11 +380,24 @@ importers:
         specifier: ^4.10.3
         version: 4.10.3
 
+  packages/retrieval:
+    dependencies:
+      '@learning-os/kernel':
+        specifier: workspace:*
+        version: link:../kernel
+      '@learning-os/schema':
+        specifier: workspace:*
+        version: link:../schema
+
   packages/schema:
     dependencies:
       zod:
         specifier: ^4.6.7
         version: 4.6.7
+    devDependencies:
+      fast-check:
+        specifier: ^4.10.3
+        version: 4.10.3
 
   tests/rules:
     dependencies:

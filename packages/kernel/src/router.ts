@@ -15,16 +15,19 @@ const run = (
 function cloudClassFor(needs: CloudNeed[]): ModelClass {
   if (needs.includes("speech")) return "tts";
   if (needs.includes("deep")) return "cloudDeep";
-  return needs.some((n) => n.startsWith("tools.")) ? "cloudTools" : "cloudSmart";
+  return needs.some((n) => n.startsWith("tools.") || n === "grounding" || n === "url-context") ? "cloudTools" : "cloudSmart";
 }
 
 /**
  * Decide where a task runs. Pure and synchronous: every rule is covered by a table test.
  * Rules are checked in order and the first match wins.
  */
-export function route(task: TaskSpec, env: Env): Decision {
+export function route(task: TaskSpec, rawEnv: Env): Decision {
+  // The on-device model is called from a window only: in a worker or an extension service worker the device is not there.
+  const env: Env = rawEnv.context && rawEnv.context !== "window" && rawEnv.device !== "unavailable" ? { ...rawEnv, device: "unavailable" } : rawEnv;
   const profile = effectiveProfile(task.kind, env);
-  const forcedToCloud = isForcedToCloud(task.kind, env);
+  // The Route sheet: "cloud" acts like a switch to the cloud for this task; "device" lifts the slow-device rule below.
+  const forcedToCloud = isForcedToCloud(task.kind, env) || (env.routePref === "cloud" && profile.start === "device" && !profile.staysOnDevice);
   // A switch to the device lifts the table's "cloud only"; the task's own needs (chat, tools, PDF) still force the cloud.
   const tableCloud = profile.start === "cloud";
   // A task re-run for an escalation goes where the policy says, or (when the policy forbids it) routes as usual.
@@ -101,7 +104,7 @@ export function route(task: TaskSpec, env: Env): Decision {
   // 6. Local model ready.
   if (deviceReady) {
     // A device measured as slow sends interactive work to the cloud, and falls back to itself.
-    if (env.deviceSpeed === "slow" && urgency === "interactive") {
+    if (env.deviceSpeed === "slow" && urgency === "interactive" && env.routePref !== "device") {
       return run("cloud", "PREFER_IN_CLOUD", "cloudFast", "device-too-slow");
     }
     // The SDK falls back to the cloud by itself if the local run fails.

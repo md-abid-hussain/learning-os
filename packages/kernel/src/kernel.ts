@@ -51,6 +51,10 @@ export interface Task extends Omit<TaskSpec, "inputTokensEst"> {
   codeExecution?: boolean;
   /** Google Search grounding (cloud only; implies "tools.search"). */
   searchGrounding?: boolean;
+  /** URL context: the model reads the URLs in the prompt (cloud only; implies "url-context"). */
+  urlContext?: boolean;
+  /** Which passages the task sends, for the trace ("used 6 passages"). */
+  scopeTrace?: Trace["scope"];
   /**
    * Work the Kernel does in plain code around the run, for a model that cannot call tools: the learner's sums and unit
    * conversions and the best passage are checked first and handed to the model as facts; the sums in its answer are
@@ -84,6 +88,7 @@ export function deriveNeeds(task: Task): CloudNeed[] {
   if (task.functions && task.functions.length > 0) needs.add("tools.functions");
   if (task.codeExecution) needs.add("tools.code");
   if (task.searchGrounding) needs.add("tools.search");
+  if (task.urlContext) needs.add("url-context");
   if (task.speech) needs.add("speech");
   return [...needs];
 }
@@ -199,6 +204,8 @@ export function createKernel(options: KernelOptions): Kernel {
     chunkable: task.chunkable,
     escalation: task.escalation,
     queueIfOffline: task.queueIfOffline,
+    scope: task.scope,
+    mode: task.mode,
     inputTokensEst: task.inputTokensEst ?? estimateTokens([...task.parts, ...runBefore(task.codeChecks).parts], task.system, task.history),
   });
 
@@ -244,6 +251,7 @@ export function createKernel(options: KernelOptions): Kernel {
       functions: task.functions,
       codeExecution: task.codeExecution,
       searchGrounding: task.searchGrounding,
+      urlContext: task.urlContext,
       speech: task.speech,
       // The kind's profile gives the defaults, and its output ceiling holds on the device.
       maxOutputTokens: outputLimit(task, decision),
@@ -321,6 +329,8 @@ export function createKernel(options: KernelOptions): Kernel {
       ...(tracedNeeds(task).length > 0 ? { needs: tracedNeeds(task) } : {}),
       ...(startFor(task.kind, options.env()).source ? { startOverride: startFor(task.kind, options.env()).source } : {}),
       ...(codeChecks.length > 0 ? { codeChecks } : {}),
+      ...(options.env().context && options.env().context !== "window" ? { context: options.env().context } : {}),
+      ...(task.scopeTrace ? { scope: task.scopeTrace } : {}),
     };
     options.onTrace?.(trace);
     const done: DoneResult = {
@@ -340,6 +350,8 @@ export function createKernel(options: KernelOptions): Kernel {
       ...(result.codeExecutions?.length ? { codeExecutions: result.codeExecutions } : {}),
       ...(result.audio ? { audio: result.audio } : {}),
       ...(codeChecks.length > 0 ? { codeChecks } : {}),
+      ...(options.env().context && options.env().context !== "window" ? { context: options.env().context } : {}),
+      ...(task.scopeTrace ? { scope: task.scopeTrace } : {}),
     };
     return done;
   }

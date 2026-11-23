@@ -46,6 +46,34 @@ export type TaskKind =
   /** Speaking a script aloud with the text-to-speech model. Cloud only: nothing else can make audio. */
   | "speak"
   | "agent"
+  /** Omnibar routing: rules first, then a device classify (alias of `classify`, at most 16 output tokens). */
+  | "intent"
+  /** A syllabus (pasted text, PDF or photo) into a `Course` draft. */
+  | "syllabus.parse"
+  /** A course's units and prerequisites as a `flow` visual block. */
+  | "course.roadmap"
+  /** Google Search grounding. Cloud only. */
+  | "web.search"
+  /** URL context: read one or more URLs. Cloud only. */
+  | "web.fetch"
+  /** A 3-line digest, key terms and suggested units for a source. */
+  | "source.digest"
+  /** One tutor chat turn (see `planContext`). */
+  | "tutor.turn"
+  /** The rolling summary of a long thread; background. */
+  | "tutor.summarize"
+  /** The Live API voice session. Cloud only. */
+  | "tutor.live"
+  /** One schema-constrained visual block. */
+  | "visual.block"
+  /** Flashcards from any text, answer or passage. */
+  | "cards.make"
+  /** A two-voice audio overview script (then `speak`). */
+  | "audio.overview"
+  /** Home suggestions; background, skipped when the device is not ready. */
+  | "suggest"
+  /** A line-by-line explanation of a code block. */
+  | "code.explain"
   | "probe"
   /** A tiny on-device run that loads the model into memory before the first real answer. Never shown or counted. */
   | "warmup";
@@ -62,6 +90,14 @@ export type CloudNeed =
   | "speech"
   | "video"
   | "long-output"
+  /** Google Search grounding (`googleSearch` tool): sources and `groundingSupports` come back. */
+  | "grounding"
+  /** URL context (`urlContext` tool). */
+  | "url-context"
+  /** The Live API (voice session). */
+  | "live"
+  /** The prompt carries the whole course or the pinned sources, which only a long-context cloud model takes. */
+  | "whole-context"
   /** The text is in a language the on-device model does not answer in (it answers in English only at launch). */
   | "non-english"
   /** The learner asked for the cloud, for example to check a grade the device was unsure of. */
@@ -85,7 +121,19 @@ export interface TaskSpec {
   escalation?: EscalationReason;
   /** Default true: cloud work requested offline waits in the queue. */
   queueIfOffline?: boolean;
+  /** What the task reads from the learner's material: how many tokens, and whether it is picked passages or the whole scope. */
+  scope?: { tokens: number; kind: "passages" | "whole" };
+  /** A label for the tutor's mode. Routing stays in the profile; the planner and the trace read it. */
+  mode?: TutorMode;
 }
+
+export type TutorMode = "guide" | "explain" | "quiz" | "check";
+
+/** Where code runs: a page (including an extension's side panel), a worker, or an extension's service worker. */
+export type ExecContext = "window" | "worker" | "extension";
+
+/** The Route sheet's choice: leave it to the Kernel, prefer this device, or prefer the cloud. */
+export type RoutePref = "auto" | "device" | "cloud";
 
 export type DeviceState = "ready" | "downloading" | "unavailable";
 
@@ -99,6 +147,13 @@ export interface Env {
   policyDeviceOnly: boolean;
   /** Advisory limit applied by the app (there is no server to enforce it). */
   cloudBudgetExhausted: boolean;
+  /**
+   * Where this code runs. The on-device model is called from a window only (the Prompt API is not available in workers),
+   * so in a `worker` or an `extension` service worker the device counts as unavailable. Absent means `window`.
+   */
+  context?: ExecContext;
+  /** The Route sheet's choice. `cloud` and `device` are preferences, never breaking a hard limit. Absent means `auto`. */
+  routePref?: RoutePref;
   /** Runtime switches over the policy table's start setting (see `resolveStarts`). Absent means the table decides. */
   starts?: Partial<Record<TaskKind, { start: "device" | "cloud"; source: "local" | "remote" }>>;
 }
@@ -217,6 +272,8 @@ export interface GenerateRequest {
   codeExecution?: boolean;
   /** Let the model ground the answer in Google Search (cloud only). */
   searchGrounding?: boolean;
+  /** Let the model read URLs (cloud only). */
+  urlContext?: boolean;
   maxOutputTokens?: number;
   /** Set for a text-to-speech request (model class `tts`). */
   speech?: SpeechSpec;
@@ -276,4 +333,8 @@ export interface Trace {
   startOverride?: "local" | "remote";
   /** What the Kernel worked out in plain code around the model run (sums, unit conversions, the passage picked), for the "checked in code" line. */
   codeChecks?: CodeCheck[];
+  /** Where the Kernel ran (window, worker or extension). Absent for a window. */
+  context?: ExecContext;
+  /** What the task read from the learner's material ("used 6 passages"), when the task said. */
+  scope?: { passageIds?: string[]; sourceIds?: string[]; tokens?: number; kind: "passages" | "whole" };
 }

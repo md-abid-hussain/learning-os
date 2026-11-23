@@ -115,6 +115,52 @@ export const TASK_PROFILES: Record<TaskKind, TaskProfile> = {
     deviceOutputTokens: 900,
     urgency: "background",
   }),
+  // The rebuild's kinds (architecture.md section 2.2).
+  intent: device("intent", "Understanding what you typed", "Works out what the omnibar request means; the rules answer first and this only helps when they cannot.", {
+    deviceOutputTokens: 16,
+    deviceInputTokens: 1500,
+    // No model, no cloud: the rules answer alone.
+    escalatesOn: [],
+  }),
+  "syllabus.parse": device("syllabus.parse", "Reading a syllabus", "Turns a syllabus into a course draft: short text on the device, long text, PDFs and photos in the cloud.", {
+    deviceInputTokens: 3000,
+    deviceOutputTokens: 1500,
+    urgency: "background",
+    escalatesOn: ["invalid-output"],
+  }),
+  "course.roadmap": cloud("course.roadmap", "Course roadmaps", "Lays out a course's units and what depends on what; the device may do up to 12 units.", {
+    urgency: "background",
+  }),
+  "web.search": cloud("web.search", "Searching the web", "Google Search grounding: sources come back with the answer.", { urgency: "interactive" }),
+  "web.fetch": cloud("web.fetch", "Reading a web page", "Reads one or more web addresses with URL context.", { urgency: "interactive" }),
+  "source.digest": device("source.digest", "Source digests", "A three-line digest, key terms and suggested units for a source.", {
+    chunkable: true,
+    urgency: "background",
+    deviceOutputTokens: 500,
+    escalatesOn: ["invalid-output"],
+  }),
+  "tutor.turn": device("tutor.turn", "Tutor answers", "One turn of the tutor chat, from your passages, on the device or in the cloud.", {
+    deviceOutputTokens: 700,
+    escalatesOn: ["invalid-output", "no-first-word"],
+  }),
+  "tutor.summarize": device("tutor.summarize", "Summarising a long chat", "Keeps a short running summary of a long thread, in the background.", {
+    urgency: "background",
+    deviceOutputTokens: 300,
+    escalatesOn: [],
+  }),
+  "tutor.live": cloud("tutor.live", "Voice tutor", "A spoken conversation with the Live API.", { urgency: "interactive" }),
+  "visual.block": device("visual.block", "Diagrams, charts and tables", "One visual block: small ones on the device, large ones and checked maths in the cloud.", {
+    deviceOutputTokens: 900,
+    escalatesOn: ["invalid-output", "no-first-word"],
+  }),
+  "cards.make": device("cards.make", "Flashcards", "Flashcards from a passage, an answer or any text.", { deviceOutputTokens: 700, urgency: "background" }),
+  "audio.overview": cloud("audio.overview", "Audio overviews", "A script for two voices; the speaking is the `speak` task.", { urgency: "background" }),
+  suggest: device("suggest", "Suggestions on Home", "What to do next; skipped when the device is not ready.", {
+    urgency: "background",
+    deviceOutputTokens: 300,
+    escalatesOn: [],
+  }),
+  "code.explain": device("code.explain", "Explaining code", "A line-by-line explanation of a code block.", { deviceOutputTokens: 700 }),
   probe: device("probe", "Kernel lab", "A developer's test prompt.", { deviceOutputTokens: 700 }),
   warmup: device("warmup", "Loading the model", "A tiny run that keeps the model ready.", { deviceOutputTokens: 8, urgency: "background", staysOnDevice: true, escalatesOn: [] }),
 
