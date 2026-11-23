@@ -65,7 +65,7 @@ export function Component() {
 
       <div className="mt-2 grid gap-4 sm:grid-cols-2 sm:gap-6 min-[1100px]:grid-cols-[1.2fr_1fr_1fr]">
         <Reveal index={3} className="sm:col-span-2 min-[1100px]:col-span-1">
-          <SpotlightCard className="flex h-full min-h-[240px] flex-col gap-3 p-6 sm:p-7 sm:p-7">
+          <SpotlightCard className="flex h-full min-h-[240px] flex-col gap-3 p-6 sm:p-7">
             <div className="text-small tracking-[0.04em] text-ink-2">UP NEXT · EXAM IN 9 DAYS</div>
             <div className="font-serif text-[34px] leading-[38px]">Process scheduling</div>
             <div className="text-body text-ink-2">Operating Systems · Unit 3 of 8</div>
