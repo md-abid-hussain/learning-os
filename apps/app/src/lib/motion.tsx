@@ -83,7 +83,7 @@ export function MotionProvider({ children, initial }: { children: ReactNode; ini
 
   return (
     <MotionContext.Provider value={api}>
-      <LazyMotion features={domAnimation} strict>
+      <LazyMotion features={domAnimation}>
         {children}
       </LazyMotion>
     </MotionContext.Provider>

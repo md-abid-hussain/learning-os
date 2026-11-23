@@ -33,11 +33,13 @@ Type utilities: `text-caption text-small text-body text-mono text-h3 text-h2 tex
 | Button, chip, sheet, route chip | `components/ui/` (`Button`, `Chip`, `Sheet*`, `RouteChip`) |
 | Dialog, tabs, command, popover, table, form, toast | shadcn: `npx shadcn@latest add <name>` (or the shadcn MCP), then restyle to tokens |
 | Enter animation, staggered lists | `<Reveal index={i}>` |
-| Hero word | `<GradientText>` (one per app) |
-| Numbers that change (mastery, allowance, countdown) | `<CountUp value>` |
-| Cards with pointer glow | `<SpotlightCard>` |
-| Primary input/card with the hybrid border | `<SignalBorder>` |
-| Rotating example text in an input | `<RotatingText items>` |
+| Hero word | `<GradientText>` (React Bits GradientText; one per app) |
+| Numbers that change (mastery, allowance, countdown) | `<CountUp value>` (React Bits CountUp) |
+| Cards with pointer glow | `<SpotlightCard>` (React Bits; give it flex and gap classes directly) |
+| Omnibar input | `<OmnibarInput>` (Aceternity Placeholders and Vanish Input) |
+| Primary call to action | `<HoverBorderGradient>` (Aceternity) |
+| Work in progress label | `<ShinyText>` (React Bits) |
+| Hero background | `<AuroraBackdrop>` (React Bits Aurora, lazy, desktop only) |
 | Streamed answer text | `<StreamText text>` inside `aria-live="polite"` |
 | Thinking state | `<ShimmerLines>` (not a spinner) |
 | Route beam | `<PulseBeam active tone>` (P8 composes the control) |
@@ -46,7 +48,7 @@ Open `/dev/kit` in `pnpm --filter @learning-os/app dev` (development only) to se
 
 ## Motion rules
 
-- **Screens never check reduced motion themselves.** Use the fx components, or `useMotion()` (`full` for travel, blur, springs and loops; `fades` for plain fades). The Motion setting (Full, Reduced, Off) and `prefers-reduced-motion` are resolved in `lib/motion.tsx`; `<html data-motion>` also stops CSS animation in Reduced and Off.
+- **Never hardcode screen content: read it from the device database (`@/data/hooks`) and derive it in a pure, tested function (see `data/home.ts`). Screens never check reduced motion themselves.** Use the fx components, or `useMotion()` (`full` for travel, blur, springs and loops; `fades` for plain fades). The Motion setting (Full, Reduced, Off) and `prefers-reduced-motion` are resolved in `lib/motion.tsx`; `<html data-motion>` also stops CSS animation in Reduced and Off.
 - Durations and easing: `dur`, `ease`, `spring` exported from `lib/motion.tsx` (120, 200, 320, 600 ms; spring 260 / 26). Animate `opacity` and `transform` only.
 - Use `m.div` from `motion/react` (the app uses `LazyMotion` with `strict`); never import `motion.div`.
 - Every animation needs a static fallback and must not be the only carrier of meaning.

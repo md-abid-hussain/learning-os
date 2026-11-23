@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CountUp, GradientText, PulseBeam, Reveal, RotatingText, ShimmerLines, SignalBorder, SpotlightCard, StreamText } from "@/components/fx";
+import { CountUp, GradientText, HoverBorderGradient, OmnibarInput, PulseBeam, Reveal, ShimmerLines, ShinyText, SpotlightCard, StreamText } from "@/components/fx";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { RouteChip, type RouteState } from "@/components/ui/route-chip";
@@ -35,16 +35,16 @@ export function Component() {
       </section>
 
       <section className="flex flex-col gap-3" aria-labelledby="k-btn"><h2 id="k-btn" className="text-[20px] font-semibold">Buttons and chips</h2>
-        <div className="flex flex-wrap items-center gap-3"><Button>Continue</Button><Button variant="outline">Ask the tutor</Button><Button variant="ghost">Skip</Button><Button variant="signal">Build course</Button>
+        <div className="flex flex-wrap items-center gap-3"><Button>Continue</Button><Button variant="outline">Ask the tutor</Button><Button variant="ghost">Skip</Button><HoverBorderGradient>Build course</HoverBorderGradient>
           <Chip>Neutral</Chip><Chip tone="device">Device</Chip><Chip tone="cloud">Cloud</Chip><Chip tone="offline">Offline</Chip></div>
       </section>
 
       <section className="flex flex-col gap-3" aria-labelledby="k-fx"><h2 id="k-fx" className="text-[20px] font-semibold">Motion wrappers</h2>
-        <SignalBorder className="max-w-xl"><div className="p-5 text-ink-2"><RotatingText items={["Paste your syllabus…", "Drop a PDF…", "Ask anything…"]} /></div></SignalBorder>
+        <div className="max-w-xl"><OmnibarInput placeholders={["Paste your syllabus…","Drop a PDF…","Ask anything…"]} onChange={() => undefined} onSubmit={() => undefined} /></div>
         <div className="grid gap-4 md:grid-cols-3">
-          <SpotlightCard className="p-6">Spotlight card: move the pointer over it.</SpotlightCard>
-          <SpotlightCard className="p-6"><div className="text-ink-2">Mastery</div><CountUp className="font-serif text-h2" value={n} format={(v) => `${Math.round(v)}%`} /><div><Button size="sm" variant="outline" onClick={() => setN((v) => (v >= 90 ? 20 : v + 17))}>Change</Button></div></SpotlightCard>
-          <SpotlightCard className="p-6"><ShimmerLines /></SpotlightCard>
+          <SpotlightCard>Spotlight card: move the pointer over it.</SpotlightCard>
+          <SpotlightCard><div className="text-ink-2">Mastery</div><CountUp className="font-serif text-h2" value={n} suffix="%" /><div><Button size="sm" variant="outline" onClick={() => setN((v) => (v >= 90 ? 20 : v + 17))}>Change</Button></div></SpotlightCard>
+          <SpotlightCard><ShimmerLines /><div className="mt-4"><ShinyText text="Reading your syllabus…" /></div></SpotlightCard>
         </div>
         <div className="max-w-xl rounded-card border border-line bg-surface p-5" aria-live="polite">
           <StreamText text={sample.slice(0, words)} />

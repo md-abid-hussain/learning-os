@@ -1,10 +1,21 @@
 import type { ReactNode } from "react";
+import Vendor from "./vendor/GradientText";
+import { useMotion } from "@/lib/motion";
+import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
-/**
- * The hybrid gradient as a text fill (teal to indigo). One per app: the Home hero word.
- * It is a static gradient, so it needs no motion branch; the gradient is part of the brand, not an animation.
- */
+const colors = {
+  light: ["#0F766E", "#4338CA", "#0F766E"],
+  dark: ["#2DD4BF", "#A5B4FC", "#2DD4BF"],
+};
+
+/** The hybrid gradient as an animated text fill (React Bits GradientText). One per app: the Home hero word. Reduced and off: a still gradient. */
 export function GradientText({ children, className }: { children: ReactNode; className?: string }) {
-  return <span className={cn("text-signal italic", className)}>{children}</span>;
+  const { full } = useMotion();
+  const { theme } = useTheme();
+  return (
+    <Vendor colors={colors[theme]} animationSpeed={full ? 8 : 0} className={cn("italic", className)}>
+      {children}
+    </Vendor>
+  );
 }

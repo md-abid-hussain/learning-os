@@ -1,13 +1,14 @@
 import { NavLink } from "react-router";
 import { cn } from "@/lib/utils";
-import { primaryNav, useRailCourses } from "./nav";
+import { useCourses } from "@/data/hooks";
+import { primaryNav } from "./nav";
 import { ProductMark } from "./ProductMark";
 
 const toneDot = { device: "bg-device", cloud: "bg-cloud", warn: "bg-warn" } as const;
 
 /** Left rail: icons only from 768 px, with labels from 1280 px (design-direction §4). Hidden on phones, where the bottom bar takes over. */
 export function Rail() {
-  const courses = useRailCourses();
+  const courses = useCourses() ?? [];
   return (
     <nav
       aria-label="Main"

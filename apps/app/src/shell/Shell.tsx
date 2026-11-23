@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { Outlet } from "react-router";
+import { useSeed } from "@/data/hooks";
 import { PhoneBar } from "./PhoneBar";
 import { Rail } from "./Rail";
 import { TopBar } from "./TopBar";
@@ -11,6 +12,7 @@ import { isOmnibarShortcut, openOmnibar } from "./omnibar";
  * small PRs flagged "shared" once Wave 1 starts (docs/redesign/build-plan.md §3).
  */
 export function Shell() {
+  useSeed();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!isOmnibarShortcut(e)) return;
