@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Learning OS",
+  "version": "0.1.0",
+  "description": "Highlight text on any page, then get it explained, quiz yourself on it, or save it, using the model on your device.",
+  "minimum_chrome_version": "138",
+  "permissions": ["activeTab", "contextMenus", "sidePanel", "storage"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "action": { "default_title": "Open Learning OS" },
+  "side_panel": { "default_path": "sidepanel.html" }
+}
