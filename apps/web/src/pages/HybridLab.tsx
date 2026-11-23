@@ -229,7 +229,7 @@ export function HybridLab() {
 
   const deviceReady = runtime.device === "ready";
   const summary = result ? summarize(result) : null;
-  const items = corpus.grading.length + corpus.explain.length + corpus.hints.length + corpus.handwriting.length + drawn.length;
+  const items = corpus.grading.length + corpus.explain.length + corpus.hints.length + corpus.handwriting.length + drawn.length + corpus.search.queries.length;
 
   async function start() {
     const kernel = getKernel();
@@ -278,7 +278,7 @@ export function HybridLab() {
 
       <PageHead
         title="Hybrid Lab"
-        sub={`Runs ${corpus.grading.length} short answers, ${corpus.explain.length} explain prompts, ${corpus.hints.length} hint questions and ${corpus.handwriting.length + drawn.length} handwriting pages on this device and in the cloud, and compares them.`}
+        sub={`Runs ${corpus.grading.length} short answers, ${corpus.explain.length} explain prompts, ${corpus.hints.length} hint questions and ${corpus.handwriting.length + drawn.length} handwriting pages on this device and in the cloud, and compares them. It also tries ${corpus.search.queries.length} searches of a pack three ways.`}
       />
 
       <Card className="py-0">
@@ -433,6 +433,47 @@ export function HybridLab() {
                 <p className="text-caption text-muted-foreground">Counted with the same check the Practice screen uses before it shows a hint; the app replaces a revealing hint with the pack's own.</p>
               </CardContent>
             </Card>
+          </section>
+
+          <section aria-labelledby="lab-search" className="space-y-3">
+            <h2 id="lab-search" className="font-display text-title-s font-semibold">
+              Pack search: does a model's re-rank help?
+            </h2>
+            <p className="text-body text-muted-foreground">
+              {summary.search.items === 0
+                ? "Not in this run."
+                : `Each of ${summary.search.items} questions is searched in code (BM25, no model), then the best ${8} results are put in order again by the on-device model, and by the cloud model. The score is how often the right passage comes first. When search finds fewer than ${8}, the list is filled with the other passages, so both models see the same number.`}
+            </p>
+            {summary.search.items > 0 && (
+              <div className="overflow-x-auto rounded-lg border">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Ranking</TableHead>
+                      <TableHead className="text-right">Right passage first</TableHead>
+                      <TableHead className="text-right">Average score (1 is best)</TableHead>
+                      <TableHead className="text-right">Time per search</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {(
+                      [
+                        ["Search only (no model)", summary.search.bm25],
+                        ["Search, then this device re-ranks", summary.search.device],
+                        ["Search, then the cloud re-ranks", summary.search.cloud],
+                      ] as const
+                    ).map(([name, part]) => (
+                      <TableRow key={name}>
+                        <TableCell>{name}</TableCell>
+                        <TableCell className="text-right tabular-nums">{part.of === 0 ? "not run" : `${part.top1} of ${part.of}`}</TableCell>
+                        <TableCell className="text-right tabular-nums">{part.mrr === null ? "n/a" : part.mrr.toFixed(2)}</TableCell>
+                        <TableCell className="text-right tabular-nums">{part === summary.search.bm25 ? "instant" : part.runs === 0 ? "not run" : sec(part.totalMs)}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
           </section>
 
           <section aria-labelledby="lab-share" className="space-y-3">

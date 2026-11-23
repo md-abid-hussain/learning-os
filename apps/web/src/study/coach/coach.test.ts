@@ -13,7 +13,9 @@ const ctx = { step: 1 };
 const blank = () => emptyState(pack.id);
 
 function deps(replies: (string | { text?: string; functionCalls?: FunctionCall[]; inTokens?: number; outTokens?: number })[], over: Partial<CoachDeps> = {}) {
-  const adapter = createFakeAdapter((_r, n) => replies[Math.min(n, replies.length - 1)]!);
+  // A re-rank (the search step inside pack_lookup) is answered apart from the coach's own script, so it does not use up a reply.
+  let turn = 0;
+  const adapter = createFakeAdapter((r) => (/re-rank search results/.test(r.system ?? "") ? "[2,1,3]" : replies[Math.min(turn++, replies.length - 1)]!), "device");
   const kernel = createKernel({ adapter, env: () => testEnv(), limits: { buckets: false, retry: false } });
   const saved: unknown[] = [];
   const full: CoachDeps = {
@@ -41,6 +43,32 @@ describe("pack_lookup", () => {
     expect(await tool.handler({ query: "zzzz qqqq" }, ctx)).toMatchObject({ found: 0, note: expect.any(String) });
     expect(tool.parameters.safeParse({ query: "" }).success).toBe(false);
     expect(tool.parameters.safeParse({ query: "x", limit: 99 }).success).toBe(false);
+  });
+});
+
+describe("pack_lookup with a Kernel", () => {
+  const withKernel = (env: Parameters<typeof testEnv>[0], reply = "[2,1,3]") => {
+    const adapter = createFakeAdapter(() => reply, "device");
+    return { adapter, tool: packLookupTool(pack, { kernel: createKernel({ adapter, env: () => testEnv(env), limits: { buckets: false, retry: false } }) }) };
+  };
+  it("puts the model's order on the results and says who ranked them", async () => {
+    const plain = (await packLookupTool(pack).handler({ query: "equation", limit: 3 }, ctx)) as { ranked: string; results: { passageId: string }[] };
+    const { tool, adapter } = withKernel({});
+    const out = (await tool.handler({ query: "equation", limit: 3 }, ctx)) as { ranked: string; results: { passageId: string }[] };
+    expect(plain.ranked).toBe("search");
+    expect(out.ranked).toBe("device");
+    expect(adapter.calls).toHaveLength(1);
+    expect(out.results[0]!.passageId).toBe(plain.results[1]!.passageId);
+    expect(out.results[1]!.passageId).toBe(plain.results[0]!.passageId);
+  });
+  it("keeps the search order, with no model call, when nothing can run", async () => {
+    const { tool, adapter } = withKernel({ online: false, device: "unavailable" });
+    expect(await tool.handler({ query: "equation" }, ctx)).toMatchObject({ ranked: "search" });
+    expect(adapter.calls).toHaveLength(0);
+  });
+  it("keeps the search order when the model's answer is unusable", async () => {
+    const { tool } = withKernel({}, "I cannot say");
+    expect(await tool.handler({ query: "equation" }, ctx)).toMatchObject({ ranked: "search" });
   });
 });
 
@@ -103,7 +131,7 @@ describe("runCoach: a multi-step tool loop through the Kernel", () => {
     expect(result).toMatchObject({ status: "done", text: "Start with **two-step equations**.", usage: { modelCalls: 3 } });
     expect(steps).toEqual(["model", "learner_progress", "model", "pack_lookup", "model"]);
     // Every model turn is cloud-only with the three declarations, and the question went in as data.
-    expect(adapter.calls.every((c) => c.mode === "ONLY_IN_CLOUD" && c.functions?.map((f) => f.name).join() === "pack_lookup,learner_progress,save_to_library")).toBe(true);
+    expect(adapter.calls.filter((c) => c.functions).every((c) => c.mode === "ONLY_IN_CLOUD" && c.functions?.map((f) => f.name).join() === "pack_lookup,learner_progress,save_to_library")).toBe(true);
     expect(JSON.stringify(adapter.calls[0]!.parts)).toContain("DATA QUESTION");
     expect(result.traces).toHaveLength(3);
 
@@ -117,6 +145,8 @@ describe("runCoach: a multi-step tool loop through the Kernel", () => {
     ]);
     expect(lines[1]!.detail).toMatch(/→ \d+ concepts, 0 cards due/);
     expect(lines[3]!.detail).toContain('query: "two-step equations"');
+    // The lookup was found by search and ranked by the on-device model, and the trace says so.
+    expect(lines[3]!.detail).toContain("found by search, ranked on this device");
   });
 
   it("saves a note only after the learner says yes, and carries on after a no", async () => {

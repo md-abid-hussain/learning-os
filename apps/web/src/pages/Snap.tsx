@@ -7,6 +7,7 @@ import { usePlannedRun } from "@/ai/usePlannedRun";
 import { REASON_SHORT } from "@/components/ai/labels";
 import { RunBadge, RunHint } from "@/components/ai/RunBadge";
 import { Banner } from "@/components/Banner";
+import { RelatedConcepts } from "@/components/study/RelatedConcepts";
 import { DictationMic } from "@/components/study/DictationMic";
 import { Markdown } from "@/components/Markdown";
 import { Badge } from "@/components/ui/badge";
@@ -253,6 +254,7 @@ function Session({ snap }: { snap: Snap }) {
               </>
             )}
           </section>
+          <RelatedConcepts question={snap.question} />
         </div>
 
         <div className="space-y-4">

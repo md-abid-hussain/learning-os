@@ -29,7 +29,7 @@ import { markMcq, markNumeric, optionLetter } from "@/study/marking";
 import { buildSet } from "@/study/practiceSet";
 import { cardsPath } from "@/study/paths";
 import { useGrader } from "@/study/useGrader";
-import { passagesForQuestion } from "@/study/passages";
+import { useQuestionPassages } from "@/study/useQuestionPassages";
 import { Page } from "../Page";
 import { usePack } from "./PackLayout";
 
@@ -167,7 +167,7 @@ function QuestionView({ question, number, total, conceptTitle, language, isLast,
   const [askingHint, setAskingHint] = useState(false);
   const [answerShown, setAnswerShown] = useState(false);
 
-  const passages = useMemo(() => passagesForQuestion(pack, question), [pack, question]);
+  const passages = useQuestionPassages(pack, question);
   const grader = useGrader(question, language, passages);
   const written = question.type === "short" || question.type === "long";
   const scoreRef = useRef<HTMLHeadingElement>(null);

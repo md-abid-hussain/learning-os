@@ -94,6 +94,12 @@ export const TASK_PROFILES: Record<TaskKind, TaskProfile> = {
   quiz: device("quiz", "Quick quizzes", "Short practice questions from a pack.", { deviceOutputTokens: 700 }),
   plan: device("plan", "Study plan wording", "Puts a plan into plain words.", { deviceOutputTokens: 400, urgency: "background" }),
   classify: device("classify", "Understanding what you typed", "Works out what a short request means.", { deviceOutputTokens: 16, deviceInputTokens: 1500 }),
+  rerank: device("rerank", "Ranking search results", "Puts the best few search results in order for a question.", {
+    deviceOutputTokens: 40,
+    deviceInputTokens: 2000,
+    // A re-rank only helps when it is valid: a bad answer is retried once, then moved to the cloud; being slow is not a reason, the search order is already a fine answer.
+    escalatesOn: ["invalid-output"],
+  }),
   cleanup: device("cleanup", "Tidying notes", "Cleans up the text of a note.", { deviceOutputTokens: 700, chunkable: true }),
   teachback: device("teachback", "Checking your explanation", "Compares a concept you explained in your own words with the pack's key points.", {
     deviceOutputTokens: 600,

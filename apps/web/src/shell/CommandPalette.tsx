@@ -9,6 +9,8 @@ import { Kbd } from "@/components/ui/kbd";
 import { Spinner } from "@/components/ui/spinner";
 
 import { useOverlay } from "@/lib/useOverlay";
+import { RANKED_TEXT } from "@/study/packSearch";
+import { searchConcepts, searchConceptsLocal, type ConceptSearch } from "./conceptSearch";
 import { INTENTS, intentTask, parseAnswer, planIntent, type CatalogPack, type IntentId, type PlannedAction } from "./intents";
 import { useVoiceCommand, VOICE_COPY } from "./useVoiceCommand";
 
@@ -132,10 +134,47 @@ export function CommandPalette({ items, loadCatalog, workspaceId, hasTeacherTest
       setQuery("");
       setUnderstanding({ state: "idle" });
       setConfirming(null);
+      setSelected("");
     }
   }, [open]);
 
   const found = useMemo(() => items.filter((item) => matches(item, query)), [items, query]);
+
+  // Concepts in the packs on this device that match the words. BM25 shows at once (no model, works offline); if the best two are
+  // close, the on-device model puts them in order a moment later and the row under the list says so.
+  // The row Enter would run. A request the model understood takes it, even though the concept rows (found sooner) were there first.
+  const [selected, setSelected] = useState("");
+  useEffect(() => {
+    if (understanding.state === "understood") setSelected(understanding.item.id);
+  }, [understanding]);
+  const [conceptResults, setConceptResults] = useState<ConceptSearch | null>(null);
+  useEffect(() => {
+    const text = query.trim();
+    if (!open || text.length < 2) {
+      setConceptResults(null);
+      return;
+    }
+    const abort = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const catalog = await loadCatalog();
+        if (abort.signal.aborted) return;
+        const local = searchConceptsLocal(text, catalog, 4);
+        setConceptResults({ hits: local, rankedBy: "search" });
+        if (local.length < 2) return;
+        // Typing stays instant: this never leaves the device, and a failure only leaves the BM25 order in place.
+        setConceptResults(await searchConcepts(text, catalog, { limit: 4, kernel: getKernel(), signal: abort.signal, deviceOnly: true }));
+      } catch {
+        // Nothing found, or no packs here: the palette just shows its other rows.
+      }
+    }, 150);
+    return () => {
+      clearTimeout(timer);
+      abort.abort();
+    };
+    // `loadCatalog` is rebuilt with the shell; the text and the open state are what should restart a search.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, open]);
 
   // Classification starts only when nothing matches, after typing pauses.
   useEffect(() => {
@@ -196,7 +235,8 @@ export function CommandPalette({ items, loadCatalog, workspaceId, hasTeacherTest
   };
 
   const groups = (["Do", "Go to"] as const).map((group) => ({ group, rows: found.filter((item) => item.group === group) })).filter((entry) => entry.rows.length > 0);
-  const resultCount = found.length + (understanding.state === "understood" ? 1 : 0);
+  const conceptHits = conceptResults?.hits ?? [];
+  const resultCount = found.length + conceptHits.length + (understanding.state === "understood" ? 1 : 0);
 
   return (
     <CommandDialog
@@ -216,7 +256,7 @@ export function CommandPalette({ items, loadCatalog, workspaceId, hasTeacherTest
       }}
       className="top-[96px] translate-y-0 data-[state=closed]:zoom-out-100 data-[state=open]:zoom-in-100 motion-reduce:animate-none max-[599px]:inset-0 max-[599px]:top-0 max-[599px]:left-0 max-[599px]:h-dvh max-[599px]:max-w-none max-[599px]:translate-x-0 max-[599px]:rounded-none max-[599px]:border-0 max-[599px]:pt-[env(safe-area-inset-top)] min-[600px]:max-w-[640px] min-[600px]:shadow-dialog"
     >
-      <Command shouldFilter={false} loop className="max-[599px]:h-full">
+      <Command shouldFilter={false} loop value={selected} onValueChange={setSelected} className="max-[599px]:h-full">
         <CommandInput
           value={query}
           onValueChange={(value) => {
@@ -314,6 +354,18 @@ export function CommandPalette({ items, loadCatalog, workspaceId, hasTeacherTest
                   ))}
                 </CommandGroup>
               ))}
+              {conceptHits.length > 0 && (
+                <CommandGroup heading="In your packs">
+                  {conceptHits.map((hit) => (
+                    <Row
+                      key={`${hit.pack.packId}/${hit.concept.id}`}
+                      item={{ id: `concept-${hit.pack.packId}-${hit.concept.id}`, group: "Go to", label: hit.concept.title, hint: hit.pack.title, icon: BookOpen, to: hit.to }}
+                      onRun={() => closeAndGo(hit.to)}
+                    />
+                  ))}
+                  <p className="px-3 pb-2 text-caption text-muted-foreground">{RANKED_TEXT[conceptResults!.rankedBy][0]!.toUpperCase() + RANKED_TEXT[conceptResults!.rankedBy].slice(1)}.</p>
+                </CommandGroup>
+              )}
             </>
           )}
         </CommandList>

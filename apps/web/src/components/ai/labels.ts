@@ -106,7 +106,8 @@ export function seconds(ms: number | null): string {
 /** One line per thing the Kernel checked in plain code around a model run, in words a learner reads. */
 export function codeCheckLines(checks: Trace["codeChecks"]): string[] {
   return (checks ?? []).map((check) => {
-    if (check.kind === "passage") return `Found the passage "${check.text}" in your pack`;
+    // "Found by search, ranked on this device" is said only when a model re-ranked the search results.
+    if (check.kind === "passage") return `Found the passage "${check.text}" in your pack${check.detail?.includes("ranked") ? ` (${check.detail})` : ""}`;
     const what = check.kind === "maths" ? "Sum" : "Conversion";
     const who = check.stage === "before" ? "in your answer" : "in the answer written";
     return check.result === "ok" ? `${what} ${who}: ${check.text} is right` : `${what} ${who}: ${check.text} is wrong (${check.detail ?? "it does not add up"})`;

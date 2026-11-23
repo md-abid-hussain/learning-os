@@ -29,6 +29,8 @@ export interface CatalogConcept {
   id: string;
   title: string;
   level: MasteryLevel;
+  /** What the concept says, for search. Absent in a catalog built before search existed. */
+  summary?: string;
 }
 
 /** One pack on this device, with the little the palette needs from the learner's state. */
@@ -39,6 +41,8 @@ export interface CatalogPack {
   concepts: CatalogConcept[];
   weak: CatalogConcept[];
   due: number;
+  /** Built from notes that stay on this device: its text is never sent to the cloud, not even to be ranked. */
+  deviceBuilt?: boolean;
   /** Where "continue" goes in this pack. */
   continueId: string;
   started: boolean;
@@ -47,7 +51,7 @@ export interface CatalogPack {
 export function buildCatalog(inputs: readonly TodayInput[], now: number): CatalogPack[] {
   return inputs.map(({ workspaceId, pack, state }) => {
     const rows = conceptRows(pack, state, now);
-    const concepts = rows.map((row) => ({ id: row.concept.id, title: row.concept.title, level: row.mastery.level }));
+    const concepts = rows.map((row) => ({ id: row.concept.id, title: row.concept.title, level: row.mastery.level, summary: row.concept.summary }));
     const byId = new Map(concepts.map((c) => [c.id, c]));
     return {
       packId: pack.id,
@@ -56,6 +60,7 @@ export function buildCatalog(inputs: readonly TodayInput[], now: number): Catalo
       concepts,
       weak: weakConcepts(state, pack, now).flatMap((w) => byId.get(w.conceptId) ?? []),
       due: dueCards(state, now).length,
+      ...(pack.builtOn === "device" ? { deviceBuilt: true } : {}),
       continueId: continueTarget(pack, state, now).conceptId,
       started: rows.some((row) => row.mastery.evidence.lastSeen !== null),
     };

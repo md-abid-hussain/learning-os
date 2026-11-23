@@ -3,6 +3,7 @@ import { openPackRepository } from "./dexieRepository";
 import { MemoryPackRepository } from "./memoryRepository";
 import type { PackRepository, PackSummary, StoredPack } from "./repository";
 import { ensureSamplePack } from "./seed";
+import { warmPackIndex } from "@/study/packSearch";
 
 let repository: PackRepository | null = null;
 const changeListeners = new Set<() => void>();
@@ -81,6 +82,9 @@ export function usePackList(workspace: { id: string; type: string }) {
 export function usePackRecord(workspace: { id: string; type: string }, packId: string) {
   return useStored<StoredPack | null>(async () => {
     await seedWorkspace(workspace.id, workspace.type);
-    return getPackRepository().get(workspace.id, packId);
+    const stored = await getPackRepository().get(workspace.id, packId);
+    // The search index of a pack is built when the pack is read here, so the first search on it is instant.
+    if (stored) warmPackIndex(stored.pack);
+    return stored;
   }, `pack:${workspace.id}:${packId}`);
 }

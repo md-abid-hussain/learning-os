@@ -1,4 +1,5 @@
 import type { Part } from "./types";
+import { Bm25Index, tokenize } from "./search";
 
 /**
  * Code helpers for a model that cannot call tools (the on-device model). The Kernel runs these itself, in plain code:
@@ -24,6 +25,8 @@ export interface CodePassage {
   id: string;
   label: string;
   text: string;
+  /** Set when a model re-ranked the search results and this passage is the one it put first: said in the trace. */
+  rankedBy?: "device" | "cloud";
 }
 
 /** What a task asks the Kernel to check in code. Plain data, so a queued task can carry it. */
@@ -313,34 +316,23 @@ export interface ScoredPassage<P extends CodePassage = CodePassage> {
 }
 
 /**
- * Passages ranked by how well they match a query: each query word that appears counts once, weighted so words that few
- * passages use count more. Best first; passages that match nothing are left out. Deterministic: ties keep their order.
+ * Passages ranked by how well they match a query (BM25, see `search.ts`). Best first; passages that match nothing are left
+ * out. Deterministic: ties keep their order. Pass a prebuilt `index` of the same passages to skip building one.
  */
-export function searchPassages<P extends CodePassage>(query: string, passages: readonly P[], limit = 3): ScoredPassage<P>[] {
-  const words = [...new Set(keywords(query))];
-  if (words.length === 0 || passages.length === 0) return [];
-  const sets = passages.map((p) => new Set(keywords(`${p.label} ${p.text}`)));
-  const weight = (word: string) => Math.log(1 + passages.length / (1 + sets.filter((s) => s.has(word)).length));
-  const scored = passages.map((passage, index) => {
-    const own = sets[index]!;
-    const hits = words.filter((w) => own.has(w));
-    return { passage, score: hits.reduce((sum, w) => sum + weight(w), 0), hits: hits.length };
-  });
-  return scored
-    .filter((s) => s.hits > 0)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, limit)
-    .map(({ passage, score }) => ({ passage, score }));
+export function searchPassages<P extends CodePassage>(query: string, passages: readonly P[], limit = 3, index?: Bm25Index<P>): ScoredPassage<P>[] {
+  if (passages.length === 0) return [];
+  const found = (index ?? new Bm25Index(passages)).search(query, limit);
+  return found.map(({ doc, score }) => ({ passage: doc, score }));
 }
 
 /** At least this share of the query's distinct words must be in the passage, or no passage is picked: a weak match would mislead the model. */
 const MIN_PASSAGE_SHARE = 0.34;
 
 export function pickPassage(query: string, passages: readonly CodePassage[]): CodePassage | null {
-  const words = new Set(keywords(query));
+  const words = new Set(tokenize(query));
   const best = searchPassages(query, passages, 1)[0];
   if (!best || words.size === 0) return null;
-  const own = new Set(keywords(`${best.passage.label} ${best.passage.text}`));
+  const own = new Set(tokenize(`${best.passage.label} ${best.passage.text}`));
   const shared = [...words].filter((w) => own.has(w)).length;
   return shared / words.size >= MIN_PASSAGE_SHARE ? best.passage : null;
 }
@@ -378,7 +370,13 @@ export function runBefore(spec: CodeChecksSpec | undefined): BeforeStep {
   if (spec.lookup) {
     const passage = pickPassage(spec.lookup.query, spec.lookup.passages);
     if (passage) {
-      checks.push({ kind: "passage", stage: "before", result: "found", text: passage.label });
+      checks.push({
+        kind: "passage",
+        stage: "before",
+        result: "found",
+        text: passage.label,
+        detail: passage.rankedBy ? `found by search, ranked ${passage.rankedBy === "device" ? "on this device" : "in the cloud"}` : "found by search",
+      });
       const body = passage.text.length > MAX_PASSAGE_CHARS ? `${passage.text.slice(0, MAX_PASSAGE_CHARS)} [cut]` : passage.text;
       lines.push(`- The passage of the pack that best matches the question (${passage.label}):\n${body.replace(/<<<\s*(END\s+)?DATA/gi, "<< DATA")}`);
     }
