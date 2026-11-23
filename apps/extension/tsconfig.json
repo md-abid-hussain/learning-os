@@ -1,0 +1,8 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["vite/client", "chrome", "node"],
+    "resolveJsonModule": true
+  },
+  "include": ["src", "vite.config.ts", "../web/src/ai/firebaseAdapter.ts", "../web/src/ai/tutorPrompts.ts", "../web/src/ai/tutorTasks.ts"]
+}

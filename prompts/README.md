@@ -18,6 +18,7 @@ The files here are the source of truth for the text the Pack Builder sends to mo
 | `tutor/research.json` | Web research with Google Search grounding: a short answer to the learner's question; the app adds the numbered sources, the model never writes source numbers or links |
 | `tutor/hint.json` | One hint for a wrong numeric answer. The model sees the answer key so it does not mislead, and the app checks its hint against the key in code before showing it |
 | `tutor/grade.json` | Grades a written answer against the pack's rubric: marks and a reason per criterion, one feedback sentence naming the first thing wrong, and a confidence from 0 to 1 |
+| `tutor/passage-quiz.json` | Three multiple-choice questions on a passage the learner highlighted on a web page (the Chrome extension's "Quiz me on this"): asked only from the passage, one JSON object |
 | `profiles/*.json` | Subject profiles: question mix, hint count, diagram style, tone and guidance (school maths, science, languages, humanities and essay, medicine, programming, general), each with an `answerChecking` style and `keywords` for detection |
 
 Each prompt file has `id`, `version`, `system` (rules), `template` (instructions with `{{slots}}`) and an optional `maxOutputTokens`. Source material is never put into `system` or `template`: the package attaches it as separate delimited parts. A test checks that every slot a template uses is one the package fills in.

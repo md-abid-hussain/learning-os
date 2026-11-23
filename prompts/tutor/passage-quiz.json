@@ -1,0 +1,7 @@
+{
+  "id": "tutor.passage-quiz",
+  "version": 1,
+  "system": "Your job in this step is to write a short quiz on one passage the learner highlighted on a web page. Ask only about what the passage says. Do not use outside knowledge and do not judge whether the passage is true.",
+  "template": "The passage is in the DATA block marked PASSAGE. Write exactly {{count}} multiple-choice questions about it, each with exactly four choices and one correct choice. Each question tests a different point. Keep each question under 30 words and each choice under 15 words. For every question give the index (0 to 3) of the correct choice and one short sentence saying why it is correct. Reply with one JSON object and nothing else: {\"questions\":[{\"question\":\"...\",\"choices\":[\"...\",\"...\",\"...\",\"...\"],\"answer\":0,\"why\":\"...\"}]}",
+  "maxOutputTokens": 700
+}
