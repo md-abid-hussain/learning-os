@@ -1,0 +1,173 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
+@import "@fontsource/instrument-serif/400.css";
+@import "@fontsource/instrument-serif/400-italic.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* Tokens: docs/redesign/design-direction.md §3 to §5. Keep in step with src/tokens.ts (tokens.test.ts checks). */
+:root {
+  --paper: #F7F6F2;
+  --surface: #FFFFFF;
+  --surface-2: #EFEDE7;
+  --ink: #0E1116;
+  --ink-2: #4B5463;
+  --line: #DDDAD1;
+  --device: #0F766E;
+  --device-soft: #D9F2EE;
+  --cloud: #4338CA;
+  --cloud-soft: #E4E6FB;
+  --signal: linear-gradient(100deg, #14B8A6, #6366F1);
+  --signal-ink: linear-gradient(100deg, #0F766E, #4338CA);
+  --success: #15803D;
+  --warn: #B45309;
+  --danger: #B42318;
+  --offline: #4B5463;
+  --offline-soft: #EFEDE7;
+  --shadow-1: 0 1px 2px rgb(14 17 22 / 0.06);
+  --shadow-2: 0 12px 40px rgb(14 17 22 / 0.10);
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --dur-slow: 320ms;
+  --dur-hero: 600ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --rail-w: 88px;
+  --topbar-h: 64px;
+}
+.dark {
+  --paper: #0B0D12;
+  --surface: #141821;
+  --surface-2: #1B2030;
+  --ink: #ECEEF3;
+  --ink-2: #A8B0C0;
+  --line: #2A3144;
+  --device: #2DD4BF;
+  --device-soft: #0F2E2B;
+  --cloud: #A5B4FC;
+  --cloud-soft: #1E2250;
+  --signal-ink: linear-gradient(100deg, #2DD4BF, #A5B4FC);
+  --success: #4ADE80;
+  --warn: #FBBF24;
+  --danger: #F87171;
+  --offline: #A8B0C0;
+  --offline-soft: #1B2030;
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-2: 0 12px 40px rgb(0 0 0 / 0.5);
+}
+@media (min-width: 1280px) { :root { --rail-w: 232px; } }
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-line: var(--line);
+  --color-device: var(--device);
+  --color-device-soft: var(--device-soft);
+  --color-cloud: var(--cloud);
+  --color-cloud-soft: var(--cloud-soft);
+  --color-success: var(--success);
+  --color-warn: var(--warn);
+  --color-danger: var(--danger);
+  --color-offline: var(--offline);
+  --color-offline-soft: var(--offline-soft);
+  /* shadcn semantic names map onto the Ink and Signal tokens, so shadcn components inherit the look */
+  --color-background: var(--paper);
+  --color-foreground: var(--ink);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--ink);
+  --color-popover: var(--surface);
+  --color-popover-foreground: var(--ink);
+  --color-primary: var(--ink);
+  --color-primary-foreground: var(--paper);
+  --color-secondary: var(--surface-2);
+  --color-secondary-foreground: var(--ink);
+  --color-muted: var(--surface-2);
+  --color-muted-foreground: var(--ink-2);
+  --color-accent: var(--surface-2);
+  --color-accent-foreground: var(--ink);
+  --color-destructive: var(--danger);
+  --color-border: var(--line);
+  --color-input: var(--line);
+  --color-ring: var(--cloud);
+
+  --font-sans: "Geist Variable", system-ui, sans-serif;
+  --font-serif: "Instrument Serif", Georgia, serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+
+  --radius-control: 8px;
+  --radius-card: 14px;
+  --radius-sheet: 24px;
+  --shadow-float: var(--shadow-2);
+  --shadow-card: var(--shadow-1);
+
+  /* Type scale (design-direction §4) */
+  --text-caption: 12px;
+  --text-caption--line-height: 16px;
+  --text-small: 14px;
+  --text-small--line-height: 20px;
+  --text-body: 16px;
+  --text-body--line-height: 24px;
+  --text-mono: 13px;
+  --text-mono--line-height: 20px;
+  --text-h3: 28px;
+  --text-h3--line-height: 32px;
+  --text-h2: 40px;
+  --text-h2--line-height: 44px;
+  --text-h1: 56px;
+  --text-h1--line-height: 60px;
+}
+
+@layer base {
+  * { border-color: var(--line); }
+  html { color-scheme: light; }
+  html.dark { color-scheme: dark; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 24px;
+    -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--cloud);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+}
+
+/* The hybrid gradient as a text fill. GradientText falls back to solid ink when the Motion setting is Off. */
+.text-signal {
+  background: var(--signal-ink);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Static CSS gradient that stands in for WebGL backgrounds (Aurora) */
+.bg-aurora-fallback {
+  background:
+    radial-gradient(60% 80% at 15% 0%, rgb(20 184 166 / 0.16), transparent 70%),
+    radial-gradient(60% 80% at 85% 0%, rgb(99 102 241 / 0.16), transparent 70%);
+}
+
+/* Motion setting: MotionProvider sets <html data-motion>; "off" and "reduced" stop CSS animation too. */
+html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="off"] *::after,
+html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-motion="reduced"] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+
+@keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+.shimmer {
+  background: linear-gradient(90deg, var(--surface-2) 30%, var(--line) 50%, var(--surface-2) 70%);
+  background-size: 200% 100%;
+  animation: shimmer 1.6s linear infinite;
+}

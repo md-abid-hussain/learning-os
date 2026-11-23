@@ -1,0 +1,37 @@
+name: app
+
+on:
+  pull_request:
+    paths:
+      - "apps/app/**"
+      - "packages/**"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/app.yml"
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Unit tests (app)
+        run: pnpm --filter @learning-os/app test
+      - name: Types (app)
+        run: pnpm --filter @learning-os/app typecheck
+      - name: Build (app)
+        run: pnpm --filter @learning-os/app build
+      - name: No development-only code in the production bundle
+        run: |
+          if grep -rIl --include='*.js' -e 'dev/kit' -e 'FIREBASE_APPCHECK_DEBUG_TOKEN' apps/app/dist/assets; then
+            echo "A development-only route or App Check debug code is in the production bundle"; exit 1
+          fi
