@@ -20,7 +20,7 @@ export function Component() {
   useTitle();
   return (
     <div className="relative flex flex-col gap-7 md:gap-8">
-      <div aria-hidden="true" className="bg-aurora-fallback pointer-events-none absolute -inset-x-8 -top-10 -z-10 h-72" />
+      <div aria-hidden="true" className="bg-aurora-fallback pointer-events-none absolute inset-x-0 -top-10 -z-10 h-72" />
       <Reveal as="header">
         <h1 className="max-w-[900px] font-serif text-h2 md:text-h1">
           What are we <GradientText>learning</GradientText> today?
@@ -63,25 +63,25 @@ export function Component() {
         ))}
       </Reveal>
 
-      <div className="mt-2 grid gap-6 min-[1100px]:grid-cols-[1.2fr_1fr_1fr]">
-        <Reveal index={3}>
-          <SpotlightCard className="flex h-full min-h-[280px] flex-col gap-2.5 p-6">
+      <div className="mt-2 grid gap-4 sm:grid-cols-2 sm:gap-6 min-[1100px]:grid-cols-[1.2fr_1fr_1fr]">
+        <Reveal index={3} className="sm:col-span-2 min-[1100px]:col-span-1">
+          <SpotlightCard className="flex h-full min-h-[240px] flex-col gap-3 p-6 sm:p-7">
             <div className="text-small tracking-[0.04em] text-ink-2">UP NEXT · EXAM IN 9 DAYS</div>
             <div className="font-serif text-[34px] leading-[38px]">Process scheduling</div>
             <div className="text-body text-ink-2">Operating Systems · Unit 3 of 8</div>
-            <div className="mt-1.5 flex flex-wrap gap-2.5">
+            <div className="mt-2 flex flex-wrap gap-2.5">
               <Chip>12 cards due</Chip>
               <Chip>Weak: round robin</Chip>
             </div>
             <div className="flex-1" />
-            <div className="flex flex-wrap gap-3">
+            <div className="mt-5 flex flex-wrap gap-3">
               <Button>Continue</Button>
               <Button variant="outline">Ask the tutor</Button>
             </div>
           </SpotlightCard>
         </Reveal>
         <Reveal index={4}>
-          <SpotlightCard className="flex h-full min-h-[280px] flex-col gap-3.5 p-6">
+          <SpotlightCard className="flex h-full min-h-[240px] flex-col gap-3.5 p-6">
             <div className="text-small tracking-[0.04em] text-ink-2">RUNNING</div>
             <div>
               <div className="flex items-center justify-between gap-3 text-body">
@@ -101,7 +101,7 @@ export function Component() {
           </SpotlightCard>
         </Reveal>
         <Reveal index={5}>
-          <SpotlightCard className="flex h-full min-h-[280px] flex-col gap-3 p-6">
+          <SpotlightCard className="flex h-full min-h-[240px] flex-col gap-3 p-6">
             <div className="text-small tracking-[0.04em] text-ink-2">SUGGESTED FOR YOU</div>
             {["Build a revision quiz for the Operating Systems exam", "Turn today's lecture page into flashcards", "Two captures are waiting from the extension"].map((t) => (
               <div key={t} className="rounded-[10px] bg-paper p-3 text-body">{t}</div>
