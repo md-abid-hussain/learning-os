@@ -1,0 +1,183 @@
+{
+  "buildId": "4d54ae7e-406e-48c6-aead-7477dc4e7c5f",
+  "title": "Software testing strategy (Argon)",
+  "status": "complete",
+  "tier": "deep",
+  "models": [
+    {
+      "modelClass": "cloudDeep",
+      "name": "gemini-4-argon (credits project fbailogic26vrt-3061)",
+      "calls": 29,
+      "inTokens": 58656,
+      "outTokens": 39088
+    }
+  ],
+  "steps": [
+    {
+      "id": "ingest",
+      "status": "done",
+      "durationMs": 0,
+      "detail": "1 sources, 1 parts, 1 requests"
+    },
+    {
+      "id": "outline",
+      "status": "done",
+      "durationMs": 24146,
+      "detail": "13 concepts found"
+    },
+    {
+      "id": "sections",
+      "status": "done",
+      "durationMs": 212503,
+      "detail": "13 of 13 sections"
+    },
+    {
+      "id": "diagrams",
+      "status": "done",
+      "durationMs": 158707,
+      "detail": "12 diagrams"
+    },
+    {
+      "id": "verify",
+      "status": "skipped",
+      "detail": "This subject profile does not check numeric answers."
+    },
+    {
+      "id": "assemble",
+      "status": "done",
+      "durationMs": 23,
+      "detail": "13 concepts, 65 questions"
+    }
+  ],
+  "sections": [
+    {
+      "conceptId": "testing-strategy-goal-and-priorities",
+      "title": "Testing Strategy Goal and Priorities",
+      "status": "done",
+      "attempts": 1,
+      "questions": 5
+    },
+    {
+      "conceptId": "project-testing-pyramid",
+      "title": "Project Testing Pyramid",
+      "status": "done",
+      "attempts": 1,
+      "questions": 5
+    },
+    {
+      "conceptId": "ports-adapters-and-contract-checks",
+      "title": "Ports, Adapters, and Contract Checks",
+      "status": "done",
+      "attempts": 1,
+      "questions": 5
+    },
+    {
+      "conceptId": "kernel-router-queue-and-limiter-unit-testing",
+      "title": "Kernel Router, Queue, and Limiter Unit Testing",
+      "status": "done",
+      "attempts": 1,
+      "questions": 5
+    },
+    {
+      "conceptId": "data-integrity-schema-and-sanitisation-unit-test",
+      "title": "Data Integrity, Schema, and Sanitisation Unit Testing",
+      "status": "done",
+      "attempts": 1,
+      "questions": 5
+    },
+    {
+      "conceptId": "learner-model-property-and-unit-testing",
+      "title": "Learner Model Property and Unit Testing",
+      "status": "done",
+      "attempts": 1,
+      "questions": 5
+    },
+    {
+      "conceptId": "firestore-security-rules-integration-testing",
+      "title": "Firestore Security Rules Integration Testing",
+      "status": "done",
+      "attempts": 1,
+      "questions": 5
+    },
+    {
+      "conceptId": "sync-and-pack-builder-pipeline-integration-testi",
+      "title": "Sync and Pack Builder Pipeline Integration Testing",
+      "status": "done",
+      "attempts": 1,
+      "questions": 5
+    },
+    {
+      "conceptId": "ui-component-accessibility-and-performance-testi",
+      "title": "UI Component, Accessibility, and Performance Testing",
+      "status": "done",
+      "attempts": 1,
+      "questions": 5
+    },
+    {
+      "conceptId": "end-to-end-playwright-journeys",
+      "title": "End-to-End Playwright Journeys",
+      "status": "done",
+      "attempts": 1,
+      "questions": 5
+    },
+    {
+      "conceptId": "hybrid-lab-model-evaluations",
+      "title": "Hybrid Lab Model Evaluations",
+      "status": "done",
+      "attempts": 1,
+      "questions": 5
+    },
+    {
+      "conceptId": "real-hardware-manual-checklist-and-release-gates",
+      "title": "Real Hardware Manual Checklist and Release Gates",
+      "status": "done",
+      "attempts": 1,
+      "questions": 5
+    },
+    {
+      "conceptId": "testing-scope-exclusions-gaps-and-mitigations",
+      "title": "Testing Scope Exclusions, Gaps, and Mitigations",
+      "status": "done",
+      "attempts": 1,
+      "questions": 5
+    }
+  ],
+  "flags": [],
+  "tokens": {
+    "inTokens": 58656,
+    "outTokens": 39088,
+    "calls": 29,
+    "estimatedCalls": 0
+  },
+  "elapsedMs": 395478,
+  "counts": {
+    "concepts": 13,
+    "questions": 65,
+    "workedExamples": 13,
+    "diagrams": 12
+  },
+  "checksum": "4dc0a2a379c1103f9a995d0344274255c82e4ec7a917c6a707b6299bdd328ad6",
+  "exportedAt": "2026-11-23T18:37:36.246Z",
+  "projects": {
+    "cloudFast": {
+      "project": "default",
+      "model": "gemini-3.5-flash-lite"
+    },
+    "cloudSmart": {
+      "project": "default",
+      "model": "gemini-4-hydrogen"
+    },
+    "cloudTools": {
+      "project": "default",
+      "model": "gemini-4-hydrogen"
+    },
+    "cloudDeep": {
+      "project": "credits",
+      "model": "gemini-4-argon"
+    },
+    "tts": {
+      "project": "default",
+      "model": "gemini-3.8-flash-tts"
+    }
+  }
+}

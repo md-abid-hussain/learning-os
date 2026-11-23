@@ -1,0 +1,1184 @@
+{
+  "schemaVersion": 1,
+  "id": "linear-equations-argon",
+  "title": "Linear equations (Argon)",
+  "subjectProfile": "school-maths",
+  "subject": "Mathematics",
+  "level": "Class 8",
+  "language": "en",
+  "concepts": [
+    {
+      "id": "variables-and-algebraic-expressions",
+      "title": "Variables and Algebraic Expressions",
+      "summary": "A variable is a letter representing an unknown or changing number, while an expression combines numbers, variables, and operations without an equals sign. Common conventions include omitting the multiplication sign (e.g., $3a$) and translating phrases like 'more than', 'less than', and 'twice' into operations.",
+      "prerequisites": [],
+      "explanations": {
+        "simple": "A **variable** is a letter, like $a$ or $x$, that stands for a number we do not know yet. An **expression** is a mix of numbers, variables, and maths signs, such as $3a - 4$. Notice there is no equals sign! When we write $3a$, it is a shortcut for $3 \\times a$. We can also turn words into expressions: 'more than' means add, 'less than' means subtract, and 'twice' means multiply by $2$.",
+        "standard": "In algebra, we use a **variable** (a letter) to stand for an unknown number or a number that can change.\n\nAn **expression** is a group of numbers, variables, and operations, like $3a - 4$. An expression never has an equals sign. Because it has no equals sign, it is not a statement that can be true or false.\n\nKeep these important habits in mind:\n- **Leave out the multiplication sign:** $3a$ means $3 \\times a$.\n- **Translate words into operations:**\n  - 'More than' means add ($+$).\n  - 'Less than' means subtract ($-$).\n  - 'Twice' means multiply by $2$.",
+        "deep": "A **variable** is a letter used to represent a number. We need variables in two main situations: when a specific number is unknown, or when a quantity can change.\n\nWhen we combine numbers and variables using arithmetic operations, we build an **expression**, such as $3a - 4$. It is very important to check for an equals sign. An expression does **not** have an equals sign. Because it makes no claim that two things are equal, an expression cannot be judged as true or false—it simply represents a value.\n\nTo write expressions clearly, we follow specific conventions:\n1. **Omitting the multiplication sign:** When multiplying a number and a variable, we leave the multiplication sign out. For example, $3 \\times a$ is written as $3a$.\n2. **Translating word phrases:** Watch the order of operations when turning words into expressions. 'Twice a number $a$' gives $2a$. '4 less than $3a$' means we start with $3a$ and subtract $4$, giving $3a - 4$. '4 more than $3a$' means we add $4$, giving $3a + 4$."
+      },
+      "sourceRefs": [
+        {
+          "sourceId": "pasted"
+        }
+      ]
+    },
+    {
+      "id": "evaluating-algebraic-expressions",
+      "title": "Evaluating Algebraic Expressions",
+      "summary": "Evaluating an expression means substituting a given number for each variable and calculating the result. You must follow the order of operations by performing multiplication before addition or subtraction.",
+      "prerequisites": [
+        "variables-and-algebraic-expressions"
+      ],
+      "explanations": {
+        "simple": "To evaluate an expression, you swap the letter for a given number. Then you do the math to find the final value. Remember that a number next to a letter means you multiply them. Always multiply first, and add or subtract after.",
+        "standard": "**Evaluating** an algebraic expression means finding its value when the variable is replaced by a specific number.\n\nFollow these two steps:\n1. **Substitute:** Replace each variable with its given number. Remember that a term like $3a$ means $3 \\times a$, so put the multiplication sign back in.\n2. **Calculate:** Follow the order of operations. Always perform multiplication before addition or subtraction.\n\nFor example, to evaluate $3a - 4$ when $a = 6$:\n- Replace $a$ with $6$: $3 \\times 6 - 4$\n- Multiply first (order of operations): $18 - 4$\n- Subtract: $14$",
+        "deep": "You already know that a **variable** is a letter standing for an unknown or changing number, and an **expression** (such as $3a - 4$) combines numbers, variables, and operations without an equals sign.\n\nBecause the variable can change, the value of the whole expression changes with it. **Evaluating** is the process of locking in a specific value for the variable to find the resulting number.\n\nTwo rules keep your work accurate:\n1. **Restore hidden multiplication:** In algebra, the multiplication sign in $3a$ is left out. When you substitute a number such as $a = 6$, you must write $3 \\times 6$. If you forget the multiplication sign, $3a$ would look like $36$, which is a common mistake.\n2. **Order of operations:** Multiplication has higher priority than addition or subtraction. Even if addition or subtraction is written first in the expression, you must do the multiplication step before you add or subtract.\n\nLet us trace $3a - 4$ for $a = 6$:\n- **Step 1 (Substitution rule):** Replace $a$ with $6$ and show the multiplication: $3 \\times 6 - 4$.\n- **Step 2 (Order of operations — multiplication before subtraction):** Calculate $3 \\times 6 = 18$, leaving $18 - 4$.\n- **Step 3 (Subtraction):** Calculate $18 - 4 = 14$."
+      },
+      "sourceRefs": [
+        {
+          "sourceId": "pasted"
+        }
+      ]
+    },
+    {
+      "id": "equations-and-solutions",
+      "title": "Equations and Solutions",
+      "summary": "An equation is a statement that two expressions are equal, and solving it means finding the value of the variable that makes the statement true. Solutions can be verified by substituting the value back into the equation.",
+      "prerequisites": [
+        "variables-and-algebraic-expressions",
+        "evaluating-algebraic-expressions"
+      ],
+      "explanations": {
+        "simple": "An **equation** is a statement that two expressions are equal. It always has an equals sign ($=$). For example, $x + 7 = 12$ is an equation.\n\n**Solving** an equation means finding the number for the variable that makes the statement true. Here, if we put $5$ in place of $x$, we get $5 + 7 = 12$. Both sides equal $12$, so $x = 5$ is the solution.\n\nYou can always **check** an answer by putting the number back into the equation to see if both sides match.",
+        "standard": "You already know that an expression, like $3a - 4$, has no equals sign. It cannot be true or false.\n\nAn **equation** puts an equals sign ($=$) between two expressions. It is a statement that the two expressions are equal. For example, $3a - 4 = 14$ is an equation.\n\n**Solving** an equation means finding the value of the variable that makes the statement true. This value is the solution.\n\nTo **check** whether a number is the solution, replace the variable in the original equation with that number and evaluate: \n- For $a = 6$ in $3a - 4 = 14$, the left side is $3 \times 6 - 4 = 18 - 4 = 14$.\n- The right side is $14$.\n- Since $14 = 14$, the statement is true, so $a = 6$ is the solution.",
+        "deep": "Understanding equations builds directly on two skills you already have: writing algebraic expressions and evaluating them.\n\nAn **expression** (like $3a - 4$ or $2x + 5$) is just a combination of numbers, variables and operations. Because it has no equals sign, it makes no claim and cannot be true or false.\n\nAn **equation** connects two expressions with an equals sign ($=$), stating that they have the same value. Think of it as a balance scale: the left side and the right side must match.\n\n- **Solving** an equation means finding the value of the variable that makes the statement true.\n- **Checking (verifying)** a solution uses the rule for evaluating expressions. You replace the variable with your value in the *original* equation and follow the order of operations (multiplication before addition or subtraction) on each side:\n  - If the equation has a variable on one side, like $3x + 5 = 20$, substitute your value into $3x + 5$ and see if it equals $20$.\n  - If the equation has variables on both sides, like $5x - 4 = 2x + 5$, evaluate the left side and the right side separately. For $x = 3$: the left side is $5 \times 3 - 4 = 15 - 4 = 11$, and the right side is $2 \times 3 + 5 = 6 + 5 = 11$. Because both sides equal $11$, the statement is true and $x = 3$ is verified."
+      },
+      "sourceRefs": [
+        {
+          "sourceId": "pasted"
+        }
+      ]
+    },
+    {
+      "id": "solving-one-step-equations",
+      "title": "Solving One-Step Equations",
+      "summary": "To isolate the variable in a one-step equation, apply the inverse operation (addition vs. subtraction, multiplication vs. division) to both sides to keep the equation balanced.",
+      "prerequisites": [
+        "equations-and-solutions"
+      ],
+      "explanations": {
+        "simple": "An equation is like a balanced scale. Both sides are equal.\n\nTo solve a one-step equation, you need to get the letter (variable) all by itself. You do this by using the opposite operation (called the **inverse operation**).\n\n- Opposite of adding is subtracting.\n- Opposite of subtracting is adding.\n- Opposite of multiplying is dividing.\n- Opposite of dividing is multiplying.\n\n**Golden rule:** Whatever you do to one side, you must do to the other side too! This keeps the equation balanced.",
+        "standard": "To **solve** an equation, we find the value of the variable that makes the statement true. Our goal is to get the variable alone on one side of the equals sign.\n\nWe follow one key rule: **whatever you do to one side, do to the other.** This keeps the balance.\n\nTo undo what is happening to the variable, use the **inverse operation** on both sides:\n- If a number is added, such as $x + 6 = 15$, **subtract** 6 from both sides.\n- If a number is subtracted, such as $x - 6 = 15$, **add** 6 to both sides.\n- If the variable is multiplied by a number, such as $6x = 15$, **divide** both sides by 6.\n- If the variable is divided by a number, such as $\\frac{x}{6} = 15$, **multiply** both sides by 6.\n\nAlways **check** your answer by putting the number back into the original equation to see if it works.",
+        "deep": "You already know that an **equation** states that two expressions are equal, and a **solution** is the value of the variable that makes the equation true. In a one-step equation, only one operation (addition, subtraction, multiplication, or division) is applied to the variable.\n\nBecause both sides of an equation have the exact same value, any change we make to one side must also be made to the other side. This is the balance rule: *whatever you do to one side, do to the other.*\n\nTo isolate the variable, we apply the **inverse operation** to both sides:\n1. **Addition and subtraction undo each other.** In $x + 7 = 12$, 7 is added to $x$. We apply the inverse operation by subtracting 7 from both sides: $x + 7 - 7 = 12 - 7$. Because $+ 7 - 7 = 0$, we are left with $x = 5$.\n2. **Multiplication and division undo each other.** Remember that $6x$ means $6 \\times x$. To undo multiplication by 6 in $6x = 15$, we divide both sides by 6: $\\frac{6x}{6} = \\frac{15}{6}$. Similarly, in $\\frac{x}{6} = 15$, we multiply both sides by 6.\n\nOnce you isolate $x$, always substitute your value back into the original equation to verify that the left side equals the right side."
+      },
+      "sourceRefs": [
+        {
+          "sourceId": "pasted"
+        }
+      ]
+    },
+    {
+      "id": "solving-two-step-equations",
+      "title": "Solving Two-Step Equations",
+      "summary": "Two-step equations involve both multiplication or division and addition or subtraction on the variable. They are solved by undoing the operations in reverse order: first undo addition or subtraction, then undo multiplication or division.",
+      "prerequisites": [
+        "solving-one-step-equations"
+      ],
+      "explanations": {
+        "simple": "A two-step equation has two operations on the variable, like $3x + 5 = 20$. Here, $x$ is multiplied by $3$, and then $5$ is added.\n\nTo find $x$, undo the steps in reverse order. Always do the same thing to both sides to keep the equation balanced:\n1. First, undo the addition or subtraction. Subtract $5$ from both sides to get $3x = 15$.\n2. Next, undo the multiplication or division. Divide both sides by $3$ to get $x = 5$.",
+        "standard": "A **two-step equation** has the variable multiplied (or divided) and then a number added (or subtracted). Two examples are $3x + 5 = 20$ and $\\frac{x}{2} + 3 = 8$.\n\nThink of how the expression with $x$ was built. In $3x + 5 = 20$, $x$ was first multiplied by $3$, and then $5$ was added. To get $x$ alone, **undo the steps in reverse order** using inverse operations:\n\n1. **First, undo addition or subtraction.** In $3x + 5 = 20$, subtract $5$ from both sides (the balance rule): $3x + 5 - 5 = 20 - 5$, which gives $3x = 15$.\n2. **Second, undo multiplication or division.** Divide both sides by $3$: $\\frac{3x}{3} = \\frac{15}{3}$, which gives $x = 5$.\n\nAlways **check** your answer by putting it back into the original equation: $3 \\times 5 + 5 = 15 + 5 = 20$. It works!",
+        "deep": "Solving a two-step equation builds directly on solving one-step equations. You still use the **balance rule** (*whatever you do to one side, do to the other*) and **inverse operations** (addition undoes subtraction; division undoes multiplication). The key difference is deciding *which* operation to undo first.\n\nWhen we evaluate an expression using the order of operations, we multiply or divide *before* we add or subtract. For example, in $3x + 5$, we take $x$, multiply by $3$, and then add $5$.\n\nTo solve for $x$, we must unwrap those operations in **reverse order**:\n1. **Undo addition or subtraction first.** This isolates the variable term (like $3x$ or $\\frac{x}{2}$). For example, in $3x + 5 = 20$, subtracting $5$ from both sides leaves the one-step equation $3x = 15$.\n2. **Undo multiplication or division second.** This isolates the variable $x$ itself. Dividing both sides of $3x = 15$ by $3$ gives $x = 5$.\n\nThe same rule applies when the variable is divided. In $\\frac{x}{2} + 3 = 8$, $x$ is divided by $2$ and then $3$ is added. First, undo the addition by subtracting $3$ from both sides to get $\\frac{x}{2} = 5$. Then, undo the division by multiplying both sides by $2$ to get $x = 10$. Finally, check your solution in the original equation: $\\frac{10}{2} + 3 = 5 + 3 = 8$."
+      },
+      "sourceRefs": [
+        {
+          "sourceId": "pasted"
+        }
+      ]
+    },
+    {
+      "id": "solving-equations-with-variables-on-both-sides",
+      "title": "Solving Equations with Variables on Both Sides",
+      "summary": "When a variable appears on both sides of an equation, first collect the variable terms on one side (ideally moving the smaller term to keep the coefficient positive) and then solve the resulting two-step equation.",
+      "prerequisites": [
+        "solving-two-step-equations"
+      ],
+      "explanations": {
+        "simple": "Sometimes an equation has the variable on both sides of the equals sign, like $5x - 4 = 2x + 5$. We cannot get $x$ alone while it is in two places. First, collect all the variable terms on one side by subtracting the smaller one from both sides. Once the variable is on only one side, you just have a normal two-step equation to solve!",
+        "standard": "When a variable appears on both sides of an equation, your first job is to **collect the variable terms on one side**. Remember the balance rule: whatever you do to one side, do to the other.\n\nA helpful tip is to move the smaller variable term. This keeps the number in front of the variable (the coefficient) positive.\n\nLet us solve $5x - 4 = 2x + 5$:\n1. **Collect the variable terms:** The variable terms are $5x$ and $2x$. Since $2x$ is smaller, subtract $2x$ from both sides (inverse operation): $5x - 2x - 4 = 2x - 2x + 5$, which simplifies to $3x - 4 = 5$.\n2. **Solve the two-step equation:** Undo the steps in reverse order.\n   - Add 4 to both sides (inverse of subtracting 4): $3x - 4 + 4 = 5 + 4$, so $3x = 9$.\n   - Divide both sides by 3 (inverse of multiplying by 3): $\\frac{3x}{3} = \\frac{9}{3}$, so $x = 3$.\n\nFinally, **check** your answer in the *original* equation:\n- Left side: $5 \\times 3 - 4 = 15 - 4 = 11$.\n- Right side: $2 \\times 3 + 5 = 6 + 5 = 11$.\nBoth sides equal 11. They match!",
+        "deep": "You already know how to solve a two-step equation like $3x - 4 = 5$ by undoing operations in reverse order. When an equation has variables on both sides, such as $5x - 4 = 2x + 5$, our goal is to turn it into a familiar two-step equation.\n\nBecause of the balance rule (*whatever you do to one side, do to the other*), we can add or subtract an entire variable term from both sides, just like we do with plain numbers.\n\n**Why move the smaller variable term?**\nIn $5x - 4 = 2x + 5$, we choose to subtract $2x$ from both sides because $2x$ is smaller than $5x$. That leaves $5x - 2x = 3x$, which has a positive coefficient ($3$). If you moved $5x$ instead, you would subtract $5x$ from both sides and get $-3x$, which is harder to work with. Moving the smaller term keeps the coefficient positive.\n\n**Step-by-step reasoning for $5x - 4 = 2x + 5$:**\n1. **Balance rule (subtract $2x$ from both sides):** $5x - 2x - 4 = 2x - 2x + 5 \\implies 3x - 4 = 5$. Now it is a standard two-step equation.\n2. **Undo subtraction (add 4 to both sides):** $3x - 4 + 4 = 5 + 4 \\implies 3x = 9$.\n3. **Undo multiplication (divide both sides by 3):** $\\frac{3x}{3} = \\frac{9}{3} \\implies x = 3$.\n\n**Why check in the original equation?**\nAlways substitute $x = 3$ back into the very first equation, $5x - 4 = 2x + 5$, not into $3x - 4 = 5$. If you made a mistake in step 1 while collecting the variable terms, checking in the later equation would not catch it. Evaluating both sides of the original equation gives $5 \\times 3 - 4 = 11$ on the left and $2 \\times 3 + 5 = 11$ on the right, proving $x = 3$ is the true solution."
+      },
+      "sourceRefs": [
+        {
+          "sourceId": "pasted"
+        }
+      ]
+    },
+    {
+      "id": "word-problems-with-linear-equations",
+      "title": "Word Problems with Linear Equations",
+      "summary": "Word problems are solved in four steps: define a variable, write an equation using keywords that mean 'equals' (like 'is', 'total', 'altogether', 'costs'), solve the equation, and check the answer in the context of the story with its unit.",
+      "prerequisites": [
+        "variables-and-algebraic-expressions",
+        "solving-two-step-equations"
+      ],
+      "explanations": {
+        "simple": "Word problems are just math stories. You can solve them by following four simple steps:\n\n1. **Define a variable:** Pick a letter for the number you do not know yet. For example: \"Let $k$ be the number of kilometres.\"\n2. **Write an equation:** Turn the words into math. Look for words that mean \"equals\" ($=$), such as *is*, *total*, *altogether*, or *costs*.\n3. **Solve the equation:** Find the value of your letter.\n4. **Check your answer:** Put your number back into the story to see if it makes sense. Always write your final answer with its unit (like km).",
+        "standard": "Word problems become easy when you follow the same four steps every time:\n\n1. **Define a variable:** Choose a letter to stand for the unknown amount. State clearly what it means, such as: \"Let $k$ be the number of kilometres.\"\n2. **Write an equation from the story:** Use the facts in the problem to build an expression, and look for keywords that mean \"equals\" ($=$): *is*, *total*, *altogether*, or *costs*. For example, a fixed fee of $30$ plus $12$ per kilometre gives a cost of $30 + 12k$. If the ride costs $126$, the equation is $30 + 12k = 126$.\n3. **Solve the equation:** Undo the operations in reverse order to get the variable alone.\n   - Subtract $30$ from both sides: $12k = 96$.\n   - Divide both sides by $12$: $k = 8$.\n4. **Check in the story:** Make sure your answer works with the words, not just the numbers. Here, $8\\text{ km}$ costs $12 \\times 8 = 96$, plus the fixed fee of $30$ gives $126$. It works!\n\nAlways finish by writing your answer as a sentence with its unit: \"The ride was $8\\text{ km}$.\"",
+        "deep": "Solving a word problem links two skills you already know: building **algebraic expressions** and **solving two-step equations**.\n\nHere is the reasoning behind each of the four steps:\n\n1. **Define a variable:** A variable stands for a single unknown number, not an object. Instead of writing \"Let $k = \\text{kilometres}$\", be precise: \"Let $k$ be the *number* of kilometres.\" This reminds you of the unit you will need at the end.\n2. **Write an equation:** First, translate the parts of the story into an algebraic expression. Recall that words like \"more than\" or \"plus\" mean addition, \"less than\" means subtraction, and \"twice\" or \"per\" (as in $12$ per kilometre) mean multiplication ($12k$). Next, find the balance point of the story. Words like *is*, *total*, *altogether*, and *costs* tell you where to place the equals sign ($=$).\n3. **Solve the equation:** Use the balance rule—whatever you do to one side, do to the other. For a two-step equation like $30 + 12k = 126$, undo the addition first by subtracting $30$ from both sides ($12k = 96$), then undo the multiplication by dividing both sides by $12$ ($k = 8$).\n4. **Check in the story and include units:** Checking in the *story* (rather than just your equation) is crucial. If you made a mistake when writing the equation in Step 2, checking only the equation would not catch it. Checking against the story text proves both your equation and your calculation are right. Finally, attach the unit (like $\\text{km}$) so the number answers the real-world question."
+      },
+      "sourceRefs": [
+        {
+          "sourceId": "pasted"
+        }
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "id": "variables-and-algebraic-expressions-q-g010nt3p",
+      "conceptIds": [
+        "variables-and-algebraic-expressions"
+      ],
+      "type": "mcq",
+      "stem": "Which of the following is an algebraic expression for '4 less than twice a number $a$'?",
+      "options": [
+        "$2a - 4$",
+        "$4 - 2a$",
+        "$2a + 4$",
+        "$2a - 4 = 0$"
+      ],
+      "answer": "$2a - 4$",
+      "hintLadder": [
+        "Rule: Use the word translation rules ('twice' means multiply by 2, 'less than' means subtract) and remember that an expression has no equals sign.",
+        "First step: Write 'twice a number $a$' by multiplying 2 and $a$, leaving out the multiplication sign to get $2a$.",
+        "Next step: '4 less than' means we subtract 4 from our first part, which gives $2a - 4$."
+      ]
+    },
+    {
+      "id": "variables-and-algebraic-expressions-q-taag8tno",
+      "conceptIds": [
+        "variables-and-algebraic-expressions"
+      ],
+      "type": "mcq",
+      "stem": "What does the term $3a$ mean in an algebraic expression?",
+      "options": [
+        "$3 \\times a$",
+        "$3 + a$",
+        "$3 - a$",
+        "$3 \\div a$"
+      ],
+      "answer": "$3 \\times a$",
+      "hintLadder": [
+        "Rule: Recall the convention for writing multiplication between a number and a variable.",
+        "First step: In algebra, one operation sign is left out when a number is written right next to a letter.",
+        "Next step: The hidden sign is multiplication, so $3a$ means $3 \\times a$."
+      ]
+    },
+    {
+      "id": "variables-and-algebraic-expressions-q-rbf82pnw",
+      "conceptIds": [
+        "variables-and-algebraic-expressions"
+      ],
+      "type": "short",
+      "stem": "What is a variable, and why is an expression like $3a - 4$ not a statement that can be true or false?",
+      "answer": "A variable is a letter that stands for an unknown or changing number. An expression cannot be true or false because it has no equals sign.",
+      "hintLadder": [
+        "Rule: Look at the definitions of a 'variable' and an 'expression'.",
+        "First step: Describe what a letter stands for in algebra.",
+        "Next step: Mention the missing symbol (the equals sign) that stops an expression from being a true or false statement."
+      ],
+      "rubric": {
+        "criteria": [
+          {
+            "id": "c1",
+            "description": "States that a variable is a letter that stands for an unknown or changing number.",
+            "marks": 1
+          },
+          {
+            "id": "c2",
+            "description": "Explains that an expression has no equals sign (so it cannot be true or false).",
+            "marks": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "variables-and-algebraic-expressions-q-yrex2r5z",
+      "conceptIds": [
+        "variables-and-algebraic-expressions"
+      ],
+      "type": "numeric",
+      "stem": "When the phrase 'twice a number $a$' is written as the expression $ka$ (with the multiplication sign left out), what number is $k$?",
+      "answer": "2",
+      "hintLadder": [
+        "Rule: Use the word translation rule for 'twice' and the convention of leaving out the multiplication sign.",
+        "First step: Translate the word 'twice' into a multiplication by a specific number.",
+        "Next step: Since 'twice' means multiply by 2, 'twice $a$' is $2 \\times a$, or $2a$. So $k$ is 2."
+      ]
+    },
+    {
+      "id": "variables-and-algebraic-expressions-q-nptbahbq",
+      "conceptIds": [
+        "variables-and-algebraic-expressions"
+      ],
+      "type": "numeric",
+      "stem": "In the expression $3a - 4$, what number is being subtracted from $3a$?",
+      "answer": "4",
+      "hintLadder": [
+        "Rule: An expression combines numbers, variables, and operations like subtraction ($-$).",
+        "First step: Look at the subtraction sign in $3a - 4$.",
+        "Next step: Identify the number written after the minus sign, which is 4."
+      ]
+    },
+    {
+      "id": "variables-and-algebraic-expressions-q-tm3fgrao",
+      "conceptIds": [
+        "variables-and-algebraic-expressions"
+      ],
+      "type": "numeric",
+      "stem": "The phrase '4 less than 3 times $a$' is written as the expression $3a - n$. What is the value of $n$?",
+      "answer": "4",
+      "hintLadder": [
+        "Rule: Use the translation rule that 'less than' means subtract.",
+        "First step: Write '3 times $a$' without the multiplication sign as $3a$.",
+        "Next step: '4 less than' means we subtract 4 from $3a$, giving $3a - 4$. Comparing this to $3a - n$, $n$ is 4."
+      ]
+    },
+    {
+      "id": "evaluating-algebraic-expressions-q-2tr9g3rp",
+      "conceptIds": [
+        "evaluating-algebraic-expressions"
+      ],
+      "type": "mcq",
+      "stem": "When evaluating the expression $3a - 4$ for $a = 6$, which operation must you perform first after replacing $a$ with $6$?",
+      "options": [
+        "Multiply $3$ by $6$",
+        "Subtract $4$ from $6$",
+        "Subtract $4$ from $3$",
+        "Add $3$ and $6$"
+      ],
+      "answer": "Multiply $3$ by $6$",
+      "hintLadder": [
+        "Think about the order of operations rule for evaluating expressions.",
+        "First write the expression with $6$ in place of $a$: remember that $3a$ means $3 \\times a$, so you get $3 \\times 6 - 4$.",
+        "The order of operations says to do multiplication before subtraction, so you must multiply $3$ by $6$ first."
+      ]
+    },
+    {
+      "id": "evaluating-algebraic-expressions-q-wugq7rdt",
+      "conceptIds": [
+        "evaluating-algebraic-expressions"
+      ],
+      "type": "mcq",
+      "stem": "What is the value of the expression $3x + 5$ when $x = 5$?",
+      "options": [
+        "$20$",
+        "$30$",
+        "$13$",
+        "$40$"
+      ],
+      "answer": "$20$",
+      "hintLadder": [
+        "Use the substitution rule and the order of operations: multiply before you add.",
+        "Substitute $x = 5$ into $3x + 5$ to get $3 \\times 5 + 5$.",
+        "Multiply first: $3 \\times 5 = 15$. Next, add $5$ to $15$ to get $20$."
+      ]
+    },
+    {
+      "id": "evaluating-algebraic-expressions-q-lw6m7nxt",
+      "conceptIds": [
+        "evaluating-algebraic-expressions"
+      ],
+      "type": "short",
+      "stem": "Explain the two steps needed to evaluate the expression $3a - 4$ when $a = 6$, and state the final value.",
+      "answer": "First, substitute $6$ for the variable $a$ to get $3 \\times 6 - 4$. Second, follow the order of operations by multiplying before subtracting: $3 \\times 6 = 18$, and then $18 - 4 = 14$.",
+      "hintLadder": [
+        "Remember the definition of evaluating an expression and the order of operations rule.",
+        "Start by explaining how you replace the variable $a$ with $6$, remembering that $3a$ means $3 \\times a$.",
+        "Next, explain which operation comes first in $3 \\times 6 - 4$, and compute $18 - 4 = 14$."
+      ],
+      "rubric": {
+        "criteria": [
+          {
+            "id": "c1",
+            "description": "States that the variable $a$ is replaced (substituted) with $6$ to give $3 \\times 6 - 4$.",
+            "marks": 1
+          },
+          {
+            "id": "c2",
+            "description": "States that multiplication is done before subtraction (order of operations).",
+            "marks": 1
+          },
+          {
+            "id": "c3",
+            "description": "Gives the correct final value of $14$.",
+            "marks": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "evaluating-algebraic-expressions-q-ou5hr8mc",
+      "conceptIds": [
+        "evaluating-algebraic-expressions"
+      ],
+      "type": "numeric",
+      "stem": "Evaluate the expression $5x - 4$ when $x = 3$.",
+      "answer": "11",
+      "hintLadder": [
+        "Rule: replace the variable with its value, then do multiplication before subtraction.",
+        "Step 1: Substitute $3$ for $x$ in $5x - 4$ to get $5 \\times 3 - 4$.",
+        "Step 2: Multiply $5 \\times 3 = 15$, then subtract $4$ from $15$."
+      ]
+    },
+    {
+      "id": "evaluating-algebraic-expressions-q-wvzi5exf",
+      "conceptIds": [
+        "evaluating-algebraic-expressions"
+      ],
+      "type": "numeric",
+      "stem": "Evaluate the expression $2x + 5$ when $x = 3$.",
+      "answer": "11",
+      "hintLadder": [
+        "Rule: replace the variable with its value, then follow the order of operations (multiplication before addition).",
+        "Step 1: Substitute $3$ for $x$ in $2x + 5$ to get $2 \\times 3 + 5$.",
+        "Step 2: Multiply $2 \\times 3 = 6$, then add $5$ to $6$."
+      ]
+    },
+    {
+      "id": "evaluating-algebraic-expressions-q-c9yz9khe",
+      "conceptIds": [
+        "evaluating-algebraic-expressions"
+      ],
+      "type": "numeric",
+      "stem": "A ride has a cost expression of $30 + 12k$, where $k$ is the number of kilometres. Evaluate the expression to find the cost when $k = 8$.",
+      "answer": "126",
+      "hintLadder": [
+        "Rule: substitute the given value for the variable, then multiply before adding (order of operations).",
+        "Step 1: Replace $k$ with $8$ in $30 + 12k$ to get $30 + 12 \\times 8$.",
+        "Step 2: Multiply $12 \\times 8 = 96$ first, then add $30 + 96$."
+      ]
+    },
+    {
+      "id": "equations-and-solutions-q-rhci69y3",
+      "conceptIds": [
+        "equations-and-solutions"
+      ],
+      "type": "mcq",
+      "stem": "Which of the following is an equation, not just an expression?",
+      "options": [
+        "$3a - 4$",
+        "$3x + 5 = 20$",
+        "$5x - 4$",
+        "$30 + 12k$"
+      ],
+      "answer": "$3x + 5 = 20$",
+      "hintLadder": [
+        "Recall the rule that tells an equation apart from an expression.",
+        "An equation is a statement that two expressions are equal, so look for the equals sign ($=$).",
+        "Only one option has an equals sign connecting two expressions: $3x + 5 = 20$."
+      ]
+    },
+    {
+      "id": "equations-and-solutions-q-nxx7qje1",
+      "conceptIds": [
+        "equations-and-solutions"
+      ],
+      "type": "mcq",
+      "stem": "Which value of $x$ makes the equation $3x + 5 = 20$ true?",
+      "options": [
+        "$3$",
+        "$4$",
+        "$5$",
+        "$6$"
+      ],
+      "answer": "$5$",
+      "hintLadder": [
+        "Rule: To check if a value is a solution, replace the variable with that number and evaluate using the order of operations (multiplication before addition).",
+        "First step: Test the options by multiplying $3$ by the number, then adding $5$. For $x = 3$, $3 \times 3 + 5 = 9 + 5 = 14$, which is not $20$.",
+        "Next step: Try $x = 5$. Multiply first: $3 \times 5 = 15$. Then add $5$: $15 + 5 = 20$. This matches the right side."
+      ]
+    },
+    {
+      "id": "equations-and-solutions-q-rkl9s8x6",
+      "conceptIds": [
+        "equations-and-solutions"
+      ],
+      "type": "short",
+      "stem": "Explain the difference between an algebraic expression and an equation, and state what it means to solve an equation.",
+      "answer": "An expression is a group of numbers, variables and operations with no equals sign, so it cannot be true or false. An equation is a statement with an equals sign that says two expressions are equal. Solving an equation means finding the value of the variable that makes the statement true.",
+      "hintLadder": [
+        "Think about the symbol that an equation has which an expression does not have.",
+        "First explain that an expression has no equals sign, while an equation states that two expressions are equal.",
+        "Then add the definition of solving: finding the value of the variable that makes the equation true."
+      ],
+      "rubric": {
+        "criteria": [
+          {
+            "id": "c1",
+            "description": "States that an expression has no equals sign (or cannot be true or false).",
+            "marks": 1
+          },
+          {
+            "id": "c2",
+            "description": "States that an equation is a statement that two expressions are equal (has an equals sign).",
+            "marks": 1
+          },
+          {
+            "id": "c3",
+            "description": "States that solving an equation means finding the value of the variable that makes it true.",
+            "marks": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "equations-and-solutions-q-vis6d0z2",
+      "conceptIds": [
+        "equations-and-solutions"
+      ],
+      "type": "numeric",
+      "stem": "You are checking whether $a = 6$ is the solution to the equation $3a - 4 = 14$. When you substitute $a = 6$ into the left side ($3a - 4$) and evaluate it, what number do you get?",
+      "answer": "14",
+      "hintLadder": [
+        "Rule: To evaluate an expression, replace the variable with its value, then do multiplication before subtraction.",
+        "First step: Replace $a$ with $6$ in $3a - 4$ to get $3 \times 6 - 4$. Multiply first: $3 \times 6 = 18$.",
+        "Next step: Now subtract $4$ from $18$ to get $18 - 4 = 14$."
+      ]
+    },
+    {
+      "id": "equations-and-solutions-q-tlotvgfa",
+      "conceptIds": [
+        "equations-and-solutions"
+      ],
+      "type": "numeric",
+      "stem": "To check that $x = 3$ is the solution to $5x - 4 = 2x + 5$, you evaluate both sides of the original equation for $x = 3$. What is the value of each side when $x = 3$?",
+      "answer": "11",
+      "hintLadder": [
+        "Rule: Replace $x$ with $3$ in the expression on either side, then multiply before adding or subtracting.",
+        "First step: Substitute $x = 3$ into the left side $5x - 4$ to get $5 \times 3 - 4$, or into the right side $2x + 5$ to get $2 \times 3 + 5$. Do the multiplication first: $5 \times 3 = 15$ (or $2 \times 3 = 6$).",
+        "Next step: Finish the calculation: $15 - 4 = 11$ on the left side, and $6 + 5 = 11$ on the right side."
+      ]
+    },
+    {
+      "id": "equations-and-solutions-q-yt3bohvr",
+      "conceptIds": [
+        "equations-and-solutions"
+      ],
+      "type": "numeric",
+      "stem": "What value of $x$ is the solution that makes the equation $x + 7 = 12$ true?",
+      "answer": "5",
+      "hintLadder": [
+        "Rule: A solution is the value of the variable that makes both sides of the equation equal.",
+        "First step: Ask yourself what number added to $7$ gives $12$, or subtract $7$ from both sides: $x + 7 - 7 = 12 - 7$.",
+        "Next step: Calculate $12 - 7 = 5$, and check that $5 + 7 = 12$."
+      ]
+    },
+    {
+      "id": "solving-one-step-equations-q-tfzvgeyz",
+      "conceptIds": [
+        "solving-one-step-equations"
+      ],
+      "type": "mcq",
+      "stem": "What is the correct step to solve the equation $6x = 15$?",
+      "options": [
+        "Subtract 6 from both sides",
+        "Add 6 to both sides",
+        "Divide both sides by 6",
+        "Multiply both sides by 6"
+      ],
+      "answer": "Divide both sides by 6",
+      "hintLadder": [
+        "Rule: To isolate the variable, apply the inverse operation to both sides.",
+        "Step 1: Look at the operation in $6x$. Remember that $6x$ means $6 \\times x$ (multiplication).",
+        "Step 2: The inverse of multiplying by 6 is dividing by 6. So, divide both sides by 6."
+      ]
+    },
+    {
+      "id": "solving-one-step-equations-q-gc3p4g2k",
+      "conceptIds": [
+        "solving-one-step-equations"
+      ],
+      "type": "mcq",
+      "stem": "Which operation should you do to both sides to solve $\\frac{x}{6} = 15$?",
+      "options": [
+        "Divide both sides by 6",
+        "Multiply both sides by 6",
+        "Add 6 to both sides",
+        "Subtract 6 from both sides"
+      ],
+      "answer": "Multiply both sides by 6",
+      "hintLadder": [
+        "Rule: Use the inverse operation on both sides to keep the equation balanced.",
+        "Step 1: Identify how $x$ is connected to 6. In $\\frac{x}{6}$, the variable $x$ is divided by 6.",
+        "Step 2: The inverse of dividing by 6 is multiplying by 6. Multiply both sides by 6."
+      ]
+    },
+    {
+      "id": "solving-one-step-equations-q-7w1b9hlt",
+      "conceptIds": [
+        "solving-one-step-equations"
+      ],
+      "type": "short",
+      "stem": "State the balance rule for solving an equation, and explain how you can check if your solution $x = 5$ is correct for the equation $x + 7 = 12$.",
+      "answer": "The rule is: whatever you do to one side, do to the other. To check the solution, put $5$ back in place of $x$ in the original equation: $5 + 7 = 12$, which is true.",
+      "hintLadder": [
+        "Rule: Think about how we keep both sides of an equation equal while isolating the variable.",
+        "Step 1: State what must be done to both sides whenever you apply an inverse operation.",
+        "Step 2: To check $x = 5$, replace $x$ with $5$ in $x + 7 = 12$ and show that $5 + 7$ equals $12$."
+      ],
+      "rubric": {
+        "criteria": [
+          {
+            "id": "c1",
+            "description": "States the balance rule: whatever you do to one side of the equation, you must do to the other side.",
+            "marks": 1
+          },
+          {
+            "id": "c2",
+            "description": "Explains checking by substituting the answer (5) back into the original equation ($5 + 7 = 12$).",
+            "marks": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "solving-one-step-equations-q-lja4s02f",
+      "conceptIds": [
+        "solving-one-step-equations"
+      ],
+      "type": "numeric",
+      "stem": "Solve the equation: $x + 6 = 15$",
+      "answer": "9",
+      "hintLadder": [
+        "Rule: Apply the inverse operation to both sides to get $x$ alone.",
+        "Step 1: Here, 6 is added to $x$. The inverse operation is subtracting 6 from both sides: $x + 6 - 6 = 15 - 6$.",
+        "Step 2: Calculate $15 - 6$ to get $x = 9$."
+      ]
+    },
+    {
+      "id": "solving-one-step-equations-q-lja4s02f-2",
+      "conceptIds": [
+        "solving-one-step-equations"
+      ],
+      "type": "numeric",
+      "stem": "Solve the equation: $x - 6 = 15$",
+      "answer": "21",
+      "hintLadder": [
+        "Rule: Apply the inverse operation to both sides of the equation.",
+        "Step 1: Here, 6 is subtracted from $x$. The inverse operation is adding 6 to both sides: $x - 6 + 6 = 15 + 6$.",
+        "Step 2: Calculate $15 + 6$ to get $x = 21$."
+      ]
+    },
+    {
+      "id": "solving-one-step-equations-q-ltjxl1fi",
+      "conceptIds": [
+        "solving-one-step-equations"
+      ],
+      "type": "numeric",
+      "stem": "Solve the equation: $\\frac{x}{6} = 15$",
+      "answer": "90",
+      "hintLadder": [
+        "Rule: Use the inverse operation on both sides to keep the equation balanced.",
+        "Step 1: Here, $x$ is divided by 6. The inverse operation is multiplying both sides by 6: $\\frac{x}{6} \\times 6 = 15 \\times 6$.",
+        "Step 2: Calculate $15 \\times 6$ to get $x = 90$."
+      ]
+    },
+    {
+      "id": "solving-two-step-equations-q-68jpf4qh",
+      "conceptIds": [
+        "solving-two-step-equations"
+      ],
+      "type": "mcq",
+      "stem": "What is the correct first step to solve the equation $4x - 7 = 13$?",
+      "options": [
+        "Add 7 to both sides",
+        "Subtract 7 from both sides",
+        "Divide both sides by 4",
+        "Multiply both sides by 4"
+      ],
+      "answer": "Add 7 to both sides",
+      "hintLadder": [
+        "Rule: To solve a two-step equation, undo the operations in reverse order. Undo addition or subtraction before multiplication or division.",
+        "Look at the side with the variable: $4x - 7$. The number $7$ is subtracted from $4x$.",
+        "The inverse operation of subtracting $7$ is adding $7$ to both sides."
+      ]
+    },
+    {
+      "id": "solving-two-step-equations-q-cer5gfip",
+      "conceptIds": [
+        "solving-two-step-equations"
+      ],
+      "type": "mcq",
+      "stem": "In what order should you undo the operations to solve $\\frac{x}{5} + 2 = 6$?",
+      "options": [
+        "First subtract 2 from both sides, then multiply both sides by 5.",
+        "First multiply both sides by 5, then subtract 2 from both sides.",
+        "First add 2 to both sides, then divide both sides by 5.",
+        "First divide both sides by 5, then subtract 2 from both sides."
+      ],
+      "answer": "First subtract 2 from both sides, then multiply both sides by 5.",
+      "hintLadder": [
+        "Rule: Undo addition or subtraction first, then undo multiplication or division using inverse operations.",
+        "Firststep: The equation has $+ 2$. The inverse of adding $2$ is subtracting $2$ from both sides.",
+        "Next step: After subtracting $2$, you have $\\frac{x}{5} = 4$. The inverse of dividing by $5$ is multiplying both sides by $5$."
+      ]
+    },
+    {
+      "id": "solving-two-step-equations-q-y19c5s3o",
+      "conceptIds": [
+        "solving-two-step-equations"
+      ],
+      "type": "short",
+      "stem": "Explain the two steps needed to solve the equation $3x + 5 = 20$, and state why we do them in that order.",
+      "answer": "Because $x$ was multiplied by $3$ and then $5$ was added, we undo the steps in reverse order (addition or subtraction first, then multiplication or division). First, subtract $5$ from both sides to get $3x = 15$. Second, divide both sides by $3$ to get $x = 5$.",
+      "hintLadder": [
+        "Rule: Think about how $3x + 5$ was built from $x$, and undo those operations in reverse order.",
+        "First step: Undo the $+ 5$ by subtracting $5$ from both sides of the equation.",
+        "Next step: Undo the multiplication in $3x = 15$ by dividing both sides by $3$."
+      ],
+      "rubric": {
+        "criteria": [
+          {
+            "id": "c1",
+            "description": "States that operations are undone in reverse order (addition/subtraction before multiplication/division).",
+            "marks": 1
+          },
+          {
+            "id": "c2",
+            "description": "Identifies the first step: subtract 5 from both sides to get 3x = 15.",
+            "marks": 1
+          },
+          {
+            "id": "c3",
+            "description": "Identifies the second step: divide both sides by 3 to get x = 5.",
+            "marks": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "solving-two-step-equations-q-4t8u73yd",
+      "conceptIds": [
+        "solving-two-step-equations"
+      ],
+      "type": "numeric",
+      "stem": "Solve for $x$: $2x + 3 = 11$",
+      "answer": "4",
+      "hintLadder": [
+        "Rule: Undo addition or subtraction first, then undo multiplication or division.",
+        "First step: Subtract $3$ from both sides of $2x + 3 = 11$ to get $2x = 8$.",
+        "Next step: Divide both sides of $2x = 8$ by $2$ to find $x$."
+      ]
+    },
+    {
+      "id": "solving-two-step-equations-q-xen9gpl9",
+      "conceptIds": [
+        "solving-two-step-equations"
+      ],
+      "type": "numeric",
+      "stem": "Solve for $a$: $3a - 4 = 14$",
+      "answer": "6",
+      "hintLadder": [
+        "Rule: Undo the subtraction first, then undo the multiplication, doing the same thing to both sides.",
+        "First step: Add $4$ to both sides of $3a - 4 = 14$ to get $3a = 18$.",
+        "Next step: Divide both sides of $3a = 18$ by $3$ to find $a$."
+      ]
+    },
+    {
+      "id": "solving-two-step-equations-q-9rz6zcox",
+      "conceptIds": [
+        "solving-two-step-equations"
+      ],
+      "type": "numeric",
+      "stem": "Solve for $x$: $\\frac{x}{2} + 3 = 8$",
+      "answer": "10",
+      "hintLadder": [
+        "Rule: Undo addition or subtraction first, then undo multiplication or division.",
+        "First step: Subtract $3$ from both sides of $\\frac{x}{2} + 3 = 8$ to get $\\frac{x}{2} = 5$.",
+        "Next step: Multiply both sides of $\\frac{x}{2} = 5$ by $2$ to find $x$."
+      ]
+    },
+    {
+      "id": "solving-equations-with-variables-on-both-q-ymjnwsdd",
+      "conceptIds": [
+        "solving-equations-with-variables-on-both-sides"
+      ],
+      "type": "mcq",
+      "stem": "To solve the equation $7x - 3 = 4x + 9$ while keeping the variable's coefficient positive, what is the best first step?",
+      "options": [
+        "Subtract $4x$ from both sides",
+        "Subtract $7x$ from both sides",
+        "Add $4x$ to both sides",
+        "Subtract $9$ from both sides"
+      ],
+      "answer": "Subtract $4x$ from both sides",
+      "hintLadder": [
+        "Rule: First collect the variable terms on one side by moving the smaller variable term.",
+        "First step: Compare the variable terms $7x$ and $4x$ to see which one is smaller.",
+        "Next step: $4x$ is smaller than $7x$. Since $4x$ is positive, use the inverse operation and subtract $4x$ from both sides."
+      ]
+    },
+    {
+      "id": "solving-equations-with-variables-on-both-q-e7fqp1md",
+      "conceptIds": [
+        "solving-equations-with-variables-on-both-sides"
+      ],
+      "type": "mcq",
+      "stem": "You found that $x = 3$ is the solution to $5x - 4 = 2x + 5$. When you check your answer by substituting $x = 3$ into the original equation, what value do both the left side and the right side equal?",
+      "options": [
+        "3",
+        "9",
+        "11",
+        "15"
+      ],
+      "answer": "11",
+      "hintLadder": [
+        "Rule: To check a solution, replace the variable with its value in the original equation and follow the order of operations (multiplication before addition or subtraction).",
+        "First step: Substitute $x = 3$ into the left side, $5x - 4$, which becomes $5 \\times 3 - 4$.",
+        "Next step: Calculate $5 \\times 3 = 15$, then subtract $4$ to get $11$ (and verify that the right side $2 \\times 3 + 5$ gives the same number)."
+      ]
+    },
+    {
+      "id": "solving-equations-with-variables-on-both-q-z5tg9n0k",
+      "conceptIds": [
+        "solving-equations-with-variables-on-both-sides"
+      ],
+      "type": "short",
+      "stem": "When solving an equation with variables on both sides, why is it helpful to move the smaller variable term first, and which equation should you use when checking your final answer?",
+      "answer": "Moving the smaller variable term keeps the coefficient positive. You should always check your final answer in the original equation.",
+      "hintLadder": [
+        "Rule: Think about the sign of the number in front of $x$ (the coefficient) and how we verify that both sides of the problem balance.",
+        "First step: What happens when you subtract a smaller variable term from a larger one, like $5x - 2x$?",
+        "Next step: $5x - 2x$ gives $+3x$, so the coefficient stays positive. And to make sure your very first step was right, always check in the original equation."
+      ],
+      "rubric": {
+        "criteria": [
+          {
+            "id": "c1",
+            "description": "States that moving the smaller variable term keeps the coefficient positive.",
+            "marks": 1
+          },
+          {
+            "id": "c2",
+            "description": "States that the answer should be checked in the original equation.",
+            "marks": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "solving-equations-with-variables-on-both-q-2362iag3",
+      "conceptIds": [
+        "solving-equations-with-variables-on-both-sides"
+      ],
+      "type": "numeric",
+      "stem": "Solve for $x$: $5x - 4 = 2x + 5$",
+      "answer": "3",
+      "hintLadder": [
+        "Rule: Collect the variable terms on one side by moving the smaller variable term, then undo the remaining two-step equation in reverse order.",
+        "First step: Subtract $2x$ from both sides to get $3x - 4 = 5$.",
+        "Next step: Add $4$ to both sides to get $3x = 9$, then divide both sides by $3$."
+      ]
+    },
+    {
+      "id": "solving-equations-with-variables-on-both-q-xb19ixe9",
+      "conceptIds": [
+        "solving-equations-with-variables-on-both-sides"
+      ],
+      "type": "numeric",
+      "stem": "Solve for $x$: $6x - 2 = 4x + 8$",
+      "answer": "5",
+      "hintLadder": [
+        "Rule: Collect the variable terms on one side first, then undo addition/subtraction, and finally undo multiplication/division.",
+        "First step: Subtract the smaller variable term, $4x$, from both sides to get $2x - 2 = 8$.",
+        "Next step: Add $2$ to both sides to get $2x = 10$, then divide both sides by $2$."
+      ]
+    },
+    {
+      "id": "solving-equations-with-variables-on-both-q-wvq96gxz",
+      "conceptIds": [
+        "solving-equations-with-variables-on-both-sides"
+      ],
+      "type": "numeric",
+      "stem": "Solve for $x$: $7x + 1 = 3x + 17$",
+      "answer": "4",
+      "hintLadder": [
+        "Rule: Move the smaller variable term to collect variables on one side, then solve the two-step equation by using inverse operations in reverse order.",
+        "First step: Subtract $3x$ from both sides to get $4x + 1 = 17$.",
+        "Next step: Subtract $1$ from both sides to get $4x = 16$, then divide both sides by $4$."
+      ]
+    },
+    {
+      "id": "word-problems-with-linear-equations-q-d9s4rcd3",
+      "conceptIds": [
+        "word-problems-with-linear-equations"
+      ],
+      "type": "mcq",
+      "stem": "In a word problem, which group of words all give you a clue to write an equals sign ($=$)?",
+      "options": [
+        "is, total, altogether, costs",
+        "more than, less than, twice, per",
+        "plus, fixed fee, undo, variable",
+        "add, subtract, multiply, divide"
+      ],
+      "answer": "is, total, altogether, costs",
+      "hintLadder": [
+        "Think about the rule for translating story words into an equation.",
+        "Remember that words like 'more than', 'less than', and 'twice' tell you to add, subtract, or multiply—not where the equals sign goes.",
+        "Look for the four keywords from the lesson that mean two amounts are the same: 'is', 'total', 'altogether', and 'costs'."
+      ]
+    },
+    {
+      "id": "word-problems-with-linear-equations-q-twjeaqp3",
+      "conceptIds": [
+        "word-problems-with-linear-equations"
+      ],
+      "type": "mcq",
+      "stem": "A ride has a fixed fee of $30$ plus $12$ per kilometre. The ride costs $126$ altogether. If $k$ is the number of kilometres, which equation matches this story?",
+      "options": [
+        "$30 + 12k = 126$",
+        "$30k + 12 = 126$",
+        "$12k - 30 = 126$",
+        "$30 + 12 + k = 126$"
+      ],
+      "answer": "$30 + 12k = 126$",
+      "hintLadder": [
+        "Rule: Combine the fixed amount and the amount per kilometre on one side, and put the total cost after the equals sign.",
+        "First step: '12 per kilometre' means we multiply $12$ by $k$, giving $12k$.",
+        "Next step: Add the fixed fee of $30$ to $12k$, and set it equal to $126$: $30 + 12k = 126$."
+      ]
+    },
+    {
+      "id": "word-problems-with-linear-equations-q-ryieizba",
+      "conceptIds": [
+        "word-problems-with-linear-equations"
+      ],
+      "type": "short",
+      "stem": "List the four steps for solving a word problem with an equation, in the correct order.",
+      "answer": "1. Define a variable.\n2. Write an equation from the story.\n3. Solve the equation.\n4. Check the answer in the story (and write it with its unit).",
+      "hintLadder": [
+        "Recall the four-step routine we use every time we turn a story into math.",
+        "The first two steps are about setting up the algebra: first you name your unknown letter, and second you build the equation.",
+        "After you (1) define a variable and (2) write an equation, you must (3) solve it and (4) check it in the story with its unit."
+      ],
+      "rubric": {
+        "criteria": [
+          {
+            "id": "c1",
+            "description": "Step 1: Define a variable (choose a letter for the unknown number).",
+            "marks": 1
+          },
+          {
+            "id": "c2",
+            "description": "Step 2: Write an equation from the story.",
+            "marks": 1
+          },
+          {
+            "id": "c3",
+            "description": "Step 3: Solve the equation.",
+            "marks": 1
+          },
+          {
+            "id": "c4",
+            "description": "Step 4: Check the answer in the story and state the final answer with its unit.",
+            "marks": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "word-problems-with-linear-equations-q-a4aoviod",
+      "conceptIds": [
+        "word-problems-with-linear-equations"
+      ],
+      "type": "numeric",
+      "stem": "A ride has a fixed fee of $30$ plus $12$ per kilometre. The ride costs $126$. How many kilometres was the ride? (Include the unit in your answer.)",
+      "answer": "8 km",
+      "hintLadder": [
+        "Rule: Define $k$ as the number of kilometres, write the two-step equation, and undo the operations in reverse order.",
+        "First step: Write the equation $30 + 12k = 126$ and subtract $30$ from both sides to get $12k = 96$.",
+        "Next step: Divide both sides by $12$ to find $k$, and include the unit 'km'."
+      ]
+    },
+    {
+      "id": "word-problems-with-linear-equations-q-hr11q81p",
+      "conceptIds": [
+        "word-problems-with-linear-equations"
+      ],
+      "type": "numeric",
+      "stem": "6 more than twice a number is $20$. What is the number?",
+      "answer": "7",
+      "hintLadder": [
+        "Rule: Translate 'twice' as multiplying by $2$, 'more than' as adding, and 'is' as the equals sign ($=$).",
+        "First step: Let $n$ be the number. Write the equation $2n + 6 = 20$, then subtract $6$ from both sides to undo the addition.",
+        "Next step: You now have $2n = 14$. Divide both sides by $2$ to find $n$."
+      ]
+    },
+    {
+      "id": "word-problems-with-linear-equations-q-tby9gcdq",
+      "conceptIds": [
+        "word-problems-with-linear-equations"
+      ],
+      "type": "numeric",
+      "stem": "A ride has a fixed fee of $30$ plus $12$ per kilometre. The total cost is $78$. How many kilometres was the ride? (Include the unit in your answer.)",
+      "answer": "4 km",
+      "hintLadder": [
+        "Rule: Set up an equation using the fixed fee, the rate per kilometre, and the word 'total' for the equals sign.",
+        "First step: Let $k$ be the number of kilometres. In the equation $30 + 12k = 78$, subtract $30$ from both sides to get $12k = 48$.",
+        "Next step: Divide both sides of $12k = 48$ by $12$, and write your answer with the unit 'km'."
+      ]
+    }
+  ],
+  "workedExamples": [
+    {
+      "id": "variables-and-algebraic-expressions-we-um7qa3xg",
+      "conceptIds": [
+        "variables-and-algebraic-expressions"
+      ],
+      "problem": "Write the phrase '4 less than 3 times a number $a$' as an algebraic expression.",
+      "steps": [
+        "Step 1 (Multiplication convention): Write '3 times a number $a$' as $3 \\times a$, and leave out the multiplication sign to get $3a$.",
+        "Step 2 (Word translation rule): 'Less than' means subtract, so subtract $4$ from $3a$ to get $3a - 4$."
+      ]
+    },
+    {
+      "id": "variables-and-algebraic-expressions-we-ucpr6uaq",
+      "conceptIds": [
+        "variables-and-algebraic-expressions"
+      ],
+      "problem": "Write the phrase '6 more than twice a number $x$' as an algebraic expression.",
+      "steps": [
+        "Step 1 (Word translation rule for 'twice'): 'Twice' means multiply by $2$, so 'twice a number $x$' is $2 \\times x$.",
+        "Step 2 (Multiplication convention): Leave out the multiplication sign to write $2 \\times x$ as $2x$.",
+        "Step 3 (Word translation rule for 'more than'): 'More than' means add, so add $6$ to $2x$ to get $2x + 6$."
+      ]
+    },
+    {
+      "id": "evaluating-algebraic-expressions-we-p9oa3qqx",
+      "conceptIds": [
+        "evaluating-algebraic-expressions"
+      ],
+      "problem": "Evaluate the expression $3a - 4$ when $a = 6$.",
+      "steps": [
+        "Start with the given expression: $3a - 4$.",
+        "Rule — Meaning of $3a$: Rewrite $3a$ with the multiplication sign: $3 \\times a - 4$.",
+        "Rule — Substitution: Replace the variable $a$ with $6$: $3 \\times 6 - 4$.",
+        "Rule — Order of operations (multiplication before subtraction): Multiply $3 \\times 6$ to get $18$, giving $18 - 4$.",
+        "Rule — Subtraction: Subtract $4$ from $18$ to get the final value: $14$."
+      ]
+    },
+    {
+      "id": "evaluating-algebraic-expressions-we-6ph4o018",
+      "conceptIds": [
+        "evaluating-algebraic-expressions"
+      ],
+      "problem": "Evaluate the cost expression $30 + 12k$ when $k = 8$.",
+      "steps": [
+        "Start with the given expression: $30 + 12k$.",
+        "Rule — Meaning of $12k$: Rewrite $12k$ with the multiplication sign: $30 + 12 \\times k$.",
+        "Rule — Substitution: Replace the variable $k$ with $8$: $30 + 12 \\times 8$.",
+        "Rule — Order of operations (multiplication before addition): Multiply $12 \\times 8$ first to get $96$, giving $30 + 96$.",
+        "Rule — Addition: Add $30$ and $96$ to get the final value: $126$."
+      ]
+    },
+    {
+      "id": "equations-and-solutions-we-kkvoutej",
+      "conceptIds": [
+        "equations-and-solutions"
+      ],
+      "problem": "Check whether $x = 5$ is a solution to the equation $3x + 5 = 20$.",
+      "steps": [
+        "Write the original equation: $3x + 5 = 20$.",
+        "Rule (substitution): Replace the variable $x$ on the left side with $5$ to get $3 \times 5 + 5$.",
+        "Rule (order of operations — multiplication before addition): Multiply $3 \times 5 = 15$, so the left side becomes $15 + 5$.",
+        "Rule (addition): Add $15 + 5 = 20$.",
+        "Compare both sides: the left side is $20$ and the right side is $20$. Because $20 = 20$ is a true statement, $x = 5$ is the solution."
+      ]
+    },
+    {
+      "id": "equations-and-solutions-we-8d3zci8g",
+      "conceptIds": [
+        "equations-and-solutions"
+      ],
+      "problem": "Verify that $x = 3$ is the solution to the equation $5x - 4 = 2x + 5$.",
+      "steps": [
+        "Write the original equation: $5x - 4 = 2x + 5$.",
+        "Rule (substitution on the left side): Replace $x$ with $3$ in $5x - 4$ to get $5 \times 3 - 4$.",
+        "Rule (order of operations — multiplication before subtraction): Multiply $5 \times 3 = 15$, then subtract $15 - 4 = 11$. The left side equals $11$.",
+        "Rule (substitution on the right side): Replace $x$ with $3$ in $2x + 5$ to get $2 \times 3 + 5$.",
+        "Rule (order of operations — multiplication before addition): Multiply $2 \times 3 = 6$, then add $6 + 5 = 11$. The right side equals $11$.",
+        "Compare both sides: left side $= 11$ and right side $= 11$. Since they match, $x = 3$ is verified as the solution."
+      ]
+    },
+    {
+      "id": "solving-one-step-equations-we-pgzq5o6l",
+      "conceptIds": [
+        "solving-one-step-equations"
+      ],
+      "problem": "Solve the equation $x + 7 = 12$ and check your answer.",
+      "steps": [
+        "Start with the given equation: $x + 7 = 12$.",
+        "Apply the inverse operation of addition (rule: whatever you do to one side, do to the other) by subtracting 7 from both sides: $x + 7 - 7 = 12 - 7$.",
+        "Simplify both sides to isolate the variable: $x = 5$.",
+        "Check by substituting $5$ back into the original equation: $5 + 7 = 12$, which is true."
+      ]
+    },
+    {
+      "id": "solving-one-step-equations-we-db1b7w9d",
+      "conceptIds": [
+        "solving-one-step-equations"
+      ],
+      "problem": "Solve the equation $x - 6 = 15$ and check your answer.",
+      "steps": [
+        "Start with the given equation: $x - 6 = 15$.",
+        "Apply the inverse operation of subtraction (rule: whatever you do to one side, do to the other) by adding 6 to both sides: $x - 6 + 6 = 15 + 6$.",
+        "Simplify both sides to isolate the variable: $x = 21$.",
+        "Check by substituting $21$ back into the original equation: $21 - 6 = 15$, which is true."
+      ]
+    },
+    {
+      "id": "solving-two-step-equations-we-odzh45j9",
+      "conceptIds": [
+        "solving-two-step-equations"
+      ],
+      "problem": "Solve the equation $3x + 5 = 20$ and check your answer.",
+      "steps": [
+        "Start with the original equation: $3x + 5 = 20$.",
+        "Step 1 (Undo addition using the inverse operation and balance rule): Subtract $5$ from both sides: $3x + 5 - 5 = 20 - 5$.",
+        "Simplify both sides: $3x = 15$.",
+        "Step 2 (Undo multiplication using the inverse operation and balance rule): Divide both sides by $3$: $\\frac{3x}{3} = \\frac{15}{3}$.",
+        "Simplify both sides to find the solution: $x = 5$.",
+        "Check the solution by substituting $x = 5$ into the original equation: $3 \\times 5 + 5 = 15 + 5 = 20$. Both sides equal $20$, so $x = 5$ is correct."
+      ]
+    },
+    {
+      "id": "solving-two-step-equations-we-6sm121ep",
+      "conceptIds": [
+        "solving-two-step-equations"
+      ],
+      "problem": "Solve the equation $\\frac{x}{2} + 3 = 8$ and check your answer.",
+      "steps": [
+        "Start with the original equation: $\\frac{x}{2} + 3 = 8$.",
+        "Step 1 (Undo addition using the inverse operation and balance rule): Subtract $3$ from both sides: $\\frac{x}{2} + 3 - 3 = 8 - 3$.",
+        "Simplify both sides: $\\frac{x}{2} = 5$.",
+        "Step 2 (Undo division using the inverse operation and balance rule): Multiply both sides by $2$: $\\frac{x}{2} \\times 2 = 5 \\times 2$.",
+        "Simplify both sides to find the solution: $x = 10$.",
+        "Check the solution by substituting $x = 10$ into the original equation: $\\frac{10}{2} + 3 = 5 + 3 = 8$. Both sides equal $8$, so $x = 10$ is correct."
+      ]
+    },
+    {
+      "id": "solving-equations-with-variables-on-both-we-lif6o6kj",
+      "conceptIds": [
+        "solving-equations-with-variables-on-both-sides"
+      ],
+      "problem": "Solve the equation $5x - 4 = 2x + 5$ and check your answer.",
+      "steps": [
+        "Start with the original equation: $5x - 4 = 2x + 5$.",
+        "Collect the variable terms on one side by moving the smaller term ($2x$). Use the balance rule to subtract $2x$ from both sides: $5x - 2x - 4 = 2x - 2x + 5$.",
+        "Simplify both sides: $3x - 4 = 5$.",
+        "Solve the two-step equation in reverse order. Undo subtracting $4$ by using the inverse operation (add $4$ to both sides): $3x - 4 + 4 = 5 + 4$.",
+        "Simplify both sides: $3x = 9$.",
+        "Undo multiplying by $3$ by using the inverse operation (divide both sides by $3$): $\\frac{3x}{3} = \\frac{9}{3}$.",
+        "Simplify to find the solution: $x = 3$.",
+        "Check in the original equation by evaluating the left side when $x = 3$ (multiplication before subtraction): $5 \\times 3 - 4 = 15 - 4 = 11$.",
+        "Evaluate the right side when $x = 3$ (multiplication before addition): $2 \\times 3 + 5 = 6 + 5 = 11$.",
+        "Both sides equal $11$. They match, so $x = 3$ is correct."
+      ]
+    },
+    {
+      "id": "solving-equations-with-variables-on-both-we-93ur75ef",
+      "conceptIds": [
+        "solving-equations-with-variables-on-both-sides"
+      ],
+      "problem": "Solve the equation $8x - 5 = 3x + 15$ and check your answer.",
+      "steps": [
+        "Start with the original equation: $8x - 5 = 3x + 15$.",
+        "Collect the variable terms on one side by moving the smaller term ($3x$) to keep the coefficient positive. Subtract $3x$ from both sides (balance rule): $8x - 3x - 5 = 3x - 3x + 15$.",
+        "Simplify both sides: $5x - 5 = 15$.",
+        "Solve the two-step equation in reverse order. Undo subtracting $5$ by adding $5$ to both sides (inverse operation): $5x - 5 + 5 = 15 + 5$.",
+        "Simplify both sides: $5x = 20$.",
+        "Undo multiplying by $5$ by dividing both sides by $5$ (inverse operation): $\\frac{5x}{5} = \\frac{20}{5}$.",
+        "Simplify to find the solution: $x = 4$.",
+        "Check in the original equation by evaluating the left side when $x = 4$ (order of operations): $8 \\times 4 - 5 = 32 - 5 = 27$.",
+        "Evaluate the right side when $x = 4$ (order of operations): $3 \\times 4 + 15 = 12 + 15 = 27$.",
+        "Both sides equal $27$. They match, so $x = 4$ is correct."
+      ]
+    },
+    {
+      "id": "word-problems-with-linear-equations-we-0kcdd859",
+      "conceptIds": [
+        "word-problems-with-linear-equations"
+      ],
+      "problem": "A ride has a fixed fee of $30$ plus $12$ per kilometre. If the ride cost $126$, how many kilometres was the ride?",
+      "steps": [
+        "Step 1 (Define a variable): Let $k$ be the number of kilometres.",
+        "Step 2 (Write an equation): A fixed fee of $30$ plus $12$ per kilometre gives the expression $30 + 12k$. Since the ride cost $126$, the equation is $30 + 12k = 126$.",
+        "Step 3a (Solve - undo addition): Subtract $30$ from both sides to keep the balance: $30 + 12k - 30 = 126 - 30$, which gives $12k = 96$.",
+        "Step 3b (Solve - undo multiplication): Divide both sides by $12$: $\\frac{12k}{12} = \\frac{96}{12}$, so $k = 8$.",
+        "Step 4 (Check in the story): $8\\text{ km}$ at $12$ per kilometre costs $12 \\times 8 = 96$. Adding the fixed fee of $30$ gives $96 + 30 = 126$. It works.",
+        "Answer: The ride was $8\\text{ km}$."
+      ]
+    },
+    {
+      "id": "word-problems-with-linear-equations-we-uielx111",
+      "conceptIds": [
+        "word-problems-with-linear-equations"
+      ],
+      "problem": "4 less than 3 times a number is 14. Find the number.",
+      "steps": [
+        "Step 1 (Define a variable): Let $a$ be the unknown number.",
+        "Step 2 (Write an equation): '3 times a number' is $3a$, and '4 less than' that is $3a - 4$. The word 'is' means equals, so the equation is $3a - 4 = 14$.",
+        "Step 3a (Solve - undo subtraction): Add $4$ to both sides to keep the balance: $3a - 4 + 4 = 14 + 4$, which gives $3a = 18$.",
+        "Step 3b (Solve - undo multiplication): Divide both sides by $3$: $\\frac{3a}{3} = \\frac{18}{3}$, so $a = 6$.",
+        "Step 4 (Check in the story): $3$ times $6$ is $3 \\times 6 = 18$. Then $4$ less than $18$ is $18 - 4 = 14$. It works.",
+        "Answer: The number is $6$."
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "id": "variables-and-algebraic-expressions-diagram",
+      "conceptId": "variables-and-algebraic-expressions",
+      "format": "svg",
+      "content": "<svg viewBox=\"0 0 600 280\" xmlns=\"http://www.w3.org/2000/svg\" font-family=\"sans-serif\"><title>Anatomy of an Algebraic Expression</title><desc>Diagram breaking down the algebraic expression 3a - 4 into its parts: numbers, variable, operation, hidden multiplication, and no equals sign.</desc><text x=\"300\" y=\"32\" text-anchor=\"middle\" font-size=\"18\" font-weight=\"bold\" fill=\"currentColor\">Anatomy of an Algebraic Expression</text><text x=\"160\" y=\"64\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"bold\" fill=\"#d97706\">Hidden multiplication (3 &#215; a)</text><path d=\"M 125 90 Q 160 68 195 90\" fill=\"none\" stroke=\"#d97706\" stroke-width=\"2.5\"/><rect x=\"95\" y=\"96\" width=\"60\" height=\"76\" rx=\"8\" fill=\"none\" stroke=\"#2563eb\" stroke-width=\"2.5\"/><text x=\"125\" y=\"152\" text-anchor=\"middle\" font-size=\"52\" font-weight=\"bold\" fill=\"#2563eb\">3</text><rect x=\"165\" y=\"96\" width=\"60\" height=\"76\" rx=\"8\" fill=\"none\" stroke=\"#16a34a\" stroke-width=\"2.5\"/><text x=\"195\" y=\"152\" text-anchor=\"middle\" font-size=\"52\" font-weight=\"bold\" font-style=\"italic\" fill=\"#16a34a\">a</text><rect x=\"250\" y=\"96\" width=\"60\" height=\"76\" rx=\"8\" fill=\"none\" stroke=\"#9333ea\" stroke-width=\"2.5\"/><text x=\"280\" y=\"150\" text-anchor=\"middle\" font-size=\"52\" font-weight=\"bold\" fill=\"#9333ea\">&#8722;</text><rect x=\"335\" y=\"96\" width=\"60\" height=\"76\" rx=\"8\" fill=\"none\" stroke=\"#2563eb\" stroke-width=\"2.5\"/><text x=\"365\" y=\"152\" text-anchor=\"middle\" font-size=\"52\" font-weight=\"bold\" fill=\"#2563eb\">4</text><line x1=\"125\" y1=\"172\" x2=\"125\" y2=\"200\" stroke=\"#2563eb\" stroke-width=\"2\"/><text x=\"125\" y=\"218\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"bold\" fill=\"#2563eb\">Number</text><line x1=\"195\" y1=\"172\" x2=\"195\" y2=\"234\" stroke=\"#16a34a\" stroke-width=\"2\"/><text x=\"195\" y=\"252\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"bold\" fill=\"#16a34a\">Variable</text><text x=\"195\" y=\"268\" text-anchor=\"middle\" font-size=\"12\" fill=\"currentColor\">(unknown number)</text><line x1=\"280\" y1=\"172\" x2=\"280\" y2=\"200\" stroke=\"#9333ea\" stroke-width=\"2\"/><text x=\"280\" y=\"218\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"bold\" fill=\"#9333ea\">Operation</text><line x1=\"365\" y1=\"172\" x2=\"365\" y2=\"200\" stroke=\"#2563eb\" stroke-width=\"2\"/><text x=\"365\" y=\"218\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"bold\" fill=\"#2563eb\">Number</text><circle cx=\"500\" cy=\"134\" r=\"32\" fill=\"none\" stroke=\"#dc2626\" stroke-width=\"3\"/><text x=\"500\" y=\"148\" text-anchor=\"middle\" font-size=\"44\" font-weight=\"bold\" fill=\"currentColor\">=</text><line x1=\"477\" y1=\"111\" x2=\"523\" y2=\"157\" stroke=\"#dc2626\" stroke-width=\"3\"/><text x=\"500\" y=\"192\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"bold\" fill=\"#dc2626\">No equals sign</text><text x=\"500\" y=\"210\" text-anchor=\"middle\" font-size=\"12\" fill=\"currentColor\">in an expression</text></svg>",
+      "alt": "A breakdown of the algebraic expression 3a minus 4: 3 and 4 are labeled as numbers, the letter a is labeled as a variable representing an unknown number, the minus sign is labeled as an operation, an arch between 3 and a shows hidden multiplication (3 times a), and a crossed-out equals sign reminds you that an expression never has an equals sign."
+    },
+    {
+      "id": "equations-and-solutions-diagram",
+      "conceptId": "equations-and-solutions",
+      "format": "svg",
+      "content": "<svg viewBox=\"0 0 600 420\" xmlns=\"http://www.w3.org/2000/svg\">\n  <defs>\n    <marker id=\"arrow\" viewBox=\"0 0 10 10\" refX=\"6\" refY=\"5\" markerWidth=\"6\" markerHeight=\"6\" orient=\"auto-start-reverse\">\n      <path d=\"M 0 1 L 10 5 L 0 9 z\" fill=\"currentColor\"/>\n    </marker>\n  </defs>\n\n  <text x=\"300\" y=\"35\" text-anchor=\"middle\" font-family=\"sans-serif\" font-size=\"20\" font-weight=\"bold\" fill=\"currentColor\">Equation: Two Expressions Are Equal</text>\n\n  <rect x=\"110\" y=\"55\" width=\"135\" height=\"60\" rx=\"8\" fill=\"none\" stroke=\"#3b82f6\" stroke-width=\"2.5\"/>\n  <text x=\"177\" y=\"75\" text-anchor=\"middle\" font-family=\"sans-serif\" font-size=\"13\" font-weight=\"bold\" fill=\"#3b82f6\">Left Expression</text>\n  <text x=\"177\" y=\"103\" text-anchor=\"middle\" font-family=\"sans-serif\" font-size=\"24\" font-weight=\"bold\" fill=\"currentColor\">3a &#8722; 4</text>\n\n  <text x=\"300\" y=\"102\" text-anchor=\"middle\" font-family=\"sans-serif\" font-size=\"28\" font-weight=\"bold\" fill=\"currentColor\">=</text>\n\n  <rect x=\"355\" y=\"55\" width=\"135\" height=\"60\" rx=\"8\" fill=\"none\" stroke=\"#8b5cf6\" stroke-width=\"2.5\"/>\n  <text x=\"422\" y=\"75\" text-anchor=\"middle\" font-family=\"sans-serif\" font-size=\"13\" font-weight=\"bold\" fill=\"#8b5cf6\">Right Expression</text>\n  <text x=\"422\" y=\"103\" text-anchor=\"middle\" font-family=\"sans-serif\" font-size=\"24\" font-weight=\"bold\" fill=\"currentColor\">14</text>\n\n  <path d=\"M 177 125 L 155 150\" stroke=\"currentColor\" stroke-width=\"1.5\" marker-end=\"url(#arrow)\"/>\n  <path d=\"M 422 125 L 445 150\" stroke=\"currentColor\" stroke-width=\"1.5\" marker-end=\"url(#arrow)\"/>\n\n  <line x1=\"90\" y1=\"160\" x2=\"220\" y2=\"160\" stroke=\"#3b82f6\" stroke-width=\"4\" stroke-linecap=\"round\"/>\n  <path d=\"M 105 160 L 155 185 L 205 160\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/>\n\n  <line x1=\"380\" y1=\"160\" x2=\"510\" y2=\"160\" stroke=\"#8b5cf6\" stroke-width=\"4\" stroke-linecap=\"round\"/>\n  <path d=\"M 395 160 L 445 185 L 495 160\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/>\n\n  <line x1=\"155\" y1=\"185\" x2=\"445\" y2=\"185\" stroke=\"currentColor\" stroke-width=\"5\" stroke-linecap=\"round\"/>\n\n  <polygon points=\"300,188 282,222 318,222\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linejoin=\"round\"/>\n  <text x=\"300\" y=\"217\" text-anchor=\"middle\" font-family=\"sans-serif\" font-size=\"18\" font-weight=\"bold\" fill=\"currentColor\">=</text>\n\n  <rect x=\"45\" y=\"245\" width=\"510\" height=\"155\" rx=\"12\" fill=\"none\" stroke=\"#10b981\" stroke-width=\"2.5\"/>\n  <text x=\"300\" y=\"273\" text-anchor=\"middle\" font-family=\"sans-serif\" font-size=\"17\" font-weight=\"bold\" fill=\"#10b981\">Check Solution: Substitute a = 6</text>\n\n  <text x=\"175\" y=\"305\" text-anchor=\"middle\" font-family=\"sans-serif\" font-size=\"16\" fill=\"currentColor\">3(6) &#8722; 4</text>\n  <text x=\"175\" y=\"330\" text-anchor=\"middle\" font-family=\"sans-serif\" font-size=\"16\" fill=\"currentColor\">18 &#8722; 4</text>\n  <text x=\"175\" y=\"358\" text-anchor=\"middle\" font-family=\"sans-serif\" font-size=\"20\" font-weight=\"bold\" fill=\"#3b82f6\">14</text>\n\n  <text x=\"300\" y=\"358\" text-anchor=\"middle\" font-family=\"sans-serif\" font-size=\"22\" font-weight=\"bold\" fill=\"#10b981\">=</text>\n\n  <text x=\"425\" y=\"358\" text-anchor=\"middle\" font-family=\"sans-serif\" font-size=\"20\" font-weight=\"bold\" fill=\"#8b5cf6\">14</text>\n\n  <text x=\"300\" y=\"386\" text-anchor=\"middle\" font-family=\"sans-serif\" font-size=\"15\" font-weight=\"bold\" fill=\"#10b981\">14 = 14 is True (Balanced!) &#8594; a = 6 is the solution</text>\n</svg>",
+      "alt": "A balance scale showing the equation 3a - 4 = 14 with the left expression 3a - 4 on the left pan, the equals sign at the center fulcrum, and the right expression 14 on the right pan. Below the scale, a verification box shows that substituting a = 6 evaluates the left side to 3(6) - 4 = 18 - 4 = 14, matching the right side 14 and keeping the equation balanced."
+    },
+    {
+      "id": "solving-one-step-equations-diagram",
+      "conceptId": "solving-one-step-equations",
+      "format": "svg",
+      "content": "<svg viewBox=\"0 0 600 320\" xmlns=\"http://www.w3.org/2000/svg\" font-family=\"sans-serif\"><title>Solving a One-Step Equation</title><desc>A balance scale showing x + 6 = 15, and subtracting 6 from both sides to get x = 9.</desc><text x=\"300\" y=\"30\" text-anchor=\"middle\" font-size=\"20\" font-weight=\"bold\" fill=\"currentColor\">Keep the Equation Balanced</text><polygon points=\"275,280 325,280 300,220\" fill=\"#64748b\"/><line x1=\"100\" y1=\"220\" x2=\"500\" y2=\"220\" stroke=\"currentColor\" stroke-width=\"6\" stroke-linecap=\"round\"/><circle cx=\"300\" cy=\"220\" r=\"18\" fill=\"#3b82f6\"/><text x=\"300\" y=\"227\" text-anchor=\"middle\" font-size=\"22\" font-weight=\"bold\" fill=\"#ffffff\">=</text><line x1=\"170\" y1=\"220\" x2=\"170\" y2=\"185\" stroke=\"currentColor\" stroke-width=\"4\"/><line x1=\"110\" y1=\"185\" x2=\"230\" y2=\"185\" stroke=\"currentColor\" stroke-width=\"4\"/><line x1=\"430\" y1=\"220\" x2=\"430\" y2=\"185\" stroke=\"currentColor\" stroke-width=\"4\"/><line x1=\"370\" y1=\"185\" x2=\"490\" y2=\"185\" stroke=\"currentColor\" stroke-width=\"4\"/><rect x=\"115\" y=\"135\" width=\"50\" height=\"50\" rx=\"6\" fill=\"#3b82f6\"/><text x=\"140\" y=\"167\" text-anchor=\"middle\" font-size=\"22\" font-weight=\"bold\" fill=\"#ffffff\">x</text><rect x=\"175\" y=\"135\" width=\"50\" height=\"50\" rx=\"6\" fill=\"#10b981\"/><text x=\"200\" y=\"167\" text-anchor=\"middle\" font-size=\"20\" font-weight=\"bold\" fill=\"#ffffff\">+ 6</text><rect x=\"385\" y=\"135\" width=\"90\" height=\"50\" rx=\"6\" fill=\"#f59e0b\"/><text x=\"430\" y=\"167\" text-anchor=\"middle\" font-size=\"22\" font-weight=\"bold\" fill=\"#ffffff\">15</text><rect x=\"165\" y=\"70\" width=\"70\" height=\"36\" rx=\"18\" fill=\"#ef4444\"/><text x=\"200\" y=\"94\" text-anchor=\"middle\" font-size=\"18\" font-weight=\"bold\" fill=\"#ffffff\">- 6</text><path d=\"M200,108 L200,128\" stroke=\"#ef4444\" stroke-width=\"3\"/><polygon points=\"194,125 206,125 200,133\" fill=\"#ef4444\"/><rect x=\"395\" y=\"70\" width=\"70\" height=\"36\" rx=\"18\" fill=\"#ef4444\"/><text x=\"430\" y=\"94\" text-anchor=\"middle\" font-size=\"18\" font-weight=\"bold\" fill=\"#ffffff\">- 6</text><path d=\"M430,108 L430,128\" stroke=\"#ef4444\" stroke-width=\"3\"/><polygon points=\"424,125 436,125 430,133\" fill=\"#ef4444\"/><text x=\"300\" y=\"60\" text-anchor=\"middle\" font-size=\"15\" font-weight=\"bold\" fill=\"currentColor\">Inverse operation on both sides</text><rect x=\"210\" y=\"285\" width=\"180\" height=\"32\" rx=\"8\" fill=\"#3b82f6\"/><text x=\"300\" y=\"307\" text-anchor=\"middle\" font-size=\"18\" font-weight=\"bold\" fill=\"#ffffff\">Result: x = 9</text></svg>",
+      "alt": "A balance scale showing x plus 6 on the left side and 15 on the right side, with an equals sign at the center pivot. Red badges above both sides show subtracting 6 from each side to keep the scale balanced, resulting in x equals 9."
+    },
+    {
+      "id": "solving-two-step-equations-diagram",
+      "conceptId": "solving-two-step-equations",
+      "format": "svg",
+      "content": "<svg viewBox=\"0 0 600 320\" xmlns=\"http://www.w3.org/2000/svg\" font-family=\"sans-serif\">\n  <defs>\n    <marker id=\"arrow-blue\" viewBox=\"0 0 10 10\" refX=\"6\" refY=\"5\" markerWidth=\"6\" markerHeight=\"6\" orient=\"auto-start-reverse\">\n      <path d=\"M 0 1 L 10 5 L 0 9 z\" fill=\"#2563eb\" />\n    </marker>\n    <marker id=\"arrow-green\" viewBox=\"0 0 10 10\" refX=\"6\" refY=\"5\" markerWidth=\"6\" markerHeight=\"6\" orient=\"auto-start-reverse\">\n      <path d=\"M 0 1 L 10 5 L 0 9 z\" fill=\"#16a34a\" />\n    </marker>\n  </defs>\n\n  <text x=\"300\" y=\"30\" text-anchor=\"middle\" font-size=\"18\" font-weight=\"bold\" fill=\"currentColor\">Building vs. Undoing: 3x + 5 = 20</text>\n\n  <text x=\"300\" y=\"62\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"bold\" fill=\"#2563eb\">How the expression was built</text>\n  <path d=\"M 145 115 Q 200 65 250 115\" fill=\"none\" stroke=\"#2563eb\" stroke-width=\"2.5\" marker-end=\"url(#arrow-blue)\" />\n  <text x=\"200\" y=\"82\" text-anchor=\"middle\" font-size=\"15\" font-weight=\"bold\" fill=\"#2563eb\">&#215; 3</text>\n\n  <path d=\"M 345 115 Q 400 65 450 115\" fill=\"none\" stroke=\"#2563eb\" stroke-width=\"2.5\" marker-end=\"url(#arrow-blue)\" />\n  <text x=\"400\" y=\"82\" text-anchor=\"middle\" font-size=\"15\" font-weight=\"bold\" fill=\"#2563eb\">+ 5</text>\n\n  <rect x=\"45\" y=\"120\" width=\"110\" height=\"60\" rx=\"10\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" />\n  <text x=\"100\" y=\"147\" text-anchor=\"middle\" font-size=\"18\" font-weight=\"bold\" fill=\"currentColor\">x</text>\n  <text x=\"100\" y=\"169\" text-anchor=\"middle\" font-size=\"15\" font-weight=\"bold\" fill=\"#16a34a\">= 5</text>\n\n  <rect x=\"245\" y=\"120\" width=\"110\" height=\"60\" rx=\"10\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" />\n  <text x=\"300\" y=\"147\" text-anchor=\"middle\" font-size=\"18\" font-weight=\"bold\" fill=\"currentColor\">3x</text>\n  <text x=\"300\" y=\"169\" text-anchor=\"middle\" font-size=\"15\" font-weight=\"bold\" fill=\"#16a34a\">= 15</text>\n\n  <rect x=\"445\" y=\"120\" width=\"110\" height=\"60\" rx=\"10\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" />\n  <text x=\"500\" y=\"147\" text-anchor=\"middle\" font-size=\"18\" font-weight=\"bold\" fill=\"currentColor\">3x + 5</text>\n  <text x=\"500\" y=\"169\" text-anchor=\"middle\" font-size=\"15\" font-weight=\"bold\" fill=\"currentColor\">= 20</text>\n\n  <path d=\"M 455 185 Q 400 235 350 185\" fill=\"none\" stroke=\"#16a34a\" stroke-width=\"2.5\" marker-end=\"url(#arrow-green)\" />\n  <text x=\"400\" y=\"230\" text-anchor=\"middle\" font-size=\"15\" font-weight=\"bold\" fill=\"#16a34a\">Step 1: &#8722; 5</text>\n\n  <path d=\"M 255 185 Q 200 235 150 185\" fill=\"none\" stroke=\"#16a34a\" stroke-width=\"2.5\" marker-end=\"url(#arrow-green)\" />\n  <text x=\"200\" y=\"230\" text-anchor=\"middle\" font-size=\"15\" font-weight=\"bold\" fill=\"#16a34a\">Step 2: &#247; 3</text>\n\n  <text x=\"300\" y=\"265\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"bold\" fill=\"#16a34a\">Undo in reverse order (do the same to both sides)</text>\n  <text x=\"300\" y=\"295\" text-anchor=\"middle\" font-size=\"14\" fill=\"currentColor\">Check: 3 &#215; 5 + 5 = 15 + 5 = 20</text>\n</svg>",
+      "alt": "A flow diagram for 3x + 5 = 20 showing three boxes from left to right: x, 3x, and 3x + 5. Top arrows going right show how the expression is built: multiply by 3, then add 5. Bottom arrows going left show how to solve in reverse order: Step 1 subtract 5 to get 3x = 15, then Step 2 divide by 3 to get x = 5."
+    },
+    {
+      "id": "solving-equations-with-variables-on-both-sides-diagram",
+      "conceptId": "solving-equations-with-variables-on-both-sides",
+      "format": "svg",
+      "content": "<svg viewBox=\"0 0 600 430\" xmlns=\"http://www.w3.org/2000/svg\" font-family=\"sans-serif\">\n  <defs>\n    <marker id=\"arrow-blue\" viewBox=\"0 0 10 10\" refX=\"6\" refY=\"5\" markerWidth=\"6\" markerHeight=\"6\" orient=\"auto\">\n      <path d=\"M 0 1 L 10 5 L 0 9 z\" fill=\"#2563eb\"/>\n    </marker>\n    <marker id=\"arrow-green\" viewBox=\"0 0 10 10\" refX=\"6\" refY=\"5\" markerWidth=\"6\" markerHeight=\"6\" orient=\"auto\">\n      <path d=\"M 0 1 L 10 5 L 0 9 z\" fill=\"#16a34a\"/>\n    </marker>\n    <marker id=\"arrow-amber\" viewBox=\"0 0 10 10\" refX=\"6\" refY=\"5\" markerWidth=\"6\" markerHeight=\"6\" orient=\"auto\">\n      <path d=\"M 0 1 L 10 5 L 0 9 z\" fill=\"#d97706\"/>\n    </marker>\n  </defs>\n\n  <line x1=\"380\" y1=\"25\" x2=\"380\" y2=\"405\" stroke=\"#94a3b8\" stroke-width=\"2\" stroke-dasharray=\"6,6\"/>\n\n  <rect x=\"210\" y=\"30\" width=\"340\" height=\"44\" rx=\"8\" fill=\"none\" stroke=\"#94a3b8\" stroke-width=\"1.5\"/>\n  <text x=\"190\" y=\"57\" font-size=\"14\" fill=\"currentColor\" text-anchor=\"end\" font-weight=\"bold\">Start</text>\n  <text x=\"285\" y=\"59\" font-size=\"22\" fill=\"#2563eb\" text-anchor=\"middle\" font-weight=\"bold\">5x</text>\n  <text x=\"335\" y=\"59\" font-size=\"22\" fill=\"currentColor\" text-anchor=\"middle\">&#8722; 4</text>\n  <text x=\"380\" y=\"59\" font-size=\"22\" fill=\"currentColor\" text-anchor=\"middle\">=</text>\n  <text x=\"430\" y=\"59\" font-size=\"22\" fill=\"#2563eb\" text-anchor=\"middle\" font-weight=\"bold\">2x</text>\n  <text x=\"480\" y=\"59\" font-size=\"22\" fill=\"currentColor\" text-anchor=\"middle\">+ 5</text>\n\n  <text x=\"190\" y=\"105\" font-size=\"13\" fill=\"#2563eb\" text-anchor=\"end\" font-weight=\"bold\">1. Collect variables</text>\n  <text x=\"190\" y=\"122\" font-size=\"12\" fill=\"currentColor\" text-anchor=\"end\">(subtract smaller term)</text>\n  <path d=\"M 285 78 L 285 130\" stroke=\"#2563eb\" stroke-width=\"2\" marker-end=\"url(#arrow-blue)\"/>\n  <text x=\"275\" y=\"110\" font-size=\"16\" fill=\"#2563eb\" text-anchor=\"end\" font-weight=\"bold\">&#8722; 2x</text>\n  <path d=\"M 430 78 L 430 130\" stroke=\"#2563eb\" stroke-width=\"2\" marker-end=\"url(#arrow-blue)\"/>\n  <text x=\"440\" y=\"110\" font-size=\"16\" fill=\"#2563eb\" text-anchor=\"start\" font-weight=\"bold\">&#8722; 2x</text>\n\n  <rect x=\"210\" y=\"138\" width=\"340\" height=\"44\" rx=\"8\" fill=\"none\" stroke=\"#94a3b8\" stroke-width=\"1.5\"/>\n  <text x=\"285\" y=\"167\" font-size=\"22\" fill=\"#2563eb\" text-anchor=\"middle\" font-weight=\"bold\">3x</text>\n  <text x=\"335\" y=\"167\" font-size=\"22\" fill=\"currentColor\" text-anchor=\"middle\">&#8722; 4</text>\n  <text x=\"380\" y=\"167\" font-size=\"22\" fill=\"currentColor\" text-anchor=\"middle\">=</text>\n  <text x=\"480\" y=\"167\" font-size=\"22\" fill=\"currentColor\" text-anchor=\"middle\">5</text>\n\n  <text x=\"190\" y=\"213\" font-size=\"13\" fill=\"#16a34a\" text-anchor=\"end\" font-weight=\"bold\">2. Undo subtraction</text>\n  <text x=\"190\" y=\"230\" font-size=\"12\" fill=\"currentColor\" text-anchor=\"end\">(add 4 to both sides)</text>\n  <path d=\"M 335 186 L 335 238\" stroke=\"#16a34a\" stroke-width=\"2\" marker-end=\"url(#arrow-green)\"/>\n  <text x=\"325\" y=\"218\" font-size=\"16\" fill=\"#16a34a\" text-anchor=\"end\" font-weight=\"bold\">+ 4</text>\n  <path d=\"M 480 186 L 480 238\" stroke=\"#16a34a\" stroke-width=\"2\" marker-end=\"url(#arrow-green)\"/>\n  <text x=\"490\" y=\"218\" font-size=\"16\" fill=\"#16a34a\" text-anchor=\"start\" font-weight=\"bold\">+ 4</text>\n\n  <rect x=\"210\" y=\"246\" width=\"340\" height=\"44\" rx=\"8\" fill=\"none\" stroke=\"#94a3b8\" stroke-width=\"1.5\"/>\n  <text x=\"285\" y=\"275\" font-size=\"22\" fill=\"#2563eb\" text-anchor=\"middle\" font-weight=\"bold\">3x</text>\n  <text x=\"380\" y=\"275\" font-size=\"22\" fill=\"currentColor\" text-anchor=\"middle\">=</text>\n  <text x=\"480\" y=\"275\" font-size=\"22\" fill=\"currentColor\" text-anchor=\"middle\">9</text>\n\n  <text x=\"190\" y=\"321\" font-size=\"13\" fill=\"#d97706\" text-anchor=\"end\" font-weight=\"bold\">3. Undo multiplication</text>\n  <text x=\"190\" y=\"338\" font-size=\"12\" fill=\"currentColor\" text-anchor=\"end\">(divide both sides by 3)</text>\n  <path d=\"M 285 294 L 285 346\" stroke=\"#d97706\" stroke-width=\"2\" marker-end=\"url(#arrow-amber)\"/>\n  <text x=\"275\" y=\"326\" font-size=\"16\" fill=\"#d97706\" text-anchor=\"end\" font-weight=\"bold\">&#247; 3</text>\n  <path d=\"M 480 294 L 480 346\" stroke=\"#d97706\" stroke-width=\"2\" marker-end=\"url(#arrow-amber)\"/>\n  <text x=\"490\" y=\"326\" font-size=\"16\" fill=\"#d97706\" text-anchor=\"start\" font-weight=\"bold\">&#247; 3</text>\n\n  <rect x=\"210\" y=\"354\" width=\"340\" height=\"44\" rx=\"8\" fill=\"none\" stroke=\"#16a34a\" stroke-width=\"2.5\"/>\n  <text x=\"190\" y=\"381\" font-size=\"14\" fill=\"#16a34a\" text-anchor=\"end\" font-weight=\"bold\">Solution</text>\n  <text x=\"285\" y=\"383\" font-size=\"22\" fill=\"#16a34a\" text-anchor=\"middle\" font-weight=\"bold\">x</text>\n  <text x=\"380\" y=\"383\" font-size=\"22\" fill=\"currentColor\" text-anchor=\"middle\">=</text>\n  <text x=\"480\" y=\"383\" font-size=\"22\" fill=\"#16a34a\" text-anchor=\"middle\" font-weight=\"bold\">3</text>\n</svg>",
+      "alt": "Step-by-step balance diagram showing how to solve 5x - 4 = 2x + 5: first subtract 2x from both sides to get 3x - 4 = 5, then add 4 to both sides to get 3x = 9, and finally divide both sides by 3 to get x = 3."
+    },
+    {
+      "id": "word-problems-with-linear-equations-diagram",
+      "conceptId": "word-problems-with-linear-equations",
+      "format": "svg",
+      "content": "<svg viewBox=\"0 0 380 420\" xmlns=\"http://www.w3.org/2000/svg\"><title>4 Steps to Solve a Linear Word Problem</title><desc>A vertical four-step chart showing how to solve a word problem: 1. Define a variable, 2. Write an equation, 3. Solve the equation, and 4. Check in the story.</desc><g transform=\"translate(15, 10)\"><rect x=\"0\" y=\"0\" width=\"350\" height=\"75\" rx=\"8\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/><circle cx=\"30\" cy=\"38\" r=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/><text x=\"30\" y=\"44\" text-anchor=\"middle\" font-family=\"sans-serif\" font-size=\"16\" font-weight=\"bold\" fill=\"currentColor\">1</text><text x=\"60\" y=\"28\" font-family=\"sans-serif\" font-size=\"15\" font-weight=\"bold\" fill=\"currentColor\">Define a variable</text><text x=\"60\" y=\"52\" font-family=\"sans-serif\" font-size=\"14\" fill=\"currentColor\">Let k = number of kilometres</text></g><g><line x1=\"190\" y1=\"85\" x2=\"190\" y2=\"108\" stroke=\"currentColor\" stroke-width=\"2\"/><polygon points=\"184,104 196,104 190,113\" fill=\"currentColor\"/></g><g transform=\"translate(15, 115)\"><rect x=\"0\" y=\"0\" width=\"350\" height=\"80\" rx=\"8\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/><circle cx=\"30\" cy=\"40\" r=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/><text x=\"30\" y=\"46\" text-anchor=\"middle\" font-family=\"sans-serif\" font-size=\"16\" font-weight=\"bold\" fill=\"currentColor\">2</text><text x=\"60\" y=\"26\" font-family=\"sans-serif\" font-size=\"15\" font-weight=\"bold\" fill=\"currentColor\">Write an equation</text><text x=\"60\" y=\"47\" font-family=\"sans-serif\" font-size=\"13\" fill=\"currentColor\">Keywords for &quot;=&quot; : is, total, altogether, costs</text><text x=\"60\" y=\"67\" font-family=\"sans-serif\" font-size=\"14\" font-weight=\"bold\" fill=\"currentColor\">30 + 12k = 126</text></g><g><line x1=\"190\" y1=\"195\" x2=\"190\" y2=\"218\" stroke=\"currentColor\" stroke-width=\"2\"/><polygon points=\"184,214 196,214 190,223\" fill=\"currentColor\"/></g><g transform=\"translate(15, 225)\"><rect x=\"0\" y=\"0\" width=\"350\" height=\"80\" rx=\"8\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/><circle cx=\"30\" cy=\"40\" r=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/><text x=\"30\" y=\"46\" text-anchor=\"middle\" font-family=\"sans-serif\" font-size=\"16\" font-weight=\"bold\" fill=\"currentColor\">3</text><text x=\"60\" y=\"26\" font-family=\"sans-serif\" font-size=\"15\" font-weight=\"bold\" fill=\"currentColor\">Solve the equation</text><text x=\"60\" y=\"47\" font-family=\"sans-serif\" font-size=\"13\" fill=\"currentColor\">Subtract 30:  12k = 96</text><text x=\"60\" y=\"67\" font-family=\"sans-serif\" font-size=\"14\" font-weight=\"bold\" fill=\"currentColor\">Divide by 12:  k = 8</text></g><g><line x1=\"190\" y1=\"305\" x2=\"190\" y2=\"328\" stroke=\"currentColor\" stroke-width=\"2\"/><polygon points=\"184,324 196,324 190,333\" fill=\"currentColor\"/></g><g transform=\"translate(15, 335)\"><rect x=\"0\" y=\"0\" width=\"350\" height=\"75\" rx=\"8\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/><circle cx=\"30\" cy=\"38\" r=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/><text x=\"30\" y=\"44\" text-anchor=\"middle\" font-family=\"sans-serif\" font-size=\"16\" font-weight=\"bold\" fill=\"currentColor\">4</text><text x=\"60\" y=\"26\" font-family=\"sans-serif\" font-size=\"15\" font-weight=\"bold\" fill=\"currentColor\">Check in the story &amp; include unit</text><text x=\"60\" y=\"46\" font-family=\"sans-serif\" font-size=\"13\" fill=\"currentColor\">Check: 30 + 12(8) = 30 + 96 = 126</text><text x=\"60\" y=\"65\" font-family=\"sans-serif\" font-size=\"14\" font-weight=\"bold\" fill=\"currentColor\">Answer: The ride was 8 km.</text></g></svg>",
+      "alt": "A four-step vertical flowchart showing how to solve a word problem: Step 1 defines the variable k as kilometres; Step 2 translates keywords into the equation 30 + 12k = 126; Step 3 solves for k to get 8; Step 4 checks 30 + 12(8) = 126 and states the final answer with its unit as 8 km."
+    }
+  ]
+}

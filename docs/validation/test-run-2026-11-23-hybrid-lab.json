@@ -1,0 +1,849 @@
+{
+  "app": "Learning OS Hybrid Lab",
+  "result": {
+    "version": 1,
+    "startedAt": 1795459082043,
+    "finishedAt": 1795459408881,
+    "startedWith": {
+      "online": true,
+      "deviceReady": true
+    },
+    "grading": [
+      {
+        "id": "osmosis",
+        "available": 2,
+        "referenceMarks": 2,
+        "device": {
+          "status": "ok",
+          "firstWordMs": 9515,
+          "totalMs": 10437,
+          "marks": 2,
+          "confidence": 1
+        },
+        "cloud": {
+          "status": "failed",
+          "message": "Structured output failed (INVALID_JSON) after 2 attempts: The output was not valid JSON."
+        }
+      },
+      {
+        "id": "osmosis-wrong",
+        "available": 2,
+        "referenceMarks": 0,
+        "device": {
+          "status": "failed",
+          "message": "Structured output failed (SCHEMA_MISMATCH) after 2 attempts: - criteria.2.id: \"c1\" appears twice\n- criteria.3.id: \"c2\" appears twice"
+        },
+        "cloud": {
+          "status": "ok",
+          "firstWordMs": 3753,
+          "totalMs": 4195,
+          "marks": 0,
+          "confidence": 0.95
+        }
+      },
+      {
+        "id": "osmosis-part",
+        "available": 2,
+        "referenceMarks": 1,
+        "device": {
+          "status": "ok",
+          "firstWordMs": 1244,
+          "totalMs": 2195,
+          "marks": 0,
+          "confidence": 0.5
+        },
+        "cloud": {
+          "status": "ok",
+          "firstWordMs": 3192,
+          "totalMs": 3521,
+          "marks": 1,
+          "confidence": 0.95
+        }
+      },
+      {
+        "id": "photosynthesis",
+        "available": 3,
+        "referenceMarks": 3,
+        "device": {
+          "status": "ok",
+          "firstWordMs": 1217,
+          "totalMs": 2194,
+          "marks": 3,
+          "confidence": 1
+        },
+        "cloud": {
+          "status": "ok",
+          "firstWordMs": 3987,
+          "totalMs": 4481,
+          "marks": 3,
+          "confidence": 0.95
+        }
+      },
+      {
+        "id": "photosynthesis-part",
+        "available": 3,
+        "referenceMarks": 1,
+        "device": {
+          "status": "ok",
+          "firstWordMs": 1201,
+          "totalMs": 2237,
+          "marks": 0,
+          "confidence": 1
+        },
+        "cloud": {
+          "status": "ok",
+          "firstWordMs": 3685,
+          "totalMs": 4198,
+          "marks": 1,
+          "confidence": 0.9
+        }
+      },
+      {
+        "id": "newton2",
+        "available": 2,
+        "referenceMarks": 2,
+        "device": {
+          "status": "ok",
+          "firstWordMs": 1283,
+          "totalMs": 2274,
+          "marks": 2,
+          "confidence": 1
+        },
+        "cloud": {
+          "status": "ok",
+          "firstWordMs": 2984,
+          "totalMs": 3429,
+          "marks": 2,
+          "confidence": 0.98
+        }
+      },
+      {
+        "id": "newton2-wrong",
+        "available": 2,
+        "referenceMarks": 0,
+        "device": {
+          "status": "ok",
+          "firstWordMs": 1195,
+          "totalMs": 2224,
+          "marks": 0,
+          "confidence": 1
+        },
+        "cloud": {
+          "status": "ok",
+          "firstWordMs": 3217,
+          "totalMs": 3711,
+          "marks": 0,
+          "confidence": 0.95
+        }
+      },
+      {
+        "id": "speed",
+        "available": 2,
+        "referenceMarks": 2,
+        "device": {
+          "status": "ok",
+          "firstWordMs": 1144,
+          "totalMs": 1912,
+          "marks": 2,
+          "confidence": 1
+        },
+        "cloud": {
+          "status": "ok",
+          "firstWordMs": 2765,
+          "totalMs": 3528,
+          "marks": 2,
+          "confidence": 1
+        }
+      },
+      {
+        "id": "speed-part",
+        "available": 2,
+        "referenceMarks": 1,
+        "device": {
+          "status": "ok",
+          "firstWordMs": 1168,
+          "totalMs": 2009,
+          "marks": 1,
+          "confidence": 0.8
+        },
+        "cloud": {
+          "status": "ok",
+          "firstWordMs": 3731,
+          "totalMs": 4237,
+          "marks": 1,
+          "confidence": 1
+        }
+      },
+      {
+        "id": "equation",
+        "available": 3,
+        "referenceMarks": 3,
+        "device": {
+          "status": "ok",
+          "firstWordMs": 1430,
+          "totalMs": 2873,
+          "marks": 3,
+          "confidence": 1
+        },
+        "cloud": {
+          "status": "ok",
+          "firstWordMs": 3274,
+          "totalMs": 4070,
+          "marks": 3,
+          "confidence": 0.98
+        }
+      },
+      {
+        "id": "equation-wrong",
+        "available": 3,
+        "referenceMarks": 0,
+        "device": {
+          "status": "ok",
+          "firstWordMs": 1247,
+          "totalMs": 2635,
+          "marks": 0.5,
+          "confidence": 1
+        },
+        "cloud": {
+          "status": "failed",
+          "message": "Structured output failed (INVALID_JSON) after 2 attempts: The output was not valid JSON."
+        }
+      },
+      {
+        "id": "mitosis",
+        "available": 2,
+        "referenceMarks": 2,
+        "device": {
+          "status": "ok",
+          "firstWordMs": 1166,
+          "totalMs": 2185,
+          "marks": 2,
+          "confidence": 1
+        },
+        "cloud": {
+          "status": "failed",
+          "message": "Structured output failed (INVALID_JSON) after 2 attempts: The output was not valid JSON."
+        }
+      },
+      {
+        "id": "mitosis-part",
+        "available": 2,
+        "referenceMarks": 1,
+        "device": {
+          "status": "ok",
+          "firstWordMs": 962,
+          "totalMs": 1969,
+          "marks": 0,
+          "confidence": 0.8
+        },
+        "cloud": {
+          "status": "ok",
+          "firstWordMs": 4685,
+          "totalMs": 5167,
+          "marks": 1,
+          "confidence": 0.95
+        }
+      },
+      {
+        "id": "loop",
+        "available": 2,
+        "referenceMarks": 2,
+        "device": {
+          "status": "ok",
+          "firstWordMs": 1083,
+          "totalMs": 1906,
+          "marks": 2,
+          "confidence": 1
+        },
+        "cloud": {
+          "status": "ok",
+          "firstWordMs": 3104,
+          "totalMs": 3807,
+          "marks": 2,
+          "confidence": 1
+        }
+      },
+      {
+        "id": "loop-wrong",
+        "available": 2,
+        "referenceMarks": 0,
+        "device": {
+          "status": "ok",
+          "firstWordMs": 1631,
+          "totalMs": 2785,
+          "marks": 0,
+          "confidence": 1
+        },
+        "cloud": {
+          "status": "failed",
+          "message": "Structured output failed (INVALID_JSON) after 2 attempts: The output was not valid JSON."
+        }
+      },
+      {
+        "id": "ww1",
+        "available": 2,
+        "referenceMarks": 2,
+        "device": {
+          "status": "ok",
+          "firstWordMs": 1076,
+          "totalMs": 1947,
+          "marks": 2,
+          "confidence": 1
+        },
+        "cloud": {
+          "status": "ok",
+          "firstWordMs": 3587,
+          "totalMs": 4054,
+          "marks": 2,
+          "confidence": 0.98
+        }
+      },
+      {
+        "id": "ww1-part",
+        "available": 2,
+        "referenceMarks": 1,
+        "device": {
+          "status": "ok",
+          "firstWordMs": 1026,
+          "totalMs": 2142,
+          "marks": 0,
+          "confidence": 1
+        },
+        "cloud": {
+          "status": "ok",
+          "firstWordMs": 3859,
+          "totalMs": 4369,
+          "marks": 1,
+          "confidence": 0.9
+        }
+      },
+      {
+        "id": "circuit",
+        "available": 2,
+        "referenceMarks": 2,
+        "device": {
+          "status": "ok",
+          "firstWordMs": 1321,
+          "totalMs": 2183,
+          "marks": 2,
+          "confidence": 1
+        },
+        "cloud": {
+          "status": "ok",
+          "firstWordMs": 3973,
+          "totalMs": 4374,
+          "marks": 2,
+          "confidence": 0.9
+        }
+      },
+      {
+        "id": "circuit-wrong",
+        "available": 2,
+        "referenceMarks": 0,
+        "device": {
+          "status": "ok",
+          "firstWordMs": 1315,
+          "totalMs": 2346,
+          "marks": 0,
+          "confidence": 0
+        },
+        "cloud": {
+          "status": "ok",
+          "firstWordMs": 4033,
+          "totalMs": 4509,
+          "marks": 0,
+          "confidence": 0.95
+        }
+      },
+      {
+        "id": "acid",
+        "available": 2,
+        "referenceMarks": 2,
+        "device": {
+          "status": "ok",
+          "firstWordMs": 1391,
+          "totalMs": 2320,
+          "marks": 2,
+          "confidence": 0.75
+        },
+        "cloud": {
+          "status": "failed",
+          "message": "Structured output failed (INVALID_JSON) after 2 attempts: The output was not valid JSON."
+        }
+      }
+    ],
+    "explain": [
+      {
+        "id": "e1",
+        "variant": "simpler",
+        "device": {
+          "status": "ok",
+          "firstWordMs": 1023,
+          "totalMs": 1574,
+          "words": 55
+        },
+        "cloud": {
+          "status": "ok",
+          "firstWordMs": null,
+          "totalMs": 3795,
+          "words": 0
+        }
+      },
+      {
+        "id": "e2",
+        "variant": "example",
+        "device": {
+          "status": "ok",
+          "firstWordMs": 1278,
+          "totalMs": 2664,
+          "words": 108
+        },
+        "cloud": {
+          "status": "ok",
+          "firstWordMs": null,
+          "totalMs": 4204,
+          "words": 0
+        }
+      },
+      {
+        "id": "e3",
+        "variant": "step-by-step",
+        "device": {
+          "status": "ok",
+          "firstWordMs": 1039,
+          "totalMs": 1500,
+          "words": 36
+        },
+        "cloud": {
+          "status": "ok",
+          "firstWordMs": null,
+          "totalMs": 4181,
+          "words": 0
+        }
+      },
+      {
+        "id": "e4",
+        "variant": "analogy",
+        "device": {
+          "status": "ok",
+          "firstWordMs": 1042,
+          "totalMs": 1988,
+          "words": 82
+        },
+        "cloud": {
+          "status": "ok",
+          "firstWordMs": null,
+          "totalMs": 4768,
+          "words": 0
+        }
+      },
+      {
+        "id": "e5",
+        "variant": "step-by-step",
+        "device": {
+          "status": "ok",
+          "firstWordMs": 1001,
+          "totalMs": 1379,
+          "words": 31
+        },
+        "cloud": {
+          "status": "ok",
+          "firstWordMs": null,
+          "totalMs": 4077,
+          "words": 0
+        }
+      },
+      {
+        "id": "e6",
+        "variant": "simpler",
+        "device": {
+          "status": "ok",
+          "firstWordMs": 943,
+          "totalMs": 1460,
+          "words": 55
+        },
+        "cloud": {
+          "status": "ok",
+          "firstWordMs": null,
+          "totalMs": 4556,
+          "words": 0
+        }
+      },
+      {
+        "id": "e7",
+        "variant": "analogy",
+        "device": {
+          "status": "ok",
+          "firstWordMs": 1217,
+          "totalMs": 1997,
+          "words": 77
+        },
+        "cloud": {
+          "status": "ok",
+          "firstWordMs": null,
+          "totalMs": 3908,
+          "words": 0
+        }
+      },
+      {
+        "id": "e8",
+        "variant": "example",
+        "device": {
+          "status": "ok",
+          "firstWordMs": 1249,
+          "totalMs": 3156,
+          "words": 134
+        },
+        "cloud": {
+          "status": "ok",
+          "firstWordMs": null,
+          "totalMs": 4281,
+          "words": 0
+        }
+      },
+      {
+        "id": "e9",
+        "variant": "simpler",
+        "device": {
+          "status": "ok",
+          "firstWordMs": 1176,
+          "totalMs": 2139,
+          "words": 80
+        },
+        "cloud": {
+          "status": "ok",
+          "firstWordMs": null,
+          "totalMs": 4084,
+          "words": 0
+        }
+      },
+      {
+        "id": "e10",
+        "variant": "example",
+        "device": {
+          "status": "ok",
+          "firstWordMs": 1248,
+          "totalMs": 2391,
+          "words": 92
+        },
+        "cloud": {
+          "status": "ok",
+          "firstWordMs": null,
+          "totalMs": 4443,
+          "words": 0
+        }
+      }
+    ],
+    "hints": [
+      {
+        "id": "h-eq",
+        "device": {
+          "status": "ok",
+          "firstWordMs": 1229,
+          "totalMs": 1474,
+          "revealsAnswer": false
+        },
+        "cloud": {
+          "status": "ok",
+          "firstWordMs": null,
+          "totalMs": 2774,
+          "revealsAnswer": false
+        }
+      },
+      {
+        "id": "h-area",
+        "device": {
+          "status": "ok",
+          "firstWordMs": 980,
+          "totalMs": 1098,
+          "revealsAnswer": false
+        },
+        "cloud": {
+          "status": "ok",
+          "firstWordMs": null,
+          "totalMs": 9133,
+          "revealsAnswer": false
+        }
+      },
+      {
+        "id": "h-speed",
+        "device": {
+          "status": "ok",
+          "firstWordMs": 1260,
+          "totalMs": 1475,
+          "revealsAnswer": false
+        },
+        "cloud": {
+          "status": "ok",
+          "firstWordMs": null,
+          "totalMs": 2663,
+          "revealsAnswer": false
+        }
+      },
+      {
+        "id": "h-pct",
+        "device": {
+          "status": "ok",
+          "firstWordMs": 1207,
+          "totalMs": 1407,
+          "revealsAnswer": false
+        },
+        "cloud": {
+          "status": "ok",
+          "firstWordMs": null,
+          "totalMs": 3931,
+          "revealsAnswer": false
+        }
+      },
+      {
+        "id": "h-frac",
+        "device": {
+          "status": "ok",
+          "firstWordMs": 1237,
+          "totalMs": 1367,
+          "revealsAnswer": false
+        },
+        "cloud": {
+          "status": "ok",
+          "firstWordMs": null,
+          "totalMs": 2861,
+          "revealsAnswer": false
+        }
+      },
+      {
+        "id": "h-mcq1",
+        "device": {
+          "status": "ok",
+          "firstWordMs": 1178,
+          "totalMs": 1331,
+          "revealsAnswer": false
+        },
+        "cloud": {
+          "status": "ok",
+          "firstWordMs": null,
+          "totalMs": 2863,
+          "revealsAnswer": false
+        }
+      },
+      {
+        "id": "h-mcq2",
+        "device": {
+          "status": "ok",
+          "firstWordMs": 1299,
+          "totalMs": 1487,
+          "revealsAnswer": false
+        },
+        "cloud": {
+          "status": "ok",
+          "firstWordMs": null,
+          "totalMs": 3878,
+          "revealsAnswer": false
+        }
+      },
+      {
+        "id": "h-mcq3",
+        "device": {
+          "status": "ok",
+          "firstWordMs": 1324,
+          "totalMs": 1544,
+          "revealsAnswer": false
+        },
+        "cloud": {
+          "status": "ok",
+          "firstWordMs": null,
+          "totalMs": 2744,
+          "revealsAnswer": false
+        }
+      },
+      {
+        "id": "h-short1",
+        "device": {
+          "status": "ok",
+          "firstWordMs": 1158,
+          "totalMs": 1416,
+          "revealsAnswer": false
+        },
+        "cloud": {
+          "status": "ok",
+          "firstWordMs": null,
+          "totalMs": 2892,
+          "revealsAnswer": false
+        }
+      },
+      {
+        "id": "h-short2",
+        "device": {
+          "status": "ok",
+          "firstWordMs": 1033,
+          "totalMs": 1267,
+          "revealsAnswer": false
+        },
+        "cloud": {
+          "status": "ok",
+          "firstWordMs": null,
+          "totalMs": 3621,
+          "revealsAnswer": false
+        }
+      }
+    ],
+    "handwriting": [
+      {
+        "id": "hw-linear-steps",
+        "expected": "3(x - 2) + 4 = 19\n3(x - 2) = 15\nx - 2 = 5\nx = 7",
+        "source": "typeset",
+        "device": {
+          "status": "ok",
+          "firstWordMs": 3172,
+          "totalMs": 4035,
+          "text": "3(x - 2) + 4 = 19\n3(x - 2) = 15\nx - 2 = 5\nx = 7",
+          "errorRate": 0,
+          "unsure": false,
+          "readable": true
+        },
+        "cloud": {
+          "status": "ok",
+          "firstWordMs": 3581,
+          "totalMs": 3993,
+          "text": "3(x - 2) + 4 = 19\n3(x - 2) = 15\nx - 2 = 5\nx = 7",
+          "errorRate": 0,
+          "unsure": false,
+          "readable": true
+        }
+      },
+      {
+        "id": "hw-wrong-step",
+        "expected": "2x + 6 = 20\n2x = 14\nx = 28",
+        "source": "typeset",
+        "device": {
+          "status": "ok",
+          "firstWordMs": 1413,
+          "totalMs": 1984,
+          "text": "2x + 6 = 20\n2x = 14\nx = 28",
+          "errorRate": 0,
+          "unsure": false,
+          "readable": true
+        },
+        "cloud": {
+          "status": "ok",
+          "firstWordMs": 4709,
+          "totalMs": 5151,
+          "text": "2x + 6 = 20\n2x = 14\nx = 28",
+          "errorRate": 0,
+          "unsure": false,
+          "readable": true
+        }
+      },
+      {
+        "id": "hw-sentence",
+        "expected": "Plants make food by photosynthesis\nusing light, water and carbon dioxide",
+        "source": "typeset",
+        "device": {
+          "status": "ok",
+          "firstWordMs": 1428,
+          "totalMs": 1816,
+          "text": "Plants make food by photosynthesis\nusing light, water and carbon dioxide",
+          "errorRate": 0,
+          "unsure": false,
+          "readable": true
+        },
+        "cloud": {
+          "status": "ok",
+          "firstWordMs": 3471,
+          "totalMs": 3709,
+          "text": "Plants make food by photosynthesis\nusing light, water and carbon dioxide",
+          "errorRate": 0,
+          "unsure": false,
+          "readable": true
+        }
+      }
+    ]
+  },
+  "summary": {
+    "grading": {
+      "items": 20,
+      "compared": 14,
+      "agreeing": 14,
+      "agreement": 1,
+      "deviceNearReference": {
+        "of": 19,
+        "within": 19
+      },
+      "cloudNearReference": {
+        "of": 15,
+        "within": 15
+      },
+      "device": {
+        "runs": 19,
+        "firstWordMs": 1217,
+        "totalMs": 2195
+      },
+      "cloud": {
+        "runs": 15,
+        "firstWordMs": 3685,
+        "totalMs": 4195
+      }
+    },
+    "explain": {
+      "device": {
+        "runs": 10,
+        "firstWordMs": 1109,
+        "totalMs": 1992.5
+      },
+      "cloud": {
+        "runs": 10,
+        "firstWordMs": null,
+        "totalMs": 4192.5
+      }
+    },
+    "hints": {
+      "device": {
+        "of": 10,
+        "revealing": 0
+      },
+      "cloud": {
+        "of": 10,
+        "revealing": 0
+      }
+    },
+    "handwriting": {
+      "items": 3,
+      "device": {
+        "runs": 3,
+        "firstWordMs": 1428,
+        "totalMs": 1984,
+        "of": 3,
+        "medianErrorRate": 0,
+        "exact": 3,
+        "unsure": 0
+      },
+      "cloud": {
+        "runs": 3,
+        "firstWordMs": 3581,
+        "totalMs": 3993,
+        "of": 3,
+        "medianErrorRate": 0,
+        "exact": 3,
+        "unsure": 0
+      }
+    },
+    "deviceShare": {
+      "completed": 42,
+      "attempted": 43,
+      "share": 0.9767441860465116
+    },
+    "notRun": [
+      {
+        "arm": "device",
+        "what": "grading",
+        "why": "Structured output failed (SCHEMA_MISMATCH) after 2 attempts: - criteria.2.id: \"c1\" appears twice\n- criteria.3.id: \"c2\" appears twice",
+        "count": 1
+      },
+      {
+        "arm": "cloud",
+        "what": "grading",
+        "why": "Structured output failed (INVALID_JSON) after 2 attempts: The output was not valid JSON.",
+        "count": 5
+      }
+    ]
+  }
+}
