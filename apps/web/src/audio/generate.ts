@@ -39,7 +39,7 @@ export class AudioGenerationError extends Error {
 export const AUDIO_MESSAGE: Record<AudioErrorCode, string> = {
   offline: "Making an audio lesson needs a connection. Try again when you're back online.",
   "device-only": "This workspace keeps work on the device, and audio lessons are made in the cloud, so they can't be made here.",
-  limit: "This workspace has used this month's cloud allowance, so no new audio lessons can be made until it renews.",
+  limit: "This workspace has used today's cloud allowance, so no new audio lessons can be made until tomorrow.",
   "tts-unavailable": "The voice model isn't available to this project right now (it may not be on the free plan yet). The pack still works without audio. Try again later.",
   "tts-busy": "The AI service is busy or over its free limit. Wait a few minutes and try again.",
   script: "We couldn't write a usable script for this concept. Try again, or choose the other kind of lesson.",

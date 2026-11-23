@@ -256,7 +256,7 @@ export function Planner() {
             <Button variant="outline" disabled={asking || policy.limitReached || !deviceDays} onClick={() => void rearrange()} className="pointer-coarse:h-11">
               Ask the cloud to rearrange my week
             </Button>
-            {policy.limitReached && <p className="text-caption text-muted-foreground">Your workspace has used this month's cloud allowance.</p>}
+            {policy.limitReached && <p className="text-caption text-muted-foreground">Your workspace has used today's cloud allowance.</p>}
           </div>
         )}
       </section>
