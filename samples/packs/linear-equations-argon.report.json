@@ -1,0 +1,142 @@
+{
+  "buildId": "03f3cd96-f185-44db-b68d-6d8106d04aee",
+  "title": "Linear equations (Argon)",
+  "status": "complete",
+  "tier": "deep",
+  "models": [
+    {
+      "modelClass": "cloudDeep",
+      "name": "gemini-4-argon (credits project fbailogic26vrt-3061)",
+      "calls": 42,
+      "inTokens": 43710,
+      "outTokens": 36949
+    }
+  ],
+  "steps": [
+    {
+      "id": "ingest",
+      "status": "done",
+      "durationMs": 0,
+      "detail": "1 sources, 1 parts, 1 requests"
+    },
+    {
+      "id": "outline",
+      "status": "done",
+      "durationMs": 17392,
+      "detail": "7 concepts found"
+    },
+    {
+      "id": "sections",
+      "status": "done",
+      "durationMs": 114171,
+      "detail": "7 of 7 sections"
+    },
+    {
+      "id": "diagrams",
+      "status": "done",
+      "durationMs": 159459,
+      "detail": "6 diagrams"
+    },
+    {
+      "id": "verify",
+      "status": "done",
+      "durationMs": 253321,
+      "detail": "21 confirmed, 0 to check"
+    },
+    {
+      "id": "assemble",
+      "status": "done",
+      "durationMs": 45,
+      "detail": "7 concepts, 42 questions"
+    }
+  ],
+  "sections": [
+    {
+      "conceptId": "variables-and-algebraic-expressions",
+      "title": "Variables and Algebraic Expressions",
+      "status": "done",
+      "attempts": 1,
+      "questions": 6
+    },
+    {
+      "conceptId": "evaluating-algebraic-expressions",
+      "title": "Evaluating Algebraic Expressions",
+      "status": "done",
+      "attempts": 1,
+      "questions": 6
+    },
+    {
+      "conceptId": "equations-and-solutions",
+      "title": "Equations and Solutions",
+      "status": "done",
+      "attempts": 1,
+      "questions": 6
+    },
+    {
+      "conceptId": "solving-one-step-equations",
+      "title": "Solving One-Step Equations",
+      "status": "done",
+      "attempts": 1,
+      "questions": 6
+    },
+    {
+      "conceptId": "solving-two-step-equations",
+      "title": "Solving Two-Step Equations",
+      "status": "done",
+      "attempts": 1,
+      "questions": 6
+    },
+    {
+      "conceptId": "solving-equations-with-variables-on-both-sides",
+      "title": "Solving Equations with Variables on Both Sides",
+      "status": "done",
+      "attempts": 1,
+      "questions": 6
+    },
+    {
+      "conceptId": "word-problems-with-linear-equations",
+      "title": "Word Problems with Linear Equations",
+      "status": "done",
+      "attempts": 1,
+      "questions": 6
+    }
+  ],
+  "flags": [],
+  "tokens": {
+    "inTokens": 43710,
+    "outTokens": 36949,
+    "calls": 42,
+    "estimatedCalls": 0
+  },
+  "elapsedMs": 544572,
+  "counts": {
+    "concepts": 7,
+    "questions": 42,
+    "workedExamples": 14,
+    "diagrams": 6
+  },
+  "checksum": "36b1d3126ebf1c1f09e341aa4bc919c0e7f9722a81caf9c140f335d3345a7dab",
+  "exportedAt": "2026-11-23T18:29:36.335Z",
+  "projects": {
+    "cloudFast": {
+      "project": "default",
+      "model": "gemini-3.5-flash-lite"
+    },
+    "cloudSmart": {
+      "project": "default",
+      "model": "gemini-4-hydrogen"
+    },
+    "cloudTools": {
+      "project": "default",
+      "model": "gemini-4-hydrogen"
+    },
+    "cloudDeep": {
+      "project": "credits",
+      "model": "gemini-4-argon"
+    },
+    "tts": {
+      "project": "default",
+      "model": "gemini-3.8-flash-tts"
+    }
+  }
+}

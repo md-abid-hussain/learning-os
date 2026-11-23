@@ -1,0 +1,134 @@
+{
+  "buildId": "cb6443bf-e121-4afa-a604-aa3f162dbd87",
+  "title": "Gettysburg Address (Argon)",
+  "status": "complete",
+  "tier": "deep",
+  "models": [
+    {
+      "modelClass": "cloudDeep",
+      "name": "gemini-4-argon (credits project fbailogic26vrt-3061)",
+      "calls": 13,
+      "inTokens": 14455,
+      "outTokens": 21114
+    }
+  ],
+  "steps": [
+    {
+      "id": "ingest",
+      "status": "done",
+      "durationMs": 0,
+      "detail": "1 sources, 1 parts, 1 requests"
+    },
+    {
+      "id": "outline",
+      "status": "done",
+      "durationMs": 13571,
+      "detail": "6 concepts found"
+    },
+    {
+      "id": "sections",
+      "status": "done",
+      "durationMs": 121918,
+      "detail": "6 of 6 sections"
+    },
+    {
+      "id": "diagrams",
+      "status": "done",
+      "durationMs": 63859,
+      "detail": "1 diagrams"
+    },
+    {
+      "id": "verify",
+      "status": "skipped",
+      "detail": "This subject profile does not check numeric answers."
+    },
+    {
+      "id": "assemble",
+      "status": "done",
+      "durationMs": 33,
+      "detail": "6 concepts, 36 questions"
+    }
+  ],
+  "sections": [
+    {
+      "conceptId": "founding-principles-of-the-nation",
+      "title": "Founding Principles of the Nation",
+      "status": "done",
+      "attempts": 1,
+      "questions": 6
+    },
+    {
+      "conceptId": "the-civil-war-as-a-test-of-endurance",
+      "title": "The Civil War as a Test of Endurance",
+      "status": "done",
+      "attempts": 1,
+      "questions": 6
+    },
+    {
+      "conceptId": "occasion-and-purpose-of-the-gathering",
+      "title": "Occasion and Purpose of the Gathering",
+      "status": "done",
+      "attempts": 1,
+      "questions": 6
+    },
+    {
+      "conceptId": "consecration-of-the-battlefield-by-the-soldiers",
+      "title": "Consecration of the Battlefield by the Soldiers",
+      "status": "done",
+      "attempts": 1,
+      "questions": 6
+    },
+    {
+      "conceptId": "the-unfinished-work-and-duty-of-the-living",
+      "title": "The Unfinished Work and Duty of the Living",
+      "status": "done",
+      "attempts": 1,
+      "questions": 6
+    },
+    {
+      "conceptId": "a-new-birth-of-freedom-and-popular-government",
+      "title": "A New Birth of Freedom and Popular Government",
+      "status": "done",
+      "attempts": 1,
+      "questions": 6
+    }
+  ],
+  "flags": [],
+  "tokens": {
+    "inTokens": 14455,
+    "outTokens": 21114,
+    "calls": 13,
+    "estimatedCalls": 0
+  },
+  "elapsedMs": 199477,
+  "counts": {
+    "concepts": 6,
+    "questions": 36,
+    "workedExamples": 6,
+    "diagrams": 1
+  },
+  "checksum": "824bf59189a41cdffe95cd9d549ce56bf7e06a1df96b1f5ab351a0234440a376",
+  "exportedAt": "2026-11-23T18:37:35.684Z",
+  "projects": {
+    "cloudFast": {
+      "project": "default",
+      "model": "gemini-3.5-flash-lite"
+    },
+    "cloudSmart": {
+      "project": "default",
+      "model": "gemini-4-hydrogen"
+    },
+    "cloudTools": {
+      "project": "default",
+      "model": "gemini-4-hydrogen"
+    },
+    "cloudDeep": {
+      "project": "credits",
+      "model": "gemini-4-argon"
+    },
+    "tts": {
+      "project": "default",
+      "model": "gemini-3.8-flash-tts"
+    }
+  }
+}
