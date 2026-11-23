@@ -17,22 +17,3 @@ export const primaryNav: readonly NavItem[] = [
   { to: "/classroom", label: "Classroom", short: "Class", icon: GraduationCap },
 ];
 
-/**
- * Courses shown under the rail. Placeholder until the seeded courses (P13a) and the Library (P4) provide real ones;
- * the rail renders whatever this returns, so replacing the body of `useRailCourses` is the only change needed.
- */
-export interface RailCourse {
-  id: string;
-  title: string;
-  tone: "device" | "cloud" | "warn";
-}
-
-const placeholderCourses: readonly RailCourse[] = [
-  { id: "operating-systems", title: "Operating Systems", tone: "device" },
-  { id: "database-systems", title: "Database Systems", tone: "cloud" },
-  { id: "computer-networks", title: "Computer Networks", tone: "warn" },
-];
-
-export function useRailCourses(): readonly RailCourse[] {
-  return placeholderCourses;
-}

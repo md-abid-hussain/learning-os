@@ -7,21 +7,58 @@ export interface KvRow {
   updatedAt: number;
 }
 
+export type RouteKind = "device" | "cloud";
+export type CourseTone = "device" | "cloud" | "warn";
+
+/**
+ * A course on this device. Interim shape for the shell and Home: P3 (syllabus to course) and P12 (sync) own the real
+ * course documents (packages/schema); when those land, this table becomes a projection of them.
+ */
+export interface CourseRow {
+  id: string;
+  title: string;
+  tone: CourseTone;
+  /** Where the learner is: 1-based index of the current unit and how many there are. */
+  unitIndex: number;
+  unitCount: number;
+  unitTitle: string;
+  /** Epoch ms of the exam, if the syllabus gave one. */
+  examAt?: number;
+  /** Flashcards due today and concepts the learner model marks weak (P7a and P7b keep these current). */
+  cardsDue: number;
+  weakConcepts: string[];
+  updatedAt: number;
+}
+
+export type JobStatus = "queued" | "running" | "done" | "failed";
+
+/** A background job as the tray shows it. P1 (packages/jobs) owns the runtime; it writes these rows. */
+export interface JobRow {
+  id: string;
+  title: string;
+  route: RouteKind;
+  status: JobStatus;
+  /** 0 to 1. */
+  progress: number;
+  courseId?: string;
+  updatedAt: number;
+}
+
 /**
  * The device database (IndexedDB through Dexie). Local first: this is where learner data lives before it syncs.
  *
  * How a package adds a table: add a new `db.version(n + 1).stores({ ... })` block below (never edit an earlier version),
- * declare the row type next to it, and export the typed table from `LearningOsDB`. Table ownership follows the build plan:
- * P12 owns sync record types, each feature package owns its own tables.
+ * declare the row type next to it, and export the typed table from `LearningOsDB`.
  */
 export class LearningOsDB extends Dexie {
   kv!: EntityTable<KvRow, "key">;
+  courses!: EntityTable<CourseRow, "id">;
+  jobs!: EntityTable<JobRow, "id">;
 
   constructor(name = "learning-os-app") {
     super(name);
-    this.version(1).stores({
-      kv: "key",
-    });
+    this.version(1).stores({ kv: "key" });
+    this.version(2).stores({ kv: "key", courses: "id, examAt, updatedAt", jobs: "id, status, updatedAt" });
   }
 }
 

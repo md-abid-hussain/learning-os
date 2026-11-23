@@ -1,43 +1,37 @@
-import { useRef, type ComponentProps, type PointerEvent } from "react";
+import type { ComponentProps, CSSProperties } from "react";
+import Vendor from "./vendor/SpotlightCard";
 import { useMotion } from "@/lib/motion";
+import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
 /**
- * A card with a soft glow that follows the pointer. Pointer devices at full motion only;
- * keyboard, touch, reduced and off render a plain card. The glow is decoration: focus styling does not depend on it.
+ * Card with a pointer-following spotlight (React Bits SpotlightCard). Full motion: the spotlight. Reduced and off: a plain
+ * token-styled card. Same box either way, so layout never changes with the Motion setting.
  */
 export function SpotlightCard({ className, children, ...props }: ComponentProps<"div">) {
   const { full } = useMotion();
-  const ref = useRef<HTMLDivElement>(null);
-
-  function onMove(e: PointerEvent<HTMLDivElement>) {
-    if (!full || e.pointerType !== "mouse" || !ref.current) return;
-    const r = ref.current.getBoundingClientRect();
-    ref.current.style.setProperty("--mx", `${e.clientX - r.left}px`);
-    ref.current.style.setProperty("--my", `${e.clientY - r.top}px`);
+  const { theme } = useTheme();
+  if (!full) {
+    return (
+      <div className={cn("rounded-card border border-line bg-surface p-6 shadow-card sm:p-7", className)} {...props}>
+        {children}
+      </div>
+    );
   }
-
   return (
-    <div
-      ref={ref}
-      onPointerMove={onMove}
-      className={cn(
-        "group/spot relative isolate overflow-hidden rounded-card border border-line bg-surface shadow-card",
-        className,
-      )}
+    <Vendor
+      theme={theme}
+      className={cn("!rounded-card !p-6 sm:!p-7", className)}
+      style={
+        {
+          "--spotlight-card-surface": "var(--surface)",
+          "--spotlight-card-border": "var(--line)",
+          "--spotlight-card-shadow": "var(--shadow-1)",
+        } as CSSProperties
+      }
       {...props}
     >
-      {full && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 -z-10 opacity-0 transition-opacity duration-300 group-hover/spot:opacity-100"
-          style={{
-            background:
-              "radial-gradient(320px circle at var(--mx, 50%) var(--my, 0%), rgb(99 102 241 / 0.10), rgb(20 184 166 / 0.06) 45%, transparent 70%)",
-          }}
-        />
-      )}
       {children}
-    </div>
+    </Vendor>
   );
 }
