@@ -2,6 +2,7 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
   CLOUD_WHOLE_SCOPE_MAX_TOKENS,
+  REBUILD_TASK_KINDS,
   TASK_PROFILES,
   TUTOR_DEVICE_BUDGET,
   createKernel,
@@ -130,6 +131,7 @@ describe("the new task kinds and Env fields", () => {
 
   it("has a profile for every new kind, and the ones the architecture says are cloud only start in the cloud", () => {
     for (const k of newKinds) expect(TASK_PROFILES[k].kind).toBe(k);
+    expect([...REBUILD_TASK_KINDS].sort()).toEqual([...newKinds].sort());
     for (const k of ["course.roadmap", "web.search", "web.fetch", "tutor.live", "audio.overview"] as const) expect(TASK_PROFILES[k].start).toBe("cloud");
     for (const k of ["intent", "syllabus.parse", "source.digest", "tutor.turn", "tutor.summarize", "visual.block", "cards.make", "suggest", "code.explain"] as const) expect(TASK_PROFILES[k].start).toBe("device");
     for (const k of ["tutor.summarize", "suggest", "source.digest", "cards.make"] as const) expect(TASK_PROFILES[k].urgency).toBe("background");

@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { effectiveProfile, startFor, TASK_PROFILES, type EscalationReason, type Env, type TaskProfile } from "@learning-os/kernel";
+import { effectiveProfile, REBUILD_TASK_KINDS, startFor, TASK_PROFILES, type EscalationReason, type Env, type TaskProfile } from "@learning-os/kernel";
 import { useStartSwitches } from "@/ai/startSwitches";
 import { autoCloudCheck } from "@/study/cloudCheckSetting";
 
 /** Kinds that are the app's own plumbing, not something a person runs. */
-const HIDDEN = new Set(["warmup", "probe"]);
+const HIDDEN = new Set<string>(["warmup", "probe", ...REBUILD_TASK_KINDS]);
 
 const ESCALATION_WORDS: Record<EscalationReason, string> = {
   "invalid-output": "its answer is still unusable after a second try",

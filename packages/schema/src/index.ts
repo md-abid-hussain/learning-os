@@ -3,6 +3,7 @@ export * from "./pack";
 export * from "./events";
 export * from "./docs";
 export * from "./profile";
+export * from "./ids";
 export * from "./expr";
 export * from "./visual";
 export * from "./course";

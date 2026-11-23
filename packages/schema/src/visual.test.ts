@@ -8,7 +8,9 @@ import {
   JobSchema,
   MAX_BLOCKS_PER_MESSAGE,
   MessageSchema,
+  PackSchema,
   PlotBlockSchema,
+  SourceSchema,
   SIM_SPECS,
   SimBlockSchema,
   ThreadSchema,
@@ -310,6 +312,24 @@ describe("course, thread, message, job and citation records", () => {
     expect(MessageSchema.safeParse({ ...m, blocks: [{ type: "callout", text: "x" }], citations: [{ passageId: "p1", sourceId: "s1", quote: "q" }] }).success).toBe(true);
     expect(MessageSchema.safeParse({ ...m, blocks: [{ type: "plot" }] }).success).toBe(false);
     expect(MessageSchema.safeParse({ ...m, citations: [{ passageId: "p1", sourceId: "s1", quote: "q", webUrl: "javascript:alert(1)" }] }).success).toBe(false);
+  });
+
+  it("uses one id format across course, roadmap links and packs", () => {
+    const id = "Kx9QpL2mNa7Rt1Vw3YzB";
+    const c = course({ units: [unit(id)], roadmap: { type: "flow", nodes: [{ id: "n1", label: "U", link: { unitId: id } }], edges: [] } });
+    expect(CourseSchema.safeParse(c).success).toBe(true);
+    expect(PackSchema.shape.courseId.safeParse(id).success).toBe(true);
+    expect(PackSchema.shape.unitId.safeParse(id).success).toBe(true);
+  });
+
+  it("does not treat object prototype names as constants in expressions", () => {
+    for (const bad of ["constructor", "constructor^0", "toString", "valueOf+1", "hasOwnProperty"]) expect(PlotBlockSchema.safeParse({ type: "plot", x: { min: 0, max: 1 }, functions: [{ expr: bad }] }).success, bad).toBe(false);
+  });
+
+  it("rejects a non-http source grounding address", () => {
+    const s = { id: "s1", kind: "search", title: "t", createdAt: 1 };
+    expect(SourceSchema.safeParse({ ...s, grounding: [{ uri: "javascript:alert(1)" }] }).success).toBe(false);
+    expect(SourceSchema.safeParse({ ...s, grounding: [{ uri: "https://example.com" }] }).success).toBe(true);
   });
 
   it("fills thread defaults", () => {

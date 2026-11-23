@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { EntityId } from "./ids";
 import { VisualBlockSchema, MAX_BLOCKS_PER_MESSAGE } from "./visual";
 
 /**
@@ -20,8 +21,6 @@ export const COURSE_LIMITS = {
   digest: 1200,
 } as const;
 
-/** Ids the app makes itself (uuid-like, or a hash of source id and content). */
-export const EntityId = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/, "id");
 const Title = z.string().min(1).max(COURSE_LIMITS.title);
 const Millis = z.number().int().nonnegative();
 
@@ -102,7 +101,7 @@ export const SourceSchema = z.strictObject({
   digest: z.string().max(COURSE_LIMITS.digest).optional(),
   keyTerms: z.array(z.string().max(60)).max(20).default([]),
   /** For `search`: the grounded answer's sources, so the entry can show them. */
-  grounding: z.array(z.strictObject({ uri: z.string().max(2000), title: z.string().max(200).optional() })).max(30).optional(),
+  grounding: z.array(z.strictObject({ uri: z.string().max(2000).refine((u) => /^https?:\/\//i.test(u), "http or https only"), title: z.string().max(200).optional() })).max(30).optional(),
   passageCount: z.number().int().nonnegative().default(0),
   /** `ready` once its passages are stored and indexed. */
   status: z.enum(["pending", "ready", "failed"]).default("pending"),

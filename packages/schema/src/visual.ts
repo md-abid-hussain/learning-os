@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { EntityId } from "./ids";
 import { checkExprOverDomain } from "./expr";
 
 /**
@@ -57,7 +58,7 @@ const FlowNode = z.strictObject({
   kind: z.enum(["step", "decision", "concept", "unit", "start", "end"]).default("step"),
   detail: Detail.optional(),
   /** Links only to our own ids. */
-  link: z.strictObject({ unitId: Id }).optional(),
+  link: z.strictObject({ unitId: EntityId }).optional(),
 });
 const FlowEdge = z.strictObject({ from: Id, to: Id, label: Text.optional() });
 

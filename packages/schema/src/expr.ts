@@ -120,7 +120,7 @@ export function parseExpr(source: string): Expr {
       const name = m![0];
       i += name.length;
       if (name === "x") return { t: "x" };
-      if (name in CONSTANTS) return { t: "num", v: CONSTANTS[name]! };
+      if (Object.prototype.hasOwnProperty.call(CONSTANTS, name)) return { t: "num", v: CONSTANTS[name]! };
       if (Object.prototype.hasOwnProperty.call(EXPR_FUNCTIONS, name)) {
         skip();
         if (peek() !== "(") return fail(`${name} needs ( )`);
