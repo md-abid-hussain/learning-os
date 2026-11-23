@@ -13,7 +13,7 @@ const routeState: RouteState = { kind: "device", detail: "Gemma 4 · fast · 1.8
 
 export function TopBar() {
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-line bg-paper/90 px-4 backdrop-blur sm:h-16 sm:px-8">
+    <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-line bg-paper/90 px-4 backdrop-blur sm:h-16 sm:gap-4 sm:px-8">
       <ProductMark className="size-7 rounded-lg sm:hidden" />
       <button
         type="button"
