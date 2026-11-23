@@ -1,9 +1,9 @@
 import { z } from "zod";
-import { searchPassages, type AnyTool } from "@learning-os/kernel";
+import type { AnyTool, Kernel } from "@learning-os/kernel";
 import { dueCards, type PackState } from "@learning-os/learner-model";
 import type { Pack } from "@learning-os/schema";
 import { conceptRows } from "@/study/overview";
-import { packPassages } from "@/study/passages";
+import { searchPack } from "@/study/packSearch";
 import { fitNoteBody } from "@/notes/notes";
 
 /**
@@ -18,29 +18,37 @@ const DAY_MS = 86_400_000;
 /** Characters of one passage returned to the model. */
 const PASSAGE_CHARS = 700;
 
-export function packLookupTool(pack: Pack): AnyTool {
-  const passages = packPassages(pack);
+export function packLookupTool(pack: Pack, deps: { kernel?: Kernel | null } = {}): AnyTool {
   const titles = new Map(pack.concepts.map((c) => [c.id, c.title]));
   return {
     name: "pack_lookup",
     description:
-      "Search this pack's concepts and passages for a topic or question. Returns the best matching passages with the concept each belongs to. Read only.",
+      "Search this pack's passages, questions and worked examples for a topic or question. Returns the best matches with the concept each belongs to. Read only.",
     parameters: z.object({
       query: z.string().trim().min(1).max(200).describe("Words to look for, for example a concept name or a question."),
-      limit: z.number().int().min(1).max(5).optional().describe("How many passages to return. Default 3."),
+      limit: z.number().int().min(1).max(5).optional().describe("How many results to return. Default 3."),
     }),
-    handler: async ({ query, limit }: { query: string; limit?: number }) => {
-      const found = searchPassages(query, passages, limit ?? 3);
+    handler: async ({ query, limit }: { query: string; limit?: number }, ctx?: { signal?: AbortSignal }) => {
+      // BM25 finds them in code; the model that re-ranks the best few is the on-device one when it can run (see `rerank` in the policy).
+      const found = await searchPack(pack, query, {
+        limit: limit ?? 3,
+        kinds: ["passage", "question", "example"],
+        kernel: deps.kernel,
+        ...(ctx?.signal ? { signal: ctx.signal } : {}),
+      });
       return {
-        found: found.length,
-        results: found.map(({ passage, score }) => ({
-          passageId: passage.id,
-          conceptId: passage.id.split("#")[0],
-          concept: titles.get(passage.id.split("#")[0]!) ?? passage.label,
-          text: passage.text.length > PASSAGE_CHARS ? `${passage.text.slice(0, PASSAGE_CHARS)} [cut]` : passage.text,
+        found: found.hits.length,
+        ranked: found.rankedBy,
+        results: found.hits.map(({ doc, score }) => ({
+          // For a passage this is its id (`concept#n`); a question or example says what it is.
+          passageId: doc.id,
+          type: doc.kind,
+          conceptId: doc.conceptId,
+          concept: titles.get(doc.conceptId) ?? doc.label ?? "",
+          text: doc.text.length > PASSAGE_CHARS ? `${doc.text.slice(0, PASSAGE_CHARS)} [cut]` : doc.text,
           score: Math.round(score * 100) / 100,
         })),
-        ...(found.length === 0 ? { note: "Nothing in the pack matches these words." } : {}),
+        ...(found.hits.length === 0 ? { note: "Nothing in the pack matches these words." } : {}),
       };
     },
   };

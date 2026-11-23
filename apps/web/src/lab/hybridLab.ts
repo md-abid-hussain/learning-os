@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { KernelError, type Kernel, type Task, type Trace } from "@learning-os/kernel";
+import { Bm25Index, KernelError, rerankCandidates, type Kernel, type Task, type Trace } from "@learning-os/kernel";
 import type { Question } from "@learning-os/schema";
 import corpusFile from "../../../../prompts/lab/corpus.json";
 import { explainTask } from "@/ai/tutorTasks";
@@ -33,6 +33,13 @@ const Corpus = z.object({
   ),
   /** Handwriting samples: the lines the page says. The lab draws them (typeset in a cursive face) and the owner can add their own. */
   handwriting: z.array(z.object({ id: z.string(), lines: z.array(z.string().min(1)).min(1) })).default([]),
+  /** Pack search: passages and labelled queries (which passage answers each). Lexically hard on purpose: a query shares few words with its passage. */
+  search: z
+    .object({
+      passages: z.array(z.object({ id: z.string(), label: z.string(), text: z.string() })).min(2),
+      queries: z.array(z.object({ id: z.string(), query: z.string(), expected: z.string() })),
+    })
+    .default({ passages: [{ id: "a", label: "a", text: "a" }, { id: "b", label: "b", text: "b" }], queries: [] }),
   explain: z.array(z.object({ id: z.string(), conceptTitle: z.string(), variant: z.enum(EXPLAIN_VARIANTS), passage: z.string(), context: z.string() })),
   hints: z.array(
     z.object({
@@ -97,6 +104,18 @@ export interface HandwritingRead {
   readable: boolean;
 }
 
+/** One labelled search query: where the right passage landed with each way of ranking, 1 being first, null when it was not in the short list. */
+export interface SearchRow {
+  id: string;
+  query: string;
+  /** BM25 alone: code, no model, so it always runs. */
+  bm25: { rank: number | null };
+  /** BM25, then the on-device model re-ranks the short list. */
+  device: ArmResult<{ rank: number | null }>;
+  /** BM25, then the cloud model re-ranks the same short list. */
+  cloud: ArmResult<{ rank: number | null }>;
+}
+
 export interface LabResult {
   version: 1;
   startedAt: number;
@@ -108,6 +127,8 @@ export interface LabResult {
   hints: HintRow[];
   /** Absent in results saved before handwriting was added. */
   handwriting?: HandwritingRow[];
+  /** Absent in results saved before pack search was added. */
+  search?: SearchRow[];
 }
 
 export interface LabProgress {
@@ -240,7 +261,7 @@ export async function runLab(kernel: Kernel, options: RunOptions): Promise<LabRe
   const now = options.now ?? Date.now;
   const wrap = options.wrap ?? (<T,>(work: () => Promise<T>) => work());
   const handwritingItems = options.renderHandwriting ? corpus.handwriting.length : 0;
-  const total = (corpus.grading.length + corpus.explain.length + corpus.hints.length + handwritingItems + (options.drawnSamples?.length ?? 0)) * 2;
+  const total = (corpus.grading.length + corpus.explain.length + corpus.hints.length + handwritingItems + (options.drawnSamples?.length ?? 0) + corpus.search.queries.length) * 2;
   let done = 0;
   const step = (label: string) => options.onProgress?.({ done, total, label });
   const finish = () => {
@@ -328,8 +349,56 @@ export async function runLab(kernel: Kernel, options: RunOptions): Promise<LabRe
       handwriting.push(row);
     }
 
-    return { version: 1, startedAt, finishedAt: now(), startedWith: { online: env.online, deviceReady: env.deviceReady }, grading, explain, hints, handwriting };
+    const search = await runSearch(kernel, options, step, finish);
+
+    return { version: 1, startedAt, finishedAt: now(), startedWith: { online: env.online, deviceReady: env.deviceReady }, grading, explain, hints, handwriting, search };
   });
+}
+
+// --- Pack search --------------------------------------------------------------------------------
+
+/** How many BM25 results a model is asked to put in order, the same as the app does. */
+const SEARCH_CANDIDATES = 8;
+
+/** 1-based place of `id` in `ids`, or null when it is not there. */
+export const rankOf = (ids: readonly string[], id: string): number | null => {
+  const at = ids.indexOf(id);
+  return at < 0 ? null : at + 1;
+};
+
+/**
+ * Each labelled query is searched with BM25 (code, so no model), then the same short list is re-ranked on the device and in the
+ * cloud. The three are compared on where the right passage lands.
+ */
+async function runSearch(kernel: Kernel, options: RunOptions, step: (label: string) => void, finish: () => void): Promise<SearchRow[]> {
+  const { env, signal } = options;
+  const index = new Bm25Index(corpus.search.passages);
+  const rows: SearchRow[] = [];
+  for (const item of corpus.search.queries) {
+    const found = index.search(item.query, SEARCH_CANDIDATES).map((h) => h.doc);
+    // A query that shares few words with its passage finds fewer than a full list. So the models are measured on the same
+    // number of candidates, the list is filled with the other passages (in corpus order) after what search found.
+    const filler = corpus.search.passages.filter((p) => !found.some((f) => f.id === p.id));
+    const candidates = [...found, ...filler].slice(0, SEARCH_CANDIDATES);
+    const row: SearchRow = {
+      id: item.id,
+      query: item.query,
+      bm25: { rank: rankOf(found.map((c) => c.id), item.expected) },
+      device: { status: "skipped", why: "stopped" },
+      cloud: { status: "skipped", why: "stopped" },
+    };
+    for (const which of ["device", "cloud"] as const) {
+      step(`Searching "${item.id}" ${which === "device" ? "on this device" : "in the cloud"}`);
+      row[which] = await arm(which, env, signal, async () => {
+        const result = await rerankCandidates(kernel, item.query, candidates, { ...(signal ? { signal } : {}), ...(which === "device" ? { privacy: "device-only" as const } : { cloud: true }) });
+        if (!result.trace) throw new Error("No usable answer from the model, so the search order stayed.");
+        return { trace: result.trace, value: { rank: rankOf(result.ids, item.expected) } };
+      });
+      finish();
+    }
+    rows.push(row);
+  }
+  return rows;
 }
 
 // --- Summary (pure) -----------------------------------------------------------------------------
@@ -358,6 +427,15 @@ export interface HandwritingSummary extends Timing {
   unsure: number;
 }
 
+export interface SearchSummary extends Timing {
+  /** Queries this way of ranking was measured on. */
+  of: number;
+  /** Queries whose right passage came first. */
+  top1: number;
+  /** Mean of 1 / place of the right passage (1 is always first, 0 never found). */
+  mrr: number | null;
+}
+
 export interface LabSummary {
   grading: {
     items: number;
@@ -375,10 +453,12 @@ export interface LabSummary {
   explain: { device: Timing; cloud: Timing };
   hints: { device: { of: number; revealing: number }; cloud: { of: number; revealing: number } };
   handwriting: { items: number; device: HandwritingSummary; cloud: HandwritingSummary };
+  /** Pack search: BM25 alone against BM25 plus a device re-rank and BM25 plus a cloud re-rank, on the same labelled queries. */
+  search: { items: number; bm25: SearchSummary; device: SearchSummary; cloud: SearchSummary };
   /** Of the on-device runs in this lab, the share that completed on the device (the rest were skipped or failed). */
   deviceShare: { completed: number; attempted: number; share: number | null };
   /** What could not run, and why, so the page can say so instead of leaving a blank. */
-  notRun: { arm: Arm; what: "grading" | "explain" | "hints" | "handwriting"; why: string; count: number }[];
+  notRun: { arm: Arm; what: "grading" | "explain" | "hints" | "handwriting" | "search"; why: string; count: number }[];
 }
 
 const within = (a: number, b: number) => Math.abs(a - b) <= 1;
@@ -403,6 +483,21 @@ function handwritingSummary(rows: HandwritingRow[], which: Arm): HandwritingSumm
   };
 }
 
+const reciprocal = (rank: number | null) => (rank === null ? 0 : 1 / rank);
+function searchPart(ranks: (number | null)[], timings: Timing): SearchSummary {
+  return { ...timings, of: ranks.length, top1: ranks.filter((r) => r === 1).length, mrr: ranks.length === 0 ? null : ranks.map(reciprocal).reduce((a, b) => a + b, 0) / ranks.length };
+}
+export function searchSummary(rows: SearchRow[]): LabSummary["search"] {
+  const arms = (which: "device" | "cloud") => rows.flatMap((r) => (r[which].status === "ok" ? [(r[which] as { rank: number | null }).rank] : []));
+  return {
+    items: rows.length,
+    // BM25 is code: no time worth reporting.
+    bm25: searchPart(rows.map((r) => r.bm25.rank), { runs: rows.length, firstWordMs: null, totalMs: null }),
+    device: searchPart(arms("device"), timing(rows.map((r) => r.device))),
+    cloud: searchPart(arms("cloud"), timing(rows.map((r) => r.cloud))),
+  };
+}
+
 export function summarize(result: LabResult): LabSummary {
   const handwriting = result.handwriting ?? [];
   const both = result.grading.flatMap((row) => (row.device.status === "ok" && row.cloud.status === "ok" ? [{ d: row.device.marks, c: row.cloud.marks }] : []));
@@ -415,11 +510,11 @@ export function summarize(result: LabResult): LabSummary {
     return { of: ok.length, revealing: ok.filter((h) => h.revealsAnswer).length };
   };
 
-  const deviceRuns = [...result.grading.map((r) => r.device), ...result.explain.map((r) => r.device), ...result.hints.map((r) => r.device), ...handwriting.map((r) => r.device)];
+  const deviceRuns = [...result.grading.map((r) => r.device), ...result.explain.map((r) => r.device), ...result.hints.map((r) => r.device), ...handwriting.map((r) => r.device), ...(result.search ?? []).map((r) => r.device)];
   const completed = deviceRuns.filter((r) => r.status === "ok").length;
 
   const notRun: LabSummary["notRun"] = [];
-  const note = (arm: Arm, what: "grading" | "explain" | "hints" | "handwriting", rows: { status: string; why?: string; message?: string }[]) => {
+  const note = (arm: Arm, what: "grading" | "explain" | "hints" | "handwriting" | "search", rows: { status: string; why?: string; message?: string }[]) => {
     const counts = new Map<string, number>();
     for (const row of rows) {
       if (row.status === "skipped") counts.set(REASON_TEXT[row.why as SkipReason], (counts.get(REASON_TEXT[row.why as SkipReason]) ?? 0) + 1);
@@ -432,6 +527,7 @@ export function summarize(result: LabResult): LabSummary {
     note(which, "explain", result.explain.map((r) => r[which]));
     note(which, "hints", result.hints.map((r) => r[which]));
     note(which, "handwriting", handwriting.map((r) => r[which]));
+    note(which, "search", (result.search ?? []).map((r) => r[which]));
   }
 
   return {
@@ -448,6 +544,7 @@ export function summarize(result: LabResult): LabSummary {
     explain: { device: timing(result.explain.map((r) => r.device)), cloud: timing(result.explain.map((r) => r.cloud)) },
     hints: { device: hint("device"), cloud: hint("cloud") },
     handwriting: { items: handwriting.length, device: handwritingSummary(handwriting, "device"), cloud: handwritingSummary(handwriting, "cloud") },
+    search: searchSummary(result.search ?? []),
     deviceShare: { completed, attempted: deviceRuns.length, share: deviceRuns.length === 0 ? null : completed / deviceRuns.length },
     notRun,
   };

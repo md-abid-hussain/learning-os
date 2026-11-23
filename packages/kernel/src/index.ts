@@ -8,3 +8,5 @@ export * from "./agent";
 export * from "./policy";
 export * from "./overrides";
 export * from "./codeChecks";
+export * from "./search";
+export * from "./rerank";

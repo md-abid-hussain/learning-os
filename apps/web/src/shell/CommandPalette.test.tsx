@@ -151,6 +151,18 @@ describe("command palette: typed requests", () => {
   });
 });
 
+describe("command palette: search in your packs", () => {
+  it("lists matching concepts found by search, offline, with no model call, and opens one", async () => {
+    const { user } = setup({ env: { online: false, device: "unavailable" } });
+    await user.type(await screen.findByRole("combobox"), "variables");
+    const option = await screen.findByRole("option", { name: /Variables and expressions/ }, { timeout: 4000 });
+    expect(await screen.findByText("Found by search.")).toBeTruthy();
+    expect(adapter.calls).toHaveLength(0);
+    await user.click(option);
+    expect(where()).toBe("/w/w/packs/sample-math-8/learn/variables-expressions");
+  });
+});
+
 describe("command palette: voice", () => {
   const speak = async (user: ReturnType<typeof userEvent.setup>) => {
     await user.click(await screen.findByRole("button", { name: /Speak a command/ }));

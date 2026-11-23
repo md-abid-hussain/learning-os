@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import fc from "fast-check";
 import { createKernel, type GenerateRequest, type GenerateResult, type ModelAdapter } from "@learning-os/kernel";
 import { testEnv } from "@learning-os/kernel/testing";
-import { corpus, runLab, summarize, type LabResult } from "./hybridLab";
+import { corpus, runLab, searchSummary, summarize, type LabResult } from "./hybridLab";
 
 const textOf = (req: GenerateRequest) => req.parts.map((p) => (p.type === "text" ? p.text : "")).join("\n");
 
@@ -15,7 +15,10 @@ function fake(opts: { marksPerCriterion?: number; hintText?: string; sourceFor?:
       const text = textOf(req);
       const source = opts.sourceFor ? opts.sourceFor(req) : req.mode === "ONLY_IN_CLOUD" ? "cloud" : "device";
       let out: string;
-      if (req.schema) {
+      if (/re-rank search results/.test(req.system ?? "")) {
+        // Puts the second candidate first: right for some queries and wrong for others, like a real model.
+        out = "[2,1]";
+      } else if (req.schema) {
         const item = corpus.grading.find((g) => text.includes(g.stem))!;
         out = JSON.stringify({
           criteria: item.criteria.map((_c, i) => ({ id: `c${i + 1}`, marks: opts.marksPerCriterion ?? 1, reason: "r" })),
@@ -57,7 +60,7 @@ describe("running the lab", () => {
   it("runs every item on both arms, the device arm kept on the device and the cloud arm sent to the cloud, through the Kernel", async () => {
     const { adapter, calls } = fake();
     const result = await run(adapter);
-    const total = (20 + 10 + 10) * 2;
+    const total = (20 + 10 + 10 + corpus.search.queries.length) * 2;
     expect(calls).toHaveLength(total);
     expect(calls.filter((c) => c.mode === "ONLY_ON_DEVICE")).toHaveLength(total / 2);
     expect(calls.filter((c) => c.mode === "ONLY_IN_CLOUD")).toHaveLength(total / 2);
@@ -72,7 +75,7 @@ describe("running the lab", () => {
     const result = await run(adapter, { device: "unavailable" }, { online: true, deviceReady: false });
     expect(result.grading.every((r) => r.device.status === "skipped" && (r.device as { why: string }).why === "no-local-model")).toBe(true);
     expect(calls.every((c) => c.mode === "ONLY_IN_CLOUD")).toBe(true);
-    expect(summarize(result).deviceShare).toMatchObject({ completed: 0, attempted: 40 });
+    expect(summarize(result).deviceShare).toMatchObject({ completed: 0, attempted: 40 + corpus.search.queries.length });
   });
 
   it("skips the cloud arm offline, and the device arm still runs", async () => {
@@ -120,7 +123,50 @@ describe("running the lab", () => {
     });
     expect(wrapped).toBe(true);
     expect(seen.every((d, i) => i === 0 || d >= seen[i - 1]!)).toBe(true);
-    expect(Math.max(...seen)).toBe(79);
+    expect(Math.max(...seen)).toBe((20 + 10 + 10 + corpus.search.queries.length) * 2 - 1);
+  });
+});
+
+describe("the search corpus and its comparison", () => {
+  it("has labelled queries whose right passage exists", () => {
+    const ids = new Set(corpus.search.passages.map((p) => p.id));
+    expect(corpus.search.queries.length).toBeGreaterThanOrEqual(8);
+    expect(corpus.search.queries.every((q) => ids.has(q.expected))).toBe(true);
+    expect(new Set(corpus.search.queries.map((q) => q.id)).size).toBe(corpus.search.queries.length);
+  });
+  it("measures BM25 alone with no model, and each re-rank on its own arm", async () => {
+    const { adapter, calls } = fake();
+    const result = await run(adapter);
+    const rerankCalls = calls.filter((c) => /re-rank search results/.test(c.system ?? ""));
+    expect(rerankCalls.filter((c) => c.mode === "ONLY_ON_DEVICE")).toHaveLength(corpus.search.queries.length);
+    expect(rerankCalls.filter((c) => c.mode === "ONLY_IN_CLOUD")).toHaveLength(corpus.search.queries.length);
+    const summary = summarize(result).search;
+    expect(summary.items).toBe(corpus.search.queries.length);
+    expect(summary.bm25.of).toBe(summary.items);
+    expect(summary.device.of).toBe(summary.items);
+    expect(summary.cloud.of).toBe(summary.items);
+  });
+  it("still measures BM25 with no model at all, and says the re-rank arms did not run", async () => {
+    const { adapter, calls } = fake();
+    const result = await run(adapter, { device: "unavailable", online: false }, { online: false, deviceReady: false });
+    expect(calls).toHaveLength(0);
+    const summary = summarize(result);
+    expect(summary.search.bm25.of).toBe(corpus.search.queries.length);
+    expect(summary.search.device.of).toBe(0);
+    expect(summary.search.cloud.of).toBe(0);
+  });
+  it("a model that puts the second result first gets a worse score than the search, when the search was right", () => {
+    const rows = [
+      { id: "a", query: "q", bm25: { rank: 1 }, device: { status: "ok" as const, firstWordMs: 1, totalMs: 2, rank: 2 }, cloud: { status: "skipped" as const, why: "offline" as const } },
+      { id: "b", query: "q", bm25: { rank: 2 }, device: { status: "ok" as const, firstWordMs: 1, totalMs: 2, rank: 1 }, cloud: { status: "skipped" as const, why: "offline" as const } },
+      { id: "c", query: "q", bm25: { rank: null }, device: { status: "ok" as const, firstWordMs: 1, totalMs: 2, rank: null }, cloud: { status: "skipped" as const, why: "offline" as const } },
+    ];
+    const s = searchSummary(rows);
+    expect(s.bm25).toMatchObject({ of: 3, top1: 1 });
+    expect(s.bm25.mrr).toBeCloseTo(0.5);
+    expect(s.device).toMatchObject({ of: 3, top1: 1 });
+    expect(s.device.mrr).toBeCloseTo(0.5);
+    expect(s.cloud).toMatchObject({ of: 0, mrr: null });
   });
 });
 
