@@ -8,8 +8,9 @@ export const QUESTION_COUNT = 3;
 const QUIZ = PromptFileSchema.extend({ template: z.string().min(1) }).parse(quiz);
 
 /** "Explain this": the web app's own explain task (same prompt, same limits) with the highlighted text as the passage. */
-export function explainSelection(text: string, pageTitle: string): Task {
-  return explainTask({ conceptTitle: pageTitle || "A passage from a web page", variant: "simpler", passage: text, context: text, language: "en" });
+/** The page title is untrusted text, so it is not sent: the instruction names a fixed topic and the passage travels as data. */
+export function explainSelection(text: string): Task {
+  return explainTask({ conceptTitle: "A passage from a web page", variant: "simpler", passage: text, context: text, language: "en" });
 }
 
 export const QuizSchema = z.object({

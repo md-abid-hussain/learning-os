@@ -15,6 +15,12 @@ type Run =
   | { state: "needs-cloud" }
   | { state: "error"; message: string };
 
+/** Model output is untrusted: no remote images (a request to a stranger) and no links (a click would navigate the panel). */
+const SAFE_MARKDOWN = { disallowedElements: ["img"], components: { a: ({ children }: { children?: React.ReactNode }) => <>{children}</> } };
+
+/** A request older than this was made in an earlier visit; opening the panel from the toolbar must not replay it. */
+const FRESH_MS = 2 * 60_000;
+
 const OFFLINE = "You're offline, so this is waiting. Try again when you're back online.";
 
 export function App() {
@@ -23,7 +29,10 @@ export function App() {
 
   useEffect(() => {
     void refreshDevice().then(setDevice);
-    void chrome.storage.session.get(PENDING_KEY).then((s) => setPending((s[PENDING_KEY] as PendingRequest | undefined) ?? null));
+    void chrome.storage.session.get(PENDING_KEY).then((s) => {
+      const found = s[PENDING_KEY] as PendingRequest | undefined;
+      setPending(found && Date.now() - found.at < FRESH_MS ? found : null);
+    });
     const onChange = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
       if (area === "session" && changes[PENDING_KEY]) setPending((changes[PENDING_KEY].newValue as PendingRequest | undefined) ?? null);
     };
@@ -103,8 +112,10 @@ function Ask({ pending, device }: { pending: PendingRequest; device: DeviceStatu
       if (!kernel) return setRun({ state: "error", message: "The extension has no Firebase configuration built in. See apps/extension/README.md." });
       setRun({ state: "running", text: "" });
       try {
+        // The device check may still be reading when the panel opens fresh: the Kernel must see the real state, not "checking".
+        await refreshDevice();
         if (pending.action === "explain") {
-          const task = withPrivacy(explainSelection(pending.text, pending.title), cloud);
+          const task = withPrivacy(explainSelection(pending.text), cloud);
           const result = await kernel.run(task, (piece) => setRun((r) => (r.state === "running" ? { state: "running", text: r.text + piece } : r)));
           if (result.status === "queued") return setRun({ state: "error", message: OFFLINE });
           setRun({ state: "done", trace: result.trace, text: result.text });
@@ -160,14 +171,14 @@ function Ask({ pending, device }: { pending: PendingRequest; device: DeviceStatu
       {run.state === "running" &&
         (run.text ? (
           <div className="answer">
-            <Markdown>{run.text}</Markdown>
+            <Markdown {...SAFE_MARKDOWN}>{run.text}</Markdown>
           </div>
         ) : (
           <p className="status">{device === "ready" ? "Working on this device…" : "Working…"}</p>
         ))}
       {run.state === "done" && run.text !== undefined && (
         <div className="answer">
-          <Markdown>{run.text}</Markdown>
+          <Markdown {...SAFE_MARKDOWN}>{run.text}</Markdown>
         </div>
       )}
       {run.state === "done" && run.quiz && <QuizView quiz={run.quiz} />}
