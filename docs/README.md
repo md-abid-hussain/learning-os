@@ -7,4 +7,5 @@
 | [Testing strategy](testing-strategy.md) | Test pyramid, model evaluations, end-to-end journeys, release gates |
 | [Design foundations and design system](design/design-system.md) | Principles, information architecture, tokens, components, AI-state patterns, accessibility |
 | [Feature map](../design/feature-map.html) | Personas, journeys, features, build order, credits |
+| [Redesign (Nov 23)](redesign/review.md) | Review of the current app, new product spec, design direction with visual blocks, architecture for the `apps/app` rebuild, and the parallel build plan |
 | [Plan](../PLAN.md) | Product thesis, business model, schedule, submission checklist |
