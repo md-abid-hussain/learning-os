@@ -22,7 +22,7 @@ export function SpotlightCard({ className, children, ...props }: ComponentProps<
       ref={ref}
       onPointerMove={onMove}
       className={cn(
-        "group/spot relative overflow-hidden rounded-card border border-line bg-surface shadow-card",
+        "group/spot relative isolate overflow-hidden rounded-card border border-line bg-surface shadow-card",
         className,
       )}
       {...props}
@@ -30,14 +30,14 @@ export function SpotlightCard({ className, children, ...props }: ComponentProps<
       {full && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover/spot:opacity-100"
+          className="pointer-events-none absolute inset-0 -z-10 opacity-0 transition-opacity duration-300 group-hover/spot:opacity-100"
           style={{
             background:
               "radial-gradient(320px circle at var(--mx, 50%) var(--my, 0%), rgb(99 102 241 / 0.10), rgb(20 184 166 / 0.06) 45%, transparent 70%)",
           }}
         />
       )}
-      <div className="relative">{children}</div>
+      {children}
     </div>
   );
 }
