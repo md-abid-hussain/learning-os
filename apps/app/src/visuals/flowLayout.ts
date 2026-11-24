@@ -1,0 +1,41 @@
+import dagre from "@dagrejs/dagre";
+import type { FlowBlock } from "@learning-os/schema";
+
+export const NODE_W = 184;
+export const NODE_H = 56;
+
+export interface PlacedNode {
+  id: string;
+  x: number;
+  y: number;
+}
+
+/**
+ * Where each node of a flow block sits. dagre lays out a directed graph left to right (dag and tree) in code, so the model
+ * only says what connects to what; the same block always draws the same picture. A radial block is laid on a circle
+ * around its first node. Pure, so it runs in tests and could move to a worker for large graphs.
+ */
+export function layoutFlow(block: Pick<FlowBlock, "layout" | "nodes" | "edges">): { nodes: PlacedNode[]; width: number; height: number } {
+  if (block.layout === "radial") {
+    const [center, ...rest] = block.nodes;
+    const radius = Math.max(220, rest.length * 34);
+    const placed: PlacedNode[] = [{ id: center!.id, x: radius, y: radius }];
+    rest.forEach((n, i) => {
+      const a = (2 * Math.PI * i) / Math.max(1, rest.length) - Math.PI / 2;
+      placed.push({ id: n.id, x: radius + radius * Math.cos(a), y: radius + radius * Math.sin(a) });
+    });
+    return { nodes: placed, width: radius * 2 + NODE_W, height: radius * 2 + NODE_H };
+  }
+  const g = new dagre.graphlib.Graph();
+  g.setGraph({ rankdir: "LR", nodesep: 28, ranksep: 64, marginx: 8, marginy: 8 });
+  g.setDefaultEdgeLabel(() => ({}));
+  for (const n of block.nodes) g.setNode(n.id, { width: NODE_W, height: NODE_H });
+  for (const e of block.edges) g.setEdge(e.from, e.to);
+  dagre.layout(g);
+  const nodes = block.nodes.map((n) => {
+    const p = g.node(n.id);
+    return { id: n.id, x: p.x - NODE_W / 2, y: p.y - NODE_H / 2 };
+  });
+  const graph = g.graph();
+  return { nodes, width: graph.width ?? 0, height: graph.height ?? 0 };
+}

@@ -1,0 +1,36 @@
+import { describe, expect, it } from "vitest";
+import type { FlowBlock } from "@learning-os/schema";
+import { layoutFlow, NODE_H, NODE_W } from "./flowLayout";
+
+const block = (layout: FlowBlock["layout"], ids: string[], edges: [string, string][]): Pick<FlowBlock, "layout" | "nodes" | "edges"> => ({
+  layout,
+  nodes: ids.map((id) => ({ id, label: id, kind: "step" as const })),
+  edges: edges.map(([from, to]) => ({ from, to })),
+});
+
+const overlap = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.abs(a.x - b.x) < NODE_W && Math.abs(a.y - b.y) < NODE_H;
+
+describe("layoutFlow", () => {
+  it("places prerequisites to the left of what builds on them", () => {
+    const { nodes } = layoutFlow(block("dag", ["a", "b", "c"], [["a", "b"], ["b", "c"]]));
+    const at = Object.fromEntries(nodes.map((n) => [n.id, n]));
+    expect(at.a!.x).toBeLessThan(at.b!.x);
+    expect(at.b!.x).toBeLessThan(at.c!.x);
+  });
+  it("never overlaps two nodes, in a dag or a radial map", () => {
+    const ids = Array.from({ length: 14 }, (_, i) => `n${i}`);
+    const edges: [string, string][] = ids.slice(1).map((id, i) => [ids[Math.floor(i / 2)]!, id]);
+    for (const layout of ["dag", "tree", "radial"] as const) {
+      const { nodes } = layoutFlow(block(layout, ids, edges));
+      for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) expect(overlap(nodes[i]!, nodes[j]!)).toBe(false);
+    }
+  });
+  it("is the same picture every time", () => {
+    const b = block("dag", ["a", "b", "c", "d"], [["a", "b"], ["a", "c"], ["c", "d"]]);
+    expect(layoutFlow(b)).toEqual(layoutFlow(b));
+  });
+  it("handles a single node and nodes with no edges", () => {
+    expect(layoutFlow(block("dag", ["a"], [])).nodes).toHaveLength(1);
+    expect(layoutFlow(block("dag", ["a", "b"], [])).nodes).toHaveLength(2);
+  });
+});

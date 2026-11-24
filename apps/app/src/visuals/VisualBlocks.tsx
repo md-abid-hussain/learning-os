@@ -1,0 +1,120 @@
+import { parseVisualEnvelope, type ParsedEnvelope, type RejectedBlock, type VisualBlock } from "@learning-os/schema";
+import { lazy, Suspense, useMemo } from "react";
+import { ShimmerLines } from "@/components/fx";
+import { CalloutView, CardsView, MathView, QuizView, StepsView, TableView, TimelineView } from "./blocks/SimpleBlocks";
+import type { NodeLevels } from "./blocks/FlowView";
+
+// The heavy renderers are separate chunks: a screen with no diagram or chart pays for neither.
+const FlowView = lazy(() => import("./blocks/FlowView"));
+const ChartView = lazy(() => import("./blocks/ChartView"));
+
+export interface VisualOptions {
+  /** Mastery shading for flow nodes, from the learner model (never from the model's output). */
+  levels?: NodeLevels;
+  /** A flow node was opened (click or Enter). */
+  onOpenNode?: (nodeId: string, unitId?: string) => void;
+  /** The learner chose to keep the cards of a `cards` block. */
+  onSaveCards?: (cards: Extract<VisualBlock, { type: "cards" }>["cards"]) => void;
+}
+
+/** Block types whose renderers ship in the advanced package; until then they say so instead of drawing nothing. */
+const LATER = new Set(["mermaid", "plot", "geometry", "code", "sim"]);
+
+function Frame({ title, children }: { title?: string; children: React.ReactNode }) {
+  return (
+    <figure className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4 sm:p-5">
+      {title && <figcaption className="text-small font-medium text-ink-2">{title}</figcaption>}
+      {children}
+    </figure>
+  );
+}
+
+function Failure({ type, reason }: { type: string | null; reason?: string }) {
+  return (
+    <div role="note" className="rounded-card border border-dashed border-line p-4 text-small text-ink-2">
+      Could not draw this {type ?? "visual"}. The written answer still stands.
+      {reason && <span className="sr-only"> {reason}</span>}
+    </div>
+  );
+}
+
+export function VisualBlockView({ block, options = {} }: { block: VisualBlock; options?: VisualOptions }) {
+  switch (block.type) {
+    case "flow":
+      return (
+        <Frame title={block.title}>
+          <Suspense fallback={<ShimmerLines lines={4} />}>
+            <FlowView block={block} levels={options.levels} onOpen={options.onOpenNode} />
+          </Suspense>
+        </Frame>
+      );
+    case "chart":
+      return (
+        <Frame title={block.title}>
+          <Suspense fallback={<ShimmerLines lines={4} />}>
+            <ChartView block={block} />
+          </Suspense>
+        </Frame>
+      );
+    case "math":
+      return <MathView block={block} />;
+    case "table":
+      return (
+        <Frame title={block.title}>
+          <TableView block={block} />
+        </Frame>
+      );
+    case "steps":
+      return (
+        <Frame title={block.title}>
+          <StepsView block={block} />
+        </Frame>
+      );
+    case "cards":
+      return (
+        <Frame title={block.title}>
+          <CardsView block={block} onSave={options.onSaveCards} />
+        </Frame>
+      );
+    case "quiz":
+      return (
+        <Frame title={block.title}>
+          <QuizView block={block} />
+        </Frame>
+      );
+    case "callout":
+      return <CalloutView block={block} />;
+    case "timeline":
+      return (
+        <Frame title={block.title}>
+          <TimelineView block={block} />
+        </Frame>
+      );
+    default:
+      return LATER.has(block.type) ? <Failure type={block.type} reason="This kind of visual is not available yet." /> : <Failure type={null} />;
+  }
+}
+
+/**
+ * Draws a model's visual envelope (or an already-parsed one). Valid blocks are drawn; an invalid one becomes a "could not
+ * draw this" card and never blocks the written answer. A bad envelope draws nothing.
+ */
+export function VisualBlocks({ input, options }: { input: unknown | ParsedEnvelope; options?: VisualOptions }) {
+  const parsed = useMemo<ParsedEnvelope>(() => (isParsed(input) ? input : parseVisualEnvelope(input)), [input]);
+  if (!parsed.ok && parsed.rejected.length === 0 && parsed.envelope.blocks.length === 0) return null;
+  const rejected: readonly RejectedBlock[] = parsed.rejected;
+  return (
+    <div className="flex flex-col gap-4">
+      {parsed.envelope.blocks.map((b, i) => (
+        <VisualBlockView key={i} block={b} options={options} />
+      ))}
+      {rejected.map((r) => (
+        <Failure key={`r${r.index}`} type={r.type} reason={r.reason} />
+      ))}
+    </div>
+  );
+}
+
+function isParsed(v: unknown): v is ParsedEnvelope {
+  return typeof v === "object" && v !== null && "envelope" in v && "rejected" in v && "ok" in v;
+}
