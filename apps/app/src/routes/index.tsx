@@ -1,4 +1,4 @@
-import { createBrowserRouter, type RouteObject } from "react-router";
+import { createBrowserRouter, redirect, type RouteObject } from "react-router";
 import { routes as account } from "@/features/account/routes";
 import { routes as classroom } from "@/features/classroom/routes";
 import { routes as course } from "@/features/course/routes";
@@ -9,6 +9,8 @@ import { routes as library } from "@/features/library/routes";
 import { routes as settings } from "@/features/settings/routes";
 import { routes as study } from "@/features/study/routes";
 import { routes as tutor } from "@/features/tutor/routes";
+import { routes as welcome } from "@/features/welcome/routes";
+import { hasEntered } from "@/features/welcome/entered";
 import { Shell } from "@/shell/Shell";
 import { NotFound } from "./NotFound";
 
@@ -17,9 +19,15 @@ import { NotFound } from "./NotFound";
  * folder, one import and one spread here. Child routes of a feature (for example `study/learn`) go in that feature's own file.
  */
 export const appRoutes: RouteObject[] = [
+  ...welcome,
   {
     path: "/",
     Component: Shell,
+    // Front door: until the visitor has chosen on /welcome the bare address opens it. Deep links are never redirected.
+    loader: async ({ request }) => {
+      if (new URL(request.url).pathname === "/" && !(await hasEntered())) throw redirect("/welcome");
+      return null;
+    },
     children: [...account, ...lab, ...home, ...library, ...study, ...tutor, ...classroom, ...course, ...settings, ...dev, { path: "*", Component: NotFound }],
   },
 ];
