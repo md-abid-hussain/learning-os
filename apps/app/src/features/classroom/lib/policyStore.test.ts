@@ -49,7 +49,8 @@ describe("what the Kernel sees", () => {
   it("is device-only only while working on a device-only class, and never for a person's own work", () => {
     setClassPolicy("w1", "learner", { allowLinkSharing: false, deviceOnly: true });
     expect(kernelPolicy("w1")).toEqual({ policyDeviceOnly: true, cloudBudgetExhausted: false });
-    expect(kernelPolicy("other")).toEqual({ policyDeviceOnly: false, cloudBudgetExhausted: false });
+    setClassPolicy("open", "learner", { allowLinkSharing: false, deviceOnly: false });
+    expect(kernelPolicy("open")).toEqual({ policyDeviceOnly: false, cloudBudgetExhausted: false });
     expect(kernelPolicy(null)).toEqual({ policyDeviceOnly: false, cloudBudgetExhausted: false });
   });
 
@@ -70,5 +71,40 @@ describe("what the Kernel sees", () => {
     expect(getEnv().policyDeviceOnly).toBe(true);
     setPolicyProvider(null);
     expect(getEnv().policyDeviceOnly).toBe(false);
+  });
+});
+
+import { createKernel, type Env, type Task } from "@learning-os/kernel";
+import { stampPolicy } from "@/kernel/runtime";
+
+describe("a task made on a device-only class stays device-only after the person leaves", () => {
+  const open: Env = { platform: "web", online: true, device: "unavailable", deviceSpeed: "unknown", policyDeviceOnly: false, cloudBudgetExhausted: false, routePref: "auto", starts: {} } as never;
+  const task = (): Task => ({ kind: "chat", parts: [{ type: "text", text: "Explain the first unit" }] }) as never;
+
+  it("marks the task when it is made, and the mark survives a copy through the queue", () => {
+    setClassPolicy("w1", "learner", { allowLinkSharing: false, deviceOnly: true });
+    setPolicyProvider(() => kernelPolicy("w1"));
+    const stamped = JSON.parse(JSON.stringify(stampPolicy(task()))) as Task;
+    expect(stamped.privacy).toBe("device-only");
+    setPolicyProvider(() => kernelPolicy(null)); // the person has left the class page
+    expect(stampPolicy(task()).privacy).toBeUndefined();
+    // Run later, with the policy no longer in the environment: the Kernel still keeps it off the cloud.
+    const kernel = createKernel({ adapter: {} as never, env: () => open });
+    const free = kernel.plan(task());
+    const kept = kernel.plan(stamped);
+    expect(JSON.stringify(free)).toContain("cloud");
+    expect(JSON.stringify(kept)).not.toContain('"target":"cloud"');
+  });
+
+  it("treats a class whose policy was never read as device-only (fails closed)", () => {
+    expect(kernelPolicy("never-seen").policyDeviceOnly).toBe(true);
+    expect(kernelPolicy(null).policyDeviceOnly).toBe(false);
+  });
+
+  it("a unit build task made on the class screen is marked the same way (the stamp does not depend on the task kind)", () => {
+    setClassPolicy("w1", "learner", { allowLinkSharing: false, deviceOnly: true });
+    setPolicyProvider(() => kernelPolicy("w1"));
+    const build = { kind: "unit.build", parts: [{ type: "text", text: "notes" }] } as never as Task;
+    expect(stampPolicy(build).privacy).toBe("device-only");
   });
 });

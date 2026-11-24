@@ -152,6 +152,11 @@ export function setPolicyProvider(provider: (() => { policyDeviceOnly: boolean; 
   policyProvider = provider;
 }
 
+/** A task made while a device-only class policy applies is marked device-only, and stays so in the queue. */
+export function stampPolicy<T extends Task>(task: T): T {
+  return policyProvider?.().policyDeviceOnly && task.privacy !== "device-only" ? { ...task, privacy: "device-only" } : task;
+}
+
 /** What the Kernel sees: the workspace's policy (device-only, the advisory daily cloud limit), read live on every call. */
 function currentEnv(): Env {
   const policy = policyProvider?.();
@@ -247,7 +252,7 @@ export function getKernel(): Kernel | null {
   adapter = createFirebaseAdapter(services.ai, currentModels, { creditsAi: getCreditsAI() ?? undefined });
   // Remote Config (model names, start switches) loads in the background; until it does, the code defaults apply.
   void loadRemoteSettings();
-  kernel = createKernel({
+  const raw = createKernel({
     adapter,
     env: currentEnv,
     queue,
@@ -274,6 +279,9 @@ export function getKernel(): Kernel | null {
       set(patch);
     },
   });
+  // Every task is stamped with the class policy at the moment it is made, so a task that waits in the queue (or is restored
+  // after a restart) is still device-only when it finally runs, wherever the person is by then.
+  kernel = { ...raw, plan: (task) => raw.plan(stampPolicy(task)), canEscalate: (task, reason) => raw.canEscalate(stampPolicy(task), reason), run: (task, onChunk) => raw.run(stampPolicy(task), onChunk) };
   return kernel;
 }
 

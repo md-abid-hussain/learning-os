@@ -87,8 +87,11 @@ export function activeClassId(location: Pick<Location, "pathname" | "search"> = 
 
 /** What the Kernel needs, worked out now: device-only for the class being worked on, and whether this learner used up that class's cloud allowance. */
 export function kernelPolicy(classId: string | null = activeClassId(), now = Date.now()): { policyDeviceOnly: boolean; cloudBudgetExhausted: boolean } {
-  const entry = classId ? policies.get(classId) : undefined;
-  if (!entry) return { policyDeviceOnly: false, cloudBudgetExhausted: false };
+  if (!classId) return { policyDeviceOnly: false, cloudBudgetExhausted: false };
+  // Fails closed: a class whose policy has not been read (and was never kept on this device) is treated as device-only.
+  const cached = policies.get(classId)?.policy ?? readCachedPolicy(classId);
+  if (!cached) return { policyDeviceOnly: true, cloudBudgetExhausted: false };
+  const entry = policies.get(classId) ?? { role: "learner" as Role, policy: cached };
   return { policyDeviceOnly: entry.policy.deviceOnly, cloudBudgetExhausted: cloudLimitReached(entry.policy, entry.role, cloudRunsToday(now)) };
 }
 

@@ -89,7 +89,7 @@ function Form({ cls, saved }: { cls: ClassView; saved: WorkspacePolicy }) {
         void save();
       }}
     >
-      <Pill on={deviceOnly} onChange={setDeviceOnly} label="Keep AI on devices" sub="While someone works on this class (its page, its units, its course), nothing they ask goes to the cloud. AI runs on their own device or waits until one is ready. Work already waiting or running in the background is not covered." />
+      <Pill on={deviceOnly} onChange={setDeviceOnly} label="Keep AI on devices" sub="While someone works on this class (its page, its units, its course), nothing they ask goes to the cloud. AI runs on their own device or waits until one is ready." />
       {deviceOnly && (
         <div role="note" className="rounded-control bg-surface-2 p-3 text-caption">
           <p className="font-medium text-small">What stops working while this is on</p>
