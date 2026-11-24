@@ -6,6 +6,7 @@ import { AuthProvider } from "./auth/AuthProvider";
 import { MembershipProvider } from "./workspace/MembershipProvider";
 import { MotionProvider } from "./lib/motion";
 import { ThemeProvider } from "./lib/theme";
+import { UpdatePrompt } from "./pwa/UpdatePrompt";
 import { createRouter } from "./routes";
 
 const router = createRouter();
@@ -18,6 +19,7 @@ createRoot(document.getElementById("root")!).render(
           <MembershipProvider>
             <RouterProvider router={router} />
           </MembershipProvider>
+          <UpdatePrompt />
         </AuthProvider>
       </MotionProvider>
     </ThemeProvider>

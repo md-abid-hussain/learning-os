@@ -26,7 +26,7 @@
       "path": "docs/architecture/system-design.md",
       "rev": 1,
       "anchor": "There is no application server.",
-      "line": 102
+      "line": 108
     },
     {
       "id": "m2",
@@ -34,7 +34,7 @@
       "path": "docs/architecture/system-design.md",
       "rev": 1,
       "anchor": "Advisory caps now; server enforcement later",
-      "line": 373
+      "line": 405
     },
     {
       "id": "m3",
@@ -42,7 +42,7 @@
       "path": "docs/architecture/system-design.md",
       "rev": 1,
       "anchor": "App Check enforced (reCAPTCHA Enterprise on web, Play Integrity on Android)",
-      "line": 268
+      "line": 278
     },
     {
       "id": "m4",
@@ -50,7 +50,7 @@
       "path": "docs/architecture/system-design.md",
       "rev": 1,
       "anchor": "Enforced; reCAPTCHA Enterprise on the hosted app, debug provider for local development",
-      "line": 343
+      "line": 375
     },
     {
       "id": "m5",
@@ -74,7 +74,7 @@
       "path": "PLAN.md",
       "rev": 1,
       "anchor": "**Spark-compatible core:** no Cloud Functions needed",
-      "line": 190
+      "line": 193
     },
     {
       "id": "m8",
@@ -156,19 +156,28 @@
       "kind": "text",
       "path": "apps/web/src/pages/workspace/Policy.tsx",
       "rev": 1,
-      "note": "limits advisory, applied by the app (PR 37)",
       "anchor": "This is a guide, not a hard cap: each learner's device counts its own cloud runs, so someone using more than one device can go past it.",
-      "line": 113
+      "line": 113,
+      "note": "limits advisory, applied by the app (PR 37)"
     },
     {
       "id": "m18",
       "kind": "text",
       "path": "apps/web/src/pages/Snap.tsx",
       "rev": 1,
-      "note": "Snap cloud-limit message (PR 33)",
       "anchor": "Your workspace has used today's cloud allowance.",
-      "line": 212
+      "line": 213,
+      "note": "Snap cloud-limit message (PR 33)"
+    },
+    {
+      "id": "m19",
+      "kind": "text",
+      "path": "apps/app/src/features/welcome/content.ts",
+      "rev": 1,
+      "note": "landing FAQ",
+      "anchor": "There is no application server. Learning OS runs on Firebase's free Spark plan, with every AI call going through Firebase AI Logic and protected by App Check.",
+      "line": 41
     }
   ],
-  "next": 19
+  "next": 20
 }
