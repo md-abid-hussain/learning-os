@@ -1,7 +1,7 @@
 import Dexie from "dexie";
 import { beforeEach, describe, expect, it } from "vitest";
 import { LearningOsDB } from "@/data/db";
-import { dbNameFor, deviceOwner, setDeviceOwner } from "@/data/device";
+import { BASE_DB, activeDbName, dbNameFor, deviceOwner, setDeviceOwner } from "@/data/device";
 import { learnerStorage } from "@/features/study/lib/store";
 import { personalWorkspaceId, stateDocId } from "@learning-os/schema";
 import { reconcileDevice, takeJustCopied } from "./accounts";
@@ -81,5 +81,22 @@ describe("reconcileDevice", () => {
     const again = new LearningOsDB(name);
     expect(await again.courses.count()).toBe(1);
     await again.delete();
+  });
+
+  it("finds a returning person's own database again, even when they first used the plain one", async () => {
+    const first = new LearningOsDB(BASE_DB);
+    // g1 claims the plain database, links to an account (same uid), and then someone else (a new guest) takes over.
+    await reconcileDevice({ uid: "g1", isAnonymous: true }, first);
+    await reconcileDevice({ uid: "g1", isAnonymous: false }, first);
+    await first.courses.put({ id: "c", title: "Mine", tone: "device", unitIndex: 1, unitCount: 1, unitTitle: "U", cardsDue: 0, weakConcepts: [], updatedAt: 1 });
+    expect((await reconcileDevice({ uid: "g2", isAnonymous: true }, first)).change).toBe("switched");
+    expect(activeDbName()).toBe(dbNameFor("g2"));
+    const guest = new LearningOsDB(activeDbName());
+    // g1 signs back in: their database is the plain one, not a new empty one.
+    await reconcileDevice({ uid: "g1", isAnonymous: false }, guest);
+    expect(activeDbName()).toBe(BASE_DB);
+    const back = new LearningOsDB(BASE_DB);
+    expect((await back.courses.get("c"))?.title).toBe("Mine");
+    await back.delete();
   });
 });

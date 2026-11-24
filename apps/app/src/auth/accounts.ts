@@ -1,7 +1,7 @@
 import { personalWorkspaceId, splitStateDocId, stateDocId } from "@learning-os/schema";
 import Dexie from "dexie";
 import { LearningOsDB } from "@/data/db";
-import { dbNameFor, deviceOwner, setDeviceOwner, type DeviceOwner } from "@/data/device";
+import { dbNameForUid, deviceOwner, forgetDb, setDeviceOwner, type DeviceOwner } from "@/data/device";
 import { learnerStorage } from "@/features/study/lib/store";
 
 /** Tables that carry the learner's own work. Jobs and build checkpoints belong to the session that made them and are not carried over. */
@@ -70,7 +70,7 @@ export async function reconcileDevice(user: { uid: string; isAnonymous: boolean 
     if (owner.guest !== user.isAnonymous) setDeviceOwner({ uid: user.uid, guest: user.isAnonymous });
     return { change: "none" };
   }
-  const target = dbNameFor(user.uid);
+  const target = dbNameForUid(user.uid);
   let copied = false;
   if (owner.guest && !user.isAnonymous) {
     // The guest signed in to an account: bring their work across before anything is deleted.
@@ -87,6 +87,7 @@ export async function reconcileDevice(user: { uid: string; isAnonymous: boolean 
   if (owner.guest) {
     currentDb.close();
     await deleteDeviceData(owner, currentDb.name);
+    forgetDb(owner.uid);
   }
   setDeviceOwner({ uid: user.uid, guest: user.isAnonymous }, target);
   try {
