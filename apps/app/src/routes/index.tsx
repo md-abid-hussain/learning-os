@@ -1,5 +1,6 @@
 import { createBrowserRouter, redirect, type RouteObject } from "react-router";
 import { routes as account } from "@/features/account/routes";
+import { routes as capture } from "@/features/capture/routes";
 import { routes as audio } from "@/features/audio/routes";
 import { routes as classroom } from "@/features/classroom/routes";
 import { routes as course } from "@/features/course/routes";
@@ -30,7 +31,7 @@ export const appRoutes: RouteObject[] = [
       if (new URL(request.url).pathname === "/" && !(await hasEntered())) throw redirect("/welcome");
       return null;
     },
-    children: [...account, ...lab, ...home, ...library, ...snap, ...study, ...tutor, ...audio, ...classroom, ...course, ...settings, ...dev, { path: "*", Component: NotFound }],
+    children: [...account, ...lab, ...home, ...library, ...capture, ...snap, ...study, ...tutor, ...audio, ...classroom, ...course, ...settings, ...dev, { path: "*", Component: NotFound }],
   },
 ];
 
