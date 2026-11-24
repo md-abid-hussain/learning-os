@@ -84,6 +84,9 @@ export function MicButton({ onText, vocabulary = [], className, label = "Speak",
   const working = state.phase === "working";
   return (
     <span className="inline-flex items-center gap-2">
+      <span aria-live="polite" className="max-w-[220px] text-right text-small text-ink-2">
+        {recording ? "Listening… tap to stop" : working ? "Turning speech into text…" : state.phase === "note" ? state.text : ""}
+      </span>
       <button
         type="button"
         aria-label={recording ? "Stop and send" : working ? "Turning speech into text" : label}
@@ -95,9 +98,6 @@ export function MicButton({ onText, vocabulary = [], className, label = "Speak",
         {recording && <span aria-hidden="true" className="absolute inset-0 rounded-full border-2 border-danger" style={{ transform: `scale(${1 + level * 0.5})`, opacity: 0.35 + level * 0.5, transition: "transform 90ms, opacity 90ms" }} />}
         {recording ? <Square aria-hidden="true" className="size-4" /> : <Mic aria-hidden="true" className="size-5" />}
       </button>
-      <span aria-live="polite" className="max-w-[260px] text-small text-ink-2">
-        {recording ? "Listening… tap to stop" : working ? "Turning speech into text…" : state.phase === "note" ? state.text : ""}
-      </span>
     </span>
   );
 }

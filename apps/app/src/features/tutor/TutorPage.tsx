@@ -157,20 +157,27 @@ export function Component() {
           className="resize-none bg-transparent px-2 py-1 text-body outline-none"
         />
         <div className="flex items-center justify-between gap-3">
-          <label className="inline-flex cursor-pointer items-center gap-2 text-small text-ink-2">
-            <input type="checkbox" checked={tutor.web} onChange={(e) => tutor.toggleWeb(e.target.checked)} className="size-4" />
-            <Globe aria-hidden="true" className="size-4" /> Search the web too
-          </label>
-          <MicButton label="Speak to the tutor" onText={(t) => setDraft((d) => insertDictated(d, t))} className="ml-auto" />
-          {busy ? (
-            <Button type="button" variant="outline" size="sm" onClick={tutor.stop}>
-              <Square aria-hidden="true" className="size-3.5" /> Stop
-            </Button>
-          ) : (
-            <Button type="submit" size="icon" disabled={!draft.trim()} aria-label="Send">
-              <ArrowUp aria-hidden="true" className="size-5" />
-            </Button>
-          )}
+          <button
+            type="button"
+            aria-pressed={tutor.web}
+            onClick={() => tutor.toggleWeb(!tutor.web)}
+            title="Let the tutor search the web for this conversation"
+            className={cn("inline-flex h-10 items-center gap-1.5 rounded-full border px-3.5 text-small font-medium transition-colors", tutor.web ? "border-transparent bg-cloud-soft text-cloud" : "border-line text-ink-2 hover:bg-surface-2 hover:text-ink")}
+          >
+            <Globe aria-hidden="true" className="size-4" /> Web
+          </button>
+          <div className="flex items-center gap-2">
+            <MicButton label="Speak to the tutor" onText={(t) => setDraft((d) => insertDictated(d, t))} />
+            {busy ? (
+              <Button type="button" variant="outline" size="icon" onClick={tutor.stop} aria-label="Stop">
+                <Square aria-hidden="true" className="size-4" />
+              </Button>
+            ) : (
+              <Button type="submit" size="icon" disabled={!draft.trim()} aria-label="Send">
+                <ArrowUp aria-hidden="true" className="size-5" />
+              </Button>
+            )}
+          </div>
         </div>
       </form>
     </div>

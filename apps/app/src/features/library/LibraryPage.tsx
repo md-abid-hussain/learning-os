@@ -171,7 +171,6 @@ function AskBar() {
           <Search aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-ink-2" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask across everything you have added" className="h-12 w-full rounded-full border border-line bg-surface pl-12 pr-4 text-body" />
         </label>
-        <MicButton label="Speak your question" onText={(t) => { setQ(t); void ask(t, scope === "all" ? undefined : [scope]); }} />
         <label className="sr-only" htmlFor="scope">
           Search in
         </label>
@@ -183,6 +182,7 @@ function AskBar() {
             </option>
           ))}
         </select>
+        <MicButton label="Speak your question" onText={(t) => { setQ(t); void ask(t, scope === "all" ? undefined : [scope]); }} />
         <Button type="submit" disabled={busy || !q.trim()} className="h-12 px-6">
           Ask
         </Button>
