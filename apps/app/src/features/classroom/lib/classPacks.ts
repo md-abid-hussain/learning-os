@@ -91,14 +91,20 @@ export async function listAssignable(): Promise<Assignable[]> {
  * Assign units to the whole class: publish each one that is not on the server yet (to the "Everyone" batch), then write its
  * assignment with an optional due date. Returns how many were assigned. One failure stops the rest and is thrown.
  */
+/** The version of a unit published to the class, publishing it first (to the "Everyone" batch) when it is not there yet. */
+export async function publishUnit(db: Firestore, person: Person, classId: string, packId: string, batchId: string): Promise<number> {
+  const remote = await getDoc(doc(db, "workspaces", classId, "packs", packId)).catch(() => null);
+  const version = remote?.exists() ? Number(remote.get("currentVersion") ?? 0) : 0;
+  if (version >= 1) return version;
+  return (await publishPack({ db, uid: person.uid, repo: publisherRepo }, classId, packId, { batchIds: [batchId] }).catch(rethrow)).version;
+}
+
 export async function assignUnits(db: Firestore, person: Person, classId: string, packIds: string[], dueAt?: number): Promise<number> {
   const batch = await everyoneBatch(db, classId);
   if (!batch) throw new GroupError("invalid");
   let done = 0;
   for (const packId of packIds) {
-    const remote = await getDoc(doc(db, "workspaces", classId, "packs", packId)).catch(() => null);
-    let version = remote?.exists() ? Number(remote.get("currentVersion") ?? 0) : 0;
-    if (version < 1) version = (await publishPack({ db, uid: person.uid, repo: publisherRepo }, classId, packId, { batchIds: [batch.id] }).catch(rethrow)).version;
+    const version = await publishUnit(db, person, classId, packId, batch.id);
     await assignPack(db, person, classId, { packId, version, batchIds: [batch.id], dueAt });
     done += 1;
   }
