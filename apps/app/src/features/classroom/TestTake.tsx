@@ -265,7 +265,7 @@ function Run({ test, questions, language, uid, online, home, classId }: { test: 
                 onClick={() => go(i)}
                 aria-current={i === index ? "step" : undefined}
                 aria-label={`Question ${i + 1}${answered(x.id) ? ", answered" : ""}${attempt.flags.includes(x.id) ? ", flagged" : ""}`}
-                className={cn("grid size-10 place-items-center rounded-control border text-small font-medium", answered(x.id) ? "bg-surface-2" : "bg-surface", i === index ? "border-2 border-signal" : "border-line")}
+                className={cn("grid size-10 place-items-center rounded-control border text-small font-medium", answered(x.id) ? "bg-surface-2" : "bg-surface", i === index ? "border-2 border-cloud" : "border-line")}
               >
                 {attempt.flags.includes(x.id) ? <Flag aria-hidden className="size-4" /> : i + 1}
               </button>
@@ -288,7 +288,7 @@ function Run({ test, questions, language, uid, online, home, classId }: { test: 
         {q.type === "mcq" && (
           <div role="radiogroup" aria-labelledby="stem" className="flex flex-col gap-2">
             {q.options!.map((option, i) => (
-              <label key={option} className={cn("flex min-h-11 cursor-pointer items-center gap-3 rounded-control border p-3 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-signal", option === value ? "border-signal bg-signal/10" : "border-line")}>
+              <label key={option} className={cn("flex min-h-11 cursor-pointer items-center gap-3 rounded-control border p-3 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-cloud", option === value ? "border-cloud bg-cloud-soft" : "border-line")}>
                 <input type="radio" name={`q-${q.id}`} checked={option === value} onChange={() => void setAnswer(option)} aria-label={`${optionLetter(i)}. ${option.replace(/[$*]/g, "")}`} />
                 <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-sm border border-line text-caption font-medium">{optionLetter(i)}</span>
                 <span className="min-w-0 flex-1"><Markdown inline>{option}</Markdown></span>

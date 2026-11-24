@@ -4,6 +4,7 @@ import { db as device, getKv, setKv, type CourseRow, type PackRow } from "@/data
 import { downloadPack, packChecksum, publishPack, type PackRepository } from "./cloudStore";
 import { assignPack, type AssignmentRow } from "./assignments";
 import { everyoneBatch } from "./classes";
+import { rememberClassPack } from "./classPackRegistry";
 import type { Person } from "./groups";
 import { GroupError } from "./groups";
 import { getDoc, doc } from "firebase/firestore";
@@ -130,6 +131,8 @@ export async function pullAssigned(db: Firestore, uid: string, classId: string, 
   let failed = 0;
   for (const a of rows) {
     const have = await repo.get(classId, a.packId);
+    // Progress on this unit goes to this class, whether it was downloaded now or the person already had a copy.
+    rememberClassPack(uid, a.packId, classId);
     // A unit the person already has on this device (their own copy of the same pack) is used as it is: nothing to download.
     if (have && (have.origin !== "cloud" || have.version >= a.version)) continue;
     try {

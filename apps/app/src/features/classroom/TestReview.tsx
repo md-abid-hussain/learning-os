@@ -102,7 +102,7 @@ export function Component() {
           <ul aria-label="Answers to confirm" className="flex flex-col gap-1 self-start">
             {queue.map((x) => (
               <li key={x.id}>
-                <button type="button" aria-current={x.id === item.id ? "true" : undefined} onClick={() => setCurrent(x.id)} className={cn("w-full rounded-control border p-3 text-left", x.id === item.id ? "border-signal bg-signal/10" : "border-line bg-surface")}>
+                <button type="button" aria-current={x.id === item.id ? "true" : undefined} onClick={() => setCurrent(x.id)} className={cn("w-full rounded-control border p-3 text-left", x.id === item.id ? "border-cloud bg-cloud-soft" : "border-line bg-surface")}>
                   <span className="block text-small font-medium">{nameOf(x.learnerUid)}</span>
                   <span className="block text-caption text-ink-2">Q{x.number} · {x.max} {x.max === 1 ? "mark" : "marks"}</span>
                 </button>

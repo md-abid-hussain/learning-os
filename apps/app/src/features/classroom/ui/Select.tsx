@@ -8,7 +8,7 @@ export function Select({ className, children, ...props }: ComponentProps<"select
     <span className={cn("relative inline-flex", className)}>
       <select
         {...props}
-        className="h-10 w-full appearance-none rounded-control border border-line bg-surface py-0 pl-3 pr-9 text-small text-ink transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal"
+        className="h-10 w-full appearance-none rounded-control border border-line bg-surface py-0 pl-3 pr-9 text-small text-ink transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cloud"
       >
         {children}
       </select>
