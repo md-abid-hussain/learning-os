@@ -582,6 +582,28 @@ service cloud.firestore {
              data.updatedAt is timestamp;
     }
 
+    // The rebuilt app's own records (courses, unit packs, sources, passage chunks, threads, messages), one envelope each.
+    // `key` is the document id: kind~ref, or kind~parent~ref for a chunk or message. Body limits mirror RECORD_BODY_MAX.
+    function recordBodyMax(kind) {
+      return kind == 'course' || kind == 'pack' ? 300000 :
+             kind == 'chunk' || kind == 'message' ? 250000 : 20000;
+    }
+
+    function isValidRecord(key, data) {
+      return hasRequiredFields(['kind', 'ref', 'body', 'rev', 'updatedAt']) &&
+             hasOnlyAllowedFields(['kind', 'ref', 'parent', 'body', 'rev', 'deleted', 'updatedAt']) &&
+             data.kind in ['course', 'pack', 'source', 'chunk', 'thread', 'message'] &&
+             data.ref is string && data.ref.matches('^[A-Za-z0-9_-]{1,64}$') &&
+             (data.kind in ['chunk', 'message']
+               ? ('parent' in data) && data.parent is string && data.parent.matches('^[A-Za-z0-9_-]{1,64}$') &&
+                 key == data.kind + '~' + data.parent + '~' + data.ref
+               : !('parent' in data) && key == data.kind + '~' + data.ref) &&
+             data.body is string && data.body.size() <= recordBodyMax(data.kind) &&
+             isBoundedInt(data.rev, 0, 9999999999999) &&
+             (!('deleted' in data) || (data.deleted == true && data.body.size() == 0)) &&
+             data.updatedAt is timestamp;
+    }
+
     function isValidUsage(data) {
       return hasRequiredFields(['deviceCalls', 'cloudCalls', 'inTokensEst', 'outTokensEst', 'costEstMicros', 'updatedAt']) &&
              hasOnlyAllowedFields(['deviceCalls', 'cloudCalls', 'inTokensEst', 'outTokensEst', 'costEstMicros', 'updatedAt']) &&
@@ -661,6 +683,22 @@ service cloud.firestore {
                          areImmutableFieldsUnchanged(['createdAt']) &&
                          isNow(request.resource.data.updatedAt);
         allow delete: if isOwner(uid);
+      }
+
+      // The rebuilt app's courses, packs, sources, passages, threads and messages. Signed-in accounts only (a guest stays on the
+      // device), private to the owner. A write with an older clock than the stored one is refused, so a stale device cannot
+      // overwrite a newer edit. Deleting leaves a marker (`deleted`) so other devices drop the record too.
+      match /records/{key} {
+        allow read: if isOwner(uid) && isSignedInUser();
+        allow create: if isOwner(uid) && isSignedInUser() &&
+                         isValidRecord(key, request.resource.data) &&
+                         isNow(request.resource.data.updatedAt);
+        allow update: if isOwner(uid) && isSignedInUser() &&
+                         isValidRecord(key, request.resource.data) &&
+                         areImmutableFieldsUnchanged(['kind', 'ref', 'parent']) &&
+                         request.resource.data.rev >= resource.data.rev &&
+                         isNow(request.resource.data.updatedAt);
+        allow delete: if isOwner(uid) && isSignedInUser();
       }
 
       match /usage/{day} {

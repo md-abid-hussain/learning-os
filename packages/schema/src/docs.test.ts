@@ -15,6 +15,9 @@ import {
   PackDocSchema,
   PackVersionDocSchema,
   ProgressDocSchema,
+  RECORD_BODY_MAX,
+  RecordDocSchema,
+  recordKey,
   ShareDocSchema,
   SourceDocSchema,
   UsageSchema,
@@ -280,5 +283,32 @@ describe("state document id", () => {
 describe("usage day id", () => {
   it("formats a UTC date as yyyymmdd", () => {
     expect(usageDayId(new Date(Date.UTC(2026, 10, 5)))).toBe("20261105");
+  });
+});
+
+describe("synced records", () => {
+  const rec = { kind: "course", ref: "c1", body: "{}", rev: 5, updatedAt: server };
+  it("an envelope with a body, a clock and a server time", () => {
+    ok(RecordDocSchema, rec);
+    ok(RecordDocSchema, { ...rec, kind: "message", parent: "t1" });
+    ok(RecordDocSchema, { ...rec, body: "", deleted: true });
+  });
+  it("a chunk or message must name its parent, and nothing else may", () => {
+    bad(RecordDocSchema, { ...rec, kind: "chunk" });
+    bad(RecordDocSchema, { ...rec, parent: "s1" });
+  });
+  it("bounds: body per kind, id characters, unknown kinds and fields, a deleted record is empty", () => {
+    bad(RecordDocSchema, { ...rec, kind: "source", body: "x".repeat(RECORD_BODY_MAX.source + 1) });
+    ok(RecordDocSchema, { ...rec, body: "x".repeat(RECORD_BODY_MAX.course) });
+    bad(RecordDocSchema, { ...rec, ref: "a/b" });
+    bad(RecordDocSchema, { ...rec, kind: "job" });
+    bad(RecordDocSchema, { ...rec, extra: 1 });
+    bad(RecordDocSchema, { ...rec, deleted: true });
+    bad(RecordDocSchema, { ...rec, rev: -1 });
+  });
+  it("the document id names the kind and the parent", () => {
+    expect(recordKey("course", "c1")).toBe("course~c1");
+    expect(recordKey("chunk", "0", "s1")).toBe("chunk~s1~0");
+    expect(recordKey("message", "m1", "t1")).toBe("message~t1~m1");
   });
 });
