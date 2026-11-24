@@ -15,7 +15,7 @@ import {
 } from "firebase/firestore";
 import { z } from "zod";
 import type { DownloadResult, ProgressSummary, SessionBatch, SyncTransport } from "@learning-os/learner-model";
-import { EVENT_SCHEMA_VERSION, EventBatchSchema, ProgressDocSchema, progressDocId, splitStateDocId } from "@learning-os/schema";
+import { EVENT_SCHEMA_VERSION, EventBatchSchema, ProgressDocSchema, personalWorkspaceId, progressDocId, splitStateDocId } from "@learning-os/schema";
 
 /*
  * The Firestore side of learner sync (system design 3.1 and 3.2). Relative imports only, so the emulator tests in
@@ -233,10 +233,13 @@ export function createFirestoreTransport(options: FirestoreTransportOptions): Sy
     async writeSummary(summary: ProgressSummary): Promise<void> {
       const scoped = splitStateDocId(summary.packId);
       const packId = scoped?.packId ?? summary.packId;
-      const workspaceId = options.workspaceOf(summary.packId);
+      // The app keys a person's study data by their Personal workspace whatever pack it is (`packKeyFor`). A key scoped to it
+      // says nothing about where the pack lives, so the pack's own id is what finds its workspace (a class that assigned it).
+      const ownScope = scoped !== null && scoped.workspaceId === personalWorkspaceId(uid);
+      const workspaceId = options.workspaceOf(ownScope ? packId : summary.packId);
       if (workspaceId === null) throw new SyncError("no-workspace", `Pack ${summary.packId} is not in a workspace on the server.`);
       // The pack key names its workspace; a summary never goes to a different one.
-      if (scoped !== null && scoped.workspaceId !== workspaceId) throw new SyncError("invalid", `Summary of ${summary.packId} does not belong to workspace ${workspaceId}.`);
+      if (scoped !== null && !ownScope && scoped.workspaceId !== workspaceId) throw new SyncError("invalid", `Summary of ${summary.packId} does not belong to workspace ${workspaceId}.`);
       const id = progressDocId(uid, packId);
       const key = `${workspaceId}/${id}`;
       // An older write of this summary is still queued; the newer one waits for the next round (the pack stays pending).

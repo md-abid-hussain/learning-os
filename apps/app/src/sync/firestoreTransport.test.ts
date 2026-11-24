@@ -150,3 +150,29 @@ describe("downloads", () => {
     expect((await transport.downloadSessions(null)).hasMore).toBe(true);
   });
 });
+
+describe("summary of a pack keyed by the person's Personal workspace", () => {
+  const key = "p_u~unit-1"; // `packKeyFor`: study data is keyed by the Personal workspace whatever the pack is
+  const summary = { v: 1, modelVersion: 1, packId: key, asOf: 1, mastery: {}, counts: { events: 0 }, lastActive: null } as never;
+
+  it("finds the class that holds the pack by the pack's own id and writes the summary there", async () => {
+    const asked: string[] = [];
+    mocks.setDoc.mockResolvedValue(undefined);
+    const transport = createFirestoreTransport({ db, uid: "u", workspaceOf: (k) => (asked.push(k), k === "unit-1" ? "class-1" : null) });
+    await transport.writeSummary(summary);
+    expect(asked).toEqual(["unit-1"]);
+    expect(mocks.setDoc.mock.calls[0]![0]).toEqual({ path: [db, "workspaces", "class-1", "progress", "u_unit-1"] });
+    expect(mocks.setDoc.mock.calls[0]![1]).toMatchObject({ packId: "unit-1", uid: "u" });
+  });
+
+  it("sends nothing for a pack that no class holds", async () => {
+    const transport = createFirestoreTransport({ db, uid: "u", workspaceOf: () => null });
+    await expect(transport.writeSummary(summary)).rejects.toMatchObject({ code: "no-workspace" });
+    expect(mocks.setDoc).not.toHaveBeenCalled();
+  });
+
+  it("still refuses a key scoped to a different workspace than the one found", async () => {
+    const transport = createFirestoreTransport({ db, uid: "u", workspaceOf: () => "class-1" });
+    await expect(transport.writeSummary({ ...(summary as object), packId: "class-2~unit-1" } as never)).rejects.toMatchObject({ code: "invalid" });
+  });
+});
