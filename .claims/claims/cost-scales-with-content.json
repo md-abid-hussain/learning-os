@@ -41,7 +41,7 @@
       "path": "PLAN.md",
       "rev": 1,
       "anchor": "AI tutoring whose cost grows mainly with your content, not your student count.",
-      "line": 241,
+      "line": 244,
       "note": "demo script pitch"
     },
     {
@@ -50,7 +50,7 @@
       "path": "PLAN.md",
       "rev": 1,
       "anchor": "cost scales mainly with content, not students",
-      "line": 257,
+      "line": 260,
       "note": "judging map"
     },
     {
@@ -68,7 +68,7 @@
       "path": "docs/architecture/system-design.md",
       "rev": 1,
       "anchor": "Pack build: ≈ 10–14 cloud calls per chapter, paid once and shared by the whole batch.",
-      "line": 297
+      "line": 329
     },
     {
       "id": "m7",
@@ -76,7 +76,7 @@
       "path": "docs/architecture/system-design.md",
       "rev": 1,
       "anchor": "3 study sessions, 60 AI interactions, 90% on-device where a local model exists",
-      "line": 287,
+      "line": 319,
       "note": "design assumption, unmeasured"
     },
     {
@@ -85,7 +85,7 @@
       "path": "docs/architecture/system-design.md",
       "rev": 1,
       "anchor": "~6 (10% of interactions)",
-      "line": 294,
+      "line": 326,
       "note": "per-learner cloud calls"
     },
     {
@@ -102,11 +102,20 @@
       "kind": "text",
       "path": "apps/web/src/pages/pack/Listen.tsx",
       "rev": 1,
-      "note": "Listen audio is made once per pack (PR 54)",
       "anchor": "Made once and shared: every learner plays the same audio, so it uses the cloud once, not once per learner.",
-      "line": 290
+      "line": 290,
+      "note": "Listen audio is made once per pack (PR 54)"
+    },
+    {
+      "id": "m11",
+      "kind": "text",
+      "path": "apps/app/src/features/welcome/content.ts",
+      "rev": 1,
+      "note": "landing FAQ",
+      "anchor": "The cloud builds each course once and capable devices tutor locally, so the cost grows mainly with the amount of content, not the number of students.",
+      "line": 45
     }
   ],
-  "next": 11,
+  "next": 12,
   "noCode": "No application code exists yet; the on-device share and cloud-call figures are design assumptions until the Hybrid Lab measures them."
 }
