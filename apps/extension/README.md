@@ -1,8 +1,10 @@
 # Learning OS Chrome extension
 
-Highlight text on any page, right-click, and choose **Explain this**, **Quiz me on this** (three questions) or **Save to library**. The answer opens in Chrome's side panel and says where it ran. It reuses `packages/kernel` and `packages/schema`, and the web app's Firebase AI Logic adapter and tutor prompts (`apps/web/src/ai`), so every AI call goes through the Kernel on Firebase AI Logic.
+**Capture a page, search it, ask about it, then continue in the app.** Click the toolbar button on a page and press **Capture this page**: the extension reads the page text on that click only. The side panel searches the page, answers questions about it on the device through the Kernel, and each citation scrolls the page to the passage. Captures wait in an **Inbox**; **Continue in the app** opens `/capture/<id>` in the web app, which pulls the page from the extension into the Library.
 
-Permissions: `activeTab`, `contextMenus`, `sidePanel`, `storage`. No host permissions, no content script: Chrome hands the service worker the highlighted text when the learner clicks the menu.
+Highlighting text still works: right-click, then **Explain this**, **Quiz me on this** (three questions) or **Save to library**. Answers open in the side panel and say where they ran. It reuses `packages/kernel` and `packages/schema`, and the web app's Firebase AI Logic adapter and tutor prompts, so every AI call goes through the Kernel.
+
+Permissions: `activeTab`, `contextMenus`, `scripting`, `sidePanel`, `storage`. No host permissions and no content script: the page is read only after a click on it. The manifest pins the extension id (`externally_connectable` lets the app's addresses pull the inbox).
 
 ## Build and load
 
@@ -21,4 +23,5 @@ pnpm --filter @learning-os/extension build       # → apps/extension/dist (prod
 
 - Text stays on the device. If the on-device model cannot answer, the panel asks before sending the passage to the cloud ("Use the cloud for this").
 - **Save to library** keeps the passage in this browser (`chrome.storage.local`) and offers a ready note to copy into the web app's Notes. Signing in inside an extension is not built (see `docs/validation/spikes.md`, S3).
+- Page questions never use the cloud from the extension (App Check cannot run in one): when the device cannot answer, the panel says so and offers Continue in the app.
 - Not built: the Alt+E shortcut from the design (it needs the `scripting` permission to read a selection), sign-in, and a cloud-synced library.
