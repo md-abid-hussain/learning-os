@@ -1,0 +1,423 @@
+import { extractJson, KernelError, type StayReason, type Trace } from "@learning-os/kernel";
+import { LEVEL_NAMES, masteryOf } from "@learning-os/learner-model";
+import { ArrowLeft, CircleCheck, CircleX, Cloud, Keyboard, Mic, PenLine, TriangleAlert } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useParams } from "react-router";
+import { Reveal } from "@/components/fx";
+import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/ui/chip";
+import { ResultChip } from "@/features/route";
+import { MicButton } from "@/features/voice/MicButton";
+import { vocabularyOf } from "@/features/voice/lib/dictation";
+import { announce } from "@/kernel/live";
+import { cancelQueued, getKernel, onQueuedJobDone, trackedKernel, useRuntime } from "@/kernel/runtime";
+import { storage } from "@/kernel/storage";
+import { useTitle } from "@/lib/useTitle";
+import { cn } from "@/lib/utils";
+import { autoCloudCheck } from "./lib/cloudCheckSetting";
+import { learnPath } from "./lib/paths";
+import { checkExplanation, keyPointsOf, parseQueuedCheck, teachBackTask, VIA_LABEL, type TeachBackResult, type Via } from "./lib/teachback";
+import { usePack } from "./PackLayout";
+import { InkAnswer } from "./ui/InkAnswer";
+import { MasteryMeter } from "./ui/MasteryMeter";
+
+const MODES = [
+  { value: "type", label: "Type", icon: Keyboard },
+  { value: "write", label: "Write", icon: PenLine },
+  { value: "speak", label: "Speak", icon: Mic },
+] as const;
+type Mode = (typeof MODES)[number]["value"];
+
+type Stage =
+  | { name: "answering" }
+  | { name: "checking"; target: "device" | "cloud" }
+  | { name: "checked"; result: TeachBackResult; trace: Trace; escalated: boolean; cloudAsk: "idle" | "checking" | "unavailable" }
+  | { name: "queued"; jobId: string }
+  | { name: "unavailable"; why: "allowance" | "device-only" | "offline" }
+  | { name: "failed" };
+
+const draftKey = (packId: string, conceptId: string) => `learningOs.teachback.v1.${packId}.${conceptId}`;
+const inkKey = (packId: string, conceptId: string) => `learningOs.ink.v1.teachback.${packId}.${conceptId}`;
+
+const STAY_TO_UNAVAILABLE: Record<StayReason, "allowance" | "device-only" | "offline"> = {
+  offline: "offline",
+  "device-only": "device-only",
+  "cloud-limit": "allowance",
+  "not-for-this-kind": "device-only",
+  "not-on-device": "device-only",
+};
+
+const card = "rounded-card border border-line bg-surface p-4 shadow-card";
+
+/**
+ * Teach-back: the learner explains a concept in their own words (typed, spoken, or written by hand and read back), and the
+ * Kernel compares it with the pack's key points. It judges coverage only, nudges instead of giving the answer, asks one
+ * follow-up, and records one study event so mastery moves only when the learner model records it.
+ */
+export function Component() {
+  const { conceptId = "" } = useParams();
+  const { pack, base, state, record } = usePack();
+  const { online } = useRuntime();
+  const concept = pack.concepts.find((c) => c.id === conceptId);
+  useTitle(concept ? `Teach it back: ${concept.title} · ${pack.title}` : pack.title);
+
+  const packId = pack.id;
+  const keyPoints = useMemo(() => (concept ? keyPointsOf(concept) : []), [concept]);
+  const vocabulary = useMemo(() => vocabularyOf(pack.concepts.map((c) => c.title)), [pack.concepts]);
+
+  const [stage, setStage] = useState<Stage>({ name: "answering" });
+  const [mode, setMode] = useState<Mode>("type");
+  const [text, setText] = useState(() => storage.get(draftKey(packId, conceptId)) ?? "");
+  const [via, setVia] = useState<Via>("typed");
+  const [question, setQuestion] = useState<"open" | "answering" | "skipped">("open");
+  const abort = useRef<AbortController | null>(null);
+  const started = useRef(Date.now());
+  const recorded = useRef<{ outcome: TeachBackResult["outcome"] } | null>(null);
+  const levelBefore = useRef<number | null>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => () => abort.current?.abort(), []);
+
+  // The explanation is kept on this device as it is written, so offline, a failure or a reload never loses it.
+  useEffect(() => {
+    if (text) storage.set(draftKey(packId, conceptId), text);
+    else storage.remove(draftKey(packId, conceptId));
+  }, [text, packId, conceptId]);
+
+  const taskFor = useCallback(
+    (explanation: string, cloud = false) => teachBackTask({ conceptTitle: concept?.title ?? "", summary: concept?.summary ?? "", keyPoints, explanation, language: pack.language, ...(cloud ? { cloud: true } : {}) }),
+    [concept, keyPoints, pack.language],
+  );
+  const runtime = useRuntime();
+  // Where "Check" would run right now, for the line beside the button.
+  const planned = useMemo(() => {
+    const decision = getKernel()?.plan(taskFor("x"));
+    return !decision ? "cloud" : decision.action === "run" ? decision.target : decision.action === "queue" ? "queued" : "blocked";
+  }, [taskFor, runtime.online, runtime.device, runtime.routePref]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const finishWith = useCallback(
+    (result: TeachBackResult, trace: Trace, escalated: boolean) => {
+      if (!concept) return;
+      setStage({ name: "checked", result, trace, escalated, cloudAsk: "idle" });
+      setQuestion("open");
+      // One study event per submitted explanation; a check by the cloud adds another only when it changes the outcome.
+      if (!recorded.current || recorded.current.outcome !== result.outcome) {
+        if (!recorded.current) levelBefore.current = masteryOf(concept.id, state.concepts[concept.id], Date.now()).level;
+        recorded.current = { outcome: result.outcome };
+        void record({ conceptId: concept.id, type: "answered", outcome: result.outcome, confidence: result.confidence, ranOn: trace.target, durationMs: Date.now() - started.current });
+      }
+      announce(result.allCovered ? `You covered all ${result.total} key points.` : `${result.covered} of ${result.total} key points covered.`);
+      setTimeout(() => headingRef.current?.focus(), 0);
+    },
+    [concept, record, state.concepts],
+  );
+
+  const check = async (explanation: string, how: Via) => {
+    const kernel = trackedKernel();
+    if (!kernel || !concept || !explanation.trim()) return;
+    abort.current?.abort();
+    const controller = new AbortController();
+    abort.current = controller;
+    setVia(how);
+    recorded.current = null;
+    const plannedNow = kernel.plan(taskFor(explanation));
+    setStage({ name: "checking", target: plannedNow.action === "run" ? plannedNow.target : "cloud" });
+    announce("Checking your explanation.");
+    try {
+      const outcome = await checkExplanation(kernel, { conceptTitle: concept.title, summary: concept.summary, keyPoints, explanation, language: pack.language, signal: controller.signal }, { autoEscalate: autoCloudCheck.get() });
+      if (controller.signal.aborted) return;
+      if (outcome.status === "queued") return setStage({ name: "queued", jobId: outcome.jobId });
+      if (outcome.status === "stayed") return setStage({ name: "unavailable", why: STAY_TO_UNAVAILABLE[outcome.why] });
+      finishWith(outcome.result, outcome.trace, outcome.escalated);
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      if (error instanceof KernelError) setStage({ name: "unavailable", why: error.code === "OFFLINE" ? "offline" : error.code === "CLOUD_LIMIT_REACHED" ? "allowance" : "device-only" });
+      else setStage({ name: "failed" });
+    }
+  };
+
+  const askCloud = async () => {
+    const kernel = trackedKernel();
+    if (!kernel || !concept || stage.name !== "checked") return;
+    const before = stage;
+    abort.current?.abort();
+    const controller = new AbortController();
+    abort.current = controller;
+    setStage({ ...before, cloudAsk: "checking" });
+    try {
+      const outcome = await checkExplanation(kernel, { conceptTitle: concept.title, summary: concept.summary, keyPoints, explanation: text, language: pack.language, cloud: true, signal: controller.signal });
+      // Editing while the cloud was asked drops its reply: it belongs to the old explanation.
+      if (controller.signal.aborted) return;
+      if (outcome.status === "done") return finishWith(outcome.result, outcome.trace, true);
+      setStage({ ...before, cloudAsk: "unavailable" });
+    } catch {
+      if (!controller.signal.aborted) setStage({ ...before, cloudAsk: "unavailable" });
+    }
+  };
+
+  // A check that waited in the queue (offline, no local model) finishes here when the connection is back.
+  const queuedId = stage.name === "queued" ? stage.jobId : null;
+  useEffect(() => {
+    if (!queuedId) return;
+    return onQueuedJobDone((job, done) => {
+      if (job.id !== queuedId) return;
+      const result = parseQueuedCheck(keyPoints, done.text, extractJson);
+      if (result) finishWith(result, done.trace, false);
+      else setStage({ name: "failed" });
+    });
+  }, [queuedId, keyPoints, finishWith]);
+
+  if (!concept) {
+    return (
+      <div className="flex max-w-[720px] flex-col items-start gap-4">
+        <h1 className="font-serif text-h2">That concept is not in this unit</h1>
+        <Button asChild>
+          <Link to={base}>Back to the unit</Link>
+        </Button>
+      </div>
+    );
+  }
+
+  const back = learnPath(base, concept.id);
+  const edit = () => {
+    abort.current?.abort();
+    setStage({ name: "answering" });
+    setQuestion("open");
+  };
+  const level = masteryOf(concept.id, state.concepts[concept.id], Date.now()).level;
+  const moved = levelBefore.current !== null && level > levelBefore.current;
+  const busy = stage.name === "checking";
+
+  return (
+    <div className="flex max-w-[720px] flex-col gap-5">
+      <Reveal as="header" className="flex flex-col gap-1.5">
+        <Link to={back} className="inline-flex items-center gap-1.5 text-small text-ink-2 hover:text-ink">
+          <ArrowLeft aria-hidden="true" className="size-4" /> {concept.title}
+        </Link>
+        <p className="text-caption uppercase tracking-[0.08em] text-ink-2">Teach it back</p>
+        <h1 tabIndex={-1} className="font-serif text-h3 outline-none sm:text-h2">
+          Explain {concept.title} to a friend who missed the lecture
+        </h1>
+        <p className="text-small text-ink-2">Your own words. It is checked against the unit&apos;s key points, for ideas only, not style.</p>
+      </Reveal>
+
+      {stage.name === "answering" && (
+        <section aria-label="Your explanation" className="flex flex-col gap-3">
+          <div role="radiogroup" aria-label="Answer with" className="flex gap-1.5">
+            {MODES.map(({ value, label, icon: Icon }) => (
+              <button
+                key={value}
+                type="button"
+                role="radio"
+                aria-checked={mode === value}
+                onClick={() => setMode(value)}
+                className={cn("inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-small font-medium transition-colors", mode === value ? "border-device bg-device-soft text-device" : "border-line hover:bg-surface-2")}
+              >
+                <Icon aria-hidden="true" className="size-3.5" /> {label}
+              </button>
+            ))}
+          </div>
+          {mode === "write" ? (
+            <InkAnswer
+              storageKey={inkKey(packId, concept.id)}
+              onTypeInstead={() => setMode("type")}
+              onConfirmed={(answer) => {
+                setText(answer);
+                void check(answer, "written");
+              }}
+            />
+          ) : (
+            <div className="flex flex-col gap-2">
+              <label htmlFor="teachback-text" className="text-small font-medium">
+                Your explanation
+              </label>
+              <textarea
+                id="teachback-text"
+                rows={8}
+                value={text}
+                autoFocus
+                onChange={(event) => {
+                  setText(event.target.value);
+                  setVia((now) => (now === "spoken" ? now : "typed"));
+                }}
+                className="w-full resize-y rounded-control border border-line bg-paper p-3 text-small outline-none focus-visible:border-cloud"
+              />
+              <div className="flex flex-wrap items-center gap-3">
+                <Button type="button" size="sm" disabled={!text.trim()} onClick={() => void check(text, via)}>
+                  Check my explanation
+                </Button>
+                {mode === "speak" && (
+                  <MicButton
+                    label="Speak your explanation"
+                    vocabulary={vocabulary}
+                    onText={(spoken) => {
+                      setText((previous) => (previous.trim() ? `${previous.trim()} ${spoken}` : spoken));
+                      setVia("spoken");
+                    }}
+                  />
+                )}
+                <p className="text-caption text-ink-2">
+                  {planned === "device" ? "Checked on this device." : planned === "cloud" ? "Checked in the cloud: this device has no model ready." : planned === "queued" ? "You are offline. It is checked when you are back online." : "Not available here right now."}
+                </p>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+
+      {busy && (
+        <p role="status" aria-live="polite" className="text-small text-ink-2">
+          {stage.target === "device" ? "Comparing with the key points on this device…" : "Asking the cloud…"}
+        </p>
+      )}
+
+      {stage.name === "queued" && (
+        <section className={cn(card, "flex flex-col gap-2")} aria-live="polite">
+          <p className="text-small">You are offline. This runs when you are back online. Your explanation is saved on this device.</p>
+          <div className="flex flex-wrap items-center gap-3">
+            <Chip tone="offline">Waiting for a connection</Chip>
+            <Button type="button" size="sm" variant="ghost" onClick={() => void cancelQueued(stage.jobId).then(edit)}>
+              Cancel and keep editing
+            </Button>
+          </div>
+        </section>
+      )}
+
+      {stage.name === "unavailable" && (
+        <section role="alert" className={cn(card, "flex flex-col gap-3")}>
+          <p className="text-small">
+            {stage.why === "allowance"
+              ? "Today's cloud allowance is used up, so this cannot be checked yet."
+              : stage.why === "offline"
+                ? "You are offline and no model on this device is ready to check it."
+                : "Device-only is on, and the model on this device is not ready."}{" "}
+            Your explanation is saved.
+          </p>
+          <Button type="button" size="sm" variant="outline" className="self-start" onClick={edit}>
+            Back to my explanation
+          </Button>
+        </section>
+      )}
+
+      {stage.name === "failed" && (
+        <div role="alert" className="flex flex-wrap items-center gap-2 rounded-card border border-line bg-offline-soft p-3 text-small">
+          <TriangleAlert aria-hidden="true" className="size-4 text-warn" />
+          <span className="min-w-0 flex-1">That did not work. Your explanation is saved.</span>
+          <Button type="button" size="sm" variant="outline" onClick={() => void check(text, via)}>
+            Try again
+          </Button>
+        </div>
+      )}
+
+      {stage.name === "checked" && (
+        <>
+          <section aria-labelledby="your-explanation" className={cn(card, "flex flex-col gap-2")}>
+            <h2 id="your-explanation" className="font-serif text-h3">
+              Your explanation
+            </h2>
+            <p className="whitespace-pre-wrap text-small leading-6">{text}</p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-caption text-ink-2">{VIA_LABEL[via]}</p>
+              <button type="button" onClick={edit} className="min-h-9 text-caption text-ink-2 underline underline-offset-4 hover:text-ink">
+                Edit
+              </button>
+            </div>
+          </section>
+
+          <section aria-labelledby="what-you-covered" className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 id="what-you-covered" ref={headingRef} tabIndex={-1} className="inline-flex items-center gap-2 font-serif text-h3 outline-none">
+                {stage.result.allCovered ? (
+                  <>
+                    <CircleCheck aria-hidden="true" className="size-5 text-success" /> You covered all {stage.result.total} key points
+                  </>
+                ) : (
+                  "What you covered"
+                )}
+              </h2>
+              <ResultChip trace={stage.trace} />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <MasteryMeter level={level} />
+              {moved && (
+                <span className="text-small">
+                  {concept.title} moves up to {LEVEL_NAMES[level]}.
+                </span>
+              )}
+            </div>
+
+            <ul className="flex flex-col gap-2">
+              {stage.result.points.map((p) => (
+                <li key={p.n} className={cn(card, "flex items-start gap-3 p-3")}>
+                  {p.status === "covered" ? <CircleCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-success" /> : <CircleX aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-danger" />}
+                  <div className="min-w-0 flex flex-col gap-1">
+                    <p className="text-small font-medium">{p.status === "covered" ? p.point : `Key point ${p.n}`}</p>
+                    <p className="text-small">
+                      <span className="font-medium">{p.status === "covered" ? "Covered" : p.status === "wrong" ? "Not quite" : "Missed"}.</span> {p.status === "covered" && /^covered\.?$/i.test(p.reason) ? "" : p.reason}
+                    </p>
+                    {p.status !== "covered" && (
+                      <details className="text-caption text-ink-2">
+                        <summary className="min-h-8 cursor-pointer">Show this key point</summary>
+                        <p className="mt-1 text-small text-ink">{p.point}</p>
+                      </details>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+
+            {stage.result.lowConfidence && (
+              <div className="flex flex-col gap-2 rounded-card border border-line bg-offline-soft p-3 text-small">
+                <p className="flex items-start gap-2">
+                  <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-warn" />
+                  The {stage.trace.target === "device" ? "device" : "check"} was not sure about this one.
+                  {stage.escalated ? " The cloud looked at it too." : ""}
+                </p>
+                {stage.trace.target === "device" && stage.cloudAsk !== "unavailable" && online && (
+                  <Button type="button" size="sm" variant="outline" className="self-start" disabled={stage.cloudAsk === "checking"} onClick={() => void askCloud()}>
+                    <Cloud aria-hidden="true" className="size-4" />
+                    {stage.cloudAsk === "checking" ? "Asking the cloud…" : "Check with the cloud"}
+                  </Button>
+                )}
+                {stage.cloudAsk === "unavailable" && <p className="text-caption text-ink-2">The cloud cannot check it here right now.</p>}
+              </div>
+            )}
+
+            {question !== "skipped" && (
+              <section aria-labelledby="one-question" className="flex flex-col gap-2 rounded-card bg-surface-2 p-4">
+                <h3 id="one-question" className="font-serif text-h3">
+                  One question for you
+                </h3>
+                <p className="text-small">{stage.result.followUp}</p>
+                {question === "answering" && <p className="text-caption text-ink-2">Add your answer to your explanation, then check again.</p>}
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => {
+                      setQuestion("answering");
+                      edit();
+                    }}
+                  >
+                    Answer it
+                  </Button>
+                  <Button type="button" size="sm" variant="ghost" onClick={() => setQuestion("skipped")}>
+                    Skip
+                  </Button>
+                </div>
+              </section>
+            )}
+          </section>
+        </>
+      )}
+
+      <footer className="border-t border-line pt-4">
+        <Button asChild variant="ghost" size="sm">
+          <Link to={back}>
+            <ArrowLeft aria-hidden="true" className="size-4" /> Back to {concept.title}
+          </Link>
+        </Button>
+      </footer>
+    </div>
+  );
+}

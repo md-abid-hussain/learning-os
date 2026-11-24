@@ -3,6 +3,7 @@ import { weakConcepts } from "@learning-os/learner-model";
 import { PackSchema, parseVisualEnvelope, VisualEnvelopeSchema, type Message, type Thread } from "@learning-os/schema";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { saveSearchEntry } from "@/components/SearchSuggestions";
 import { db } from "@/data/db";
 import { ASK_PASSAGES, labelPassages, readCitations, type Sent } from "@/features/library/lib/ask";
 import { rerankingRetriever } from "@/features/library/lib/retriever";
@@ -118,8 +119,10 @@ export function useTutor(courseId: string | null) {
         const checked = readCitations(result.text, sent);
         const citations = web && (result.groundingSources?.length ?? 0) > 0 ? [...checked.citations.map(({ passageId, sourceId, quote }) => ({ passageId, sourceId, quote })), ...webCitations(result.groundingSources ?? [])] : checked.citations.map(({ passageId, sourceId, quote }) => ({ passageId, sourceId, quote }));
         const t = result.trace;
+        const messageId = newId("m");
+        if (web) await saveSearchEntry(messageId, result.searchEntryPoint);
         await db.messages.put({
-          id: newId("m"),
+          id: messageId,
           threadId,
           taskId: t.taskId,
           role: "tutor",

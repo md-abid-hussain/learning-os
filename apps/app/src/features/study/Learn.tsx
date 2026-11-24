@@ -14,7 +14,7 @@ import { storage } from "@/kernel/storage";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
 import { AskSheet } from "./AskSheet";
-import { learnPath, practicePath } from "./lib/paths";
+import { learnPath, practicePath, teachBackPath } from "./lib/paths";
 import { usePack } from "./PackLayout";
 import { WorkedExample } from "./ui/WorkedExample";
 
@@ -209,9 +209,14 @@ export function Component() {
         ) : (
           <span />
         )}
-        <Button variant="outline" asChild>
-          <Link to={practicePath(base, concept.id)}>Practise this</Link>
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" asChild>
+            <Link to={teachBackPath(base, concept.id)}>Teach it back</Link>
+          </Button>
+          <Button variant="outline" asChild>
+            <Link to={practicePath(base, concept.id)}>Practise this</Link>
+          </Button>
+        </div>
         {next ? (
           <Button asChild>
             <Link to={learnPath(base, next.id)}>

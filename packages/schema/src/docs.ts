@@ -257,6 +257,56 @@ export const UsageSchema = z.strictObject({
 });
 export type Usage = z.infer<typeof UsageSchema>;
 
+// ---------------------------------------------------------------- users/{uid}/records/{key}
+
+export const RECORD_KINDS = ["course", "pack", "source", "chunk", "thread", "message"] as const;
+export type RecordKind = (typeof RECORD_KINDS)[number];
+
+/**
+ * The rebuilt app's own work (courses, unit packs, sources and their passages, tutor threads and messages) is stored as
+ * one envelope per record under `users/{uid}/records`, private to the person and never written for a guest. The record
+ * itself is a JSON string in `body`: Firestore refuses nested arrays and `undefined`, and the rules cannot look inside, so
+ * readers parse the body with the record's own schema and drop what does not validate. `body` limits are in characters
+ * (the rules count the same); the largest is kept under a third of Firestore's 1 MiB document limit in bytes.
+ */
+export const RECORD_BODY_MAX: Record<RecordKind, number> = {
+  course: 300_000,
+  pack: 300_000,
+  source: 20_000,
+  chunk: 250_000,
+  thread: 20_000,
+  message: 250_000,
+};
+/** Records that belong to a parent (a source's passage chunk, a thread's message) carry its id. */
+export const RECORD_HAS_PARENT: Record<RecordKind, boolean> = { course: false, pack: false, source: false, chunk: true, thread: false, message: true };
+
+const recordId = () => z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
+
+/** The document id of a record: `course~<id>`, `chunk~<sourceId>~<n>`, `message~<threadId>~<id>`. */
+export function recordKey(kind: RecordKind, ref: string, parent?: string): string {
+  return RECORD_HAS_PARENT[kind] ? `${kind}~${parent}~${ref}` : `${kind}~${ref}`;
+}
+
+export const RecordDocSchema = z
+  .strictObject({
+    kind: z.enum(RECORD_KINDS),
+    ref: recordId(),
+    parent: recordId().optional(),
+    /** The record as JSON; empty when `deleted`. */
+    body: z.string().max(300_000),
+    /** Last-write-wins clock in epoch ms, chosen by the writing device; a write with a smaller one is refused. */
+    rev: boundedInt(0, 9_999_999_999_999),
+    /** A deleted record stays as a marker so other devices remove it too. */
+    deleted: z.boolean().optional(),
+    updatedAt: TimestampValueSchema,
+  })
+  .superRefine((doc, ctx) => {
+    if (RECORD_HAS_PARENT[doc.kind] !== (doc.parent !== undefined)) ctx.addIssue({ code: "custom", path: ["parent"], message: "a chunk or message names its parent; nothing else does" });
+    if (doc.body.length > RECORD_BODY_MAX[doc.kind]) ctx.addIssue({ code: "custom", path: ["body"], message: "body too long for this kind of record" });
+    if (doc.deleted && doc.body !== "") ctx.addIssue({ code: "custom", path: ["body"], message: "a deleted record has no body" });
+  });
+export type RecordDoc = z.infer<typeof RecordDocSchema>;
+
 // ---------------------------------------------------------------- workspaces/{wid}
 
 /** Most cloud runs one learner may use in a day when an Owner or Admin sets a limit. Advisory: counted on the learner's device. */
