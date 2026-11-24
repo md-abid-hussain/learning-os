@@ -12,10 +12,10 @@ import { cn } from "@/lib/utils";
 import { useOmnibar } from "./useOmnibar";
 
 const PLACEHOLDERS = [
-  "Paste your semester syllabus, a link, or ask anything about your courses…",
-  "Paste a link and I will read it for you…",
-  "Make me a quiz on what I studied this week…",
-  "What is round robin, in simple words?",
+  "Ask or add anything…",
+  "Paste a syllabus or a link…",
+  "Make me a quiz on this week…",
+  "What is round robin, simply?",
 ];
 
 const REJECTIONS: Record<RejectCode, string> = {

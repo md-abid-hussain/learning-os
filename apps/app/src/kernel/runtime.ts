@@ -551,3 +551,6 @@ export function trackedKernel(): Kernel | null {
   return k ? { ...k, run: (task, onChunk) => runTask(task, onChunk) } : null;
 }
 export const getRuntimeState = (): RuntimeState => state;
+
+/** The environment the Kernel sees right now (device state, speed, preference, allowance), for the context planner. */
+export const getEnv = (): Env => currentEnv();

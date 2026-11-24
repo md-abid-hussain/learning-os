@@ -14,7 +14,13 @@ import { openOmnibar } from "@/shell/omnibar";
  * Home: the omnibar, then Now, Running and Suggested from the device database and the learner model. Nothing here is
  * written by hand: an empty device shows real empty states, a seeded one shows its courses.
  */
-const starters = ["Paste a syllabus", "Import a link", "Ask my library", "Talk to a tutor", "Snap a question"];
+/** Where each starter goes. Only things that exist: a feature that has not been built has no button. */
+const starters = [
+  { label: "Paste a syllabus", to: "/course/new" },
+  { label: "Import a link", to: "/library" },
+  { label: "Ask my library", to: "/library" },
+  { label: "Talk to a tutor", to: "/tutor" },
+];
 
 function JobRowView({ job }: { job: Job }) {
   const pct = Math.round(jobFraction(job) * 100);
@@ -55,14 +61,13 @@ export function Component() {
 
       <Reveal index={2} className="flex flex-wrap gap-2.5">
         {starters.map((s) => (
-          <button
-            key={s}
-            type="button"
-            onClick={() => openOmnibar()}
+          <Link
+            key={s.label}
+            to={s.to}
             className="inline-flex h-10 items-center rounded-full border border-line bg-surface px-3.5 text-small font-medium transition-colors hover:bg-surface-2"
           >
-            {s}
-          </button>
+            {s.label}
+          </Link>
         ))}
       </Reveal>
 
@@ -99,7 +104,7 @@ export function Component() {
                       <Link to="/study" aria-label={`Continue ${next.course.unitTitle}`}>Continue</Link>
                     </Button>
                     <Button variant="outline" asChild>
-                      <Link to={`/course/${next.course.id}`}>Ask the tutor</Link>
+                      <Link to={`/course/${next.course.id}/tutor`}>Ask the tutor</Link>
                     </Button>
                   </div>
                 </>

@@ -39,7 +39,7 @@ export function OmnibarInput({ placeholders, onChange, onSubmit, autoFocus }: Om
           aria-label="Ask or add anything"
           placeholder={placeholders[0]}
           onChange={(e) => onChange(e.target.value)}
-          className="size-full rounded-full border border-line bg-surface pl-5 pr-16 text-body text-ink placeholder:text-ink-2 sm:pl-12 sm:text-[18px]"
+          className="size-full rounded-full border border-line bg-surface pl-5 pr-16 text-body text-ink placeholder:text-ink-2 sm:pl-12 "
         />
         <button type="submit" aria-label="Go" className="absolute right-3 top-1/2 size-10 -translate-y-1/2 rounded-full bg-ink text-paper">
           →

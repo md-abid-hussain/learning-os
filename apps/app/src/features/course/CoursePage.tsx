@@ -76,6 +76,11 @@ export function Component() {
           {items.length} {items.length === 1 ? "unit" : "units"}
           {course?.term ? ` · ${course.term}` : ""}
         </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button asChild>
+            <Link to={`/course/${courseId}/tutor`}>Ask the tutor</Link>
+          </Button>
+        </div>
         <label className="flex items-center gap-3 text-small text-ink-2">
           Exam date
           <input
