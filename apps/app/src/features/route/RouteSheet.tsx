@@ -1,5 +1,5 @@
 import type { RoutePref, Trace } from "@learning-os/kernel";
-import { Download, RotateCw } from "lucide-react";
+import { ChevronDown, Download, RotateCw } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
@@ -103,17 +103,23 @@ export function RouteSheet() {
         )}
       </Section>
 
-      <Section title="Recent calls">
-        {runtime.traces.length === 0 ? (
-          <p className="text-ink-2">The last 20 calls appear here, each with a way to run it again the other way.</p>
-        ) : (
-          <ul className="flex flex-col gap-3">
-            {runtime.traces.slice(0, 20).map((t) => (
-              <TraceRow key={`${t.taskId}-${t.startedAt}`} trace={t} />
-            ))}
-          </ul>
-        )}
-      </Section>
+      <section className="border-t border-line pt-5">
+        <details className="group">
+          <summary className="flex cursor-pointer list-none items-center justify-between text-small font-medium uppercase tracking-wide text-ink-2 [&::-webkit-details-marker]:hidden">
+            <span>Recent calls ({Math.min(20, runtime.traces.length)})</span>
+            <ChevronDown aria-hidden="true" className="size-4 transition-transform group-open:rotate-180" />
+          </summary>
+          {runtime.traces.length === 0 ? (
+            <p className="mt-3 text-ink-2">The last 20 calls appear here, each with a way to run it again the other way.</p>
+          ) : (
+            <ul className="mt-3 flex flex-col gap-2">
+              {runtime.traces.slice(0, 20).map((t) => (
+                <TraceRow key={`${t.taskId}-${t.startedAt}`} trace={t} />
+              ))}
+            </ul>
+          )}
+        </details>
+      </section>
     </SheetContent>
   );
 }
@@ -155,6 +161,7 @@ function DeviceBlock({ runtime, firstWord }: { runtime: ReturnType<typeof useRou
 }
 
 function TraceRow({ trace }: { trace: Trace }) {
+  const [open, setOpen] = useState(false);
   const [other, setOther] = useState<{ status: "running" | "done" | "failed"; text?: string; trace?: Trace } | null>(null);
   const canRerun = Boolean(rememberedTask(trace.taskId));
   const flip = trace.target === "device" ? "cloud" : "this device";
@@ -171,26 +178,32 @@ function TraceRow({ trace }: { trace: Trace }) {
   }
 
   return (
-    <li className="flex flex-col gap-2 rounded-card border border-line p-3.5">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-body font-medium">{kindLabel(trace.kind)}</span>
+    <li className="rounded-card border border-line">
+      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex w-full flex-wrap items-center gap-2 p-3 text-left">
+        <span className="text-small font-medium">{kindLabel(trace.kind)}</span>
         <ResultChip trace={trace} />
-        <span className="font-mono text-mono text-ink-2">{trace.inTokensEst + trace.outTokensEst} tokens</span>
-      </div>
-      <p className="text-small text-ink-2">{reasonSentence(trace)}</p>
-      <div>
-        <Button variant="outline" size="sm" disabled={!canRerun || other?.status === "running"} onClick={() => void rerun()} title={canRerun ? undefined : "Only calls from this visit can be run again"}>
-          <RotateCw aria-hidden="true" className={cn("size-3.5", other?.status === "running" && "animate-spin")} /> Run on {flip}
-        </Button>
-      </div>
-      {other?.status === "running" && !other.text && <ShimmerLines lines={2} />}
-      {other?.text !== undefined && other.text !== "" && (
-        <div className="flex flex-col gap-2 rounded-control bg-surface-2 p-3" aria-live="polite">
-          {other.trace && <ResultChip trace={other.trace} className="self-start" />}
-          <p className="line-clamp-6 whitespace-pre-wrap text-small">{other.text}</p>
+        <ChevronDown aria-hidden="true" className={cn("ml-auto size-4 text-ink-2 transition-transform", open && "rotate-180")} />
+      </button>
+      {open && (
+        <div className="flex flex-col gap-2 px-3 pb-3">
+          <p className="text-small text-ink-2">
+            {reasonSentence(trace)} <span className="font-mono text-mono">{trace.inTokensEst + trace.outTokensEst} tokens</span>
+          </p>
+          <div>
+            <Button variant="outline" size="sm" disabled={!canRerun || other?.status === "running"} onClick={() => void rerun()} title={canRerun ? undefined : "Only calls from this visit can be run again"}>
+              <RotateCw aria-hidden="true" className={cn("size-3.5", other?.status === "running" && "animate-spin")} /> Run on {flip}
+            </Button>
+          </div>
+          {other?.status === "running" && !other.text && <ShimmerLines lines={2} />}
+          {other?.text !== undefined && other.text !== "" && (
+            <div className="flex flex-col gap-2 rounded-control bg-surface-2 p-3" aria-live="polite">
+              {other.trace && <ResultChip trace={other.trace} className="self-start" />}
+              <p className="line-clamp-6 whitespace-pre-wrap text-small">{other.text}</p>
+            </div>
+          )}
+          {other?.status === "failed" && <p className="text-small text-danger">That did not run. {flip === "cloud" ? "Check the connection." : "The device model may not be ready."}</p>}
         </div>
       )}
-      {other?.status === "failed" && <p className="text-small text-danger">That did not run. {flip === "cloud" ? "Check the connection." : "The device model may not be ready."}</p>}
     </li>
   );
 }
