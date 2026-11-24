@@ -9,6 +9,8 @@ import { Markdown } from "@/components/content/Markdown";
 import { Button } from "@/components/ui/button";
 import { db } from "@/data/db";
 import { ResultChip } from "@/features/route";
+import { MicButton } from "@/features/voice/MicButton";
+import { insertDictated } from "@/features/voice/lib/dictation";
 import { reasonSentence } from "@/features/route/model";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
@@ -159,6 +161,7 @@ export function Component() {
             <input type="checkbox" checked={tutor.web} onChange={(e) => tutor.toggleWeb(e.target.checked)} className="size-4" />
             <Globe aria-hidden="true" className="size-4" /> Search the web too
           </label>
+          <MicButton label="Speak to the tutor" onText={(t) => setDraft((d) => insertDictated(d, t))} className="ml-auto" />
           {busy ? (
             <Button type="button" variant="outline" size="sm" onClick={tutor.stop}>
               <Square aria-hidden="true" className="size-3.5" /> Stop

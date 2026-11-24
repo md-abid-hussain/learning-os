@@ -8,9 +8,11 @@ import { Omnibar } from "./Omnibar";
 export function OmnibarOverlay() {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState<string | undefined>();
+  const [voice, setVoice] = useState(false);
   useOmnibarRequest(
     useCallback((r) => {
       setText(r.text);
+      setVoice(Boolean(r.voice));
       setOpen(true);
     }, []),
   );
@@ -26,7 +28,7 @@ export function OmnibarOverlay() {
           <Dialog.Close aria-label="Close" className="absolute right-3 top-3 grid size-10 place-items-center rounded-full text-ink-2 hover:bg-surface-2">
             <X aria-hidden="true" className="size-5" />
           </Dialog.Close>
-          <Omnibar autoFocus autoSubmit={text} />
+          <Omnibar autoFocus autoSubmit={text} voice={voice} />
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
