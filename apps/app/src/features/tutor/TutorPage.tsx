@@ -21,6 +21,8 @@ import { MODE_INFO, VISUAL_KINDS, type VisualKind } from "./lib/turn";
 
 const MODES = Object.keys(MODE_INFO) as TutorMode[];
 const ACTIONS: VisualKind[] = ["diagram", "cards", "quiz", "table", "steps"];
+/** Behind "More": the advanced visuals, collapsed so the row stays short. */
+const MORE_ACTIONS: VisualKind[] = ["plot", "geometry", "code"];
 
 /** Lite trace as a Trace-shaped chip input: enough for the route chip on a saved answer. */
 function chipTrace(m: StoredMessage): Trace | null {
@@ -192,6 +194,7 @@ function TutorMessage({ message, titles, tutor }: { message: StoredMessage; titl
   const trace = chipTrace(message);
   const [making, setMaking] = useState<VisualKind | null>(null);
   const [failed, setFailed] = useState(false);
+  const [more, setMore] = useState(false);
   const [other, setOther] = useState<{ running: boolean; text: string; trace?: Trace; failed?: boolean } | null>(null);
   const flip = message.trace?.target === "device" ? "cloud" : "this device";
 
@@ -253,11 +256,16 @@ function TutorMessage({ message, titles, tutor }: { message: StoredMessage; titl
         )}
       </div>
       <div className="flex flex-wrap gap-2">
-        {ACTIONS.map((k) => (
+        {(more ? [...ACTIONS, ...MORE_ACTIONS] : ACTIONS).map((k) => (
           <Button key={k} variant="outline" size="sm" disabled={making !== null} onClick={() => void draw(k)}>
             {making === k ? "Drawing…" : VISUAL_KINDS[k].label}
           </Button>
         ))}
+        {!more && (
+          <Button variant="ghost" size="sm" aria-expanded={false} onClick={() => setMore(true)}>
+            More
+          </Button>
+        )}
         <Button variant="ghost" size="sm" disabled={!message.taskId || other?.running} onClick={() => void rerun()} title={message.taskId ? undefined : "Only answers from this visit can be run again"}>
           <RotateCw aria-hidden="true" className={cn("size-3.5", other?.running && "animate-spin")} /> Run on {flip}
         </Button>
