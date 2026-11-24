@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { isConfigured } from "@/auth/firebase";
 import { INTENTS, intentLabels } from "@/data/intent";
+import { SnapButton } from "@/features/snap/SnapButton";
 import { MicButton } from "@/features/voice/MicButton";
 import { ResultChip } from "@/features/route";
 import { classifyIntent } from "@/data/intent";
@@ -56,6 +57,7 @@ export function Omnibar({ autoFocus = false, autoSubmit, voice = false, classNam
         <div className="min-w-0 flex-1">
           <OmnibarInput placeholders={PLACEHOLDERS} onChange={setDraft} onSubmit={(v) => void submit(v)} autoFocus={autoFocus} />
         </div>
+        <SnapButton />
         <MicButton label="Speak your question" autoStart={voice} onText={(t) => void submit(t)} />
       </div>
 
