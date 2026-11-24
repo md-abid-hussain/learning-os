@@ -33,7 +33,17 @@ export function samplePlot(functions: readonly { expr: string; label?: string }[
     const segments: { x: number; y: number }[][] = [];
     let cur: { x: number; y: number }[] = [];
     let prev: number | null = null;
-    const height = yClip ? yClip.max - yClip.min : Infinity;
+    let height = yClip ? yClip.max - yClip.min : Infinity;
+    if (!yClip) {
+      // No y range given: judge a "jump" against the spread of the middle 90% of the values.
+      const ys: number[] = [];
+      for (let k = 0; k <= PLOT_POINTS; k++) {
+        const v = evalExpr(tree, xMin + ((xMax - xMin) * k) / PLOT_POINTS);
+        if (Number.isFinite(v)) ys.push(v);
+      }
+      ys.sort((a, b) => a - b);
+      if (ys.length > 10) height = Math.max(ys[Math.floor(ys.length * 0.95)]! - ys[Math.floor(ys.length * 0.05)]!, 1e-9);
+    }
     for (let k = 0; k <= PLOT_POINTS; k++) {
       const x = xMin + ((xMax - xMin) * k) / PLOT_POINTS;
       const y = evalExpr(tree, x);

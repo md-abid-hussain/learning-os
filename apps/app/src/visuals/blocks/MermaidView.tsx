@@ -1,0 +1,64 @@
+import createDOMPurify from "dompurify";
+import { useEffect, useId, useState } from "react";
+import { ShimmerLines } from "@/components/fx";
+import type { MermaidB } from "./types";
+
+/**
+ * Mermaid source from the schema (diagram types whitelisted, no click or init directives). Mermaid runs with
+ * `securityLevel: "strict"` and plain SVG labels; its SVG is then cleaned again, and refused if its CSS can load anything.
+ */
+export function cleanMermaidSvg(svg: string): string | null {
+  const purify = createDOMPurify(window);
+  const out = purify.sanitize(svg, {
+    USE_PROFILES: { svg: true, svgFilters: false },
+    ADD_TAGS: ["style"],
+    FORBID_TAGS: ["script", "foreignObject", "iframe", "image", "a", "animate", "set"],
+  });
+  if (!out) return null;
+  const css = [...out.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)].map((m) => m[1]).join("\n");
+  if (/@import|url\(\s*['"]?(?!#)|expression\(|javascript:|<script/i.test(css + out.replace(/<style[\s\S]*?<\/style>/gi, ""))) return null;
+  return out;
+}
+
+export default function MermaidView({ block }: { block: MermaidB }) {
+  const id = "mm" + useId().replace(/\W/g, "");
+  const [svg, setSvg] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    setSvg(null);
+    setFailed(false);
+    (async () => {
+      try {
+        const { default: mermaid } = await import("mermaid");
+        mermaid.initialize({
+          startOnLoad: false,
+          securityLevel: "strict",
+          theme: "base",
+          flowchart: { htmlLabels: false },
+          themeVariables: { fontFamily: "Geist Variable, system-ui, sans-serif", primaryColor: "#E4E6FB", primaryBorderColor: "#4338CA", primaryTextColor: "#0E1116", lineColor: "#4B5463" },
+        });
+        const { svg: raw } = await mermaid.render(id, block.source);
+        const clean = cleanMermaidSvg(raw);
+        if (live) clean ? setSvg(clean) : setFailed(true);
+      } catch {
+        if (live) setFailed(true);
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [block.source, id]);
+
+  if (failed)
+    return (
+      <div className="flex flex-col gap-2">
+        <p className="text-small text-ink-2">This diagram could not be drawn. Its source:</p>
+        <pre className="overflow-x-auto rounded-lg border border-line bg-surface-2/60 p-3 font-mono text-mono">{block.source}</pre>
+      </div>
+    );
+  if (!svg) return <ShimmerLines lines={4} />;
+  // Cleaned by cleanMermaidSvg above.
+  return <div role="img" aria-label={block.title ?? "Diagram"} className="overflow-x-auto [&>svg]:mx-auto [&>svg]:h-auto [&>svg]:max-w-full" dangerouslySetInnerHTML={{ __html: svg }} />;
+}
