@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router";
 import { useAuth } from "@/auth/AuthProvider";
+import { useRuntime } from "@/kernel/runtime";
 import { MOTION_SETTINGS, useMotion, type MotionSetting } from "@/lib/motion";
 import { useTheme, type Theme } from "@/lib/theme";
 
@@ -14,6 +15,7 @@ const itemClass =
 /** Account menu: who is signed in, the Motion setting (Full, Reduced, Off), theme and Settings. */
 export function AccountMenu() {
   const { status, user, isGuest, error, signOutUser } = useAuth();
+  const { sync } = useRuntime();
   const [confirming, setConfirming] = useState(false);
   const { setting, setSetting, level } = useMotion();
   const { theme, setTheme } = useTheme();
@@ -37,7 +39,7 @@ export function AccountMenu() {
           <div className="px-3 pb-2 pt-1.5">
             <div className="text-body font-semibold">{who}</div>
             <div className="text-small text-ink-2">
-              {status === "unconfigured" ? "Accounts are not set up; everything stays on this device." : (error ?? (isGuest ? "Your work is on this device only." : (user?.email ?? "Your work syncs to your account.")))}
+              {status === "unconfigured" ? "Accounts are not set up; everything stays on this device." : (error ?? (isGuest ? "Your work is on this device only." : `${user?.email ?? "Signed in"} · ${sync === "syncing" ? "Syncing progress…" : sync === "attention" ? "Progress not synced yet" : "Progress synced"}`))}
             </div>
           </div>
           <DropdownMenu.Separator className="my-1 h-px bg-line" />
