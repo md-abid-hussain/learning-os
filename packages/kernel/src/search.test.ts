@@ -63,8 +63,14 @@ describe("Bm25Index", () => {
     expect(Bm25Index.fromJSON(null)).toBeNull();
   });
 
+  it("finds nothing for a query made only of stop words, so ties cannot be tested with one", () => {
+    expect(tokenize("all")).toEqual([]);
+    expect(new Bm25Index([{ id: "d0", text: "all filler words here" }]).search("all")).toEqual([]);
+  });
+
   describe("properties", () => {
-    const word = fc.stringMatching(/^[a-z]{3,8}$/);
+    // A generated word must be a search term: stop words ("all", "the") are dropped on purpose, so a query of one finds nothing.
+    const word = fc.stringMatching(/^[a-z]{3,8}$/).filter((w) => tokenize(w).length > 0);
     const doc = fc.record({ label: word, text: fc.array(word, { minLength: 1, maxLength: 20 }).map((w) => w.join(" ")) });
     const corpus = fc.array(doc, { minLength: 1, maxLength: 12 }).map((list) => list.map((d, i): SearchDoc => ({ id: `d${i}`, ...d })));
 

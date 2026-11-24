@@ -1,5 +1,5 @@
 import { planContext, type ContextPlan, type Env, type Task, type TutorMode } from "@learning-os/kernel";
-import { CardsBlockSchema, CodeBlockSchema, FlowBlockSchema, GeometryBlockSchema, PlotBlockSchema, QuizBlockSchema, StepsBlockSchema, TableBlockSchema, ChartBlockSchema, type Passage } from "@learning-os/schema";
+import { CardsBlockSchema, CodeBlockSchema, FlowBlockSchema, GeometryBlockSchema, MermaidBlockSchema, PlotBlockSchema, SIM_SPECS, SimBlockSchema, QuizBlockSchema, StepsBlockSchema, TableBlockSchema, ChartBlockSchema, type Passage } from "@learning-os/schema";
 import { z } from "zod";
 import { lightSchema } from "@/features/course/lib/syllabus";
 import type { Sent } from "@/features/library/lib/ask";
@@ -109,6 +109,8 @@ export const VISUAL_KINDS = {
   plot: { label: "Plot it", schema: PlotBlockSchema, ask: "a plot of the function or functions the answer talks about, using only x, numbers, pi, e, + - * / ^, parentheses and sin cos tan sqrt abs ln log exp; pick an x range where every function is defined" },
   geometry: { label: "Draw the figure", schema: GeometryBlockSchema, ask: "the geometric figure the answer describes: points with coordinates first, then segments, circles, polygons or angles that refer to those point ids" },
   code: { label: "Show the code", schema: CodeBlockSchema, ask: "a short, complete example program of the idea (at most 25 lines); prefer javascript with runnable true and console.log output, so the student can run it" },
+  mermaid: { label: "Sequence or ER diagram", schema: MermaidBlockSchema, ask: "a Mermaid diagram as source text, only for a sequence, state, class or ER diagram: it must start with sequenceDiagram, stateDiagram-v2, classDiagram, erDiagram or flowchart; short labels, no click lines, no HTML" },
+  sim: { label: "Simulate it", schema: SimBlockSchema, ask: `an interactive simulation, choosing ONE of ${Object.keys(SIM_SPECS).join(", ")} that fits the answer and numbers inside these bounds: ${JSON.stringify(SIM_SPECS)}` },
 } as const;
 export type VisualKind = keyof typeof VISUAL_KINDS;
 

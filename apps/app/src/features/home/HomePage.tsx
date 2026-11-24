@@ -5,6 +5,7 @@ import { Chip } from "@/components/ui/chip";
 import { useHomeModel } from "@/data/hooks";
 import type { Job } from "@learning-os/schema";
 import { jobFraction, jobTitle } from "@/jobs/labels";
+import { CapturesWaiting } from "@/features/capture/CapturesWaiting";
 import { Omnibar } from "@/features/omnibar";
 import { useTitle } from "@/lib/useTitle";
 import { useSuggestions } from "./useSuggestions";
@@ -70,6 +71,8 @@ export function Component() {
           </Link>
         ))}
       </Reveal>
+
+      <CapturesWaiting />
 
       {model === undefined ? null : (
         <div className="mt-2 grid gap-4 sm:grid-cols-2 sm:gap-6 min-[1100px]:grid-cols-[1.2fr_1fr_1fr]">

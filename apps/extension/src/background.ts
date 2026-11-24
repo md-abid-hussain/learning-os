@@ -1,4 +1,8 @@
+import { answerExternal, updateInbox } from "./capture/inbox";
+import { captureTab } from "./capture/tab";
 import { MENU, PENDING_KEY, actionForMenu, toPending } from "./request";
+
+const CAPTURE_MENU = "capture-page";
 
 /**
  * The service worker only turns a click on the context menu into a request and opens the side panel. It keeps no state in
@@ -9,16 +13,36 @@ chrome.runtime.onInstalled.addListener(() => {
     for (const item of Object.values(MENU)) {
       chrome.contextMenus.create({ id: item.id, title: item.title, contexts: ["selection"] });
     }
+    chrome.contextMenus.create({ id: CAPTURE_MENU, title: "Capture this page", contexts: ["page"] });
   });
   // The toolbar button opens the panel too (the panel then says to highlight some text).
   void chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => undefined);
 });
 
 chrome.contextMenus.onClicked.addListener((info, tab) => {
+  if (info.menuItemId === CAPTURE_MENU) {
+    // The click gives the extension this one tab (activeTab), so the page is read now and nowhere else.
+    if (tab?.windowId !== undefined) void chrome.sidePanel.open({ windowId: tab.windowId }).catch(() => undefined);
+    if (tab) void captureTab(tab).catch(() => undefined);
+    return;
+  }
   const action = actionForMenu(info.menuItemId);
   if (!action) return;
   // Opening the panel needs the click's user gesture, so it is the first call and nothing is awaited before it.
   if (tab?.windowId !== undefined) void chrome.sidePanel.open({ windowId: tab.windowId }).catch(() => undefined);
   const pending = toPending(action, info.selectionText, { url: info.pageUrl ?? tab?.url, title: tab?.title });
   if (pending) void chrome.storage.session.set({ [PENDING_KEY]: pending });
+});
+
+/**
+ * The web app pulls captures from the inbox (`inbox.list`, `inbox.get`, `inbox.ack`). Only the origins in the manifest's
+ * `externally_connectable` can reach this, and the message is checked before anything is read. Nothing is pushed out.
+ */
+chrome.runtime.onMessageExternal.addListener((message, _sender, sendResponse) => {
+  void updateInbox((list) => {
+    const { reply, inbox } = answerExternal(message, list, Date.now());
+    sendResponse(reply);
+    return inbox;
+  }).catch(() => sendResponse({ ok: false, error: "bad-request" }));
+  return true;
 });

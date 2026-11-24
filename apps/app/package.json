@@ -30,6 +30,7 @@
     "firebase": "^13.4.0",
     "katex": "^0.19.1",
     "lucide-react": "^1.76.0",
+    "mermaid": "^12.3.0",
     "motion": "^12.43.0",
     "pdfjs-dist": "6.5.438",
     "qrcode": "^1.5.4",
