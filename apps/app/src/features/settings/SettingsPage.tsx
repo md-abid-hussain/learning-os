@@ -1,4 +1,5 @@
 import { Moon, Sun } from "lucide-react";
+import { Link } from "react-router";
 import { Reveal } from "@/components/fx";
 import { useAuth } from "@/auth/AuthProvider";
 import { MOTION_SETTINGS, useMotion, type MotionSetting } from "@/lib/motion";
@@ -83,6 +84,11 @@ export function Component() {
         <p className="text-ink-2">
           {status === "ready" ? (isGuest ? "You are using a guest session. Your notes stay on this device first." : "Signed in.") : status === "unconfigured" ? "Firebase is not configured for this build, so everything stays on this device." : status === "loading" ? "Starting your session…" : "Could not start a session. Check your connection."}
         </p>
+      </section>
+
+      <section aria-labelledby="about-h" className="flex flex-col gap-2">
+        <h2 id="about-h" className="text-[20px] font-semibold">About</h2>
+        <Link to="/welcome" className="w-fit text-ink underline underline-offset-4">See the welcome page again</Link>
       </section>
     </Reveal>
   );
