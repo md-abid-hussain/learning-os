@@ -1,7 +1,8 @@
 import type { RejectCode } from "@learning-os/kernel";
 import { ArrowRight, Square } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { OmnibarInput, ShimmerLines, StreamText } from "@/components/fx";
+import { OmnibarInput, ShimmerLines } from "@/components/fx";
+import { Markdown } from "@/components/content/Markdown";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { isConfigured } from "@/auth/firebase";
@@ -126,8 +127,8 @@ export function Omnibar({ autoFocus = false, autoSubmit, voice = false, classNam
             </>
           )}
           {(answer.status === "streaming" || answer.status === "done" || answer.status === "interrupted") && (
-            <div aria-live="polite" className="whitespace-pre-wrap text-body leading-7">
-              <StreamText text={answer.text} />
+            <div aria-live="polite" className="text-body leading-7">
+              <Markdown>{answer.text}</Markdown>
               {answer.status === "interrupted" && <span className="text-ink-2"> (stopped)</span>}
             </div>
           )}

@@ -37,6 +37,10 @@ Run in Chrome 158 with the owner's dev profile (port 9225, shared), app on port 
 
 Not mine to fix: none of the findings above belong to another session's area.
 
+## Fixed in the first fix PR
+
+F1 (answer rendered as Markdown), F2 (friendly unit error), F3 (citation spacing), F4 (flow fit by hand with margins), Settings link to /welcome (requested by the coordinator). F7 turned out to be the pack title in the profile data ("Gettysburg Address (Argon)"), not a code bug; the duplicate citation chips remain.
+
 ## Left to do
 
 Fix F1, F2, F3, F4, F7 in small PRs; walk the remaining flows in the table; re-walk after other sessions merge.

@@ -222,7 +222,7 @@ function AskBar() {
           {state.phase === "done" && (
             <>
               <div className="text-body leading-7">
-                <Markdown>{state.answered.text.replace(/\[P(\d+)\]/g, " ")}</Markdown>
+                <Markdown>{state.answered.text.replace(/\s*\[P(\d+)\]/g, "")}</Markdown>
               </div>
               {state.answered.citations.length > 0 && (
                 <ul className="flex flex-wrap gap-2" aria-label="Citations">
