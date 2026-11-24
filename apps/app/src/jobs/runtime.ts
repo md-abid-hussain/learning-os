@@ -1,4 +1,5 @@
 import { broadcastJobChannel, createJobRuntime, webLocksLeader, type JobRuntime } from "@learning-os/jobs";
+import { createUnitBuildHandler } from "@/features/course/lib/build";
 import { registerLibraryJobs } from "@/features/library/lib/handlers";
 import { dexieJobStore } from "./store";
 
@@ -13,6 +14,7 @@ export function getJobs(): JobRuntime {
   if (!runtime) {
     runtime = createJobRuntime({ store: dexieJobStore(), lock: webLocksLeader(), channel: broadcastJobChannel() });
     registerLibraryJobs(runtime);
+    runtime.register("unit.build", createUnitBuildHandler());
   }
   return runtime;
 }

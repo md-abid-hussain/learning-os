@@ -2,7 +2,9 @@ import { useEffect } from "react";
 import { Outlet } from "react-router";
 import { useSeed } from "@/data/hooks";
 import { OmnibarOverlay } from "@/features/omnibar";
+import { startJobNotifications } from "@/jobs/notify";
 import { startJobs } from "@/jobs/runtime";
+import { Toaster } from "@/components/ui/toaster";
 import { PhoneBar } from "./PhoneBar";
 import { Rail } from "./Rail";
 import { TopBar } from "./TopBar";
@@ -15,7 +17,10 @@ import { isOmnibarShortcut, openOmnibar } from "./omnibar";
  */
 export function Shell() {
   useSeed();
-  useEffect(() => startJobs(), []);
+  useEffect(() => {
+    startJobs();
+    return startJobNotifications();
+  }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!isOmnibarShortcut(e)) return;
@@ -45,6 +50,7 @@ export function Shell() {
       </div>
       <PhoneBar />
       <OmnibarOverlay />
+      <Toaster />
     </div>
   );
 }

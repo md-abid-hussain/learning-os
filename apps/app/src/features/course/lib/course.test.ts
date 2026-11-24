@@ -1,0 +1,134 @@
+import type { JobContext } from "@learning-os/jobs";
+import type { BuildOutcome, PackBuilder } from "@learning-os/pack-builder";
+import { PackSchema, type Job } from "@learning-os/schema";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import linear from "../../../../../../samples/packs/linear-equations-argon.pack.json";
+import { db } from "@/data/db";
+
+vi.mock("@/kernel/runtime", () => ({ getKernel: () => null, getModelRoutes: () => null, runTask: vi.fn() }));
+
+import { createUnitBuildHandler, packIdFor } from "./build";
+import { SyllabusDraftSchema, buildRoadmap, lightSchema, syllabusJsonSchema, syllabusTask, toCourse, toDraftCourses, type SyllabusDraft } from "./syllabus";
+import { nextExamAt, saveCourses, updateUnit } from "./store";
+
+const draft: SyllabusDraft = SyllabusDraftSchema.parse({
+  term: "Autumn 2026",
+  courses: [
+    {
+      title: "Operating Systems",
+      units: [
+        { title: "Processes", weeks: "Weeks 1-2", topics: ["PCB", "States"] },
+        { title: "Scheduling", topics: ["FCFS", "Round robin"], dependsOn: ["Processes"] },
+        { title: "Memory", dependsOn: ["Processes", "Not a unit", "Scheduling"] },
+        { title: "Processes", topics: [] },
+      ],
+      exams: [{ date: "2026-12-05", unitTitles: ["Processes", "scheduling", "Unknown"], label: "Midterm" }],
+    },
+    { title: "Database Systems", units: [{ title: "SQL" }] },
+  ],
+});
+
+describe("syllabus to course", () => {
+  it("gives stable unique ids, keeps only earlier prerequisites and drops unknown titles", () => {
+    const [os, db2] = toDraftCourses(draft);
+    expect(os!.id).toBe("c-operating-systems");
+    expect(db2!.id).toBe("c-database-systems");
+    expect(os!.units.map((u) => u.id)).toEqual(["u-processes", "u-scheduling", "u-memory", "u-processes-2"]);
+    expect(os!.deps["u-memory"]).toEqual(["u-processes", "u-scheduling"]);
+    expect(os!.deps["u-scheduling"]).toEqual(["u-processes"]);
+    expect(os!.exams).toEqual([{ unitIds: ["u-processes", "u-scheduling"], date: "2026-12-05", label: "Midterm" }]);
+    expect(toDraftCourses(draft)).toEqual(toDraftCourses(draft));
+  });
+  it("makes a valid, acyclic roadmap whose units with no stated prerequisite follow the one before", () => {
+    const [os] = toDraftCourses(draft);
+    const roadmap = buildRoadmap(os!);
+    expect(roadmap.nodes.map((n) => n.id)).toEqual(os!.units.map((u) => u.id));
+    expect(roadmap.edges.filter((e) => e.to === "u-processes-2")).toEqual([{ from: "u-memory", to: "u-processes-2" }]);
+    const course = toCourse(os!, 1, { where: "cloud", auto: true, enrichWithWeb: false });
+    expect(course.roadmap?.type).toBe("flow");
+    expect(course.units).toHaveLength(4);
+  });
+  it("asks for structured output on the syllabus kind and keeps the text as data", () => {
+    const task = syllabusTask("Week 1: Intro", "2026-11-24");
+    expect(task.kind).toBe("syllabus.parse");
+    expect(task.schema).toBeTruthy();
+    expect(JSON.stringify(task.parts)).toContain("Week 1: Intro");
+  });
+  it("sends the model a light schema: no length, range or pattern limits (a heavy one is refused as too many states), and the draft schema still enforces them", () => {
+    const text = JSON.stringify(syllabusJsonSchema());
+    for (const key of ["maxItems", "maxLength", "minLength", "pattern", "minimum", "maximum", "format"]) expect(text).not.toContain(`"${key}"`);
+    expect(text).toContain('"courses"');
+    expect(lightSchema({ a: [{ maxItems: 3, type: "x" }] })).toEqual({ a: [{ type: "x" }] });
+    expect(SyllabusDraftSchema.safeParse({ courses: [{ title: "x".repeat(500), units: [{ title: "u" }] }] }).success).toBe(false);
+  });
+  it("finds the next exam that has not passed", () => {
+    const course = { exams: [{ unitIds: ["a"], date: "2026-01-01" }, { unitIds: ["a"], date: "2026-12-05" }, { unitIds: ["a"], date: "2026-12-01" }] };
+    const at = nextExamAt(course, new Date(2026, 10, 24).getTime())!;
+    expect(new Date(at).getMonth()).toBe(11);
+    expect(new Date(at).getDate()).toBe(1);
+    expect(nextExamAt({ exams: [] }, 0)).toBeUndefined();
+  });
+});
+
+const ctx = (params: Record<string, unknown>): JobContext => ({
+  job: { id: "j", kind: "unit.build", params, state: "running", progress: { done: 0, total: 0, label: "" }, where: "cloud", attempts: 1, createdAt: 1, updatedAt: 1 } as Job,
+  signal: new AbortController().signal,
+  report: () => {},
+  checkpoint: async () => {},
+  enqueueChild: async () => ({}) as Job,
+});
+
+const outcome = (over: Partial<BuildOutcome>): BuildOutcome => ({ status: "complete", state: { sections: {}, flags: [] } as never, report: {} as never, ...over });
+const fakeBuilder = (result: BuildOutcome, seen: { starts: number; resumes: number } = { starts: 0, resumes: 0 }, loaded?: unknown): PackBuilder =>
+  ({ load: async () => loaded as never, start: async () => (seen.starts++, result), resume: async () => (seen.resumes++, result), store: {} as never }) as PackBuilder;
+
+describe("unit.build", () => {
+  beforeEach(async () => {
+    await Promise.all([db.courses.clear(), db.packs.clear(), db.kv.clear(), db.builds.clear()]);
+    const [os] = toDraftCourses(draft);
+    await saveCourses([toCourse(os!, Date.now(), { where: "cloud", auto: true, enrichWithWeb: false })]);
+  });
+  const pack = PackSchema.parse({ ...linear, id: packIdFor("c-operating-systems", "u-processes") });
+  const brief = async () => "x".repeat(500);
+
+  it("writes a brief, builds, saves the pack against the course and marks the unit ready", async () => {
+    const handler = createUnitBuildHandler({ brief, createBuilder: () => fakeBuilder(outcome({ built: { pack, checksum: "c" } })) });
+    await handler(ctx({ courseId: "c-operating-systems", unitId: "u-processes" }));
+    const row = (await db.courses.get("c-operating-systems"))!;
+    expect(row.course!.units.find((u) => u.id === "u-processes")).toMatchObject({ status: "ready", packId: pack.id });
+    expect(row.unitIndex).toBe(2); // one unit ready, so the course is on its second
+    expect(await db.packs.get(pack.id)).toMatchObject({ courseId: "c-operating-systems", unitIndex: 1 });
+    expect(await db.kv.get("brief.c-operating-systems.u-processes")).toBeUndefined();
+  });
+
+  it("marks the unit failed with the reason when the build pauses, and keeps the brief for the retry", async () => {
+    const handler = createUnitBuildHandler({ brief, createBuilder: () => fakeBuilder(outcome({ status: "paused", state: { sections: {}, flags: [], pauseReason: "cloud-limit" } as never })) });
+    await expect(handler(ctx({ courseId: "c-operating-systems", unitId: "u-processes" }))).rejects.toThrow(/allowance/);
+    const unit = (await db.courses.get("c-operating-systems"))!.course!.units.find((u) => u.id === "u-processes")!;
+    expect(unit.status).toBe("failed");
+    expect(unit.error).toMatch(/allowance/);
+    expect((await db.kv.get("brief.c-operating-systems.u-processes"))?.value).toHaveLength(500);
+  });
+
+  it("resumes an unfinished build instead of starting over", async () => {
+    const seen = { starts: 0, resumes: 0 };
+    const handler = createUnitBuildHandler({ brief, createBuilder: () => fakeBuilder(outcome({ built: { pack, checksum: "c" } }), seen, { status: "paused" }) });
+    await handler(ctx({ courseId: "c-operating-systems", unitId: "u-processes" }));
+    expect(seen).toEqual({ starts: 0, resumes: 1 });
+  });
+
+  it("does nothing for a course or unit that no longer exists", async () => {
+    const handler = createUnitBuildHandler({ brief, createBuilder: () => null });
+    expect(await handler(ctx({ courseId: "gone", unitId: "x" }))).toBe("gone");
+  });
+
+  it("fails clearly when AI is not set up", async () => {
+    const handler = createUnitBuildHandler({ brief, createBuilder: () => null });
+    await expect(handler(ctx({ courseId: "c-operating-systems", unitId: "u-processes" }))).rejects.toThrow(/not set up/);
+  });
+
+  it("updateUnit keeps the course summary in step", async () => {
+    await updateUnit("c-operating-systems", "u-processes", { status: "ready" });
+    expect((await db.courses.get("c-operating-systems"))!.unitTitle).toBe("Scheduling");
+  });
+});

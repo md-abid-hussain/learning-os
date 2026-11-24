@@ -28,11 +28,25 @@ export function jobFraction(job: Pick<Job, "progress" | "state">): number {
   return job.progress.total > 0 ? Math.min(1, job.progress.done / job.progress.total) : 0;
 }
 
+/**
+ * An error as a learner can read it: known service failures in plain words, web addresses and codes removed, and never more
+ * than a couple of lines (the tray must not fill with a stack of text).
+ */
+export function friendlyError(message: string): string {
+  if (/appcheck|app check/i.test(message)) return "The AI service did not accept this request (App Check). Try again, or check Device and cloud.";
+  if (/too many states|schema/i.test(message) && /400/.test(message)) return "The AI service could not use the shape of this request. This is a bug in the app.";
+  if (/429|quota|rate/i.test(message)) return "The cloud asked to slow down or today's allowance is used up. Try again later.";
+  if (/(401|403)|permission/i.test(message)) return "The AI service refused this request. Check Device and cloud.";
+  if (/network|fetch failed|offline|failed to fetch/i.test(message)) return "No connection. It carries on when you are back online.";
+  const plain = message.replace(/https?:\/\/\S+/g, "").replace(/\s+/g, " ").replace(/\(AI\/[a-z-]+\)/gi, "").trim();
+  return plain.length > 140 ? `${plain.slice(0, 137)}...` : plain || "It did not finish.";
+}
+
 /** The plain reason a job is not moving, in the words the tray shows. */
 export function jobStatusLine(job: Pick<Job, "state" | "error" | "attempts">): string {
   switch (job.state) {
     case "queued":
-      return job.error ? `Waiting to try again: ${job.error}` : "Waiting";
+      return job.error ? `Waiting to try again: ${friendlyError(job.error)}` : "Waiting";
     case "running":
       return "Running";
     case "paused":
@@ -40,7 +54,7 @@ export function jobStatusLine(job: Pick<Job, "state" | "error" | "attempts">): s
     case "done":
       return "Done";
     case "failed":
-      return job.error ? `Stopped: ${job.error}` : "Stopped";
+      return job.error ? `Stopped: ${friendlyError(job.error)}` : "Stopped";
     case "cancelled":
       return "Cancelled";
   }

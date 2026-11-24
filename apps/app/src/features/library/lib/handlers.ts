@@ -50,6 +50,16 @@ const DigestSchema = z.object({ digest: z.string().min(10).max(600), keyTerms: z
 
 /** Three lines on what a source is, and its key terms, written on the device. A failure leaves the source without a digest, still usable. */
 export const digest: JobHandler = async (ctx) => {
+  try {
+    return await writeDigest(ctx);
+  } catch (error) {
+    // The summary is optional: a failure here must not show up as a stopped job. The source stays searchable without it.
+    if (ctx.signal.aborted) throw error;
+    return "skipped";
+  }
+};
+
+const writeDigest: JobHandler = async (ctx) => {
   const sourceId = str(ctx.job.params.sourceId);
   const source = await db.sources.get(sourceId);
   const kernel = trackedKernel();

@@ -1,4 +1,5 @@
-import type { Job, Passage, Source } from "@learning-os/schema";
+import type { BuildState } from "@learning-os/pack-builder";
+import type { Course, Job, Passage, Source } from "@learning-os/schema";
 import Dexie, { type EntityTable } from "dexie";
 
 /** A small key/value store for settings and flags that are not worth their own table. */
@@ -29,6 +30,8 @@ export interface CourseRow {
   cardsDue: number;
   weakConcepts: string[];
   updatedAt: number;
+  /** The full course (units with their build status, exams, roadmap, build choices) when it was made from a syllabus. */
+  course?: Course;
 }
 
 /** A study pack on this device: the immutable pack JSON from the pack builder (or the seed), keyed by pack id. */
@@ -59,6 +62,8 @@ export class LearningOsDB extends Dexie {
   passages!: EntityTable<Passage, "id">;
   /** A source's raw text between "added" and "chunked": removed once its passages are stored. */
   sourceTexts!: EntityTable<{ sourceId: string; text: string }, "sourceId">;
+  /** Pack Builder checkpoints, so a unit build resumes from its last finished section after a reload. */
+  builds!: EntityTable<BuildState, "buildId">;
   packs!: EntityTable<PackRow, "id">;
 
   constructor(name = "learning-os-app") {
@@ -78,6 +83,16 @@ export class LearningOsDB extends Dexie {
       sources: "id, kind, courseId, status, createdAt",
       passages: "id, sourceId, [sourceId+ord]",
       sourceTexts: "sourceId",
+    });
+    this.version(6).stores({
+      kv: "key",
+      courses: "id, examAt, updatedAt",
+      jobs: "id, state, kind, parentId, updatedAt",
+      packs: "id, courseId",
+      sources: "id, kind, courseId, status, createdAt",
+      passages: "id, sourceId, [sourceId+ord]",
+      sourceTexts: "sourceId",
+      builds: "buildId",
     });
   }
 }

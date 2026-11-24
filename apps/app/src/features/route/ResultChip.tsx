@@ -7,7 +7,7 @@ import { formatMs, reasonSentence } from "./model";
 export function resultNote(trace: Pick<Trace, "target" | "needs" | "fellBack">): string {
   if (trace.target === "device") return "private";
   if (trace.needs?.some((n) => n === "grounding" || n === "tools.search" || n === "url-context")) return "web sources";
-  return trace.fellBack ? "moved from device" : "cloud";
+  return trace.fellBack ? "moved from device" : "";
 }
 
 /**
@@ -22,7 +22,7 @@ export function ResultChip({ trace, className }: { trace: Trace; className?: str
       {device ? <Cpu aria-hidden="true" className="size-3.5" /> : <Cloud aria-hidden="true" className="size-3.5" />}
       <span>{device ? "Device" : "Cloud"}</span>
       <span className="font-mono font-normal">{time}</span>
-      <span className="font-normal">{resultNote(trace)}</span>
+      {resultNote(trace) && <span className="font-normal">{resultNote(trace)}</span>}
     </Chip>
   );
 }

@@ -1,0 +1,168 @@
+import { CourseSchema, type Course, type FlowBlock, type Unit } from "@learning-os/schema";
+import type { Task } from "@learning-os/kernel";
+import { z } from "zod";
+
+/**
+ * Syllabus to course (product-spec 3.2). The model reads the text and returns a small structured draft; everything after
+ * that (ids, the validated Course, the roadmap graph and its layout) is plain code, so the same draft always gives the same
+ * course and a bad model answer cannot produce a broken one.
+ */
+
+const Text = z.string().trim().min(1).max(120);
+
+export const SyllabusDraftSchema = z.object({
+  term: z.string().trim().max(60).optional(),
+  courses: z
+    .array(
+      z.object({
+        title: Text,
+        units: z
+          .array(
+            z.object({
+              title: Text,
+              weeks: z.string().trim().max(40).optional(),
+              topics: z.array(Text).max(12).default([]),
+              /** Titles of earlier units of this course this one builds on. */
+              dependsOn: z.array(Text).max(6).default([]),
+              weight: z.number().min(0).max(100).optional(),
+            }),
+          )
+          .min(1)
+          .max(30),
+        exams: z.array(z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), unitTitles: z.array(Text).min(1).max(30), label: z.string().trim().max(80).optional() })).max(6).default([]),
+      }),
+    )
+    .min(1)
+    .max(12),
+});
+export type SyllabusDraft = z.infer<typeof SyllabusDraftSchema>;
+
+/** Limits that make a schema too heavy for the serving side ("too many states"): the app checks them itself after the answer. */
+const HEAVY = new Set(["maxItems", "minItems", "maxLength", "minLength", "pattern", "minimum", "maximum", "format", "default", "$schema"]);
+
+/** The JSON Schema without length, range and pattern limits: structure and field names only. The model then returns it, and `SyllabusDraftSchema` enforces every limit. */
+export function lightSchema(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(lightSchema);
+  if (node && typeof node === "object") return Object.fromEntries(Object.entries(node).filter(([k]) => !HEAVY.has(k)).map(([k, v]) => [k, lightSchema(v)]));
+  return node;
+}
+
+export function syllabusJsonSchema(): Record<string, unknown> {
+  return lightSchema(z.toJSONSchema(SyllabusDraftSchema)) as Record<string, unknown>;
+}
+
+/** Roughly four characters to a token, as the Kernel counts when it routes. */
+export const estimateTokens = (text: string): number => Math.ceil(text.length / 4);
+
+export function syllabusTask(text: string, today: string): Task {
+  return {
+    kind: "syllabus.parse",
+    urgency: "interactive",
+    schema: syllabusJsonSchema(),
+    system:
+      "You read a student's course syllabus or semester plan and return its structure as JSON only. " +
+      "Use only what the text says: do not invent courses, units, topics or dates. If a date or a prerequisite is not stated, leave it out. " +
+      "A unit is one block of teaching (a chapter, module or week range). Keep unit titles short.",
+    parts: [
+      {
+        type: "text",
+        text: `Today is ${today}. Exam dates must be YYYY-MM-DD.\n\nSYLLABUS\n"""\n${text.slice(0, 40_000)}\n"""\n\nReturn {"term"?, "courses": [{"title", "units": [{"title", "weeks"?, "topics": [], "dependsOn": [titles of earlier units]}], "exams": [{"date", "unitTitles": [], "label"?}]}]}.`,
+      },
+    ],
+  };
+}
+
+const slug = (s: string): string =>
+  s
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 28) || "x";
+
+/** Stable, unique ids from titles: the same draft always gives the same ids, a repeated title gets a number. */
+function uniqueIds(titles: readonly string[], prefix: string): string[] {
+  const seen = new Map<string, number>();
+  return titles.map((t) => {
+    const base = `${prefix}${slug(t)}`;
+    const n = (seen.get(base) ?? 0) + 1;
+    seen.set(base, n);
+    return n === 1 ? base : `${base}-${n}`;
+  });
+}
+
+/** What the review screen edits: a course with its units in order, before it is saved. */
+export interface DraftCourse {
+  id: string;
+  title: string;
+  term?: string;
+  units: Unit[];
+  exams: Course["exams"];
+  /** Unit id to the ids it builds on (kept apart from `Unit`, which the schema does not give prerequisites). */
+  deps: Record<string, string[]>;
+}
+
+export function toDraftCourses(draft: SyllabusDraft): DraftCourse[] {
+  const ids = uniqueIds(draft.courses.map((c) => c.title), "c-");
+  return draft.courses.map((c, ci) => {
+    const unitIds = uniqueIds(c.units.map((u) => u.title), "u-");
+    // A repeated title refers to its first unit.
+    const byTitle = new Map<string, string>();
+    c.units.forEach((u, i) => {
+      if (!byTitle.has(u.title.toLowerCase())) byTitle.set(u.title.toLowerCase(), unitIds[i]!);
+    });
+    const units: Unit[] = c.units.map((u, i) => ({
+      id: unitIds[i]!,
+      title: u.title,
+      order: i,
+      ...(u.weeks ? { weeks: u.weeks } : {}),
+      topics: u.topics.map((t, ti) => ({ id: `t${ti + 1}`, title: t })),
+      status: "outline" as const,
+      ...(u.weight !== undefined ? { weight: u.weight } : {}),
+    }));
+    const deps: Record<string, string[]> = {};
+    c.units.forEach((u, i) => {
+      // Only earlier units can be prerequisites, so a model that loops cannot make the roadmap loop.
+      deps[unitIds[i]!] = [...new Set(u.dependsOn.flatMap((t) => (byTitle.has(t.toLowerCase()) ? [byTitle.get(t.toLowerCase())!] : [])))].filter((id) => unitIds.indexOf(id) < i);
+    });
+    const exams = c.exams.flatMap((e) => {
+      const ids2 = e.unitTitles.flatMap((t) => (byTitle.has(t.toLowerCase()) ? [byTitle.get(t.toLowerCase())!] : []));
+      return ids2.length > 0 ? [{ unitIds: ids2, date: e.date, ...(e.label ? { label: e.label } : {}) }] : [];
+    });
+    return { id: ids[ci]!, title: c.title, ...(draft.term ? { term: draft.term } : {}), units, exams, deps };
+  });
+}
+
+/**
+ * The roadmap as a `flow` block. Edges are the stated prerequisites; a unit with none follows the unit before it, so the
+ * picture always reads as a path through the term. Always acyclic: edges only point forward.
+ */
+export function buildRoadmap(course: Pick<DraftCourse, "units" | "deps">): FlowBlock {
+  const edges: FlowBlock["edges"] = [];
+  course.units.forEach((u, i) => {
+    const deps = course.deps[u.id] ?? [];
+    if (deps.length > 0) for (const d of deps) edges.push({ from: d, to: u.id });
+    else if (i > 0) edges.push({ from: course.units[i - 1]!.id, to: u.id });
+  });
+  return {
+    type: "flow",
+    layout: "dag",
+    nodes: course.units.map((u) => ({ id: u.id, label: u.title, kind: "unit" as const, ...(u.weeks ? { detail: u.weeks } : {}), link: { unitId: u.id } })),
+    edges,
+  };
+}
+
+/** The validated Course for a draft, with its roadmap. Throws if the draft cannot be a valid course. */
+export function toCourse(d: DraftCourse, now: number, buildPrefs: Course["buildPrefs"], createdFromSourceId?: string): Course {
+  return CourseSchema.parse({
+    id: d.id,
+    title: d.title,
+    ...(d.term ? { term: d.term } : {}),
+    units: d.units.map((u, i) => ({ ...u, order: i })),
+    exams: d.exams,
+    roadmap: buildRoadmap(d),
+    buildPrefs,
+    ...(createdFromSourceId ? { createdFromSourceId } : {}),
+    createdAt: now,
+    updatedAt: now,
+  });
+}

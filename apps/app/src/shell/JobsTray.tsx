@@ -21,7 +21,7 @@ function JobItem({ job }: { job: Job }) {
   return (
     <li className="flex flex-col gap-3 rounded-card border border-line p-4">
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
+        <div className="min-w-0 [overflow-wrap:anywhere]">
           <div className="text-body">{title}</div>
           <div className="text-small text-ink-2">{jobStatusLine(job)}</div>
         </div>
@@ -77,7 +77,7 @@ export function JobsTray() {
           </span>
         )}
       </SheetTrigger>
-      <SheetContent className="overflow-y-auto">
+      <SheetContent className="overflow-y-auto overflow-x-hidden">
         <SheetTitle className="font-serif text-h3">Jobs</SheetTitle>
         <SheetDescription className="text-ink-2">
           Background work runs while Learning OS is open in a tab. If every tab is closed it waits, then carries on from where it stopped the next time you open the app.
