@@ -48,21 +48,36 @@ export function Omnibar({ autoFocus = false, autoSubmit, voice = false, classNam
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoSubmit]);
   const [draft, setDraft] = useState("");
+  const [micNote, setMicNote] = useState("");
   const live = useMemo(() => classifyIntent(draft), [draft]);
   const busy = answer.status === "preparing" || answer.status === "streaming";
   const showAnswer = state.phase === "running" || answer.status !== "idle";
 
   return (
     <div className={cn("flex flex-col gap-4", className)}>
-      <div className="flex items-center gap-3" onKeyDownCapture={(e) => e.key === "Escape" && state.phase !== "idle" && reset()}>
-        <div className="min-w-0 flex-1">
-          <OmnibarInput placeholders={PLACEHOLDERS} onChange={setDraft} onSubmit={(v) => void submit(v)} autoFocus={autoFocus} />
-        </div>
-        <SnapButton />
-        <MicButton label="Speak your question" autoStart={voice} onText={(t) => void submit(t)} />
+      <div onKeyDownCapture={(e) => e.key === "Escape" && state.phase !== "idle" && reset()}>
+        <OmnibarInput
+          placeholders={PLACEHOLDERS}
+          onChange={setDraft}
+          onSubmit={(v) => void submit(v)}
+          autoFocus={autoFocus}
+          actions={
+            <>
+              <SnapButton className="size-10 border-0 bg-transparent" />
+              <MicButton
+                label="Speak your question"
+                autoStart={voice}
+                onText={(t) => void submit(t)}
+                className="size-10 border-0 [&:not([aria-pressed=true])]:bg-transparent"
+                onStatus={setMicNote}
+              />
+            </>
+          }
+        />
       </div>
 
-      <div className={cn("text-small text-ink-2", (state.phase === "classifying" || (state.phase === "idle" && live && draft)) && "min-h-6")} aria-live="polite">
+      <div className={cn("text-small text-ink-2", "empty:hidden")} aria-live="polite">
+        {micNote && <span className="block">{micNote}</span>}
         {state.phase === "classifying" && <span>Reading this on your device…</span>}
         {state.phase === "idle" && live && draft && (
           <span className="inline-flex flex-wrap items-center gap-2">
