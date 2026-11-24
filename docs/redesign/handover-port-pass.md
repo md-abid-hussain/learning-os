@@ -34,10 +34,8 @@ Plan: a `/welcome` route outside the shell (and `/` redirects there until the vi
 
 ## Known issues and follow-ups
 
-- Practice review follow-ups (see PR #75 comment): filter skipped pack hints with `leaksAnswer`, device hint for graded written answers, keep a draft when nothing can grade.
-- The tutor does not yet write learner-model events from Quiz me / Check my work; no pinned sources per thread; no rolling thread summary.
-- P12 not done: nothing in `apps/app` syncs, so courses, sources and threads exist only on the device and per person.
-- Library: PDF text and photo import are not built; the Search suggestions entry point Google requires on grounded results is not shown.
-- Syllabus: PDF and photo input not built; builds are cloud only.
+- Practice review follow-ups (see PR #75 comment), not started: filter skipped pack hints with `leaksAnswer`, device hint for graded written answers, keep a draft when nothing can grade. Grading and hint checks need the one review CLAUDE.md describes.
+- Tutor, not started: write learner-model events from Quiz me / Check my work (the tutor answers in prose today, so it first needs a structured verdict and a concept-to-pack mapping; needs the review); pinned sources per thread (`Thread.scope.sourceIds` exists, unused); a rolling thread summary (task kind `tutor.summarize` and `Thread.summary` exist).
+- Syllabus: PDF and photo input are done (#100). Unit builds are still cloud only: the Pack Builder's `pack.outline` and `pack.section` are cloud-class in the Kernel policy, so building on the device is a Pack Builder tier decision (short material through `pack.quick`), not a routing flag. Needs an owner decision.
 - Real-model checks not done: device inference (no on-device model in the preview), real microphone transcription, Quiz me and Check my work, the Benchmark run.
 - Brand: the "L route" mark is my own design and unreviewed; the name stays "Learning OS" unless the owner says otherwise.
