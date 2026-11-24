@@ -86,7 +86,7 @@ export function Component() {
               You reviewed <CountUp value={done} /> {done === 1 ? "card" : "cards"}. {ratings.filter((r) => r.rating <= 2).length > 0 ? `${ratings.filter((r) => r.rating <= 2).length} came back as hard: they return sooner.` : "None felt hard."}
             </>
           ) : Object.keys(state.cards).length === 0 ? (
-            "Cards appear once you answer questions in Practice: each answer becomes a card the scheduler brings back at the right time."
+            "A card is made when you miss a question in Practice. The scheduler then brings it back at the right time, so there is nothing to review until then."
           ) : (
             `Nothing is due right now. ${later} ${later === 1 ? "card is" : "cards are"} scheduled for later.`
           )}

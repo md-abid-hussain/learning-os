@@ -33,6 +33,9 @@ export function Component() {
       <Reveal as="header" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="font-serif text-h2 sm:text-h1">Today</h1>
+          <Link to="/study/progress" className="ml-auto inline-flex h-10 items-center rounded-full border border-line px-4 text-small font-medium hover:bg-surface-2">
+            Progress
+          </Link>
           {plan.streak.current > 0 && (
             <Chip tone="outline">
               <Flame aria-hidden="true" className="size-4" /> <CountUp value={plan.streak.current} /> day streak

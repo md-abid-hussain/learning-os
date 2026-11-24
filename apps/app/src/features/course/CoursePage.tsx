@@ -60,6 +60,18 @@ function CourseView({ courseId }: { courseId: string }) {
         <p className="text-body text-ink-2">
           {units.length} {units.length === 1 ? "unit" : "units"}
         </p>
+        <label className="flex items-center gap-3 text-small text-ink-2">
+          Exam date
+          <input
+            type="date"
+            value={course.examAt ? new Date(course.examAt - new Date(course.examAt).getTimezoneOffset() * 60_000).toISOString().slice(0, 10) : ""}
+            onChange={(e) => {
+              const [y, m, d] = e.target.value.split("-").map(Number);
+              void db.courses.update(courseId, { examAt: e.target.value ? new Date(y!, m! - 1, d!, 9).getTime() : undefined, updatedAt: Date.now() });
+            }}
+            className="h-10 rounded-control border border-line bg-surface px-3 text-ink"
+          />
+        </label>
       </Reveal>
       <div className="grid gap-4 sm:grid-cols-2">
         {units.map(({ pack }) => {
