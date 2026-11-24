@@ -59,7 +59,7 @@ export function Omnibar({ autoFocus = false, autoSubmit, voice = false, classNam
         <MicButton label="Speak your question" autoStart={voice} onText={(t) => void submit(t)} />
       </div>
 
-      <div className="min-h-6 text-small text-ink-2" aria-live="polite">
+      <div className={cn("text-small text-ink-2", (state.phase === "classifying" || (state.phase === "idle" && live && draft)) && "min-h-6")} aria-live="polite">
         {state.phase === "classifying" && <span>Reading this on your device…</span>}
         {state.phase === "idle" && live && draft && (
           <span className="inline-flex flex-wrap items-center gap-2">

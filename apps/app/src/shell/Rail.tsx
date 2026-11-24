@@ -3,7 +3,7 @@ import { useRuntime } from "@/kernel/runtime";
 import { cn } from "@/lib/utils";
 import { useCourses } from "@/data/hooks";
 import { primaryNav } from "./nav";
-import { ProductMark } from "./ProductMark";
+import { ProductMark, Wordmark } from "./ProductMark";
 
 const toneDot = { device: "bg-device", cloud: "bg-cloud", warn: "bg-warn" } as const;
 
@@ -18,7 +18,7 @@ export function Rail() {
     >
       <NavLink to="/" className="mb-5 flex items-center gap-2.5 px-2.5 min-[1280px]:px-3.5" aria-label="Learning OS home">
         <ProductMark />
-        <span className="hidden text-[17px] font-semibold min-[1280px]:inline">Learning OS</span>
+        <Wordmark className="hidden min-[1280px]:inline-flex" />
       </NavLink>
       {primaryNav.map(({ to, label, icon: Icon, end }) => (
         <NavLink

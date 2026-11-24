@@ -70,29 +70,32 @@ export function Component() {
 
   return (
     <div className="flex flex-col gap-8">
-      <Reveal as="header" className="flex flex-col gap-2">
-        <h1 className="font-serif text-h2 sm:text-h1">{row.title}</h1>
-        <p className="text-body text-ink-2">
-          {items.length} {items.length === 1 ? "unit" : "units"}
-          {course?.term ? ` · ${course.term}` : ""}
-        </p>
+      <Reveal as="header" className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+        <div className="flex flex-col gap-2">
+          <h1 className="font-serif text-h2 sm:text-h1">{row.title}</h1>
+          <p className="text-body text-ink-2">
+            {items.length} {items.length === 1 ? "unit" : "units"}
+            {course?.term ? ` · ${course.term}` : ""}
+          </p>
+        </div>
         <div className="flex flex-wrap items-center gap-3">
+          <label className="flex h-11 items-center gap-2.5 rounded-control border border-line bg-surface px-3.5 text-small text-ink-2">
+            Exam
+            <input
+              type="date"
+              aria-label="Exam date"
+              value={row.examAt ? new Date(row.examAt - new Date(row.examAt).getTimezoneOffset() * 60_000).toISOString().slice(0, 10) : ""}
+              onChange={(e) => {
+                const [y, m, d] = e.target.value.split("-").map(Number);
+                void db.courses.update(courseId, { examAt: e.target.value ? new Date(y!, m! - 1, d!, 9).getTime() : undefined, updatedAt: Date.now() });
+              }}
+              className="bg-transparent text-ink outline-none"
+            />
+          </label>
           <Button asChild>
             <Link to={`/course/${courseId}/tutor`}>Ask the tutor</Link>
           </Button>
         </div>
-        <label className="flex items-center gap-3 text-small text-ink-2">
-          Exam date
-          <input
-            type="date"
-            value={row.examAt ? new Date(row.examAt - new Date(row.examAt).getTimezoneOffset() * 60_000).toISOString().slice(0, 10) : ""}
-            onChange={(e) => {
-              const [y, m, d] = e.target.value.split("-").map(Number);
-              void db.courses.update(courseId, { examAt: e.target.value ? new Date(y!, m! - 1, d!, 9).getTime() : undefined, updatedAt: Date.now() });
-            }}
-            className="h-10 rounded-control border border-line bg-surface px-3 text-ink"
-          />
-        </label>
       </Reveal>
 
       {course?.roadmap?.type === "flow" && (

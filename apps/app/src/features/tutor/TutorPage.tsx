@@ -87,7 +87,7 @@ export function Component() {
       </div>
       <p className="-mt-2 text-small text-ink-2">{MODE_INFO[tutor.mode].hint}.</p>
 
-      <section aria-label="Conversation" aria-live="polite" className="flex flex-1 flex-col gap-5">
+      <section aria-label="Conversation" aria-live="polite" className="flex flex-1 flex-col gap-5 pb-4">
         {tutor.loaded && tutor.messages.length === 0 && !tutor.pending && (
           <div className="flex flex-col gap-3 rounded-card border border-dashed border-line p-6">
             <p className="text-body text-ink-2">
