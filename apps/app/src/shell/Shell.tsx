@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { Outlet } from "react-router";
 import { useSeed } from "@/data/hooks";
+import { OmnibarOverlay } from "@/features/omnibar";
 import { PhoneBar } from "./PhoneBar";
 import { Rail } from "./Rail";
 import { TopBar } from "./TopBar";
@@ -41,6 +42,7 @@ export function Shell() {
         </main>
       </div>
       <PhoneBar />
+      <OmnibarOverlay />
     </div>
   );
 }

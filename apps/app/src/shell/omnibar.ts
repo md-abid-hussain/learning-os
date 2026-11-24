@@ -9,6 +9,8 @@ const EVENT = "los:omnibar";
 export interface OmnibarRequest {
   /** Start with the microphone ready (the phone bar's centre button). */
   voice?: boolean;
+  /** Run this text as soon as the omnibar opens (a suggestion the learner tapped). */
+  text?: string;
 }
 
 export function openOmnibar(request: OmnibarRequest = {}): void {

@@ -30,6 +30,18 @@ export interface CourseRow {
   updatedAt: number;
 }
 
+/** A study pack on this device: the immutable pack JSON from the pack builder (or the seed), keyed by pack id. */
+export interface PackRow {
+  id: string;
+  courseId: string;
+  /** Position of this pack's unit in its course, 1-based. */
+  unitIndex: number;
+  title: string;
+  /** The validated `Pack` (packages/schema). */
+  pack: unknown;
+  updatedAt: number;
+}
+
 export type JobStatus = "queued" | "running" | "done" | "failed";
 
 /** A background job as the tray shows it. P1 (packages/jobs) owns the runtime; it writes these rows. */
@@ -54,11 +66,13 @@ export class LearningOsDB extends Dexie {
   kv!: EntityTable<KvRow, "key">;
   courses!: EntityTable<CourseRow, "id">;
   jobs!: EntityTable<JobRow, "id">;
+  packs!: EntityTable<PackRow, "id">;
 
   constructor(name = "learning-os-app") {
     super(name);
     this.version(1).stores({ kv: "key" });
     this.version(2).stores({ kv: "key", courses: "id, examAt, updatedAt", jobs: "id, status, updatedAt" });
+    this.version(3).stores({ kv: "key", courses: "id, examAt, updatedAt", jobs: "id, status, updatedAt", packs: "id, courseId" });
   }
 }
 

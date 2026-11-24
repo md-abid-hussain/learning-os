@@ -1,4 +1,4 @@
-import type { FormEvent } from "react";
+import { useEffect, useRef, type FormEvent } from "react";
 import { PlaceholdersAndVanishInput } from "./vendor/placeholders-and-vanish-input";
 import { useMotion } from "@/lib/motion";
 
@@ -6,6 +6,8 @@ interface OmnibarInputProps {
   placeholders: string[];
   onChange: (value: string) => void;
   onSubmit: (value: string) => void;
+  /** Focus the field when it mounts (the overlay). */
+  autoFocus?: boolean;
 }
 
 function submittedValue(form: HTMLFormElement): string {
@@ -17,10 +19,15 @@ function submittedValue(form: HTMLFormElement): string {
  * The omnibar input: Aceternity Placeholders and Vanish Input (rotating examples, text vanishes on submit). Under reduced
  * or off motion it is a plain labelled input with the first example as its placeholder.
  */
-export function OmnibarInput({ placeholders, onChange, onSubmit }: OmnibarInputProps) {
+export function OmnibarInput({ placeholders, onChange, onSubmit, autoFocus }: OmnibarInputProps) {
   const { full } = useMotion();
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (autoFocus) box.current?.querySelector("input")?.focus();
+  }, [autoFocus]);
   if (!full) {
     return (
+      <div ref={box}>
       <form
         className="relative h-14 sm:h-16"
         onSubmit={(e: FormEvent<HTMLFormElement>) => {
@@ -38,13 +45,16 @@ export function OmnibarInput({ placeholders, onChange, onSubmit }: OmnibarInputP
           →
         </button>
       </form>
+      </div>
     );
   }
   return (
+    <div ref={box}>
     <PlaceholdersAndVanishInput
       placeholders={placeholders}
       onChange={(e) => onChange(e.target.value)}
       onSubmit={(e) => onSubmit(submittedValue(e.currentTarget))}
     />
+    </div>
   );
 }

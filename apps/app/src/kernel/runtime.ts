@@ -544,3 +544,10 @@ export async function runOtherWay(trace: Trace, onChunk?: (text: string) => void
     forcedPref = null;
   }
 }
+
+/** The Kernel with `run` routed through `runTask`, for helpers like `runStructured` that take a Kernel: their calls show on the route control too. */
+export function trackedKernel(): Kernel | null {
+  const k = getKernel();
+  return k ? { ...k, run: (task, onChunk) => runTask(task, onChunk) } : null;
+}
+export const getRuntimeState = (): RuntimeState => state;
