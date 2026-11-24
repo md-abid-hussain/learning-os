@@ -7,6 +7,9 @@ import type { NodeLevels } from "./blocks/FlowView";
 // The heavy renderers are separate chunks: a screen with no diagram or chart pays for neither.
 const FlowView = lazy(() => import("./blocks/FlowView"));
 const ChartView = lazy(() => import("./blocks/ChartView"));
+const PlotView = lazy(() => import("./blocks/PlotView"));
+const GeometryView = lazy(() => import("./blocks/GeometryView"));
+const CodeView = lazy(() => import("./blocks/CodeView"));
 
 export interface VisualOptions {
   /** Mastery shading for flow nodes, from the learner model (never from the model's output). */
@@ -18,7 +21,7 @@ export interface VisualOptions {
 }
 
 /** Block types whose renderers ship in the advanced package; until then they say so instead of drawing nothing. */
-const LATER = new Set(["mermaid", "plot", "geometry", "code", "sim"]);
+const LATER = new Set(["mermaid", "sim"]);
 
 function Frame({ title, children }: { title?: string; children: React.ReactNode }) {
   return (
@@ -53,6 +56,30 @@ export function VisualBlockView({ block, options = {} }: { block: VisualBlock; o
         <Frame title={block.title}>
           <Suspense fallback={<ShimmerLines lines={4} />}>
             <ChartView block={block} />
+          </Suspense>
+        </Frame>
+      );
+    case "plot":
+      return (
+        <Frame title={block.title}>
+          <Suspense fallback={<ShimmerLines lines={4} />}>
+            <PlotView block={block} />
+          </Suspense>
+        </Frame>
+      );
+    case "geometry":
+      return (
+        <Frame title={block.title}>
+          <Suspense fallback={<ShimmerLines lines={4} />}>
+            <GeometryView block={block} />
+          </Suspense>
+        </Frame>
+      );
+    case "code":
+      return (
+        <Frame title={block.title}>
+          <Suspense fallback={<ShimmerLines lines={4} />}>
+            <CodeView block={block} />
           </Suspense>
         </Frame>
       );
