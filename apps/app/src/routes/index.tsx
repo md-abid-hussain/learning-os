@@ -7,6 +7,7 @@ import { routes as home } from "@/features/home/routes";
 import { routes as lab } from "@/features/lab/routes";
 import { routes as library } from "@/features/library/routes";
 import { routes as settings } from "@/features/settings/routes";
+import { routes as snap } from "@/features/snap/routes";
 import { routes as study } from "@/features/study/routes";
 import { routes as tutor } from "@/features/tutor/routes";
 import { routes as welcome } from "@/features/welcome/routes";
@@ -28,7 +29,7 @@ export const appRoutes: RouteObject[] = [
       if (new URL(request.url).pathname === "/" && !(await hasEntered())) throw redirect("/welcome");
       return null;
     },
-    children: [...account, ...lab, ...home, ...library, ...study, ...tutor, ...classroom, ...course, ...settings, ...dev, { path: "*", Component: NotFound }],
+    children: [...account, ...lab, ...home, ...library, ...snap, ...study, ...tutor, ...classroom, ...course, ...settings, ...dev, { path: "*", Component: NotFound }],
   },
 ];
 

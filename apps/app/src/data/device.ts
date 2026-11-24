@@ -16,7 +16,35 @@ export interface DeviceOwner {
 
 /** The database this page load opens. Read once, when `db` is created: changing it means reloading the page. */
 export function activeDbName(): string {
-  return storage.get(NAME_KEY) ?? BASE_DB;
+  const wid = activeWorkspaceId();
+  const person = personDbName();
+  return wid ? `${person}-w-${wid}` : person;
+}
+
+/** The database that holds a person's own (Personal workspace) data. */
+const personDbName = (): string => storage.get(NAME_KEY) ?? BASE_DB;
+
+/**
+ * Group and organisation workspaces keep their courses, sources and threads apart from the person's Personal ones, in a
+ * database of their own (`<person's database>-w-<workspace id>`). The choice is remembered with the uid it was made for,
+ * so a different person on this browser never lands in someone else's workspace. Changing it means reloading the page.
+ */
+const WORKSPACE_KEY = "los.workspace";
+
+export function activeWorkspaceId(): string | null {
+  try {
+    const v = JSON.parse(storage.get(WORKSPACE_KEY) ?? "null") as { uid?: unknown; wid?: unknown } | null;
+    const owner = deviceOwner();
+    return v && owner && v.uid === owner.uid && typeof v.wid === "string" && /^[A-Za-z0-9_-]{1,100}$/.test(v.wid) && !v.wid.startsWith("p_") ? v.wid : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Open a group or organisation workspace (or `null` for Personal) on this device. The caller reloads the page. */
+export function setActiveWorkspace(uid: string, wid: string | null): void {
+  if (wid && !wid.startsWith("p_")) storage.set(WORKSPACE_KEY, JSON.stringify({ uid, wid }));
+  else storage.remove(WORKSPACE_KEY);
 }
 
 export function deviceOwner(): DeviceOwner | null {
@@ -53,7 +81,7 @@ export function setDeviceOwner(owner: DeviceOwner | null, dbName?: string): void
   if (owner) {
     storage.set(OWNER_KEY, JSON.stringify(owner));
     // Remember where this person's data lives, so signing back in finds it (the first person's is the plain name).
-    rememberDb(owner.uid, dbName ?? activeDbName());
+    rememberDb(owner.uid, dbName ?? personDbName());
   } else storage.remove(OWNER_KEY);
   if (dbName) storage.set(NAME_KEY, dbName);
 }

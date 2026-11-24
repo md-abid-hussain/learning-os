@@ -1,4 +1,4 @@
-import { FlaskConical, LogIn, LogOut, Moon, Settings, Sun, UserRound } from "lucide-react";
+import { Camera, FlaskConical, LogIn, LogOut, Moon, Settings, Sun, UserRound } from "lucide-react";
 import { AlertDialog, DropdownMenu } from "radix-ui";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -7,6 +7,7 @@ import { useAuth } from "@/auth/AuthProvider";
 import { useRuntime } from "@/kernel/runtime";
 import { MOTION_SETTINGS, useMotion, type MotionSetting } from "@/lib/motion";
 import { useTheme, type Theme } from "@/lib/theme";
+import { CreateWorkspaceDialog, WorkspaceSection } from "@/workspace/WorkspaceMenu";
 
 const motionLabels: Record<MotionSetting, string> = { full: "Full", reduced: "Reduced", off: "Off" };
 const itemClass =
@@ -17,6 +18,7 @@ export function AccountMenu() {
   const { status, user, isGuest, error, signOutUser } = useAuth();
   const { sync } = useRuntime();
   const [confirming, setConfirming] = useState(false);
+  const [creating, setCreating] = useState(false);
   const { setting, setSetting, level } = useMotion();
   const { theme, setTheme } = useTheme();
   const who = status === "ready" ? (isGuest ? "Guest" : (user?.displayName ?? user?.email ?? "Signed in")) : status === "unconfigured" ? "Local only" : status === "error" ? "Sign-in failed" : "Signing in…";
@@ -43,6 +45,7 @@ export function AccountMenu() {
             </div>
           </div>
           <DropdownMenu.Separator className="my-1 h-px bg-line" />
+          {status === "ready" && user && !isGuest ? <WorkspaceSection onCreate={() => setCreating(true)} /> : null}
           <DropdownMenu.Label className="px-3 pb-1 pt-2 text-caption font-medium tracking-[0.06em] text-ink-2">
             MOTION{level !== setting ? ` · ${motionLabels[level].toUpperCase()} (SYSTEM)` : ""}
           </DropdownMenu.Label>
@@ -82,6 +85,12 @@ export function AccountMenu() {
             </DropdownMenu.Item>
           ) : null}
           <DropdownMenu.Item asChild className={itemClass}>
+            <Link to="/snap">
+              <Camera aria-hidden="true" className="size-4" />
+              Snap &amp; Solve
+            </Link>
+          </DropdownMenu.Item>
+          <DropdownMenu.Item asChild className={itemClass}>
             <Link to="/lab">
               <FlaskConical aria-hidden="true" className="size-4" />
               Lab
@@ -96,6 +105,7 @@ export function AccountMenu() {
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
+      <CreateWorkspaceDialog open={creating} onOpenChange={setCreating} />
       <AlertDialog.Root open={confirming} onOpenChange={setConfirming}>
         <AlertDialog.Portal>
           <AlertDialog.Overlay className="fixed inset-0 z-40 bg-ink/30 backdrop-blur-[2px]" />

@@ -1,0 +1,228 @@
+import { KernelError, runStructured, type DoneResult, type Kernel, type RejectCode, type Task, type Trace } from "@learning-os/kernel";
+import { VerifyReplySchema, numbersMatch, parseNumber } from "@learning-os/pack-builder";
+import { fallbackHint, stateFinalAnswer } from "./leak";
+import { MAX_HINTS, buildRead, buildSnapHint, buildSolve, buildVerify, type BuiltPrompt } from "./prompts";
+
+/**
+ * Snap & Solve, step by step. Every model call is a Kernel task: reading the photo and writing hints are kind `hint`
+ * (on the device when its model is ready), the worked solution is kind `solve` with code execution (cloud only, only when
+ * the learner asks), and its check is the Pack Builder's `pack.verify` (the cloud solves the question again by running
+ * code, without seeing the worked answer). Each result carries the Kernel's trace, so the screen can say where it ran.
+ */
+
+export interface Photo {
+  mimeType: "image/png" | "image/jpeg";
+  base64: string;
+}
+
+const task = (kind: Task["kind"], built: BuiltPrompt, extra: Partial<Task> = {}): Task => ({
+  kind,
+  system: built.system,
+  parts: built.parts,
+  maxOutputTokens: built.maxOutputTokens,
+  ...extra,
+});
+
+/** A step the Kernel refused (a device-only workspace, the cloud allowance, offline with nothing to wait in). */
+export type Blocked = { status: "blocked"; code: RejectCode };
+
+// ------------------------------------------------------------------ reading
+
+export type ReadOutcome =
+  | { status: "read"; question: string; trace: Trace }
+  | { status: "unreadable"; trace: Trace }
+  | { status: "queued"; jobId: string }
+  /** Offline, and the on-device model did not take the photo. The photo stays; the learner may type the question. */
+  | { status: "needs-connection" }
+  | Blocked
+  | { status: "failed" };
+
+export const readTask = (photo: Photo, signal?: AbortSignal): Task => task("hint", buildRead(photo), { signal });
+
+/** The reading model's answer as a question, or null when it said it could not read one. */
+export function parseRead(text: string): string | null {
+  const cleaned = text.trim().replace(/^["“]|["”]$/g, "").trim();
+  if (cleaned.length < 3 || /^unreadable\b/i.test(cleaned)) return null;
+  return cleaned;
+}
+
+export function readResult(result: DoneResult): ReadOutcome {
+  const question = parseRead(result.text);
+  return question ? { status: "read", question, trace: result.trace } : { status: "unreadable", trace: result.trace };
+}
+
+export async function readPhoto(kernel: Kernel, photo: Photo, signal?: AbortSignal): Promise<ReadOutcome> {
+  const request = readTask(photo, signal);
+  const planned = kernel.plan(request);
+  try {
+    const result = await kernel.run(request);
+    if (result.status === "queued") return { status: "queued", jobId: result.jobId };
+    return readResult(result);
+  } catch (error) {
+    if (error instanceof KernelError) return { status: "blocked", code: error.code };
+    if (signal?.aborted) throw error;
+    // Offline the Kernel only asks the SDK for the device model. If the SDK says it cannot take an image, that is the
+    // answer: the photo needs a connection. (Nothing here asks the browser's model directly.)
+    if (planned.action === "run" && planned.target === "device" && planned.mode === "ONLY_ON_DEVICE") return { status: "needs-connection" };
+    return { status: "failed" };
+  }
+}
+
+// ------------------------------------------------------------------ hints
+
+export interface HintContext {
+  question: string;
+  /** The hints already shown, in order. */
+  earlier: readonly string[];
+  /** The worked answer, once the learner has asked for it: a hint is then also checked against it. */
+  knownAnswer?: string;
+  signal?: AbortSignal;
+}
+
+export type HintOutcome =
+  | {
+      status: "hint";
+      text: string;
+      /** The Kernel's trace for the hint, or null when the hint is the fixed fallback (no model wrote it). */
+      trace: Trace | null;
+      /** How many of the model's hints the answer check refused before this one. */
+      refused: number;
+    }
+  | { status: "queued"; jobId: string }
+  | Blocked
+  | { status: "failed" };
+
+export const hintTask = (context: HintContext, extra?: string): Task =>
+  task("hint", buildSnapHint({ question: context.question, earlier: context.earlier, rung: context.earlier.length + 1, extra }), { signal: context.signal });
+
+/** The hint's text without quotes or a "Hint 2:" label the model put in front (the screen already numbers each hint). */
+export const clean = (text: string) =>
+  text
+    .trim()
+    .replace(/^["“]|["”]$/g, "")
+    .replace(/^\s*(?:\*\*)?hint\s*\d+\s*(?:\*\*)?\s*[:.\-–]\s*/i, "")
+    .trim();
+
+/**
+ * The hint to show from what the model wrote. A hint that states the final answer is refused: the model writes once more
+ * with a firm note, and if that one is refused too, a fixed nudge is shown (it carries no answer and no badge).
+ */
+export async function checkedHint(kernel: Kernel, context: HintContext, first: DoneResult): Promise<HintOutcome> {
+  if (context.earlier.length >= MAX_HINTS) return { status: "failed" };
+  const rung = context.earlier.length + 1;
+  const accept = (result: DoneResult, refused: number): HintOutcome | null => {
+    const text = clean(result.text);
+    return text && !stateFinalAnswer(text, context.knownAnswer) ? { status: "hint", text, trace: result.trace, refused } : null;
+  };
+  const one = accept(first, 0);
+  if (one) return one;
+  try {
+    const note = "Your last hint gave the answer away. Write a different hint that points at the next idea instead, and does not state any final value.";
+    const again = await kernel.run({ ...hintTask(context, note), queueIfOffline: false });
+    if (again.status === "done") {
+      const two = accept(again, 1);
+      if (two) return two;
+    }
+  } catch (error) {
+    if (context.signal?.aborted) throw error;
+    // Falls through to the fixed hint: the learner still gets a safe nudge.
+  }
+  return { status: "hint", text: fallbackHint(rung), trace: null, refused: 2 };
+}
+
+export async function writeHint(kernel: Kernel, context: HintContext): Promise<HintOutcome> {
+  if (context.earlier.length >= MAX_HINTS) return { status: "failed" };
+  try {
+    const first = await kernel.run(hintTask(context));
+    if (first.status === "queued") return { status: "queued", jobId: first.jobId };
+    return await checkedHint(kernel, context, first);
+  } catch (error) {
+    if (error instanceof KernelError) return { status: "blocked", code: error.code };
+    if (context.signal?.aborted) throw error;
+    return { status: "failed" };
+  }
+}
+
+// ------------------------------------------------------------------ the worked solution and its check
+
+/** `confirmed`: the calculation agrees. `mismatch`: it does not. `unchecked`: nothing to compare (no number, no code run). */
+export type SolutionCheck =
+  | { status: "confirmed"; computed: string; trace: Trace }
+  | { status: "mismatch"; computed: string; trace: Trace }
+  | { status: "unchecked"; reason: "no-number" | "no-code-run" | "unanswerable" | "check-failed"; trace?: Trace };
+
+export interface Solution {
+  /** The numbered steps and the final "Answer:" line, as Markdown. */
+  text: string;
+  /** What the solution says its answer is, when it has an "Answer:" line. */
+  answer: string | null;
+  trace: Trace;
+  check: SolutionCheck;
+}
+
+export type SolveOutcome = { status: "solution"; solution: Solution } | { status: "queued"; jobId: string } | Blocked | { status: "failed" };
+
+/** Relative tolerance when the worked answer is compared with the calculation: rounding in the last digit is not a disagreement. */
+export const CHECK_TOLERANCE = 1e-6;
+
+export const solveTask = (question: string, signal?: AbortSignal): Task =>
+  task("solve", buildSolve(question), { codeExecution: true, urgency: "interactive", signal });
+
+/** The text of the last "Answer:" line. */
+export function answerOf(text: string): string | null {
+  const lines = [...text.matchAll(/^\s*(?:\*\*)?answer(?:\*\*)?\s*:\s*(.+)$/gim)];
+  const last = lines.at(-1)?.[1]?.trim();
+  return last ? last.replace(/\*\*/g, "").replace(/\$/g, "").trim() : null;
+}
+
+/** One number, optionally with a short unit ("7", "-2.5", "7 m/s", "3 x 10^8 m"): not "x = 7 or x = -3", not "2x + 3". */
+export function isSingleNumber(answer: string): boolean {
+  const text = answer.replace(/[−‒–]/g, "-").trim();
+  const match = /^-?[\d.,]+(?:\s*\/\s*\d+)?(?:\s*[×x*·]\s*10\s*(?:\^|\*\*)\s*\{?-?\d+\}?)?\s*(.*)$/i.exec(text);
+  if (!match) return false;
+  const unit = match[1]!.trim();
+  return unit.length <= 14 && !/\d/.test(unit.replace(/[²³]/g, "")) && !/[=,;]|\b(?:or|and)\b/i.test(unit) && unit.split(/\s+/).length <= 2;
+}
+
+/** Compare the worked answer with an independent run of the calculation. Never throws on a failed check. */
+export async function checkAnswer(kernel: Kernel, question: string, answer: string | null, signal?: AbortSignal): Promise<SolutionCheck> {
+  if (answer && /unanswerable/i.test(answer)) return { status: "unchecked", reason: "unanswerable" };
+  const stated = answer === null || !isSingleNumber(answer) ? undefined : parseNumber(answer);
+  if (stated === undefined) return { status: "unchecked", reason: "no-number" };
+  try {
+    const verify = task("pack.verify", buildVerify(question), { needs: ["tools.code"], codeExecution: true, queueIfOffline: false, urgency: "interactive", signal });
+    const result = await runStructured(kernel, verify, VerifyReplySchema);
+    if (result.status === "queued") return { status: "unchecked", reason: "check-failed" };
+    const last = result.runs[result.runs.length - 1]!;
+    const ran = result.runs.reduce((n, run) => n + (run.codeExecutions?.length ?? 0), 0);
+    const computedText = String(result.value.value);
+    if (/unanswerable/i.test(computedText)) return { status: "unchecked", reason: "unanswerable", trace: last.trace };
+    if (ran === 0) return { status: "unchecked", reason: "no-code-run", trace: last.trace };
+    const computed = typeof result.value.value === "number" ? result.value.value : parseNumber(computedText);
+    if (computed === undefined) return { status: "unchecked", reason: "check-failed", trace: last.trace };
+    return numbersMatch(stated, computed, CHECK_TOLERANCE)
+      ? { status: "confirmed", computed: computedText, trace: last.trace }
+      : { status: "mismatch", computed: computedText, trace: last.trace };
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    return { status: "unchecked", reason: "check-failed" };
+  }
+}
+
+/** The solution from what the cloud wrote, once checked. Used for a live run and for one that waited in the queue. */
+export async function finishSolution(kernel: Kernel, question: string, result: DoneResult, signal?: AbortSignal): Promise<Solution> {
+  const answer = answerOf(result.text);
+  return { text: result.text.trim(), answer, trace: result.trace, check: await checkAnswer(kernel, question, answer, signal) };
+}
+
+export async function solve(kernel: Kernel, question: string, signal?: AbortSignal): Promise<SolveOutcome> {
+  try {
+    const result = await kernel.run(solveTask(question, signal));
+    if (result.status === "queued") return { status: "queued", jobId: result.jobId };
+    return { status: "solution", solution: await finishSolution(kernel, question, result, signal) };
+  } catch (error) {
+    if (error instanceof KernelError) return { status: "blocked", code: error.code };
+    if (signal?.aborted) throw error;
+    return { status: "failed" };
+  }
+}
