@@ -72,8 +72,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (r.change === "switched") location.reload();
         });
         setSessionOwner(next.uid);
-        // Study progress uploads for this person (and a guest's too: it is copied across on sign-in).
-        startLearnerSync(services.db, next.uid);
+        // Progress uploads for an account only. A guest stays on this device (it is copied across if they sign in).
+        if (next.isAnonymous) stopLearnerSync();
+        else startLearnerSync(services.db, next.uid);
         void refreshDeviceStatus();
         setUser(next);
         setStatus("ready");
@@ -97,6 +98,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await getServices()?.auth.currentUser?.reload().catch(() => undefined);
     const current = getServices()?.auth.currentUser;
     if (current) await reconcileDevice(current, db);
+    // Linking keeps the uid and fires no auth event: start uploading progress now that this is an account.
+    if (current && !current.isAnonymous) startLearnerSync(getServices()!.db, current.uid);
     setVersion((v) => v + 1);
   }, []);
 

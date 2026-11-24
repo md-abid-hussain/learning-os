@@ -39,7 +39,7 @@ export function AccountMenu() {
           <div className="px-3 pb-2 pt-1.5">
             <div className="text-body font-semibold">{who}</div>
             <div className="text-small text-ink-2">
-              {status === "unconfigured" ? "Accounts are not set up; everything stays on this device." : (error ?? (isGuest ? "Your work is on this device only." : `${user?.email ?? "Signed in"} · ${sync === "syncing" ? "Syncing progress…" : sync === "attention" ? "Progress not synced yet" : "Progress synced"}`))}
+              {status === "unconfigured" ? "Accounts are not set up; everything stays on this device." : (error ?? (isGuest ? "Your work is on this device only." : `${user?.email ?? "Signed in"} Â· ${sync === "syncing" ? "Syncing progressâ€¦" : sync === "attention" ? "Progress not synced yet" : "Progress synced"}`))}
             </div>
           </div>
           <DropdownMenu.Separator className="my-1 h-px bg-line" />
