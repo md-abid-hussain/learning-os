@@ -22,13 +22,16 @@ export function OmnibarOverlay() {
         <Dialog.Overlay className="fixed inset-0 z-40 bg-ink/30 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=open]:fade-in-0" />
         <Dialog.Content
           aria-describedby={undefined}
-          className="fixed left-1/2 top-[8vh] z-50 max-h-[84dvh] w-[min(760px,calc(100vw-24px))] -translate-x-1/2 overflow-y-auto rounded-sheet border border-line bg-paper p-5 shadow-float outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:slide-in-from-top-2 sm:p-6"
+          className="fixed left-1/2 top-[max(8vh,4rem)] z-50 w-[min(760px,calc(100vw-24px))] -translate-x-1/2 outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:slide-in-from-top-2"
         >
           <Dialog.Title className="sr-only">Ask or add anything</Dialog.Title>
-          <Dialog.Close aria-label="Close" className="absolute right-3 top-3 grid size-10 place-items-center rounded-full text-ink-2 hover:bg-surface-2">
+          {/* Its own spot, above the panel's top-right corner: overlaps nothing. Esc closes too. */}
+          <Dialog.Close aria-label="Close" className="absolute -top-12 right-0 grid size-10 place-items-center rounded-full border border-line bg-paper text-ink shadow-card hover:bg-surface-2">
             <X aria-hidden="true" className="size-5" />
           </Dialog.Close>
-          <Omnibar autoFocus autoSubmit={text} voice={voice} />
+          <div className="max-h-[calc(100dvh-max(8vh,4rem)-1rem)] overflow-y-auto rounded-sheet border border-line bg-paper p-3 shadow-float sm:p-4">
+            <Omnibar autoFocus autoSubmit={text} voice={voice} />
+          </div>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

@@ -10,7 +10,10 @@ export function PlaceholdersAndVanishInput({
   placeholders,
   onChange,
   onSubmit,
+  actions,
 }: {
+  /** Buttons shown inside the pill, left of send (photo, mic). */
+  actions?: React.ReactNode;
   placeholders: string[];
   onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   onSubmit: (e: React.FormEvent<HTMLFormElement>) => void;
@@ -179,18 +182,20 @@ export function PlaceholdersAndVanishInput({
   return (
     <form
       className={cn(
-        "w-full relative h-14 sm:h-16 rounded-full overflow-hidden border border-line bg-surface text-ink shadow-card transition duration-200",
+        "w-full relative h-14 sm:h-16 rounded-full border border-line bg-surface text-ink shadow-card transition duration-200",
         value && "bg-surface-2"
       )}
       onSubmit={handleSubmit}
     >
+      <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-full">
       <canvas
         className={cn(
-          "absolute pointer-events-none  text-base transform scale-50 top-[20%] left-2 sm:left-8 origin-top-left filter invert dark:invert-0 pr-20",
+          "absolute pointer-events-none  text-base transform scale-50 top-[20%] left-3 sm:left-4 origin-top-left filter invert dark:invert-0 pr-20",
           !animating ? "opacity-0" : "opacity-100"
         )}
         ref={canvasRef}
       />
+      </div>
       <input
         onChange={(e) => {
           if (!animating) {
@@ -203,47 +208,27 @@ export function PlaceholdersAndVanishInput({
         value={value}
         type="text"
         className={cn(
-          "w-full relative text-body z-50 border-none bg-transparent text-ink h-full rounded-full focus:outline-none focus:ring-0 pl-5 sm:pl-12 pr-20",
+          "w-full relative text-body z-10 border-none bg-transparent text-ink h-full rounded-full focus:outline-none focus:ring-0 pl-5 sm:pl-6",
+          actions ? "pr-36" : "pr-16",
           animating && "text-transparent dark:text-transparent"
         )}
       />
 
-      <button
-        disabled={!value}
-        type="submit"
-        className="absolute right-3 top-1/2 z-50 -translate-y-1/2 size-10 rounded-full disabled:bg-surface-2 bg-ink transition duration-200 flex items-center justify-center"
-      >
-        <motion.svg
-          xmlns="http://www.w3.org/2000/svg"
-          width="24"
-          height="24"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className="text-paper h-4 w-4"
+      <div className="absolute right-2 top-1/2 z-20 flex -translate-y-1/2 items-center gap-1.5">
+        {actions}
+        <button
+          disabled={!value}
+          type="submit"
+          aria-label="Go"
+          className="flex size-10 shrink-0 items-center justify-center rounded-full bg-ink text-paper transition duration-200 disabled:border disabled:border-line disabled:bg-surface-2 disabled:text-ink-2"
         >
-          <path stroke="none" d="M0 0h24v24H0z" fill="none" />
-          <motion.path
-            d="M5 12l14 0"
-            initial={{
-              strokeDasharray: "50%",
-              strokeDashoffset: "50%",
-            }}
-            animate={{
-              strokeDashoffset: value ? 0 : "50%",
-            }}
-            transition={{
-              duration: 0.3,
-              ease: "linear",
-            }}
-          />
-          <path d="M13 18l6 -6" />
-          <path d="M13 6l6 6" />
-        </motion.svg>
-      </button>
+          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-4">
+            <path d="M5 12l14 0" />
+            <path d="M13 18l6 -6" />
+            <path d="M13 6l6 6" />
+          </svg>
+        </button>
+      </div>
 
       <div className="absolute inset-0 flex items-center rounded-full pointer-events-none">
         <AnimatePresence mode="wait">
@@ -266,7 +251,7 @@ export function PlaceholdersAndVanishInput({
                 duration: 0.3,
                 ease: "linear",
               }}
-              className="text-body font-normal text-ink-2 pl-5 sm:pl-12 text-left w-[calc(100%-5rem)] truncate"
+              className={cn("text-body font-normal text-ink-2 pl-5 sm:pl-6 text-left truncate", actions ? "w-[calc(100%-9rem)]" : "w-[calc(100%-4rem)]")}
             >
               {placeholders[currentPlaceholder]}
             </motion.p>

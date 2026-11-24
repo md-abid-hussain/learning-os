@@ -20,7 +20,7 @@ const FAILURE: Record<StartFailure, string> = {
  * browser's own speech recognition is not used, ADR-008), then tidied on the device. The words go to `onText`; the audio is
  * never kept. Offline, the recording waits in the Kernel's queue on this device.
  */
-export function MicButton({ onText, vocabulary = [], className, label = "Speak", autoStart = false }: { onText: (text: string) => void; vocabulary?: readonly string[]; className?: string; label?: string; autoStart?: boolean }) {
+export function MicButton({ onText, vocabulary = [], className, label = "Speak", autoStart = false, onStatus }: { onText: (text: string) => void; vocabulary?: readonly string[]; className?: string; label?: string; autoStart?: boolean; /** Show the status text elsewhere: it is passed here instead of rendered next to the button. */ onStatus?: (text: string) => void }) {
   const [state, setState] = useState<State>({ phase: "idle" });
   const [level, setLevel] = useState(0);
   const active = useRef<ActiveRecording | null>(null);
@@ -79,14 +79,20 @@ export function MicButton({ onText, vocabulary = [], className, label = "Speak",
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  if (!supported) return null;
   const recording = state.phase === "recording";
   const working = state.phase === "working";
+  const statusText = recording ? "Listening… tap to stop" : working ? "Turning speech into text…" : state.phase === "note" ? state.text : "";
+  useEffect(() => {
+    onStatus?.(statusText);
+  }, [onStatus, statusText]);
+  if (!supported) return null;
   return (
     <span className="inline-flex items-center gap-2">
-      <span aria-live="polite" className="max-w-[220px] text-right text-small text-ink-2">
-        {recording ? "Listeningâ€¦ tap to stop" : working ? "Turning speech into textâ€¦" : state.phase === "note" ? state.text : ""}
-      </span>
+      {!onStatus && (
+        <span aria-live="polite" className="max-w-[220px] text-right text-small text-ink-2">
+          {statusText}
+        </span>
+      )}
       <button
         type="button"
         aria-label={recording ? "Stop and send" : working ? "Turning speech into text" : label}
