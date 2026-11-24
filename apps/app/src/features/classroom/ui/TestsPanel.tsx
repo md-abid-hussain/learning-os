@@ -46,7 +46,7 @@ export function TestsPanel({ cls }: { cls: ClassView }) {
                   variant="ghost"
                   aria-label={`Remove ${t.title}`}
                   onClick={async () => {
-                    if (!db) return;
+                    if (!db || !window.confirm(`Remove ${t.title}? Learner answers already sent stay on the server but are no longer reachable here.`)) return;
                     try {
                       await deleteTest(db, membership.id, t.id);
                       toast("Test removed");
