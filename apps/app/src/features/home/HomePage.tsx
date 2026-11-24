@@ -74,7 +74,7 @@ export function Component() {
       {model === undefined ? null : (
         <div className="mt-2 grid gap-4 sm:grid-cols-2 sm:gap-6 min-[1100px]:grid-cols-[1.2fr_1fr_1fr]">
           <Reveal index={3} className="sm:col-span-2 min-[1100px]:col-span-1">
-            <SpotlightCard className="flex h-full min-h-[260px] flex-col gap-3">
+            <SpotlightCard className="flex h-full min-h-[220px] flex-col gap-3">
               {next ? (
                 <>
                   <div className="text-small tracking-[0.04em] text-ink-2">
@@ -119,10 +119,10 @@ export function Component() {
           </Reveal>
 
           <Reveal index={4}>
-            <SpotlightCard className="flex h-full min-h-[260px] flex-col gap-5">
+            <SpotlightCard className="flex h-full min-h-[220px] flex-col gap-5">
               <div className="text-small tracking-[0.04em] text-ink-2">RUNNING</div>
               {model.running.length === 0 ? (
-                <p className="text-ink-2">Nothing running. Builds and indexing show up here while Learning OS is open.</p>
+                <p className="text-ink-2">Nothing running.</p>
               ) : (
                 model.running.map((j) => <JobRowView key={j.id} job={j} />)
               )}
@@ -131,10 +131,10 @@ export function Component() {
           </Reveal>
 
           <Reveal index={5}>
-            <SpotlightCard className="flex h-full min-h-[260px] flex-col gap-3">
+            <SpotlightCard className="flex h-full min-h-[220px] flex-col gap-3">
               <div className="text-small tracking-[0.04em] text-ink-2">SUGGESTED FOR YOU</div>
               {suggestions.length === 0 ? (
-                <p className="text-ink-2">Nothing to suggest yet. Set an exam date on a course, or set up offline tutoring and your device writes suggestions each day.</p>
+                <p className="text-ink-2">Nothing yet. Set an exam date on a course to get suggestions.</p>
               ) : (
                 suggestions.map((s) => (
                   <button
