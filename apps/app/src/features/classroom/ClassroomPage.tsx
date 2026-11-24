@@ -1,6 +1,189 @@
-import { StubPage } from "@/components/StubPage";
+import { GraduationCap, Plus } from "lucide-react";
+import { useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router";
+import { toast } from "sonner";
+import { Reveal } from "@/components/fx";
+import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/ui/chip";
+import { useAuth } from "@/auth/AuthProvider";
+import { useTitle } from "@/lib/useTitle";
+import { cn } from "@/lib/utils";
+import { createClass, isStaff, ROLE_WORD, useClasses, usePerson } from "./lib/classes";
+import { leaveWorkspace, parseInvite, type Membership, type Person } from "./lib/groups";
+import { groupMessage } from "./lib/useLoad";
+import { InvitePanel } from "./ui/InvitePanel";
+import { PeoplePanel } from "./ui/PeoplePanel";
+import type { Firestore } from "firebase/firestore";
 
-/** Stub: P11 replaces this screen. */
+/** What every panel of a class needs: the database, who is asking and their membership of this class. */
+export interface ClassView {
+  db: Firestore | null;
+  person: Person;
+  membership: Membership;
+}
+
+const field = "h-10 min-w-0 flex-1 rounded-control border border-line bg-surface px-3 text-small text-ink";
+
+function Gate({ children }: { children: React.ReactNode }) {
+  return (
+    <Reveal className="flex max-w-[640px] flex-col gap-3 pt-6">
+      <h1 className="font-serif text-h2">Classroom</h1>
+      {children}
+    </Reveal>
+  );
+}
+
+function NewClass({ onCreated }: { onCreated(id: string): void }) {
+  const { db, person } = usePerson();
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!db || !name.trim()) return;
+    setBusy(true);
+    try {
+      const { membership } = await createClass(db, person, name);
+      toast("Class created");
+      setName("");
+      onCreated(membership.id);
+    } catch (err) {
+      toast(groupMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <form onSubmit={(e) => void submit(e)} className="flex gap-2">
+      <input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder="Name of a new class" aria-label="Name of a new class" className={field} />
+      <Button size="sm" type="submit" disabled={busy || !name.trim() || !db}>
+        <Plus aria-hidden /> Create
+      </Button>
+    </form>
+  );
+}
+
+function JoinByLink() {
+  const navigate = useNavigate();
+  const [text, setText] = useState("");
+  const [bad, setBad] = useState(false);
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        const invite = parseInvite(text);
+        if (!invite) return setBad(true);
+        navigate(`/join/${invite.workspaceId}.${invite.code}`);
+      }}
+      className="flex flex-col gap-1.5"
+    >
+      <div className="flex gap-2">
+        <input value={text} onChange={(e) => (setText(e.target.value), setBad(false))} placeholder="Paste an invite link" aria-label="Paste an invite link" className={field} />
+        <Button size="sm" variant="outline" type="submit" disabled={!text.trim()}>
+          Join
+        </Button>
+      </div>
+      {bad && <p role="alert" className="text-caption text-danger">That isn't an invite link.</p>}
+    </form>
+  );
+}
+
+function ClassBody({ cls, onLeft }: { cls: ClassView; onLeft(): void }) {
+  const { membership, db, person } = cls;
+  async function leave() {
+    if (!db || !window.confirm(`Leave ${membership.name}?`)) return;
+    try {
+      await leaveWorkspace(db, membership.id, person.uid);
+      toast("You left the class");
+      onLeft();
+    } catch (e) {
+      toast(groupMessage(e));
+    }
+  }
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="font-serif text-h3">{membership.name}</h2>
+        <Chip tone="outline">{ROLE_WORD[membership.role]}</Chip>
+      </div>
+      {isStaff(membership.role) ? (
+        <>
+          <InvitePanel cls={cls} />
+          <PeoplePanel cls={cls} />
+        </>
+      ) : (
+        <p className="text-body text-ink-2">Your teacher's assignments and tests will appear here.</p>
+      )}
+      {membership.role !== "owner" && (
+        <div>
+          <Button size="sm" variant="ghost" onClick={() => void leave()}>
+            Leave this class
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Classes: the ones I run or have joined, a way to start one, and the invite link with its QR code. */
 export function Component() {
-  return <StubPage title="Classroom" blurb="Share a course as a class, assign units and see how everyone is doing. Appears once you create or join a class." owner="P11" />;
+  useTitle("Classroom");
+  const auth = useAuth();
+  const { classes, status, reload } = useClasses();
+  const { db, person } = usePerson();
+  const [params, setParams] = useSearchParams();
+
+  if (auth.status === "unconfigured") return <Gate><p className="text-body text-ink-2">Classes need an account, and accounts are not set up in this build.</p></Gate>;
+  if (auth.status !== "ready") return <Gate><div className="h-24 animate-pulse rounded-card bg-surface-2" aria-hidden /></Gate>;
+  if (auth.isGuest) {
+    return (
+      <Gate>
+        <p className="text-body text-ink-2">Share a course as a class, hand out units and tests, and see how everyone is doing. Running or joining a class needs an account, and your work stays when you sign in.</p>
+        <div>
+          <Button asChild>
+            <Link to="/sign-in">Sign in</Link>
+          </Button>
+        </div>
+      </Gate>
+    );
+  }
+
+  const current = classes.find((c) => c.id === params.get("c")) ?? classes[0] ?? null;
+  const select = (id: string) => setParams({ c: id }, { replace: true });
+
+  return (
+    <div className="flex flex-col gap-6">
+      <Reveal as="header" className="flex flex-col gap-2">
+        <h1 className="font-serif text-h2 sm:text-h1">Classroom</h1>
+        <p className="text-body text-ink-2">Share a course as a class, hand out units and tests, and see how everyone is doing.</p>
+      </Reveal>
+      {status === "loading" && <div className="h-24 animate-pulse rounded-card bg-surface-2" aria-hidden />}
+      {status === "error" && (
+        <p className="text-small text-ink-2">
+          Your classes couldn't be read. Try again when you're online.{" "}
+          <button type="button" onClick={reload} className="underline">Try again</button>
+        </p>
+      )}
+      {classes.length > 0 && (
+        <div role="tablist" aria-label="Your classes" className="flex flex-wrap gap-1.5">
+          {classes.map((c) => (
+            <button key={c.id} type="button" role="tab" aria-selected={current?.id === c.id} onClick={() => select(c.id)} className={cn("h-10 rounded-full px-4 text-small font-medium transition-colors", current?.id === c.id ? "bg-ink text-paper" : "border border-line hover:bg-surface-2")}>
+              {c.name}
+            </button>
+          ))}
+        </div>
+      )}
+      {status === "ready" && classes.length === 0 && (
+        <div className="flex flex-col items-start gap-2 rounded-card border border-line bg-surface p-5">
+          <GraduationCap className="size-6 text-ink-2" aria-hidden />
+          <p className="text-body font-medium">No classes yet</p>
+          <p className="text-small text-ink-2">Start one below, or join with a link your teacher sent.</p>
+        </div>
+      )}
+      {current && <ClassBody key={current.id} cls={{ db, person, membership: current }} onLeft={reload} />}
+      <div className="grid max-w-[560px] gap-4">
+        <NewClass onCreated={(id) => (reload(), select(id))} />
+        <JoinByLink />
+      </div>
+    </div>
+  );
 }
