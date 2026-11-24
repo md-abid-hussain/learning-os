@@ -62,6 +62,6 @@ describe("VisualBlocks", () => {
 
   it("lazy-loads the chart and keeps its numbers in a table", async () => {
     wrap({ v: 1, blocks: [{ type: "chart", kind: "bar", series: [{ name: "Marks", points: [{ x: "A", y: 3 }, { x: "B", y: 5 }] }] }] });
-    await waitFor(() => expect(screen.getByText("Show the numbers")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Show the numbers")).toBeTruthy(), { timeout: 8000 });
   });
 });

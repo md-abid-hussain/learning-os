@@ -1,6 +1,7 @@
 import type { BuildState } from "@learning-os/pack-builder";
 import type { Course, Job, Message, Passage, Source, Thread } from "@learning-os/schema";
 import Dexie, { type EntityTable } from "dexie";
+import { activeDbName, BASE_DB } from "./device";
 
 /** A small key/value store for settings and flags that are not worth their own table. */
 export interface KvRow {
@@ -69,7 +70,7 @@ export class LearningOsDB extends Dexie {
   messages!: EntityTable<Message & { threadId: string; /** The Kernel task id of a tutor answer, so it can be run the other way. */ taskId?: string }, "id">;
   packs!: EntityTable<PackRow, "id">;
 
-  constructor(name = "learning-os-app") {
+  constructor(name = BASE_DB) {
     super(name);
     this.version(1).stores({ kv: "key" });
     this.version(2).stores({ kv: "key", courses: "id, examAt, updatedAt", jobs: "id, status, updatedAt" });
@@ -112,7 +113,7 @@ export class LearningOsDB extends Dexie {
   }
 }
 
-export const db = new LearningOsDB();
+export const db = new LearningOsDB(activeDbName());
 
 export async function getKv<T>(key: string, fallback: T, database: LearningOsDB = db): Promise<T> {
   const row = await database.kv.get(key);
