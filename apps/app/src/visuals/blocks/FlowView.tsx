@@ -3,7 +3,6 @@ import { Handle, MarkerType, Position, ReactFlow, type Edge, type Node, type Nod
 import type { FlowBlock } from "@learning-os/schema";
 import { useMemo } from "react";
 import { useMotion } from "@/lib/motion";
-import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { layoutFlow, NODE_H, NODE_W } from "../flowLayout";
 
@@ -54,7 +53,6 @@ const nodeTypes = { flow: FlowNode };
  */
 export default function FlowView({ block, levels, onOpen, height }: { block: FlowBlock; levels?: NodeLevels; onOpen?: (id: string, unitId?: string) => void; height?: number }) {
   const { full } = useMotion();
-  const { theme } = useTheme();
   const { nodes, edges, size } = useMemo(() => {
     const placed = layoutFlow(block);
     const byId = new Map(block.nodes.map((n) => [n.id, n]));
@@ -89,7 +87,6 @@ export default function FlowView({ block, levels, onOpen, height }: { block: Flo
   return (
     <div style={{ height: h }} className="w-full overflow-hidden rounded-card border border-line bg-surface" role="group" aria-label={block.title ?? "Diagram"}>
       <ReactFlow
-        colorMode={theme === "dark" ? ("dark" as const) : ("light" as const)}
         style={{ background: "var(--surface)" }}
         nodes={nodes}
         edges={edges}
