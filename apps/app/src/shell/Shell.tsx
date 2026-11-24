@@ -5,6 +5,8 @@ import { OmnibarOverlay } from "@/features/omnibar";
 import { startJobNotifications } from "@/jobs/notify";
 import { startJobs } from "@/jobs/runtime";
 import { Toaster } from "@/components/ui/toaster";
+import { takeJustCopied } from "@/auth/accounts";
+import { toast } from "sonner";
 import { PhoneBar } from "./PhoneBar";
 import { Rail } from "./Rail";
 import { TopBar } from "./TopBar";
@@ -18,6 +20,7 @@ import { isOmnibarShortcut, openOmnibar } from "./omnibar";
 export function Shell() {
   useSeed();
   useEffect(() => {
+    if (takeJustCopied()) toast.success("Your work from this device is now in your account.");
     startJobs();
     return startJobNotifications();
   }, []);

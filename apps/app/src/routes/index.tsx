@@ -1,4 +1,5 @@
 import { createBrowserRouter, type RouteObject } from "react-router";
+import { routes as account } from "@/features/account/routes";
 import { routes as classroom } from "@/features/classroom/routes";
 import { routes as course } from "@/features/course/routes";
 import { routes as dev } from "@/features/dev/routes";
@@ -18,7 +19,7 @@ export const appRoutes: RouteObject[] = [
   {
     path: "/",
     Component: Shell,
-    children: [...home, ...library, ...study, ...tutor, ...classroom, ...course, ...settings, ...dev, { path: "*", Component: NotFound }],
+    children: [...account, ...home, ...library, ...study, ...tutor, ...classroom, ...course, ...settings, ...dev, { path: "*", Component: NotFound }],
   },
 ];
 

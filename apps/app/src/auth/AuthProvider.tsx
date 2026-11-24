@@ -1,7 +1,26 @@
-import { onAuthStateChanged, signInAnonymously, type User } from "firebase/auth";
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { getServices, isConfigured } from "./firebase";
+import {
+  EmailAuthProvider,
+  GoogleAuthProvider,
+  isSignInWithEmailLink,
+  linkWithCredential,
+  linkWithPopup,
+  onAuthStateChanged,
+  sendSignInLinkToEmail,
+  signInAnonymously,
+  signInWithEmailLink,
+  signInWithPopup,
+  signOut,
+  type User,
+} from "firebase/auth";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { db } from "@/data/db";
 import { clearSessionState, refreshDeviceStatus, setSessionOwner } from "@/kernel/runtime";
+import { storage } from "@/kernel/storage";
+import { reconcileDevice } from "./accounts";
+import { classify } from "./errors";
+import { getServices, isConfigured } from "./firebase";
+
+export { AuthError, type AuthFailure } from "./errors";
 
 export type AuthStatus = "unconfigured" | "loading" | "ready" | "error";
 
@@ -11,30 +30,47 @@ export interface AuthApi {
   /** True for an anonymous (guest) user. */
   isGuest: boolean;
   error: string | null;
+  signInWithGoogle(): Promise<void>;
+  /** Turn the guest into a full account with Google and keep everything they did (the same uid, so nothing moves). */
+  upgradeWithGoogle(): Promise<void>;
+  /** Email a sign-in link. With `keepGuestWork` the link upgrades the guest instead of replacing them. */
+  sendEmailLink(email: string, options?: { keepGuestWork?: boolean }): Promise<void>;
+  isEmailLink(href: string): boolean;
+  storedEmail(): string | null;
+  completeEmailLink(href: string, email: string, options?: { linkGuest?: boolean }): Promise<void>;
+  signOutUser(): Promise<void>;
 }
 
+const EMAIL_KEY = "los.emailForSignIn";
 const AuthContext = createContext<AuthApi | null>(null);
 
 /**
- * Guest sign-in on first open, so the first screen is never an empty "sign in" wall. A guest has a real uid, so rules and
- * sync work; upgrading a guest to a Google account reuses the same flow as apps/web and is a later package.
- * Without Firebase configuration (`.env.local` missing) the app still runs locally and `status` is "unconfigured".
+ * Sign-in for the whole app. A first visit signs in as a guest, so the first screen is never a sign-in wall. A guest can
+ * become an account with Google or an email link and keep their work (linking keeps the uid). Signing in to an account that
+ * already exists brings the guest's work across (see `reconcileDevice`). Without Firebase configuration the app still runs
+ * locally and `status` is "unconfigured".
  */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>(isConfigured ? "loading" : "unconfigured");
   const [user, setUser] = useState<User | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Linking keeps the same user object, so a counter tells React that it changed.
+  const [version, setVersion] = useState(0);
 
   useEffect(() => {
     const services = getServices();
     if (!services) return;
     const { auth } = services;
     let signingIn = false;
-    return onAuthStateChanged(auth, (u) => {
-      if (u) {
-        setSessionOwner(u.uid);
+    return onAuthStateChanged(auth, (next) => {
+      if (next) {
+        void reconcileDevice(next, db).then((r) => {
+          // A different person's database is opened by reloading, so every screen reads the right one.
+          if (r.change === "switched") location.reload();
+        });
+        setSessionOwner(next.uid);
         void refreshDeviceStatus();
-        setUser(u);
+        setUser(next);
         setStatus("ready");
         return;
       }
@@ -50,7 +86,66 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const value = useMemo<AuthApi>(() => ({ status, user, isGuest: Boolean(user?.isAnonymous), error }), [status, user, error]);
+  const refresh = useCallback(async () => {
+    await getServices()?.auth.currentUser?.reload().catch(() => undefined);
+    const current = getServices()?.auth.currentUser;
+    if (current) await reconcileDevice(current, db);
+    setVersion((v) => v + 1);
+  }, []);
+
+  const value = useMemo<AuthApi>(() => {
+    const auth = getServices()?.auth;
+    const run = async <T,>(action: () => Promise<T>): Promise<T> => {
+      try {
+        return await action();
+      } catch (e) {
+        throw classify(e);
+      }
+    };
+    return {
+      status,
+      user: auth?.currentUser ?? user,
+      isGuest: Boolean((auth?.currentUser ?? user)?.isAnonymous),
+      error,
+      signInWithGoogle: () => run(async () => void (auth && (await signInWithPopup(auth, new GoogleAuthProvider())))),
+      upgradeWithGoogle: () =>
+        run(async () => {
+          if (!auth?.currentUser) return;
+          await linkWithPopup(auth.currentUser, new GoogleAuthProvider());
+          await refresh();
+        }),
+      sendEmailLink: (email, options) =>
+        run(async () => {
+          if (!auth) return;
+          const url = new URL("/sign-in/finish", location.origin);
+          if (options?.keepGuestWork) url.searchParams.set("keep", "1");
+          await sendSignInLinkToEmail(auth, email, { url: url.toString(), handleCodeInApp: true });
+          storage.set(EMAIL_KEY, email);
+        }),
+      isEmailLink: (href) => (auth ? isSignInWithEmailLink(auth, href) : false),
+      storedEmail: () => storage.get(EMAIL_KEY),
+      completeEmailLink: (href, email, options) =>
+        run(async () => {
+          if (!auth) return;
+          if (options?.linkGuest && auth.currentUser?.isAnonymous) {
+            await linkWithCredential(auth.currentUser, EmailAuthProvider.credentialWithLink(email, href));
+            await refresh();
+          } else {
+            await signInWithEmailLink(auth, email, href);
+          }
+          storage.remove(EMAIL_KEY);
+        }),
+      signOutUser: () =>
+        run(async () => {
+          if (!auth) return;
+          // The next person on this device gets their own database; a guest's is deleted when they are replaced.
+          storage.remove(EMAIL_KEY);
+          await signOut(auth);
+        }),
+    };
+    // `version` is a dependency on purpose: linking keeps the same user object.
+  }, [status, user, error, refresh, version]);
+
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

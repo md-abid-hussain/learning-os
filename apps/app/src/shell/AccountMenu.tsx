@@ -1,5 +1,7 @@
-import { Moon, Settings, Sun, UserRound } from "lucide-react";
-import { DropdownMenu } from "radix-ui";
+import { LogIn, LogOut, Moon, Settings, Sun, UserRound } from "lucide-react";
+import { AlertDialog, DropdownMenu } from "radix-ui";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
 import { Link } from "react-router";
 import { useAuth } from "@/auth/AuthProvider";
 import { MOTION_SETTINGS, useMotion, type MotionSetting } from "@/lib/motion";
@@ -11,12 +13,14 @@ const itemClass =
 
 /** Account menu: who is signed in, the Motion setting (Full, Reduced, Off), theme and Settings. */
 export function AccountMenu() {
-  const { status, isGuest, error } = useAuth();
+  const { status, user, isGuest, error, signOutUser } = useAuth();
+  const [confirming, setConfirming] = useState(false);
   const { setting, setSetting, level } = useMotion();
   const { theme, setTheme } = useTheme();
-  const who = status === "ready" ? (isGuest ? "Guest" : "Signed in") : status === "unconfigured" ? "Local only" : status === "error" ? "Sign-in failed" : "Signing in…";
+  const who = status === "ready" ? (isGuest ? "Guest" : (user?.displayName ?? user?.email ?? "Signed in")) : status === "unconfigured" ? "Local only" : status === "error" ? "Sign-in failed" : "Signing in…";
 
   return (
+    <>
     <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger
         aria-label={`Account menu, ${who}`}
@@ -33,7 +37,7 @@ export function AccountMenu() {
           <div className="px-3 pb-2 pt-1.5">
             <div className="text-body font-semibold">{who}</div>
             <div className="text-small text-ink-2">
-              {status === "unconfigured" ? "Firebase is not configured; everything stays on this device." : error ?? "Your notes stay on this device first."}
+              {status === "unconfigured" ? "Accounts are not set up; everything stays on this device." : (error ?? (isGuest ? "Your work is on this device only." : (user?.email ?? "Your work syncs to your account.")))}
             </div>
           </div>
           <DropdownMenu.Separator className="my-1 h-px bg-line" />
@@ -61,6 +65,20 @@ export function AccountMenu() {
             </DropdownMenu.RadioItem>
           </DropdownMenu.RadioGroup>
           <DropdownMenu.Separator className="my-1 h-px bg-line" />
+          {status !== "unconfigured" && (isGuest || !user) ? (
+            <DropdownMenu.Item asChild className={itemClass}>
+              <Link to="/sign-in">
+                <LogIn aria-hidden="true" className="size-4" />
+                {isGuest ? "Keep my work: sign in" : "Sign in"}
+              </Link>
+            </DropdownMenu.Item>
+          ) : null}
+          {status === "ready" && user ? (
+            <DropdownMenu.Item className={itemClass} onSelect={() => (isGuest ? setConfirming(true) : void signOutUser())}>
+              <LogOut aria-hidden="true" className="size-4" />
+              Sign out
+            </DropdownMenu.Item>
+          ) : null}
           <DropdownMenu.Item asChild className={itemClass}>
             <Link to="/settings">
               <Settings aria-hidden="true" className="size-4" />
@@ -70,5 +88,30 @@ export function AccountMenu() {
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
+      <AlertDialog.Root open={confirming} onOpenChange={setConfirming}>
+        <AlertDialog.Portal>
+          <AlertDialog.Overlay className="fixed inset-0 z-40 bg-ink/30 backdrop-blur-[2px]" />
+          <AlertDialog.Content className="fixed left-1/2 top-1/2 z-50 w-[min(440px,calc(100vw-24px))] -translate-x-1/2 -translate-y-1/2 rounded-sheet border border-line bg-surface p-6 shadow-float">
+            <AlertDialog.Title className="font-serif text-h3">Sign out as a guest?</AlertDialog.Title>
+            <AlertDialog.Description className="mt-2 text-body text-ink-2">
+              A guest has no account to come back to. Signing out deletes the courses, sources and progress on this device. Make an account first to keep them.
+            </AlertDialog.Description>
+            <div className="mt-5 flex flex-wrap gap-3">
+              <Button asChild onClick={() => setConfirming(false)}>
+                <Link to="/sign-in">Keep my work</Link>
+              </Button>
+              <AlertDialog.Action asChild>
+                <Button variant="outline" onClick={() => void signOutUser()}>
+                  Delete and sign out
+                </Button>
+              </AlertDialog.Action>
+              <AlertDialog.Cancel asChild>
+                <Button variant="ghost">Cancel</Button>
+              </AlertDialog.Cancel>
+            </div>
+          </AlertDialog.Content>
+        </AlertDialog.Portal>
+      </AlertDialog.Root>
+    </>
   );
 }
