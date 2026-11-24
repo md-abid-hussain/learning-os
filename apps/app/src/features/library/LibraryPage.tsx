@@ -16,6 +16,7 @@ import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
 import { MicButton } from "@/features/voice/MicButton";
 import { AddSourceSheet } from "./AddSourceSheet";
+import { StoredSearchSuggestions } from "@/components/SearchSuggestions";
 import { deleteSource } from "./lib/sources";
 import { useLibraryAsk } from "./lib/useLibraryAsk";
 
@@ -141,6 +142,7 @@ function SourceRow({ source, working, progress }: { source: Source; working: boo
               ))}
             </ul>
           )}
+          {source.kind === "search" && <StoredSearchSuggestions id={source.id} className="mt-2 h-14 w-full max-w-md border-0" />}
         </div>
         <button type="button" aria-label={`Remove ${source.title}`} onClick={() => void deleteSource(source.id)} className="grid size-10 place-items-center rounded-full text-ink-2 hover:bg-surface-2 hover:text-danger">
           <Trash2 aria-hidden="true" className="size-4" />
@@ -222,7 +224,7 @@ function AskBar() {
           {state.phase === "done" && (
             <>
               <div className="text-body leading-7">
-                <Markdown>{state.answered.text.replace(/\[P(\d+)\]/g, " ")}</Markdown>
+                <Markdown>{state.answered.text.replace(/\s*\[P(\d+)\]/g, "")}</Markdown>
               </div>
               {state.answered.citations.length > 0 && (
                 <ul className="flex flex-wrap gap-2" aria-label="Citations">

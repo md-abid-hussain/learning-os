@@ -1,7 +1,7 @@
 import "@xyflow/react/dist/style.css";
 import { Handle, MarkerType, Position, ReactFlow, type Edge, type Node, type NodeProps } from "@xyflow/react";
 import type { FlowBlock } from "@learning-os/schema";
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { useMotion } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { layoutFlow, NODE_H, NODE_W } from "../flowLayout";
@@ -83,16 +83,25 @@ export default function FlowView({ block, levels, onOpen, height }: { block: Flo
     return { nodes: ns, edges: es, size: placed };
   }, [block, levels, onOpen, full]);
 
+  const wrap = useRef<HTMLDivElement>(null);
   const h = height ?? Math.min(560, Math.max(220, size.height + 40));
   return (
-    <div style={{ height: h }} className="w-full overflow-hidden rounded-card border border-line bg-surface" role="group" aria-label={block.title ?? "Diagram"}>
+    <div ref={wrap} style={{ height: h }} className="w-full overflow-hidden rounded-card border border-line bg-surface" role="group" aria-label={block.title ?? "Diagram"}>
       <ReactFlow
         style={{ background: "var(--surface)" }}
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
         fitView
-        fitViewOptions={{ padding: 0.12 }}
+        fitViewOptions={{ padding: 0.25 }}
+        // fitView's padding is not applied by this version, so nodes touched the edges: fit by hand with a margin.
+        onInit={(rf) => {
+          window.setTimeout(() => {
+            const w = wrap.current?.clientWidth ?? 800;
+            const zoom = Math.min(1, (w - 48) / Math.max(1, size.width), (h - 48) / Math.max(1, size.height));
+            void rf.setViewport({ x: (w - size.width * zoom) / 2, y: (h - size.height * zoom) / 2, zoom: Math.max(0.3, zoom) });
+          }, 100);
+        }}
         minZoom={0.3}
         nodesDraggable={false}
         nodesConnectable={false}

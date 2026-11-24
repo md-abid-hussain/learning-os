@@ -436,3 +436,15 @@ export async function refreshPacks(deps: PackStoreDeps, workspaceId: string): Pr
 }
 
 export type { Pack };
+
+/** The checksum a pack would have as a published version, so a local copy can be compared with the published one without downloading it. */
+export async function packChecksum(pack: Pack): Promise<string> {
+  const built = await Promise.all(
+    chunkPack(pack).map(async (part) => {
+      const type = chunkTypeForKind(part.kind);
+      const fields = await buildChunkFields(type, part.index, part.items);
+      return { id: chunkIdFor(type, part.index), checksum: fields.checksum };
+    }),
+  );
+  return versionChecksum(built);
+}

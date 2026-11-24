@@ -7,6 +7,7 @@ import { Reveal, ShimmerLines, SpotlightCard } from "@/components/fx";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { db } from "@/data/db";
+import { friendlyError } from "@/jobs/labels";
 import { loadStudyState } from "@/features/study/lib/learner";
 import { conceptRows, continueTarget, packLevel, secureCount } from "@/features/study/lib/overview";
 import { conceptActionPath, packBase } from "@/features/study/lib/paths";
@@ -92,6 +93,9 @@ export function Component() {
               className="bg-transparent text-ink outline-none"
             />
           </label>
+          <Button variant="outline" asChild>
+            <Link to={`/course/${courseId}/audio`}>Listen</Link>
+          </Button>
           <Button asChild>
             <Link to={`/course/${courseId}/tutor`}>Ask the tutor</Link>
           </Button>
@@ -141,7 +145,7 @@ export function Component() {
                   </div>
                 )}
                 {job?.progress.label && <p className="text-small text-ink-2">{job.progress.label}</p>}
-                {item.unit?.error && status === "failed" && <p className="text-small text-danger">{item.unit.error}</p>}
+                {item.unit?.error && status === "failed" && <p className="text-small text-danger">{friendlyError(item.unit.error)}</p>}
                 <div className="mt-auto flex flex-wrap gap-3 pt-2">
                   {pack && (
                     <>

@@ -1,9 +1,14 @@
 import type { Firestore } from "firebase/firestore";
 import { syncOnce, systemClock, type SyncDeps } from "@learning-os/learner-model";
+import { db as deviceDb } from "@/data/db";
+import { activeWorkspaceId, dbNameForUid, deviceOwner } from "@/data/device";
+import { sampleIds } from "@/data/seed";
 import { learnerStorage } from "@/features/study/lib/store";
 import { setSyncState } from "@/kernel/runtime";
 import { createSyncController, type SyncController } from "./controller";
 import { createFirestoreTransport } from "./firestoreTransport";
+import { createRecordRemote } from "./recordRemote";
+import { syncRecords } from "./recordSync";
 
 /**
  * Learner sync for the signed-in person: one `syncOnce` round when the app starts, when the connection comes back,
@@ -55,6 +60,14 @@ function whileLeader(uid: string, work: () => () => void): () => void {
   };
 }
 
+/**
+ * Records sync reads the device database this page opened. Right after a different person signs in, that is still the previous
+ * person's (the page reloads onto their own a moment later), so nothing is read from it unless it is this person's Personal one.
+ */
+export function canSyncRecords(uid: string, openDbName: string): boolean {
+  return activeWorkspaceId() === null && deviceOwner()?.uid === uid && openDbName === dbNameForUid(uid);
+}
+
 export function startLearnerSync(db: Firestore, uid: string): void {
   if (running?.uid === uid) return;
   stopLearnerSync();
@@ -90,7 +103,16 @@ function startRounds(db: Firestore, uid: string, onController: (controller: Sync
     }),
   };
   const controller = createSyncController({
-    run: ({ force }) => syncOnce(deps, { force }),
+    run: async ({ force }) => {
+      const result = await syncOnce(deps, { force });
+      // Courses, sources and threads follow the learner events. Only the Personal workspace syncs (a group's data stays on the device).
+      if (canSyncRecords(uid, deviceDb.name)) {
+        const samples = sampleIds();
+        const records = await syncRecords(deviceDb, uid, createRecordRemote(db, uid), { skip: (kind, ref) => (kind === "course" || kind === "pack" ? (kind === "course" ? samples.courses : samples.packs).has(ref) : false) }).catch((error: unknown) => ({ error, failed: 1 }));
+        if (records.failed > 0) result.downloadError ??= records.error;
+      }
+      return result;
+    },
     isOnline: () => navigator.onLine,
     setState: setSyncState,
   });

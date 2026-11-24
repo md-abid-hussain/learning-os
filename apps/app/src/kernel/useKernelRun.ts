@@ -16,6 +16,8 @@ export interface KernelRunState {
   /** The web pages a grounded (search) answer rests on, and which stretches of the text each backs. */
   sources: GroundingSource[];
   supports: GroundingSupport[];
+  /** Google's Search suggestions HTML, when the answer was grounded. */
+  searchEntryPoint?: string;
 }
 
 const IDLE: KernelRunState = { status: "idle", text: "", plannedTarget: "cloud", trace: null, rejected: null, jobId: null, sources: [], supports: [] };
@@ -66,6 +68,7 @@ export function useKernelRun() {
           trace: result.trace,
           sources: result.groundingSources ?? [],
           supports: result.groundingSupports ?? [],
+          searchEntryPoint: result.searchEntryPoint,
         });
       }
     } catch (error) {

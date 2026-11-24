@@ -21,6 +21,8 @@ import { cardsPath } from "./lib/paths";
 import { useGrader } from "./lib/useGrader";
 import { usePack } from "./PackLayout";
 import { InkAnswer } from "./ui/InkAnswer";
+import { MicButton } from "@/features/voice/MicButton";
+import { insertDictated, vocabularyOf } from "@/features/voice/lib/dictation";
 
 type Outcome = "correct" | "partial" | "incorrect";
 
@@ -106,6 +108,7 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
   const conceptId = question.conceptIds[0]!;
   const passages = useMemo(() => packPassages(pack, question.conceptIds), [pack, question.conceptIds]);
   const grader = useGrader(question, pack.language, passages);
+  const vocabulary = useMemo(() => vocabularyOf(pack.concepts.map((c) => c.title)), [pack.concepts]);
   const started = useRef(Date.now());
   const [choice, setChoice] = useState<string | null>(null);
   const [text, setText] = useState("");
@@ -317,6 +320,16 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
           <Button onClick={() => void check()} disabled={grading.status === "checking"}>
             {grading.status === "checking" ? "Checking…" : "Check"}
           </Button>
+          {written && mode === "type" && (
+            <MicButton
+              label="Speak your answer"
+              vocabulary={vocabulary}
+              onText={(spoken) => {
+                setText((previous) => insertDictated(previous, spoken));
+                announce("Your words were added to the answer.");
+              }}
+            />
+          )}
           {question.hintLadder.length > revealed && (
             <Button variant="outline" onClick={nextHint}>
               <Lightbulb aria-hidden="true" className="size-4" /> Hint {revealed + 1} of {question.hintLadder.length}
