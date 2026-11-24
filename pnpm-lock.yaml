@@ -139,6 +139,9 @@ importers:
       '@learning-os/learner-model':
         specifier: workspace:*
         version: link:../../packages/learner-model
+      '@learning-os/retrieval':
+        specifier: workspace:*
+        version: link:../../packages/retrieval
       '@learning-os/schema':
         specifier: workspace:*
         version: link:../../packages/schema

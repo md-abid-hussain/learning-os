@@ -200,7 +200,7 @@ describe("cloud-only features", () => {
 
   it("refuses to drop tools or history from a request that could run on the device", async () => {
     const adapter = createFirebaseAdapter(defaultAi, () => DEFAULT_MODELS);
-    for (const over of [{ codeExecution: true }, { searchGrounding: true }, { functions: [{ name: "f", description: "d", parameters: {} }] }, { history: [{ role: "user", parts: [] }] }]) {
+    for (const over of [{ codeExecution: true }, { searchGrounding: true }, { urlContext: true }, { functions: [{ name: "f", description: "d", parameters: {} }] }, { history: [{ role: "user", parts: [] }] }]) {
       await expect(adapter.generate(cloudReq({ mode: "PREFER_ON_DEVICE", ...over }))).rejects.toThrow(/ONLY_IN_CLOUD/);
     }
     expect(calls).toHaveLength(0);
@@ -398,5 +398,25 @@ describe("text to speech", () => {
     const adapter = createFirebaseAdapter(defaultAi, () => DEFAULT_MODELS);
     await expect(adapter.generate(speechReq([{ voice: "Kore" }]))).rejects.toThrow(/no audio/);
     await expect(adapter.generate(speechReq([]))).rejects.toThrow(/voice/);
+  });
+});
+
+describe("URL context and empty answers (the research that came back empty with no sources and no error)", () => {
+  it("sends the urlContext tool for a request that reads web pages", async () => {
+    await createFirebaseAdapter(defaultAi, () => DEFAULT_MODELS).generate(cloudReq({ urlContext: true }));
+    expect(calls[0]!.params.inCloudParams.tools).toEqual([{ urlContext: {} }]);
+  });
+
+  it("keeps URL-context and plain requests on different model instances", async () => {
+    const adapter = createFirebaseAdapter(defaultAi, () => DEFAULT_MODELS);
+    await adapter.generate(cloudReq());
+    await adapter.generate(cloudReq({ urlContext: true }));
+    expect(calls).toHaveLength(2);
+  });
+
+  it("fails loudly, with the finish reason, when the model returns no text at all", async () => {
+    streamChunks = [chunk([], undefined)];
+    finalResponse = { candidates: [{ content: { parts: [] }, finishReason: "MAX_TOKENS" }], functionCalls: () => undefined, text: () => "", usageMetadata: undefined };
+    await expect(createFirebaseAdapter(defaultAi, () => DEFAULT_MODELS).generate(cloudReq({ searchGrounding: true }))).rejects.toThrow(/no answer \(MAX_TOKENS\)/);
   });
 });

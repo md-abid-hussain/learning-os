@@ -1,0 +1,137 @@
+import type { JobContext } from "@learning-os/jobs";
+import type { Job, Passage } from "@learning-os/schema";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { db } from "@/data/db";
+import { cpu } from "@/workers/cpu";
+
+const runTask = vi.fn();
+vi.mock("@/kernel/runtime", () => ({ runTask: (...a: unknown[]) => runTask(...a), trackedKernel: () => null, getRuntimeState: () => ({ device: "unsupported" }) }));
+
+import { labelPassages, readCitations } from "./ask";
+import { fetchPage, ingest, webSearch } from "./handlers";
+import { normaliseUrl } from "./sources";
+
+const passage = (id: string, sourceId: string, text: string): Passage => ({ id, sourceId, ord: 0, text, tokens: 10 });
+
+function ctx(params: Record<string, unknown>): JobContext & { children: unknown[] } {
+  const children: unknown[] = [];
+  return {
+    children,
+    job: { id: "j", kind: "source.ingest", params, state: "running", progress: { done: 0, total: 0, label: "" }, where: "device", attempts: 1, createdAt: 1, updatedAt: 1 } as Job,
+    signal: new AbortController().signal,
+    report: () => {},
+    checkpoint: async () => {},
+    enqueueChild: async (c) => {
+      children.push(c);
+      return {} as Job;
+    },
+  };
+}
+
+beforeEach(async () => {
+  runTask.mockReset();
+  await Promise.all([db.sources.clear(), db.passages.clear(), db.sourceTexts.clear()]);
+  await cpu("bm25Clear", undefined as never);
+});
+
+const words = (n: number, w = "alpha") => Array.from({ length: n }, (_, i) => `${w}${i}`).join(" ");
+const addSource = (id: string, kind: "note" | "url" | "search" = "note") => db.sources.put({ id, kind, title: id, keyTerms: [], passageCount: 0, status: "pending", createdAt: 1, ...(kind === "url" ? { url: "https://example.org/a" } : {}) });
+
+describe("citations", () => {
+  const sent = labelPassages([passage("p-a", "s1", "Round robin gives each process a time slice."), passage("p-b", "s1", "FCFS runs in arrival order.")], new Map([["s1", { id: "s1", title: "OS notes" }]]));
+  it("labels what is sent as P1, P2 for this turn", () => {
+    expect(sent.map((s) => s.label)).toEqual(["P1", "P2"]);
+  });
+  it("keeps citations of passages that were sent, with their source", () => {
+    const r = readCitations("Round robin uses a time slice [P1]. FCFS is in order of arrival [P2].", sent);
+    expect(r.citations.map((c) => [c.label, c.title])).toEqual([["P1", "OS notes"], ["P2", "OS notes"]]);
+    expect(r.partlyUnverified).toBe(false);
+  });
+  it("drops a citation of something that was not sent and marks the answer partly unverified", () => {
+    const r = readCitations("Round robin uses a time slice [P1]. Priority scheduling can starve jobs [P7].", sent);
+    expect(r.citations.map((c) => c.label)).toEqual(["P1"]);
+    expect(r.text).not.toContain("[P7]");
+    expect(r.partlyUnverified).toBe(true);
+  });
+  it("marks an answer with claims and no citations as partly unverified", () => {
+    expect(readCitations("Round robin gives each process a fixed slice of time.", sent).partlyUnverified).toBe(true);
+  });
+});
+
+describe("addresses", () => {
+  it("adds a scheme to a bare domain and refuses what is not a web address", () => {
+    expect(normaliseUrl("www.example.com/x")).toBe("https://www.example.com/x");
+    expect(normaliseUrl("example.com")).toBe("https://example.com/");
+    expect(normaliseUrl("javascript:alert(1)")).toBeNull();
+    expect(normaliseUrl("what is round robin")).toBeNull();
+    expect(normaliseUrl("")).toBeNull();
+  });
+});
+
+describe("ingest", () => {
+  it("chunks the text, stores and indexes the passages, drops the raw text and queues a digest", async () => {
+    await addSource("s1");
+    await db.sourceTexts.put({ sourceId: "s1", text: `${words(150, "scheduling")}\n\n${words(150, "paging")}` });
+    const c = ctx({ sourceId: "s1" });
+    await ingest(c);
+    const source = await db.sources.get("s1");
+    expect(source).toMatchObject({ status: "ready" });
+    expect(source!.passageCount).toBeGreaterThan(1);
+    expect(await db.sourceTexts.get("s1")).toBeUndefined();
+    expect(c.children).toHaveLength(1);
+    const hits = await cpu("bm25Search", { query: "paging3", k: 3 });
+    expect(hits[0]?.passage.sourceId).toBe("s1");
+  });
+  it("is safe to run twice: same passages, no duplicates", async () => {
+    await addSource("s1");
+    await db.sourceTexts.put({ sourceId: "s1", text: words(160) });
+    await ingest(ctx({ sourceId: "s1" }));
+    const first = await db.passages.count();
+    await db.sourceTexts.put({ sourceId: "s1", text: words(160) });
+    await ingest(ctx({ sourceId: "s1" }));
+    expect(await db.passages.count()).toBe(first);
+  });
+  it("fails a source with no text rather than calling it ready", async () => {
+    await addSource("s1");
+    await expect(ingest(ctx({ sourceId: "s1" }))).rejects.toThrow(/no text/);
+    expect((await db.sources.get("s1"))!.status).toBe("failed");
+  });
+});
+
+describe("web import", () => {
+  it("sets no output limit on web tasks, so the model's own thinking cannot use it up", async () => {
+    await addSource("w1", "url");
+    runTask.mockResolvedValue({ status: "done", text: `Page title\n${words(80)}`, trace: {} });
+    await fetchPage(ctx({ sourceId: "w1", url: "https://example.org/a" }));
+    expect(runTask.mock.calls[0]![0]).toMatchObject({ kind: "web.fetch", urlContext: true, queueIfOffline: false });
+    expect(runTask.mock.calls[0]![0].maxOutputTokens).toBeUndefined();
+  });
+  it("keeps a page: title, text, and a source.ingest child", async () => {
+    await addSource("w1", "url");
+    runTask.mockResolvedValue({ status: "done", text: `Page title\n${words(80)}`, trace: {} });
+    const c = ctx({ sourceId: "w1", url: "https://example.org/a" });
+    await fetchPage(c);
+    expect((await db.sources.get("w1"))!.title).toBe("Page title");
+    expect((await db.sourceTexts.get("w1"))!.text).toContain("alpha0");
+    expect(c.children).toHaveLength(1);
+  });
+  it("fails, and says so, when the page cannot be read or the answer is empty", async () => {
+    await addSource("w1", "url");
+    runTask.mockResolvedValue({ status: "done", text: "COULD NOT READ", trace: {} });
+    await expect(fetchPage(ctx({ sourceId: "w1", url: "https://example.org/a" }))).rejects.toThrow(/could not be read/);
+    expect((await db.sources.get("w1"))!.status).toBe("failed");
+    runTask.mockResolvedValue({ status: "done", text: "", trace: {} });
+    await expect(fetchPage(ctx({ sourceId: "w1", url: "https://example.org/a" }))).rejects.toThrow();
+  });
+  it("saves a grounded search with its sources, and refuses an answer with no sources or no text", async () => {
+    await addSource("q1", "search");
+    runTask.mockResolvedValue({ status: "done", text: words(60), groundingSources: [{ uri: "https://example.org/x", title: "X" }, { uri: "javascript:alert(1)" }], trace: {} });
+    await webSearch(ctx({ sourceId: "q1", query: "b-trees" }));
+    expect((await db.sources.get("q1"))!.grounding).toEqual([{ uri: "https://example.org/x", title: "X" }]);
+
+    runTask.mockResolvedValue({ status: "done", text: words(60), groundingSources: [], trace: {} });
+    await expect(webSearch(ctx({ sourceId: "q1", query: "b-trees" }))).rejects.toThrow(/no sources/);
+    runTask.mockResolvedValue({ status: "done", text: "", groundingSources: [{ uri: "https://example.org/x" }], trace: {} });
+    await expect(webSearch(ctx({ sourceId: "q1", query: "b-trees" }))).rejects.toThrow(/no answer/);
+  });
+});
