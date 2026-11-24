@@ -14,7 +14,7 @@ import { storage } from "@/kernel/storage";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
 import { AskSheet } from "./AskSheet";
-import { learnPath, practicePath, teachBackPath } from "./lib/paths";
+import { learnPath, listenPath, practicePath, teachBackPath } from "./lib/paths";
 import { usePack } from "./PackLayout";
 import { WorkedExample } from "./ui/WorkedExample";
 
@@ -210,6 +210,9 @@ export function Component() {
           <span />
         )}
         <div className="flex gap-2">
+          <Button variant="outline" asChild>
+            <Link to={listenPath(base, concept.id)}>Listen</Link>
+          </Button>
           <Button variant="outline" asChild>
             <Link to={teachBackPath(base, concept.id)}>Teach it back</Link>
           </Button>
