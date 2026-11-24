@@ -1,16 +1,11 @@
 import { Search } from "lucide-react";
-import { RouteChip, type RouteState } from "@/components/ui/route-chip";
+import { RouteControl } from "@/features/route/RouteControl";
 import { AccountMenu } from "./AccountMenu";
 import { JobsTray } from "./JobsTray";
 import { openOmnibar } from "./omnibar";
 import { ProductMark } from "./ProductMark";
 
-/**
- * Top bar. Route control, jobs tray and account menu are always on screen. The route state is a placeholder until P8
- * (features/route) supplies the live state and the sheet; swap `routeState` for its hook.
- */
-const routeState: RouteState = { kind: "device", detail: "Gemma 4 · fast · 1.8 s" };
-
+/** Top bar. Route control, jobs tray and account menu are always on screen. */
 export function TopBar() {
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-line bg-paper/90 px-4 backdrop-blur sm:h-16 sm:gap-4 sm:px-8">
@@ -28,7 +23,7 @@ export function TopBar() {
       <div className="hidden sm:block">
         <JobsTray />
       </div>
-      <RouteChip state={routeState} aria-label="Where AI runs: on this device. Open details" />
+      <RouteControl />
       <div className="hidden sm:block">
         <AccountMenu />
       </div>

@@ -1,6 +1,7 @@
 import { onAuthStateChanged, signInAnonymously, type User } from "firebase/auth";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { getServices, isConfigured } from "./firebase";
+import { clearSessionState, refreshDeviceStatus, setSessionOwner } from "@/kernel/runtime";
 
 export type AuthStatus = "unconfigured" | "loading" | "ready" | "error";
 
@@ -31,10 +32,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let signingIn = false;
     return onAuthStateChanged(auth, (u) => {
       if (u) {
+        setSessionOwner(u.uid);
+        void refreshDeviceStatus();
         setUser(u);
         setStatus("ready");
         return;
       }
+      clearSessionState();
       setUser(null);
       if (signingIn) return;
       signingIn = true;
