@@ -89,7 +89,7 @@ export default function FlowView({ block, levels, onOpen, height }: { block: Flo
   return (
     <div style={{ height: h }} className="w-full overflow-hidden rounded-card border border-line bg-surface" role="group" aria-label={block.title ?? "Diagram"}>
       <ReactFlow
-        colorMode={theme === "dark" ? "dark" : "light"}
+        colorMode={theme === "dark" ? ("dark" as const) : ("light" as const)}
         style={{ background: "var(--surface)" }}
         nodes={nodes}
         edges={edges}
