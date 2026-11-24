@@ -19,6 +19,7 @@ import { clearSessionState, refreshDeviceStatus, setSessionOwner } from "@/kerne
 import { storage } from "@/kernel/storage";
 import { reconcileDevice } from "./accounts";
 import { classify } from "./errors";
+import { flushLearnerSync, startLearnerSync, stopLearnerSync } from "@/sync/learnerSync";
 import { getServices, isConfigured } from "./firebase";
 
 export { AuthError, type AuthFailure } from "./errors";
@@ -71,11 +72,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (r.change === "switched") location.reload();
         });
         setSessionOwner(next.uid);
+        // Progress uploads for an account only. A guest stays on this device (it is copied across if they sign in).
+        if (next.isAnonymous) stopLearnerSync();
+        else startLearnerSync(services.db, next.uid);
         void refreshDeviceStatus();
         setUser(next);
         setStatus("ready");
         return;
       }
+      stopLearnerSync();
       clearSessionState();
       setUser(null);
       setStatus("loading");
@@ -93,6 +98,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await getServices()?.auth.currentUser?.reload().catch(() => undefined);
     const current = getServices()?.auth.currentUser;
     if (current) await reconcileDevice(current, db);
+    // Linking keeps the uid and fires no auth event: start uploading progress now that this is an account.
+    if (current && !current.isAnonymous) startLearnerSync(getServices()!.db, current.uid);
     setVersion((v) => v + 1);
   }, []);
 
@@ -160,6 +167,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (!auth) return;
           // The next person on this device gets their own database; a guest's is deleted when they are replaced.
           storage.remove(EMAIL_KEY);
+          // Upload the last of this person's progress first; a slow or failed upload stays on the device for the next sign-in.
+          await flushLearnerSync();
           await signOut(auth);
         }),
     };
