@@ -1,35 +1,41 @@
+import type { PackState } from "@learning-os/learner-model";
+import type { Course, FlowBlock, Unit } from "@learning-os/schema";
 import { useLiveQuery } from "dexie-react-hooks";
-import { Link, useParams } from "react-router";
-import { Reveal, SpotlightCard } from "@/components/fx";
-import { StubPage } from "@/components/StubPage";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router";
+import { Reveal, ShimmerLines, SpotlightCard } from "@/components/fx";
 import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/ui/chip";
 import { db } from "@/data/db";
+import { loadStudyState } from "@/features/study/lib/learner";
 import { conceptRows, continueTarget, packLevel, secureCount } from "@/features/study/lib/overview";
 import { conceptActionPath, packBase } from "@/features/study/lib/paths";
-import { useAllPacks } from "@/features/study/lib/usePacks";
-import { loadStudyState } from "@/features/study/lib/learner";
 import { packKeyFor } from "@/features/study/lib/store";
 import { useStudyDeps, useUid } from "@/features/study/lib/useStudyDeps";
+import { useAllPacks } from "@/features/study/lib/usePacks";
 import { MasteryMeter } from "@/features/study/ui/MasteryMeter";
+import { getJobs } from "@/jobs/runtime";
+import { useActiveJobs } from "@/jobs/hooks";
+import { jobFraction } from "@/jobs/labels";
 import { useTitle } from "@/lib/useTitle";
-import { useEffect, useState } from "react";
-import type { PackState } from "@learning-os/learner-model";
 
-/** A course: its units with mastery, and where to continue. The outline editor and roadmap (P3) and the Tutor tab (P6) extend this page. */
+const FlowView = lazy(() => import("@/visuals/blocks/FlowView"));
+
+const STATUS_LABEL: Record<Unit["status"], string> = { outline: "Not built", queued: "Waiting to build", building: "Building", ready: "Ready", failed: "Stopped" };
+
+/** A course: its roadmap, its units with their build status and mastery, and where to continue. The Tutor tab (P6) extends this page. */
 export function Component() {
   const { courseId = "" } = useParams();
-  if (courseId === "new") return <StubPage title="New course" blurb="Reading a syllabus into an editable outline and roadmap, then building the units in the background." owner="the syllabus package" />;
-  return <CourseView courseId={courseId} />;
-}
-
-function CourseView({ courseId }: { courseId: string }) {
-  const course = useLiveQuery(async () => (await db.courses.get(courseId)) ?? null, [courseId]);
+  const row = useLiveQuery(async () => (await db.courses.get(courseId)) ?? null, [courseId]);
   const packs = useAllPacks();
   const deps = useStudyDeps();
   const uid = useUid();
+  const jobs = useActiveJobs() ?? [];
+  const navigate = useNavigate();
   const [states, setStates] = useState<Record<string, PackState>>({});
-  useTitle(course?.title ?? "Course");
-  const units = (packs ?? []).filter((p) => p.row.courseId === courseId);
+  useTitle(row?.title ?? "Course");
+  const units = useMemo(() => (packs ?? []).filter((p) => p.row.courseId === courseId), [packs, courseId]);
+  const unitKey = units.map((u) => u.pack.id).join(",");
 
   useEffect(() => {
     let live = true;
@@ -37,12 +43,12 @@ function CourseView({ courseId }: { courseId: string }) {
     return () => {
       live = false;
     };
-    // The unit list identity changes with every live query read; its ids are what matter.
+    // The unit list identity changes with every live read; its ids are what matter.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [units.map((u) => u.pack.id).join(","), deps, uid]);
+  }, [unitKey, deps, uid]);
 
-  if (course === undefined || packs === undefined) return null;
-  if (course === null) {
+  if (row === undefined || packs === undefined) return null;
+  if (row === null) {
     return (
       <div className="flex max-w-[720px] flex-col items-start gap-4 pt-6">
         <h1 className="font-serif text-h2">That course is not on this device</h1>
@@ -52,19 +58,29 @@ function CourseView({ courseId }: { courseId: string }) {
       </div>
     );
   }
+  const course: Course | undefined = row.course;
   const now = Date.now();
+  const build = (unit: Unit) =>
+    getJobs().enqueue({ id: `build-${courseId}-${unit.id}-${now}`.slice(0, 90), kind: "unit.build", where: "cloud", params: { courseId, unitId: unit.id, title: `${row.title}: ${unit.title}` } });
+
+  // Units to show: a syllabus course lists its own units (built or not); a seeded course lists the packs on this device.
+  const items: { key: string; title: string; unit?: Unit; packId?: string; order: number }[] = course
+    ? course.units.map((u) => ({ key: u.id, title: u.title, unit: u, packId: u.packId, order: u.order }))
+    : units.map((u) => ({ key: u.pack.id, title: u.pack.title, packId: u.pack.id, order: u.row.unitIndex }));
+
   return (
     <div className="flex flex-col gap-8">
       <Reveal as="header" className="flex flex-col gap-2">
-        <h1 className="font-serif text-h2 sm:text-h1">{course.title}</h1>
+        <h1 className="font-serif text-h2 sm:text-h1">{row.title}</h1>
         <p className="text-body text-ink-2">
-          {units.length} {units.length === 1 ? "unit" : "units"}
+          {items.length} {items.length === 1 ? "unit" : "units"}
+          {course?.term ? ` · ${course.term}` : ""}
         </p>
         <label className="flex items-center gap-3 text-small text-ink-2">
           Exam date
           <input
             type="date"
-            value={course.examAt ? new Date(course.examAt - new Date(course.examAt).getTimezoneOffset() * 60_000).toISOString().slice(0, 10) : ""}
+            value={row.examAt ? new Date(row.examAt - new Date(row.examAt).getTimezoneOffset() * 60_000).toISOString().slice(0, 10) : ""}
             onChange={(e) => {
               const [y, m, d] = e.target.value.split("-").map(Number);
               void db.courses.update(courseId, { examAt: e.target.value ? new Date(y!, m! - 1, d!, 9).getTime() : undefined, updatedAt: Date.now() });
@@ -73,30 +89,83 @@ function CourseView({ courseId }: { courseId: string }) {
           />
         </label>
       </Reveal>
+
+      {course?.roadmap?.type === "flow" && (
+        <Reveal index={1} as="section" aria-label="Roadmap" className="flex flex-col gap-3">
+          <h2 className="text-small font-medium uppercase tracking-wide text-ink-2">Roadmap</h2>
+          <Suspense fallback={<ShimmerLines lines={4} />}>
+            <FlowView block={withStatus(course.roadmap, course.units)} height={Math.min(480, 140 + course.units.length * 40)} onOpen={(_id, unitId) => {
+              const u = course.units.find((x) => x.id === unitId);
+              if (u?.packId) navigate(packBase(u.packId));
+            }} />
+          </Suspense>
+        </Reveal>
+      )}
+
       <div className="grid gap-4 sm:grid-cols-2">
-        {units.map(({ pack }) => {
-          const state = states[pack.id];
-          const rows = state ? conceptRows(pack, state, now) : [];
-          const target = state ? continueTarget(pack, state, now) : null;
-          return (
-            <SpotlightCard key={pack.id} className="flex flex-col gap-3">
-              <h2 className="font-serif text-[26px] leading-8">{pack.title}</h2>
-              {state && <MasteryMeter level={packLevel(rows)} />}
-              <p className="text-small text-ink-2">
-                {state ? `${secureCount(rows)} of ${rows.length} concepts secure` : `${pack.concepts.length} concepts`}
-              </p>
-              <div className="mt-auto flex gap-3 pt-2">
-                <Button asChild>
-                  <Link to={target ? conceptActionPath(packBase(pack.id), target.action, target.conceptId) : packBase(pack.id)}>{target?.fresh === false ? "Continue" : "Start"}</Link>
-                </Button>
-                <Button variant="outline" asChild>
-                  <Link to={packBase(pack.id)}>Overview</Link>
-                </Button>
-              </div>
-            </SpotlightCard>
-          );
-        })}
+        {items
+          .sort((a, b) => a.order - b.order)
+          .map((item) => {
+            const pack = units.find((u) => u.pack.id === item.packId)?.pack;
+            const state = item.packId ? states[item.packId] : undefined;
+            const rows = pack && state ? conceptRows(pack, state, now) : [];
+            const target = pack && state ? continueTarget(pack, state, now) : null;
+            const job = jobs.find((j) => j.params.courseId === courseId && j.params.unitId === item.unit?.id);
+            const status = item.unit?.status ?? "ready";
+            return (
+              <SpotlightCard key={item.key} className="flex flex-col gap-3">
+                <div className="flex items-start justify-between gap-3">
+                  <h2 className="font-serif text-[26px] leading-8">{item.title}</h2>
+                  {item.unit && <Chip tone={status === "ready" ? "device" : status === "failed" ? "outline" : "cloud"}>{STATUS_LABEL[status]}</Chip>}
+                </div>
+                {item.unit?.weeks && <p className="text-small text-ink-2">{item.unit.weeks}</p>}
+                {pack && state && (
+                  <>
+                    <MasteryMeter level={packLevel(rows)} />
+                    <p className="text-small text-ink-2">
+                      {secureCount(rows)} of {rows.length} concepts secure
+                    </p>
+                  </>
+                )}
+                {job && (
+                  <div role="progressbar" aria-label={`Building ${item.title}`} aria-valuenow={Math.round(jobFraction(job) * 100)} aria-valuemin={0} aria-valuemax={100} className="h-1.5 rounded-full bg-surface-2">
+                    <div className="h-1.5 rounded-full bg-ink transition-[width]" style={{ width: `${jobFraction(job) * 100}%` }} />
+                  </div>
+                )}
+                {job?.progress.label && <p className="text-small text-ink-2">{job.progress.label}</p>}
+                {item.unit?.error && status === "failed" && <p className="text-small text-danger">{item.unit.error}</p>}
+                <div className="mt-auto flex flex-wrap gap-3 pt-2">
+                  {pack && (
+                    <>
+                      <Button asChild>
+                        <Link to={target ? conceptActionPath(packBase(pack.id), target.action, target.conceptId) : packBase(pack.id)}>{target?.fresh === false ? "Continue" : "Start"}</Link>
+                      </Button>
+                      <Button variant="outline" asChild>
+                        <Link to={packBase(pack.id)}>Overview</Link>
+                      </Button>
+                    </>
+                  )}
+                  {item.unit && !pack && status !== "building" && status !== "queued" && (
+                    <Button variant={status === "failed" ? "outline" : "default"} onClick={() => void build(item.unit!)}>
+                      {status === "failed" ? "Try again" : "Build this unit"}
+                    </Button>
+                  )}
+                  {item.unit && pack && status === "ready" && (
+                    <Button variant="ghost" onClick={() => void build(item.unit!)}>
+                      Rebuild
+                    </Button>
+                  )}
+                </div>
+              </SpotlightCard>
+            );
+          })}
       </div>
     </div>
   );
+}
+
+/** The roadmap shown with each unit's build state in its detail text. */
+function withStatus(block: Extract<Course["roadmap"], { type: "flow" }> | FlowBlock, units: readonly Unit[]): FlowBlock {
+  const by = new Map(units.map((u) => [u.id, u]));
+  return { ...(block as FlowBlock), nodes: (block as FlowBlock).nodes.map((n) => ({ ...n, detail: [n.detail, by.get(n.id) ? STATUS_LABEL[by.get(n.id)!.status] : null].filter(Boolean).join(" · ") })) };
 }
