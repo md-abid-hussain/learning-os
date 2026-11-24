@@ -13,6 +13,7 @@ import { leaveWorkspace, parseInvite, type Membership, type Person } from "./lib
 import { groupMessage } from "./lib/useLoad";
 import { AssignPanel, MyAssignments } from "./ui/AssignPanel";
 import { InvitePanel } from "./ui/InvitePanel";
+import { InsightsPanel } from "./ui/InsightsPanel";
 import { MyTests, TestsPanel } from "./ui/TestsPanel";
 import { PeoplePanel } from "./ui/PeoplePanel";
 import type { Firestore } from "firebase/firestore";
@@ -111,6 +112,7 @@ function ClassBody({ cls, onLeft }: { cls: ClassView; onLeft(): void }) {
         <>
           <AssignPanel cls={cls} />
           <TestsPanel cls={cls} />
+          <InsightsPanel cls={cls} />
           <InvitePanel cls={cls} />
           <PeoplePanel cls={cls} />
         </>

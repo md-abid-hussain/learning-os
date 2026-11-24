@@ -114,7 +114,7 @@ export function AssignPanel({ cls }: { cls: ClassView }) {
               const on = chosen.includes(u.packId);
               const done = assigned.has(u.packId);
               return (
-                <label key={u.packId} className={cn("flex min-h-10 cursor-pointer items-center gap-2 rounded-full border px-4 text-small transition-colors focus-within:outline-2 focus-within:outline-signal", on ? "border-signal bg-signal/10 text-ink" : done ? "border-line text-ink-2 opacity-60" : "border-line hover:bg-surface-2")}>
+                <label key={u.packId} className={cn("flex min-h-10 cursor-pointer items-center gap-2 rounded-full border px-4 text-small transition-colors focus-within:outline-2 focus-within:outline-cloud", on ? "border-cloud bg-cloud-soft text-ink" : done ? "border-line text-ink-2 opacity-60" : "border-line hover:bg-surface-2")}>
                   <input type="checkbox" disabled={done} checked={on} onChange={(e) => setChosen((c) => (e.target.checked ? [...c, u.packId] : c.filter((x) => x !== u.packId)))} className="sr-only" />
                   {u.unitIndex}. {u.title}{done ? " · assigned" : ""}
                 </label>
