@@ -47,7 +47,7 @@ Learning OS is a hybrid-AI learning platform for Google's #BuildHybridAI 2026 ha
 - Register the App Check debug token in **`learning-os-ai`** (App Check → Apps → Manage debug tokens). Without it every cloud call on the own project returns 403.
 - Deploy rules after P12 merges: `pnpm deploy:rules:own`.
 - Ask on the hackathon Discord whether an in-browser embedding model (EmbeddingGemma in a worker) is allowed alongside Firebase AI Logic.
-- Delete `C:\Users\abid1\Documents\chrome-ai-copy` (a copy of the Chrome profile with logins, made during testing).
+- **Keep** `C:\Users\abid1\Documents\chrome-ai-copy`: it is the owner's dev Chrome profile for on-device (Gemma 4) testing. Do not delete it or sign out of anything in it.
 - The credits project `fbailogic26vrt-3061` expires Nov 24; after that only `learning-os-ai` and on-device work.
 
 ## 6. Firebase and testing

@@ -19,6 +19,7 @@ import { clearSessionState, refreshDeviceStatus, setSessionOwner } from "@/kerne
 import { storage } from "@/kernel/storage";
 import { reconcileDevice } from "./accounts";
 import { classify } from "./errors";
+import { flushLearnerSync, startLearnerSync, stopLearnerSync } from "@/sync/learnerSync";
 import { getServices, isConfigured } from "./firebase";
 
 export { AuthError, type AuthFailure } from "./errors";
@@ -71,11 +72,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (r.change === "switched") location.reload();
         });
         setSessionOwner(next.uid);
+        // Study progress uploads for this person (and a guest's too: it is copied across on sign-in).
+        startLearnerSync(services.db, next.uid);
         void refreshDeviceStatus();
         setUser(next);
         setStatus("ready");
         return;
       }
+      stopLearnerSync();
       clearSessionState();
       setUser(null);
       setStatus("loading");
@@ -160,6 +164,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (!auth) return;
           // The next person on this device gets their own database; a guest's is deleted when they are replaced.
           storage.remove(EMAIL_KEY);
+          // Upload the last of this person's progress first; a slow or failed upload stays on the device for the next sign-in.
+          await flushLearnerSync();
           await signOut(auth);
         }),
     };
