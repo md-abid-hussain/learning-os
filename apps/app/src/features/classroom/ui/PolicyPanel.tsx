@@ -89,7 +89,7 @@ function Form({ cls, saved }: { cls: ClassView; saved: WorkspacePolicy }) {
         void save();
       }}
     >
-      <Pill on={deviceOnly} onChange={setDeviceOnly} label="Keep AI on devices" sub="While working on this class, nothing goes to the cloud. Every AI task runs on the person's own device or waits until one is ready." />
+      <Pill on={deviceOnly} onChange={setDeviceOnly} label="Keep AI on devices" sub="While someone works on this class (its page, its units, its course), nothing they ask goes to the cloud. AI runs on their own device or waits until one is ready. Work already waiting or running in the background is not covered." />
       {deviceOnly && (
         <div role="note" className="rounded-control bg-surface-2 p-3 text-caption">
           <p className="font-medium text-small">What stops working while this is on</p>
@@ -133,7 +133,7 @@ function Form({ cls, saved }: { cls: ClassView; saved: WorkspacePolicy }) {
 /** What the class policy means for this person, in one line: shown to learners and staff on the class page. Null when nothing is restricted. */
 export function PolicyNotice({ classId }: { classId: string }) {
   const view = useClassPolicy(classId);
-  if (view.policy.deviceOnly) return <p role="status" className="rounded-control bg-device-soft p-3 text-small text-device">This class keeps AI on your device. Nothing you do here goes to the cloud.</p>;
+  if (view.policy.deviceOnly) return <p role="status" className="rounded-control bg-device-soft p-3 text-small text-device">This class keeps AI on your device. While you work on it, nothing you ask goes to the cloud.</p>;
   if (view.runsLeft !== null) {
     return (
       <p role="status" className={cn("rounded-control p-3 text-small", view.limitReached ? "bg-offline-soft" : "bg-cloud-soft text-cloud")}>

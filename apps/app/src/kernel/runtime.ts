@@ -154,13 +154,14 @@ export function setPolicyProvider(provider: (() => { policyDeviceOnly: boolean; 
 
 /** What the Kernel sees: the workspace's policy (device-only, the advisory daily cloud limit), read live on every call. */
 function currentEnv(): Env {
+  const policy = policyProvider?.();
   return {
     platform: "web",
     online: state.online,
     device: toKernelDevice(state.device),
     deviceSpeed: state.deviceSpeed,
-    policyDeviceOnly: policyProvider?.().policyDeviceOnly ?? false,
-    cloudBudgetExhausted: cloudRunsToday(Date.now()) >= DAILY_CLOUD_ALLOWANCE || (policyProvider?.().cloudBudgetExhausted ?? false),
+    policyDeviceOnly: policy?.policyDeviceOnly ?? false,
+    cloudBudgetExhausted: cloudRunsToday(Date.now()) >= DAILY_CLOUD_ALLOWANCE || (policy?.cloudBudgetExhausted ?? false),
     routePref: forcedPref ?? state.routePref,
     // This browser's switches over Remote Config's over the policy table, already checked against the hard limits.
     starts: currentStarts(),
