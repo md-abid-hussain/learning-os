@@ -3,7 +3,8 @@ import { AuroraBackdrop, CountUp, GradientText, Reveal, ShinyText, SpotlightCard
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { useHomeModel } from "@/data/hooks";
-import type { JobRow } from "@/data/db";
+import type { Job } from "@learning-os/schema";
+import { jobFraction, jobTitle } from "@/jobs/labels";
 import { Omnibar } from "@/features/omnibar";
 import { useTitle } from "@/lib/useTitle";
 import { useSuggestions } from "./useSuggestions";
@@ -15,23 +16,19 @@ import { openOmnibar } from "@/shell/omnibar";
  */
 const starters = ["Paste a syllabus", "Import a link", "Ask my library", "Talk to a tutor", "Snap a question"];
 
-function JobRowView({ job }: { job: JobRow }) {
-  const pct = Math.round(job.progress * 100);
+function JobRowView({ job }: { job: Job }) {
+  const pct = Math.round(jobFraction(job) * 100);
+  const title = jobTitle(job);
   return (
     <div>
       <div className="flex items-center justify-between gap-4 text-body leading-6">
-        {job.status === "running" ? <ShinyText text={job.title} /> : <span>{job.title}</span>}
-        <Chip tone={job.route} className="py-0.5">{job.route === "cloud" ? "Cloud" : "Device"}</Chip>
+        {job.state === "running" ? <ShinyText text={title} /> : <span>{title}</span>}
+        <Chip tone={job.where === "auto" ? "neutral" : job.where} className="py-0.5">
+          {job.where === "cloud" ? "Cloud" : job.where === "device" ? "Device" : "Auto"}
+        </Chip>
       </div>
-      <div
-        role="progressbar"
-        aria-label={job.title}
-        aria-valuenow={pct}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        className="mt-3 h-1.5 rounded-full bg-surface-2"
-      >
-        <div className="h-1.5 rounded-full" style={{ width: `${pct}%`, background: job.route === "cloud" ? "var(--signal)" : "var(--device)" }} />
+      <div role="progressbar" aria-label={title} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} className="mt-3 h-1.5 rounded-full bg-surface-2">
+        <div className="h-1.5 rounded-full" style={{ width: `${pct}%`, background: job.where === "device" ? "var(--device)" : "var(--signal)" }} />
       </div>
     </div>
   );

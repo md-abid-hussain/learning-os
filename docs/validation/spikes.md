@@ -112,3 +112,11 @@ Question: can speech be compressed and chunked in the browser, so a 5-minute les
 | Speech model on the free tier | `gemini-3.8-flash-tts` through Firebase AI Logic on Spark | Not verified: the build session had no access to the live project. The app says so plainly when the model refuses |
 
 Notes: the speech model's unary reply is a WAV and a streamed one is raw L16 at 24 kHz; both are read. Where each transcript line starts is estimated (the model gives no timestamps): exact at the start of every stretch of script, by share of words inside a stretch.
+
+## S-W: Prompt API in workers (checked 2026-11-24, Chrome 156.0.8078.100 in the Claude desktop browser pane)
+
+Question (architecture.md section 3.2): is `LanguageModel` available inside a worker?
+
+- **Dedicated worker: no.** A worker created from a Blob read `typeof LanguageModel` as `"undefined"` (and `self.ai` as `"undefined"`), while the same page read `typeof LanguageModel` as `"function"`.
+- Shared worker and extension service worker: **not tested** (the pane cannot load an extension; a shared worker is not used by the design).
+- **Consequence, unchanged:** device model calls run only in a window (the leader tab). The CPU worker (`apps/app/src/workers`) does parsing, chunking and layout only. The model on this device was reported `unavailable` by `LanguageModel.availability()`, so no on-device inference was run in this check; the result is about the global's presence, not about inference.

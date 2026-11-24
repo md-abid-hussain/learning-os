@@ -1,3 +1,4 @@
+import type { Job } from "@learning-os/schema";
 import Dexie, { type EntityTable } from "dexie";
 
 /** A small key/value store for settings and flags that are not worth their own table. */
@@ -42,20 +43,6 @@ export interface PackRow {
   updatedAt: number;
 }
 
-export type JobStatus = "queued" | "running" | "done" | "failed";
-
-/** A background job as the tray shows it. P1 (packages/jobs) owns the runtime; it writes these rows. */
-export interface JobRow {
-  id: string;
-  title: string;
-  route: RouteKind;
-  status: JobStatus;
-  /** 0 to 1. */
-  progress: number;
-  courseId?: string;
-  updatedAt: number;
-}
-
 /**
  * The device database (IndexedDB through Dexie). Local first: this is where learner data lives before it syncs.
  *
@@ -65,7 +52,8 @@ export interface JobRow {
 export class LearningOsDB extends Dexie {
   kv!: EntityTable<KvRow, "key">;
   courses!: EntityTable<CourseRow, "id">;
-  jobs!: EntityTable<JobRow, "id">;
+  /** Background jobs (packages/jobs). Local only: the results (a unit pack, a source) are what sync. */
+  jobs!: EntityTable<Job, "id">;
   packs!: EntityTable<PackRow, "id">;
 
   constructor(name = "learning-os-app") {
@@ -73,6 +61,10 @@ export class LearningOsDB extends Dexie {
     this.version(1).stores({ kv: "key" });
     this.version(2).stores({ kv: "key", courses: "id, examAt, updatedAt", jobs: "id, status, updatedAt" });
     this.version(3).stores({ kv: "key", courses: "id, examAt, updatedAt", jobs: "id, status, updatedAt", packs: "id, courseId" });
+    // The placeholder job rows of the first shell build are replaced by real jobs (packages/jobs).
+    this.version(4)
+      .stores({ kv: "key", courses: "id, examAt, updatedAt", jobs: "id, state, kind, parentId, updatedAt", packs: "id, courseId" })
+      .upgrade((tx) => tx.table("jobs").clear());
   }
 }
 
