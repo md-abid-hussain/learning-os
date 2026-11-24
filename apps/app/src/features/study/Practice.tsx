@@ -1,6 +1,6 @@
 import type { Trace } from "@learning-os/kernel";
 import type { Question } from "@learning-os/schema";
-import { CircleCheck, CircleDashed, CircleX, Lightbulb } from "lucide-react";
+import { CircleCheck, CircleDashed, CircleX, Keyboard, Lightbulb, PenLine } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import { CountUp, Reveal, ShimmerLines } from "@/components/fx";
@@ -20,6 +20,7 @@ import { buildSet } from "./lib/practiceSet";
 import { cardsPath } from "./lib/paths";
 import { useGrader } from "./lib/useGrader";
 import { usePack } from "./PackLayout";
+import { InkAnswer } from "./ui/InkAnswer";
 
 type Outcome = "correct" | "partial" | "incorrect";
 
@@ -108,6 +109,8 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
   const started = useRef(Date.now());
   const [choice, setChoice] = useState<string | null>(null);
   const [text, setText] = useState("");
+  // A written answer is typed or handwritten; handwriting is read back as text for the learner to confirm before it is marked.
+  const [mode, setMode] = useState<"type" | "ink">("type");
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [wrongNumber, setWrongNumber] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -128,30 +131,31 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
     announce(o === "correct" ? "Correct." : o === "partial" ? "Partly right." : "Not right.");
   };
 
-  const check = async () => {
+  const check = async (override?: string) => {
+    const answerText = override ?? text;
     setError(null);
     if (question.type === "mcq") {
       if (choice === null) return setError("Choose an answer first.");
       return finish(markMcq(question, choice).outcome);
     }
-    if (text.trim() === "") return setError(written ? "Write an answer first." : "Write a number first.");
+    if (answerText.trim() === "") return setError(written ? "Write an answer first." : "Write a number first.");
     if (question.type === "numeric") {
-      const marked = markNumeric(question, text);
+      const marked = markNumeric(question, answerText);
       if (marked.detail === "no-number") return setError("We could not read a number in that. Write just the number, for example 12 or 3.5.");
       if (marked.outcome === "correct") return finish("correct");
       // The same wrong number again is nothing new to count.
-      if (lastWrong.current === text.trim()) {
+      if (lastWrong.current === answerText.trim()) {
         announce("Not quite.");
         return;
       }
-      lastWrong.current = text.trim();
+      lastWrong.current = answerText.trim();
       // A wrong number is logged and the question stays open: a hint, another try, or the answer.
       void log("answered", { outcome: "incorrect", confidence: 1 });
       setWrongNumber(true);
       announce("Not quite.");
       return;
     }
-    const grade = await grader.grade(text);
+    const grade = await grader.grade(answerText);
     if (grade) {
       setOutcome(grade.outcome);
       // The grade is written once it is settled: a low-confidence one waits for the learner to accept or ask the cloud.
@@ -266,7 +270,35 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
             <label htmlFor="answer" className="text-small text-ink-2">
               {written ? "Your answer, in your own words" : "Your answer"}
             </label>
-            {written ? (
+            {written && (
+              <div role="radiogroup" aria-label="How to answer" className="flex gap-1.5">
+                {([["type", "Type", Keyboard], ["ink", "Write", PenLine]] as const).map(([id, label, Icon]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    role="radio"
+                    aria-checked={mode === id}
+                    disabled={locked || grading.status === "checking"}
+                    onClick={() => setMode(id)}
+                    className={cn("inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-small font-medium transition-colors disabled:opacity-50", mode === id ? "border-device bg-device-soft text-device" : "border-line hover:bg-surface-2")}
+                  >
+                    <Icon aria-hidden="true" className="size-3.5" /> {label}
+                  </button>
+                ))}
+              </div>
+            )}
+            {written && mode === "ink" ? (
+              <InkAnswer
+                storageKey={`learningOs.ink.v1.${pack.id}.${question.id}`}
+                disabled={locked || grading.status === "checking"}
+                onTypeInstead={() => setMode("type")}
+                onConfirmed={(answer) => {
+                  setText(answer);
+                  setMode("type");
+                  void check(answer);
+                }}
+              />
+            ) : written ? (
               <textarea id="answer" value={text} onChange={(e) => setText(e.target.value)} disabled={locked || grading.status === "checking"} rows={5} className="resize-y rounded-control border border-line bg-paper p-3 text-body" />
             ) : (
               <input id="answer" value={text} onChange={(e) => { setText(e.target.value); setWrongNumber(false); }} disabled={locked} inputMode="decimal" autoComplete="off" onKeyDown={(e) => e.key === "Enter" && void check()} className="h-12 rounded-control border border-line bg-paper px-3 text-body" />

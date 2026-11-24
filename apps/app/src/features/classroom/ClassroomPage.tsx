@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { createClass, isStaff, ROLE_WORD, useClasses, usePerson } from "./lib/classes";
 import { leaveWorkspace, parseInvite, type Membership, type Person } from "./lib/groups";
 import { groupMessage } from "./lib/useLoad";
+import { AssignPanel, MyAssignments } from "./ui/AssignPanel";
 import { InvitePanel } from "./ui/InvitePanel";
 import { PeoplePanel } from "./ui/PeoplePanel";
 import type { Firestore } from "firebase/firestore";
@@ -107,11 +108,12 @@ function ClassBody({ cls, onLeft }: { cls: ClassView; onLeft(): void }) {
       </div>
       {isStaff(membership.role) ? (
         <>
+          <AssignPanel cls={cls} />
           <InvitePanel cls={cls} />
           <PeoplePanel cls={cls} />
         </>
       ) : (
-        <p className="text-body text-ink-2">Your teacher's assignments and tests will appear here.</p>
+        <MyAssignments cls={cls} />
       )}
       {membership.role !== "owner" && (
         <div>
