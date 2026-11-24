@@ -2,9 +2,20 @@ import { describe, expect, it } from "vitest";
 import { LearningOsDB } from "./db";
 import { daysUntil, deriveHome, pickNext } from "./home";
 import { classifyIntent } from "./intent";
-import { sampleCourses, seedIfEmpty } from "./seed";
+import linear from "../../../../samples/packs/linear-equations-argon.pack.json";
+import linearHydrogen from "../../../../samples/packs/linear-equations-hydrogen.pack.json";
+import gettysburg from "../../../../samples/packs/gettysburg-address-argon.pack.json";
+import type { CourseRow } from "./db";
+import { parseSeedPacks, planSeed, seedIfEmpty } from "./seed";
 
 const NOW = Date.UTC(2026, 10, 24);
+const DAY = 86_400_000;
+
+/** Test fixtures: courses as the learner model and syllabus flow will write them. Never shipped. */
+const sampleCourses = (now: number): CourseRow[] => [
+  { id: "operating-systems", title: "Operating Systems", tone: "device", unitIndex: 3, unitCount: 8, unitTitle: "Process scheduling", examAt: now + 9 * DAY, cardsDue: 12, weakConcepts: ["Round robin"], updatedAt: now },
+  { id: "database-systems", title: "Database Systems", tone: "cloud", unitIndex: 2, unitCount: 8, unitTitle: "Normalisation", examAt: now + 21 * DAY, cardsDue: 4, weakConcepts: [], updatedAt: now - 1 },
+];
 
 describe("pickNext", () => {
   it("returns null with no courses", () => expect(pickNext([], NOW)).toBeNull());
@@ -54,13 +65,33 @@ describe("classifyIntent", () => {
   });
 });
 
-describe("seedIfEmpty", () => {
-  it("seeds once and never overwrites later changes", async () => {
+const source = { "/s/linear-equations-argon.pack.json": linear, "/s/linear-equations-hydrogen.pack.json": linearHydrogen, "/s/gettysburg-address-argon.pack.json": gettysburg, "/s/bad.pack.json": { nope: true } };
+
+describe("seed", () => {
+  it("parses real packs, skips invalid files and keeps the deeper build of a duplicate", () => {
+    const packs = parseSeedPacks(source);
+    expect(packs.map((p) => p.pack.id).sort()).toEqual(["gettysburg-address-argon", "linear-equations-argon"]);
+  });
+  it("makes one course per pack and groups named unit files into one course", () => {
+    const plan = planSeed(parseSeedPacks(source), NOW);
+    expect(plan.courses).toHaveLength(2);
+    expect(plan.rows.every((r) => plan.courses.some((c) => c.id === r.courseId))).toBe(true);
+    const grouped = planSeed([
+      { file: "operating-systems.01-intro.pack.json", pack: parseSeedPacks(source)[0]!.pack },
+      { file: "operating-systems.02-scheduling.pack.json", pack: parseSeedPacks(source)[1]!.pack },
+    ], NOW);
+    expect(grouped.courses).toHaveLength(1);
+    expect(grouped.courses[0]).toMatchObject({ id: "operating-systems", title: "Operating systems", unitCount: 2 });
+  });
+  it("seeds once, seeds no jobs and never overwrites later changes", async () => {
     const database = new LearningOsDB("seed-test");
-    expect(await seedIfEmpty(database, NOW)).toBe(true);
-    await database.courses.delete("database-systems");
-    expect(await seedIfEmpty(database, NOW)).toBe(false);
-    expect(await database.courses.count()).toBe(2);
+    expect(await seedIfEmpty(database, NOW, source)).toBe(true);
+    const first = (await database.courses.toArray())[0]!;
+    await database.courses.delete(first.id);
+    expect(await seedIfEmpty(database, NOW, source)).toBe(false);
+    expect(await database.courses.count()).toBe(1);
+    expect(await database.packs.count()).toBe(2);
+    expect(await database.jobs.count()).toBe(0);
     await database.delete();
   });
 });

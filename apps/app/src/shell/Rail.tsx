@@ -1,4 +1,5 @@
 import { NavLink } from "react-router";
+import { useRuntime } from "@/kernel/runtime";
 import { cn } from "@/lib/utils";
 import { useCourses } from "@/data/hooks";
 import { primaryNav } from "./nav";
@@ -63,10 +64,29 @@ export function Rail() {
       </div>
 
       <div className="flex-1" />
-      <div className="hidden rounded-card border border-line bg-surface p-3.5 min-[1280px]:block">
-        <div className="text-small text-ink-2">Offline tutoring</div>
-        <div className="mt-1 text-body font-semibold text-device">Ready on this device</div>
-      </div>
+      <DeviceStatusCard />
     </nav>
+  );
+}
+
+const deviceCopy = {
+  ready: { text: "Ready on this device", tone: "text-device" },
+  downloadable: { text: "Not set up yet", tone: "text-ink" },
+  downloading: { text: "Setting up…", tone: "text-device" },
+  unsupported: { text: "Cloud only in this browser", tone: "text-ink-2" },
+  checking: { text: "Checking…", tone: "text-ink-2" },
+} as const;
+
+/** What offline tutoring is right now, from the Kernel runtime: it opens the same sheet as the route control. */
+function DeviceStatusCard() {
+  const { device, downloadProgress } = useRuntime();
+  const copy = deviceCopy[device];
+  return (
+    <div className="hidden rounded-card border border-line bg-surface p-3.5 min-[1280px]:block">
+      <div className="text-small text-ink-2">Offline tutoring</div>
+      <div className={cn("mt-1 text-body font-semibold", copy.tone)}>
+        {device === "downloading" ? `Setting up ${Math.round(downloadProgress * 100)}%` : copy.text}
+      </div>
+    </div>
   );
 }

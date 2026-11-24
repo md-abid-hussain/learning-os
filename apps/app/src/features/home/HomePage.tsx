@@ -1,25 +1,18 @@
-import { useMemo, useState } from "react";
 import { Link } from "react-router";
-import { AuroraBackdrop, CountUp, GradientText, HoverBorderGradient, OmnibarInput, Reveal, ShinyText, SpotlightCard } from "@/components/fx";
+import { AuroraBackdrop, CountUp, GradientText, Reveal, ShinyText, SpotlightCard } from "@/components/fx";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
-import { classifyIntent, intentLabels } from "@/data/intent";
 import { useHomeModel } from "@/data/hooks";
 import type { JobRow } from "@/data/db";
+import { Omnibar } from "@/features/omnibar";
 import { useTitle } from "@/lib/useTitle";
+import { useSuggestions } from "./useSuggestions";
 import { openOmnibar } from "@/shell/omnibar";
 
 /**
- * Home. The data comes from the device database through `useHomeModel()` (derived in data/home.ts), the intent preview from
- * `classifyIntent()`. P2 (features/home, features/omnibar) takes over the omnibar behaviour: routing the submit to Ask, Import,
- * the Syllabus flow or the Study coach, and the device model for ambiguous text.
+ * Home: the omnibar, then Now, Running and Suggested from the device database and the learner model. Nothing here is
+ * written by hand: an empty device shows real empty states, a seeded one shows its courses.
  */
-const placeholders = [
-  "Paste your semester syllabus, a link, or ask anything about your courses…",
-  "Drop a PDF of this week's lecture…",
-  "Make me a quiz on process scheduling…",
-  "What is round robin, in simple words?",
-];
 const starters = ["Paste a syllabus", "Import a link", "Ask my library", "Talk to a tutor", "Snap a question"];
 
 function JobRowView({ job }: { job: JobRow }) {
@@ -47,8 +40,7 @@ function JobRowView({ job }: { job: JobRow }) {
 export function Component() {
   useTitle();
   const model = useHomeModel();
-  const [draft, setDraft] = useState("");
-  const intent = useMemo(() => classifyIntent(draft), [draft]);
+  const suggestions = useSuggestions(model?.suggestions ?? []);
   const next = model?.next ?? null;
 
   return (
@@ -61,15 +53,7 @@ export function Component() {
       </Reveal>
 
       <Reveal index={1} className="max-w-[960px]">
-        <OmnibarInput placeholders={placeholders} onChange={setDraft} onSubmit={() => openOmnibar()} />
-        <div className="mt-3 min-h-8 text-small text-ink-2" aria-live="polite">
-          {intent ? (
-            <span className="inline-flex flex-wrap items-center gap-2">
-              <Chip tone="device">{intentLabels[intent.intent]}</Chip>
-              {intent.reason}. Reads on this device.
-            </span>
-          ) : null}
-        </div>
+        <Omnibar />
       </Reveal>
 
       <Reveal index={2} className="flex flex-wrap gap-2.5">
@@ -114,9 +98,9 @@ export function Component() {
                   </div>
                   <div className="flex-1" />
                   <div className="mt-5 flex flex-wrap gap-3">
-                    <HoverBorderGradient onClick={() => undefined} aria-label={`Continue ${next.course.unitTitle}`}>
-                      Continue
-                    </HoverBorderGradient>
+                    <Button asChild>
+                      <Link to="/study" aria-label={`Continue ${next.course.unitTitle}`}>Continue</Link>
+                    </Button>
                     <Button variant="outline" asChild>
                       <Link to={`/course/${next.course.id}`}>Ask the tutor</Link>
                     </Button>
@@ -147,14 +131,14 @@ export function Component() {
           <Reveal index={5}>
             <SpotlightCard className="flex h-full min-h-[260px] flex-col gap-3">
               <div className="text-small tracking-[0.04em] text-ink-2">SUGGESTED FOR YOU</div>
-              {model.suggestions.length === 0 ? (
-                <p className="text-ink-2">Suggestions appear once you have a course.</p>
+              {suggestions.length === 0 ? (
+                <p className="text-ink-2">Nothing to suggest yet. Set an exam date on a course, or set up offline tutoring and your device writes suggestions each day.</p>
               ) : (
-                model.suggestions.map((s) => (
+                suggestions.map((s) => (
                   <button
                     key={s.id}
                     type="button"
-                    onClick={() => openOmnibar()}
+                    onClick={() => openOmnibar({ text: s.text })}
                     className="rounded-[10px] bg-paper px-4 py-3 text-left text-body transition-colors hover:bg-surface-2"
                   >
                     {s.text}
