@@ -13,6 +13,7 @@ import { leaveWorkspace, parseInvite, type Membership, type Person } from "./lib
 import { groupMessage } from "./lib/useLoad";
 import { AssignPanel, MyAssignments } from "./ui/AssignPanel";
 import { InvitePanel } from "./ui/InvitePanel";
+import { MyTests, TestsPanel } from "./ui/TestsPanel";
 import { PeoplePanel } from "./ui/PeoplePanel";
 import type { Firestore } from "firebase/firestore";
 
@@ -109,11 +110,15 @@ function ClassBody({ cls, onLeft }: { cls: ClassView; onLeft(): void }) {
       {isStaff(membership.role) ? (
         <>
           <AssignPanel cls={cls} />
+          <TestsPanel cls={cls} />
           <InvitePanel cls={cls} />
           <PeoplePanel cls={cls} />
         </>
       ) : (
-        <MyAssignments cls={cls} />
+        <>
+          <MyAssignments cls={cls} />
+          <MyTests cls={cls} />
+        </>
       )}
       {membership.role !== "owner" && (
         <div>
