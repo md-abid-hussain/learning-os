@@ -177,3 +177,12 @@ html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: none; }
 }
+
+/* The page scrollbar is always there. When a menu, sheet or dialog locks scroll the scrollbar would disappear and the whole page would jump sideways; with the track always drawn nothing moves. */
+html {
+  overflow-y: scroll;
+}
+html body[data-scroll-locked] {
+  padding-right: 0 !important;
+  margin-right: 0 !important;
+}

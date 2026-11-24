@@ -1,0 +1,103 @@
+import { KernelError } from "@learning-os/kernel";
+import { Mic, Square } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { cn } from "@/lib/utils";
+import { announce } from "@/kernel/live";
+import { trackedKernel } from "@/kernel/runtime";
+import { dictate } from "./lib/dictation";
+import { recordingSupported, startRecording, type ActiveRecording, type StartFailure } from "./lib/recorder";
+
+type State = { phase: "idle" } | { phase: "recording" } | { phase: "working"; step: "transcribing" } | { phase: "note"; text: string };
+
+const FAILURE: Record<StartFailure, string> = {
+  denied: "Microphone access was blocked. Allow it in the browser's site settings.",
+  "no-microphone": "No microphone was found.",
+  unsupported: "Recording is not supported in this browser.",
+};
+
+/**
+ * The mic (product-spec 3.6): tap to start, tap to stop. The recording is transcribed by the cloud through the Kernel (the
+ * browser's own speech recognition is not used, ADR-008), then tidied on the device. The words go to `onText`; the audio is
+ * never kept. Offline, the recording waits in the Kernel's queue on this device.
+ */
+export function MicButton({ onText, vocabulary = [], className, label = "Speak", autoStart = false }: { onText: (text: string) => void; vocabulary?: readonly string[]; className?: string; label?: string; autoStart?: boolean }) {
+  const [state, setState] = useState<State>({ phase: "idle" });
+  const [level, setLevel] = useState(0);
+  const active = useRef<ActiveRecording | null>(null);
+  const supported = recordingSupported();
+
+  const stopAndSend = useCallback(async () => {
+    const rec = active.current;
+    active.current = null;
+    if (!rec) return;
+    const recording = await rec.stop();
+    if (!recording) return setState({ phase: "note", text: "Nothing was recorded." });
+    const kernel = trackedKernel();
+    if (!kernel) return setState({ phase: "note", text: "AI is not set up in this build, so speech cannot be turned into text." });
+    setState({ phase: "working", step: "transcribing" });
+    try {
+      const outcome = await dictate(kernel, recording, { vocabulary, language: "en" });
+      if (outcome.status === "done") {
+        setState({ phase: "idle" });
+        announce("Heard you.");
+        onText(outcome.text);
+      } else if (outcome.status === "queued") setState({ phase: "note", text: "You are offline. The recording is kept on this device and will be turned into text when you are back." });
+      else setState({ phase: "note", text: "I did not hear any words. Try again, closer to the microphone." });
+    } catch (e) {
+      setState({ phase: "note", text: e instanceof KernelError && e.code === "CLOUD_LIMIT_REACHED" ? "Today's cloud allowance is used up, so speech cannot be turned into text." : "That did not work. Check Device and cloud in the top bar, then try again." });
+    }
+  }, [onText, vocabulary]);
+
+  const start = useCallback(async () => {
+    try {
+      active.current = await startRecording(() => void stopAndSend());
+      setState({ phase: "recording" });
+      announce("Listening.");
+    } catch (e) {
+      setState({ phase: "note", text: FAILURE[(e as { failure?: StartFailure }).failure ?? "unsupported"] });
+    }
+  }, [stopAndSend]);
+
+  // A meter while recording: the loudness, a few times a second.
+  useEffect(() => {
+    if (state.phase !== "recording") return;
+    const id = setInterval(() => setLevel(active.current?.level() ?? 0), 90);
+    return () => clearInterval(id);
+  }, [state.phase]);
+
+  // Leaving the page throws a recording in progress away.
+  useEffect(
+    () => () => {
+      active.current?.cancel();
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (autoStart && supported) void start();
+    // Once, when opened from the phone bar's centre button.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  if (!supported) return null;
+  const recording = state.phase === "recording";
+  const working = state.phase === "working";
+  return (
+    <span className="inline-flex items-center gap-2">
+      <span aria-live="polite" className="max-w-[220px] text-right text-small text-ink-2">
+        {recording ? "Listening… tap to stop" : working ? "Turning speech into text…" : state.phase === "note" ? state.text : ""}
+      </span>
+      <button
+        type="button"
+        aria-label={recording ? "Stop and send" : working ? "Turning speech into text" : label}
+        aria-pressed={recording}
+        disabled={working}
+        onClick={() => (recording ? void stopAndSend() : void start())}
+        className={cn("relative grid size-11 shrink-0 place-items-center rounded-full border transition-colors disabled:opacity-60", recording ? "border-danger bg-danger text-paper" : "border-line bg-surface text-ink hover:bg-surface-2", className)}
+      >
+        {recording && <span aria-hidden="true" className="absolute inset-0 rounded-full border-2 border-danger" style={{ transform: `scale(${1 + level * 0.5})`, opacity: 0.35 + level * 0.5, transition: "transform 90ms, opacity 90ms" }} />}
+        {recording ? <Square aria-hidden="true" className="size-4" /> : <Mic aria-hidden="true" className="size-5" />}
+      </button>
+    </span>
+  );
+}

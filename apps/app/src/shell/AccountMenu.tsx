@@ -17,7 +17,7 @@ export function AccountMenu() {
   const who = status === "ready" ? (isGuest ? "Guest" : "Signed in") : status === "unconfigured" ? "Local only" : status === "error" ? "Sign-in failed" : "Signing in…";
 
   return (
-    <DropdownMenu.Root>
+    <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger
         aria-label={`Account menu, ${who}`}
         className="grid size-10 place-items-center rounded-full bg-surface-2 text-ink-2 transition-colors hover:text-ink"

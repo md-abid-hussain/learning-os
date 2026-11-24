@@ -14,6 +14,7 @@ import { useActiveJobs } from "@/jobs/hooks";
 import { jobFraction } from "@/jobs/labels";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
+import { MicButton } from "@/features/voice/MicButton";
 import { AddSourceSheet } from "./AddSourceSheet";
 import { deleteSource } from "./lib/sources";
 import { useLibraryAsk } from "./lib/useLibraryAsk";
@@ -181,6 +182,7 @@ function AskBar() {
             </option>
           ))}
         </select>
+        <MicButton label="Speak your question" onText={(t) => { setQ(t); void ask(t, scope === "all" ? undefined : [scope]); }} />
         <Button type="submit" disabled={busy || !q.trim()} className="h-12 px-6">
           Ask
         </Button>

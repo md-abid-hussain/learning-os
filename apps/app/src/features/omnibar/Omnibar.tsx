@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { isConfigured } from "@/auth/firebase";
 import { INTENTS, intentLabels } from "@/data/intent";
+import { MicButton } from "@/features/voice/MicButton";
 import { ResultChip } from "@/features/route";
 import { classifyIntent } from "@/data/intent";
 import { cn } from "@/lib/utils";
@@ -37,7 +38,7 @@ const intentHint = {
  * The "Ask or add anything" bar and everything under it: intent preview, the streamed answer with its route chip. One
  * component for Home and for the ⌘K overlay. All routing is real: rules, then the device model, then the Kernel.
  */
-export function Omnibar({ autoFocus = false, autoSubmit, className }: { autoFocus?: boolean; autoSubmit?: string; className?: string }) {
+export function Omnibar({ autoFocus = false, autoSubmit, voice = false, className }: { autoFocus?: boolean; autoSubmit?: string; voice?: boolean; className?: string }) {
   const { state, answer, submit, choose, confirm, reset, stop } = useOmnibar();
   useEffect(() => {
     if (autoSubmit) void submit(autoSubmit);
@@ -51,8 +52,11 @@ export function Omnibar({ autoFocus = false, autoSubmit, className }: { autoFocu
 
   return (
     <div className={cn("flex flex-col gap-4", className)}>
-      <div onKeyDownCapture={(e) => e.key === "Escape" && state.phase !== "idle" && reset()}>
-        <OmnibarInput placeholders={PLACEHOLDERS} onChange={setDraft} onSubmit={(v) => void submit(v)} autoFocus={autoFocus} />
+      <div className="flex items-center gap-3" onKeyDownCapture={(e) => e.key === "Escape" && state.phase !== "idle" && reset()}>
+        <div className="min-w-0 flex-1">
+          <OmnibarInput placeholders={PLACEHOLDERS} onChange={setDraft} onSubmit={(v) => void submit(v)} autoFocus={autoFocus} />
+        </div>
+        <MicButton label="Speak your question" autoStart={voice} onText={(t) => void submit(t)} />
       </div>
 
       <div className="min-h-6 text-small text-ink-2" aria-live="polite">
