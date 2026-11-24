@@ -118,7 +118,7 @@ export async function checkedHint(kernel: Kernel, context: HintContext, first: D
   if (one) return one;
   try {
     const note = "Your last hint gave the answer away. Write a different hint that points at the next idea instead, and does not state any final value.";
-    const again = await kernel.run(hintTask(context, note));
+    const again = await kernel.run({ ...hintTask(context, note), queueIfOffline: false });
     if (again.status === "done") {
       const two = accept(again, 1);
       if (two) return two;
