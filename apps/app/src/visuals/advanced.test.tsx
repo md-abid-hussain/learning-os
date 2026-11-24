@@ -10,6 +10,9 @@ import { niceTicks, samplePlot } from "./plotMath";
 import { buildSandboxDoc, RUN_LIMITS, runCode, SANDBOX_ATTR, SANDBOX_CSP, type RunFrame } from "./sandbox/runner";
 import { VisualBlocks } from "./VisualBlocks";
 
+/** The renderers are lazy chunks; a full parallel test run can take a few seconds to load them. */
+const SLOW = { timeout: 15000 };
+
 const wrap = (input: unknown) =>
   render(
     <MotionProvider initial="off">
@@ -153,10 +156,10 @@ describe("sandbox", () => {
   });
 });
 
-describe("advanced blocks render", () => {
+describe("advanced blocks render", { timeout: 30000 }, () => {
   it("draws a plot with its legend, a figure, and rejects an unsafe expression into the could-not-draw card", async () => {
     wrap({ v: 1, blocks: [{ type: "plot", x: { min: -3, max: 3 }, functions: [{ expr: "x^2" }] }, { type: "plot", x: { min: 0, max: 1 }, functions: [{ expr: "constructor" }] }] });
-    expect(await screen.findByRole("img", { name: /Plot of x\^2/ })).toBeTruthy();
+    expect(await screen.findByRole("img", { name: /Plot of x\^2/ }, SLOW)).toBeTruthy();
     expect(screen.getAllByText(/Could not draw this plot/).length).toBe(1);
   });
 
@@ -176,13 +179,13 @@ describe("advanced blocks render", () => {
         },
       ],
     });
-    expect(await screen.findByText("hyp: length 5")).toBeTruthy();
+    expect(await screen.findByText("hyp: length 5", {}, SLOW)).toBeTruthy();
     expect(screen.getByText(/angle bac: 90 degrees/)).toBeTruthy();
   });
 
   it("shows code as text with a Run button only for runnable JavaScript, and never runs on its own", async () => {
     wrap({ v: 1, blocks: [{ type: "code", language: "javascript", source: "console.log('<b>hi</b>')", runnable: true }, { type: "code", language: "python", source: "print(1)", runnable: true }] });
-    expect(await screen.findAllByRole("button", { name: "Run" })).toHaveLength(1);
+    expect(await screen.findAllByRole("button", { name: "Run" }, SLOW)).toHaveLength(1);
     expect(screen.getByText(/Running python is not available/)).toBeTruthy();
     expect(document.querySelector("iframe")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
