@@ -1,6 +1,16 @@
 import type { RouteObject } from "react-router";
 
-/** Routes owned by this feature. Each route module exports `Component`; it is loaded on demand. */
+/** Study: Today's queue (P7b), then one unit's screens under /study/<packId>. */
 export const routes: RouteObject[] = [
   { path: "study", lazy: () => import("./StudyPage") },
+  {
+    path: "study/:packId",
+    lazy: () => import("./PackLayout"),
+    children: [
+      { index: true, lazy: () => import("./PackHome") },
+      { path: "learn/:conceptId", lazy: () => import("./Learn") },
+      { path: "cards", lazy: () => import("./Cards") },
+      { path: "map", lazy: () => import("./ConceptMap") },
+    ],
+  },
 ];
