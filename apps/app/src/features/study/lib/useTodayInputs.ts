@@ -1,0 +1,33 @@
+import { useEffect, useState } from "react";
+import { loadStudyState, onStudyEvent } from "./learner";
+import { packKeyFor } from "./store";
+import type { TodayInput } from "./today";
+import { useAllPacks } from "./usePacks";
+import { useStudyDeps, useUid } from "./useStudyDeps";
+
+/**
+ * Every pack on this device with its learner state, for the Today queue and Progress. Reloads when an event is written
+ * anywhere in this tab. `undefined` while loading.
+ */
+export function useTodayInputs(): TodayInput[] | undefined {
+  const packs = useAllPacks();
+  const deps = useStudyDeps();
+  const uid = useUid();
+  const [inputs, setInputs] = useState<TodayInput[] | undefined>();
+  const [tick, setTick] = useState(0);
+
+  useEffect(() => onStudyEvent(() => setTick((n) => n + 1)), []);
+
+  useEffect(() => {
+    if (!packs) return;
+    let live = true;
+    void Promise.all(packs.map(async ({ pack }) => ({ pack, state: await loadStudyState(packKeyFor(uid, pack.id), deps) }))).then((all) => {
+      if (live) setInputs(all);
+    });
+    return () => {
+      live = false;
+    };
+  }, [packs, deps, uid, tick]);
+
+  return inputs;
+}

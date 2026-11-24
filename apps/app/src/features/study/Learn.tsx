@@ -1,0 +1,229 @@
+import { ArrowLeft, ArrowRight, MessageCircleQuestion } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link, useParams } from "react-router";
+import { Reveal, ShimmerLines, StreamText } from "@/components/fx";
+import { Diagram } from "@/components/content/Diagram";
+import { Markdown } from "@/components/content/Markdown";
+import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/ui/chip";
+import { ResultChip } from "@/features/route";
+import { EXPLAIN_VARIANTS, VARIANT_LABEL, VARIANT_ANOTHER, type ExplainVariant } from "@/kernel/tutor/tutorPrompts";
+import { explainTask } from "@/kernel/tutor/tutorTasks";
+import { useKernelRun } from "@/kernel/useKernelRun";
+import { storage } from "@/kernel/storage";
+import { useTitle } from "@/lib/useTitle";
+import { cn } from "@/lib/utils";
+import { AskSheet } from "./AskSheet";
+import { learnPath, practicePath } from "./lib/paths";
+import { usePack } from "./PackLayout";
+import { WorkedExample } from "./ui/WorkedExample";
+
+const LEVELS = [
+  { value: "simple", label: "Simple" },
+  { value: "standard", label: "Standard" },
+  { value: "deep", label: "Deep" },
+] as const;
+type Level = (typeof LEVELS)[number]["value"];
+const LEVEL_KEY = "los.readerLevel";
+/** Reading counts as "explained" after this long on a concept, so opening it by mistake does not. */
+export const READ_DWELL_MS = 8_000;
+
+const savedLevel = (): Level => (LEVELS.some((l) => l.value === storage.get(LEVEL_KEY)) ? (storage.get(LEVEL_KEY) as Level) : "standard");
+
+/** The words the learner has selected inside `ref`, or "" when the selection is elsewhere. */
+function useReaderSelection(ref: React.RefObject<HTMLElement | null>): string {
+  const [text, setText] = useState("");
+  useEffect(() => {
+    const onChange = () => {
+      const sel = document.getSelection();
+      const inside = sel && !sel.isCollapsed && ref.current && sel.anchorNode && ref.current.contains(sel.anchorNode);
+      setText(inside ? sel.toString().trim().slice(0, 1500) : "");
+    };
+    document.addEventListener("selectionchange", onChange);
+    return () => document.removeEventListener("selectionchange", onChange);
+  }, [ref]);
+  return text;
+}
+
+/**
+ * Learn: a concept at the learner's level straight from the pack (no AI), its diagrams and worked examples, "explain it
+ * another way" on the selected words, and "ask about this". AI answers stream through the Kernel with their route chip.
+ */
+export function Component() {
+  const { conceptId = "" } = useParams();
+  const { pack, base, record } = usePack();
+  const concept = pack.concepts.find((c) => c.id === conceptId);
+  useTitle(concept ? `${concept.title} · ${pack.title}` : pack.title);
+  const [level, setLevel] = useState<Level>(savedLevel);
+  const readerRef = useRef<HTMLDivElement>(null);
+  const selected = useReaderSelection(readerRef);
+  const run = useKernelRun();
+  const [variant, setVariant] = useState<ExplainVariant | null>(null);
+  const [askOpen, setAskOpen] = useState(false);
+  const { reset } = run;
+
+  useEffect(() => {
+    if (!concept) return;
+    const timer = setTimeout(() => void record({ conceptId: concept.id, type: "explained" }), READ_DWELL_MS);
+    return () => clearTimeout(timer);
+  }, [concept, record]);
+
+  // A new concept or level is a new passage: drop the old explanation.
+  useEffect(() => {
+    reset();
+    setVariant(null);
+  }, [conceptId, level, reset]);
+
+  const explain = useCallback(
+    (v: ExplainVariant) => {
+      if (!concept) return;
+      setVariant(v);
+      void run.run(
+        explainTask({
+          conceptTitle: concept.title,
+          variant: v,
+          passage: selected || concept.explanations[level],
+          context: concept.explanations[level],
+          language: pack.language,
+          previous: run.state.status === "done" ? run.state.text : undefined,
+        }),
+      );
+    },
+    [concept, level, pack.language, run, selected],
+  );
+
+  if (!concept) {
+    return (
+      <div className="flex max-w-[720px] flex-col items-start gap-4">
+        <h1 className="font-serif text-h2">That concept is not in this unit</h1>
+        <Button asChild>
+          <Link to={base}>Back to the unit</Link>
+        </Button>
+      </div>
+    );
+  }
+
+  const index = pack.concepts.findIndex((c) => c.id === concept.id);
+  const previous = pack.concepts[index - 1];
+  const next = pack.concepts[index + 1];
+  const diagrams = pack.diagrams.filter((d) => d.conceptId === concept.id);
+  const examples = pack.workedExamples.filter((w) => w.conceptIds.includes(concept.id));
+  const prerequisites = concept.prerequisites.map((id) => pack.concepts.find((c) => c.id === id)).filter((c) => c !== undefined);
+  const busy = run.state.status === "preparing" || run.state.status === "streaming";
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div ref={readerRef} className="flex max-w-[720px] flex-col gap-6">
+        <Reveal as="header" className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-center gap-2 text-small text-ink-2">
+            <span>
+              Concept {index + 1} of {pack.concepts.length}
+            </span>
+            {prerequisites.length > 0 && (
+              <span className="inline-flex flex-wrap items-center gap-1.5">
+                · builds on
+                {prerequisites.map((p) => (
+                  <Link key={p.id} to={learnPath(base, p.id)} className="rounded-full bg-surface-2 px-2.5 py-0.5 hover:bg-line">
+                    {p.title}
+                  </Link>
+                ))}
+              </span>
+            )}
+          </div>
+          <h1 className="font-serif text-h2 sm:text-h1">{concept.title}</h1>
+          <div role="radiogroup" aria-label="Reading level" className="flex gap-1.5">
+            {LEVELS.map((l) => (
+              <button
+                key={l.value}
+                type="button"
+                role="radio"
+                aria-checked={level === l.value}
+                onClick={() => {
+                  storage.set(LEVEL_KEY, l.value);
+                  setLevel(l.value);
+                }}
+                className={cn("h-10 rounded-full px-4 text-small font-medium transition-colors", level === l.value ? "bg-ink text-paper" : "border border-line hover:bg-surface-2")}
+              >
+                {l.label}
+              </button>
+            ))}
+          </div>
+        </Reveal>
+
+        <Reveal index={1} className="text-[17px] leading-8">
+          <Markdown>{concept.explanations[level]}</Markdown>
+        </Reveal>
+
+        {diagrams.map((d) => (
+          <Diagram key={d.id} diagram={d} />
+        ))}
+
+        {examples.length > 0 && (
+          <section aria-label="Worked examples" className="flex flex-col gap-4">
+            <h2 className="text-small font-medium uppercase tracking-wide text-ink-2">Worked {examples.length === 1 ? "example" : "examples"}</h2>
+            {examples.map((w) => (
+              <WorkedExample key={w.id} example={w} />
+            ))}
+          </section>
+        )}
+      </div>
+
+      <section aria-label="Explain it another way" className="flex max-w-[720px] flex-col gap-3 rounded-card border border-line bg-surface p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-body font-medium">Not clear yet?</h2>
+          {selected ? <Chip tone="outline">Using your selection</Chip> : <span className="text-small text-ink-2">Select words above to aim it at just those.</span>}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {EXPLAIN_VARIANTS.map((v) => (
+            <Button key={v} variant="outline" size="sm" disabled={busy} onClick={() => explain(v)}>
+              {run.state.status === "done" && variant === v ? VARIANT_ANOTHER[v] : VARIANT_LABEL[v]}
+            </Button>
+          ))}
+          <Button size="sm" onClick={() => setAskOpen(true)}>
+            <MessageCircleQuestion aria-hidden="true" className="size-4" /> Ask about this
+          </Button>
+        </div>
+        {run.state.status === "preparing" && (
+          <div>
+            <p className="mb-2 text-small text-ink-2">{run.state.plannedTarget === "device" ? "Thinking on this device…" : "Asking the cloud…"}</p>
+            <ShimmerLines lines={3} />
+          </div>
+        )}
+        {(run.state.status === "streaming" || run.state.status === "done") && (
+          <div aria-live="polite" className="rounded-control bg-surface-2 p-4 text-body leading-7">
+            {run.state.status === "streaming" ? <StreamText text={run.state.text} /> : <Markdown>{run.state.text}</Markdown>}
+          </div>
+        )}
+        {run.state.status === "failed" && <p className="text-danger">That did not work. Check Device and cloud in the top bar, then try again.</p>}
+        {run.state.status === "queued" && <p className="text-ink-2">Saved for when you are online. It runs by itself.</p>}
+        {run.state.trace && <ResultChip trace={run.state.trace} className="self-start" />}
+      </section>
+
+      <nav aria-label="Concepts" className="flex max-w-[720px] flex-wrap items-center justify-between gap-3">
+        {previous ? (
+          <Button variant="ghost" asChild>
+            <Link to={learnPath(base, previous.id)}>
+              <ArrowLeft aria-hidden="true" className="size-4" /> {previous.title}
+            </Link>
+          </Button>
+        ) : (
+          <span />
+        )}
+        <Button variant="outline" asChild>
+          <Link to={practicePath(base, concept.id)}>Practise this</Link>
+        </Button>
+        {next ? (
+          <Button asChild>
+            <Link to={learnPath(base, next.id)}>
+              {next.title} <ArrowRight aria-hidden="true" className="size-4" />
+            </Link>
+          </Button>
+        ) : (
+          <span />
+        )}
+      </nav>
+
+      <AskSheet open={askOpen} onOpenChange={setAskOpen} conceptTitle={concept.title} passage={selected || concept.explanations[level]} context={concept.explanations[level]} language={pack.language} />
+    </div>
+  );
+}
