@@ -1,7 +1,7 @@
 import type { Firestore } from "firebase/firestore";
 import type { Pack } from "@learning-os/schema";
 import { db as device, getKv, setKv, type CourseRow, type PackRow } from "@/data/db";
-import { downloadPack, publishPack, type PackRepository } from "./cloudStore";
+import { downloadPack, packChecksum, publishPack, type PackRepository } from "./cloudStore";
 import { assignPack, type AssignmentRow } from "./assignments";
 import { everyoneBatch } from "./classes";
 import type { Person } from "./groups";
@@ -88,6 +88,21 @@ export async function listAssignable(): Promise<Assignable[]> {
 }
 
 /**
+ * The version of a unit published to the class that matches the copy on this device. A unit published before and changed since
+ * is published again as a new version, so a test or assignment never names a version whose questions differ from what the
+ * teacher sees.
+ */
+export async function publishUnit(db: Firestore, person: Person, classId: string, packId: string, batchId: string): Promise<number> {
+  const remote = await getDoc(doc(db, "workspaces", classId, "packs", packId)).catch(() => null);
+  const version = remote?.exists() ? Number(remote.get("currentVersion") ?? 0) : 0;
+  if (version >= 1) {
+    const [published, local] = await Promise.all([getDoc(doc(db, "workspaces", classId, "packs", packId, "versions", String(version))).catch(() => null), publisherRepo.get(classId, packId)]);
+    if (!local || !published?.exists() || published.get("checksum") === (await packChecksum(local.pack))) return version;
+  }
+  return (await publishPack({ db, uid: person.uid, repo: publisherRepo }, classId, packId, { batchIds: [batchId] }).catch(rethrow)).version;
+}
+
+/**
  * Assign units to the whole class: publish each one that is not on the server yet (to the "Everyone" batch), then write its
  * assignment with an optional due date. Returns how many were assigned. One failure stops the rest and is thrown.
  */
@@ -96,9 +111,7 @@ export async function assignUnits(db: Firestore, person: Person, classId: string
   if (!batch) throw new GroupError("invalid");
   let done = 0;
   for (const packId of packIds) {
-    const remote = await getDoc(doc(db, "workspaces", classId, "packs", packId)).catch(() => null);
-    let version = remote?.exists() ? Number(remote.get("currentVersion") ?? 0) : 0;
-    if (version < 1) version = (await publishPack({ db, uid: person.uid, repo: publisherRepo }, classId, packId, { batchIds: [batch.id] }).catch(rethrow)).version;
+    const version = await publishUnit(db, person, classId, packId, batch.id);
     await assignPack(db, person, classId, { packId, version, batchIds: [batch.id], dueAt });
     done += 1;
   }
