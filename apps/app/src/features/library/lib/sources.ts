@@ -1,6 +1,7 @@
 import type { Source } from "@learning-os/schema";
 import { db } from "@/data/db";
 import { getJobs } from "@/jobs/runtime";
+import { removeSearchEntry } from "@/components/SearchSuggestions";
 import { bm25Retriever } from "./retriever";
 import { ReadError, preparePhoto, readImage, readPdf, type Where } from "./read";
 
@@ -116,5 +117,6 @@ export async function deleteSource(id: string): Promise<void> {
     await db.sourceTexts.delete(id);
     await db.sources.delete(id);
   });
+  await removeSearchEntry(id);
   await bm25Retriever.remove(ids);
 }

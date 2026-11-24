@@ -296,6 +296,8 @@ export interface GenerateResult {
   functionCalls?: FunctionCall[];
   groundingSources?: GroundingSource[];
   groundingSupports?: GroundingSupport[];
+  /** Google's "Search suggestions" HTML for a grounded answer. It must be shown as given, next to the answer (Google Search grounding terms). */
+  searchEntryPoint?: string;
   codeExecutions?: CodeExecutionResult[];
   /** The speech a text-to-speech request produced. */
   audio?: AudioOutput;

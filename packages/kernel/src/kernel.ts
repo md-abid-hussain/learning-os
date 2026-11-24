@@ -110,6 +110,8 @@ export interface DoneResult {
   functionCalls?: FunctionCall[];
   groundingSources?: GroundingSource[];
   groundingSupports?: GroundingSupport[];
+  /** Google's Search suggestions HTML for a grounded answer: show it unchanged beside the answer. */
+  searchEntryPoint?: string;
   codeExecutions?: CodeExecutionResult[];
   /** Speech made by a `speak` task. */
   audio?: AudioOutput;
@@ -347,6 +349,7 @@ export function createKernel(options: KernelOptions): Kernel {
       ...(result.functionCalls?.length ? { functionCalls: result.functionCalls } : {}),
       ...(result.groundingSources?.length ? { groundingSources: result.groundingSources } : {}),
       ...(result.groundingSupports?.length ? { groundingSupports: result.groundingSupports } : {}),
+      ...(result.searchEntryPoint ? { searchEntryPoint: result.searchEntryPoint } : {}),
       ...(result.codeExecutions?.length ? { codeExecutions: result.codeExecutions } : {}),
       ...(result.audio ? { audio: result.audio } : {}),
       ...(codeChecks.length > 0 ? { codeChecks } : {}),
