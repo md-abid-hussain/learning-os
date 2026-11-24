@@ -143,19 +143,46 @@
       "kind": "text",
       "path": "apps/web/src/pages/onboardingLead.ts",
       "rev": 1,
-      "note": "setup quick check, device",
       "anchor": "Grading ran on this device. This is a starting point, not a score.",
-      "line": 65
+      "line": 65,
+      "note": "setup quick check, device"
     },
     {
       "id": "m16",
       "kind": "text",
       "path": "apps/web/src/pages/onboardingLead.ts",
       "rev": 1,
-      "note": "setup quick check, cloud",
       "anchor": "Grading ran in the cloud. This is a starting point, not a score.",
+      "line": 63,
+      "note": "setup quick check, cloud"
+    },
+    {
+      "id": "m17",
+      "kind": "text",
+      "path": "apps/app/src/features/welcome/WelcomePage.tsx",
+      "rev": 1,
+      "note": "landing hybrid section",
+      "anchor": "Every AI call goes through one Kernel built on Firebase AI Logic, and the route chip tells you where each answer ran.",
+      "line": 120
+    },
+    {
+      "id": "m18",
+      "kind": "text",
+      "path": "apps/app/src/features/welcome/WelcomePage.tsx",
+      "rev": 1,
+      "note": "landing hero",
+      "anchor": "The tutor answers on your device when it can, and in the cloud when it can't.",
       "line": 63
+    },
+    {
+      "id": "m19",
+      "kind": "text",
+      "path": "apps/app/pwa.config.ts",
+      "rev": 1,
+      "note": "PWA manifest description",
+      "anchor": "Paste your syllabus, get a course. The tutor answers on your device when it can, and in the cloud when it can't.",
+      "line": 19
     }
   ],
-  "next": 17
+  "next": 20
 }
