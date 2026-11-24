@@ -11,6 +11,7 @@ export const routes: RouteObject[] = [
       { index: true, lazy: () => import("./PackHome") },
       { path: "learn/:conceptId", lazy: () => import("./Learn") },
       { path: "learn/:conceptId/teach-back", lazy: () => import("./TeachBack") },
+      { path: "listen", lazy: () => import("./Listen") },
       { path: "cards", lazy: () => import("./Cards") },
       { path: "map", lazy: () => import("./ConceptMap") },
       { path: "practice", lazy: () => import("./Practice") },
