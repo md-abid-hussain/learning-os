@@ -1,0 +1,118 @@
+import { useSyncExternalStore } from "react";
+import type { Role } from "@learning-os/schema";
+import { cloudRunsToday, useMeterVersion } from "@/kernel/shareMeter";
+import { classOfPack } from "./classPackRegistry";
+import { DEFAULT_WORKSPACE_POLICY, cloudLimitReached, cloudRunsLeft, normalizePolicy, type WorkspacePolicy } from "./policy";
+
+/*
+ * Class policy. Each class an Owner or Admin runs can keep AI on the device and cap how much cloud each learner may use. The
+ * policies of the classes this person belongs to are held here where the Kernel's environment can read them without a screen
+ * (`kernelPolicy`). A policy applies while the person works on that class: its page, a unit it assigned, or its course.
+ * The last policy read is kept on this device per class, so a device-only class stays device-only offline until the next read.
+ */
+
+export interface ClassPolicy {
+  role: Role;
+  policy: WorkspacePolicy;
+}
+
+const CACHE_PREFIX = "los.classpolicy.";
+export const cacheKey = (classId: string) => `${CACHE_PREFIX}${classId}`;
+
+/** What this device last saw for the class, or null. Tolerates anything stored there. */
+export function readCachedPolicy(classId: string): WorkspacePolicy | null {
+  try {
+    const raw = localStorage.getItem(cacheKey(classId));
+    return raw ? normalizePolicy(JSON.parse(raw)) : null;
+  } catch {
+    return null;
+  }
+}
+
+let policies = new Map<string, ClassPolicy>();
+let uid: string | null = null;
+let version = 0;
+const listeners = new Set<() => void>();
+const emit = () => {
+  version += 1;
+  listeners.forEach((l) => l());
+};
+
+export const getClassPolicy = (classId: string): ClassPolicy | undefined => policies.get(classId);
+
+/** Who is signed in, so a unit in the URL can be matched to its class. */
+export function setPolicyOwner(next: string | null): void {
+  if (uid === next) return;
+  uid = next;
+  if (next === null) clearPolicies();
+}
+
+/** A policy was read from the server, or just saved by an Owner or Admin. */
+export function setClassPolicy(classId: string, role: Role, policy: WorkspacePolicy): void {
+  policies.set(classId, { role, policy });
+  try {
+    localStorage.setItem(cacheKey(classId), JSON.stringify(policy));
+  } catch {
+    // The policy still applies in memory.
+  }
+  emit();
+}
+
+/** The read failed: the policy kept on this device (if any) stays in force. */
+export function adoptCachedPolicy(classId: string, role: Role): void {
+  if (policies.has(classId)) return;
+  const cached = readCachedPolicy(classId);
+  if (cached) {
+    policies.set(classId, { role, policy: cached });
+    emit();
+  }
+}
+
+/** Sign-out: nothing of the previous person's classes is kept in memory. */
+export function clearPolicies(): void {
+  policies = new Map();
+  emit();
+}
+
+/** The class the person is working on right now, from where they are in the app. Null for their own work. */
+export function activeClassId(location: Pick<Location, "pathname" | "search"> = window.location): string | null {
+  const { pathname, search } = location;
+  if (pathname.startsWith("/classroom")) return new URLSearchParams(search).get("c");
+  const course = /^\/course\/(class-[^/]+)/.exec(pathname);
+  if (course) return course[1]!.slice("class-".length);
+  const pack = /^\/study\/([^/]+)/.exec(pathname);
+  if (pack && uid) return classOfPack(uid, decodeURIComponent(pack[1]!));
+  return null;
+}
+
+/** What the Kernel needs, worked out now: device-only for the class being worked on, and whether this learner used up that class's cloud allowance. */
+export function kernelPolicy(classId: string | null = activeClassId(), now = Date.now()): { policyDeviceOnly: boolean; cloudBudgetExhausted: boolean } {
+  const entry = classId ? policies.get(classId) : undefined;
+  if (!entry) return { policyDeviceOnly: false, cloudBudgetExhausted: false };
+  return { policyDeviceOnly: entry.policy.deviceOnly, cloudBudgetExhausted: cloudLimitReached(entry.policy, entry.role, cloudRunsToday(now)) };
+}
+
+export interface PolicyView {
+  policy: WorkspacePolicy;
+  role: Role | null;
+  /** Cloud runs left today for this learner under a limit, or null when no limit applies. */
+  runsLeft: number | null;
+  limitReached: boolean;
+}
+
+/** The policy of one class as a screen sees it. Re-renders when it changes and after every counted AI run. */
+export function useClassPolicy(classId: string | null): PolicyView {
+  useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => version,
+  );
+  useMeterVersion();
+  const entry = classId ? policies.get(classId) : undefined;
+  const policy = entry?.policy ?? DEFAULT_WORKSPACE_POLICY;
+  const used = cloudRunsToday(Date.now());
+  const role = entry?.role ?? null;
+  return { policy, role, runsLeft: role ? cloudRunsLeft(policy, role, used) : null, limitReached: role ? cloudLimitReached(policy, role, used) : false };
+}

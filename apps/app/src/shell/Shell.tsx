@@ -7,6 +7,7 @@ import { startJobs } from "@/jobs/runtime";
 import { Toaster } from "@/components/ui/toaster";
 import { takeJustCopied } from "@/auth/accounts";
 import { toast } from "sonner";
+import { ClassPolicySync } from "@/features/classroom/lib/ClassPolicySync";
 import { PhoneBar } from "./PhoneBar";
 import { Rail } from "./Rail";
 import { TopBar } from "./TopBar";
@@ -36,6 +37,7 @@ export function Shell() {
 
   return (
     <div className="flex min-h-dvh bg-paper text-ink">
+      <ClassPolicySync />
       <a
         href="#main"
         className="absolute left-4 top-4 z-50 -translate-y-20 rounded-control bg-ink px-4 py-2 text-paper focus:translate-y-0"

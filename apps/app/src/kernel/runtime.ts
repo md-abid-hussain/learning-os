@@ -146,6 +146,12 @@ const toKernelDevice = (status: DeviceStatus): DeviceState =>
   // A phone runs the phone web app with no on-device model, whatever the browser reports.
   isPhoneDevice ? "unavailable" : status === "ready" ? "ready" : status === "downloading" ? "downloading" : "unavailable";
 
+/** Class policy (Classroom): device-only and the per-learner daily cloud limit of the class being worked on. Set once at start-up by the Classroom feature. */
+let policyProvider: (() => { policyDeviceOnly: boolean; cloudBudgetExhausted: boolean }) | null = null;
+export function setPolicyProvider(provider: (() => { policyDeviceOnly: boolean; cloudBudgetExhausted: boolean }) | null): void {
+  policyProvider = provider;
+}
+
 /** What the Kernel sees: the workspace's policy (device-only, the advisory daily cloud limit), read live on every call. */
 function currentEnv(): Env {
   return {
@@ -153,8 +159,8 @@ function currentEnv(): Env {
     online: state.online,
     device: toKernelDevice(state.device),
     deviceSpeed: state.deviceSpeed,
-    policyDeviceOnly: false,
-    cloudBudgetExhausted: cloudRunsToday(Date.now()) >= DAILY_CLOUD_ALLOWANCE,
+    policyDeviceOnly: policyProvider?.().policyDeviceOnly ?? false,
+    cloudBudgetExhausted: cloudRunsToday(Date.now()) >= DAILY_CLOUD_ALLOWANCE || (policyProvider?.().cloudBudgetExhausted ?? false),
     routePref: forcedPref ?? state.routePref,
     // This browser's switches over Remote Config's over the policy table, already checked against the hard limits.
     starts: currentStarts(),
