@@ -1,6 +1,7 @@
 import type { RoutePref, Trace } from "@learning-os/kernel";
 import { ChevronDown, Download, RotateCw } from "lucide-react";
 import { useState } from "react";
+import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
 import { SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { CountUp, ShimmerLines } from "@/components/fx";
@@ -55,6 +56,10 @@ export function RouteSheet() {
           </p>
         )}
       </Section>
+
+      <Link to="/lab" className="-mt-1 inline-flex h-10 items-center self-start rounded-full border border-line px-4 text-small font-medium hover:bg-surface-2">
+        Open the Lab: usage, compare, benchmark
+      </Link>
 
       <Section title="Preference">
         <div role="radiogroup" aria-label="Where AI should run" className="flex flex-col gap-2">
