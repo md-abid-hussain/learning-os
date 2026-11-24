@@ -1,5 +1,5 @@
 import { planContext, type ContextPlan, type Env, type Task, type TutorMode } from "@learning-os/kernel";
-import { CardsBlockSchema, FlowBlockSchema, QuizBlockSchema, StepsBlockSchema, TableBlockSchema, ChartBlockSchema, type Passage } from "@learning-os/schema";
+import { CardsBlockSchema, CodeBlockSchema, FlowBlockSchema, GeometryBlockSchema, PlotBlockSchema, QuizBlockSchema, StepsBlockSchema, TableBlockSchema, ChartBlockSchema, type Passage } from "@learning-os/schema";
 import { z } from "zod";
 import { lightSchema } from "@/features/course/lib/syllabus";
 import type { Sent } from "@/features/library/lib/ask";
@@ -106,6 +106,9 @@ export const VISUAL_KINDS = {
   cards: { label: "Make flashcards", schema: CardsBlockSchema, ask: "up to 6 flashcards (front: a question; back: a short answer) on the key points" },
   quiz: { label: "Quiz me on this", schema: QuizBlockSchema, ask: "a quiz of up to 3 multiple-choice questions with 3 or 4 choices each, the index of the right choice, and a one-line explanation" },
   chart: { label: "Chart it", schema: ChartBlockSchema, ask: "a chart of the numbers the answer talks about; only use numbers that are in the answer" },
+  plot: { label: "Plot it", schema: PlotBlockSchema, ask: "a plot of the function or functions the answer talks about, using only x, numbers, pi, e, + - * / ^, parentheses and sin cos tan sqrt abs ln log exp; pick an x range where every function is defined" },
+  geometry: { label: "Draw the figure", schema: GeometryBlockSchema, ask: "the geometric figure the answer describes: points with coordinates first, then segments, circles, polygons or angles that refer to those point ids" },
+  code: { label: "Show the code", schema: CodeBlockSchema, ask: "a short, complete example program of the idea (at most 25 lines); prefer javascript with runnable true and console.log output, so the student can run it" },
 } as const;
 export type VisualKind = keyof typeof VISUAL_KINDS;
 

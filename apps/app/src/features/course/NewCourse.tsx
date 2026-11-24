@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Reveal, ShimmerLines } from "@/components/fx";
 import { Button } from "@/components/ui/button";
 import { db, getKv } from "@/data/db";
+import { preparePhoto, readImage, readPdf } from "@/features/library/lib/read";
 import { ResultChip } from "@/features/route";
 import { getJobs } from "@/jobs/runtime";
 import { useRoute } from "@/features/route/useRoute";
@@ -50,6 +51,32 @@ export function NewCourse() {
   const [web, setWeb] = useState(false);
   const [phase, setPhase] = useState(0);
   const abort = useRef<AbortController | null>(null);
+  const [loadingFile, setLoadingFile] = useState(false);
+  const [fileProgress, setFileProgress] = useState("");
+
+  /** A text file, a PDF or a photo of a syllabus becomes text in the box, to be checked before it is read. */
+  const loadFile = async (f: File | undefined, input: HTMLInputElement) => {
+    input.value = "";
+    if (!f) return;
+    setError(null);
+    setLoadingFile(true);
+    try {
+      let got: string | null;
+      if (f.type.startsWith("image/")) {
+        setFileProgress("Reading the photo…");
+        got = await readImage(await preparePhoto(f), { device: 0, cloud: 0 });
+      } else if (f.type === "application/pdf" || /\.pdf$/i.test(f.name)) {
+        got = (await readPdf(f, (label) => setFileProgress(`${label}…`), { device: 0, cloud: 0 })).text;
+      } else got = await f.text();
+      if (!got?.trim()) setError("No readable text was found in that file.");
+      else setText(got.slice(0, 60_000));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "That file could not be read.");
+    } finally {
+      setLoadingFile(false);
+      setFileProgress("");
+    }
+  };
   const { allowance } = useRoute();
 
   // Text sent from the omnibar.
@@ -142,12 +169,12 @@ export function NewCourse() {
             <Button onClick={() => void read()} disabled={text.trim().length < 20}>
               Read it
             </Button>
-            <label className="inline-flex h-11 cursor-pointer items-center rounded-control border border-line px-4 text-small hover:bg-surface-2">
-              Or choose a text file
-              <input type="file" accept=".txt,.md,text/plain" className="sr-only" onChange={async (e) => { const f = e.target.files?.[0]; if (f) setText(await f.text()); }} />
+            <label className={cn("inline-flex h-11 cursor-pointer items-center rounded-control border border-line px-4 text-small hover:bg-surface-2", loadingFile && "pointer-events-none opacity-60")}>
+              {loadingFile ? fileProgress || "Reading…" : "Or choose a file or photo"}
+              <input type="file" accept=".txt,.md,.pdf,text/plain,application/pdf,image/*" className="sr-only" onChange={(e) => void loadFile(e.target.files?.[0], e.target)} />
             </label>
             <span className="text-small text-ink-2">
-              {getRuntimeState().device === "ready" && estimateTokens(text) <= 3000 ? "Short enough to read on this device." : "Longer text is read in the cloud."} PDFs and photos are not supported yet.
+              {getRuntimeState().device === "ready" && estimateTokens(text) <= 3000 ? "Short enough to read on this device." : "Longer text is read in the cloud."} PDFs are read in your browser; a photo or scan is read by a model.
             </span>
           </div>
           {error && (
