@@ -45,3 +45,14 @@ describe("classroom pack movement", () => {
     expect(result).toEqual({ added: 0, failed: 0 });
   });
 });
+
+describe("packChecksum", () => {
+  it("is the same for the same pack and changes when a question changes", async () => {
+    const { packChecksum } = await import("./cloudStore");
+    const base = { schemaVersion: 1, id: "p", title: "P", subjectProfile: "general", level: "x", language: "en", concepts: [], questions: [], workedExamples: [], diagrams: [] } as never;
+    const a = await packChecksum(base);
+    expect(await packChecksum(base)).toBe(a);
+    const changed = { ...(base as object), questions: [{ id: "q1", conceptId: "c", type: "short", stem: "s", answer: "a" }] } as never;
+    expect(await packChecksum(changed)).not.toBe(a);
+  });
+});

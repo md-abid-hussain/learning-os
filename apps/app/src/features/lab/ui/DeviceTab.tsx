@@ -3,8 +3,10 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { firstWordSentence } from "@/kernel/deviceSpeed";
 import { isPhoneDevice } from "@/kernel/platform";
+import { devPanelEnabled } from "@/kernel/startSwitches";
 import { prepareDevice, refreshDeviceStatus, useRuntime } from "@/kernel/runtime";
 import { cn } from "@/lib/utils";
+import { StartSwitches } from "./StartSwitches";
 
 type Check = { label: string; state: "ok" | "no" | "wait"; detail: string };
 
@@ -58,6 +60,7 @@ export function DeviceTab() {
           Check again
         </Button>
       </div>
+      {devPanelEnabled() && <StartSwitches />}
       <p className="text-small text-ink-2">Everything still works without the model: the cloud does the work. With it, hints, grading, flashcards and short answers run here, offline and private.</p>
     </div>
   );
