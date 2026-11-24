@@ -1,4 +1,5 @@
 import { broadcastJobChannel, createJobRuntime, webLocksLeader, type JobRuntime } from "@learning-os/jobs";
+import { registerLibraryJobs } from "@/features/library/lib/handlers";
 import { dexieJobStore } from "./store";
 
 let runtime: JobRuntime | null = null;
@@ -9,7 +10,10 @@ let runtime: JobRuntime | null = null;
  * there is no server on the free plan, and the tray says so.
  */
 export function getJobs(): JobRuntime {
-  runtime ??= createJobRuntime({ store: dexieJobStore(), lock: webLocksLeader(), channel: broadcastJobChannel() });
+  if (!runtime) {
+    runtime = createJobRuntime({ store: dexieJobStore(), lock: webLocksLeader(), channel: broadcastJobChannel() });
+    registerLibraryJobs(runtime);
+  }
   return runtime;
 }
 

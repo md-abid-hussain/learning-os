@@ -107,7 +107,7 @@ function toFirebaseParts(req: GenerateRequest): FirebasePart[] {
 }
 
 /** The tools a request asks for. Cloud only: the hybrid SDK does not run tools on the device. */
-function toolsFor(req: Pick<GenerateRequest, "functions" | "codeExecution" | "searchGrounding">): Tool[] {
+function toolsFor(req: Pick<GenerateRequest, "functions" | "codeExecution" | "searchGrounding" | "urlContext">): Tool[] {
   const tools: Tool[] = [];
   if (req.functions?.length) {
     tools.push({
@@ -121,11 +121,13 @@ function toolsFor(req: Pick<GenerateRequest, "functions" | "codeExecution" | "se
   }
   if (req.codeExecution) tools.push({ codeExecution: {} });
   if (req.searchGrounding) tools.push({ googleSearch: {} });
+  // URL context: the model reads the addresses in the prompt. (Until this was added, a `web.fetch` task sent no tool and the model answered from memory.)
+  if (req.urlContext) tools.push({ urlContext: {} });
   return tools;
 }
 
 const usesCloudOnlyFeatures = (req: GenerateRequest) =>
-  Boolean(req.history?.length || req.functions?.length || req.codeExecution || req.searchGrounding);
+  Boolean(req.history?.length || req.functions?.length || req.codeExecution || req.searchGrounding || req.urlContext);
 
 const OUTCOME: Record<string, CodeExecutionResult["outcome"]> = {
   OUTCOME_OK: "ok",
@@ -186,7 +188,7 @@ export function createFirebaseAdapter(ai: AI, models: () => ModelNames, options:
   /** Instances that hold an on-device session. A schema is part of the key, so the cap bounds the held sessions. */
   const MAX_ENTRIES = 16;
 
-  type BuildReq = Pick<GenerateRequest, "mode" | "modelClass" | "schema" | "maxOutputTokens" | "functions" | "codeExecution" | "searchGrounding" | "system" | "sampling">;
+  type BuildReq = Pick<GenerateRequest, "mode" | "modelClass" | "schema" | "maxOutputTokens" | "functions" | "codeExecution" | "searchGrounding" | "urlContext" | "system" | "sampling">;
 
   /** Everything that makes two requests need different model instances. */
   /**
@@ -208,6 +210,7 @@ export function createFirebaseAdapter(ai: AI, models: () => ModelNames, options:
       req.functions ?? null,
       req.codeExecution ?? false,
       req.searchGrounding ?? false,
+      req.urlContext ?? false,
       req.mode === "ONLY_IN_CLOUD" ? (req.system ?? null) : null,
       greedy(req),
     ]);
@@ -384,6 +387,12 @@ export function createFirebaseAdapter(ai: AI, models: () => ModelNames, options:
         return typeof support.segment?.endIndex === "number" && mapped.length ? [{ end: support.segment.endIndex, sources: mapped }] : [];
       });
       const executions = codeExecutionsOf(parts);
+      // An empty answer is a failure the learner must hear about, not a blank result with no error. The usual cause is the
+      // output limit being used up by the model's own thinking before any text came out (finish reason MAX_TOKENS).
+      if (!text && calls.length === 0 && executions.length === 0 && !final.text()) {
+        const reason = final.candidates?.[0]?.finishReason;
+        throw new Error(`The model returned no answer${reason ? ` (${String(reason)})` : ""}.`);
+      }
       return {
         text: text || (calls.length ? "" : final.text()),
         source: final.inferenceSource === InferenceSource.ON_DEVICE ? "device" : "cloud",

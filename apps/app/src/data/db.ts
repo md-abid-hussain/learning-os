@@ -1,4 +1,4 @@
-import type { Job } from "@learning-os/schema";
+import type { Job, Passage, Source } from "@learning-os/schema";
 import Dexie, { type EntityTable } from "dexie";
 
 /** A small key/value store for settings and flags that are not worth their own table. */
@@ -54,6 +54,11 @@ export class LearningOsDB extends Dexie {
   courses!: EntityTable<CourseRow, "id">;
   /** Background jobs (packages/jobs). Local only: the results (a unit pack, a source) are what sync. */
   jobs!: EntityTable<Job, "id">;
+  /** Things the learner brought in (files, links, searches, notes). Their text becomes `passages`. */
+  sources!: EntityTable<Source, "id">;
+  passages!: EntityTable<Passage, "id">;
+  /** A source's raw text between "added" and "chunked": removed once its passages are stored. */
+  sourceTexts!: EntityTable<{ sourceId: string; text: string }, "sourceId">;
   packs!: EntityTable<PackRow, "id">;
 
   constructor(name = "learning-os-app") {
@@ -65,6 +70,15 @@ export class LearningOsDB extends Dexie {
     this.version(4)
       .stores({ kv: "key", courses: "id, examAt, updatedAt", jobs: "id, state, kind, parentId, updatedAt", packs: "id, courseId" })
       .upgrade((tx) => tx.table("jobs").clear());
+    this.version(5).stores({
+      kv: "key",
+      courses: "id, examAt, updatedAt",
+      jobs: "id, state, kind, parentId, updatedAt",
+      packs: "id, courseId",
+      sources: "id, kind, courseId, status, createdAt",
+      passages: "id, sourceId, [sourceId+ord]",
+      sourceTexts: "sourceId",
+    });
   }
 }
 

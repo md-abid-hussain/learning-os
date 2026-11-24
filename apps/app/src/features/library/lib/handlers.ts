@@ -1,0 +1,164 @@
+import type { JobHandler, JobRuntime } from "@learning-os/jobs";
+import { runStructured } from "@learning-os/kernel";
+import { z } from "zod";
+import { db } from "@/data/db";
+import { getRuntimeState, runTask, trackedKernel } from "@/kernel/runtime";
+import { cpu } from "@/workers/cpu";
+import { bm25Retriever } from "./retriever";
+
+const str = (v: unknown): string => (typeof v === "string" ? v : "");
+
+/** Mark a source failed with the reason, and fail the job so the tray shows it and offers a retry. */
+async function fail(sourceId: string, message: string): Promise<never> {
+  await db.sources.update(sourceId, { status: "failed" });
+  throw new Error(message);
+}
+
+/** Chunk the stored text, keep the passages, index them. Idempotent: a restarted job replaces the same passages (same ids). */
+export const ingest: JobHandler = async (ctx) => {
+  const sourceId = str(ctx.job.params.sourceId);
+  const source = await db.sources.get(sourceId);
+  if (!source) return "gone";
+  const row = await db.sourceTexts.get(sourceId);
+  const text = row?.text.trim() ?? "";
+  if (!text) {
+    // A restart after the text was already chunked: nothing more to do.
+    if (source.status === "ready") return "ready";
+    return fail(sourceId, "There was no text to read in this source.");
+  }
+  ctx.report({ done: 0, total: 3, label: "splitting into passages" });
+  const passages = await cpu("chunk", { sourceId, text });
+  if (ctx.signal.aborted) return "stopped";
+  if (passages.length === 0) return fail(sourceId, "No readable text was found.");
+  await ctx.checkpoint("chunked");
+  ctx.report({ done: 1, total: 3, label: "saving" });
+  await db.transaction("rw", db.passages, db.sources, db.sourceTexts, async () => {
+    await db.passages.where("sourceId").equals(sourceId).delete();
+    await db.passages.bulkPut(passages);
+    await db.sources.update(sourceId, { passageCount: passages.length, status: "ready" });
+    await db.sourceTexts.delete(sourceId);
+  });
+  ctx.report({ done: 2, total: 3, label: "indexing" });
+  await bm25Retriever.index(passages);
+  ctx.report({ done: 3, total: 3 });
+  // The summary is nice to have and runs apart, on the device, so a slow model never holds the source back.
+  await ctx.enqueueChild({ kind: "source.digest", where: "device", params: { sourceId, title: `Summarising “${source.title}”` } });
+  return { passages: passages.length };
+};
+
+const DigestSchema = z.object({ digest: z.string().min(10).max(600), keyTerms: z.array(z.string().min(1).max(60)).max(12) });
+
+/** Three lines on what a source is, and its key terms, written on the device. A failure leaves the source without a digest, still usable. */
+export const digest: JobHandler = async (ctx) => {
+  const sourceId = str(ctx.job.params.sourceId);
+  const source = await db.sources.get(sourceId);
+  const kernel = trackedKernel();
+  // Background work waits for the device model; without it the source simply has no summary (it is still searchable).
+  if (!source || !kernel || getRuntimeState().device !== "ready") return "skipped";
+  const passages = await db.passages.where("sourceId").equals(sourceId).limit(6).toArray();
+  if (passages.length === 0) return "skipped";
+  const schema = z.toJSONSchema(DigestSchema) as Record<string, unknown>;
+  delete schema.$schema;
+  const result = await runStructured(
+    kernel,
+    {
+      kind: "source.digest",
+      urgency: "background",
+      schema,
+      maxOutputTokens: 300,
+      signal: ctx.signal,
+      system: "You describe a document for a student's library. Be faithful to the text. Answer with JSON only.",
+      parts: [
+        {
+          type: "text",
+          text: `Title: ${source.title}\n\nText (the start of it):\n"""\n${passages.map((p) => p.text).join("\n\n").slice(0, 4000)}\n"""\n\nReturn {"digest": "two or three plain sentences on what this is and who it is for", "keyTerms": [up to 8 important terms]}.`,
+        },
+      ],
+    },
+    DigestSchema,
+    { escalate: false },
+  );
+  if (result.status !== "done") return "queued";
+  await db.sources.update(sourceId, { digest: result.value.digest, keyTerms: result.value.keyTerms });
+  return "ok";
+};
+
+/** The grounded answer must be long enough to be one: an empty or one-line reply is a failed search, said plainly. */
+const MIN_ANSWER = 40;
+
+/**
+ * Read a page with the cloud's URL context and keep its text. No output limit is set: a limit shared with the model's own
+ * thinking is what made the earlier research come back empty with no error.
+ */
+export const fetchPage: JobHandler = async (ctx) => {
+  const sourceId = str(ctx.job.params.sourceId);
+  const url = str(ctx.job.params.url);
+  ctx.report({ done: 0, total: 3, label: "reading the page" });
+  let result;
+  try {
+    result = await runTask({
+      kind: "web.fetch",
+      urlContext: true,
+      urgency: "background",
+      // The job runtime retries and the tray offers Try again: the Kernel must not also hold the call in its own queue.
+      queueIfOffline: false,
+      signal: ctx.signal,
+      system: "You read web pages for a student. Be faithful to the page. Do not add facts it does not contain.",
+      parts: [{ type: "text", text: `Read this page: ${url}\n\nFirst line: the page title. Then reproduce the main readable text of the page as plain paragraphs: no commentary, no navigation or ads, nothing you cannot see on the page. If you cannot read the page, say exactly: COULD NOT READ.` }],
+    });
+  } catch (error) {
+    return fail(sourceId, error instanceof Error ? error.message : "The page could not be read.");
+  }
+  if (result.status !== "done") throw new Error("Waiting for a connection.");
+  const text = result.text.trim();
+  if (text.length < MIN_ANSWER || /COULD NOT READ/i.test(text)) return fail(sourceId, "That page could not be read. It may need a sign-in or block automatic readers.");
+  const [first = "", ...rest] = text.split("\n");
+  await db.transaction("rw", db.sources, db.sourceTexts, async () => {
+    await db.sourceTexts.put({ sourceId, text: rest.join("\n").trim() || text });
+    await db.sources.update(sourceId, { title: first.replace(/^#+\s*/, "").slice(0, 200) || new URL(url).hostname });
+  });
+  await ctx.checkpoint("fetched");
+  await ctx.enqueueChild({ kind: "source.ingest", where: "device", params: { sourceId, title: "Reading the page" } });
+  return "fetched";
+};
+
+/** A grounded web search: the answer becomes the source's text and the sources it rests on are kept with it. */
+export const webSearch: JobHandler = async (ctx) => {
+  const sourceId = str(ctx.job.params.sourceId);
+  const query = str(ctx.job.params.query);
+  ctx.report({ done: 0, total: 3, label: "searching" });
+  let result;
+  try {
+    result = await runTask({
+      kind: "web.search",
+      searchGrounding: true,
+      urgency: "background",
+      queueIfOffline: false,
+      signal: ctx.signal,
+      system: "You research topics for a student with Google Search. Write a clear, factual summary of what the best sources say, in plain paragraphs. Do not invent facts or sources.",
+      parts: [{ type: "text", text: `Topic: ${query}\n\nSummarise what the sources say, in four to eight short paragraphs.` }],
+    });
+  } catch (error) {
+    return fail(sourceId, error instanceof Error ? error.message : "The search did not work.");
+  }
+  if (result.status !== "done") throw new Error("Waiting for a connection.");
+  const text = result.text.trim();
+  const sources = (result.groundingSources ?? []).filter((s) => /^https?:\/\//i.test(s.uri)).slice(0, 30);
+  // The two failures that used to look like success: no answer, or an answer with nothing behind it.
+  if (text.length < MIN_ANSWER) return fail(sourceId, "The search returned no answer. Try wording it differently.");
+  if (sources.length === 0) return fail(sourceId, "The search found no sources to rest the answer on, so it was not saved.");
+  await db.transaction("rw", db.sources, db.sourceTexts, async () => {
+    await db.sourceTexts.put({ sourceId, text });
+    await db.sources.update(sourceId, { grounding: sources.map((s) => ({ uri: s.uri, title: s.title?.slice(0, 200) })) });
+  });
+  await ctx.checkpoint("answered");
+  await ctx.enqueueChild({ kind: "source.ingest", where: "device", params: { sourceId, title: "Reading the results" } });
+  return { sources: sources.length };
+};
+
+export function registerLibraryJobs(jobs: Pick<JobRuntime, "register">): void {
+  jobs.register("source.ingest", ingest);
+  jobs.register("source.digest", digest);
+  jobs.register("web.fetch", fetchPage);
+  jobs.register("web.search", webSearch);
+}
