@@ -55,11 +55,6 @@ describe("VisualBlocks", () => {
     expect(screen.getByText("Second")).toBeTruthy();
   });
 
-  it("says plainly when a block type is not available yet instead of drawing nothing", () => {
-    wrap({ v: 1, blocks: [{ type: "sim", sim: "pendulum", params: { length: 1 } }] });
-    expect(screen.getByText(/Could not draw this sim/)).toBeTruthy();
-  });
-
   it("lazy-loads the chart and keeps its numbers in a table", async () => {
     wrap({ v: 1, blocks: [{ type: "chart", kind: "bar", series: [{ name: "Marks", points: [{ x: "A", y: 3 }, { x: "B", y: 5 }] }] }] });
     await waitFor(() => expect(screen.getByText("Show the numbers")).toBeTruthy(), { timeout: 8000 });

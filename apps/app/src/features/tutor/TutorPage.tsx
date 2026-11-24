@@ -23,7 +23,7 @@ import { MODE_INFO, VISUAL_KINDS, type VisualKind } from "./lib/turn";
 const MODES = Object.keys(MODE_INFO) as TutorMode[];
 const ACTIONS: VisualKind[] = ["diagram", "cards", "quiz", "table", "steps"];
 /** Behind "More": the advanced visuals, collapsed so the row stays short. */
-const MORE_ACTIONS: VisualKind[] = ["plot", "geometry", "code"];
+const MORE_ACTIONS: VisualKind[] = ["plot", "geometry", "code", "mermaid", "sim"];
 
 /** Lite trace as a Trace-shaped chip input: enough for the route chip on a saved answer. */
 function chipTrace(m: StoredMessage): Trace | null {

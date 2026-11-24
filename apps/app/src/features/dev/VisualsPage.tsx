@@ -41,6 +41,13 @@ const FIXTURE = {
       source: "try {\n  const r = await fetch(\"https://example.com\");\n  console.log(\"reached\", r.status);\n} catch (e) {\n  console.log(\"blocked:\", e.name);\n}",
       runnable: true,
     },
+    { type: "mermaid", title: "Login sequence", source: ["sequenceDiagram", "  Student->>App: Open course", "  App->>Device: Ask the tutor", "  Device-->>App: Answer", "  App-->>Student: Show answer"].join("\n") },
+    { type: "sim", title: "Projectile", sim: "projectile", params: { speed: 30, angle: 45 } },
+    { type: "sim", title: "Bubble sort", sim: "sorting", params: { n: 14, seed: 7 } },
+    { type: "sim", title: "Breadth-first search", sim: "graph-search", params: { nodes: 9, seed: 3 } },
+    { type: "sim", title: "LRU cache", sim: "cache", params: { size: 4, seed: 5 } },
+    { type: "sim", title: "Pendulum", sim: "pendulum", params: { length: 1, angle: 40 } },
+    { type: "sim", title: "RC charging", sim: "rc-circuit", params: { resistance: 1000, capacitance: 0.001, voltage: 5 } },
   ],
 };
 

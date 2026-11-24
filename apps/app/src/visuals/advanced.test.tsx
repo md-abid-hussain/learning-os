@@ -8,6 +8,7 @@ import { angleDeg, boundsOf, pointMap } from "./geometryMath";
 import { tokenizeLine } from "./highlight";
 import { niceTicks, samplePlot } from "./plotMath";
 import { buildSandboxDoc, RUN_LIMITS, runCode, SANDBOX_ATTR, SANDBOX_CSP, type RunFrame } from "./sandbox/runner";
+import { cleanMermaidSvg } from "./blocks/MermaidView";
 import { VisualBlocks } from "./VisualBlocks";
 
 /** The renderers are lazy chunks; a full parallel test run can take a few seconds to load them. */
@@ -210,4 +211,19 @@ describe("validation guards for the advanced blocks", () => {
     expect(r.envelope.blocks).toHaveLength(0);
     expect(r.rejected).toHaveLength(5);
   });
+});
+
+describe("mermaid output cleaning", () => {
+  it("drops scripts and event handlers, and refuses CSS that loads a resource", () => {
+    const ok = cleanMermaidSvg('<svg xmlns="http://www.w3.org/2000/svg"><style>.a{fill:#fff}</style><script>alert(1)</script><g onclick="x()"><rect class="a" width="5" height="5"/></g></svg>')!;
+    expect(ok).toContain("<rect");
+    expect(ok).not.toMatch(/script|onclick/);
+    expect(cleanMermaidSvg('<svg xmlns="http://www.w3.org/2000/svg"><style>@import url(https://evil.test/x.css);</style><rect/></svg>')).toBeNull();
+    expect(cleanMermaidSvg('<svg xmlns="http://www.w3.org/2000/svg"><style>.a{background:url(https://evil.test/p.png)}</style><rect/></svg>')).toBeNull();
+  });
+  it("draws a simulation from validated data with its controls", async () => {
+    wrap({ v: 1, blocks: [{ type: "sim", sim: "projectile", params: { speed: 30, angle: 45 } }] });
+    expect(await screen.findByRole("img", { name: /Projectile launched/ }, SLOW)).toBeTruthy();
+    expect(screen.getAllByRole("slider").length).toBe(3);
+  }, 30000);
 });
