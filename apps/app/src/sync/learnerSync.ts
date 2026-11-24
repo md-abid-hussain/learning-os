@@ -1,9 +1,14 @@
 import type { Firestore } from "firebase/firestore";
 import { syncOnce, systemClock, type SyncDeps } from "@learning-os/learner-model";
+import { db as deviceDb } from "@/data/db";
+import { activeWorkspaceId } from "@/data/device";
+import { sampleIds } from "@/data/seed";
 import { learnerStorage } from "@/features/study/lib/store";
 import { setSyncState } from "@/kernel/runtime";
 import { createSyncController, type SyncController } from "./controller";
 import { createFirestoreTransport } from "./firestoreTransport";
+import { createRecordRemote } from "./recordRemote";
+import { syncRecords } from "./recordSync";
 
 /**
  * Learner sync for the signed-in person: one `syncOnce` round when the app starts, when the connection comes back,
@@ -90,7 +95,16 @@ function startRounds(db: Firestore, uid: string, onController: (controller: Sync
     }),
   };
   const controller = createSyncController({
-    run: ({ force }) => syncOnce(deps, { force }),
+    run: async ({ force }) => {
+      const result = await syncOnce(deps, { force });
+      // Courses, sources and threads follow the learner events. Only the Personal workspace syncs (a group's data stays on the device).
+      if (activeWorkspaceId() === null) {
+        const samples = sampleIds();
+        const records = await syncRecords(deviceDb, uid, createRecordRemote(db, uid), { skip: (kind, ref) => (kind === "course" || kind === "pack" ? (kind === "course" ? samples.courses : samples.packs).has(ref) : false) }).catch((error: unknown) => ({ error, failed: 1 }));
+        if (records.failed > 0) result.downloadError ??= records.error;
+      }
+      return result;
+    },
     isOnline: () => navigator.onLine,
     setState: setSyncState,
   });

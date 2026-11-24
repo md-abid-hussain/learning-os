@@ -1,0 +1,283 @@
+import { CourseSchema, MessageSchema, PackSchema, PassageSchema, RECORD_BODY_MAX, SourceSchema, ThreadSchema, recordKey, type Passage, type RecordKind } from "@learning-os/schema";
+import { z } from "zod";
+import { getKv, setKv, type LearningOsDB } from "@/data/db";
+
+/*
+ * Sync of the rebuilt app's own work (courses, unit packs, sources and their passages, tutor threads and messages) to the
+ * signed-in person's account: `users/{uid}/records`, one envelope per record (see `RecordDocSchema`). Guests never run this.
+ *
+ * Last write wins per record. Each device remembers, per record, what the server held when it last looked (a hash of the body
+ * and the clock `rev`). A record whose body differs from that memory is "changed here" and is uploaded with a newer clock; a
+ * record changed on the server and not here is applied to this device; changed on both, this device's edit wins (it is
+ * uploaded after the pull, with a clock above the server's). Deleting leaves a marker so other devices remove it too.
+ * Nothing that fails validation on the way in is stored: a record from another version of the app is skipped, not guessed.
+ * Jobs, build checkpoints and raw source text stay on the device (the results are what sync).
+ */
+
+/** Passages per chunk record: 40 passages of at most 4,000 characters stay under the chunk limit. */
+export const PASSAGES_PER_CHUNK = 40;
+const STATE_KEY = "sync.records";
+const SYNCABLE_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+export interface RemoteRecord {
+  key: string;
+  kind: RecordKind;
+  ref: string;
+  parent?: string;
+  body: string;
+  rev: number;
+  deleted?: boolean;
+  /** The server's time of the write, in epoch ms. */
+  updatedAtMs: number;
+}
+
+export interface RecordRemote {
+  /** Every record written at or after `sinceMs` (server time), oldest first. Reading the same record twice is harmless. */
+  pull(sinceMs: number): Promise<RemoteRecord[]>;
+  push(record: { key: string; kind: RecordKind; ref: string; parent?: string; body: string; rev: number; deleted?: boolean }): Promise<void>;
+}
+
+interface Known {
+  hash: string;
+  rev: number;
+  deleted?: boolean;
+}
+interface State {
+  uid: string;
+  cursor: number;
+  known: Record<string, Known>;
+}
+
+interface Local {
+  kind: RecordKind;
+  ref: string;
+  parent?: string;
+  body: string;
+}
+
+/** A fast, stable, non-cryptographic hash (cyrb53) of a body: only ever compared with itself. */
+function hashOf(text: string): string {
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return `${(h2 >>> 0).toString(16)}${(h1 >>> 0).toString(16)}:${text.length}`;
+}
+
+// ---------------------------------------------------------------- what each record looks like on this device
+
+const CourseRowSchema = z.object({
+  id: z.string().regex(SYNCABLE_ID),
+  title: z.string().max(200),
+  tone: z.enum(["device", "cloud", "warn"]),
+  unitIndex: z.number().int().nonnegative(),
+  unitCount: z.number().int().nonnegative(),
+  unitTitle: z.string().max(300),
+  examAt: z.number().optional(),
+  cardsDue: z.number().int().nonnegative(),
+  weakConcepts: z.array(z.string().max(200)).max(200),
+  updatedAt: z.number(),
+  course: CourseSchema.optional(),
+});
+const PackRowSchema = z.object({
+  id: z.string().regex(SYNCABLE_ID),
+  courseId: z.string().regex(SYNCABLE_ID),
+  unitIndex: z.number().int().nonnegative(),
+  title: z.string().max(300),
+  pack: PackSchema,
+  updatedAt: z.number(),
+});
+const MessageRowSchema = MessageSchema.extend({ threadId: z.string().regex(SYNCABLE_ID), taskId: z.string().max(200).optional() });
+const ChunkSchema = z.array(PassageSchema).min(1).max(PASSAGES_PER_CHUNK);
+
+export interface SyncOptions {
+  /** Records that are the same on every device (the bundled samples) and are not worth uploading. */
+  skip?: (kind: RecordKind, ref: string) => boolean;
+  now?: () => number;
+}
+
+/** Everything on this device that syncs, as bodies keyed by document id. */
+export async function collectLocal(db: LearningOsDB, skip: SyncOptions["skip"] = () => false): Promise<Map<string, Local>> {
+  const out = new Map<string, Local>();
+  const add = (kind: RecordKind, ref: string, body: string, parent?: string) => {
+    if (!SYNCABLE_ID.test(ref) || (parent !== undefined && !SYNCABLE_ID.test(parent)) || skip(kind, parent ?? ref)) return;
+    out.set(recordKey(kind, ref, parent), { kind, ref, parent, body });
+  };
+  for (const row of await db.courses.toArray()) add("course", row.id, JSON.stringify(row));
+  for (const row of await db.packs.toArray()) add("pack", row.id, JSON.stringify(row));
+  for (const row of await db.sources.toArray()) add("source", row.id, JSON.stringify(row));
+  for (const row of await db.threads.toArray()) add("thread", row.id, JSON.stringify(row));
+  for (const row of await db.messages.toArray()) add("message", row.id, JSON.stringify(row), row.threadId);
+  const bySource = new Map<string, Passage[]>();
+  for (const p of await db.passages.toArray()) (bySource.get(p.sourceId) ?? bySource.set(p.sourceId, []).get(p.sourceId)!).push(p);
+  for (const [sourceId, passages] of bySource) {
+    passages.sort((a, b) => a.ord - b.ord);
+    for (let i = 0; i * PASSAGES_PER_CHUNK < passages.length; i++) add("chunk", String(i), JSON.stringify(passages.slice(i * PASSAGES_PER_CHUNK, (i + 1) * PASSAGES_PER_CHUNK)), sourceId);
+  }
+  return out;
+}
+
+/** Store (or, for a deleted marker, remove) one record on this device. Returns the stored body, or null if it was not valid and was skipped. */
+async function applyRemote(db: LearningOsDB, r: RemoteRecord): Promise<{ body: string } | { removed: true } | null> {
+  if (r.deleted) {
+    await removeLocal(db, r);
+    return { removed: true };
+  }
+  let json: unknown;
+  try {
+    json = JSON.parse(r.body);
+  } catch {
+    return null;
+  }
+  switch (r.kind) {
+    case "course": {
+      const row = CourseRowSchema.safeParse(json);
+      if (!row.success || row.data.id !== r.ref) return null;
+      await db.courses.put(row.data);
+      return { body: JSON.stringify(row.data) };
+    }
+    case "pack": {
+      const row = PackRowSchema.safeParse(json);
+      if (!row.success || row.data.id !== r.ref) return null;
+      await db.packs.put(row.data);
+      return { body: JSON.stringify(row.data) };
+    }
+    case "source": {
+      const row = SourceSchema.safeParse(json);
+      if (!row.success || row.data.id !== r.ref) return null;
+      await db.sources.put(row.data);
+      return { body: JSON.stringify(row.data) };
+    }
+    case "thread": {
+      const row = ThreadSchema.safeParse(json);
+      if (!row.success || row.data.id !== r.ref) return null;
+      await db.threads.put(row.data);
+      return { body: JSON.stringify(row.data) };
+    }
+    case "message": {
+      const row = MessageRowSchema.safeParse(json);
+      if (!row.success || row.data.id !== r.ref || row.data.threadId !== r.parent) return null;
+      await db.messages.put(row.data);
+      return { body: JSON.stringify(row.data) };
+    }
+    case "chunk": {
+      const rows = ChunkSchema.safeParse(json);
+      const n = Number(r.ref);
+      if (!rows.success || !r.parent || !Number.isInteger(n) || rows.data.some((p) => p.sourceId !== r.parent)) return null;
+      const sourceId = r.parent;
+      await db.transaction("rw", db.passages, async () => {
+        const have = await db.passages.where("sourceId").equals(sourceId).toArray();
+        const lo = n * PASSAGES_PER_CHUNK;
+        const keep = new Set(rows.data.map((p) => p.id));
+        await db.passages.bulkDelete(have.filter((p) => p.ord >= lo && p.ord < lo + PASSAGES_PER_CHUNK && !keep.has(p.id)).map((p) => p.id));
+        await db.passages.bulkPut(rows.data);
+      });
+      return { body: JSON.stringify(rows.data.slice().sort((a, b) => a.ord - b.ord)) };
+    }
+  }
+}
+
+async function removeLocal(db: LearningOsDB, r: Pick<RemoteRecord, "kind" | "ref" | "parent">): Promise<void> {
+  switch (r.kind) {
+    case "course":
+      return db.courses.delete(r.ref);
+    case "pack":
+      return db.packs.delete(r.ref);
+    case "source":
+      return db.sources.delete(r.ref);
+    case "thread":
+      return db.threads.delete(r.ref);
+    case "message":
+      return db.messages.delete(r.ref);
+    case "chunk": {
+      const lo = Number(r.ref) * PASSAGES_PER_CHUNK;
+      if (!r.parent || !Number.isInteger(lo)) return;
+      await db.passages.where("sourceId").equals(r.parent).filter((p) => p.ord >= lo && p.ord < lo + PASSAGES_PER_CHUNK).delete();
+    }
+  }
+}
+
+export interface RecordSyncResult {
+  pulled: number;
+  pushed: number;
+  /** Records that were refused or could not be sent; they are tried again next round. */
+  failed: number;
+  /** Records from the server that did not validate and were left alone. */
+  skipped: number;
+  /** The first error of the round, for the caller's "attention" state. */
+  error?: unknown;
+}
+
+/** One round: pull what changed on the server, then push what changed here. Never throws for a single bad record. */
+export async function syncRecords(db: LearningOsDB, uid: string, remote: RecordRemote, options: SyncOptions = {}): Promise<RecordSyncResult> {
+  const now = options.now ?? Date.now;
+  const result: RecordSyncResult = { pulled: 0, pushed: 0, failed: 0, skipped: 0 };
+  let state = await getKv<State | null>(STATE_KEY, null, db);
+  // Another person's memory of the server is never reused.
+  if (!state || state.uid !== uid) state = { uid, cursor: 0, known: {} };
+  const save = () => setKv(STATE_KEY, state, db);
+
+  // ---- pull
+  let local = await collectLocal(db, options.skip);
+  const incoming = await remote.pull(state.cursor);
+  for (const r of incoming) {
+    state.cursor = Math.max(state.cursor, r.updatedAtMs);
+    if (options.skip?.(r.kind, r.parent ?? r.ref)) continue;
+    const known = state.known[r.key];
+    if (known && r.rev <= known.rev) continue;
+    const mine = local.get(r.key);
+    const changedHere = known ? (mine ? hashOf(mine.body) !== known.hash : !known.deleted) : mine !== undefined;
+    if (changedHere) {
+      // Edited here too: this device's version is uploaded below with a clock above the server's.
+      state.known[r.key] = { hash: known?.hash ?? "", rev: r.rev, deleted: known?.deleted };
+      continue;
+    }
+    const applied = await applyRemote(db, r);
+    if (!applied) {
+      result.skipped += 1;
+      continue;
+    }
+    result.pulled += 1;
+    state.known[r.key] = "removed" in applied ? { hash: "", rev: r.rev, deleted: true } : { hash: hashOf(applied.body), rev: r.rev };
+  }
+  await save();
+
+  // ---- push
+  local = await collectLocal(db, options.skip);
+  const clock = (known?: Known) => Math.max(now(), (known?.rev ?? 0) + 1);
+  let consecutiveFailures = 0;
+  const send = async (key: string, entry: Local | { kind: RecordKind; ref: string; parent?: string; body: ""; deleted: true }, known?: Known): Promise<void> => {
+    const rev = clock(known);
+    try {
+      await remote.push({ key, kind: entry.kind, ref: entry.ref, parent: entry.parent, body: entry.body, rev, ...("deleted" in entry ? { deleted: true } : {}) });
+      state!.known[key] = "deleted" in entry ? { hash: "", rev, deleted: true } : { hash: hashOf(entry.body), rev };
+      result.pushed += 1;
+      consecutiveFailures = 0;
+    } catch (error) {
+      result.failed += 1;
+      result.error ??= error;
+      consecutiveFailures += 1;
+    }
+  };
+  for (const [key, entry] of local) {
+    if (consecutiveFailures >= 3) break; // the server is refusing or unreachable: stop, the rest waits for the next round
+    const known = state.known[key];
+    if (known && !known.deleted && known.hash === hashOf(entry.body)) continue;
+    // Bigger than the record limit (a very long course): kept on this device only.
+    if (entry.body.length > RECORD_BODY_MAX[entry.kind]) continue;
+    await send(key, entry, known);
+  }
+  for (const [key, known] of Object.entries(state.known)) {
+    if (consecutiveFailures >= 3) break;
+    if (known.deleted || local.has(key)) continue;
+    const [kind, a, b] = key.split("~") as [RecordKind, string, string | undefined];
+    await send(key, { kind, ref: b ?? a!, parent: b === undefined ? undefined : a, body: "", deleted: true }, known);
+  }
+  await save();
+  return result;
+}

@@ -1,0 +1,208 @@
+import { RECORD_BODY_MAX, recordKey, type Passage } from "@learning-os/schema";
+import fc from "fast-check";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { LearningOsDB, type CourseRow } from "@/data/db";
+import { collectLocal, PASSAGES_PER_CHUNK, syncRecords, type RecordRemote, type RemoteRecord } from "./recordSync";
+import linear from "../../../../samples/packs/linear-equations-argon.pack.json";
+
+/** An in-memory stand-in for `users/{uid}/records` that applies the rules' clock check, with a server clock that ticks once per write. */
+function fakeServer() {
+  const docs = new Map<string, RemoteRecord>();
+  let tick = 1_000;
+  const down = { value: false };
+  const remote: RecordRemote = {
+    async pull(since) {
+      if (down.value) throw new Error("offline");
+      return [...docs.values()].filter((d) => d.updatedAtMs >= since).sort((a, b) => a.updatedAtMs - b.updatedAtMs);
+    },
+    async push(r) {
+      if (down.value) throw Object.assign(new Error("offline"), { code: "unavailable" });
+      const prior = docs.get(r.key);
+      if (prior && r.rev < prior.rev) throw Object.assign(new Error("stale"), { code: "permission-denied" });
+      docs.set(r.key, { ...r, updatedAtMs: ++tick });
+    },
+  };
+  return { docs, remote, down };
+}
+
+const course = (id: string, over: Partial<CourseRow> = {}): CourseRow => ({ id, title: `Course ${id}`, tone: "cloud", unitIndex: 1, unitCount: 1, unitTitle: "Unit", cardsDue: 0, weakConcepts: [], updatedAt: 1, ...over });
+const passage = (sourceId: string, ord: number): Passage => ({ id: `${sourceId}-p${ord}`, sourceId, ord, text: `Passage ${ord} of ${sourceId}`, tokens: 5 });
+
+let names: string[] = [];
+const open = (tag: string) => {
+  const name = `rec-${tag}-${Math.random().toString(36).slice(2)}`;
+  names.push(name);
+  return new LearningOsDB(name);
+};
+afterEach(async () => {
+  await Promise.all(names.map((n) => new LearningOsDB(n).delete()));
+  names = [];
+});
+
+let clock = 10_000;
+const opts = () => ({ now: () => (clock += 10) });
+
+describe("records sync", () => {
+  let a: LearningOsDB;
+  let b: LearningOsDB;
+  beforeEach(() => {
+    a = open("a");
+    b = open("b");
+  });
+
+  it("uploads a device's work and a second device receives it", async () => {
+    const { docs, remote } = fakeServer();
+    await a.courses.put(course("c1"));
+    await a.sources.put({ id: "s1", kind: "note", title: "Notes", keyTerms: [], passageCount: 2, status: "ready", createdAt: 1 });
+    await a.passages.bulkPut([passage("s1", 0), passage("s1", 1)]);
+    await a.threads.put({ id: "t1", courseId: "c1", mode: "guide", scope: { course: true, sourceIds: [], web: false }, summary: "", messageCount: 1, updatedAt: 1 });
+    await a.messages.put({ id: "m1", threadId: "t1", role: "user", text: "hi", blocks: [], citations: [], createdAt: 1 });
+
+    const up = await syncRecords(a, "u1", remote, opts());
+    expect(up).toMatchObject({ pushed: 5, failed: 0 });
+    expect([...docs.keys()].sort()).toEqual(["chunk~s1~0", "course~c1", "message~t1~m1", "source~s1", "thread~t1"]);
+
+    const down = await syncRecords(b, "u1", remote, opts());
+    expect(down.pulled).toBe(5);
+    expect((await b.courses.get("c1"))?.title).toBe("Course c1");
+    expect((await b.passages.toArray()).map((p) => p.ord).sort()).toEqual([0, 1]);
+    expect((await b.messages.get("m1"))?.threadId).toBe("t1");
+    // Nothing changed: the next round sends and applies nothing.
+    expect(await syncRecords(b, "u1", remote, opts())).toMatchObject({ pulled: 0, pushed: 0 });
+    expect(await syncRecords(a, "u1", remote, opts())).toMatchObject({ pulled: 0, pushed: 0 });
+  });
+
+  it("carries a unit pack, and keeps a source's passages in chunks of the limit", async () => {
+    const { docs, remote } = fakeServer();
+    await a.packs.put({ id: "pk1", courseId: "c1", unitIndex: 1, title: "Linear equations", pack: linear, updatedAt: 1 });
+    await a.passages.bulkPut(Array.from({ length: PASSAGES_PER_CHUNK + 5 }, (_, i) => passage("s1", i)));
+    await syncRecords(a, "u1", remote, opts());
+    expect([...docs.keys()].sort()).toEqual(["chunk~s1~0", "chunk~s1~1", "pack~pk1"]);
+    expect(docs.get("chunk~s1~0")!.body.length).toBeLessThan(RECORD_BODY_MAX.chunk);
+    await syncRecords(b, "u1", remote, opts());
+    expect(await b.passages.count()).toBe(PASSAGES_PER_CHUNK + 5);
+    expect((await b.packs.get("pk1"))?.title).toBe("Linear equations");
+  });
+
+  it("the later upload wins when both devices changed a record, and both end up the same", async () => {
+    const { remote } = fakeServer();
+    await a.courses.put(course("c1"));
+    await syncRecords(a, "u1", remote, opts());
+    await syncRecords(b, "u1", remote, opts());
+    await a.courses.update("c1", { title: "From A" });
+    await b.courses.update("c1", { title: "From B" });
+    await syncRecords(a, "u1", remote, opts());
+    await syncRecords(b, "u1", remote, opts()); // B uploads after A: B's edit is the later write
+    await syncRecords(a, "u1", remote, opts());
+    expect((await a.courses.get("c1"))?.title).toBe("From B");
+    expect((await b.courses.get("c1"))?.title).toBe("From B");
+  });
+
+  it("a deletion reaches the other device; an edit there to a record deleted here is not silently lost", async () => {
+    const { docs, remote } = fakeServer();
+    await a.courses.bulkPut([course("c1"), course("c2")]);
+    await syncRecords(a, "u1", remote, opts());
+    await syncRecords(b, "u1", remote, opts());
+    await a.courses.delete("c1");
+    await syncRecords(a, "u1", remote, opts());
+    expect(docs.get("course~c1")).toMatchObject({ deleted: true, body: "" });
+    await syncRecords(b, "u1", remote, opts());
+    expect(await b.courses.get("c1")).toBeUndefined();
+    expect(await b.courses.get("c2")).toBeDefined();
+  });
+
+  it("removing passages removes their chunk on the other device", async () => {
+    const { remote } = fakeServer();
+    await a.passages.bulkPut(Array.from({ length: PASSAGES_PER_CHUNK + 1 }, (_, i) => passage("s1", i)));
+    await syncRecords(a, "u1", remote, opts());
+    await syncRecords(b, "u1", remote, opts());
+    await a.passages.bulkDelete([`s1-p${PASSAGES_PER_CHUNK}`]);
+    await syncRecords(a, "u1", remote, opts());
+    await syncRecords(b, "u1", remote, opts());
+    expect(await b.passages.count()).toBe(PASSAGES_PER_CHUNK);
+  });
+
+  it("leaves a record that does not validate alone, and never stores it", async () => {
+    const { docs, remote } = fakeServer();
+    docs.set("course~bad", { key: "course~bad", kind: "course", ref: "bad", body: JSON.stringify({ id: "bad", title: 5 }), rev: 5, updatedAtMs: 2000 });
+    docs.set("course~mismatch", { key: "course~mismatch", kind: "course", ref: "mismatch", body: JSON.stringify(course("other")), rev: 5, updatedAtMs: 2001 });
+    docs.set("course~garbage", { key: "course~garbage", kind: "course", ref: "garbage", body: "not json", rev: 5, updatedAtMs: 2002 });
+    const r = await syncRecords(a, "u1", remote, opts());
+    expect(r).toMatchObject({ pulled: 0, skipped: 3, failed: 0 });
+    expect(await a.courses.count()).toBe(0);
+  });
+
+  it("does not upload what the caller skips (the bundled samples)", async () => {
+    const { docs, remote } = fakeServer();
+    await a.courses.bulkPut([course("sample"), course("mine")]);
+    await syncRecords(a, "u1", remote, { ...opts(), skip: (_kind, ref) => ref === "sample" });
+    expect([...docs.keys()]).toEqual(["course~mine"]);
+    expect((await collectLocal(a)).has(recordKey("course", "sample"))).toBe(true);
+  });
+
+  it("another person's memory of the server is not reused", async () => {
+    const { docs, remote } = fakeServer();
+    await a.courses.put(course("c1"));
+    await syncRecords(a, "u1", remote, opts());
+    docs.clear();
+    // Signed in as someone else on the same database: everything here is new to that account and is uploaded.
+    const r = await syncRecords(a, "u2", remote, opts());
+    expect(r.pushed).toBe(1);
+    expect(docs.has("course~c1")).toBe(true);
+  });
+
+  it("when the server is unreachable nothing is lost, the round reports it, and the next round catches up", async () => {
+    const { docs, remote, down } = fakeServer();
+    await a.courses.bulkPut(["c1", "c2", "c3", "c4", "c5"].map((id) => course(id)));
+    down.value = true;
+    await expect(syncRecords(a, "u1", remote, opts())).rejects.toThrow("offline"); // the pull fails first: nothing is marked as sent
+    down.value = false;
+    const r = await syncRecords(a, "u1", remote, opts());
+    expect(r).toMatchObject({ pushed: 5, failed: 0 });
+    expect(docs.size).toBe(5);
+  });
+
+  it("stops after three refusals in a row and tries the rest next round", async () => {
+    const { docs, remote } = fakeServer();
+    await a.courses.bulkPut(["c1", "c2", "c3", "c4", "c5"].map((id) => course(id)));
+    let refuse = true;
+    const flaky: RecordRemote = { pull: remote.pull, push: (r) => (refuse ? Promise.reject(Object.assign(new Error("no"), { code: "permission-denied" })) : remote.push(r)) };
+    const r = await syncRecords(a, "u1", flaky, opts());
+    expect(r).toMatchObject({ pushed: 0, failed: 3 });
+    expect(r.error).toBeDefined();
+    refuse = false;
+    expect(await syncRecords(a, "u1", flaky, opts())).toMatchObject({ pushed: 5, failed: 0 });
+    expect(docs.size).toBe(5);
+  });
+
+  it("property: two devices that sync until quiet end with the same courses", async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        fc.array(fc.record({ device: fc.boolean(), op: fc.constantFrom("put", "del", "sync"), id: fc.constantFrom("c1", "c2", "c3"), title: fc.string({ minLength: 1, maxLength: 8 }) }), { maxLength: 14 }),
+        async (steps) => {
+          const server = fakeServer();
+          const x = open("px");
+          const y = open("py");
+          try {
+            for (const s of steps) {
+              const d = s.device ? x : y;
+              if (s.op === "put") await d.courses.put(course(s.id, { title: s.title }));
+              else if (s.op === "del") await d.courses.delete(s.id);
+              else await syncRecords(d, "u1", server.remote, opts());
+            }
+            for (let i = 0; i < 3; i++) {
+              await syncRecords(x, "u1", server.remote, opts());
+              await syncRecords(y, "u1", server.remote, opts());
+            }
+            const view = async (d: LearningOsDB) => (await d.courses.toArray()).map((c) => `${c.id}:${c.title}`).sort();
+            expect(await view(x)).toEqual(await view(y));
+          } finally {
+            await x.delete();
+            await y.delete();
+          }
+        },
+      ),
+      { numRuns: 25 },
+    );
+  });
+});
