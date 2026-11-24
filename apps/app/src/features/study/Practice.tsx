@@ -1,7 +1,7 @@
 import type { Trace } from "@learning-os/kernel";
 import type { Question } from "@learning-os/schema";
 import { CircleCheck, CircleDashed, CircleX, Lightbulb } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import { CountUp, Reveal, ShimmerLines } from "@/components/fx";
 import { Markdown } from "@/components/content/Markdown";
@@ -12,7 +12,7 @@ import { announce } from "@/kernel/live";
 import { trackedKernel } from "@/kernel/runtime";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
-import { gradeTask, hintHasWrongSum, hintTask, tidyHint, type CriterionStatus } from "./lib/grading";
+import { hintHasWrongSum, hintTask, tidyHint, type CriterionStatus } from "./lib/grading";
 import { chooseHint } from "./lib/hintLeak";
 import { markMcq, markNumeric, optionLetter } from "./lib/marking";
 import { packPassages } from "./lib/passages";
@@ -30,6 +30,10 @@ type Outcome = "correct" | "partial" | "incorrect";
  */
 export function Component() {
   const { setId } = useParams();
+  return <PracticeSession key={setId ?? "all"} setId={setId} />;
+}
+
+function PracticeSession({ setId }: { setId: string | undefined }) {
   const { pack, base, state } = usePack();
   useTitle(`Practice · ${pack.title}`);
   // The set is picked once when the session opens, so it does not reshuffle under the learner as their answers change it.
@@ -79,7 +83,7 @@ function Summary({ title, results, base }: { title: string; results: Outcome[]; 
     <Reveal className="flex max-w-[720px] flex-col items-start gap-4 pt-4">
       <h1 className="font-serif text-h2">{title}: done</h1>
       <p className="text-body text-ink-2">
-        <CountUp value={correct} /> of {results.length} right first time. Every answer is saved: the questions you missed come back as cards, and your map updates.
+        <CountUp value={correct} /> of {results.length} right. Every answer is saved: the questions you missed come back as cards, and your map updates.
       </p>
       <div className="flex gap-3">
         <Button asChild>
@@ -111,6 +115,7 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
   const [deviceHint, setDeviceHint] = useState<{ text: string; trace: Trace | null } | "none" | null>(null);
   const [askingHint, setAskingHint] = useState(false);
   const [shown, setShown] = useState(false);
+  const lastWrong = useRef<string | null>(null);
   const written = question.type === "short" || question.type === "long";
   const locked = outcome !== null || shown;
 
@@ -134,6 +139,12 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
       const marked = markNumeric(question, text);
       if (marked.detail === "no-number") return setError("We could not read a number in that. Write just the number, for example 12 or 3.5.");
       if (marked.outcome === "correct") return finish("correct");
+      // The same wrong number again is nothing new to count.
+      if (lastWrong.current === text.trim()) {
+        announce("Not quite.");
+        return;
+      }
+      lastWrong.current = text.trim();
       // A wrong number is logged and the question stays open: a hint, another try, or the answer.
       void log("answered", { outcome: "incorrect", confidence: 1 });
       setWrongNumber(true);
@@ -154,6 +165,10 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
     pending.current = null;
     if (waiting) void log("answered", waiting);
   };
+  // Leaving the question by any route writes the grade that was waiting.
+  const flushRef = useRef(flush);
+  flushRef.current = flush;
+  useEffect(() => () => flushRef.current(), []);
 
   const cloud = async () => {
     const grade = await grader.checkInCloud(text);
@@ -345,7 +360,7 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
               );
             })}
           </ul>
-          {grading.cloud !== "done" && (
+          {grading.cloud !== "done" && grading.grade.lowConfidence && grading.trace.target === "device" && (
             <Button variant="outline" size="sm" className="self-start" disabled={grading.cloud === "checking"} onClick={() => void cloud()}>
               {grading.cloud === "checking" ? "Asking the cloud…" : "Check with the cloud"}
             </Button>
@@ -382,4 +397,3 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
   );
 }
 
-void gradeTask;
