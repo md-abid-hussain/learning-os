@@ -1,4 +1,5 @@
-import type { CourseRow, JobRow } from "./db";
+import type { Job } from "@learning-os/schema";
+import type { CourseRow } from "./db";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -15,7 +16,7 @@ export interface Suggestion {
 
 export interface HomeModel {
   next: NextUp | null;
-  running: JobRow[];
+  running: Job[];
   suggestions: Suggestion[];
   /** Captures waiting from the extension inbox (P10 supplies the count). */
   capturesWaiting: number;
@@ -53,11 +54,11 @@ export function suggest(next: NextUp | null, capturesWaiting: number): Suggestio
   return out.slice(0, 3);
 }
 
-export function deriveHome(courses: readonly CourseRow[], jobs: readonly JobRow[], now: number, capturesWaiting = 0): HomeModel {
+export function deriveHome(courses: readonly CourseRow[], jobs: readonly Job[], now: number, capturesWaiting = 0): HomeModel {
   const next = pickNext(courses, now);
   return {
     next,
-    running: jobs.filter((j) => j.status === "running" || j.status === "queued").sort((a, b) => b.updatedAt - a.updatedAt),
+    running: jobs.filter((j) => j.state === "running" || j.state === "queued").sort((a, b) => b.updatedAt - a.updatedAt),
     suggestions: suggest(next, capturesWaiting),
     capturesWaiting,
   };

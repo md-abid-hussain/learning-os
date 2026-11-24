@@ -42,8 +42,8 @@ describe("deriveHome", () => {
   });
   it("lists only running or queued jobs and the extension captures", () => {
     const m = deriveHome(sampleCourses(NOW), [
-      { id: "a", title: "A", route: "cloud", status: "running", progress: 0.2, updatedAt: 2 },
-      { id: "b", title: "B", route: "device", status: "done", progress: 1, updatedAt: 3 },
+      { id: "a", kind: "unit.build", params: {}, state: "running", progress: { done: 1, total: 5, label: "" }, where: "cloud", attempts: 1, createdAt: 1, updatedAt: 2 },
+      { id: "b", kind: "suggest", params: {}, state: "done", progress: { done: 1, total: 1, label: "" }, where: "device", attempts: 1, createdAt: 1, updatedAt: 3 },
     ], NOW, 2);
     expect(m.running.map((j) => j.id)).toEqual(["a"]);
     expect(m.suggestions.some((s) => s.id === "captures")).toBe(true);
