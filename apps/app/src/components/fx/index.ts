@@ -18,3 +18,4 @@ export { HoverBorderGradient } from "./HoverBorderGradient";
 export { StreamText } from "./StreamText";
 export { ShimmerLines } from "./ShimmerLines";
 export { PulseBeam } from "./PulseBeam";
+export { InView } from "./InView";
