@@ -131,6 +131,7 @@ describe("cloud-only features", () => {
               { segment: { endIndex: 3 }, groundingChunkIndices: [0] },
               { groundingChunkIndices: [1] },
             ],
+            searchEntryPoint: { renderedContent: "<div class=\"container\">Search Google</div>" },
           },
         },
       ],
@@ -141,6 +142,8 @@ describe("cloud-only features", () => {
     const result = await adapter.generate(cloudReq({ searchGrounding: true }));
     expect(result.groundingSources).toEqual([{ uri: "https://example.org/a", title: "A" }, { uri: "https://example.org/b" }]);
     expect(result.groundingSupports).toEqual([{ end: 7, sources: [0, 1] }]);
+    // Google's Search suggestions come back untouched, to be shown beside the answer.
+    expect(result.searchEntryPoint).toBe('<div class="container">Search Google</div>');
   });
 
   it("returns the sandbox's code runs, paired with their code, next to the answer text", async () => {

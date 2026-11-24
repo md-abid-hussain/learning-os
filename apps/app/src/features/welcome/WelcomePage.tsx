@@ -3,6 +3,7 @@ import { useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 import { AuroraBackdrop, GradientText, HoverBorderGradient, InView, SpotlightCard } from "@/components/fx";
 import { Button } from "@/components/ui/button";
+import { Toaster } from "@/components/ui/toaster";
 import { ProductMark, Wordmark } from "@/shell/ProductMark";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
@@ -180,6 +181,7 @@ export function Component() {
         </section>
       </main>
 
+      <Toaster />
       <footer className="border-t border-line py-8 text-center text-small text-ink-2">Learning OS · built with Firebase AI Logic, Gemma 4 and Gemini</footer>
     </div>
   );

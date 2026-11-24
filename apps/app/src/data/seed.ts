@@ -91,3 +91,9 @@ export async function seedIfEmpty(database: LearningOsDB = db, now = Date.now(),
   });
   return true;
 }
+
+/** The ids of the bundled sample courses and packs. They are the same on every device, so they are never uploaded to an account. */
+export function sampleIds(source: Record<string, unknown> = files): { courses: Set<string>; packs: Set<string> } {
+  const { courses, rows } = planSeed(parseSeedPacks(source), 0);
+  return { courses: new Set(courses.map((c) => c.id)), packs: new Set(rows.map((r) => r.id)) };
+}

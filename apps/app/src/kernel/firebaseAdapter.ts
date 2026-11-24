@@ -404,6 +404,7 @@ export function createFirebaseAdapter(ai: AI, models: () => ModelNames, options:
         ...(calls.length ? { functionCalls: calls } : {}),
         ...(sources.length ? { groundingSources: sources } : {}),
         ...(sources.length && supports.length ? { groundingSupports: supports } : {}),
+        ...(grounding?.searchEntryPoint?.renderedContent ? { searchEntryPoint: grounding.searchEntryPoint.renderedContent } : {}),
         ...(executions.length ? { codeExecutions: executions } : {}),
       };
       }

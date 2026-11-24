@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import { ShimmerLines, StreamText } from "@/components/fx";
 import { Markdown } from "@/components/content/Markdown";
+import { StoredSearchSuggestions } from "@/components/SearchSuggestions";
 import { Button } from "@/components/ui/button";
 import { db } from "@/data/db";
 import { ResultChip } from "@/features/route";
@@ -221,6 +222,7 @@ function TutorMessage({ message, titles, tutor }: { message: StoredMessage; titl
         <Markdown>{message.text.replace(/\[P(\d+)\]/g, "")}</Markdown>
       </div>
       {message.blocks.length > 0 && <VisualBlocks input={{ v: 1, blocks: message.blocks }} />}
+      {message.citations.some((c) => c.webUrl) && <StoredSearchSuggestions id={message.id} />}
       {message.citations.length > 0 && (
         <ul className="flex flex-wrap gap-2" aria-label="Sources">
           {message.citations.map((c, i) => (

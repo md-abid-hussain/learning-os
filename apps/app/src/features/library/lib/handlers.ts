@@ -3,6 +3,7 @@ import { runStructured } from "@learning-os/kernel";
 import { z } from "zod";
 import { db } from "@/data/db";
 import { getRuntimeState, runTask, trackedKernel } from "@/kernel/runtime";
+import { saveSearchEntry } from "@/components/SearchSuggestions";
 import { cpu } from "@/workers/cpu";
 import { bm25Retriever } from "./retriever";
 
@@ -161,6 +162,7 @@ export const webSearch: JobHandler = async (ctx) => {
     await db.sourceTexts.put({ sourceId, text });
     await db.sources.update(sourceId, { grounding: sources.map((s) => ({ uri: s.uri, title: s.title?.slice(0, 200) })) });
   });
+  await saveSearchEntry(sourceId, result.searchEntryPoint);
   await ctx.checkpoint("answered");
   await ctx.enqueueChild({ kind: "source.ingest", where: "device", params: { sourceId, title: "Reading the results" } });
   return { sources: sources.length };
