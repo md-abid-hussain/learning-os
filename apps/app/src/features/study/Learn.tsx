@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { AskSheet } from "./AskSheet";
 import { learnPath, listenPath, practicePath, teachBackPath } from "./lib/paths";
 import { usePack } from "./PackLayout";
+import { DrawThis } from "./ui/DrawThis";
 import { WorkedExample } from "./ui/WorkedExample";
 
 const LEVELS = [
@@ -153,6 +154,8 @@ export function Component() {
         <Reveal index={1} className="text-[17px] leading-8">
           <Markdown>{concept.explanations[level]}</Markdown>
         </Reveal>
+
+        <DrawThis text={concept.explanations[level]} topic={concept.title} resetKey={`${conceptId}:${level}`} />
 
         {diagrams.map((d) => (
           <Diagram key={d.id} diagram={d} />
