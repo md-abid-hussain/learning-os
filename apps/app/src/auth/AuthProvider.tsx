@@ -7,6 +7,7 @@ import {
   onAuthStateChanged,
   sendSignInLinkToEmail,
   signInAnonymously,
+  signInWithCredential,
   signInWithEmailLink,
   signInWithPopup,
   signOut,
@@ -64,6 +65,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let signingIn = false;
     return onAuthStateChanged(auth, (next) => {
       if (next) {
+        signingIn = false;
         void reconcileDevice(next, db).then((r) => {
           // A different person's database is opened by reloading, so every screen reads the right one.
           if (r.change === "switched") location.reload();
@@ -76,6 +78,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       clearSessionState();
       setUser(null);
+      setStatus("loading");
       if (signingIn) return;
       signingIn = true;
       signInAnonymously(auth).catch((e: unknown) => {
@@ -111,7 +114,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       upgradeWithGoogle: () =>
         run(async () => {
           if (!auth?.currentUser) return;
-          await linkWithPopup(auth.currentUser, new GoogleAuthProvider());
+          try {
+            await linkWithPopup(auth.currentUser, new GoogleAuthProvider());
+          } catch (e) {
+            // This Google account already has an account: sign in to it; the guest's work is copied across.
+            const credential = classify(e).detail?.credential;
+            if (!credential) throw e;
+            await signInWithCredential(auth, credential);
+            return;
+          }
           await refresh();
         }),
       sendEmailLink: (email, options) =>
@@ -128,7 +139,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         run(async () => {
           if (!auth) return;
           if (options?.linkGuest && auth.currentUser?.isAnonymous) {
-            await linkWithCredential(auth.currentUser, EmailAuthProvider.credentialWithLink(email, href));
+            const credential = EmailAuthProvider.credentialWithLink(email, href);
+            try {
+              await linkWithCredential(auth.currentUser, credential);
+            } catch (e) {
+              // This address already has an account: sign in to it; the guest's work is copied across.
+              if (classify(e).failure !== "exists") throw e;
+              await signInWithCredential(auth, credential);
+              storage.remove(EMAIL_KEY);
+              return;
+            }
             await refresh();
           } else {
             await signInWithEmailLink(auth, email, href);

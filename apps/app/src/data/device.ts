@@ -28,10 +28,37 @@ export function deviceOwner(): DeviceOwner | null {
   }
 }
 
+const MAP_KEY = "los.dbByUid";
+
+function dbMap(): Record<string, string> {
+  try {
+    const v = JSON.parse(storage.get(MAP_KEY) ?? "{}") as unknown;
+    return v && typeof v === "object" ? (v as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function rememberDb(uid: string, dbName: string | null): void {
+  const map = dbMap();
+  if (dbName) map[uid] = dbName;
+  else delete map[uid];
+  storage.set(MAP_KEY, JSON.stringify(map));
+}
+
+/** Forget which database a person had (their data was deleted). */
+export const forgetDb = (uid: string): void => rememberDb(uid, null);
+
 export function setDeviceOwner(owner: DeviceOwner | null, dbName?: string): void {
-  if (owner) storage.set(OWNER_KEY, JSON.stringify(owner));
-  else storage.remove(OWNER_KEY);
+  if (owner) {
+    storage.set(OWNER_KEY, JSON.stringify(owner));
+    // Remember where this person's data lives, so signing back in finds it (the first person's is the plain name).
+    rememberDb(owner.uid, dbName ?? activeDbName());
+  } else storage.remove(OWNER_KEY);
   if (dbName) storage.set(NAME_KEY, dbName);
 }
 
 export const dbNameFor = (uid: string): string => `${BASE_DB}-${uid}`;
+
+/** The database a person already has on this device, or the one they will get. */
+export const dbNameForUid = (uid: string): string => dbMap()[uid] ?? dbNameFor(uid);
