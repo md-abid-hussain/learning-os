@@ -2,11 +2,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Markdown from "react-markdown";
 import { KernelError, runStructured, type DoneResult } from "@learning-os/kernel";
 import { PENDING_KEY, type PendingRequest } from "../request";
-import { appCheckState, getKernel, prepareDevice, refreshDevice, withPrivacy, type DeviceStatus } from "../runtime";
+import { getKernel, refreshDevice, withPrivacy, type DeviceStatus } from "../runtime";
+import { PagePanel } from "./PagePanel";
+import { InboxPanel } from "./InboxPanel";
+import { DeviceNote, GetModel, SAFE_MARKDOWN, WEB_APP, Where } from "./shared";
 import { addSaved, loadSaved, noteBody, saveSaved } from "../saved";
 import { explainSelection, quizSelection, QuizSchema, type Quiz } from "../tasks";
-
-const WEB_APP = import.meta.env.VITE_WEB_APP_URL || "https://learning-os-ai.web.app";
 
 type Run =
   | { state: "idle" }
@@ -15,81 +16,73 @@ type Run =
   | { state: "needs-cloud" }
   | { state: "error"; message: string };
 
-/** Model output is untrusted: no remote images (a request to a stranger) and no links (a click would navigate the panel). */
-const SAFE_MARKDOWN = { disallowedElements: ["img"], components: { a: ({ children }: { children?: React.ReactNode }) => <>{children}</> } };
-
 /** A request older than this was made in an earlier visit; opening the panel from the toolbar must not replay it. */
 const FRESH_MS = 2 * 60_000;
 
 const OFFLINE = "You're offline, so this is waiting. Try again when you're back online.";
 
+type Tab = "page" | "inbox" | "selection";
+
 export function App() {
   const [pending, setPending] = useState<PendingRequest | null>(null);
   const [device, setDevice] = useState<DeviceStatus>("checking");
+  const [tab, setTab] = useState<Tab>("page");
+  const [focusId, setFocusId] = useState<string | null>(null);
 
   useEffect(() => {
     void refreshDevice().then(setDevice);
     void chrome.storage.session.get(PENDING_KEY).then((s) => {
       const found = s[PENDING_KEY] as PendingRequest | undefined;
-      setPending(found && Date.now() - found.at < FRESH_MS ? found : null);
+      if (found && Date.now() - found.at < FRESH_MS) {
+        setPending(found);
+        setTab("selection");
+      }
     });
     const onChange = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
-      if (area === "session" && changes[PENDING_KEY]) setPending((changes[PENDING_KEY].newValue as PendingRequest | undefined) ?? null);
+      if (area === "session" && changes[PENDING_KEY]) {
+        const next = (changes[PENDING_KEY].newValue as PendingRequest | undefined) ?? null;
+        setPending(next);
+        if (next) setTab("selection");
+      }
     };
     chrome.storage.onChanged.addListener(onChange);
     return () => chrome.storage.onChanged.removeListener(onChange);
   }, []);
 
+  const tabs: { id: Tab; label: string }[] = [
+    { id: "page", label: "This page" },
+    { id: "inbox", label: "Inbox" },
+    ...(pending ? [{ id: "selection" as const, label: "Selection" }] : []),
+  ];
+
   return (
     <main>
       <h1>Learning OS</h1>
-      {!pending ? (
-        <section className="card">
-          <strong>Highlight text on the page</strong>
-          <p className="small muted">Then right-click it and choose Explain this, Quiz me on this or Save to library.</p>
-          <DeviceNote device={device} />
-        </section>
-      ) : (
-        <Passage key={pending.at} pending={pending} device={device} />
-      )}
+      <div role="tablist" aria-label="Learning OS" className="tabs">
+        {tabs.map((t) => (
+          <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>
+            {t.label}
+          </button>
+        ))}
+      </div>
+      {tab === "page" && <PagePanel device={device} onDevice={setDevice} focusId={focusId} onClearFocus={() => setFocusId(null)} />}
+      {tab === "inbox" && <InboxPanel
+          onOpen={(id) => {
+            setFocusId(id);
+            setTab("page");
+          }}
+        />}
+      {tab === "selection" &&
+        (pending ? (
+          <Passage key={pending.at} pending={pending} device={device} />
+        ) : (
+          <section className="card">
+            <strong>Highlight text on the page</strong>
+            <p className="small muted">Then right-click it and choose Explain this, Quiz me on this or Save to library.</p>
+            <DeviceNote device={device} />
+          </section>
+        ))}
     </main>
-  );
-}
-
-/** Gets Chrome's on-device model (a few gigabytes). Needs a click: Chrome only starts the download from one. */
-function GetModel({ onDone }: { onDone?: () => void }) {
-  const [progress, setProgress] = useState<number | null>(null);
-  const [failed, setFailed] = useState(false);
-  const go = async () => {
-    setFailed(false);
-    setProgress(0);
-    try {
-      await prepareDevice(setProgress);
-      onDone?.();
-    } catch {
-      setFailed(true);
-    }
-    setProgress(null);
-  };
-  return (
-    <div className="row" aria-live="polite">
-      <button onClick={() => void go()} disabled={progress !== null}>
-        {progress === null ? "Get the on-device model" : `Getting it: ${Math.round(progress * 100)}%`}
-      </button>
-      {failed && <span className="small error">It did not finish. Check your free disk space and try again.</span>}
-    </div>
-  );
-}
-
-function DeviceNote({ device }: { device: DeviceStatus }) {
-  if (device === "ready" || device === "checking") return null;
-  return device === "downloadable" || device === "downloading" ? (
-    <>
-      <p className="small muted">This browser has not got the on-device model yet. It is a few gigabytes, once.</p>
-      <GetModel />
-    </>
-  ) : (
-    <p className="small muted">This browser can't run the on-device model.</p>
   );
 }
 
@@ -183,27 +176,6 @@ function Ask({ pending, device }: { pending: PendingRequest; device: DeviceStatu
       )}
       {run.state === "done" && run.quiz && <QuizView quiz={run.quiz} />}
     </section>
-  );
-}
-
-function Where({ trace }: { trace: DoneResult["trace"] }) {
-  const onDevice = trace.target === "device";
-  return (
-    <details>
-      <summary className="chip" aria-label={`${onDevice ? "On this device" : "In the cloud"}. Show details`}>
-        {onDevice ? "On this device" : "In the cloud"}
-      </summary>
-      <dl className="small muted">
-        <dt>Reason</dt>
-        <dd>{trace.reason}</dd>
-        <dt>First word</dt>
-        <dd>{trace.firstChunkMs === null ? "n/a" : `${Math.round(trace.firstChunkMs)} ms`}</dd>
-        <dt>Total</dt>
-        <dd>{Math.round(trace.latencyMs)} ms</dd>
-        <dt>App Check</dt>
-        <dd>{appCheckState()}</dd>
-      </dl>
-    </details>
   );
 }
 
