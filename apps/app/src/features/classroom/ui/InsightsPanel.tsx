@@ -102,7 +102,7 @@ function Body({ cls }: { cls: ClassView }) {
                 <p className="text-caption text-ink-2">{LEVEL_NAME.map((n, i) => `${i} ${n}`).join(" · ")} · – not opened</p>
                 <Button variant="ghost" size="sm" onClick={() => download(`${membership.name}-mastery.csv`, insightsCsv(insights))}>Export</Button>
               </div>
-              <Heatmap insights={insights} caption={`${membership.name} mastery by concept. Numbers are mastery levels from 0 to 4.`} />
+              <Heatmap key={packId + insights.rows.length} insights={insights} caption={`${membership.name} mastery by concept. Numbers are mastery levels from 0 to 4.`} />
             </>
           )}
           {insights.inactive.length > 0 && (
