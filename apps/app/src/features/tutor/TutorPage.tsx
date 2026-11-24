@@ -1,0 +1,267 @@
+import type { TutorMode } from "@learning-os/kernel";
+import type { Trace } from "@learning-os/kernel";
+import { ArrowUp, Globe, RotateCw, Square, Trash2 } from "lucide-react";
+import { Popover } from "radix-ui";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useParams } from "react-router";
+import { ShimmerLines, StreamText } from "@/components/fx";
+import { Markdown } from "@/components/content/Markdown";
+import { Button } from "@/components/ui/button";
+import { db } from "@/data/db";
+import { ResultChip } from "@/features/route";
+import { reasonSentence } from "@/features/route/model";
+import { useTitle } from "@/lib/useTitle";
+import { cn } from "@/lib/utils";
+import { VisualBlocks } from "@/visuals/VisualBlocks";
+import { useLiveQuery } from "dexie-react-hooks";
+import { useTutor, type StoredMessage } from "./lib/useTutor";
+import { MODE_INFO, VISUAL_KINDS, type VisualKind } from "./lib/turn";
+
+const MODES = Object.keys(MODE_INFO) as TutorMode[];
+const ACTIONS: VisualKind[] = ["diagram", "cards", "quiz", "table", "steps"];
+
+/** Lite trace as a Trace-shaped chip input: enough for the route chip on a saved answer. */
+function chipTrace(m: StoredMessage): Trace | null {
+  if (!m.trace) return null;
+  return { taskId: m.taskId ?? m.id, kind: "tutor.turn", target: m.trace.target, plannedTarget: m.trace.target, mode: "PREFER_ON_DEVICE", modelClass: m.trace.target === "device" ? "device" : "cloudSmart", reason: m.trace.reason as Trace["reason"], chunked: false, fellBack: false, startedAt: m.createdAt, firstChunkMs: null, latencyMs: m.trace.latencyMs ?? 0, inTokensEst: 0, outTokensEst: 0 };
+}
+
+/** The course tutor: four modes, what it can see, a web switch, cited answers that can be drawn, per-message route and "run the other way". */
+export function Component() {
+  const { courseId = null } = useParams();
+  const course = useLiveQuery(async () => (courseId ? ((await db.courses.get(courseId)) ?? null) : null), [courseId]);
+  const tutor = useTutor(courseId);
+  useTitle(course ? `Tutor · ${course.title}` : "Tutor");
+  const [draft, setDraft] = useState("");
+  const end = useRef<HTMLDivElement>(null);
+  const busy = tutor.pending?.phase === "searching" || tutor.pending?.phase === "answering";
+
+  useEffect(() => {
+    // A block body: an effect must return nothing or a cleanup, and newer browsers return a promise from scrollIntoView.
+    end.current?.scrollIntoView({ block: "end", behavior: "smooth" });
+  }, [tutor.messages.length, tutor.pending]);
+
+  const starters = useMemo(() => {
+    const titles = [...tutor.titles.values()];
+    return titles.slice(0, 3).map((t) => ({ mode: "explain" as TutorMode, text: `Explain ${t.toLowerCase()} to me` }));
+  }, [tutor.titles]);
+
+  const submit = () => {
+    const text = draft.trim();
+    if (!text || busy) return;
+    setDraft("");
+    void tutor.send(text);
+  };
+
+  return (
+    <div className="mx-auto flex min-h-[calc(100dvh-10rem)] max-w-[820px] flex-col gap-5">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="font-serif text-h2">Tutor</h1>
+          <p className="text-small text-ink-2">
+            {courseId ? (
+              <>
+                Sees the units of <Link to={`/course/${courseId}`} className="underline underline-offset-2">{course?.title ?? "this course"}</Link>
+              </>
+            ) : (
+              "Sees everything you have added"
+            )}
+            {tutor.titles.size > 0 ? ` (${tutor.titles.size} ${tutor.titles.size === 1 ? "source" : "sources"})` : ""}
+          </p>
+        </div>
+        {tutor.messages.length > 0 && (
+          <Button variant="ghost" size="sm" onClick={() => void tutor.clear()}>
+            <Trash2 aria-hidden="true" className="size-4" /> New conversation
+          </Button>
+        )}
+      </header>
+
+      <div role="radiogroup" aria-label="Tutor mode" className="flex flex-wrap gap-2">
+        {MODES.map((m) => (
+          <button key={m} type="button" role="radio" aria-checked={tutor.mode === m} title={MODE_INFO[m].hint} onClick={() => tutor.setMode(m)} className={cn("h-10 rounded-full px-4 text-small font-medium transition-colors", tutor.mode === m ? "bg-ink text-paper" : "border border-line hover:bg-surface-2")}>
+            {MODE_INFO[m].label}
+          </button>
+        ))}
+      </div>
+      <p className="-mt-2 text-small text-ink-2">{MODE_INFO[tutor.mode].hint}.</p>
+
+      <section aria-label="Conversation" aria-live="polite" className="flex flex-1 flex-col gap-5">
+        {tutor.loaded && tutor.messages.length === 0 && !tutor.pending && (
+          <div className="flex flex-col gap-3 rounded-card border border-dashed border-line p-6">
+            <p className="text-body text-ink-2">
+              {tutor.titles.size === 0 ? "There is nothing to study from yet. Build a unit or add a source to the Library, then ask here." : "Ask about anything in this course. Answers cite the passages they came from, and you can turn any answer into a diagram, flashcards or a quiz."}
+            </p>
+            {starters.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {starters.map((s) => (
+                  <button key={s.text} type="button" onClick={() => void tutor.send(s.text)} className="h-10 rounded-full border border-line bg-surface px-4 text-small hover:bg-surface-2">
+                    {s.text}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {tutor.messages.map((m) => (m.role === "user" ? <UserBubble key={m.id} text={m.text} /> : <TutorMessage key={m.id} message={m} titles={tutor.titles} tutor={tutor} />))}
+
+        {tutor.pending?.phase === "searching" && (
+          <div>
+            <p className="mb-2 text-small text-ink-2">Looking through the course…</p>
+            <ShimmerLines lines={2} />
+          </div>
+        )}
+        {tutor.pending?.phase === "answering" && (
+          <div className="flex flex-col gap-2">
+            <p className="text-small text-ink-2">
+              {tutor.pending.target === "device" ? "Thinking on this device…" : "Asking the cloud…"} Read {tutor.pending.sources} passages.
+            </p>
+            {tutor.pending.text ? (
+              <div className="whitespace-pre-wrap text-body leading-7">
+                <StreamText text={tutor.pending.text} />
+              </div>
+            ) : (
+              <ShimmerLines lines={3} />
+            )}
+          </div>
+        )}
+        {tutor.pending?.phase === "failed" && <p className="rounded-card border border-line p-4 text-danger">{tutor.pending.reason}</p>}
+        <div ref={end} />
+      </section>
+
+      <form
+        className="sticky bottom-3 flex flex-col gap-2 rounded-sheet border border-line bg-surface p-3 shadow-float"
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit();
+        }}
+      >
+        <label htmlFor="tutor-q" className="sr-only">
+          Message the tutor
+        </label>
+        <textarea
+          id="tutor-q"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              submit();
+            }
+          }}
+          rows={2}
+          maxLength={4000}
+          placeholder={tutor.mode === "check" ? "Paste or type your working…" : tutor.mode === "quiz" ? "Say what to be quizzed on, or just say go…" : "Ask the tutor…"}
+          className="resize-none bg-transparent px-2 py-1 text-body outline-none"
+        />
+        <div className="flex items-center justify-between gap-3">
+          <label className="inline-flex cursor-pointer items-center gap-2 text-small text-ink-2">
+            <input type="checkbox" checked={tutor.web} onChange={(e) => tutor.toggleWeb(e.target.checked)} className="size-4" />
+            <Globe aria-hidden="true" className="size-4" /> Search the web too
+          </label>
+          {busy ? (
+            <Button type="button" variant="outline" size="sm" onClick={tutor.stop}>
+              <Square aria-hidden="true" className="size-3.5" /> Stop
+            </Button>
+          ) : (
+            <Button type="submit" size="icon" disabled={!draft.trim()} aria-label="Send">
+              <ArrowUp aria-hidden="true" className="size-5" />
+            </Button>
+          )}
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function UserBubble({ text }: { text: string }) {
+  return <p className="max-w-[85%] self-end whitespace-pre-wrap rounded-sheet bg-ink px-4 py-2.5 text-body text-paper">{text}</p>;
+}
+
+function TutorMessage({ message, titles, tutor }: { message: StoredMessage; titles: Map<string, string>; tutor: ReturnType<typeof useTutor> }) {
+  const trace = chipTrace(message);
+  const [making, setMaking] = useState<VisualKind | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [other, setOther] = useState<{ running: boolean; text: string; trace?: Trace; failed?: boolean } | null>(null);
+  const flip = message.trace?.target === "device" ? "cloud" : "this device";
+
+  const draw = async (kind: VisualKind) => {
+    setMaking(kind);
+    setFailed(false);
+    const r = await tutor.visualize(message, kind);
+    setMaking(null);
+    if (r === "failed") setFailed(true);
+  };
+  const rerun = async () => {
+    setOther({ running: true, text: "" });
+    try {
+      const r = await tutor.runOther(message, (c) => setOther((o) => ({ running: true, text: (o?.text ?? "") + c })));
+      setOther(r && r.status === "done" ? { running: false, text: r.text, trace: r.trace } : { running: false, text: "", failed: true });
+    } catch {
+      setOther({ running: false, text: "", failed: true });
+    }
+  };
+
+  return (
+    <article className="flex flex-col gap-3">
+      <div className="text-body leading-7">
+        <Markdown>{message.text.replace(/\[P(\d+)\]/g, "")}</Markdown>
+      </div>
+      {message.blocks.length > 0 && <VisualBlocks input={{ v: 1, blocks: message.blocks }} />}
+      {message.citations.length > 0 && (
+        <ul className="flex flex-wrap gap-2" aria-label="Sources">
+          {message.citations.map((c, i) => (
+            <li key={c.passageId}>
+              {c.webUrl ? (
+                <a href={c.webUrl} target="_blank" rel="noreferrer noopener" className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line px-3 text-small hover:bg-surface-2">
+                  <Globe aria-hidden="true" className="size-3.5" /> {c.quote.slice(0, 32)}
+                </a>
+              ) : (
+                <Popover.Root>
+                  <Popover.Trigger className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line px-3 text-small hover:bg-surface-2" aria-label={`Open the passage from ${titles.get(c.sourceId) ?? "the course"}`}>
+                    <span className="font-mono text-mono">{i + 1}</span> {(titles.get(c.sourceId) ?? "Course").slice(0, 28)}
+                  </Popover.Trigger>
+                  <Popover.Portal>
+                    <Popover.Content sideOffset={8} className="z-50 max-w-[420px] rounded-card border border-line bg-surface p-4 text-small shadow-float">
+                      <div className="mb-1 font-medium">{titles.get(c.sourceId) ?? "Course"}</div>
+                      <p className="whitespace-pre-wrap text-ink-2">{c.quote}</p>
+                    </Popover.Content>
+                  </Popover.Portal>
+                </Popover.Root>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {message.partlyUnverified && <p className="text-small text-warn">Partly unverified: some of this has no citation, or cited something that was not sent. Check it against your material.</p>}
+      <div className="flex flex-wrap items-center gap-2">
+        {trace && <ResultChip trace={trace} />}
+        {message.trace?.passageCount !== undefined && message.trace.passageCount > 0 && (
+          <span className="text-small text-ink-2" title={reasonSentence({ target: trace?.target ?? "cloud", reason: trace?.reason ?? "set-to-cloud", needs: undefined })}>
+            used {message.trace.passageCount} passages{message.trace.sourceTitles?.[0] ? ` from ${message.trace.sourceTitles[0]}${message.trace.sourceTitles.length > 1 ? ` and ${message.trace.sourceTitles.length - 1} more` : ""}` : ""}
+          </span>
+        )}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {ACTIONS.map((k) => (
+          <Button key={k} variant="outline" size="sm" disabled={making !== null} onClick={() => void draw(k)}>
+            {making === k ? "Drawing…" : VISUAL_KINDS[k].label}
+          </Button>
+        ))}
+        <Button variant="ghost" size="sm" disabled={!message.taskId || other?.running} onClick={() => void rerun()} title={message.taskId ? undefined : "Only answers from this visit can be run again"}>
+          <RotateCw aria-hidden="true" className={cn("size-3.5", other?.running && "animate-spin")} /> Run on {flip}
+        </Button>
+      </div>
+      {failed && <p className="text-small text-ink-2">That could not be drawn. The written answer still stands. Try again, or a different kind.</p>}
+      {other && (other.text || other.running || other.failed) && (
+        <div className="flex flex-col gap-2 rounded-card border border-dashed border-line p-4" aria-live="polite">
+          <div className="text-small font-medium text-ink-2">The same question, on {flip}</div>
+          {other.running && !other.text && <ShimmerLines lines={2} />}
+          {other.text && <div className="text-small leading-6"><Markdown>{other.text.replace(/\[P(\d+)\]/g, "")}</Markdown></div>}
+          {other.trace && <ResultChip trace={other.trace} className="self-start" />}
+          {other.failed && <p className="text-small text-danger">That did not run. {flip === "cloud" ? "Check the connection." : "The device model may not be ready."}</p>}
+        </div>
+      )}
+    </article>
+  );
+}

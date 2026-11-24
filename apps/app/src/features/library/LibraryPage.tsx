@@ -159,7 +159,7 @@ function AskBar() {
   return (
     <div className="flex flex-col gap-4">
       <form
-        className="flex flex-wrap gap-3"
+        className="flex flex-wrap items-center gap-3"
         onSubmit={(e) => {
           e.preventDefault();
           void ask(q, scope === "all" ? undefined : [scope]);
@@ -181,7 +181,7 @@ function AskBar() {
             </option>
           ))}
         </select>
-        <Button type="submit" disabled={busy || !q.trim()}>
+        <Button type="submit" disabled={busy || !q.trim()} className="h-12 px-6">
           Ask
         </Button>
       </form>

@@ -1,0 +1,72 @@
+import { VisualEnvelopeSchema, PackSchema } from "@learning-os/schema";
+import { describe, expect, it } from "vitest";
+import linear from "../../../../../../samples/packs/linear-equations-argon.pack.json";
+import { labelPassages } from "@/features/library/lib/ask";
+import { passagesOfPack } from "./material";
+import { buildTurnTask, MODE_INFO, planTurn, recentHistory, visualTask, VISUAL_KINDS, type VisualKind } from "./turn";
+
+const pack = PackSchema.parse(linear);
+const env = { platform: "web" as const, online: true, device: "ready" as const, deviceSpeed: "fast" as const, policyDeviceOnly: false, cloudBudgetExhausted: false };
+
+describe("tutor material", () => {
+  it("makes stable, unique passages from a pack, with the concept as their anchor", () => {
+    const a = passagesOfPack(pack);
+    const b = passagesOfPack(pack);
+    expect(a.length).toBeGreaterThan(pack.concepts.length);
+    expect(a.map((p) => p.id)).toEqual(b.map((p) => p.id));
+    expect(new Set(a.map((p) => p.id)).size).toBe(a.length);
+    expect(a.every((p) => p.sourceId === pack.id && p.text.length <= 3900 && p.anchor)).toBe(true);
+  });
+});
+
+describe("a tutor turn", () => {
+  const sent = labelPassages(passagesOfPack(pack).slice(0, 3), new Map([[pack.id, { id: pack.id, title: "Linear equations" }]]));
+  const base = { question: "why subtract both sides?", courseTitle: "Maths", sent, history: [], weak: ["Isolating a variable"], web: false };
+
+  it("gives each mode its own instruction and keeps the labelled passages and the question as data", () => {
+    const instructions = new Set(Object.values(MODE_INFO).map((m) => m.instruction));
+    expect(instructions.size).toBe(4);
+    const guide = buildTurnTask({ ...base, mode: "guide" });
+    expect(guide.system).toContain("Do NOT give the final answer first");
+    expect(guide.kind).toBe("tutor.turn");
+    const text = JSON.stringify(guide.parts);
+    expect(text).toContain("[P1]");
+    expect(text).toContain("why subtract both sides?");
+    expect(text).toContain("Cite the passages");
+  });
+  it("quizzes the weak concepts, and only in Quiz me", () => {
+    expect(buildTurnTask({ ...base, mode: "quiz" }).system).toContain("Isolating a variable");
+    expect(buildTurnTask({ ...base, mode: "explain" }).system).not.toContain("Isolating a variable");
+  });
+  it("turns on grounding only when the web switch is on", () => {
+    expect(buildTurnTask({ ...base, mode: "explain" }).searchGrounding).toBeUndefined();
+    expect(buildTurnTask({ ...base, mode: "explain", web: true }).searchGrounding).toBe(true);
+  });
+  it("carries the last two exchanges for the device and more for the cloud", () => {
+    const m = Array.from({ length: 12 }, (_, i) => ({ role: (i % 2 ? "tutor" : "user") as "user" | "tutor", text: `t${i}` }));
+    expect(recentHistory(m, 2).map((x) => x.text)).toEqual(["t8", "t9", "t10", "t11"]);
+    expect(recentHistory(m, 8)).toHaveLength(12);
+  });
+  it("plans a device turn when the model is ready, the cloud with the web on, and the whole course for a big cloud scope", () => {
+    const input = { env, mode: "explain" as const, web: false, question: "why", scopeTokens: 20_000, passageCount: 60, threadTokens: 200 };
+    expect(planTurn(input).target).toBe("device");
+    const web = planTurn({ ...input, web: true });
+    expect(web.target).toBe("cloud");
+    expect(planTurn({ ...input, env: { ...env, device: "unavailable" } })).toMatchObject({ target: "cloud", shape: "whole" });
+  });
+});
+
+describe("visual requests", () => {
+  it("asks for one block of one kind, with a schema that has no length or pattern limits", () => {
+    for (const kind of Object.keys(VISUAL_KINDS) as VisualKind[]) {
+      const task = visualTask(kind, "A process has memory; a thread shares it.", "processes?");
+      expect(task.kind).toBe("visual.block");
+      const text = JSON.stringify(task.schema);
+      for (const heavy of ["maxItems", "maxLength", "pattern"]) expect(text).not.toContain(`"${heavy}"`);
+    }
+  });
+  it("accepts a valid block of the asked kind and rejects markup, through the shared validator", () => {
+    expect(VisualEnvelopeSchema.safeParse({ v: 1, blocks: [{ type: "cards", cards: [{ front: "q", back: "a" }] }] }).success).toBe(true);
+    expect(VisualEnvelopeSchema.safeParse({ v: 1, blocks: [{ type: "callout", tone: "tip", text: "<script>x</script>" }] }).success).toBe(false);
+  });
+});

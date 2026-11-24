@@ -203,7 +203,7 @@ export function PlaceholdersAndVanishInput({
         value={value}
         type="text"
         className={cn(
-          "w-full relative text-body sm:text-[18px] z-50 border-none bg-transparent text-ink h-full rounded-full focus:outline-none focus:ring-0 pl-5 sm:pl-12 pr-20",
+          "w-full relative text-body z-50 border-none bg-transparent text-ink h-full rounded-full focus:outline-none focus:ring-0 pl-5 sm:pl-12 pr-20",
           animating && "text-transparent dark:text-transparent"
         )}
       />
@@ -266,7 +266,7 @@ export function PlaceholdersAndVanishInput({
                 duration: 0.3,
                 ease: "linear",
               }}
-              className="text-body sm:text-[18px] font-normal text-ink-2 pl-5 sm:pl-12 text-left w-[calc(100%-2rem)] truncate"
+              className="text-body font-normal text-ink-2 pl-5 sm:pl-12 text-left w-[calc(100%-5rem)] truncate"
             >
               {placeholders[currentPlaceholder]}
             </motion.p>

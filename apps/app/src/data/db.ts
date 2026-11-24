@@ -1,5 +1,5 @@
 import type { BuildState } from "@learning-os/pack-builder";
-import type { Course, Job, Passage, Source } from "@learning-os/schema";
+import type { Course, Job, Message, Passage, Source, Thread } from "@learning-os/schema";
 import Dexie, { type EntityTable } from "dexie";
 
 /** A small key/value store for settings and flags that are not worth their own table. */
@@ -64,6 +64,9 @@ export class LearningOsDB extends Dexie {
   sourceTexts!: EntityTable<{ sourceId: string; text: string }, "sourceId">;
   /** Pack Builder checkpoints, so a unit build resumes from its last finished section after a reload. */
   builds!: EntityTable<BuildState, "buildId">;
+  /** Tutor conversations: one per course (and one for everything). Private to this device and this person. */
+  threads!: EntityTable<Thread, "id">;
+  messages!: EntityTable<Message & { threadId: string; /** The Kernel task id of a tutor answer, so it can be run the other way. */ taskId?: string }, "id">;
   packs!: EntityTable<PackRow, "id">;
 
   constructor(name = "learning-os-app") {
@@ -93,6 +96,18 @@ export class LearningOsDB extends Dexie {
       passages: "id, sourceId, [sourceId+ord]",
       sourceTexts: "sourceId",
       builds: "buildId",
+    });
+    this.version(7).stores({
+      kv: "key",
+      courses: "id, examAt, updatedAt",
+      jobs: "id, state, kind, parentId, updatedAt",
+      packs: "id, courseId",
+      sources: "id, kind, courseId, status, createdAt",
+      passages: "id, sourceId, [sourceId+ord]",
+      sourceTexts: "sourceId",
+      builds: "buildId",
+      threads: "id, courseId, updatedAt",
+      messages: "id, threadId, createdAt",
     });
   }
 }

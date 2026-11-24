@@ -6,6 +6,7 @@ import { routes as home } from "@/features/home/routes";
 import { routes as library } from "@/features/library/routes";
 import { routes as settings } from "@/features/settings/routes";
 import { routes as study } from "@/features/study/routes";
+import { routes as tutor } from "@/features/tutor/routes";
 import { Shell } from "@/shell/Shell";
 import { NotFound } from "./NotFound";
 
@@ -17,7 +18,7 @@ export const appRoutes: RouteObject[] = [
   {
     path: "/",
     Component: Shell,
-    children: [...home, ...library, ...study, ...classroom, ...course, ...settings, ...dev, { path: "*", Component: NotFound }],
+    children: [...home, ...library, ...study, ...tutor, ...classroom, ...course, ...settings, ...dev, { path: "*", Component: NotFound }],
   },
 ];
 
