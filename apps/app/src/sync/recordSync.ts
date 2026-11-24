@@ -17,6 +17,8 @@ import { getKv, setKv, type LearningOsDB } from "@/data/db";
 /** Passages per chunk record: 40 passages of at most 4,000 characters stay under the chunk limit. */
 export const PASSAGES_PER_CHUNK = 40;
 const STATE_KEY = "sync.records";
+/** The pull re-reads this far back: a document committed with an earlier server time but visible later is not missed (re-reads are harmless). */
+const CURSOR_OVERLAP_MS = 5_000;
 const SYNCABLE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 export interface RemoteRecord {
@@ -110,7 +112,8 @@ export async function collectLocal(db: LearningOsDB, skip: SyncOptions["skip"] =
   };
   for (const row of await db.courses.toArray()) add("course", row.id, JSON.stringify(row));
   for (const row of await db.packs.toArray()) add("pack", row.id, JSON.stringify(row));
-  for (const row of await db.sources.toArray()) add("source", row.id, JSON.stringify(row));
+  // A source still being read keeps its text and job on this device, so another device would see it stuck: it syncs once ready or failed.
+  for (const row of await db.sources.toArray()) if (row.status !== "pending") add("source", row.id, JSON.stringify(row));
   for (const row of await db.threads.toArray()) add("thread", row.id, JSON.stringify(row));
   for (const row of await db.messages.toArray()) add("message", row.id, JSON.stringify(row), row.threadId);
   const bySource = new Map<string, Passage[]>();
@@ -223,8 +226,10 @@ export async function syncRecords(db: LearningOsDB, uid: string, remote: RecordR
   const save = () => setKv(STATE_KEY, state, db);
 
   // ---- pull
+  // Read this device after the network wait, so an edit made during the pull is seen as an edit and not overwritten.
+  const incoming = await remote.pull(Math.max(0, state.cursor - CURSOR_OVERLAP_MS));
   let local = await collectLocal(db, options.skip);
-  const incoming = await remote.pull(state.cursor);
+  try {
   for (const r of incoming) {
     state.cursor = Math.max(state.cursor, r.updatedAtMs);
     if (options.skip?.(r.kind, r.parent ?? r.ref)) continue;
@@ -245,7 +250,10 @@ export async function syncRecords(db: LearningOsDB, uid: string, remote: RecordR
     result.pulled += 1;
     state.known[r.key] = "removed" in applied ? { hash: "", rev: r.rev, deleted: true } : { hash: hashOf(applied.body), rev: r.rev };
   }
-  await save();
+  } finally {
+    // Even if applying one record threw (a full disk), what was applied before it is remembered, so it is not sent back as an edit.
+    await save();
+  }
 
   // ---- push
   local = await collectLocal(db, options.skip);

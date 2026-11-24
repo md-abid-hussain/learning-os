@@ -175,6 +175,37 @@ describe("records sync", () => {
     expect(docs.size).toBe(5);
   });
 
+  it("an edit made while the pull is in flight is kept and uploaded, not overwritten", async () => {
+    const { remote } = fakeServer();
+    await a.courses.put(course("c1"));
+    await syncRecords(a, "u1", remote, opts());
+    await syncRecords(b, "u1", remote, opts());
+    await a.courses.update("c1", { title: "Edited on A" });
+    await syncRecords(a, "u1", remote, opts()); // the server now has "Edited on A"
+    const racing: RecordRemote = {
+      push: remote.push,
+      pull: async (since) => {
+        const got = await remote.pull(since);
+        await b.courses.update("c1", { title: "Typed on B meanwhile" }); // the learner types during the network wait
+        return got;
+      },
+    };
+    await syncRecords(b, "u1", racing, opts());
+    expect((await b.courses.get("c1"))?.title).toBe("Typed on B meanwhile");
+    await syncRecords(a, "u1", remote, opts());
+    expect((await a.courses.get("c1"))?.title).toBe("Typed on B meanwhile");
+  });
+
+  it("a source still being read stays on the device until it is ready", async () => {
+    const { docs, remote } = fakeServer();
+    await a.sources.put({ id: "s1", kind: "note", title: "Notes", keyTerms: [], passageCount: 0, status: "pending", createdAt: 1 });
+    await syncRecords(a, "u1", remote, opts());
+    expect(docs.size).toBe(0);
+    await a.sources.update("s1", { status: "ready" });
+    await syncRecords(a, "u1", remote, opts());
+    expect(docs.has("source~s1")).toBe(true);
+  });
+
   it("property: two devices that sync until quiet end with the same courses", async () => {
     await fc.assert(
       fc.asyncProperty(
