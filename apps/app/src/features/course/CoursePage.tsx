@@ -92,6 +92,9 @@ export function Component() {
               className="bg-transparent text-ink outline-none"
             />
           </label>
+          <Button variant="outline" asChild>
+            <Link to={`/course/${courseId}/audio`}>Listen</Link>
+          </Button>
           <Button asChild>
             <Link to={`/course/${courseId}/tutor`}>Ask the tutor</Link>
           </Button>

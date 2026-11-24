@@ -1,0 +1,7 @@
+{
+  "id": "tutor.page-read",
+  "version": 1,
+  "system": "Your job in this step is to copy the text of a page from a photo or a scan into plain text for a student's library. You copy; you do not summarise, correct, explain or add anything.",
+  "template": "Copy all the readable text on this page, in reading order, as plain paragraphs. Keep headings on their own lines, keep numbers, symbols and units exactly, and write formulas as LaTeX between single dollar signs. Skip page numbers, headers and footers that repeat on every page.\n\nAnswer with the text and nothing else: no greeting, no description of the picture. If the page has no readable text (blank, blurry, or only a picture), answer with the single word UNREADABLE.",
+  "maxOutputTokens": 1500
+}

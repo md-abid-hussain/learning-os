@@ -87,10 +87,28 @@
       "kind": "text",
       "path": "apps/web/src/pages/pack/Learn.tsx",
       "rev": 2,
-      "note": "Learn language note",
       "anchor": "On-device answers are in English, so the cloud answered this one.",
-      "line": 556
+      "line": 556,
+      "note": "Learn language note"
+    },
+    {
+      "id": "m9",
+      "kind": "text",
+      "path": "apps/app/src/features/welcome/content.ts",
+      "rev": 2,
+      "note": "landing FAQ",
+      "anchor": "On-device answers are in English only. Requests in other languages are answered by the cloud, and the app says so plainly.",
+      "line": 33
+    },
+    {
+      "id": "m10",
+      "kind": "text",
+      "path": "apps/app/src/features/welcome/WelcomePage.tsx",
+      "rev": 2,
+      "note": "landing hybrid section",
+      "anchor": "On-device answers are in English.",
+      "line": 106
     }
   ],
-  "next": 9
+  "next": 11
 }
