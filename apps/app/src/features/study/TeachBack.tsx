@@ -139,13 +139,18 @@ export function Component() {
     const kernel = trackedKernel();
     if (!kernel || !concept || stage.name !== "checked") return;
     const before = stage;
+    abort.current?.abort();
+    const controller = new AbortController();
+    abort.current = controller;
     setStage({ ...before, cloudAsk: "checking" });
     try {
-      const outcome = await checkExplanation(kernel, { conceptTitle: concept.title, summary: concept.summary, keyPoints, explanation: text, language: pack.language, cloud: true });
+      const outcome = await checkExplanation(kernel, { conceptTitle: concept.title, summary: concept.summary, keyPoints, explanation: text, language: pack.language, cloud: true, signal: controller.signal });
+      // Editing while the cloud was asked drops its reply: it belongs to the old explanation.
+      if (controller.signal.aborted) return;
       if (outcome.status === "done") return finishWith(outcome.result, outcome.trace, true);
       setStage({ ...before, cloudAsk: "unavailable" });
     } catch {
-      setStage({ ...before, cloudAsk: "unavailable" });
+      if (!controller.signal.aborted) setStage({ ...before, cloudAsk: "unavailable" });
     }
   };
 
@@ -174,6 +179,7 @@ export function Component() {
 
   const back = learnPath(base, concept.id);
   const edit = () => {
+    abort.current?.abort();
     setStage({ name: "answering" });
     setQuestion("open");
   };
