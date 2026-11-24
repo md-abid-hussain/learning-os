@@ -1,0 +1,399 @@
+import type { Trace } from "@learning-os/kernel";
+import type { Question } from "@learning-os/schema";
+import { CircleCheck, CircleDashed, CircleX, Lightbulb } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useParams } from "react-router";
+import { CountUp, Reveal, ShimmerLines } from "@/components/fx";
+import { Markdown } from "@/components/content/Markdown";
+import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/ui/chip";
+import { ResultChip } from "@/features/route";
+import { announce } from "@/kernel/live";
+import { trackedKernel } from "@/kernel/runtime";
+import { useTitle } from "@/lib/useTitle";
+import { cn } from "@/lib/utils";
+import { hintHasWrongSum, hintTask, tidyHint, type CriterionStatus } from "./lib/grading";
+import { chooseHint } from "./lib/hintLeak";
+import { markMcq, markNumeric, optionLetter } from "./lib/marking";
+import { packPassages } from "./lib/passages";
+import { buildSet } from "./lib/practiceSet";
+import { cardsPath } from "./lib/paths";
+import { useGrader } from "./lib/useGrader";
+import { usePack } from "./PackLayout";
+
+type Outcome = "correct" | "partial" | "incorrect";
+
+/**
+ * Practice: a set of the unit's questions (or one concept's). Multiple choice and numeric answers are marked in code; written
+ * answers are graded against the rubric by the Kernel, on the device when it can, with the cloud as a second opinion the
+ * learner asks for. Hints come one rung at a time and never contain the answer. Every attempt is written to the local log.
+ */
+export function Component() {
+  const { setId } = useParams();
+  return <PracticeSession key={setId ?? "all"} setId={setId} />;
+}
+
+function PracticeSession({ setId }: { setId: string | undefined }) {
+  const { pack, base, state } = usePack();
+  useTitle(`Practice · ${pack.title}`);
+  // The set is picked once when the session opens, so it does not reshuffle under the learner as their answers change it.
+  const set = useMemo(() => buildSet(pack, state, setId), [pack.id, setId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [at, setAt] = useState(0);
+  const [results, setResults] = useState<Outcome[]>([]);
+
+  if (!set || set.questions.length === 0) {
+    return (
+      <div className="flex max-w-[720px] flex-col items-start gap-4">
+        <h1 className="font-serif text-h2">No questions here</h1>
+        <p className="text-ink-2">This concept has no practice questions yet.</p>
+        <Button asChild>
+          <Link to={base}>Back to the unit</Link>
+        </Button>
+      </div>
+    );
+  }
+  const question = set.questions[at];
+  if (!question) return <Summary title={set.title} results={results} base={base} />;
+  return (
+    <div className="flex max-w-[720px] flex-col gap-5">
+      <div className="flex items-center justify-between text-small text-ink-2">
+        <span>
+          {set.title} · question {at + 1} of {set.questions.length}
+        </span>
+      </div>
+      <div className="h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
+        <div className="h-full rounded-full bg-ink transition-[width]" style={{ width: `${(at / set.questions.length) * 100}%` }} />
+      </div>
+      <QuestionCard
+        key={question.id}
+        question={question}
+        last={at === set.questions.length - 1}
+        onNext={(o) => {
+          setResults((r) => [...r, o]);
+          setAt((n) => n + 1);
+        }}
+      />
+    </div>
+  );
+}
+
+function Summary({ title, results, base }: { title: string; results: Outcome[]; base: string }) {
+  const correct = results.filter((r) => r === "correct").length;
+  return (
+    <Reveal className="flex max-w-[720px] flex-col items-start gap-4 pt-4">
+      <h1 className="font-serif text-h2">{title}: done</h1>
+      <p className="text-body text-ink-2">
+        <CountUp value={correct} /> of {results.length} right. Every answer is saved: the questions you missed come back as cards, and your map updates.
+      </p>
+      <div className="flex gap-3">
+        <Button asChild>
+          <Link to={cardsPath(base)}>Review cards</Link>
+        </Button>
+        <Button variant="outline" asChild>
+          <Link to={base}>Back to the unit</Link>
+        </Button>
+      </div>
+    </Reveal>
+  );
+}
+
+const STATUS_ICON: Record<CriterionStatus, typeof CircleCheck> = { met: CircleCheck, partly: CircleDashed, missed: CircleX };
+const STATUS_WORD: Record<CriterionStatus, string> = { met: "Met", partly: "Partly", missed: "Missed" };
+
+function QuestionCard({ question, last, onNext }: { question: Question; last: boolean; onNext: (o: Outcome) => void }) {
+  const { pack, record } = usePack();
+  const conceptId = question.conceptIds[0]!;
+  const passages = useMemo(() => packPassages(pack, question.conceptIds), [pack, question.conceptIds]);
+  const grader = useGrader(question, pack.language, passages);
+  const started = useRef(Date.now());
+  const [choice, setChoice] = useState<string | null>(null);
+  const [text, setText] = useState("");
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const [wrongNumber, setWrongNumber] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [revealed, setRevealed] = useState(0);
+  const [deviceHint, setDeviceHint] = useState<{ text: string; trace: Trace | null } | "none" | null>(null);
+  const [askingHint, setAskingHint] = useState(false);
+  const [shown, setShown] = useState(false);
+  const lastWrong = useRef<string | null>(null);
+  const written = question.type === "short" || question.type === "long";
+  const locked = outcome !== null || shown;
+
+  const log = (type: "answered" | "hint_used" | "solution_viewed", extra: { outcome?: Outcome; confidence?: number; ranOn?: "device" | "cloud" } = {}) =>
+    record({ conceptId, questionId: question.id, type, ...(extra.outcome ? { outcome: extra.outcome } : {}), ...(extra.confidence !== undefined ? { confidence: extra.confidence } : {}), ...(extra.ranOn ? { ranOn: extra.ranOn } : {}), durationMs: Date.now() - started.current });
+
+  const finish = (o: Outcome, confidence = 1) => {
+    setOutcome(o);
+    void log("answered", { outcome: o, confidence });
+    announce(o === "correct" ? "Correct." : o === "partial" ? "Partly right." : "Not right.");
+  };
+
+  const check = async () => {
+    setError(null);
+    if (question.type === "mcq") {
+      if (choice === null) return setError("Choose an answer first.");
+      return finish(markMcq(question, choice).outcome);
+    }
+    if (text.trim() === "") return setError(written ? "Write an answer first." : "Write a number first.");
+    if (question.type === "numeric") {
+      const marked = markNumeric(question, text);
+      if (marked.detail === "no-number") return setError("We could not read a number in that. Write just the number, for example 12 or 3.5.");
+      if (marked.outcome === "correct") return finish("correct");
+      // The same wrong number again is nothing new to count.
+      if (lastWrong.current === text.trim()) {
+        announce("Not quite.");
+        return;
+      }
+      lastWrong.current = text.trim();
+      // A wrong number is logged and the question stays open: a hint, another try, or the answer.
+      void log("answered", { outcome: "incorrect", confidence: 1 });
+      setWrongNumber(true);
+      announce("Not quite.");
+      return;
+    }
+    const grade = await grader.grade(text);
+    if (grade) {
+      setOutcome(grade.outcome);
+      // The grade is written once it is settled: a low-confidence one waits for the learner to accept or ask the cloud.
+      if (!grade.lowConfidence) void log("answered", { outcome: grade.outcome, confidence: grade.confidence, ranOn: grade.ranOn });
+      else pending.current = { outcome: grade.outcome, confidence: grade.confidence, ranOn: grade.ranOn };
+    }
+  };
+  const pending = useRef<{ outcome: Outcome; confidence: number; ranOn?: "device" | "cloud" } | null>(null);
+  const flush = () => {
+    const waiting = pending.current;
+    pending.current = null;
+    if (waiting) void log("answered", waiting);
+  };
+  // Leaving the question by any route writes the grade that was waiting.
+  const flushRef = useRef(flush);
+  flushRef.current = flush;
+  useEffect(() => () => flushRef.current(), []);
+
+  const cloud = async () => {
+    const grade = await grader.checkInCloud(text);
+    if (grade) {
+      pending.current = null;
+      setOutcome(grade.outcome);
+      void log("answered", { outcome: grade.outcome, confidence: grade.confidence, ranOn: grade.ranOn });
+      announce("Checked in the cloud.");
+    }
+  };
+
+  const nextHint = () => {
+    setRevealed((n) => Math.min(question.hintLadder.length, n + 1));
+    void log("hint_used");
+  };
+
+  /** A hint written for this wrong answer by the device. It is shown only if it does not contain the answer. */
+  const askHint = async () => {
+    setAskingHint(true);
+    let candidate: string | null = null;
+    let trace: Trace | null = null;
+    const kernel = trackedKernel();
+    if (kernel) {
+      try {
+        const result = await kernel.run(hintTask({ question, attempt: text, earlierHints: question.hintLadder.slice(0, revealed), language: pack.language, passages }));
+        if (result.status === "done") {
+          candidate = hintHasWrongSum(result.codeChecks) ? null : tidyHint(result.text);
+          trace = result.trace;
+        }
+      } catch {
+        // No model reachable: the pack's own next hint is used instead.
+      }
+    }
+    const chosen = chooseHint(question, revealed, candidate);
+    setAskingHint(false);
+    if (!chosen) return setDeviceHint("none");
+    if (chosen.rung !== null) setRevealed(chosen.rung + 1);
+    setDeviceHint({ text: chosen.text, trace: chosen.fellBack ? null : trace });
+    void log("hint_used", chosen.fellBack ? {} : { ranOn: trace?.target });
+    announce("Hint ready.");
+  };
+
+  const showAnswer = () => {
+    flush();
+    setShown(true);
+    setOutcome("incorrect");
+    void log("solution_viewed");
+  };
+
+  const grading = grader.ui;
+  return (
+    <section aria-label="Question" className="flex flex-col gap-5">
+      <div className="rounded-sheet border border-line bg-surface p-6 shadow-card sm:p-8">
+        <div className="mb-3 flex items-center gap-2">
+          <Chip tone="outline">{question.type === "mcq" ? "Choose one" : question.type === "numeric" ? "Number" : "Written"}</Chip>
+        </div>
+        <div className="font-serif text-[24px] leading-9">
+          <Markdown>{question.stem}</Markdown>
+        </div>
+
+        {question.type === "mcq" && question.options && (
+          <div role="radiogroup" aria-label="Answers" className="mt-5 flex flex-col gap-2">
+            {question.options.map((o, i) => {
+              const right = locked && o === question.answer;
+              const wrong = locked && choice === o && o !== question.answer;
+              return (
+                <button
+                  key={o}
+                  type="button"
+                  role="radio"
+                  aria-checked={choice === o}
+                  disabled={locked}
+                  onClick={() => setChoice(o)}
+                  className={cn(
+                    "flex items-start gap-3 rounded-card border p-3.5 text-left transition-colors disabled:cursor-default",
+                    choice === o ? "border-ink bg-surface-2" : "border-line hover:bg-surface-2",
+                    right && "border-success bg-surface-2",
+                    wrong && "border-danger",
+                  )}
+                >
+                  <span className="grid size-6 shrink-0 place-items-center rounded-full bg-surface-2 font-mono text-mono">{optionLetter(i)}</span>
+                  <span className="min-w-0 flex-1">
+                    <Markdown inline>{o}</Markdown>
+                  </span>
+                  {right && <span className="text-small text-success">Right answer</span>}
+                  {wrong && <span className="text-small text-danger">Your answer</span>}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {question.type !== "mcq" && (
+          <div className="mt-5 flex flex-col gap-2">
+            <label htmlFor="answer" className="text-small text-ink-2">
+              {written ? "Your answer, in your own words" : "Your answer"}
+            </label>
+            {written ? (
+              <textarea id="answer" value={text} onChange={(e) => setText(e.target.value)} disabled={locked || grading.status === "checking"} rows={5} className="resize-y rounded-control border border-line bg-paper p-3 text-body" />
+            ) : (
+              <input id="answer" value={text} onChange={(e) => { setText(e.target.value); setWrongNumber(false); }} disabled={locked} inputMode="decimal" autoComplete="off" onKeyDown={(e) => e.key === "Enter" && void check()} className="h-12 rounded-control border border-line bg-paper px-3 text-body" />
+            )}
+          </div>
+        )}
+        {error && (
+          <p role="alert" className="mt-3 text-small text-danger">
+            {error}
+          </p>
+        )}
+      </div>
+
+      {!locked && (
+        <div className="flex flex-wrap items-center gap-3">
+          <Button onClick={() => void check()} disabled={grading.status === "checking"}>
+            {grading.status === "checking" ? "Checking…" : "Check"}
+          </Button>
+          {question.hintLadder.length > revealed && (
+            <Button variant="outline" onClick={nextHint}>
+              <Lightbulb aria-hidden="true" className="size-4" /> Hint {revealed + 1} of {question.hintLadder.length}
+            </Button>
+          )}
+          {(wrongNumber || (written && grading.status === "graded" && outcome !== "correct")) && (
+            <Button variant="outline" disabled={askingHint} onClick={() => void askHint()}>
+              {askingHint ? "Writing a hint…" : "Hint for my answer"}
+            </Button>
+          )}
+          <Button variant="ghost" onClick={showAnswer}>
+            Show the answer
+          </Button>
+        </div>
+      )}
+
+      {grading.status === "checking" && (
+        <div>
+          <p className="mb-2 text-small text-ink-2">{grading.target === "device" ? "Marking on this device…" : "Marking in the cloud…"}</p>
+          <ShimmerLines lines={3} />
+        </div>
+      )}
+      {grading.status === "failed" && <p className="text-danger">The check did not return a usable result. Try again, or compare with the answer below.</p>}
+      {grading.status === "unavailable" && (
+        <p className="text-ink-2">
+          {grading.why === "offline" ? "You are offline and nothing on this device can mark this." : grading.why === "allowance" ? "Today's cloud allowance is used up." : "This answer needs a model that is not available right now."} Your answer is kept: compare it with the answer instead.
+        </p>
+      )}
+
+      {revealed > 0 && (
+        <ol aria-label="Hints" className="flex flex-col gap-2">
+          {question.hintLadder.slice(0, revealed).map((h, i) => (
+            <li key={i} className="rounded-card bg-surface-2 p-3.5 text-small">
+              <span className="mr-2 font-medium">Hint {i + 1}</span>
+              <Markdown inline>{h}</Markdown>
+            </li>
+          ))}
+        </ol>
+      )}
+      {deviceHint && (
+        <div aria-live="polite" className="rounded-card bg-surface-2 p-3.5 text-small">
+          {deviceHint === "none" ? (
+            "There are no more hints for this one. Try again, or show the answer."
+          ) : (
+            <>
+              <Markdown>{deviceHint.text}</Markdown>
+              {deviceHint.trace && <ResultChip trace={deviceHint.trace} className="mt-2" />}
+            </>
+          )}
+        </div>
+      )}
+
+      {grading.status === "graded" && (
+        <div aria-live="polite" className="flex flex-col gap-3 rounded-sheet border border-line bg-surface p-5">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="font-serif text-[28px]">
+              {grading.grade.earned} / {grading.grade.available}
+            </span>
+            <ResultChip trace={grading.trace} />
+            {grading.grade.lowConfidence && <Chip tone="outline">The device was not sure</Chip>}
+          </div>
+          <p className="text-body">{grading.grade.feedback}</p>
+          <ul className="flex flex-col gap-2">
+            {grading.grade.criteria.map((c) => {
+              const Icon = STATUS_ICON[c.status];
+              return (
+                <li key={c.id} className="flex gap-3 text-small">
+                  <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+                  <span>
+                    <span className="font-medium">{STATUS_WORD[c.status]}</span> · {c.description} ({c.marks}/{c.available}). <span className="text-ink-2">{c.reason}</span>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          {grading.cloud !== "done" && grading.grade.lowConfidence && grading.trace.target === "device" && (
+            <Button variant="outline" size="sm" className="self-start" disabled={grading.cloud === "checking"} onClick={() => void cloud()}>
+              {grading.cloud === "checking" ? "Asking the cloud…" : "Check with the cloud"}
+            </Button>
+          )}
+          {grading.cloud === "unavailable" && <p className="text-small text-ink-2">The cloud is not reachable right now. The device's marks stand.</p>}
+          {grading.cloud === "failed" && <p className="text-small text-danger">The cloud check did not work. The device's marks stand.</p>}
+        </div>
+      )}
+
+      {locked && (
+        <div aria-live="polite" className="flex flex-col gap-4">
+          {question.type !== "mcq" || shown ? (
+            <div className="rounded-card border border-line bg-surface p-4">
+              <div className="mb-1 text-small uppercase tracking-wide text-ink-2">{written ? "A good answer" : "The answer"}</div>
+              <Markdown>{question.answer}</Markdown>
+            </div>
+          ) : null}
+          {outcome && !written && (
+            <p className={cn("text-body font-medium", outcome === "correct" ? "text-success" : "text-danger")}>{outcome === "correct" ? "Correct." : "Not quite."}</p>
+          )}
+          <Button
+            className="self-start"
+            autoFocus
+            onClick={() => {
+              flush();
+              onNext(outcome ?? "incorrect");
+            }}
+          >
+            {last ? "Finish" : "Next question"}
+          </Button>
+        </div>
+      )}
+    </section>
+  );
+}
+
