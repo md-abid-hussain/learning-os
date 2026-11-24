@@ -81,7 +81,7 @@ export function MicButton({ onText, vocabulary = [], className, label = "Speak",
 
   const recording = state.phase === "recording";
   const working = state.phase === "working";
-  const statusText = recording ? "Listening… tap to stop" : working ? "Turning speech into text…" : state.phase === "note" ? state.text : "";
+  const statusText = recording ? "Listeningâ€¦ tap to stop" : working ? "Turning speech into textâ€¦" : state.phase === "note" ? state.text : "";
   useEffect(() => {
     onStatus?.(statusText);
   }, [onStatus, statusText]);
