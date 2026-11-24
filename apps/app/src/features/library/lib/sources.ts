@@ -2,6 +2,7 @@ import type { Source } from "@learning-os/schema";
 import { db } from "@/data/db";
 import { getJobs } from "@/jobs/runtime";
 import { bm25Retriever } from "./retriever";
+import { ReadError, preparePhoto, readImage, readPdf, type Where } from "./read";
 
 const MAX_TEXT = 2_000_000;
 
@@ -45,6 +46,48 @@ export async function addFile(file: File, courseId?: string): Promise<Source> {
   const source = await create({ id: newSourceId(), kind: "file", title: file.name.replace(/\.[^.]+$/, "").slice(0, 200) || file.name, courseId }, text);
   await getJobs().enqueue({ kind: "source.ingest", where: "device", params: { sourceId: source.id, title: `Reading “${source.title}”` } });
   return source;
+}
+
+export interface ImportResult {
+  source: Source;
+  /** A sentence for the learner on how it was read, and what was left out. */
+  note: string;
+}
+
+const baseName = (name: string) => name.replace(/\.[^.]+$/, "").slice(0, 200) || name;
+
+function whereNote(tally: Where): string {
+  if (tally.device + tally.cloud === 0) return "Read in your browser.";
+  if (tally.cloud === 0) return "Read by the on-device model.";
+  return tally.device === 0 ? "Read by the cloud." : "Read by the on-device model and the cloud.";
+}
+
+async function finish(title: string, text: string, courseId: string | undefined): Promise<Source> {
+  if (!text.trim()) throw new ReadError("No readable text was found.");
+  const source = await create({ id: newSourceId(), kind: "file", title, courseId }, text);
+  await getJobs().enqueue({ kind: "source.ingest", where: "device", params: { sourceId: source.id, title: `Reading “${source.title}”` } });
+  return source;
+}
+
+/** A PDF the learner chose. Text PDFs are read in the browser; a scan is read page by page by a model (device first). */
+export async function addPdf(file: File, onProgress: (label: string) => void, courseId?: string, signal?: AbortSignal): Promise<ImportResult> {
+  const tally: Where = { device: 0, cloud: 0 };
+  const read = await readPdf(file, onProgress, tally, signal);
+  const source = await finish(baseName(file.name), read.text, courseId);
+  const cut = read.truncatedFrom ? ` Only the first ${read.pages} of ${read.truncatedFrom} pages were read.` : "";
+  return { source, note: `${read.pages} pages. ${whereNote(tally)}${cut}` };
+}
+
+/** A photo of a page or of notes. A model reads it (on the device when its model is ready), then it is indexed like any text. */
+export async function addPhoto(file: File, onProgress: (label: string) => void, courseId?: string, signal?: AbortSignal): Promise<ImportResult> {
+  const tally: Where = { device: 0, cloud: 0 };
+  onProgress("preparing the photo");
+  const photo = await preparePhoto(file);
+  onProgress("reading the photo");
+  const text = await readImage(photo, tally, signal);
+  if (!text) throw new ReadError("No readable text was found in that photo. Try a sharper one, with the page filling the frame.");
+  const source = await finish(baseName(file.name), text, courseId);
+  return { source, note: whereNote(tally) };
 }
 
 /** A web page: the cloud reads it with URL context (the only place that can browse), then it is chunked and indexed here. */
