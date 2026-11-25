@@ -36,13 +36,27 @@ export function WrittenAnswer({ inkKey, rows, value, onChange, className }: { in
   const [mode, setMode] = useState<"type" | "ink">(() => ((parseDrawing(storage.get(inkKey))?.strokes.length ?? 0) > 0 ? "ink" : "type"));
   return (
     <div className="flex flex-col gap-2">
-      <div role="radiogroup" aria-label="How to answer" className="flex gap-1.5">
+      <div
+        role="radiogroup"
+        aria-label="How to answer"
+        className="flex gap-1.5"
+        onKeyDown={(e) => {
+          // One stop in the group, arrow keys move between the two choices (the radio pattern).
+          if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(e.key)) return;
+          e.preventDefault();
+          const next = mode === "type" ? "ink" : "type";
+          setMode(next);
+          (e.currentTarget.querySelector(`[data-choice="${next}"]`) as HTMLElement | null)?.focus();
+        }}
+      >
         {([["type", "Type", Keyboard], ["ink", "Write", PenLine]] as const).map(([id, label, Icon]) => (
           <button
             key={id}
             type="button"
             role="radio"
+            data-choice={id}
             aria-checked={mode === id}
+            tabIndex={mode === id ? 0 : -1}
             onClick={() => setMode(id)}
             className={cn("inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-small font-medium transition-colors", mode === id ? "border-device bg-device-soft text-device" : "border-line hover:bg-surface-2")}
           >
@@ -96,6 +110,9 @@ function Confirm({ open, onOpenChange, title, body, keep, confirm, onConfirm }: 
 function Card({ children }: { children: ReactNode }) {
   return <div className="flex flex-col gap-3 rounded-card border border-line bg-surface p-5">{children}</div>;
 }
+
+/** Where one written answer's handwriting is kept on this device while the test is open. */
+export const inkKeyOf = (attemptKey: string, questionId: string) => `learningOs.ink.v1.test.${attemptKey}.${questionId}`;
 
 /** The learner's test, from the card before the window to the submitted state and, later, their result. */
 export function Component() {
@@ -179,6 +196,15 @@ function Run({ test, questions, language, uid, online, home, classId }: { test: 
     },
     [store, deps],
   );
+  // Handwriting is kept on the device only while the test is open. Once it is submitted the strokes are of no use (the confirmed
+  // text was what was sent), and they would otherwise stay in this browser for the next person to find.
+  const submittedAt = attempt?.submittedAt ?? null;
+  const attemptKey = attempt?.key;
+  useEffect(() => {
+    if (submittedAt === null || !attemptKey) return;
+    for (const q of questions) storage.remove(inkKeyOf(attemptKey, q.id));
+  }, [submittedAt, attemptKey, questions]);
+
   const submit = useCallback(async () => {
     const current = attemptRef.current;
     if (!current || submitting.current) return;
@@ -357,7 +383,7 @@ function Run({ test, questions, language, uid, online, home, classId }: { test: 
           </label>
         )}
         {(q.type === "short" || q.type === "long") && (
-          <WrittenAnswer key={q.id} inkKey={`learningOs.ink.v1.test.${attempt.key}.${q.id}`} rows={q.type === "long" ? 8 : 4} value={value} onChange={(v) => void setAnswer(v)} className={field} />
+          <WrittenAnswer key={q.id} inkKey={inkKeyOf(attempt.key, q.id)} rows={q.type === "long" ? 8 : 4} value={value} onChange={(v) => void setAnswer(v)} className={field} />
         )}
         <p className="text-caption text-ink-2">Saved on this device</p>
       </section>

@@ -84,6 +84,9 @@ export interface Membership extends WorkspaceSummary {
   batchIds: string[];
 }
 
+/** What to call a member who has no name on record. */
+export const memberLabel = (name: string | null | undefined): string => (name ?? "").trim() || "Member";
+
 const cleanName = (name: string | null | undefined): string | undefined => {
   const trimmed = (name ?? "").trim().slice(0, 80);
   return trimmed || undefined;

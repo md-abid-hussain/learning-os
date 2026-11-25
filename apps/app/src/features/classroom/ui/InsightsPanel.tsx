@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { listAssignments, type AssignmentRow } from "../lib/assignments";
 import { packTitles } from "../lib/classPacks";
 import { ACTIVE_WINDOW_MS, LEVEL_NAME, computeInsights, insightsCsv, loadProgress, type Insights } from "../lib/insights";
-import { listMembers, type MemberRow } from "../lib/groups";
+import { listMembers, memberLabel, type MemberRow } from "../lib/groups";
 import { groupMessage, useLoad } from "../lib/useLoad";
 import type { ClassView } from "../ClassroomPage";
 import { Select } from "./Select";
@@ -48,7 +48,7 @@ function Body({ cls }: { cls: ClassView }) {
     return ((row?.pack as Pack | undefined)?.concepts ?? []).map((c) => ({ id: c.id, title: c.title }));
   }, `concepts:${packId}`);
   const progress = useLoad(() => (db && packId ? loadProgress(db, membership.id, packId) : Promise.resolve([])), `progress:${membership.id}:${packId}`);
-  const learners = useMemo(() => (members.load.status === "ready" ? members.load.value.filter((m) => m.role === "learner").map((m) => ({ uid: m.uid, name: m.displayName ?? "Learner" })) : []), [members.load]);
+  const learners = useMemo(() => (members.load.status === "ready" ? members.load.value.filter((m) => m.role === "learner").map((m) => ({ uid: m.uid, name: memberLabel(m.displayName) })) : []), [members.load]);
   const insights = useMemo(
     () => (concepts.load.status === "ready" && progress.load.status === "ready" && members.load.status === "ready" ? computeInsights({ concepts: concepts.load.value, learners, summaries: progress.load.value, now: Date.now() }) : null),
     [concepts.load, progress.load, members.load.status, learners],
