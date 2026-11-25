@@ -30,6 +30,8 @@ export const pwaOptions: Partial<VitePWAOptions> = {
     ],
   },
   workbox: {
+    // No sw.js.map either.
+    sourcemap: false,
     // Latin and Latin-extended fonts only: the other subsets are large and load on demand by unicode-range.
     globPatterns: ["**/*.{js,css,html,svg,png,webmanifest}", "**/*-latin-*.woff2"],
     // Client-side routes open from the cached shell. `/__/` is Firebase Hosting's reserved path (the sign-in handler): never ours.

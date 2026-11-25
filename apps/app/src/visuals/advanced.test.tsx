@@ -7,7 +7,9 @@ import { MotionProvider } from "@/lib/motion";
 import { angleDeg, boundsOf, pointMap } from "./geometryMath";
 import { tokenizeLine } from "./highlight";
 import { niceTicks, samplePlot } from "./plotMath";
-import { buildSandboxDoc, RUN_LIMITS, runCode, SANDBOX_ATTR, SANDBOX_CSP, type RunFrame } from "./sandbox/runner";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { RUN_LIMITS, runCode, SANDBOX_ATTR, SANDBOX_CSP, type RunFrame } from "./sandbox/runner";
 import { cleanMermaidSvg } from "./blocks/MermaidView";
 import { VisualBlocks } from "./VisualBlocks";
 
@@ -75,16 +77,21 @@ describe("highlight", () => {
 });
 
 describe("sandbox", () => {
-  it("is a frame with scripts only, a CSP that allows no network, and the source cannot close the script tag", () => {
+  it("is a frame with scripts only, loaded from a static page whose CSP allows no network and no inline script", () => {
     expect(SANDBOX_ATTR).toBe("allow-scripts");
     expect(SANDBOX_ATTR).not.toContain("same-origin");
+    const html = readFileSync(resolve(process.cwd(), "public/sandbox/frame.html"), "utf8");
+    const js = readFileSync(resolve(process.cwd(), "public/sandbox/frame.js"), "utf8");
+    // The page's own policy, and the policy the app documents, say the same: nothing but this frame's own script and blob workers.
+    expect(html).toContain("default-src 'none'; script-src 'self'; worker-src blob:");
     expect(SANDBOX_CSP).toContain("default-src 'none'");
     expect(SANDBOX_CSP).not.toMatch(/connect-src|https?:/);
-    const doc = buildSandboxDoc('console.log("</script><img src=x onerror=alert(1)>")');
-    expect(doc).toContain(SANDBOX_CSP);
-    expect(doc.match(/<\/script>/g)!.length).toBe(1); // only our own closing tag
+    expect(html.split("<script").length - 1).toBe(1); // no inline script: the only script tag has a src
+    expect(html).toContain('<script src="/sandbox/frame.js"></script>');
+    // The source is never part of the page; it arrives as a message from the parent only, once.
+    expect(js).toContain("e.source !== parent");
     // The worker is stripped of network APIs before the learner's code runs.
-    for (const api of ["fetch", "XMLHttpRequest", "WebSocket", "importScripts"]) expect(doc).toContain(`\\"${api}\\"`);
+    for (const api of ["fetch", "XMLHttpRequest", "WebSocket", "importScripts"]) expect(js).toContain(`"${api}"`);
   });
 
   const fake = () => {
