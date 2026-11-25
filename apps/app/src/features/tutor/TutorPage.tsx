@@ -1,6 +1,6 @@
 import type { TutorMode } from "@learning-os/kernel";
 import type { Trace } from "@learning-os/kernel";
-import { ArrowUp, Globe, RotateCw, Square, Trash2 } from "lucide-react";
+import { ArrowUp, BookMarked, Check, Globe, RotateCw, Square, Trash2 } from "lucide-react";
 import { Popover } from "radix-ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
@@ -166,6 +166,7 @@ export function Component() {
           className="resize-none bg-transparent px-2 py-1 text-body outline-none"
         />
         <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
           <button
             type="button"
             aria-pressed={tutor.web}
@@ -175,6 +176,8 @@ export function Component() {
           >
             <Globe aria-hidden="true" className="size-4" /> Web
           </button>
+          <SourcePins tutor={tutor} />
+          </div>
           <div className="flex items-center gap-2">
             <MicButton label="Speak to the tutor" onText={(t) => setDraft((d) => insertDictated(d, t))} />
             {busy ? (
@@ -289,5 +292,40 @@ function TutorMessage({ message, titles, tutor }: { message: StoredMessage; titl
         </div>
       )}
     </article>
+  );
+}
+
+/** Pin sources to this conversation: with any pinned, the tutor reads only those. The list is behind the pill. */
+function SourcePins({ tutor }: { tutor: ReturnType<typeof useTutor> }) {
+  const on = new Set(tutor.pinned);
+  const toggle = (id: string) => tutor.setPinned(on.has(id) ? tutor.pinned.filter((x) => x !== id) : [...tutor.pinned, id]);
+  const count = tutor.choices.filter((c) => on.has(c.id)).length;
+  if (tutor.choices.length === 0) return null;
+  return (
+    <Popover.Root>
+      <Popover.Trigger
+        title="Choose what the tutor reads in this conversation"
+        className={cn("inline-flex h-10 items-center gap-1.5 rounded-full border px-3.5 text-small font-medium transition-colors", count > 0 ? "border-transparent bg-device-soft text-device" : "border-line text-ink-2 hover:bg-surface-2 hover:text-ink")}
+      >
+        <BookMarked aria-hidden="true" className="size-4" /> Sources{count > 0 ? ` · ${count}` : ""}
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content side="top" align="start" sideOffset={8} className="z-50 flex max-h-[320px] w-[320px] flex-col gap-1 overflow-auto rounded-card border border-line bg-surface p-2 text-small shadow-float">
+          <p className="px-2 py-1 text-caption text-ink-2">{count > 0 ? "Reading only the pinned ones." : "Reading everything. Pin to narrow it."}</p>
+          {tutor.choices.map((c) => (
+            <button key={c.id} type="button" aria-pressed={on.has(c.id)} onClick={() => toggle(c.id)} className={cn("flex h-9 items-center gap-2 rounded-control px-2 text-left", on.has(c.id) ? "bg-device-soft text-device" : "hover:bg-surface-2")}>
+              <Check aria-hidden="true" className={cn("size-4 shrink-0", on.has(c.id) ? "opacity-100" : "opacity-0")} />
+              <span className="min-w-0 flex-1 truncate">{c.title}</span>
+              <span className="text-caption text-ink-2">{c.kind === "unit" ? "Unit" : "Source"}</span>
+            </button>
+          ))}
+          {count > 0 && (
+            <button type="button" onClick={() => tutor.setPinned([])} className="mt-1 h-9 rounded-control px-2 text-left text-ink-2 hover:bg-surface-2">
+              Read everything
+            </button>
+          )}
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }
