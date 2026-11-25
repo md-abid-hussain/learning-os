@@ -34,3 +34,20 @@ describe("layoutFlow", () => {
     expect(layoutFlow(block("dag", ["a", "b"], [])).nodes).toHaveLength(2);
   });
 });
+
+describe("long paths", () => {
+  const chain = (n: number) => ({
+    layout: "dag" as const,
+    nodes: Array.from({ length: n }, (_, i) => ({ id: `u${i}`, label: `Unit ${i}`, kind: "unit" as const })),
+    edges: Array.from({ length: n - 1 }, (_, i) => ({ from: `u${i}`, to: `u${i + 1}` })),
+  });
+  it("stay left to right while they fit, and run top to bottom once they would have to shrink", async () => {
+    const { layoutFlow, MAX_LR_WIDTH } = await import("./flowLayout");
+    const short = layoutFlow(chain(3));
+    expect(short.direction).toBe("LR");
+    const long = layoutFlow(chain(8));
+    expect(long.direction).toBe("TB");
+    expect(long.width).toBeLessThanOrEqual(MAX_LR_WIDTH);
+    expect(long.nodes[7]!.y).toBeGreaterThan(long.nodes[0]!.y);
+  });
+});
