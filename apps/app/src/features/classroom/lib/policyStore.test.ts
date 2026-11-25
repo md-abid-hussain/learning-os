@@ -3,7 +3,7 @@ import { clearMeter } from "@/kernel/shareMeter";
 import { getEnv, setPolicyProvider } from "@/kernel/runtime";
 import { cloudLimitReached, cloudRunsLeft, normalizePolicy } from "./policy";
 import { classesOfPack, forgetClass, rememberClassPack } from "./classPackRegistry";
-import { activeClassId, adoptCachedPolicy, cacheKey, classCloudToday, clearPolicies, getClassPolicy, kernelPolicy, noteCloudRun, pruneOldCounters, seedFromCache, setClassPolicy, setPolicyOwner } from "./policyStore";
+import { activeClassId, adoptCachedPolicy, cacheKey, dropUnownedPolicyCache, readCachedPolicy, classCloudToday, clearPolicies, getClassPolicy, kernelPolicy, noteCloudRun, pruneOldCounters, seedFromCache, setClassPolicy, setPolicyOwner } from "./policyStore";
 
 const at = (pathname: string, search = "") => ({ pathname, search });
 
@@ -125,7 +125,7 @@ describe("housekeeping of the class cache", () => {
   });
 
   it("puts the policies kept on this device in memory before the class list loads, as the strictest role, then the list corrects the role", () => {
-    localStorage.setItem(cacheKey("c1"), JSON.stringify({ allowLinkSharing: false, deviceOnly: true }));
+    localStorage.setItem(cacheKey("c1", "u1"), JSON.stringify({ allowLinkSharing: false, deviceOnly: true }));
     expect(getClassPolicy("c1")).toBeUndefined();
     seedFromCache();
     expect(getClassPolicy("c1")).toMatchObject({ role: "learner", policy: { deviceOnly: true } });
@@ -144,5 +144,31 @@ describe("forgetClass", () => {
     expect(classesOfPack("u1", "p1")).toEqual(["b"]);
     expect(classesOfPack("u1", "p2")).toEqual([]);
     expect(classesOfPack("u2", "p1")).toEqual(["a"]);
+  });
+});
+
+describe("the policy cache is per person", () => {
+  const device = { allowLinkSharing: false, deviceOnly: true };
+  it("keeps one person's cached policy from another on the same device", () => {
+    setClassPolicy("c1", "learner", device);
+    expect(readCachedPolicy("c1")).toMatchObject({ deviceOnly: true });
+    setPolicyOwner(null);
+    setPolicyOwner("u2");
+    expect(readCachedPolicy("c1")).toBeNull();
+    expect(getClassPolicy("c1")).toBeUndefined();
+    seedFromCache();
+    expect(getClassPolicy("c1")).toBeUndefined();
+    // And u2 still fails closed for a class whose policy it never saw: nothing is cached for it, so the Kernel treats it as device-only.
+    expect(kernelPolicy("c1")).toMatchObject({ policyDeviceOnly: true });
+    setPolicyOwner(null);
+    setPolicyOwner("u1");
+    expect(readCachedPolicy("c1")).toMatchObject({ deviceOnly: true });
+  });
+  it("removes policies kept in the old, person-less form", () => {
+    localStorage.setItem("los.classpolicy.oldclass", JSON.stringify(device));
+    localStorage.setItem(cacheKey("c1", "u1"), JSON.stringify(device));
+    dropUnownedPolicyCache();
+    expect(localStorage.getItem("los.classpolicy.oldclass")).toBeNull();
+    expect(localStorage.getItem(cacheKey("c1", "u1"))).not.toBeNull();
   });
 });
