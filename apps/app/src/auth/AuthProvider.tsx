@@ -17,6 +17,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { db } from "@/data/db";
 import { clearSessionState, refreshDeviceStatus, setSessionOwner } from "@/kernel/runtime";
 import { storage } from "@/kernel/storage";
+import { forgetJoin } from "./pendingJoin";
 import { reconcileDevice } from "./accounts";
 import { classify } from "./errors";
 import { flushLearnerSync, startLearnerSync, stopLearnerSync } from "@/sync/learnerSync";
@@ -167,6 +168,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (!auth) return;
           // The next person on this device gets their own database; a guest's is deleted when they are replaced.
           storage.remove(EMAIL_KEY);
+          forgetJoin();
           // Upload the last of this person's progress first; a slow or failed upload stays on the device for the next sign-in.
           await flushLearnerSync();
           await signOut(auth);
