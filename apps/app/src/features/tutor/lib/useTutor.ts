@@ -11,7 +11,7 @@ import { loadStudyState, recordStudyEvent } from "@/features/study/lib/learner";
 import { packKeyFor } from "@/features/study/lib/store";
 import { useStudyDeps, useUid } from "@/features/study/lib/useStudyDeps";
 import { getEnv, runOtherWay, runTask, trackedKernel } from "@/kernel/runtime";
-import { indexMaterial, loadMaterial } from "./material";
+import { indexMaterial, loadMaterial, pinChoices } from "./material";
 import { buildTurnTask, planTurn, recentHistory, visualTask, type VisualKind } from "./turn";
 import { candidateConcepts, isAnswerTurn, resolveVerdicts, verdictEvent, verdictTask, VerdictSchema } from "./verdict";
 
@@ -40,6 +40,8 @@ export function useTutor(courseId: string | null) {
   const uid = useUid();
   const messages = useLiveQuery(async () => (await db.messages.where("threadId").equals(threadId).sortBy("createdAt")) as StoredMessage[], [threadId]);
   const thread = useLiveQuery(() => db.threads.get(threadId), [threadId]);
+  const pinned = useMemo(() => thread?.scope.sourceIds ?? [], [thread?.scope.sourceIds]);
+  const choices = useLiveQuery(() => pinChoices(courseId), [courseId]);
   const titles = useLiveQuery(async () => (await loadMaterial(courseId)).titles, [courseId]);
   const [pending, setPending] = useState<Pending | null>(null);
   const [mode, setModeState] = useState<TutorMode>("guide");
@@ -59,10 +61,10 @@ export function useTutor(courseId: string | null) {
   const saveThread = useCallback(
     async (patch: Partial<Thread>) => {
       const prior = await db.threads.get(threadId);
-      const next: Thread = { id: threadId, courseId, mode, scope: { course: true, sourceIds: [], web }, summary: "", messageCount: 0, updatedAt: Date.now(), ...prior, ...patch };
+      const next: Thread = { id: threadId, courseId, mode, scope: { course: true, sourceIds: pinned, web }, summary: "", messageCount: 0, updatedAt: Date.now(), ...prior, ...patch };
       await db.threads.put(next);
     },
-    [threadId, courseId, mode, web],
+    [threadId, courseId, mode, web, pinned],
   );
   const setMode = (m: TutorMode) => {
     setModeState(m);
@@ -70,8 +72,10 @@ export function useTutor(courseId: string | null) {
   };
   const toggleWeb = (on: boolean) => {
     setWeb(on);
-    void saveThread({ scope: { course: true, sourceIds: [], web: on } });
+    void saveThread({ scope: { course: true, sourceIds: pinned, web: on } });
   };
+
+  const setPinned = (ids: string[]) => void saveThread({ scope: { course: true, sourceIds: ids, web } });
 
   const send = useCallback(
     async (text: string) => {
@@ -84,7 +88,7 @@ export function useTutor(courseId: string | null) {
       await db.messages.put({ id: newId("m"), threadId, role: "user", text: question, blocks: [], citations: [], createdAt: Date.now() });
       setPending({ phase: "searching" });
       try {
-        const material = await loadMaterial(courseId);
+        const material = await loadMaterial(courseId, pinned);
         await indexMaterial(material);
         const plan = planTurn({
           env: getEnv(),
@@ -149,7 +153,7 @@ export function useTutor(courseId: string | null) {
         setPending({ phase: "failed", reason: error instanceof Error ? error.message : "That did not work." });
       }
     },
-    [courseId, deps, mode, pending, saveThread, thread?.title, threadId, uid, web],
+    [courseId, deps, mode, pending, pinned, saveThread, thread?.title, threadId, uid, web],
   );
 
   /** Turn an answer into one visual (a second, schema-constrained call: tools and a response schema cannot share one request). */
@@ -183,7 +187,7 @@ export function useTutor(courseId: string | null) {
 
   const runOther = useCallback((message: StoredMessage, onChunk: (t: string) => void) => (message.taskId && message.trace ? runOtherWay({ taskId: message.taskId, target: message.trace.target } as Trace, onChunk) : Promise.resolve(null)), []);
 
-  return useMemo(() => ({ messages: messages ?? [], loaded: messages !== undefined, titles: titles ?? new Map<string, string>(), pending, mode, setMode, web, toggleWeb, send, stop, clear, visualize, runOther, recorded }), [messages, titles, pending, mode, web, send, clear, visualize, runOther, recorded]); // eslint-disable-line react-hooks/exhaustive-deps
+  return useMemo(() => ({ messages: messages ?? [], loaded: messages !== undefined, titles: titles ?? new Map<string, string>(), pending, mode, setMode, web, toggleWeb, send, stop, clear, visualize, runOther, recorded, pinned, setPinned, choices: choices ?? [] }), [messages, titles, pending, mode, web, send, clear, visualize, runOther, recorded, pinned, choices]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 export interface Noted {

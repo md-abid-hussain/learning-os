@@ -2,7 +2,7 @@ import { VisualEnvelopeSchema, PackSchema } from "@learning-os/schema";
 import { describe, expect, it } from "vitest";
 import linear from "../../../../../../samples/packs/linear-equations-argon.pack.json";
 import { labelPassages } from "@/features/library/lib/ask";
-import { passagesOfPack } from "./material";
+import { passagesOfPack, restrictToPinned } from "./material";
 import { buildTurnTask, MODE_INFO, planTurn, recentHistory, visualTask, VISUAL_KINDS, type VisualKind } from "./turn";
 
 const pack = PackSchema.parse(linear);
@@ -68,5 +68,23 @@ describe("visual requests", () => {
   it("accepts a valid block of the asked kind and rejects markup, through the shared validator", () => {
     expect(VisualEnvelopeSchema.safeParse({ v: 1, blocks: [{ type: "cards", cards: [{ front: "q", back: "a" }] }] }).success).toBe(true);
     expect(VisualEnvelopeSchema.safeParse({ v: 1, blocks: [{ type: "callout", tone: "tip", text: "<script>x</script>" }] }).success).toBe(false);
+  });
+});
+
+describe("pinned sources", () => {
+  const passage = (id: string, sourceId: string, tokens: number) => ({ id, sourceId, ord: 0, text: id, tokens });
+  const material = { passages: [passage("a", "s1", 10), passage("b", "s2", 20), passage("c", "s3", 30)], titles: new Map([["s1", "One"], ["s2", "Two"], ["s3", "Three"]]), tokens: 60 };
+  it("reads only the pinned sources and counts their tokens", () => {
+    const only = restrictToPinned(material, ["s2", "s3"]);
+    expect(only.passages.map((p) => p.id)).toEqual(["b", "c"]);
+    expect([...only.titles.keys()]).toEqual(["s2", "s3"]);
+    expect(only.tokens).toBe(50);
+  });
+  it("reads everything when nothing is pinned, or when every pin is gone", () => {
+    expect(restrictToPinned(material, []).passages).toHaveLength(3);
+    expect(restrictToPinned(material, ["gone"]).passages).toHaveLength(3);
+  });
+  it("ignores a gone pin but keeps the live ones", () => {
+    expect(restrictToPinned(material, ["gone", "s1"]).passages.map((p) => p.id)).toEqual(["a"]);
   });
 });
