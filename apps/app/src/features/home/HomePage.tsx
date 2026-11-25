@@ -77,7 +77,7 @@ export function Component() {
       {model === undefined ? null : (
         <div className="mt-2 grid gap-4 sm:grid-cols-2 sm:gap-6 min-[1100px]:grid-cols-[1.2fr_1fr_1fr]">
           <Reveal index={3} className="sm:col-span-2 min-[1100px]:col-span-1">
-            <SpotlightCard className="flex h-full min-h-[220px] flex-col gap-3">
+            <SpotlightCard className="flex h-full flex-col gap-3">
               {next ? (
                 <>
                   <div className="text-small tracking-[0.04em] text-ink-2">
@@ -101,8 +101,7 @@ export function Component() {
                     ) : null}
                     {next.course.weakConcepts[0] ? <Chip>Weak: {next.course.weakConcepts[0].toLowerCase()}</Chip> : null}
                   </div>
-                  <div className="flex-1" />
-                  <div className="mt-5 flex flex-wrap gap-3">
+                  <div className="mt-3 flex flex-wrap gap-3">
                     <Button asChild>
                       <Link to="/study" aria-label={`Continue ${next.course.unitTitle}`}>Continue</Link>
                     </Button>
