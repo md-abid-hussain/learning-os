@@ -53,24 +53,24 @@ export function AddSourceSheet({ open, onOpenChange }: { open: boolean; onOpenCh
       else {
         const f = file.current?.files?.[0];
         if (!f) throw new Error(mode === "photo" ? "Choose a photo first." : "Choose a file first.");
-        const controller = new AbortController();
-        stop.current = controller;
         const isPdf = f.type === "application/pdf" || /\.pdf$/i.test(f.name);
         if (mode === "photo") {
           if (f.size > 25_000_000) throw new Error("That photo is over 25 MB.");
-          setNote((await addPhoto(f, setProgress, undefined, controller.signal)).note);
+          await addPhoto(f);
+          setNote("It is being read in the Jobs tray, so you can close this.");
         } else if (isPdf) {
           if (f.size > 50_000_000) throw new Error("That PDF is over 50 MB.");
-          setNote((await addPdf(f, setProgress, undefined, controller.signal)).note);
+          await addPdf(f);
+          setNote("It is being read in the Jobs tray, so you can close this.");
         } else {
           if (!/\.(txt|md|markdown)$/i.test(f.name) && !f.type.startsWith("text/")) throw new Error("Choose a text file (.txt or .md) or a PDF.");
           if (f.size > 5_000_000) throw new Error("That file is over 5 MB.");
           await addFile(f);
         }
         if (isPdf || mode === "photo") {
-          // Show how it was read for a moment, then close.
+          // Say where it went for a moment, then close.
           setBusy(false);
-          setTimeout(done, 1600);
+          setTimeout(done, 1400);
           return;
         }
       }

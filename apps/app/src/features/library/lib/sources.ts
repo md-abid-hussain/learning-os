@@ -3,7 +3,7 @@ import { db } from "@/data/db";
 import { getJobs } from "@/jobs/runtime";
 import { removeSearchEntry } from "@/components/SearchSuggestions";
 import { bm25Retriever } from "./retriever";
-import { ReadError, preparePhoto, readImage, readPdf, type Where } from "./read";
+import { setKv } from "@/data/db";
 
 const MAX_TEXT = 2_000_000;
 
@@ -49,47 +49,33 @@ export async function addFile(file: File, courseId?: string): Promise<Source> {
   return source;
 }
 
-export interface ImportResult {
-  source: Source;
-  /** A sentence for the learner on how it was read, and what was left out. */
-  note: string;
+/** Where an imported file waits while its job reads it: in this browser's database, never sent anywhere. */
+export const importFileKey = (sourceId: string) => `import.file.${sourceId}`;
+export interface StoredImport {
+  name: string;
+  type: string;
+  bytes: ArrayBuffer;
 }
 
 const baseName = (name: string) => name.replace(/\.[^.]+$/, "").slice(0, 200) || name;
 
-function whereNote(tally: Where): string {
-  if (tally.device + tally.cloud === 0) return "Read in your browser.";
-  if (tally.cloud === 0) return "Read by the on-device model.";
-  return tally.device === 0 ? "Read by the cloud." : "Read by the on-device model and the cloud.";
-}
-
-async function finish(title: string, text: string, courseId: string | undefined): Promise<Source> {
-  if (!text.trim()) throw new ReadError("No readable text was found.");
-  const source = await create({ id: newSourceId(), kind: "file", title, courseId }, text);
-  await getJobs().enqueue({ kind: "source.ingest", where: "device", params: { sourceId: source.id, title: `Reading “${source.title}”` } });
+/**
+ * A PDF or a photo: the file is kept on this device and a `source.read` job in the Jobs tray reads it (text PDFs in the browser;
+ * a scan or a photo by a model, on the device first), then the usual indexing follows. Closing the sheet loses nothing: the job
+ * carries on, shows its progress and its waits in the tray, and can be retried from there.
+ */
+async function addImport(file: File, how: "pdf" | "photo", courseId: string | undefined): Promise<Source> {
+  const source = await create({ id: newSourceId(), kind: "file", title: baseName(file.name), courseId });
+  await setKv(importFileKey(source.id), { name: file.name, type: file.type, bytes: await file.arrayBuffer() } satisfies StoredImport);
+  await getJobs().enqueue({ kind: "source.read", where: "auto", params: { sourceId: source.id, how, title: `Reading “${source.title}”` } });
   return source;
 }
 
-/** A PDF the learner chose. Text PDFs are read in the browser; a scan is read page by page by a model (device first). */
-export async function addPdf(file: File, onProgress: (label: string) => void, courseId?: string, signal?: AbortSignal): Promise<ImportResult> {
-  const tally: Where = { device: 0, cloud: 0 };
-  const read = await readPdf(file, onProgress, tally, signal);
-  const source = await finish(baseName(file.name), read.text, courseId);
-  const cut = read.truncatedFrom ? ` Only the first ${read.pages} of ${read.truncatedFrom} pages were read.` : "";
-  return { source, note: `${read.pages} pages. ${whereNote(tally)}${cut}` };
-}
+/** A PDF the learner chose. Read by a job (see `addImport`). */
+export const addPdf = (file: File, courseId?: string): Promise<Source> => addImport(file, "pdf", courseId);
 
-/** A photo of a page or of notes. A model reads it (on the device when its model is ready), then it is indexed like any text. */
-export async function addPhoto(file: File, onProgress: (label: string) => void, courseId?: string, signal?: AbortSignal): Promise<ImportResult> {
-  const tally: Where = { device: 0, cloud: 0 };
-  onProgress("preparing the photo");
-  const photo = await preparePhoto(file);
-  onProgress("reading the photo");
-  const text = await readImage(photo, tally, signal);
-  if (!text) throw new ReadError("No readable text was found in that photo. Try a sharper one, with the page filling the frame.");
-  const source = await finish(baseName(file.name), text, courseId);
-  return { source, note: whereNote(tally) };
-}
+/** A photo of a page or of notes. Read by a job (see `addImport`). */
+export const addPhoto = (file: File, courseId?: string): Promise<Source> => addImport(file, "photo", courseId);
 
 /** A web page: the cloud reads it with URL context (the only place that can browse), then it is chunked and indexed here. */
 export async function addUrl(raw: string, courseId?: string): Promise<Source> {
@@ -117,6 +103,7 @@ export async function deleteSource(id: string): Promise<void> {
     await db.sourceTexts.delete(id);
     await db.sources.delete(id);
   });
+  await db.kv.delete(importFileKey(id));
   await removeSearchEntry(id);
   await bm25Retriever.remove(ids);
 }

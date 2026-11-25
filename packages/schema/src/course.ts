@@ -201,6 +201,7 @@ export const JOB_KINDS = [
   "course.roadmap",
   "unit.build",
   "source.ingest",
+  "source.read",
   "source.digest",
   "web.search",
   "web.fetch",

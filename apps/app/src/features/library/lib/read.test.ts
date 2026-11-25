@@ -23,7 +23,7 @@ describe("reading images and PDFs into library text", () => {
 
   it("sends the page as an image part to the reading kind, with the image as data and no solving instructions", () => {
     const task = pageReadTask({ mimeType: "image/jpeg", base64: "AAAA" });
-    expect(task.kind).toBe("grade.ink");
+    expect(task.kind).toBe("source.read");
     expect(task.parts.map((p) => p.type)).toEqual(["text", "image"]);
   });
 });

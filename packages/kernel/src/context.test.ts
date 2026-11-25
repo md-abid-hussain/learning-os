@@ -126,7 +126,7 @@ describe("planContext", () => {
 });
 
 describe("the new task kinds and Env fields", () => {
-  const newKinds: TaskKind[] = ["intent", "syllabus.parse", "course.roadmap", "web.search", "web.fetch", "source.digest", "tutor.turn", "tutor.summarize", "tutor.live", "visual.block", "cards.make", "audio.overview", "suggest", "code.explain"];
+  const newKinds: TaskKind[] = ["intent", "syllabus.parse", "course.roadmap", "web.search", "web.fetch", "source.digest", "source.read", "tutor.turn", "tutor.summarize", "tutor.live", "visual.block", "cards.make", "audio.overview", "suggest", "code.explain"];
   const small = (kind: TaskKind, over = {}) => ({ kind, inputTokensEst: 300, ...over });
 
   it("has a profile for every new kind, and the ones the architecture says are cloud only start in the cloud", () => {

@@ -1,11 +1,14 @@
 import type { JobHandler, JobRuntime } from "@learning-os/jobs";
 import { runStructured } from "@learning-os/kernel";
 import { z } from "zod";
-import { db } from "@/data/db";
+import { db, getKv } from "@/data/db";
+import { publishJobWait } from "@/jobs/waits";
 import { getRuntimeState, runTask, trackedKernel } from "@/kernel/runtime";
 import { saveSearchEntry } from "@/components/SearchSuggestions";
 import { cpu } from "@/workers/cpu";
+import { ReadError, preparePhoto, readImage, readPdf, type Where } from "./read";
 import { bm25Retriever } from "./retriever";
+import { importFileKey, type StoredImport } from "./sources";
 
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
 
@@ -14,6 +17,61 @@ async function fail(sourceId: string, message: string): Promise<never> {
   await db.sources.update(sourceId, { status: "failed" });
   throw new Error(message);
 }
+
+const whereNote = (tally: Where): string =>
+  tally.device + tally.cloud === 0 ? "Read in your browser." : tally.cloud === 0 ? "Read by the on-device model." : tally.device === 0 ? "Read by the cloud." : "Read by the on-device model and the cloud.";
+
+/**
+ * Read an added PDF or photo into text (kind `source.read`), then hand it to `source.ingest`. The file waits in the database
+ * until this succeeds, so a retry from the tray reads it again; it is removed once its text is stored. Waits the Kernel reports
+ * (pacing, retries) show in the tray.
+ */
+export const readSource: JobHandler = async (ctx) => {
+  const sourceId = str(ctx.job.params.sourceId);
+  const how = str(ctx.job.params.how);
+  const source = await db.sources.get(sourceId);
+  if (!source) return "gone";
+  const stored = await getKv<StoredImport | null>(importFileKey(sourceId), null);
+  if (!stored) {
+    // A restart after the text was stored: the file is gone on purpose.
+    if ((await db.sourceTexts.get(sourceId)) || source.status === "ready") return "read";
+    return fail(sourceId, "The file is no longer on this device. Add it again.");
+  }
+  await db.sources.update(sourceId, { status: "pending" });
+  const file = new File([stored.bytes], stored.name, { type: stored.type });
+  const tally: Where = { device: 0, cloud: 0 };
+  const onWait = (wait: Parameters<typeof publishJobWait>[1]) => publishJobWait(ctx.job.id, wait);
+  let text = "";
+  let note = "";
+  try {
+    if (how === "photo") {
+      ctx.report({ done: 0, total: 1, label: "preparing the photo" });
+      const photo = await preparePhoto(file);
+      ctx.report({ done: 0, total: 1, label: "reading the photo" });
+      text = (await readImage(photo, tally, ctx.signal, onWait)) ?? "";
+      if (!text) throw new ReadError("No readable text was found in that photo. Try a sharper one, with the page filling the frame.");
+      note = whereNote(tally);
+    } else {
+      const read = await readPdf(file, (label) => ctx.report({ done: 0, total: 0, label }), tally, ctx.signal, onWait);
+      text = read.text;
+      const cut = read.truncatedFrom ? ` Only the first ${read.pages} of ${read.truncatedFrom} pages were read.` : "";
+      note = `${read.pages} pages. ${whereNote(tally)}${cut}`;
+    }
+    if (!text.trim()) throw new ReadError("No readable text was found.");
+  } catch (error) {
+    if (ctx.signal.aborted) throw error;
+    return fail(sourceId, error instanceof ReadError ? error.message : error instanceof Error ? error.message : "The file could not be read.");
+  } finally {
+    publishJobWait(ctx.job.id, undefined);
+  }
+  await db.transaction("rw", db.sourceTexts, db.kv, async () => {
+    await db.sourceTexts.put({ sourceId, text: text.slice(0, 2_000_000) });
+    await db.kv.delete(importFileKey(sourceId));
+  });
+  await ctx.checkpoint("read");
+  await ctx.enqueueChild({ kind: "source.ingest", where: "device", params: { sourceId, title: `Reading “${source.title}”` } });
+  return note;
+};
 
 /** Chunk the stored text, keep the passages, index them. Idempotent: a restarted job replaces the same passages (same ids). */
 export const ingest: JobHandler = async (ctx) => {
@@ -170,6 +228,7 @@ export const webSearch: JobHandler = async (ctx) => {
 
 export function registerLibraryJobs(jobs: Pick<JobRuntime, "register">): void {
   jobs.register("source.ingest", ingest);
+  jobs.register("source.read", readSource);
   jobs.register("source.digest", digest);
   jobs.register("web.fetch", fetchPage);
   jobs.register("web.search", webSearch);

@@ -1,4 +1,4 @@
-import { KernelError, type Part, type RunTarget, type Task } from "@learning-os/kernel";
+import { KernelError, type Part, type RunTarget, type Task, type TaskWait } from "@learning-os/kernel";
 import { z } from "zod";
 import pageRead from "../../../../../../prompts/tutor/page-read.json";
 import { runTask } from "@/kernel/runtime";
@@ -6,8 +6,8 @@ import { COMMON, PromptFileSchema } from "@/kernel/tutor/tutorPrompts";
 
 /**
  * Turning a PDF, a scan or a photo into text for the library. A PDF with its own text is read in the browser (nothing leaves
- * the device). A photo or a scanned page is read by a model through the Kernel, kind `grade.ink` (reads writing from an
- * image): on the device when its model is ready, otherwise in the cloud. The result is plain text that goes through the
+ * the device). A photo or a scanned page is read by a model through the Kernel, kind `source.read` (reads the text of a
+ * page picture): on the device when its model is ready, otherwise in the cloud. The result is plain text that goes through the
  * same passage splitting and indexing as any other source.
  */
 
@@ -33,9 +33,9 @@ export interface Where {
   cloud: number;
 }
 
-export const pageReadTask = (photo: Photo, signal?: AbortSignal): Task => {
+export const pageReadTask = (photo: Photo, signal?: AbortSignal, onWait?: (wait: TaskWait | undefined) => void): Task => {
   const parts: Part[] = [{ type: "text", text: PAGE_READ.template }, { type: "image", mimeType: photo.mimeType, base64: photo.base64 }];
-  return { kind: "grade.ink", system: `${COMMON.system}\n\n${PAGE_READ.system}`, parts, maxOutputTokens: PAGE_READ.maxOutputTokens ?? 1500, signal };
+  return { kind: "source.read", system: `${COMMON.system}\n\n${PAGE_READ.system}`, parts, maxOutputTokens: PAGE_READ.maxOutputTokens ?? 1500, signal, ...(onWait ? { onWait } : {}) };
 };
 
 /** The model's answer as page text, or null when it said the page had none. */
@@ -74,10 +74,10 @@ function blockedMessage(code: string): string {
 }
 
 /** Read one image with a model. Throws a plain-words ReadError when the Kernel refuses or there is no way to read it now. */
-export async function readImage(photo: Photo, tally: Where, signal?: AbortSignal): Promise<string | null> {
+export async function readImage(photo: Photo, tally: Where, signal?: AbortSignal, onWait?: (wait: TaskWait | undefined) => void): Promise<string | null> {
   let result;
   try {
-    result = await runTask({ ...pageReadTask(photo, signal), queueIfOffline: false });
+    result = await runTask({ ...pageReadTask(photo, signal, onWait), queueIfOffline: false });
   } catch (error) {
     if (signal?.aborted) throw error;
     if (error instanceof KernelError) throw new ReadError(blockedMessage(error.code));
@@ -132,7 +132,7 @@ export interface PdfRead {
 }
 
 /** Read a PDF in the browser with pdf.js. A scanned one is drawn page by page and each page is read by a model. */
-export async function readPdf(file: File, onProgress: (label: string) => void, tally: Where, signal?: AbortSignal): Promise<PdfRead> {
+export async function readPdf(file: File, onProgress: (label: string) => void, tally: Where, signal?: AbortSignal, onWait?: (wait: TaskWait | undefined) => void): Promise<PdfRead> {
   const pdfjs = await import("pdfjs-dist");
   const workerUrl = (await import("pdfjs-dist/build/pdf.worker.min.mjs?url")).default;
   pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
@@ -169,7 +169,7 @@ export async function readPdf(file: File, onProgress: (label: string) => void, t
       await page.render({ canvas, viewport }).promise;
       const photo = await canvasToPhoto(canvas);
       canvas.width = canvas.height = 0;
-      pages.push(await readImage(photo, tally, signal));
+      pages.push(await readImage(photo, tally, signal, onWait));
     }
     return { text: joinPages(pages), pages: scanned, how: "scan", ...(total > scanned ? { truncatedFrom: total } : {}) };
   } finally {
