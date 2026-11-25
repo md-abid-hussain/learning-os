@@ -104,28 +104,47 @@
       "kind": "text",
       "path": "apps/app/src/features/welcome/content.ts",
       "rev": 1,
-      "note": "landing FAQ",
       "anchor": "It is not treated as private. Your progress is saved on your device first, then synced to your account. Original files stay on the device you added them from. In a classroom workspace, its teachers can see progress.",
-      "line": 37
+      "line": 37,
+      "note": "landing FAQ"
     },
     {
       "id": "m14",
       "kind": "text",
       "path": "apps/app/src/features/welcome/WelcomePage.tsx",
       "rev": 1,
-      "note": "landing privacy list",
       "anchor": "Study material is not treated as private. Answers from the cloud send the relevant text to Gemini through Firebase AI Logic.",
-      "line": 144
+      "line": 144,
+      "note": "landing privacy list"
     },
     {
       "id": "m15",
       "kind": "text",
       "path": "apps/app/src/features/welcome/WelcomePage.tsx",
       "rev": 1,
-      "note": "landing privacy list",
       "anchor": "Your progress is saved on your device first, then synced to your account.",
-      "line": 145
+      "line": 145,
+      "note": "landing privacy list"
+    },
+    {
+      "id": "m16",
+      "kind": "code",
+      "path": "apps/app/src/features/classroom/ui/ProgressNotice.tsx",
+      "rev": 1,
+      "note": "learner progress notice (#129)",
+      "anchor": "Teachers of this class can see your progress on its units: mastery and when you last studied.",
+      "line": 2,
+      "block": "04cfa51031fc"
+    },
+    {
+      "id": "m17",
+      "kind": "text",
+      "path": "README.md",
+      "rev": 1,
+      "note": "README (#124)",
+      "anchor": "Study material is not treated as private. Progress is saved on the device first, synced to the learner's account, and visible to the teachers of the workspace",
+      "line": 86
     }
   ],
-  "next": 16
+  "next": 18
 }

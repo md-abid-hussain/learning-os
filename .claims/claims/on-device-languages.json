@@ -69,19 +69,28 @@
       "kind": "text",
       "path": "apps/app/src/features/welcome/content.ts",
       "rev": 2,
-      "note": "landing FAQ",
       "anchor": "On-device answers are in English only. Requests in other languages are answered by the cloud, and the app says so plainly.",
-      "line": 33
+      "line": 33,
+      "note": "landing FAQ"
     },
     {
       "id": "m10",
       "kind": "text",
       "path": "apps/app/src/features/welcome/WelcomePage.tsx",
       "rev": 2,
-      "note": "landing hybrid section",
       "anchor": "On-device answers are in English.",
-      "line": 106
+      "line": 106,
+      "note": "landing hybrid section"
+    },
+    {
+      "id": "m11",
+      "kind": "text",
+      "path": "README.md",
+      "rev": 2,
+      "note": "README limits (#124)",
+      "anchor": "On-device answers are produced in English only; requests in other languages are answered by the cloud, and the app says so plainly.",
+      "line": 84
     }
   ],
-  "next": 11
+  "next": 12
 }
