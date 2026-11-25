@@ -173,8 +173,21 @@ export function safeReason(reason: string, point: string, status: PointStatus): 
 
 /** An explanation shorter than this many words is not an explanation: nothing is checked, and the learner is asked for more. */
 export const MIN_EXPLANATION_WORDS = 5;
-const WORDS_PER_POINT = 4;
-export const wordCount = (text: string): number => tokens(text).length;
+const WORDS_PER_POINT = 3;
+/**
+ * Words in a text. Languages written without spaces (Chinese, Japanese, Thai) have no blanks between words, so the browser's
+ * own word segmenter counts them; without one, a run of such letters counts one word per two characters.
+ */
+export function wordCount(text: string): number {
+  try {
+    const seg = new Intl.Segmenter(undefined, { granularity: "word" });
+    let n = 0;
+    for (const part of seg.segment(text)) if (part.isWordLike) n += 1;
+    return n;
+  } catch {
+    return tokens(text).reduce((sum, w) => sum + (/[฀-๿぀-ヿ㐀-鿿]/.test(w) ? Math.ceil(w.length / 2) : 1), 0);
+  }
+}
 export const tooShort = (text: string): boolean => wordCount(text) < MIN_EXPLANATION_WORDS;
 
 export function outcomeOf(covered: number, total: number, anyWrong: boolean): TeachBackResult["outcome"] {

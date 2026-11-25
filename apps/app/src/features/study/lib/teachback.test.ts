@@ -171,6 +171,10 @@ describe("a short explanation cannot cover everything", () => {
     expect(out.status === "done" && out.result.allCovered).toBe(false);
     expect(parseQueuedCheck(POINTS, reply(["covered", "covered", "covered"]), extractJson, "ok")?.covered).toBe(0);
   });
+  it("counts unspaced scripts by their words, not as one", () => {
+    expect(tooShort("光合作用是植物利用阳光把二氧化碳和水变成糖和氧气的过程")).toBe(false);
+    expect(tooShort("植物")).toBe(true);
+  });
   it("counts words", () => {
     expect(tooShort("one two three four")).toBe(true);
     expect(tooShort("one two three four five")).toBe(false);

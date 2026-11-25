@@ -229,6 +229,8 @@ function TeachBackScreen({ conceptId }: { conceptId: string }) {
               onTypeInstead={() => setMode("type")}
               onConfirmed={(answer) => {
                 setText(answer);
+                // Too short to check: show it in the text box, where the line says how much more is needed.
+                if (tooShort(answer)) return setMode("type");
                 void check(answer, "written");
               }}
             />
