@@ -2,7 +2,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { ROLE_WORD } from "../lib/classes";
-import { listMembers, removeMember, type MemberRow } from "../lib/groups";
+import { listMembers, memberLabel, removeMember, type MemberRow } from "../lib/groups";
 import { groupMessage, useLoad } from "../lib/useLoad";
 import type { ClassView } from "../ClassroomPage";
 
@@ -36,7 +36,7 @@ export function PeoplePanel({ cls }: { cls: ClassView }) {
           <li key={m.uid} className="flex items-center justify-between gap-2 px-4 py-2.5">
             <div className="min-w-0">
               <p className="truncate text-small font-medium">
-                {m.displayName ?? "Someone who hasn't set a name"}
+                {memberLabel(m.displayName)}
                 {m.uid === person.uid ? " (you)" : ""}
               </p>
               <p className="text-caption text-ink-2">{ROLE_WORD[m.role]}</p>

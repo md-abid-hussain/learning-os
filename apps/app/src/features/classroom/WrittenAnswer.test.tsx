@@ -45,3 +45,19 @@ describe("WrittenAnswer", () => {
     expect((screen.getByLabelText("Your answer") as HTMLTextAreaElement).value).toBe("typed\nread line one\nline two");
   });
 });
+
+describe("WrittenAnswer keyboard", () => {
+  it("is one tab stop, and arrows move between Type and Write", () => {
+    render(<Harness />);
+    const type = screen.getByRole("radio", { name: "Type" });
+    const write = screen.getByRole("radio", { name: "Write" });
+    expect(type.tabIndex).toBe(0);
+    expect(write.tabIndex).toBe(-1);
+    type.focus();
+    fireEvent.keyDown(type, { key: "ArrowRight" });
+    expect(write.getAttribute("aria-checked")).toBe("true");
+    expect(document.activeElement).toBe(write);
+    fireEvent.keyDown(write, { key: "ArrowLeft" });
+    expect(type.getAttribute("aria-checked")).toBe("true");
+  });
+});

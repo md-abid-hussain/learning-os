@@ -1,7 +1,7 @@
-import { extractJson, KernelError, type StayReason, type Trace } from "@learning-os/kernel";
+import { KernelError, type StayReason, type Trace } from "@learning-os/kernel";
 import { LEVEL_NAMES, masteryOf } from "@learning-os/learner-model";
 import { ArrowLeft, CircleCheck, CircleX, Cloud, Keyboard, Mic, PenLine, TriangleAlert } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Link, useParams } from "react-router";
 import { Reveal } from "@/components/fx";
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,8 @@ import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
 import { autoCloudCheck } from "./lib/cloudCheckSetting";
 import { learnPath } from "./lib/paths";
-import { checkExplanation, keyPointsOf, MIN_EXPLANATION_WORDS, parseQueuedCheck, teachBackTask, tooShort, VIA_LABEL, type TeachBackResult, type Via } from "./lib/teachback";
+import { forgetQueuedCheck, queuedCheck, queuedCheckKey, rememberQueuedCheck, subscribeQueuedChecks } from "./lib/queuedChecks";
+import { checkExplanation, keyPointsOf, MIN_EXPLANATION_WORDS, teachBackTask, tooShort, VIA_LABEL, type TeachBackResult, type Via } from "./lib/teachback";
 import { usePack } from "./PackLayout";
 import { InkAnswer } from "./ui/InkAnswer";
 import { MasteryMeter } from "./ui/MasteryMeter";
@@ -32,7 +33,7 @@ type Stage =
   | { name: "answering" }
   | { name: "checking"; target: "device" | "cloud" }
   | { name: "checked"; result: TeachBackResult; trace: Trace; escalated: boolean; cloudAsk: "idle" | "checking" | "unavailable" }
-  | { name: "queued"; jobId: string }
+  | { name: "queued"; jobId: string; explanation: string }
   | { name: "unavailable"; why: "allowance" | "device-only" | "offline" }
   | { name: "failed" };
 
@@ -69,6 +70,7 @@ function TeachBackScreen({ conceptId }: { conceptId: string }) {
   useTitle(concept ? `Teach it back: ${concept.title} · ${pack.title}` : pack.title);
 
   const packId = pack.id;
+  const queuedKey = queuedCheckKey(pack.id, conceptId);
   const keyPoints = useMemo(() => (concept ? keyPointsOf(concept) : []), [concept]);
   const vocabulary = useMemo(() => vocabularyOf(pack.concepts.map((c) => c.title)), [pack.concepts]);
 
@@ -78,7 +80,9 @@ function TeachBackScreen({ conceptId }: { conceptId: string }) {
   const [via, setVia] = useState<Via>("typed");
   const [question, setQuestion] = useState<"open" | "answering" | "skipped">("open");
   const abort = useRef<AbortController | null>(null);
-  const started = useRef(Date.now());
+  // The time spent is counted from the first thing the learner puts in (a key, a spoken phrase, a handwritten line), not from opening the page.
+  const started = useRef<number | null>(null);
+  const touch = () => void (started.current ??= Date.now());
   const recorded = useRef<{ outcome: TeachBackResult["outcome"] } | null>(null);
   const levelBefore = useRef<number | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -106,11 +110,11 @@ function TeachBackScreen({ conceptId }: { conceptId: string }) {
       if (!concept) return;
       setStage({ name: "checked", result, trace, escalated, cloudAsk: "idle" });
       setQuestion("open");
-      // One study event per submitted explanation; a check by the cloud adds another only when it changes the outcome.
-      if (!recorded.current || recorded.current.outcome !== result.outcome) {
-        if (!recorded.current) levelBefore.current = masteryOf(concept.id, state.concepts[concept.id], Date.now()).level;
+      // One study event per submitted explanation. A cloud re-check of the same explanation changes what is shown, not what was recorded.
+      if (!recorded.current) {
+        levelBefore.current = masteryOf(concept.id, state.concepts[concept.id], Date.now()).level;
         recorded.current = { outcome: result.outcome };
-        void record({ conceptId: concept.id, type: "answered", outcome: result.outcome, confidence: result.confidence, ranOn: trace.target, durationMs: Date.now() - started.current });
+        void record({ conceptId: concept.id, type: "answered", outcome: result.outcome, confidence: result.confidence, ranOn: trace.target, durationMs: started.current === null ? 0 : Date.now() - started.current });
       }
       announce(result.allCovered ? `You covered all ${result.total} key points.` : `${result.covered} of ${result.total} key points covered.`);
       setTimeout(() => headingRef.current?.focus(), 0);
@@ -132,7 +136,10 @@ function TeachBackScreen({ conceptId }: { conceptId: string }) {
     try {
       const outcome = await checkExplanation(kernel, { conceptTitle: concept.title, summary: concept.summary, keyPoints, explanation, language: pack.language, signal: controller.signal }, { autoEscalate: autoCloudCheck.get() });
       if (controller.signal.aborted) return;
-      if (outcome.status === "queued") return setStage({ name: "queued", jobId: outcome.jobId });
+      if (outcome.status === "queued") {
+        rememberQueuedCheck(queuedKey, { jobId: outcome.jobId, explanation, keyPoints });
+        return setStage({ name: "queued", jobId: outcome.jobId, explanation });
+      }
       if (outcome.status === "stayed") return setStage({ name: "unavailable", why: STAY_TO_UNAVAILABLE[outcome.why] });
       finishWith(outcome.result, outcome.trace, outcome.escalated);
     } catch (error) {
@@ -161,17 +168,22 @@ function TeachBackScreen({ conceptId }: { conceptId: string }) {
     }
   };
 
-  // A check that waited in the queue (offline, no local model) finishes here when the connection is back.
-  const queuedId = stage.name === "queued" ? stage.jobId : null;
+  // A check that waited in the queue (offline, no local model) is kept outside this screen: when the connection is back it
+  // finishes there, and this screen picks the result up now or whenever the learner returns to it.
+  const waiting = useSyncExternalStore(subscribeQueuedChecks, () => queuedCheck(queuedKey), () => undefined);
   useEffect(() => {
-    if (!queuedId) return;
-    return onQueuedJobDone((job, done) => {
-      if (job.id !== queuedId) return;
-      const result = parseQueuedCheck(keyPoints, done.text, extractJson, text);
-      if (result) finishWith(result, done.trace, false);
-      else setStage({ name: "failed" });
-    });
-  }, [queuedId, keyPoints, finishWith, text]);
+    if (!waiting || stage.name === "checking" || stage.name === "checked") return;
+    if (waiting.result) {
+      forgetQueuedCheck(queuedKey);
+      setText(waiting.explanation);
+      finishWith(waiting.result.value, waiting.result.trace, false);
+    } else if (waiting.failed) {
+      forgetQueuedCheck(queuedKey);
+      setStage({ name: "failed" });
+    } else if (stage.name === "answering") {
+      setStage({ name: "queued", jobId: waiting.jobId, explanation: waiting.explanation });
+    }
+  }, [waiting, stage.name, finishWith, queuedKey]);
 
   if (!concept) {
     return (
@@ -216,7 +228,7 @@ function TeachBackScreen({ conceptId }: { conceptId: string }) {
                 type="button"
                 role="radio"
                 aria-checked={mode === value}
-                onClick={() => setMode(value)}
+                onClick={() => { if (value === "write") touch(); setMode(value); }}
                 className={cn("inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-small font-medium transition-colors", mode === value ? "border-device bg-device-soft text-device" : "border-line hover:bg-surface-2")}
               >
                 <Icon aria-hidden="true" className="size-3.5" /> {label}
@@ -228,6 +240,7 @@ function TeachBackScreen({ conceptId }: { conceptId: string }) {
               storageKey={inkKey(packId, concept.id)}
               onTypeInstead={() => setMode("type")}
               onConfirmed={(answer) => {
+                touch();
                 setText(answer);
                 // Too short to check: show it in the text box, where the line says how much more is needed.
                 if (tooShort(answer)) return setMode("type");
@@ -245,6 +258,7 @@ function TeachBackScreen({ conceptId }: { conceptId: string }) {
                 value={text}
                 autoFocus
                 onChange={(event) => {
+                  touch();
                   setText(event.target.value);
                   setVia((now) => (now === "spoken" ? now : "typed"));
                 }}
@@ -259,6 +273,7 @@ function TeachBackScreen({ conceptId }: { conceptId: string }) {
                     label="Speak your explanation"
                     vocabulary={vocabulary}
                     onText={(spoken) => {
+                      touch();
                       setText((previous) => insertDictated(previous, spoken));
                       setVia("spoken");
                     }}
@@ -284,7 +299,7 @@ function TeachBackScreen({ conceptId }: { conceptId: string }) {
           <p className="text-small">You are offline. This runs when you are back online. Your explanation is saved on this device.</p>
           <div className="flex flex-wrap items-center gap-3">
             <Chip tone="offline">Waiting for a connection</Chip>
-            <Button type="button" size="sm" variant="ghost" onClick={() => void cancelQueued(stage.jobId).then(edit)}>
+            <Button type="button" size="sm" variant="ghost" onClick={() => void cancelQueued(stage.jobId).then(() => { forgetQueuedCheck(queuedKey); edit(); })}>
               Cancel and keep editing
             </Button>
           </div>

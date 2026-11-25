@@ -2,6 +2,7 @@ import { Camera, FileText, Globe, Link2, NotebookPen } from "lucide-react";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { OfflineNotice } from "@/components/ui/offline-notice";
 import { useRuntime } from "@/kernel/runtime";
 import { cn } from "@/lib/utils";
 import { addFile, addNote, addPdf, addPhoto, addSearch, addUrl } from "./lib/sources";
@@ -147,7 +148,7 @@ export function AddSourceSheet({ open, onOpenChange }: { open: boolean; onOpenCh
         {busy && progress && <p role="status" className="text-small text-ink-2">{progress}…</p>}
         {note && <p role="status" className="rounded-control bg-surface-2 px-3 py-2 text-small text-ink-2">Added. {note}</p>}
 
-        {cloud && !online && <p className="text-small text-ink-2">You are offline. This needs the cloud, so it will fail until you are back online. You can try it again from the Jobs tray.</p>}
+        {cloud && <OfflineNotice doing="Importing from the web" then="It will not run until you are back online; try again then (a failed one is in the Jobs tray)." />}
         {error && (
           <p role="alert" className="text-small text-danger">
             {error}

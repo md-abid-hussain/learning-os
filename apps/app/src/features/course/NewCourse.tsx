@@ -12,6 +12,7 @@ import { ResultChip } from "@/features/route";
 import { getJobs } from "@/jobs/runtime";
 import { useRoute } from "@/features/route/useRoute";
 import { SYLLABUS_DRAFT_KEY } from "@/features/omnibar/useOmnibar";
+import { OfflineNotice } from "@/components/ui/offline-notice";
 import { getRuntimeState, trackedKernel } from "@/kernel/runtime";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
@@ -237,6 +238,7 @@ export function NewCourse() {
               </button>
             ))}
           </div>
+          {auto && <OfflineNotice doing="Building units" then="You can still add the course now and build a unit when you are back online." />}
           <label className="flex items-start gap-3 text-body">
             <input type="checkbox" checked={web} onChange={(e) => setWeb(e.target.checked)} className="mt-1.5 size-4" />
             <span>
