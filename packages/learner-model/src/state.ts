@@ -71,6 +71,14 @@ const NO_ASSIST = { hints: 0, solutionViewed: false } as const;
 
 /** Apply one event in place. The caller guarantees replay order and uniqueness. */
 function applyInPlace(state: PackState, event: StudyEvent): void {
+  if (event.type === "voided") {
+    // A void changes nothing when it is folded: `replay` leaves its target out. It is still an event of the log, so it counts and moves the watermark.
+    state.eventCount += 1;
+    state.eventWatermark = keyOf(event);
+    state.recentIds.push(event.id);
+    if (state.recentIds.length > RECENT_ID_WINDOW) state.recentIds.shift();
+    return;
+  }
   const concept = (state.concepts[event.conceptId] ??= emptyConcept());
   const ev = concept.evidence;
   const q = event.questionId;
@@ -158,6 +166,8 @@ export function applyEvent(state: PackState, event: StudyEvent): PackState {
   }
   const next = cloneState(state);
   if (next.recentIds.includes(event.id)) return next;
+  // The effect of the event it takes back is already folded into the state and cannot be peeled off: rebuild from the log.
+  if (event.type === "voided") throw new OutOfOrderEventError(event.id);
   if (next.eventWatermark !== null && compareKeys(keyOf(event), next.eventWatermark) <= 0) {
     throw new OutOfOrderEventError(event.id);
   }
@@ -188,7 +198,18 @@ function resolvePackId(events: readonly StudyEvent[], options: ReplayOptions): s
 export function replay(events: readonly StudyEvent[], options: ReplayOptions = {}): PackState {
   const packId = resolvePackId(events, options);
   const state = emptyState(packId, options);
-  return applyOrdered(state, mergeEventLists(events.filter((e) => e.packId === packId)));
+  return applyOrdered(state, withoutVoided(mergeEventLists(events.filter((e) => e.packId === packId))));
+}
+
+/**
+ * The events a replay folds: everything except the events that a `voided` event points at. This looks at the whole log, not at
+ * order, so a void takes effect wherever it sorts. A void whose target is another void, or is not in the log, does nothing.
+ */
+export function withoutVoided(events: readonly StudyEvent[]): StudyEvent[] {
+  const voidIds = new Set(events.filter((e) => e.type === "voided").map((e) => e.id));
+  const gone = new Set<string>();
+  for (const e of events) if (e.type === "voided" && e.voids !== undefined && !voidIds.has(e.voids)) gone.add(e.voids);
+  return gone.size === 0 ? [...events] : events.filter((e) => !gone.has(e.id));
 }
 
 /** Replay events of several packs at once. */

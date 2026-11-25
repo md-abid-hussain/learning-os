@@ -19,6 +19,8 @@ export interface PackContext {
   state: PackState;
   /** Write one study event to the local log and fold it into `state`. */
   record: (input: Omit<EventInput, "packId">) => Promise<StudyEvent>;
+  /** Remove a question's card by taking back the answers and reviews that made it. Resolves with how many events were taken back. */
+  removeCard: (questionId: string) => Promise<number>;
 }
 
 const Ctx = createContext<PackContext | null>(null);
@@ -66,7 +68,7 @@ export function Component() {
   }
 
   const base = packBase(found.pack.id);
-  const value: PackContext = { pack: found.pack, base, state: study.state, record: study.record };
+  const value: PackContext = { pack: found.pack, base, state: study.state, record: study.record, removeCard: study.removeCard };
   return (
     <Ctx.Provider value={value}>
       <div className="flex flex-col gap-6">

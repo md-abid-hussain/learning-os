@@ -119,9 +119,20 @@ export function Component() {
         {tutor.messages.map((m) => (m.role === "user" ? <UserBubble key={m.id} text={m.text} /> : <TutorMessage key={m.id} message={m} titles={tutor.titles} tutor={tutor} />))}
 
         {tutor.recorded && !busy && (
-          <p className="text-caption text-ink-2" aria-live="polite">
-            Saved to your progress: {tutor.recorded.items.map((i) => `${i.title} (${i.correct ? "right" : "missed, now a card"})`).join("; ")}
-          </p>
+          <div className="flex flex-col gap-1 text-caption text-ink-2" aria-live="polite">
+            {tutor.recorded.items.map((i, n) => (
+              <p key={i.eventId} className="flex flex-wrap items-center gap-x-2">
+                <span>
+                  {i.undone ? "Undone" : "Saved to your progress"}: {i.title} ({i.undone ? "not counted" : i.correct ? "right" : "missed, now a card"})
+                </span>
+                {!i.undone && (
+                  <button type="button" onClick={() => void tutor.undo(n)} className="rounded-control px-1.5 py-0.5 text-ink underline underline-offset-2 hover:bg-surface-2">
+                    Not right? Undo
+                  </button>
+                )}
+              </p>
+            ))}
+          </div>
         )}
 
         {tutor.pending?.phase === "searching" && (

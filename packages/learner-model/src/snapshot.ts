@@ -74,6 +74,8 @@ export function restore(
     if (state.eventWatermark !== null && compareKeys(keyOf(event), state.eventWatermark) <= 0) {
       throw new StaleSnapshotError("late-event", `event ${event.id} sorts before the watermark`);
     }
+    // The events a void takes back may already be folded into the snapshot: only a rebuild from the log can leave them out.
+    if (event.type === "voided") throw new StaleSnapshotError("late-event", `event ${event.id} voids an earlier event`);
     fresh.push(event);
   }
   return applyOrdered(state, fresh);

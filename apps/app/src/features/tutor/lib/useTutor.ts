@@ -16,6 +16,7 @@ import { buildTurnTask, planTurn, recentHistory, visualTask, type VisualKind } f
 import { DEVICE_COULD_NOT, isBadReply, isEcho } from "./echo";
 import { deviceSizedTurn, ranWholeOnDevice } from "./replan";
 import { cleanSummary, planSummary, summaryKey, summaryTask, uncovered } from "./summary";
+import { voidEvents } from "@/features/study/lib/learner";
 import { isAnswerTurn } from "./verdict";
 import { recordVerdicts, type Noted } from "./verdictRun";
 
@@ -83,6 +84,19 @@ export function useTutor(courseId: string | null) {
   const toggleWeb = (on: boolean) => {
     setWeb(on);
     void saveThread({ scope: { course: true, sourceIds: pinned, web: on } });
+  };
+
+  /** "Not right? Undo": take one automatic mark back (and the card a miss made) and show that it is undone. */
+  const undo = async (index: number): Promise<boolean> => {
+    const item = recorded?.items[index];
+    if (!recorded || !item || item.undone) return false;
+    try {
+      await voidEvents(item.packKey, [{ id: item.eventId, conceptId: item.conceptId, ts: item.ts }], { deps });
+    } catch {
+      return false;
+    }
+    setRecorded((r) => (r && r.messageId === recorded.messageId ? { ...r, items: r.items.map((it, i) => (i === index ? { ...it, undone: true } : it)) } : r));
+    return true;
   };
 
   const setPinned = (ids: string[]) => void saveThread({ scope: { course: true, sourceIds: ids, web } });
@@ -251,7 +265,7 @@ export function useTutor(courseId: string | null) {
 
   const runOther = useCallback((message: StoredMessage, onChunk: (t: string) => void) => (message.taskId && message.trace ? runOtherWay({ taskId: message.taskId, target: message.trace.target } as Trace, onChunk) : Promise.resolve(null)), []);
 
-  return useMemo(() => ({ messages: messages ?? [], loaded: messages !== undefined, titles: titles ?? new Map<string, string>(), pending, mode, setMode, web, toggleWeb, send, stop, clear, visualize, runOther, recorded, pinned, setPinned, choices: choices ?? [] }), [messages, titles, pending, mode, web, send, clear, visualize, runOther, recorded, pinned, choices]); // eslint-disable-line react-hooks/exhaustive-deps
+  return useMemo(() => ({ messages: messages ?? [], loaded: messages !== undefined, titles: titles ?? new Map<string, string>(), pending, mode, setMode, web, toggleWeb, send, stop, clear, visualize, runOther, recorded, undo, pinned, setPinned, choices: choices ?? [] }), [messages, titles, pending, mode, web, send, clear, visualize, runOther, recorded, undo, pinned, choices]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 /** Folds the settled older messages of a thread into its rolling summary, in the background and on the device first. Never throws. */
