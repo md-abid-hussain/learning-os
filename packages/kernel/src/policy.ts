@@ -133,6 +133,10 @@ export const TASK_PROFILES: Record<TaskKind, TaskProfile> = {
   }),
   "web.search": cloud("web.search", "Searching the web", "Google Search grounding: sources come back with the answer.", { urgency: "interactive" }),
   "web.fetch": cloud("web.fetch", "Reading a web page", "Reads one or more web addresses with URL context.", { urgency: "interactive" }),
+  "source.read": device("source.read", "Reading a source", "Reads the text of a photo or a scanned page when a source is added to the library: on the device when its model is ready, otherwise in the cloud.", {
+    deviceOutputTokens: 700,
+    escalatesOn: ["invalid-output", "low-confidence", "no-first-word"],
+  }),
   "source.digest": device("source.digest", "Source digests", "A three-line digest, key terms and suggested units for a source.", {
     chunkable: true,
     urgency: "background",
@@ -177,7 +181,7 @@ export const TASK_PROFILES: Record<TaskKind, TaskProfile> = {
 };
 
 /** The kinds the rebuild adds. The previous app did not use them. */
-export const REBUILD_TASK_KINDS = ["intent", "syllabus.parse", "course.roadmap", "web.search", "web.fetch", "source.digest", "tutor.turn", "tutor.summarize", "tutor.live", "visual.block", "cards.make", "audio.overview", "suggest", "code.explain"] as const satisfies readonly TaskKind[];
+export const REBUILD_TASK_KINDS = ["intent", "syllabus.parse", "course.roadmap", "web.search", "web.fetch", "source.digest", "source.read", "tutor.turn", "tutor.summarize", "tutor.live", "visual.block", "cards.make", "audio.overview", "suggest", "code.explain"] as const satisfies readonly TaskKind[];
 
 export const profileOf = (kind: TaskKind): TaskProfile => TASK_PROFILES[kind];
 
