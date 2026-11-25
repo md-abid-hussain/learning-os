@@ -17,6 +17,7 @@ export const MAX_VERDICTS = 3;
 export const MAX_CONCEPTS = 30;
 /** A verdict the model is less sure of than this is dropped: a wrong mark would move mastery and make a card the learner does not need. */
 export const MIN_CONFIDENCE = 0.6;
+export const MIN_DEVICE_MISS_CONFIDENCE = 0.85;
 
 export const VerdictSchema = z.object({
   verdicts: z
@@ -97,13 +98,15 @@ export interface ResolvedVerdict {
 }
 
 /** Keep only verdicts that point at a listed concept, once each, and no more than the cap. */
-export function resolveVerdicts(raw: Verdicts, concepts: readonly ConceptRef[]): ResolvedVerdict[] {
+export function resolveVerdicts(raw: Verdicts, concepts: readonly ConceptRef[], ranOn?: "device" | "cloud"): ResolvedVerdict[] {
   const byN = new Map(concepts.map((c) => [c.n, c]));
   const out: ResolvedVerdict[] = [];
   const done = new Set<string>();
   for (const v of raw.verdicts) {
     const ref = byN.get(v.concept);
-    if (!ref || v.confidence < MIN_CONFIDENCE) continue;
+    // A small on-device model that says "wrong" must be surer before the miss becomes a card.
+    const floor = !v.correct && ranOn === "device" ? MIN_DEVICE_MISS_CONFIDENCE : MIN_CONFIDENCE;
+    if (!ref || v.confidence < floor) continue;
     const key = `${ref.pack.id}/${ref.conceptId}`;
     if (done.has(key)) continue;
     done.add(key);
@@ -131,8 +134,25 @@ export function verdictEvent(v: ResolvedVerdict, state: PackState, packKey: stri
   return { packId: packKey, conceptId: v.conceptId, type: "answered", outcome: "incorrect", confidence: 0.7, ...(questionId ? { questionId } : {}), ...(ranOn ? { ranOn } : {}) };
 }
 
-/** Whether a turn in this mode is the learner answering something. Quiz me's first message starts the quiz; Check my work always checks. */
-export function isAnswerTurn(mode: string, history: readonly { role: "user" | "tutor" }[]): boolean {
-  if (mode === "check") return true;
-  return mode === "quiz" && history.some((m) => m.role === "tutor");
+/** A message that asks something: ends in "?" or opens with a question word. */
+export function looksLikeQuestion(message: string): boolean {
+  const m = message.trim();
+  return /[?？؟]$/.test(m) || /^(why|how|what|when|where|who|which|can|could|should|would|is|are|do|does|did|explain|tell me|show me)\b/i.test(m);
+}
+
+/**
+ * Whether a message is the learner answering or showing work, which is the only time a verdict may be written. Decided in code,
+ * never left to the model: a plain question ("Why do we subtract from both sides?") answers nothing, so it must never mark a concept.
+ * Check my work needs working in the message (an "=" or a number; a question needs an "="); Quiz me needs the tutor to have asked
+ * something, and a message that only asks something back is not an answer.
+ */
+export function isAnswerTurn(mode: string, history: readonly { role: "user" | "tutor" }[], message: string): boolean {
+  const asks = looksLikeQuestion(message);
+  const hasEquals = message.includes("=");
+  const hasNumber = /\d/.test(message);
+  if (mode === "check") return asks ? hasEquals : hasEquals || hasNumber;
+  // "ok", "thanks", "next" answer nothing.
+  if (/^(ok(ay)?|thanks?|thank you|next|go|yes|no|sure|cool|got it|continue)[.!\s]*$/i.test(message.trim())) return false;
+  if (mode === "quiz") return history.some((m) => m.role === "tutor") && (!asks || hasEquals || hasNumber);
+  return false;
 }

@@ -77,6 +77,8 @@ export interface PlanInput {
   scopeTokens: number;
   passageCount: number;
   threadTokens: number;
+  /** Tokens of the rolling summary, when the thread has one: with it the thread no longer has to move to the cloud for being long. */
+  summaryTokens?: number;
 }
 
 /** The one place the shape of a turn is decided: retrieve a few passages (device) or give the whole course (cloud). It only reads numbers. */
@@ -89,6 +91,7 @@ export function planTurn(input: PlanInput): ContextPlan {
       passageCount: input.passageCount,
       questionTokens: Math.ceil(input.question.length / 4),
       threadTokens: input.threadTokens,
+      ...(input.summaryTokens ? { summaryTokens: input.summaryTokens } : {}),
       web: input.web,
     },
   );

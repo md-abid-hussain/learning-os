@@ -88,3 +88,13 @@ describe("pinned sources", () => {
     expect(restrictToPinned(material, ["gone", "s1"]).passages.map((p) => p.id)).toEqual(["a"]);
   });
 });
+
+describe("a long thread with a summary", () => {
+  const input = { env, mode: "check" as const, web: false, question: "why", scopeTokens: 8_000, passageCount: 32, threadTokens: 6_000 };
+  it("is no longer forced to the cloud for being long, so the device keeps a small prompt", () => {
+    expect(planTurn(input)).toMatchObject({ target: "cloud", shape: "whole" });
+    const withSummary = planTurn({ ...input, threadTokens: 300, summaryTokens: 300 });
+    expect(withSummary).toMatchObject({ target: "device", shape: "retrieve" });
+    expect(withSummary.passages).toBeLessThanOrEqual(6);
+  });
+});
