@@ -15,6 +15,7 @@ interface FlowNodeData extends Record<string, unknown> {
   detail?: string;
   level?: 0 | 1 | 2 | 3 | 4;
   clickable: boolean;
+  vertical: boolean;
 }
 
 const LEVEL_STYLE = {
@@ -38,9 +39,9 @@ function FlowNode({ data }: NodeProps<Node<FlowNodeData>>) {
         data.clickable && "cursor-pointer",
       )}
     >
-      <Handle type="target" position={Position.Left} className="!size-1.5 !border-0 !bg-ink-2" isConnectable={false} />
+      <Handle type="target" position={data.vertical ? Position.Top : Position.Left} className="!size-1.5 !border-0 !bg-ink-2" isConnectable={false} />
       <span className="line-clamp-3">{data.label}</span>
-      <Handle type="source" position={Position.Right} className="!size-1.5 !border-0 !bg-ink-2" isConnectable={false} />
+      <Handle type="source" position={data.vertical ? Position.Bottom : Position.Right} className="!size-1.5 !border-0 !bg-ink-2" isConnectable={false} />
     </div>
   );
 }
@@ -62,7 +63,7 @@ export default function FlowView({ block, levels, onOpen, height }: { block: Flo
         id: n.id,
         type: "flow",
         position: { x: p.x, y: p.y },
-        data: { label: n.label, kind: n.kind, detail: n.detail, level: levels?.[n.id], clickable: Boolean(onOpen || n.link) },
+        data: { label: n.label, kind: n.kind, detail: n.detail, level: levels?.[n.id], clickable: Boolean(onOpen || n.link), vertical: placed.direction === "TB" },
         ariaLabel: `${n.label}${levels?.[n.id] !== undefined ? `, level ${levels[n.id]} of 4` : ""}`,
         draggable: false,
         connectable: false,
@@ -98,6 +99,11 @@ export default function FlowView({ block, levels, onOpen, height }: { block: Flo
         onInit={(rf) => {
           window.setTimeout(() => {
             const w = wrap.current?.clientWidth ?? 800;
+            if (size.direction === "TB") {
+              // A long path runs down the page: as much of it as fits at a size that can still be read (not below 0.55), the rest panned.
+              const zoom = Math.max(0.55, Math.min(1, (w - 48) / Math.max(1, size.width), (h - 32) / Math.max(1, size.height)));
+              return void rf.setViewport({ x: (w - size.width * zoom) / 2, y: (h - size.height * zoom > 0 ? (h - size.height * zoom) / 2 : 16), zoom });
+            }
             const zoom = Math.min(1, (w - 48) / Math.max(1, size.width), (h - 48) / Math.max(1, size.height));
             void rf.setViewport({ x: (w - size.width * zoom) / 2, y: (h - size.height * zoom) / 2, zoom: Math.max(0.3, zoom) });
           }, 100);
