@@ -1,11 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { clearMeter, recordTrace } from "@/kernel/shareMeter";
+import { clearMeter } from "@/kernel/shareMeter";
 import { getEnv, setPolicyProvider } from "@/kernel/runtime";
 import { cloudLimitReached, cloudRunsLeft, normalizePolicy } from "./policy";
 import { rememberClassPack } from "./classPackRegistry";
-import { activeClassId, clearPolicies, kernelPolicy, setClassPolicy, setPolicyOwner } from "./policyStore";
+import { activeClassId, classCloudToday, clearPolicies, kernelPolicy, noteCloudRun, setClassPolicy, setPolicyOwner } from "./policyStore";
 
-const cloudRun = () => recordTrace({ target: "cloud", kind: "solve", fellBack: false, reason: "needs-cloud-capability", startedAt: Date.now() } as never);
 const at = (pathname: string, search = "") => ({ pathname, search });
 
 beforeEach(() => {
@@ -58,8 +57,12 @@ describe("what the Kernel sees", () => {
     setClassPolicy("w1", "learner", { allowLinkSharing: false, deviceOnly: false, cloudCallsPerLearnerPerDay: 2 });
     setPolicyProvider(() => kernelPolicy("w1"));
     expect(getEnv().cloudBudgetExhausted).toBe(false);
-    cloudRun();
-    cloudRun();
+    noteCloudRun("w1");
+    noteCloudRun("other-class"); // another class's runs do not count against this one
+    noteCloudRun(null);
+    expect(getEnv().cloudBudgetExhausted).toBe(false);
+    noteCloudRun("w1");
+    expect(classCloudToday("w1")).toBe(2);
     expect(getEnv().cloudBudgetExhausted).toBe(true);
     setClassPolicy("w1", "teacher", { allowLinkSharing: false, deviceOnly: false, cloudCallsPerLearnerPerDay: 2 });
     expect(getEnv().cloudBudgetExhausted).toBe(false);

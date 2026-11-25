@@ -44,6 +44,8 @@ export interface FirestoreTransportOptions {
    * It is given the summary's pack key: "workspaceId~packId" (`stateDocId`), or a bare pack id from older data.
    */
   workspaceOf(packKey: string): string | null;
+  /** Other workspaces that also hold this pack (a unit assigned by several classes): each gets the summary too. */
+  alsoIn?(packKey: string): string[];
   /** Give up waiting for the server after this long. Default 20 s. */
   timeoutMs?: number;
   /** Sessions per page when downloading. Default 50. */
@@ -236,10 +238,26 @@ export function createFirestoreTransport(options: FirestoreTransportOptions): Sy
       // The app keys a person's study data by their Personal workspace whatever pack it is (`packKeyFor`). A key scoped to it
       // says nothing about where the pack lives, so the pack's own id is what finds its workspace (a class that assigned it).
       const ownScope = scoped !== null && scoped.workspaceId === personalWorkspaceId(uid);
-      const workspaceId = options.workspaceOf(ownScope ? packId : summary.packId);
-      if (workspaceId === null) throw new SyncError("no-workspace", `Pack ${summary.packId} is not in a workspace on the server.`);
-      // The pack key names its workspace; a summary never goes to a different one.
-      if (scoped !== null && !ownScope && scoped.workspaceId !== workspaceId) throw new SyncError("invalid", `Summary of ${summary.packId} does not belong to workspace ${workspaceId}.`);
+      const lookup = ownScope ? packId : summary.packId;
+      const first = options.workspaceOf(lookup);
+      const targets = [...new Set([...(first === null ? [] : [first]), ...(options.alsoIn?.(lookup) ?? [])])];
+      if (targets.length === 0) throw new SyncError("no-workspace", `Pack ${summary.packId} is not in a workspace on the server.`);
+      // Every workspace is tried; the first failure is reported after the others had their turn.
+      let failure: unknown;
+      for (const workspaceId of targets) {
+        try {
+          await writeTo(summary, scoped, packId, ownScope, workspaceId);
+        } catch (error) {
+          failure ??= error;
+        }
+      }
+      if (failure !== undefined) throw failure;
+    },
+  };
+
+  async function writeTo(summary: ProgressSummary, scoped: ReturnType<typeof splitStateDocId>, packId: string, ownScope: boolean, workspaceId: string): Promise<void> {
+    // The pack key names its workspace; a summary never goes to a different one.
+    if (scoped !== null && !ownScope && scoped.workspaceId !== workspaceId) throw new SyncError("invalid", `Summary of ${summary.packId} does not belong to workspace ${workspaceId}.`);
       const id = progressDocId(uid, packId);
       const key = `${workspaceId}/${id}`;
       // An older write of this summary is still queued; the newer one waits for the next round (the pack stays pending).
@@ -264,6 +282,5 @@ export function createFirestoreTransport(options: FirestoreTransportOptions): Sy
         }
         throw error;
       }
-    },
-  };
+  }
 }

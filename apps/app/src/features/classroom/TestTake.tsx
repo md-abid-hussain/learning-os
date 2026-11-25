@@ -83,6 +83,13 @@ function Run({ test, questions, language, uid, online, home, classId }: { test: 
   const [dialog, setDialog] = useState<"submit" | "exit" | null>(null);
   const [marking, setMarking] = useState(false);
   const submitting = useRef(false);
+  // Coming back to the tab asks again for the teacher's marks (a result is released while the learner is away).
+  const [focusTick, setFocusTick] = useState(0);
+  useEffect(() => {
+    const onVisible = () => document.visibilityState === "visible" && setFocusTick((n) => n + 1);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, []);
   const attemptRef = useRef<Attempt | null>(null);
   attemptRef.current = attempt ?? null;
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -159,7 +166,7 @@ function Run({ test, questions, language, uid, online, home, classId }: { test: 
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [attempt?.submittedAt, attempt?.hadLocalModel, attempt?.synced, online]);
+  }, [attempt?.submittedAt, attempt?.hadLocalModel, attempt?.synced, online, focusTick]);
 
   const left = attempt && attempt.submittedAt === null ? remainingMs(test, attempt.startedAt, now) : 0;
 

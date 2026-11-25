@@ -1,7 +1,23 @@
 import { broadcastJobChannel, createJobRuntime, webLocksLeader, type JobRuntime } from "@learning-os/jobs";
 import { createUnitBuildHandler } from "@/features/course/lib/build";
 import { registerLibraryJobs } from "@/features/library/lib/handlers";
+import { deviceOnlyNow, withDeviceOnlyScope } from "@/kernel/runtime";
 import { dexieJobStore } from "./store";
+
+/** A job started while a device-only class applies carries that with it (`params.deviceOnly`), and its tasks are device-only whenever it runs. */
+export const stampJobParams = (params: Record<string, unknown> | undefined, deviceOnly: boolean): Record<string, unknown> | undefined => (deviceOnly ? { ...params, deviceOnly: true } : params);
+
+export function stampJobs(rt: JobRuntime): JobRuntime {
+  const enqueue = rt.enqueue.bind(rt);
+  const register = rt.register.bind(rt);
+  rt.enqueue = (input) => enqueue({ ...input, params: stampJobParams(input.params, deviceOnlyNow()) });
+  rt.register = (kind, handler) =>
+    register(kind, (ctx) => {
+      const on = ctx.job.params?.deviceOnly === true;
+      return withDeviceOnlyScope(on, () => handler({ ...ctx, enqueueChild: (input) => ctx.enqueueChild({ ...input, params: stampJobParams(input.params, on) }) }));
+    });
+  return rt;
+}
 
 let runtime: JobRuntime | null = null;
 
@@ -12,7 +28,7 @@ let runtime: JobRuntime | null = null;
  */
 export function getJobs(): JobRuntime {
   if (!runtime) {
-    runtime = createJobRuntime({ store: dexieJobStore(), lock: webLocksLeader(), channel: broadcastJobChannel() });
+    runtime = stampJobs(createJobRuntime({ store: dexieJobStore(), lock: webLocksLeader(), channel: broadcastJobChannel() }));
     registerLibraryJobs(runtime);
     runtime.register("unit.build", createUnitBuildHandler());
   }

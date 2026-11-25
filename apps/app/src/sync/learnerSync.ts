@@ -1,4 +1,4 @@
-import { classOfPack } from "@/features/classroom/lib/classPackRegistry";
+import { classesOfPack, classOfPack } from "@/features/classroom/lib/classPackRegistry";
 import type { Firestore } from "firebase/firestore";
 import { syncOnce, systemClock, type SyncDeps } from "@learning-os/learner-model";
 import { db as deviceDb } from "@/data/db";
@@ -99,6 +99,7 @@ function startRounds(db: Firestore, uid: string, onController: (controller: Sync
       // Packs built in this app live on the device only (the server has no copy), so there is nobody to send a summary to,
       // except units a teacher assigned: those live in a class workspace, and the class sees the learner's progress on them.
       workspaceOf: (packKey) => classOfPack(uid, packKey),
+      alsoIn: (packKey) => classesOfPack(uid, packKey),
       onSkipped: ({ sessionId, reason }) => console.warn(`Sync stopped at session ${sessionId}: ${reason}`),
       onQuarantined: ({ sessionId, attempts }) =>
         console.warn(`Session ${sessionId} was refused ${attempts} times; it stays on this device and is not retried until the app restarts.`),
