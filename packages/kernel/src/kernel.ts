@@ -208,6 +208,7 @@ export function createKernel(options: KernelOptions): Kernel {
     queueIfOffline: task.queueIfOffline,
     scope: task.scope,
     mode: task.mode,
+    cloudTier: task.cloudTier,
     inputTokensEst: task.inputTokensEst ?? estimateTokens([...task.parts, ...runBefore(task.codeChecks).parts], task.system, task.history),
   });
 
@@ -337,6 +338,7 @@ export function createKernel(options: KernelOptions): Kernel {
       outTokensEst: result.outTokens ?? estimateTextTokens(result.text),
       attempts,
       ...(attempts > 1 ? { retries: { count: attempts - 1, waitedMs } } : {}),
+      ...(task.cloudTier && decision.modelClass === "cloudFast" ? { cloudTier: task.cloudTier } : {}),
       tokensEstimated: result.inTokens === undefined || result.outTokens === undefined,
       ...(result.source === "device" && result.sampling ? { sampling: result.sampling } : {}),
       ...(tracedNeeds(task).length > 0 ? { needs: tracedNeeds(task) } : {}),
