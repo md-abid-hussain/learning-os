@@ -43,9 +43,10 @@ export const getClassPolicy = (classId: string): ClassPolicy | undefined => poli
 /** Who is signed in, so a unit in the URL can be matched to its class. */
 export function setPolicyOwner(next: string | null): void {
   if (uid === next) return;
+  const switched = uid !== null && next !== null;
   uid = next;
-  if (next === null) clearPolicies();
-  else {
+  if (next === null || switched) clearPolicies();
+  if (next !== null) {
     pruneOldCounters();
     seedFromCache();
   }

@@ -65,7 +65,8 @@ export interface FirestoreTransportOptions {
   onQuarantined?(info: { sessionId: string; attempts: number }): void;
   /**
    * A class that keeps refusing the learner's summary (a member who was removed gets "permission denied" every round) is
-   * reported here after `dropAfterDenials` refusals in a row, so the app can stop trying it. A success starts the count again.
+   * reported here after `dropAfterDenials` refusals in a row, and only once the server confirms the person has no membership
+   * in it, so the app can stop trying it. A success starts the count again.
    */
   onWorkspaceDenied?(workspaceId: string): void;
   /** Refusals in a row, with the pack present in the class, before `onWorkspaceDenied`. Default 3. */
@@ -263,7 +264,8 @@ export function createFirestoreTransport(options: FirestoreTransportOptions): Sy
           failure ??= error;
           const quiet = error instanceof SyncError && (error.code === "no-workspace" || error.code === "in-flight");
           if (!quiet) real ??= error;
-          if (codeOf(error) === "permission-denied") noteDenied(workspaceId);
+          // A removed member's pack read is refused too, so that failure arrives as "no-workspace" with the refusal as its cause.
+          if (codeOf(error) === "permission-denied" || (error instanceof SyncError && codeOf(error.cause) === "permission-denied")) noteDenied(workspaceId);
         }
       }
       if (real !== undefined) throw real;
@@ -273,10 +275,16 @@ export function createFirestoreTransport(options: FirestoreTransportOptions): Sy
 
   function noteDenied(workspaceId: string): void {
     const n = (denials.get(workspaceId) ?? 0) + 1;
-    if (n >= (options.dropAfterDenials ?? 3)) {
-      denials.delete(workspaceId);
-      options.onWorkspaceDenied?.(workspaceId);
-    } else denials.set(workspaceId, n);
+    if (n < (options.dropAfterDenials ?? 3)) return void denials.set(workspaceId, n);
+    denials.delete(workspaceId);
+    // Refusals alone are not proof (a token or App Check that has not recovered gives the same): the class is dropped only when
+    // the server itself says this person has no membership there. A person can always read their own membership document.
+    void getDocFromServer(doc(db, "workspaces", workspaceId, "members", uid)).then(
+      (member) => {
+        if (!member.exists()) options.onWorkspaceDenied?.(workspaceId);
+      },
+      () => undefined,
+    );
   }
 
   async function writeTo(summary: ProgressSummary, scoped: ReturnType<typeof splitStateDocId>, packId: string, ownScope: boolean, workspaceId: string): Promise<void> {
