@@ -1,5 +1,5 @@
 import { fetchAndActivate, getRemoteConfig, getString, isSupported } from "firebase/remote-config";
-import { parseStartOverrides } from "@learning-os/kernel";
+import { DEFAULT_PACING, parseStartOverrides, sanitizePacing, type PacingConfig } from "@learning-os/kernel";
 import { getServices } from "@/auth/firebase";
 import { DEFAULT_MODELS, type ModelNames } from "./firebaseAdapter";
 import { setRemoteStarts } from "./startSwitches";
@@ -18,6 +18,8 @@ export const REMOTE_KEYS = {
   cloudDeep: "model_cloud_deep",
   tts: "model_tts",
   starts: "start_overrides",
+  maxConcurrent: "cloud_max_concurrent",
+  perMinute: "cloud_requests_per_minute",
 } as const;
 
 /** A Gemini model id: lowercase letters, digits, dots and dashes, starting with a letter. No slashes, spaces or paths. */
@@ -40,6 +42,15 @@ export function parseModelNames(read: (key: string) => string | undefined, defau
     ...(tts ? { tts } : {}),
   };
 }
+
+/** The pacing limits from Remote Config values; each bad value falls back on its own. */
+export function parsePacing(read: (key: string) => string | undefined): PacingConfig {
+  return sanitizePacing({ maxConcurrent: read(REMOTE_KEYS.maxConcurrent), perMinute: read(REMOTE_KEYS.perMinute) });
+}
+
+let pacing: PacingConfig = DEFAULT_PACING;
+/** How many cloud calls may run at once and start per minute, right now: Remote Config's where valid, else the defaults. */
+export const currentPacing = (): PacingConfig => pacing;
 
 let models: ModelNames = DEFAULT_MODELS;
 /** The cloud model names in use right now: Remote Config's where valid, else the code defaults. */
@@ -71,9 +82,12 @@ export async function loadRemoteSettings(): Promise<void> {
       [REMOTE_KEYS.cloudTools]: DEFAULT_MODELS.cloudTools,
       [REMOTE_KEYS.cloudDeep]: DEFAULT_MODELS.cloudDeep ?? "",
       [REMOTE_KEYS.starts]: "{}",
+      [REMOTE_KEYS.maxConcurrent]: String(DEFAULT_PACING.maxConcurrent),
+      [REMOTE_KEYS.perMinute]: String(DEFAULT_PACING.perMinute),
     };
     await fetchAndActivate(config);
     models = parseModelNames((key) => getString(config, key));
+    pacing = parsePacing((key) => getString(config, key));
     setRemoteStarts(parseStartOverrides(getString(config, REMOTE_KEYS.starts)));
     status = "applied";
   } catch {

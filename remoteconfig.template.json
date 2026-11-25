@@ -35,6 +35,20 @@
       "description": "Deepest cloud model: hard problems and deep pack builds. Used only where the credits project is available; otherwise the smart model runs.",
       "valueType": "STRING"
     },
+    "cloud_max_concurrent": {
+      "defaultValue": {
+        "value": "3"
+      },
+      "description": "Most cloud model calls in flight at once. Background work (pack builds) waits its turn so a unit build does not burst into 429s on the free plan. Whole number 1 to 16; anything else keeps 3.",
+      "valueType": "NUMBER"
+    },
+    "cloud_requests_per_minute": {
+      "defaultValue": {
+        "value": "12"
+      },
+      "description": "Most cloud model calls started in any rolling minute. Work a learner is waiting for goes ahead of background work. Whole number 1 to 600; anything else keeps 12.",
+      "valueType": "NUMBER"
+    },
     "start_overrides": {
       "defaultValue": {
         "value": "{}"
