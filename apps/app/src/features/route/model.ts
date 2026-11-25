@@ -29,9 +29,10 @@ export function needsPhrase(needs: readonly CloudNeed[] | undefined): string | n
 }
 
 /** The reason a call ran where it did, in a sentence a learner can read (design-direction §6, product-spec §3.8). */
-export function reasonSentence(trace: Pick<Trace, "target" | "reason" | "needs" | "retries">): string {
+export function reasonSentence(trace: Pick<Trace, "target" | "reason" | "needs" | "retries" | "cloudTier">): string {
   const base = baseReasonSentence(trace);
-  return trace.retries ? `${base} ${retriedPhrase(trace.retries)}` : base;
+  const fast = trace.cloudTier === "fast" ? " Built on the fast model because the main one was busy." : "";
+  return trace.retries ? `${base}${fast} ${retriedPhrase(trace.retries)}` : `${base}${fast}`;
 }
 
 /** "Retried 2×, after waiting 9 s." The cloud was busy; the Kernel waited and asked again. */

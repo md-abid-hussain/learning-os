@@ -22,6 +22,17 @@ export function collectFlags(state: BuildState): Flag[] {
       });
     }
   }
+  for (const section of Object.values(state.sections)) {
+    if (section.status === "done" && section.builtOn === "fast") {
+      derived.push({
+        code: "built-on-fast-model",
+        severity: "info",
+        step: "sections",
+        targetId: section.conceptId,
+        message: `"${name(section.conceptId)}" was built on the fast model because the main one was busy. Read it through before publishing.`,
+      });
+    }
+  }
   for (const diagram of Object.values(state.diagrams)) {
     if (diagram.status === "rejected" || diagram.status === "failed") {
       derived.push({
@@ -110,6 +121,7 @@ export function buildReport(state: BuildState, modelNames: Partial<Record<ModelC
         attempts: section?.attempts ?? 0,
         questions: questionCounts.get(concept.id) ?? section?.data?.questions.length ?? 0,
         ...(section?.error ? { error: section.error } : {}),
+        ...(section?.builtOn ? { builtOn: section.builtOn } : {}),
       };
     }),
     flags: collectFlags(state),
