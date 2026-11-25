@@ -48,7 +48,32 @@ export async function loadMaterial(courseId: string | null, pinnedSourceIds: rea
     titles.set(id, source.title);
     passages.push(...(await db.passages.where("sourceId").equals(id).sortBy("ord")));
   }
+  return restrictToPinned({ passages, titles, tokens: 0 }, pinnedSourceIds);
+}
+
+/**
+ * A thread with pinned sources reads only those. A pin whose source is gone is ignored; if none of the pins is left the thread
+ * reads everything again, instead of an empty course.
+ */
+export function restrictToPinned(material: CourseMaterial, pinned: readonly string[]): CourseMaterial {
+  const live = new Set(pinned.filter((id) => material.titles.has(id)));
+  const passages = live.size > 0 ? material.passages.filter((p) => live.has(p.sourceId)) : material.passages;
+  const titles = live.size > 0 ? new Map([...material.titles].filter(([id]) => live.has(id))) : material.titles;
   return { passages, titles, tokens: passages.reduce((n, p) => n + p.tokens, 0) };
+}
+
+export interface PinChoice {
+  id: string;
+  title: string;
+  kind: "unit" | "source";
+}
+
+/** What a learner can pin: the course's units, then every ready library source. */
+export async function pinChoices(courseId: string | null): Promise<PinChoice[]> {
+  const rows = courseId ? await db.packs.where("courseId").equals(courseId).toArray() : await db.packs.toArray();
+  const units = rows.filter((r) => (r.pack as Pack | undefined)?.concepts).map((r): PinChoice => ({ id: (r.pack as Pack).id, title: r.title, kind: "unit" }));
+  const sources = (await db.sources.where("status").equals("ready").toArray()).map((s): PinChoice => ({ id: s.id, title: s.title, kind: "source" }));
+  return [...units, ...sources];
 }
 
 /** Put a material's passages in the worker's index (replacing the same ids), so a question can be matched against them. */

@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router";
 import { Reveal } from "@/components/fx";
 import { Button } from "@/components/ui/button";
 import { AuthError, useAuth } from "@/auth/AuthProvider";
+import { takeAfterSignIn } from "@/auth/pendingJoin";
 import { useRuntime } from "@/kernel/runtime";
 import { useTitle } from "@/lib/useTitle";
 import { GoogleMark } from "./GoogleMark";
@@ -84,7 +85,7 @@ export function Component() {
           void run(async () => {
             if (keep) await auth.upgradeWithGoogle();
             else await auth.signInWithGoogle();
-            navigate("/");
+            navigate(takeAfterSignIn());
           })
         }
       >

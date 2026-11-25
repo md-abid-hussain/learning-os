@@ -109,7 +109,7 @@ export function NewCourse() {
         return setStep("paste");
       }
       setTrace(result.runs.at(-1)?.trace ?? null);
-      setCourses(toDraftCourses(result.value));
+      setCourses(toDraftCourses(result.value, { text, today: today() }));
       setStep("review");
     } catch (e) {
       if (controller.signal.aborted) return setStep("paste");
@@ -318,11 +318,16 @@ function CourseReview({ course, onChange, onRemove }: { course: DraftCourse; onC
             <input
               type="date"
               value={exam?.date ?? ""}
-              onChange={(e) => onChange({ ...course, exams: e.target.value ? [{ unitIds: course.units.map((u) => u.id), date: e.target.value, label: exam?.label }] : [] })}
+              onChange={(e) => onChange({ ...course, exams: e.target.value ? [{ unitIds: course.units.map((u) => u.id), date: e.target.value, label: exam?.label }, ...course.exams.slice(1)] : course.exams.slice(1) })}
               className="h-10 rounded-control border border-line bg-paper px-3 text-ink"
             />
             {!exam && <span className="text-warn">No exam date found</span>}
           </label>
+          {course.exams.length > 1 ? (
+            <p className="text-small text-ink-2">
+              Also: {course.exams.slice(1).map((e) => `${e.label ?? "Exam"} ${e.date}`).join(", ")}
+            </p>
+          ) : null}
         </div>
         <div>
           <h3 className="mb-2 text-small font-medium uppercase tracking-wide text-ink-2">Roadmap</h3>
