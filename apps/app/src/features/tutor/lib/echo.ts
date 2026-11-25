@@ -19,3 +19,19 @@ export function isEcho(reply: string, question: string): boolean {
 }
 
 export const DEVICE_COULD_NOT = "The device couldn't answer this. Try the cloud, or ask it another way.";
+
+const content = (text: string): string[] => words(text).filter((w) => w.length >= 4);
+
+/**
+ * A reply from a model that overflowed: empty, a bare scrap, the question echoed, or text that shares nothing with the question
+ * or the material it was given (an unrelated reply). `context` is the text of the passages sent. Cheap on purpose: it only catches
+ * the clear cases, so a short real answer or one from general knowledge (it still repeats the question's words) passes.
+ */
+export function isBadReply(reply: string, question: string, context: string): boolean {
+  const clean = reply.replace(/\[p\d+\]/gi, "").trim();
+  if (clean.length < 8 || isEcho(reply, question)) return true;
+  const mine = content(reply);
+  if (mine.length < 8) return false;
+  const known = new Set([...content(question), ...content(context)]);
+  return mine.filter((w) => known.has(w)).length === 0;
+}

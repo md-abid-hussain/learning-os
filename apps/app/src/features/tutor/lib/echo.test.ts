@@ -16,3 +16,19 @@ describe("an echoed question is not an answer", () => {
     expect(isEcho("Because it keeps it equal.", q)).toBe(false);
   });
 });
+
+import { isBadReply } from "./echo";
+describe("an unusable reply from an overflowed model", () => {
+  const context = "Subtracting the same amount from both sides keeps the equation balanced so the variable can be isolated.";
+  it("catches empty, scrap, echo and off-topic text", () => {
+    expect(isBadReply("", q, context)).toBe(true);
+    expect(isBadReply("ok.", q, context)).toBe(true);
+    expect(isBadReply(q, q, context)).toBe(true);
+    expect(isBadReply("The quarterly marketing budget exceeded projections across several regional divisions last autumn.", q, context)).toBe(true);
+  });
+  it("keeps a real answer, a short one, and one from general knowledge", () => {
+    expect(isBadReply("Because it keeps the equation balanced [P1].", q, context)).toBe(false);
+    expect(isBadReply("To keep it equal.", q, context)).toBe(false);
+    expect(isBadReply("Doing the same thing to both sides never changes the solution, which is why subtracting from both sides is allowed.", q, "")).toBe(false);
+  });
+});
