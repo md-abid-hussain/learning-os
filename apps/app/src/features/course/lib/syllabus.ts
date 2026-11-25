@@ -1,6 +1,7 @@
 import { CourseSchema, type Course, type FlowBlock, type Unit } from "@learning-os/schema";
 import type { Task } from "@learning-os/kernel";
 import { z } from "zod";
+import { detectExams, isExamTitle } from "./exams";
 
 /**
  * Syllabus to course (product-spec 3.2). The model reads the text and returns a small structured draft; everything after
@@ -62,7 +63,7 @@ export function syllabusTask(text: string, today: string): Task {
     system:
       "You read a student's course syllabus or semester plan and return its structure as JSON only. " +
       "Use only what the text says: do not invent courses, units, topics or dates. If a date or a prerequisite is not stated, leave it out. " +
-      "A unit is one block of teaching (a chapter, module or week range). Keep unit titles short.",
+      "A unit is one block of teaching (a chapter, module or week range). Keep unit titles short. A midterm or final exam is not a unit: put it in \"exams\" with its date.",
     parts: [
       {
         type: "text",
@@ -90,6 +91,9 @@ function uniqueIds(titles: readonly string[], prefix: string): string[] {
   });
 }
 
+/** A term that only repeats the course title ("Intro to Python" twice) is no term. */
+export const sameText = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase();
+
 /** What the review screen edits: a course with its units in order, before it is saved. */
 export interface DraftCourse {
   id: string;
@@ -101,7 +105,19 @@ export interface DraftCourse {
   deps: Record<string, string[]>;
 }
 
-export function toDraftCourses(draft: SyllabusDraft): DraftCourse[] {
+/**
+ * `source` (the pasted text) and `today` let plain code find exam dates the model left out, and drop "units" that are only
+ * an exam. A detected exam covers every unit; a model's exam on a date already found keeps the model's units.
+ */
+export function toDraftCourses(raw: SyllabusDraft, source?: { text: string; today: string }): DraftCourse[] {
+  const draft: SyllabusDraft = {
+    ...raw,
+    courses: raw.courses.map((c) => {
+      const kept = c.units.filter((u) => !isExamTitle(u.title));
+      return { ...c, units: kept.length > 0 ? kept : c.units };
+    }),
+  };
+  const found = source ? detectExams(source.text, source.today) : [];
   const ids = uniqueIds(draft.courses.map((c) => c.title), "c-");
   return draft.courses.map((c, ci) => {
     const unitIds = uniqueIds(c.units.map((u) => u.title), "u-");
@@ -124,11 +140,14 @@ export function toDraftCourses(draft: SyllabusDraft): DraftCourse[] {
       // Only earlier units can be prerequisites, so a model that loops cannot make the roadmap loop.
       deps[unitIds[i]!] = [...new Set(u.dependsOn.flatMap((t) => (byTitle.has(t.toLowerCase()) ? [byTitle.get(t.toLowerCase())!] : [])))].filter((id) => unitIds.indexOf(id) < i);
     });
-    const exams = c.exams.flatMap((e) => {
+    const fromModel = c.exams.flatMap((e) => {
       const ids2 = e.unitTitles.flatMap((t) => (byTitle.has(t.toLowerCase()) ? [byTitle.get(t.toLowerCase())!] : []));
       return ids2.length > 0 ? [{ unitIds: ids2, date: e.date, ...(e.label ? { label: e.label } : {}) }] : [];
     });
-    return { id: ids[ci]!, title: c.title, ...(draft.term ? { term: draft.term } : {}), units, exams, deps };
+    // With several courses a date in the text cannot be told apart by course, so detection fills in only for one.
+    const extra = draft.courses.length === 1 ? found.filter((f) => !fromModel.some((e) => e.date === f.date)).map((f) => ({ unitIds: unitIds.slice(), date: f.date, label: f.label })) : [];
+    const exams = [...fromModel, ...extra].sort((a, b) => a.date.localeCompare(b.date));
+    return { id: ids[ci]!, title: c.title, ...(draft.term && !sameText(draft.term, c.title) ? { term: draft.term } : {}), units, exams, deps };
   });
 }
 

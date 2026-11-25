@@ -5,7 +5,7 @@ const base: RouteInputs = { online: true, device: "ready", downloadProgress: 0, 
 
 describe("deriveRouteState", () => {
   it("shows the device when it is ready", () => {
-    expect(deriveRouteState(base, 0)).toEqual({ kind: "device", detail: "Gemma 4 · fast · 1.8 s" });
+    expect(deriveRouteState(base, 0)).toEqual({ kind: "device", detail: "Gemma 4 · 1.8 s" });
   });
   it("shows the cloud with the allowance left when the device is not ready", () => {
     expect(deriveRouteState({ ...base, device: "unsupported" }, 0)).toEqual({ kind: "cloud", detail: "Gemini · 142 left today" });
