@@ -10,6 +10,8 @@ describe("stateFinalAnswer", () => {
     "Write $3(x - 2) = 15$ and think about which operation undoes the multiplication.",
     "Notice the units: the speed is given in km/h but the time is in minutes.",
     "Check that 2x + 1 is the same shape as the expression in the question.",
+    "Take 4 from both sides and you get 3(x − 2) = 15. What undoes the 3?",
+    "Subtracting gives you 15 on the right, then divide: 15 / 3.",
   ])("lets a hint that only points the way through: %s", (hint) => {
     expect(stateFinalAnswer(hint)).toBe(false);
   });
@@ -24,6 +26,11 @@ describe("stateFinalAnswer", () => {
     "The value of x is 7.",
     "$y = -2.5$ is what you should find.",
     "So the result is 24 m/s.",
+    "Do that and so you get 19.",
+    "Add them and you end up with 19.",
+    "That gives you 7 in the end.",
+    "It comes to 7 m/s.",
+    "Which gives 7.",
   ])("refuses a hint that states the final answer: %s", (hint) => {
     expect(stateFinalAnswer(hint)).toBe(true);
   });

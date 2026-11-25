@@ -184,6 +184,40 @@ export function isSingleNumber(answer: string): boolean {
   return unit.length <= 14 && !/\d/.test(unit.replace(/[²³]/g, "")) && !/[=,;]|\b(?:or|and)\b/i.test(unit) && unit.split(/\s+/).length <= 2;
 }
 
+const UNIT_ALIASES: Record<string, string> = {
+  meter: "m", metre: "m", second: "s", sec: "s", kilogram: "kg", gram: "g", hour: "h", hr: "h", minute: "min", newton: "n", joule: "j", watt: "w",
+  degree: "deg", "°": "deg", percent: "%", centimeter: "cm", centimetre: "cm", kilometer: "km", kilometre: "km", liter: "l", litre: "l", volt: "v", ampere: "a", amp: "a",
+};
+
+/** A unit as a comparable token: "m/s", "Meters", "m s^-1" are written many ways; this keeps case, spacing, plural and exponent marks from mattering. */
+export function normalizeUnit(unit: string): string {
+  const flat = unit
+    .toLowerCase()
+    .replace(/²/g, "2")
+    .replace(/³/g, "3")
+    .replace(/[\s.^*·{}$]/g, "")
+    .replace(/(?:per)/g, "/");
+  const [head, ...rest] = flat.split("/");
+  const one = (word: string) => UNIT_ALIASES[word] ?? UNIT_ALIASES[word.replace(/s$/, "")] ?? word;
+  return [one(head ?? ""), ...rest.map(one)].join("/");
+}
+
+/** The unit written after a single number: "7 m/s" gives "m/s"; "7" gives null. */
+export function unitOfAnswer(answer: string): string | null {
+  const text = answer.replace(/[−‒–]/g, "-").trim();
+  const match = /^-?[\d.,]+(?:\s*\/\s*\d+)?(?:\s*[×x*·]\s*10\s*(?:\^|\*\*)\s*\{?-?\d+\}?)?\s*(.*)$/i.exec(text);
+  const unit = match?.[1]?.trim();
+  return unit ? unit : null;
+}
+
+/** Two units disagree only when both are given and they are not the same unit. A missing unit never makes a disagreement. */
+export const unitsDisagree = (a: string | null | undefined, b: string | null | undefined): boolean => {
+  if (!a || !b) return false;
+  const [x, y] = [normalizeUnit(a), normalizeUnit(b)];
+  // Exponent forms ("m s^-1" against "m/s") are not told apart here, so they are never called a disagreement.
+  return !/-/.test(x + y) && x !== y;
+};
+
 /** Compare the worked answer with an independent run of the calculation. Never throws on a failed check. */
 export async function checkAnswer(kernel: Kernel, question: string, answer: string | null, signal?: AbortSignal): Promise<SolutionCheck> {
   if (answer && /unanswerable/i.test(answer)) return { status: "unchecked", reason: "unanswerable" };
@@ -200,9 +234,13 @@ export async function checkAnswer(kernel: Kernel, question: string, answer: stri
     if (ran === 0) return { status: "unchecked", reason: "no-code-run", trace: last.trace };
     const computed = typeof result.value.value === "number" ? result.value.value : parseNumber(computedText);
     if (computed === undefined) return { status: "unchecked", reason: "check-failed", trace: last.trace };
-    return numbersMatch(stated, computed, CHECK_TOLERANCE)
-      ? { status: "confirmed", computed: computedText, trace: last.trace }
-      : { status: "mismatch", computed: computedText, trace: last.trace };
+    // The same number in another unit ("19 cm" against "19 m") is a different answer.
+    const computedUnit = result.value.unit ?? (typeof result.value.value === "string" ? unitOfAnswer(computedText) : null);
+    const sameNumber = numbersMatch(stated, computed, CHECK_TOLERANCE) && !unitsDisagree(unitOfAnswer(answer!), computedUnit);
+    const shown = result.value.unit && !computedText.includes(result.value.unit) ? `${computedText} ${result.value.unit}` : computedText;
+    return sameNumber
+      ? { status: "confirmed", computed: shown, trace: last.trace }
+      : { status: "mismatch", computed: shown, trace: last.trace };
   } catch (error) {
     if (signal?.aborted) throw error;
     return { status: "unchecked", reason: "check-failed" };

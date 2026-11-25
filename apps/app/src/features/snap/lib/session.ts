@@ -46,6 +46,12 @@ export interface Snap {
   /** The queued reading task, when `stage` is "queued". */
   readJob?: string;
   hintJob?: string;
+  /**
+   * Counts the learner's edits of the question. A step remembers the number it started under and drops its result if the number
+   * has moved, so a slow hint, reading or solution never lands on a question it was not written for (even when the edit put
+   * the same words back).
+   */
+  gen: number;
 }
 
 export interface SessionDeps {
@@ -57,12 +63,13 @@ export interface SessionDeps {
   notify?(message: string, detail?: string): void;
 }
 
-type Pending = { id: string; step: "read" | "hint" | "solve" };
+type Pending = { id: string; step: "read" | "hint" | "solve"; gen: number };
 
 export function createSnapSession(deps: SessionDeps) {
   const snaps = new Map<string, Snap>();
   const pending = new Map<string, Pending>();
   const listeners = new Set<() => void>();
+  const reads = new Map<string, Promise<void>>();
   let stop: (() => void) | null = null;
 
   const emit = () => listeners.forEach((listener) => listener());
@@ -85,9 +92,9 @@ export function createSnapSession(deps: SessionDeps) {
     const snap = entry && get(entry.id);
     if (!entry || !snap || !kernel) return;
     // A result for a question the learner has since edited belongs to the old question and is dropped.
-    const asked = snap.question;
-    const stale = () => get(entry.id)?.question !== asked;
+    const stale = () => get(entry.id)?.gen !== entry.gen;
     if (entry.step === "read") {
+      if (stale()) return;
       const out = readResult(result);
       patch(entry.id, out.status === "read" ? { stage: "read", question: out.question, readTrace: out.trace, readJob: undefined } : { stage: "unreadable", readJob: undefined });
     } else if (entry.step === "hint") {
@@ -115,6 +122,7 @@ export function createSnapSession(deps: SessionDeps) {
     hints: [],
     hintStatus: "idle",
     solution: { status: "idle" },
+    gen: 0,
     ...over,
   });
 
@@ -123,7 +131,8 @@ export function createSnapSession(deps: SessionDeps) {
     const id = deps.newId();
     snaps.set(id, blank(id, { source: "photo", photo, photoUrl, stage: "reading" }));
     emit();
-    await read(id);
+    // The page opens on "Reading…" at once; the reading finishes behind it (`idle` waits for it).
+    reads.set(id, read(id));
     return id;
   }
 
@@ -133,15 +142,17 @@ export function createSnapSession(deps: SessionDeps) {
     if (!snap?.photo) return;
     if (!kernel) return patch(id, { stage: "failed" });
     patch(id, { stage: "reading", readJob: undefined });
+    const gen = snap.gen;
     const out = await readPhoto(kernel, snap.photo);
-    if (!get(id)) return;
+    // Gone, or the learner typed their own question while the photo was being read: the reading is not theirs any more.
+    if (!get(id) || get(id)!.gen !== gen) return;
     switch (out.status) {
       case "read":
         return patch(id, { stage: "read", question: out.question, readTrace: out.trace });
       case "unreadable":
         return patch(id, { stage: "unreadable" });
       case "queued":
-        pending.set(out.jobId, { id, step: "read" });
+        pending.set(out.jobId, { id, step: "read", gen });
         return patch(id, { stage: "queued", readJob: out.jobId });
       case "needs-connection":
         return patch(id, { stage: "needs-connection" });
@@ -167,12 +178,15 @@ export function createSnapSession(deps: SessionDeps) {
     const question = text.trim();
     if (!question || !get(id)) return;
     for (const [job, entry] of pending) {
-      if (entry.id === id && entry.step !== "read") {
+      if (entry.id === id) {
         pending.delete(job);
         void deps.cancelQueued(job);
       }
     }
-    patch(id, { question, edited: true, hints: [], hintStatus: "idle", hintJob: undefined, hintBlocked: undefined, solution: { status: "idle" } });
+    const current = get(id)!;
+    // Typing the question over a photo that is still being read (or waiting to be) settles the reading: the learner's words stand.
+    const readingDone = current.stage === "reading" || current.stage === "queued";
+    patch(id, { question, edited: true, gen: current.gen + 1, hints: [], hintStatus: "idle", hintJob: undefined, hintBlocked: undefined, solution: { status: "idle" }, ...(readingDone ? { stage: "read" as const, readJob: undefined } : {}) });
   }
 
   async function showHint(id: string) {
@@ -180,15 +194,16 @@ export function createSnapSession(deps: SessionDeps) {
     const kernel = deps.kernel();
     if (!snap || !kernel || snap.hintStatus === "writing" || snap.hintStatus === "queued" || snap.hints.length >= MAX_HINTS) return;
     patch(id, { hintStatus: "writing", hintBlocked: undefined });
+    const gen = snap.gen;
     const out = await writeHint(kernel, { question: snap.question, earlier: snap.hints.map((h) => h.text), knownAnswer: knownAnswer(snap) });
     const now = get(id);
     // The question was edited while the hint was being written: that hint belongs to the old question.
-    if (!now || now.question !== snap.question) return;
+    if (!now || now.gen !== gen) return;
     switch (out.status) {
       case "hint":
         return patch(id, { hints: [...now.hints, { text: out.text, trace: out.trace }], hintStatus: "idle" });
       case "queued":
-        pending.set(out.jobId, { id, step: "hint" });
+        pending.set(out.jobId, { id, step: "hint", gen });
         return patch(id, { hintStatus: "queued", hintJob: out.jobId });
       case "blocked":
         return patch(id, { hintStatus: "blocked", hintBlocked: out.code });
@@ -202,14 +217,15 @@ export function createSnapSession(deps: SessionDeps) {
     const kernel = deps.kernel();
     if (!snap || !kernel || snap.solution.status === "working" || snap.solution.status === "queued") return;
     patch(id, { solution: { status: "working" } });
+    const gen = snap.gen;
     const out = await solve(kernel, snap.question);
     const now = get(id);
-    if (!now || now.question !== snap.question) return;
+    if (!now || now.gen !== gen) return;
     switch (out.status) {
       case "solution":
         return patch(id, { solution: { status: "done", solution: out.solution } });
       case "queued":
-        pending.set(out.jobId, { id, step: "solve" });
+        pending.set(out.jobId, { id, step: "solve", gen });
         return patch(id, { solution: { status: "queued", jobId: out.jobId } });
       case "blocked":
         return patch(id, { solution: { status: "blocked", code: out.code } });
@@ -257,6 +273,8 @@ export function createSnapSession(deps: SessionDeps) {
     startPhoto,
     startTyped,
     retryRead: read,
+    /** Resolves when the reading of this photo has finished (or was dropped). */
+    idle: (id: string) => reads.get(id) ?? Promise.resolve(),
     editQuestion,
     showHint,
     showSolution,

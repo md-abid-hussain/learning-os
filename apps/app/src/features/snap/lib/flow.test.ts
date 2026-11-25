@@ -2,7 +2,7 @@ import { createKernel, type Env, type GenerateRequest, type GenerateResult, type
 import { testEnv } from "@learning-os/kernel/testing";
 import { describe, expect, it } from "vitest";
 import { MAX_HINTS, buildRead, buildSnapHint, buildSolve, buildVerify } from "./prompts";
-import { answerOf, clean, isSingleNumber, parseRead, readPhoto, solve, writeHint } from "./flow";
+import { answerOf, clean, isSingleNumber, normalizeUnit, parseRead, readPhoto, solve, unitsDisagree, writeHint } from "./flow";
 import { stateFinalAnswer } from "./leak";
 
 const QUESTION = "Solve for x: $3(x - 2) + 4 = 19$";
@@ -230,6 +230,27 @@ describe("the worked solution", () => {
     expect(calls).toHaveLength(0);
   });
 
+  it("does not confirm the same number in another unit", async () => {
+    const speed = (unit: string | undefined, stated = "Answer: 7 m/s") =>
+      fake((req) =>
+        req.system?.includes("solve one numeric question independently")
+          ? { text: JSON.stringify({ value: 7, ...(unit ? { unit } : {}) }), codeExecutions: [{ code: "print(7)", output: "7", outcome: "ok" as const }] }
+          : { text: `1. Divide.
+
+${stated}`, codeExecutions: [{ code: "print(7)", output: "7", outcome: "ok" as const }] },
+      ).adapter;
+    const check = async (adapter: ModelAdapter) => {
+      const out = await solve(kernelFor(adapter), "How fast?");
+      return out.status === "solution" ? out.solution.check : null;
+    };
+    expect(await check(speed("m/s"))).toMatchObject({ status: "confirmed" });
+    expect(await check(speed("meters per second"))).toMatchObject({ status: "confirmed" });
+    expect(await check(speed("km/h"))).toMatchObject({ status: "mismatch", computed: "7 km/h" });
+    expect(await check(speed(undefined))).toMatchObject({ status: "confirmed" });
+    expect(await check(speed("cm", "Answer: 7 m"))).toMatchObject({ status: "mismatch" });
+    expect(await check(speed("m", "Answer: 7"))).toMatchObject({ status: "confirmed" });
+  });
+
   it("reads the last Answer: line", () => {
     expect(answerOf("Answer: 3\nmore\n**Answer:** 7 m/s")).toBe("7 m/s");
     expect(answerOf("no final line")).toBeNull();
@@ -249,5 +270,18 @@ describe("hint text", () => {
     expect(clean("**Hint 1** - Think about inverse operations.")).toBe("Think about inverse operations.");
     expect(clean("\"Which operation undoes the + 4?\"")).toBe("Which operation undoes the + 4?");
     expect(clean("Hinting at the idea of balance")).toBe("Hinting at the idea of balance");
+  });
+});
+
+describe("units", () => {
+  it("are compared without case, spacing, plurals or aliases", () => {
+    expect(normalizeUnit("Meters")).toBe("m");
+    expect(normalizeUnit("m / s")).toBe("m/s");
+    expect(normalizeUnit("meters per second")).toBe("m/s");
+    expect(normalizeUnit("ms")).toBe("ms");
+    expect(unitsDisagree("cm", "m")).toBe(true);
+    expect(unitsDisagree("m", "meters")).toBe(false);
+    expect(unitsDisagree("m s^-1", "m/s")).toBe(false);
+    expect(unitsDisagree(null, "m")).toBe(false);
   });
 });

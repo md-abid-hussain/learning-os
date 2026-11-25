@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { ResultChip } from "@/features/route";
 import { MicButton } from "@/features/voice/MicButton";
+import { insertDictated } from "@/features/voice/lib/dictation";
 import { isPhoneDevice } from "@/kernel/platform";
 import { getKernel, useRuntime } from "@/kernel/runtime";
 import { useTitle } from "@/lib/useTitle";
@@ -41,6 +42,7 @@ function Capture() {
   const [typing, setTyping] = useState(false);
   const [text, setText] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
+  const [opening, setOpening] = useState(false);
   const upload = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
   const go = (id: string | null) => id && navigate(`/snap/${id}`);
@@ -48,11 +50,14 @@ function Capture() {
   async function pick(file: File | undefined) {
     if (!file) return;
     setProblem(null);
+    setOpening(true);
     try {
       const { photo, previewUrl } = await preparePhoto(file);
       go(await snapSession.startPhoto(photo, previewUrl));
     } catch {
       setProblem("That file would not open. Try another photo, or type the question.");
+    } finally {
+      setOpening(false);
     }
   }
 
@@ -61,16 +66,21 @@ function Capture() {
       <input ref={upload} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-label="Choose a photo of the question" onChange={(e) => void pick(e.target.files?.[0])} />
       <input ref={camera} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} aria-label="Take a photo of the question" onChange={(e) => void pick(e.target.files?.[0])} />
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" onClick={() => camera.current?.click()}>
+        <Button size="sm" disabled={opening} onClick={() => camera.current?.click()}>
           <Camera aria-hidden="true" className="size-4" /> Take photo
         </Button>
-        <Button size="sm" variant="outline" onClick={() => upload.current?.click()}>
+        <Button size="sm" variant="outline" disabled={opening} onClick={() => upload.current?.click()}>
           <ImagePlus aria-hidden="true" className="size-4" /> Upload
         </Button>
         <Button size="sm" variant="ghost" onClick={() => setTyping(true)}>
           <Keyboard aria-hidden="true" className="size-4" /> Type it
         </Button>
       </div>
+      {opening && (
+        <p role="status" className="text-small text-ink-2">
+          Reading…
+        </p>
+      )}
       {problem && (
         <p role="alert" className="text-small text-danger">
           {problem}
@@ -92,7 +102,7 @@ function Capture() {
             <Button type="submit" size="sm" disabled={!text.trim()}>
               Get hints
             </Button>
-            <MicButton label="Speak the question" onText={(spoken) => setText((previous) => (previous.trim() ? `${previous.trim()} ${spoken}` : spoken))} />
+            <MicButton label="Speak the question" onText={(spoken) => setText((previous) => insertDictated(previous, spoken))} />
           </div>
         </form>
       )}

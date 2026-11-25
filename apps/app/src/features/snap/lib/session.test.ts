@@ -58,6 +58,7 @@ describe("a photo session", () => {
   it("reads the photo, then writes up to three hints and stops", async () => {
     const { session } = setup();
     const id = await session.startPhoto(PHOTO);
+    await session.idle(id);
     expect(session.get(id)).toMatchObject({ stage: "read", question: QUESTION });
     expect(session.get(id)!.readTrace?.target).toBe("device");
     for (let i = 0; i < 5; i += 1) await session.showHint(id);
@@ -70,6 +71,7 @@ describe("a photo session", () => {
   it("never asks for the worked solution until the learner does", async () => {
     const { session, calls } = setup();
     const id = await session.startPhoto(PHOTO);
+    await session.idle(id);
     await session.showHint(id);
     expect(calls.every((c) => c.mode !== "ONLY_IN_CLOUD")).toBe(true);
     await session.showSolution(id);
@@ -81,11 +83,14 @@ describe("a photo session", () => {
   it("offline with no device model: waits, can be cancelled with nothing sent, and finishes after the reconnect", async () => {
     const { session, kernel, calls, jobs, setEnv } = setup({ online: false, device: "unavailable" });
     const id = await session.startPhoto(PHOTO);
+    await session.idle(id);
     expect(session.get(id)).toMatchObject({ stage: "queued" });
     expect(jobs.size).toBe(1);
     expect(calls).toHaveLength(0);
 
     const second = await session.startPhoto(PHOTO);
+
+    await session.idle(second);
     await session.cancel(second);
     expect(jobs.size).toBe(1);
 
@@ -183,10 +188,46 @@ describe("the photo preview address", () => {
     const revoke = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
     const { session } = setup();
     const id = await session.startPhoto(PHOTO, "blob:http://localhost/abc");
+    await session.idle(id);
     expect(session.get(id)?.photoUrl).toBe("blob:http://localhost/abc");
     expect(revoke).not.toHaveBeenCalled();
     session.discard(id);
     expect(revoke).toHaveBeenCalledWith("blob:http://localhost/abc");
     revoke.mockRestore();
+  });
+
+  it("opens on Reading… at once, before the photo has been read", async () => {
+    const { session } = setup();
+    const id = await session.startPhoto(PHOTO);
+    expect(session.get(id)).toMatchObject({ stage: "reading", question: "" });
+    await session.idle(id);
+    expect(session.get(id)).toMatchObject({ stage: "read", question: QUESTION });
+  });
+
+  it("drops a hint that was being written when the question was edited, even if the same words were put back", async () => {
+    const { session } = setup();
+    const id = session.startTyped(QUESTION)!;
+    const slow = session.showHint(id);
+    session.editQuestion(id, "Solve for y: y + 1 = 2");
+    session.editQuestion(id, QUESTION);
+    await slow;
+    expect(session.get(id)!.hints).toHaveLength(0);
+    expect(session.get(id)!.hintStatus).toBe("idle");
+    await session.showHint(id);
+    expect(session.get(id)!.hints).toHaveLength(1);
+  });
+
+  it("a queued reading that finishes after the learner typed their own question does not overwrite it", async () => {
+    const { session, kernel, jobs, setEnv } = setup({ online: false, device: "unavailable" });
+    const id = await session.startPhoto(PHOTO);
+    await session.idle(id);
+    expect(session.get(id)).toMatchObject({ stage: "queued" });
+    session.editQuestion(id, "My own question: 2 + 2");
+    expect(session.get(id)).toMatchObject({ stage: "read", question: "My own question: 2 + 2" });
+    expect(jobs.size).toBe(0);
+    setEnv({ online: true });
+    await kernel.drain();
+    await Promise.resolve();
+    expect(session.get(id)).toMatchObject({ stage: "read", question: "My own question: 2 + 2" });
   });
 });
