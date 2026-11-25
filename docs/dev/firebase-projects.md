@@ -13,8 +13,8 @@ Anything that must survive judging (Dec 10–16) lives in `own`. Use `credits` o
 
 | Command | App config | AI calls | Use it for |
 |---|---|---|---|
-| `pnpm dev` (port 5173) | `apps/web/.env.local` → `learning-os-ai` | Free models on `learning-os-ai`; deep tier (`gemini-4-argon`) on the credits project through a second, AI-only Firebase app (`VITE_QUOTA_FIREBASE_*`) | Everyday work. Your data stays in your own project. |
-| `pnpm dev:credits` (port 5174) | `apps/web/.env.quota.local` overrides `VITE_FIREBASE_*` → the whole app runs on the credits project | Everything on the credits project | Testing the full app on paid models. Needs the one-time setup below. |
+| `pnpm dev` (the new app, `apps/app`, from port 5180) | `apps/app/.env.local` → `learning-os-ai` | Free models on `learning-os-ai`; deep tier (`gemini-4-argon`) on the credits project through a second, AI-only Firebase app (`VITE_QUOTA_FIREBASE_*`) | Everyday work. Your data stays in your own project. |
+| `pnpm dev:credits` (the old app, `apps/web`, port 5174) | `apps/web/.env.quota.local` overrides `VITE_FIREBASE_*` → the whole app runs on the credits project | Everything on the credits project | Testing the full app on paid models. Needs the one-time setup below. |
 | `pnpm --filter @learning-os/web dev:emulators` | Local emulators | Fake / none | Rules and data tests without any real project |
 
 Vite loads `.env.local` in every mode, then `.env.quota.local` on top in `--mode quota`, so the quota file only needs the values that change.
