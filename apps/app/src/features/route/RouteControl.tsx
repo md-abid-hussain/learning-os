@@ -45,11 +45,10 @@ export function RouteBeam({ state }: { state: RouteState }) {
 export function RouteControl() {
   const { state, label, runtime } = useRoute();
   const [open, setOpen] = useState(false);
-  const detail = state.detail ? <span className="hidden font-mono text-mono font-normal opacity-90 min-[1180px]:inline">{state.detail}</span> : null;
+  const detail = state.detail ? <span className="hidden font-mono text-mono font-normal min-[1180px]:inline">{state.detail}</span> : null;
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger
-        aria-label={label}
         className={cn(
           "inline-flex h-10 items-center gap-2.5 whitespace-nowrap rounded-full px-4 text-small font-medium transition-colors",
           tones[state.kind],
@@ -66,6 +65,7 @@ export function RouteControl() {
           {state.kind === "downloading" && `Setting up ${state.percent}%`}
         </span>
         {detail}
+        <span className="sr-only">{label}</span>
         {state.kind !== "offline" && state.kind !== "downloading" && <RouteBeam state={state} />}
         {runtime.inflight.length > 1 && <span className="rounded-full bg-ink px-1.5 text-caption text-paper">{runtime.inflight.length}</span>}
       </SheetTrigger>
