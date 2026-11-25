@@ -7,6 +7,7 @@ import { forgetJoin, rememberJoin } from "@/auth/pendingJoin";
 import { useTitle } from "@/lib/useTitle";
 import { usePerson } from "./lib/classes";
 import { inviteProblem, isMemberOf, joinWithInvite, parseInvite, readInvite } from "./lib/groups";
+import { ProgressNotice } from "./ui/ProgressNotice";
 import { groupMessage, useLoad } from "./lib/useLoad";
 
 const WHY = { invalid: "This invite link isn't valid any more.", expired: "This invite link has expired. Ask for a new one.", "used-up": "This invite link has been used up. Ask for a new one." } as const;
@@ -74,6 +75,7 @@ export function Component() {
       <p className="text-body text-ink-2">
         You've been invited to <span className="font-medium text-ink">{view.workspaceName}</span>.
       </p>
+      {!problem && <ProgressNotice />}
       {problem && <p role="alert" className="text-body text-danger">{WHY[problem]}</p>}
       {!problem && auth.isGuest && (
         <>
