@@ -2,6 +2,7 @@ import { RECORD_BODY_MAX, recordKey, type Passage } from "@learning-os/schema";
 import fc from "fast-check";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { LearningOsDB, type CourseRow } from "@/data/db";
+import { readSearchEntry, saveSearchEntry } from "@/data/searchEntry";
 import { collectLocal, PASSAGES_PER_CHUNK, syncRecords, type RecordRemote, type RemoteRecord } from "./recordSync";
 import linear from "../../../../samples/packs/linear-equations-argon.pack.json";
 
@@ -70,6 +71,42 @@ describe("records sync", () => {
     // Nothing changed: the next round sends and applies nothing.
     expect(await syncRecords(b, "u1", remote, opts())).toMatchObject({ pulled: 0, pushed: 0 });
     expect(await syncRecords(a, "u1", remote, opts())).toMatchObject({ pulled: 0, pushed: 0 });
+  });
+
+  it("carries Google's Search suggestions of a source and of a message, and settles (no upload loop between devices)", async () => {
+    const { docs, remote } = fakeServer();
+    const html = '<div class="chip"><a href="https://www.google.com/search?q=b-trees">b-trees</a></div>';
+    await a.sources.put({ id: "s1", kind: "search", title: "b-trees", keyTerms: [], passageCount: 0, status: "ready", createdAt: 1 });
+    await a.threads.put({ id: "t1", courseId: null, mode: "guide", scope: { course: true, sourceIds: [], web: true }, summary: "", messageCount: 1, updatedAt: 1 });
+    await a.messages.put({ id: "m1", threadId: "t1", role: "tutor", text: "answer", blocks: [], citations: [], createdAt: 1 });
+    await saveSearchEntry("s1", html, a);
+    await saveSearchEntry("m1", html, a);
+    await syncRecords(a, "u1", remote, opts());
+    expect(JSON.parse(docs.get("source~s1")!.body).searchEntry).toBe(html);
+    expect(JSON.parse(docs.get("message~t1~m1")!.body).searchEntry).toBe(html);
+
+    await syncRecords(b, "u1", remote, opts());
+    expect(await readSearchEntry("s1", b)).toBe(html);
+    expect(await readSearchEntry("m1", b)).toBe(html);
+    // The row on this device does not carry it; it is kept where the screens read it.
+    expect(await b.sources.get("s1")).not.toHaveProperty("searchEntry");
+    expect(await b.messages.get("m1")).not.toHaveProperty("searchEntry");
+    // Settled on both devices: another round moves nothing.
+    expect(await syncRecords(b, "u1", remote, opts())).toMatchObject({ pulled: 0, pushed: 0 });
+    expect(await syncRecords(a, "u1", remote, opts())).toMatchObject({ pulled: 0, pushed: 0 });
+    // Removing the source removes its markup on the other device too.
+    await a.sources.delete("s1");
+    await syncRecords(a, "u1", remote, opts());
+    await syncRecords(b, "u1", remote, opts());
+    expect(await readSearchEntry("s1", b)).toBeUndefined();
+  });
+
+  it("leaves a markup that does not fit the record out, and the record still syncs", async () => {
+    const { docs, remote } = fakeServer();
+    await a.sources.put({ id: "s1", kind: "search", title: "x", keyTerms: [], passageCount: 0, status: "ready", createdAt: 1 });
+    await saveSearchEntry("s1", "x".repeat(9000), a);
+    await syncRecords(a, "u1", remote, opts());
+    expect(JSON.parse(docs.get("source~s1")!.body)).not.toHaveProperty("searchEntry");
   });
 
   it("carries a unit pack, and keeps a source's passages in chunks of the limit", async () => {

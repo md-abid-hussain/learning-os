@@ -102,6 +102,8 @@ export const SourceSchema = z.strictObject({
   keyTerms: z.array(z.string().max(60)).max(20).default([]),
   /** For `search`: the grounded answer's sources, so the entry can show them. */
   grounding: z.array(z.strictObject({ uri: z.string().max(2000).refine((u) => /^https?:\/\//i.test(u), "http or https only"), title: z.string().max(200).optional() })).max(30).optional(),
+  /** For `search`: Google's own "Search suggestions" markup for the grounded answer, kept as given (shown in a sandboxed frame). */
+  searchEntry: z.string().max(8000).optional(),
   passageCount: z.number().int().nonnegative().default(0),
   /** `ready` once its passages are stored and indexed. */
   status: z.enum(["pending", "ready", "failed"]).default("pending"),
@@ -162,6 +164,8 @@ export const MessageSchema = z.strictObject({
   blocks: z.array(VisualBlockSchema).max(MAX_BLOCKS_PER_MESSAGE).default([]),
   citations: z.array(CitationSchema).max(30).default([]),
   partlyUnverified: z.boolean().optional(),
+  /** For a web-grounded answer: Google's own "Search suggestions" markup, kept as given (shown in a sandboxed frame). */
+  searchEntry: z.string().max(8000).optional(),
   trace: TraceLiteSchema.optional(),
   createdAt: Millis,
 });

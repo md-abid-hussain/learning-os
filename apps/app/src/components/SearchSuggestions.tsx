@@ -1,19 +1,13 @@
 import { useLiveQuery } from "dexie-react-hooks";
-import { db, getKv, setKv } from "@/data/db";
+import { readSearchEntry } from "@/data/searchEntry";
+
+export { readSearchEntry, removeSearchEntry, saveSearchEntry } from "@/data/searchEntry";
 
 /**
  * Google's "Search suggestions" for a grounded answer. Google Search grounding requires showing this HTML, as given,
  * wherever the grounded result is displayed. It is Google's own markup, so it goes into a sandboxed frame with no script
  * and no access to this page; links inside it open in a new tab.
  */
-const key = (id: string) => `searchEntry:${id}`;
-
-export const saveSearchEntry = (id: string, html: string | undefined): Promise<void> => (html ? setKv(key(id), html) : Promise.resolve());
-
-export const removeSearchEntry = (id: string): Promise<void> => db.kv.delete(key(id));
-
-export const readSearchEntry = (id: string): Promise<string | undefined> => getKv<string | undefined>(key(id), undefined);
-
 /** The page for a frame: Google's markup, untouched, with links set to open in a new tab. */
 export const entryDocument = (html: string): string => `<!doctype html><meta charset="utf-8"><base target="_blank"><style>html,body{margin:0;background:transparent}</style>${html}`;
 

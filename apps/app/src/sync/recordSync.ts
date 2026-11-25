@@ -2,6 +2,7 @@ import { CourseSchema, MessageSchema, PackSchema, PassageSchema, RECORD_BODY_MAX
 import { z } from "zod";
 import { getKv, setKv, type LearningOsDB } from "@/data/db";
 import { removePackAudio } from "@/features/audio/lib/store";
+import { readSearchEntry, removeSearchEntry, saveSearchEntry, SEARCH_ENTRY_MAX } from "@/data/searchEntry";
 
 /*
  * Sync of the rebuilt app's own work (courses, unit packs, sources and their passages, tutor threads and messages) to the
@@ -104,6 +105,25 @@ export interface SyncOptions {
   now?: () => number;
 }
 
+/**
+ * A source or message as the body that syncs: the row, plus the Google "Search suggestions" markup kept for it on this device
+ * (it lives apart from the row, under its id), so the other device shows it too. Left out when it does not fit the record.
+ */
+async function withSearchEntry(db: LearningOsDB, kind: "source" | "message", row: { id: string }): Promise<string> {
+  const plain = JSON.stringify(row);
+  const html = await readSearchEntry(row.id, db);
+  if (!html || html.length > SEARCH_ENTRY_MAX) return plain;
+  const body = JSON.stringify({ ...row, searchEntry: html });
+  return body.length <= RECORD_BODY_MAX[kind] ? body : plain;
+}
+
+/** A pulled source or message: the row without the markup, and the markup back where this device keeps it. The body returned is what `withSearchEntry` would make. */
+async function keepSearchEntry<T extends { id: string; searchEntry?: string }>(db: LearningOsDB, row: T): Promise<{ rest: Omit<T, "searchEntry">; body: string }> {
+  const { searchEntry, ...rest } = row;
+  if (searchEntry) await saveSearchEntry(row.id, searchEntry, db);
+  return { rest, body: JSON.stringify(searchEntry ? { ...rest, searchEntry } : rest) };
+}
+
 /** Everything on this device that syncs, as bodies keyed by document id. */
 export async function collectLocal(db: LearningOsDB, skip: SyncOptions["skip"] = () => false): Promise<Map<string, Local>> {
   const out = new Map<string, Local>();
@@ -114,9 +134,9 @@ export async function collectLocal(db: LearningOsDB, skip: SyncOptions["skip"] =
   for (const row of await db.courses.toArray()) add("course", row.id, JSON.stringify(row));
   for (const row of await db.packs.toArray()) add("pack", row.id, JSON.stringify(row));
   // A source still being read keeps its text and job on this device, so another device would see it stuck: it syncs once ready or failed.
-  for (const row of await db.sources.toArray()) if (row.status !== "pending") add("source", row.id, JSON.stringify(row));
+  for (const row of await db.sources.toArray()) if (row.status !== "pending") add("source", row.id, await withSearchEntry(db, "source", row));
   for (const row of await db.threads.toArray()) add("thread", row.id, JSON.stringify(row));
-  for (const row of await db.messages.toArray()) add("message", row.id, JSON.stringify(row), row.threadId);
+  for (const row of await db.messages.toArray()) add("message", row.id, await withSearchEntry(db, "message", row), row.threadId);
   const bySource = new Map<string, Passage[]>();
   for (const p of await db.passages.toArray()) (bySource.get(p.sourceId) ?? bySource.set(p.sourceId, []).get(p.sourceId)!).push(p);
   for (const [sourceId, passages] of bySource) {
@@ -154,8 +174,9 @@ async function applyRemote(db: LearningOsDB, r: RemoteRecord): Promise<{ body: s
     case "source": {
       const row = SourceSchema.safeParse(json);
       if (!row.success || row.data.id !== r.ref) return null;
-      await db.sources.put(row.data);
-      return { body: JSON.stringify(row.data) };
+      const kept = await keepSearchEntry(db, row.data);
+      await db.sources.put(kept.rest);
+      return { body: kept.body };
     }
     case "thread": {
       const row = ThreadSchema.safeParse(json);
@@ -166,8 +187,9 @@ async function applyRemote(db: LearningOsDB, r: RemoteRecord): Promise<{ body: s
     case "message": {
       const row = MessageRowSchema.safeParse(json);
       if (!row.success || row.data.id !== r.ref || row.data.threadId !== r.parent) return null;
-      await db.messages.put(row.data);
-      return { body: JSON.stringify(row.data) };
+      const kept = await keepSearchEntry(db, row.data);
+      await db.messages.put(kept.rest);
+      return { body: kept.body };
     }
     case "chunk": {
       const rows = ChunkSchema.safeParse(json);
@@ -195,11 +217,13 @@ async function removeLocal(db: LearningOsDB, r: Pick<RemoteRecord, "kind" | "ref
       // The unit's saved audio goes with it, so deleted material is not left playable on a shared device.
       return removePackAudio(r.ref);
     case "source":
-      return db.sources.delete(r.ref);
+      await db.sources.delete(r.ref);
+      return removeSearchEntry(r.ref, db);
     case "thread":
       return db.threads.delete(r.ref);
     case "message":
-      return db.messages.delete(r.ref);
+      await db.messages.delete(r.ref);
+      return removeSearchEntry(r.ref, db);
     case "chunk": {
       const lo = Number(r.ref) * PASSAGES_PER_CHUNK;
       if (!r.parent || !Number.isInteger(lo)) return;
