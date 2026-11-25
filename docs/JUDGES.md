@@ -1,0 +1,35 @@
+# A 5-minute tour for judges
+
+This tour shows the one thing the product is built around: hybrid inference. Every AI result runs on your device or in the cloud, the app shows which, and you can run it the other way.
+
+## Before you start (one minute, once)
+
+Use desktop Chrome 158 or later. For the on-device half, set the flags in [the README](../README.md#chrome-setup-for-on-device-tutoring) (`gemma4-for-built-in-ai`, `prompt-api-multimodal-input` and `prompt-api-sampling-mode` Enabled, `decisions-api` at Default) and restart Chrome; start Chrome with `--disable-features=OnDeviceModelForceCpuBackend` to use the GPU. Open **Lab, Device**: it shows whether the model is ready and downloads it once if not.
+
+No on-device model? The tour still works: every step that needs the device says so and shows the cloud instead. You can continue as a guest; no account is needed.
+
+## The tour
+
+**1. Home and the route control (30 s).** Open the app. A guest workspace opens with a sample course. In the top bar, the route control shows the current state (device ready, cloud, or offline). Open it: **Device and cloud** shows the device status, today's cloud allowance, a preference (Automatic, Prefer this device, Prefer the cloud) and the last calls.
+
+**2. Lab, Compare (90 s).** Open **Lab, Compare**, keep the default prompt and press **Run both ways**. The same prompt runs on this device and then in the cloud. Each side shows its answer, a chip saying where it ran and why, and a table with first word, whole answer and tokens per second. This is the Kernel using different inference modes for one task.
+
+**3. The route chip in real use (60 s).** Open the course **Tutor** (Ask) and ask a question about the sample course. The answer streams with a chip showing where it ran and a one-line reason (hover or focus the chip). Ask a second question: the chip can differ between two messages in the same chat.
+
+**4. Run the other way (30 s).** On an answer, use **Run on the cloud** (or **Run on this device**, whichever is the other path); the same task runs there and you can compare the two answers. The same action is on each row of **Recent calls** in the route sheet. Running it the other way does not change your saved preference.
+
+**5. Go offline (60 s).** Open DevTools, Network, set **Offline** (or turn on airplane mode). The route control changes to its offline state. Ask the tutor again: with the model ready, the answer still arrives, from the device. Work that needs the cloud, such as building a course, waits in a queue and resumes when you go back online. The app shell itself also opens offline once installed.
+
+**6. A device-only class (60 s).** Open **Classroom**, create or open a class you own, and expand **Policy**. Turn on **Keep AI on devices**, save, then open that class's course and ask the tutor something. The chip says it ran on the device because the workspace keeps learner input on the device; if the device is not ready, the task waits instead of going to the cloud. The same panel sets a daily cloud limit per learner and who may share by link.
+
+## What to look for
+
+- Every result says where it ran and why; nothing runs on a path you cannot see.
+- The Kernel, not each screen, makes the decision. The policy in step 6 changes behaviour on every screen at once.
+- The speed numbers are in the README with their method. Lab, Benchmark reruns a fixed set of marking, explaining, hint and search tasks on both paths if you want your own numbers (it takes a few minutes and uses the cloud).
+
+## If something does not work
+
+- Cloud arm shows an error: the cloud call needs App Check to accept your browser. Reload and retry.
+- The device arm says it was skipped: the model is not ready; see Lab, Device.
+- On-device answers are in English only; other languages go to the cloud and the app says so.
