@@ -1,6 +1,6 @@
 import type { TutorMode } from "@learning-os/kernel";
 import type { Trace } from "@learning-os/kernel";
-import { ArrowUp, BookMarked, Check, Globe, RotateCw, Square, Trash2 } from "lucide-react";
+import { ArrowUp, BookMarked, Check, Globe, Headphones, RotateCw, Square, Trash2 } from "lucide-react";
 import { Popover } from "radix-ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
@@ -75,11 +75,18 @@ export function Component() {
             {tutor.titles.size > 0 ? ` (${tutor.titles.size} ${tutor.titles.size === 1 ? "source" : "sources"})` : ""}
           </p>
         </div>
+        <div className="flex items-center gap-1">
+          <Button variant="ghost" size="sm" asChild>
+            <Link to={courseId ? `/course/${courseId}/audio` : "/audio"}>
+              <Headphones aria-hidden="true" className="size-4" /> Listen
+            </Link>
+          </Button>
         {tutor.messages.length > 0 && (
           <Button variant="ghost" size="sm" onClick={() => void tutor.clear()}>
             <Trash2 aria-hidden="true" className="size-4" /> New conversation
           </Button>
         )}
+        </div>
       </header>
 
       <div role="radiogroup" aria-label="Tutor mode" className="flex flex-wrap gap-2">
