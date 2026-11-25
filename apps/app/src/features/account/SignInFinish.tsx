@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { Button } from "@/components/ui/button";
 import { AuthError, useAuth } from "@/auth/AuthProvider";
+import { takeAfterSignIn } from "@/auth/pendingJoin";
 import { useTitle } from "@/lib/useTitle";
 
 type View = "checking" | "ask-email" | "failed" | "bad-link";
@@ -31,7 +32,7 @@ export function Component() {
   const finish = async (address: string) => {
     try {
       await auth.completeEmailLink(href, address, { linkGuest });
-      navigate("/", { replace: true });
+      navigate(takeAfterSignIn(), { replace: true });
     } catch (e) {
       setError(WORDS[e instanceof AuthError ? e.failure : "other"]);
       setView(e instanceof AuthError && e.failure === "wrong-address" ? "ask-email" : "failed");
