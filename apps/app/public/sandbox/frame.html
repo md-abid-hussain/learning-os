@@ -1,0 +1,12 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <!-- Same policy as SANDBOX_CSP in src/visuals/sandbox/runner.ts (a test keeps them equal): no network, scripts only from this file, workers only from blob:. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src blob:" />
+    <title>Run</title>
+  </head>
+  <body>
+    <script src="/sandbox/frame.js"></script>
+  </body>
+</html>
