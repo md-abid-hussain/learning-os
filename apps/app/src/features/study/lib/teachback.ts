@@ -153,22 +153,37 @@ const stems = (text: string): Set<string> => new Set(tokens(text).filter((w) => 
  * in another order). A nudge that does is replaced by a plain line.
  */
 export function safeReason(reason: string, point: string, status: PointStatus): string {
-  if (status === "covered") return reason;
-  const flat = squash(reason);
+  return status !== "covered" && givesAway(reason, point) ? NUDGE : reason;
+}
+
+function givesAway(text: string, point: string): boolean {
+  const flat = squash(text);
   const target = squash(point);
-  if (target.length >= 12 && flat.includes(target)) return NUDGE;
-  const r = tokens(reason);
+  if (target.length >= 12 && flat.includes(target)) return true;
+  const r = tokens(text);
   const p = tokens(point);
   const padded = ` ${r.join(" ")} `;
-  for (let i = 0; i + 5 <= p.length; i += 1) if (padded.includes(` ${p.slice(i, i + 5).join(" ")} `)) return NUDGE;
+  for (let i = 0; i + 5 <= p.length; i += 1) if (padded.includes(` ${p.slice(i, i + 5).join(" ")} `)) return true;
   const need = stems(point);
   if (need.size >= 4) {
-    const have = stems(reason);
+    const have = stems(text);
     let hit = 0;
     for (const w of need) if (have.has(w)) hit += 1;
-    if (hit / need.size >= 0.75) return NUDGE;
+    if (hit / need.size >= 0.75) return true;
   }
-  return reason;
+  return false;
+}
+
+export const FOLLOW_UP_FALLBACK = "Can you give an example of this, in your own words?";
+
+/**
+ * The follow-up question to show. It is the model's, unless it is empty or states a key point the learner has not covered yet
+ * (a question that answers itself): then it is a plain one that carries no key point.
+ */
+export function safeFollowUp(followUp: string, points: readonly CheckedPoint[]): string {
+  const text = followUp.trim();
+  if (!text) return FOLLOW_UP_FALLBACK;
+  return points.some((p) => p.status !== "covered" && givesAway(text, p.point)) ? FOLLOW_UP_FALLBACK : text;
 }
 
 /** An explanation shorter than this many words is not an explanation: nothing is checked, and the learner is asked for more. */
@@ -215,7 +230,7 @@ export function toTeachBack(keyPoints: readonly string[], raw: RawTeachBack, exp
   const covered = points.filter((p) => p.status === "covered").length;
   return {
     points,
-    followUp: raw.followUp,
+    followUp: safeFollowUp(raw.followUp, points),
     confidence: raw.confidence,
     lowConfidence: raw.confidence < LOW_CONFIDENCE_THRESHOLD,
     covered,

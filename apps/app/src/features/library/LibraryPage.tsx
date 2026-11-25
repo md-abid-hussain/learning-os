@@ -18,6 +18,8 @@ import { MicButton } from "@/features/voice/MicButton";
 import { AddSourceSheet } from "./AddSourceSheet";
 import { StoredSearchSuggestions } from "@/components/SearchSuggestions";
 import { deleteSource } from "./lib/sources";
+import { OfflineNotice } from "@/components/ui/offline-notice";
+import { useRuntime } from "@/kernel/runtime";
 import { useLibraryAsk } from "./lib/useLibraryAsk";
 
 const KIND_ICON = { note: NotebookPen, file: FileText, url: Link2, search: Globe, capture: Link2, syllabus: FileText } as const;
@@ -157,6 +159,7 @@ function AskBar() {
   const { state, run, ask, stop, clear } = useLibraryAsk();
   const [q, setQ] = useState("");
   const [scope, setScope] = useState<string>("all");
+  const { device } = useRuntime();
   const busy = state.phase === "searching" || (state.phase === "answering" && (run.status === "preparing" || run.status === "streaming"));
 
   return (
@@ -189,6 +192,8 @@ function AskBar() {
           Ask
         </Button>
       </form>
+      {/* With a ready model on this device the answer does not need the cloud. */}
+      {device !== "ready" && <OfflineNotice doing="Answering from your library" then="Your question is saved and runs when you are back online." />}
 
       {state.phase !== "idle" && (
         <section aria-label="Answer" className="flex flex-col gap-3 rounded-card border border-line bg-surface p-5 shadow-card">
