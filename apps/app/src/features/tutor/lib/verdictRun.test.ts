@@ -1,0 +1,69 @@
+import { createKernel } from "@learning-os/kernel";
+import { createFakeAdapter, testEnv } from "@learning-os/kernel/testing";
+import { PackSchema } from "@learning-os/schema";
+import { beforeEach, describe, expect, it } from "vitest";
+import linear from "../../../../../../samples/packs/linear-equations-argon.pack.json";
+import { db } from "@/data/db";
+import { loadStudyState } from "@/features/study/lib/learner";
+import { packKeyFor } from "@/features/study/lib/store";
+import { memoryStudyDeps } from "@/features/study/lib/testing";
+import { recordVerdicts } from "./verdictRun";
+
+const pack = PackSchema.parse(linear);
+const title = pack.concepts[0]!.title;
+const adapterWith = (reply: () => string | Error) => createFakeAdapter(reply, "device");
+const kernelFor = (adapter: ReturnType<typeof adapterWith>) => createKernel({ adapter, env: () => testEnv(), limits: { buckets: false, retry: false } });
+const kernelWith = (reply: () => string | Error) => kernelFor(adapterWith(reply));
+const verdict = (over: Record<string, unknown> = {}) => JSON.stringify({ verdicts: [{ concept: 1, correct: false, confidence: 0.95, answer: "x", ...over }] });
+const base = { courseId: "c1", uid: "u1", asked: `Tell me about ${title}`, answer: `${title}: I think 2x = 4 so x = 3`, reply: "Not quite: x = 2." };
+
+describe("recording verdicts end to end (fake model, real store)", () => {
+  beforeEach(async () => {
+    await Promise.all([db.packs.clear()]);
+    await db.packs.put({ id: pack.id, courseId: "c1", unitIndex: 1, title: pack.title, pack, updatedAt: 1 });
+  });
+
+  it("writes the miss as an answered event and a card, and says where the model ran", async () => {
+    const deps = memoryStudyDeps();
+    const noted = await recordVerdicts({ ...base, kernel: kernelWith(() => verdict()), deps });
+    expect(noted).toHaveLength(1);
+    expect(noted[0]).toMatchObject({ correct: false, ranOn: "device" });
+    const state = await loadStudyState(packKeyFor("u1", pack.id), deps);
+    expect(Object.keys(state.cards)).toHaveLength(1);
+    expect(Object.values(state.concepts).some((c) => c.evidence.incorrect === 1)).toBe(true);
+  });
+
+  it("writes nothing when the turn was aborted before it started, or while the model ran", async () => {
+    const deps = memoryStudyDeps();
+    const before = new AbortController();
+    before.abort();
+    expect(await recordVerdicts({ ...base, kernel: kernelWith(() => verdict()), deps, signal: before.signal })).toEqual([]);
+    const during = new AbortController();
+    const adapter = adapterWith(() => {
+      during.abort();
+      return verdict();
+    });
+    expect(await recordVerdicts({ ...base, kernel: kernelFor(adapter), deps, signal: during.signal })).toEqual([]);
+    // The model really ran (it was aborted during the call, not before it): only the check after the call kept the event out.
+    expect(adapter.calls).toHaveLength(1);
+    expect(Object.keys((await loadStudyState(packKeyFor("u1", pack.id), deps)).cards)).toHaveLength(0);
+  });
+
+  it("writes nothing when the model fails, returns junk, or is unsure", async () => {
+    const deps = memoryStudyDeps();
+    expect(await recordVerdicts({ ...base, kernel: kernelWith(() => new Error("model down")), deps })).toEqual([]);
+    expect(await recordVerdicts({ ...base, kernel: kernelWith(() => "not json at all"), deps })).toEqual([]);
+    expect(await recordVerdicts({ ...base, kernel: kernelWith(() => verdict({ confidence: 0.4 })), deps })).toEqual([]);
+    expect(await recordVerdicts({ ...base, kernel: kernelWith(() => verdict({ confidence: 0.7 })), deps })).toEqual([]);
+    expect(await recordVerdicts({ ...base, kernel: null, deps })).toEqual([]);
+    expect(Object.keys((await loadStudyState(packKeyFor("u1", pack.id), deps)).cards)).toHaveLength(0);
+  });
+
+  it("does not call the model at all when nothing in the exchange names a concept", async () => {
+    const deps = memoryStudyDeps();
+    let called = 0;
+    const kernel = kernelWith(() => (called++, verdict()));
+    expect(await recordVerdicts({ ...base, asked: "hello", answer: "hi", reply: "hey", kernel, deps })).toEqual([]);
+    expect(called).toBe(0);
+  });
+});

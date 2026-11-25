@@ -7,15 +7,17 @@ import { saveSearchEntry } from "@/components/SearchSuggestions";
 import { db } from "@/data/db";
 import { ASK_PASSAGES, labelPassages, readCitations, type Sent } from "@/features/library/lib/ask";
 import { rerankingRetriever } from "@/features/library/lib/retriever";
-import { loadStudyState, recordStudyEvent } from "@/features/study/lib/learner";
+import { loadStudyState } from "@/features/study/lib/learner";
 import { packKeyFor } from "@/features/study/lib/store";
 import { useStudyDeps, useUid } from "@/features/study/lib/useStudyDeps";
 import { getEnv, runOtherWay, runTask, trackedKernel } from "@/kernel/runtime";
 import { indexMaterial, loadMaterial, pinChoices } from "./material";
 import { buildTurnTask, planTurn, recentHistory, visualTask, type VisualKind } from "./turn";
-import { DEVICE_COULD_NOT, isEcho } from "./echo";
+import { DEVICE_COULD_NOT, isBadReply, isEcho } from "./echo";
+import { deviceSizedTurn, ranWholeOnDevice } from "./replan";
 import { cleanSummary, planSummary, summaryKey, summaryTask, uncovered } from "./summary";
-import { candidateConcepts, isAnswerTurn, resolveVerdicts, verdictEvent, verdictTask, VerdictSchema } from "./verdict";
+import { isAnswerTurn } from "./verdict";
+import { recordVerdicts, type Noted } from "./verdictRun";
 
 export type StoredMessage = Message & { threadId: string; taskId?: string };
 
@@ -51,6 +53,12 @@ export function useTutor(courseId: string | null) {
   /** What the last Quiz me / Check my work answer wrote to the learner's progress, shown under that message. */
   const [recorded, setRecorded] = useState<{ messageId: string; items: Noted[] } | null>(null);
   const abort = useRef<AbortController | null>(null);
+  const turn = useRef(0);
+  // Leaving the page ends whatever is still running for this thread, including a verdict.
+  useEffect(() => {
+    setRecorded(null);
+    return () => abort.current?.abort();
+  }, [threadId]);
 
   // The mode and the web switch are part of the thread, so they come back when the learner does.
   useEffect(() => {
@@ -83,6 +91,9 @@ export function useTutor(courseId: string | null) {
     async (text: string) => {
       const question = text.trim();
       if (!question || pending?.phase === "searching" || pending?.phase === "answering") return;
+      // The previous turn's verdict may still be running: it is over once the learner moves on.
+      abort.current?.abort();
+      const myTurn = ++turn.current;
       const controller = new AbortController();
       abort.current = controller;
       setRecorded(null);
@@ -112,7 +123,7 @@ export function useTutor(courseId: string | null) {
           const hits = await rerankingRetriever(trackedKernel()).search(question, { k: Math.max(plan.passages, 1) || ASK_PASSAGES, scope: { sourceIds: ids }, signal: controller.signal });
           chosen = hits.map((h) => h.passage);
         } else chosen = material.passages.slice(0, 200);
-        const sent: Sent[] = labelPassages(chosen, new Map([...material.titles].map(([id, title]) => [id, { id, title }])));
+        let sent: Sent[] = labelPassages(chosen, new Map([...material.titles].map(([id, title]) => [id, { id, title }])));
         const weak = mode === "quiz" ? await weakTitles(courseId, deps, uid) : [];
         const course = courseId ? await db.courses.get(courseId) : undefined;
         const task = buildTurnTask({
@@ -128,12 +139,35 @@ export function useTutor(courseId: string | null) {
         setPending({ phase: "answering", target: plan.target ?? "cloud", text: "", sources: sent.length });
         const onChunk = (chunk: string) => setPending((p) => (p?.phase === "answering" ? { ...p, text: p.text + chunk } : p));
         let result = await runTask({ ...task, signal: controller.signal }, onChunk);
+        // The first check is against everything sent, so it mostly catches empty, scrap and echo; the last one is against what the answer was really given.
+        const sentText = sent.map((s) => s.passage.text).join(" ");
         if (result.status !== "done") {
           setPending({ phase: "failed", reason: "You are offline and this needs the cloud. Ask again when you are back online." });
           return;
         }
+        // The whole course went to the cloud, which could not take it, and the device answered with it: if that answer is unusable, ask the device again with a prompt it can hold (no cloud retry: the cloud already failed).
+        if (ranWholeOnDevice(plan.shape, result.trace.target) && isBadReply(result.text, question, sentText)) {
+          const ids = [...material.titles.keys()];
+          const smaller = await deviceSizedTurn({
+            turn: { mode, question, courseTitle: course?.title ?? null, weak, web, summary },
+            history: history.map((m) => ({ role: m.role, text: m.text })),
+            titles: material.titles,
+            search: async (q, k) => (await rerankingRetriever(trackedKernel()).search(q, { k, scope: { sourceIds: ids }, signal: controller.signal })).map((h) => h.passage),
+          });
+          setPending({ phase: "answering", target: "device", text: "", sources: smaller.sent.length });
+          try {
+            const again = await runTask({ ...smaller.task, signal: controller.signal }, onChunk);
+            if (again.status === "done") {
+              result = again;
+              sent = smaller.sent;
+            }
+          } catch {
+            // No usable device model (not ready, too large): the failed answer is dropped below with the plain message.
+            if (controller.signal.aborted) return setPending(null);
+          }
+        }
         // A reply that only echoes the question (or is empty) is a failed device run: the cloud takes it when the policy allows, otherwise it is not saved as an answer.
-        if (isEcho(result.text, question) && result.trace.target === "device") {
+        else if (isBadReply(result.text, question, sentText) && result.trace.target === "device") {
           const kernel = trackedKernel();
           if (kernel?.canEscalate(task, "invalid-output").escalate) {
             setPending({ phase: "answering", target: "cloud", text: "", sources: sent.length });
@@ -146,7 +180,8 @@ export function useTutor(courseId: string | null) {
             }
           }
         }
-        if (isEcho(result.text, question)) {
+        const unusable = result.trace.target === "device" ? isBadReply(result.text, question, sent.map((s) => s.passage.text).join(" ")) : isEcho(result.text, question);
+        if (unusable) {
           setPending({ phase: "failed", reason: DEVICE_COULD_NOT });
           return;
         }
@@ -171,8 +206,9 @@ export function useTutor(courseId: string | null) {
         setPending(null);
         if (isAnswerTurn(mode, history, question) && !controller.signal.aborted) {
           const asked = [...history].reverse().find((m) => m.role === "tutor")?.text ?? "";
-          const noted = await recordVerdicts({ courseId, uid, deps, asked, answer: question, reply: checked.text });
-          if (noted.length > 0) setRecorded({ messageId, items: noted });
+          const noted = await recordVerdicts({ kernel: trackedKernel(), courseId, uid, deps, asked, answer: question, reply: checked.text, signal: controller.signal });
+          // A newer message may have been sent while this ran: the note belongs to the message it was made for.
+          if (noted.length > 0 && turn.current === myTurn) setRecorded({ messageId, items: noted });
         }
         if (!controller.signal.aborted) void summarise(threadId);
       } catch (error) {
@@ -241,46 +277,6 @@ async function summarise(threadId: string): Promise<void> {
     });
   } catch {
     // The summary is an optimisation: without it the turn simply carries its last few messages.
-  }
-}
-
-export interface Noted {
-  title: string;
-  correct: boolean;
-  ranOn?: "device" | "cloud";
-}
-
-/**
- * After a Quiz me or Check my work turn: ask for a structured verdict, then write the same `answered` events Practice writes
- * (a wrong answer becomes a card). Never throws: a verdict that cannot be read or run just means nothing is recorded.
- */
-async function recordVerdicts(input: { courseId: string | null; uid: string; deps: ReturnType<typeof useStudyDeps>; asked: string; answer: string; reply: string }): Promise<Noted[]> {
-  const kernel = trackedKernel();
-  if (!kernel) return [];
-  try {
-    const rows = input.courseId ? await db.packs.where("courseId").equals(input.courseId).toArray() : await db.packs.toArray();
-    const packs = rows.flatMap((r) => {
-      const p = PackSchema.safeParse(r.pack);
-      return p.success ? [p.data] : [];
-    });
-    const concepts = candidateConcepts(packs, `${input.asked} ${input.answer} ${input.reply}`);
-    if (concepts.length === 0) return [];
-    const result = await runStructured(kernel, verdictTask({ asked: input.asked, answer: input.answer, reply: input.reply, concepts }), VerdictSchema, { escalate: false });
-    if (result.status !== "done") return [];
-    const target = result.runs[result.runs.length - 1]?.trace.target;
-    const ranOn = target === "device" || target === "cloud" ? target : undefined;
-    const noted: Noted[] = [];
-    for (const v of resolveVerdicts(result.value, concepts, ranOn)) {
-      const packKey = packKeyFor(input.uid, v.pack.id);
-      const state = await loadStudyState(packKey, input.deps);
-      const event = verdictEvent(v, state, packKey, ranOn);
-      if (!event) continue;
-      await recordStudyEvent(event, state, { deps: input.deps });
-      noted.push({ title: v.title, correct: v.correct, ranOn });
-    }
-    return noted;
-  } catch {
-    return [];
   }
 }
 
