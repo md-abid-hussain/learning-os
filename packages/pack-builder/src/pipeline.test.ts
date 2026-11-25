@@ -232,6 +232,21 @@ describe("checkpoint and resume", () => {
   });
 });
 
+describe("waiting for the cloud", () => {
+  it("passes the build's onWait to every cloud task so a job can show the wait", async () => {
+    const h = harness({}, {});
+    const seen: unknown[] = [];
+    const onWait = (w: unknown) => void seen.push(w);
+    const builder = createPackBuilder({ kernel: h.kernel, prompts, store: memoryCheckpointStore(), newId: () => "build-w", onWait });
+    const original = h.kernel.run.bind(h.kernel);
+    const tasks: { onWait?: unknown }[] = [];
+    h.kernel.run = (task, onChunk) => (tasks.push(task), original(task, onChunk));
+    await builder.start({ sources: [textSource()], options: options({ concurrency: 1 }) });
+    expect(tasks.length).toBeGreaterThan(0);
+    expect(tasks.every((t) => t.onWait === onWait)).toBe(true);
+  });
+});
+
 describe("fast-model fallback for sections", () => {
   const busy = () => Object.assign(new Error("The model is experiencing high demand"), { status: 500 });
 

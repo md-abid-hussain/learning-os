@@ -1,9 +1,11 @@
 import type { JobHandler } from "@learning-os/jobs";
+import type { TaskWait } from "@learning-os/kernel";
 import { buildReport, createPackBuilder, type BuildEvent, type BuildOutcome, type CheckpointStore, type PackBuilder, type SourceInput } from "@learning-os/pack-builder";
 import type { Course, Pack, Unit } from "@learning-os/schema";
 import { db } from "@/data/db";
 import { loadProfiles, loadPromptSet } from "@/kernel/packBuilderData";
 import { getKernel, getModelRoutes, runTask } from "@/kernel/runtime";
+import { publishJobWait } from "@/jobs/waits";
 import { updateUnit } from "./store";
 
 /** Pack Builder checkpoints in the device database: a reload or a pause resumes at the last finished section, nothing is redone. */
@@ -47,17 +49,17 @@ export async function writeBrief(course: Course, unit: Unit, enrich: boolean, si
 
 export interface UnitBuildDeps {
   /** `onEvent` receives the builder's progress (sections finished) so the job can report it. */
-  createBuilder(onEvent?: (event: BuildEvent) => void): PackBuilder | null;
+  createBuilder(onEvent?: (event: BuildEvent) => void, onWait?: (wait: TaskWait | undefined) => void): PackBuilder | null;
   brief(course: Course, unit: Unit, enrich: boolean, signal?: AbortSignal): Promise<string>;
 }
 
 export const defaultUnitBuildDeps: UnitBuildDeps = {
-  createBuilder(onEvent) {
+  createBuilder(onEvent, onWait) {
     const kernel = getKernel();
     if (!kernel) return null;
     const routes = getModelRoutes();
     const modelNames = routes ? Object.fromEntries(Object.entries(routes).map(([cls, route]) => [cls, route.model])) : {};
-    return createPackBuilder({ kernel, prompts: loadPromptSet(), store: dexieCheckpointStore, modelNames, onEvent });
+    return createPackBuilder({ kernel, prompts: loadPromptSet(), store: dexieCheckpointStore, modelNames, onEvent, onWait });
   },
   brief: writeBrief,
 };
@@ -70,7 +72,7 @@ function pausedWhy(reason: string | undefined): string {
     case "offline":
       return "You are offline. It carries on when you are back.";
     case "rate-limited":
-      return "The cloud asked to slow down. It tries again shortly.";
+      return "The cloud stayed busy. It tries again shortly.";
     case "cloud-limit":
       return "Today's cloud allowance is used up. It carries on tomorrow, or build this unit later.";
     default:
@@ -104,7 +106,7 @@ export function createUnitBuildHandler(deps: UnitBuildDeps = defaultUnitBuildDep
       const builder = deps.createBuilder((event) => {
         if (event.type === "section") ctx.report({ done: 1 + Math.round((2 * event.done) / Math.max(1, event.total)), total: 4, label: `${event.done} of ${event.total} sections` });
         else if (event.type === "step" && event.status === "running") ctx.report({ done: event.step === "outline" ? 1 : event.step === "diagrams" ? 3 : 1, total: 4, label: `${event.step === "outline" ? "planning the unit" : event.step === "sections" ? "writing sections" : event.step === "diagrams" ? "drawing diagrams" : event.step}` });
-      });
+      }, (wait) => publishJobWait(ctx.job.id, wait));
       if (!builder) throw new Error("AI is not set up in this build, so there is nothing to build with.");
       const profile = loadProfiles().find((p) => p.id === "general") ?? loadProfiles()[0];
       if (!profile) throw new Error("No subject profile is available.");
@@ -115,6 +117,7 @@ export function createUnitBuildHandler(deps: UnitBuildDeps = defaultUnitBuildDep
         existing && existing.status !== "complete" && existing.status !== "complete-with-flags"
           ? await builder.resume(packId, sources, { signal: ctx.signal, retry: "failed" })
           : await builder.start({ sources, buildId: packId, signal: ctx.signal, options: { title: unit.title, packId, profile, subject: course.title, level: "University", language: "en", tier: "standard", steps: { diagrams: true, verify: false } } });
+      publishJobWait(ctx.job.id, undefined);
       if (ctx.signal.aborted) return "stopped";
       if (outcome.status === "paused") throw new Error(pausedWhy(outcome.state.pauseReason));
       if (!outcome.built) throw new Error(buildReport(outcome.state).flags?.[0]?.message ?? "The build did not produce a pack.");
@@ -127,6 +130,7 @@ export function createUnitBuildHandler(deps: UnitBuildDeps = defaultUnitBuildDep
       ctx.report({ done: 4, total: 4 });
       return { packId };
     } catch (error) {
+      publishJobWait(ctx.job.id, undefined);
       const message = error instanceof Error ? error.message : "The build failed.";
       // The unit shows the reason and a retry; the job runtime retries on its own as well.
       await updateUnit(courseId, unitId, { status: "failed", error: message.slice(0, 300) });
