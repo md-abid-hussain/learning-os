@@ -58,6 +58,8 @@ export type TaskKind =
   | "web.fetch"
   /** A 3-line digest, key terms and suggested units for a source. */
   | "source.digest"
+  /** Reading the text of a page picture (a photo, or a scanned PDF page) when a source is added to the library. */
+  | "source.read"
   /** One tutor chat turn (see `planContext`). */
   | "tutor.turn"
   /** The rolling summary of a long thread; background. */

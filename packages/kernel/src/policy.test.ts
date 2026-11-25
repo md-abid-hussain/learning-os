@@ -33,6 +33,8 @@ describe("the policy table", () => {
   });
 
   it("starts reading handwriting on the device and lets it move to the cloud when unsure, unreadable or invalid, but never offline", () => {
+    expect(TASK_PROFILES["source.read"]).toMatchObject({ start: "device", staysOnDevice: false, label: "Reading a source" });
+    expect(escalationDecision(small("source.read"), testEnv(), "low-confidence")).toMatchObject({ escalate: true });
     expect(TASK_PROFILES["grade.ink"]).toMatchObject({ start: "device", staysOnDevice: false });
     expect(TASK_PROFILES["grade.ink"].escalatesOn).toEqual(expect.arrayContaining(["invalid-output", "low-confidence", "no-first-word"]));
     expect(escalationDecision(small("grade.ink"), testEnv(), "low-confidence")).toMatchObject({ escalate: true });

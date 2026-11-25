@@ -110,6 +110,7 @@ const KIND_LABEL: Partial<Record<TaskKind, string>> = {
   "web.search": "Web search",
   "web.fetch": "Reading a page",
   "source.digest": "Source digest",
+  "source.read": "Reading a source",
   "tutor.turn": "Tutor reply",
   "tutor.summarize": "Thread summary",
   "tutor.live": "Voice tutor",

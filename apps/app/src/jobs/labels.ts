@@ -5,6 +5,7 @@ const KIND: Record<JobKind, string> = {
   "course.roadmap": "Drawing the roadmap",
   "unit.build": "Building a unit",
   "source.ingest": "Reading a source",
+  "source.read": "Reading a file",
   "source.digest": "Summarising a source",
   "web.search": "Searching the web",
   "web.fetch": "Reading a web page",
