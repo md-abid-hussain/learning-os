@@ -11,7 +11,9 @@ import { recordVerdicts } from "./verdictRun";
 
 const pack = PackSchema.parse(linear);
 const title = pack.concepts[0]!.title;
-const kernelWith = (reply: () => string | Error) => createKernel({ adapter: createFakeAdapter(reply, "device"), env: () => testEnv(), limits: { buckets: false, retry: false } });
+const adapterWith = (reply: () => string | Error) => createFakeAdapter(reply, "device");
+const kernelFor = (adapter: ReturnType<typeof adapterWith>) => createKernel({ adapter, env: () => testEnv(), limits: { buckets: false, retry: false } });
+const kernelWith = (reply: () => string | Error) => kernelFor(adapterWith(reply));
 const verdict = (over: Record<string, unknown> = {}) => JSON.stringify({ verdicts: [{ concept: 1, correct: false, confidence: 0.95, answer: "x", ...over }] });
 const base = { courseId: "c1", uid: "u1", asked: `Tell me about ${title}`, answer: `${title}: I think 2x = 4 so x = 3`, reply: "Not quite: x = 2." };
 
@@ -37,11 +39,13 @@ describe("recording verdicts end to end (fake model, real store)", () => {
     before.abort();
     expect(await recordVerdicts({ ...base, kernel: kernelWith(() => verdict()), deps, signal: before.signal })).toEqual([]);
     const during = new AbortController();
-    const kernel = kernelWith(() => {
+    const adapter = adapterWith(() => {
       during.abort();
       return verdict();
     });
-    expect(await recordVerdicts({ ...base, kernel, deps, signal: during.signal })).toEqual([]);
+    expect(await recordVerdicts({ ...base, kernel: kernelFor(adapter), deps, signal: during.signal })).toEqual([]);
+    // The model really ran (it was aborted during the call, not before it): only the check after the call kept the event out.
+    expect(adapter.calls).toHaveLength(1);
     expect(Object.keys((await loadStudyState(packKeyFor("u1", pack.id), deps)).cards)).toHaveLength(0);
   });
 

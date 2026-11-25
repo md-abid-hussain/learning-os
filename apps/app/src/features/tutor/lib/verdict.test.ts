@@ -91,6 +91,10 @@ describe("tutor verdicts", () => {
     expect(isAnswerTurn("check", [], "I don't get step 2")).toBe(false);
     expect(isAnswerTurn("check", [], "3x + 5 so 3x")).toBe(true);
     expect(isAnswerTurn("check", [], "2 * 4 gives 8")).toBe(true);
+    expect(isAnswerTurn("check", [], "what is 2 + 3?")).toBe(false);
+    expect(isAnswerTurn("check", [], "how do I solve 3x + 5?")).toBe(false);
+    expect(isAnswerTurn("check", [], "3(x - 2) = 9, so x - 2 = 3")).toBe(true);
+    expect(isAnswerTurn("check", [], "1/2 + 1/2 gives 1")).toBe(true);
     expect(isAnswerTurn("check", [], "Is x = 5 right?")).toBe(true);
   });
   it("counts a Quiz me reply only after the tutor has asked, and not in other modes", () => {

@@ -55,7 +55,10 @@ export function useTutor(courseId: string | null) {
   const abort = useRef<AbortController | null>(null);
   const turn = useRef(0);
   // Leaving the page ends whatever is still running for this thread, including a verdict.
-  useEffect(() => () => abort.current?.abort(), [threadId]);
+  useEffect(() => {
+    setRecorded(null);
+    return () => abort.current?.abort();
+  }, [threadId]);
 
   // The mode and the web switch are part of the thread, so they come back when the learner does.
   useEffect(() => {

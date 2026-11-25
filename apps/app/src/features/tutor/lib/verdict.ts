@@ -152,7 +152,8 @@ export function isAnswerTurn(mode: string, history: readonly { role: "user" | "t
   const hasNumber = /\d/.test(message);
   // Working is an equation, or numbers with an operator or a variable ("3x + 5", "2 * 4"): a bare number in a sentence ("check problem 3") is not.
   const hasWorking = hasEquals || /\d\s*[-+*/^×÷]\s*\d|\d\s*[a-z]\b|\b[a-z]\s*[-+*/^]\s*\d/i.test(message);
-  if (mode === "check") return hasWorking;
+  // A question needs an equation; a statement needs working.
+  if (mode === "check") return asks ? hasEquals : hasWorking;
   // "ok", "thanks", "next" answer nothing.
   if (/^(ok(ay)?|thanks?|thank you|next|go|yes|no|sure|cool|got it|continue)[.!\s]*$/i.test(message.trim())) return false;
   if (mode === "quiz") return history.some((m) => m.role === "tutor") && (!asks || hasEquals || hasNumber);
