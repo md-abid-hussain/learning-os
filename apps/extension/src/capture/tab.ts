@@ -1,3 +1,4 @@
+import { samePage } from "./address";
 import { extractPage, showPassage } from "./extract";
 import { ExtractedPageSchema, type Capture } from "./types";
 import { addCapture, isCapturableUrl, isNewSite, rememberSite, toCapture, updateInbox } from "./inbox";
@@ -43,7 +44,7 @@ export { isNewSite };
 /** Takes the learner to a passage of the page it came from. Returns false when that page is not the active tab or the passage is gone. */
 export async function jumpToPassage(capture: Pick<Capture, "url">, snippet: string): Promise<"shown" | "not-found" | "wrong-tab" | "no-permission"> {
   const tab = await activeTab();
-  if (tab?.id === undefined || !tab.url || tab.url.split("#")[0] !== capture.url) return "wrong-tab";
+  if (tab?.id === undefined || !samePage(tab.url, capture.url)) return "wrong-tab";
   try {
     const [injected] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: showPassage, args: [snippet] });
     return injected?.result ? "shown" : "not-found";
