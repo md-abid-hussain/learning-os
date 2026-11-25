@@ -9,6 +9,8 @@ import { Markdown } from "@/components/content/Markdown";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { optionLetter } from "@/features/study/lib/marking";
+import { parseDrawing } from "@/features/study/lib/ink";
+import { storage } from "@/kernel/storage";
 import { InkAnswer } from "@/features/study/ui/InkAnswer";
 import { getKernel, useRuntime } from "@/kernel/runtime";
 import { useTitle } from "@/lib/useTitle";
@@ -30,7 +32,8 @@ const when = (ms: number) => new Date(ms).toLocaleString(undefined, { weekday: "
  * marking is unchanged and never sees the picture.
  */
 export function WrittenAnswer({ inkKey, rows, value, onChange, className }: { inkKey: string; rows: number; value: string; onChange: (v: string) => void; className: string }) {
-  const [mode, setMode] = useState<"type" | "ink">("type");
+  // Strokes left on the page (not yet read and confirmed) reopen in Write, so leaving a question never hides handwriting that does not count yet.
+  const [mode, setMode] = useState<"type" | "ink">(() => ((parseDrawing(storage.get(inkKey))?.strokes.length ?? 0) > 0 ? "ink" : "type"));
   return (
     <div className="flex flex-col gap-2">
       <div role="radiogroup" aria-label="How to answer" className="flex gap-1.5">

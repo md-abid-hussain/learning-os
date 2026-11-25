@@ -18,6 +18,11 @@ function Harness({ start = "" }: { start?: string }) {
 }
 
 describe("WrittenAnswer", () => {
+  it("reopens in Write when unconfirmed strokes are saved for the question", () => {
+    localStorage.setItem("k", JSON.stringify({ v: 1, w: 100, h: 100, strokes: [{ id: 1, points: [{ x: 1, y: 1, p: 0.5 }] }] }));
+    render(<Harness />);
+    expect(screen.getByRole("radio", { name: "Write" }).getAttribute("aria-checked")).toBe("true");
+  });
   it("types by default", () => {
     render(<Harness />);
     fireEvent.change(screen.getByLabelText("Your answer"), { target: { value: "hello" } });
