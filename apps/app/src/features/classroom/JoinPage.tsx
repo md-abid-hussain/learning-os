@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { Reveal } from "@/components/fx";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/auth/AuthProvider";
+import { forgetJoin, rememberJoin } from "@/auth/pendingJoin";
 import { useTitle } from "@/lib/useTitle";
 import { usePerson } from "./lib/classes";
 import { inviteProblem, isMemberOf, joinWithInvite, parseInvite, readInvite } from "./lib/groups";
@@ -20,6 +21,14 @@ export function Component() {
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // A guest who has to sign in first comes back to this invite afterwards (see `takeAfterSignIn`); a signed-in person has none to keep.
+  const guest = auth.status === "ready" && auth.isGuest;
+  useEffect(() => {
+    if (!invite || auth.status !== "ready") return;
+    if (guest) rememberJoin(token);
+    else forgetJoin();
+  }, [invite, guest, token, auth.status]);
 
   const key = invite ? `${invite.workspaceId}.${invite.code}.${auth.user?.uid ?? ""}` : "none";
   const { load } = useLoad(async () => {
@@ -68,7 +77,7 @@ export function Component() {
       {problem && <p role="alert" className="text-body text-danger">{WHY[problem]}</p>}
       {!problem && auth.isGuest && (
         <>
-          <p className="text-small text-ink-2">Joining needs an account. Your work on this device stays when you sign in. Open this link again afterwards.</p>
+          <p className="text-small text-ink-2">Joining needs an account. Your work on this device stays when you sign in.</p>
           <div>
             <Button asChild>
               <Link to="/sign-in">Sign in to join</Link>
