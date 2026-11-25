@@ -19,6 +19,17 @@ pnpm --filter @learning-os/extension build       # → apps/extension/dist (prod
 3. In a **separate Chrome profile** with Chrome 158 or later, turn on `chrome://flags/#gemma4-for-built-in-ai`, open `chrome://extensions`, switch on Developer mode, **Load unpacked** → `apps/extension/dist-dev`.
 4. Open any page, highlight a sentence, right-click → Explain this. If the model is not on the profile yet, the panel offers "Get the on-device model".
 
+## Continue in the app, on the hosted app
+
+"Continue in the app" opens `/capture/<id>` on the app, and the app then pulls that page from the extension. Two settings tie the two together, and both have defaults for the hosted app (`https://learning-os-ai.web.app`), so a plain `pnpm build` needs nothing:
+
+| Setting | Where | Default | What it does |
+|---|---|---|---|
+| `VITE_WEB_APP_URL` | extension build (`apps/extension/.env.local`) | `https://learning-os-ai.web.app` | Where "Continue in the app" and "Open Learning OS" go. The build also adds this address to the manifest's `externally_connectable.matches`, so the app it opens may pull the inbox. Only the origin is used. |
+| `VITE_EXTENSION_ID` | app build (`apps/app/.env.local`) | the id the pinned manifest `key` gives (`fjbdbeblmofcibbiiiohgihaacbecomn`) | The id the app sends its pull messages to. Change it only if you re-key the extension; a test checks the default against the manifest key. |
+
+The checked-in manifest already allows `localhost`, `learning-os-ai.web.app` and `learning-os-ai.firebaseapp.com`. Set `VITE_WEB_APP_URL` only for another address (a custom domain or preview channel); no manual manifest edit is needed.
+
 ## Behaviour
 
 - Text stays on the device. If the on-device model cannot answer, the panel asks before sending the passage to the cloud ("Use the cloud for this").
