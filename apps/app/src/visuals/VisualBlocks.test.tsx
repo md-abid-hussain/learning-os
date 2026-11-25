@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { MotionProvider } from "@/lib/motion";
 import { VisualBlocks } from "./VisualBlocks";
 
@@ -12,6 +12,13 @@ const wrap = (input: unknown) =>
   );
 
 describe("VisualBlocks", () => {
+  // The chart is a lazy chunk and recharts (with d3) is the heaviest module in the app to load. Loading it inside the test made the
+  // test's own 5 s limit depend on how busy the machine was (the `waitFor` below was even allowed longer than the test). It is loaded
+  // once here, with a limit made for loading, so the test itself only checks what the app does with it: show the chart and its numbers.
+  beforeAll(async () => {
+    await import("./blocks/ChartView");
+  }, 90_000);
+
   it("draws valid blocks and a could-not-draw card for an invalid one, keeping the rest", () => {
     wrap({
       v: 1,
@@ -57,6 +64,6 @@ describe("VisualBlocks", () => {
 
   it("lazy-loads the chart and keeps its numbers in a table", async () => {
     wrap({ v: 1, blocks: [{ type: "chart", kind: "bar", series: [{ name: "Marks", points: [{ x: "A", y: 3 }, { x: "B", y: 5 }] }] }] });
-    await waitFor(() => expect(screen.getByText("Show the numbers")).toBeTruthy(), { timeout: 8000 });
+    await waitFor(() => expect(screen.getByText("Show the numbers")).toBeTruthy());
   });
 });
