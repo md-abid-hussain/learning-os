@@ -10,6 +10,7 @@ export interface Why {
  * question's concept (the first one that names it). A pack with none gives null, and the screen shows the correct answer.
  */
 export function whyFor(pack: Pick<Pack, "workedExamples">, question: Pick<Question, "conceptIds">): Why | null {
-  const example = pack.workedExamples.find((w) => w.conceptIds.some((id) => question.conceptIds.includes(id)));
+  // The example for the question's own (first) concept, else one that shares any concept with it.
+  const example = pack.workedExamples.find((w) => w.conceptIds.includes(question.conceptIds[0]!)) ?? pack.workedExamples.find((w) => w.conceptIds.some((id) => question.conceptIds.includes(id)));
   return example ? { problem: example.problem, steps: example.steps } : null;
 }

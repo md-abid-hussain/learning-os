@@ -22,6 +22,7 @@ import { buildSet } from "./lib/practiceSet";
 import { cardsPath } from "./lib/paths";
 import { useGrader } from "./lib/useGrader";
 import { usePack } from "./PackLayout";
+import { useUid } from "./lib/useStudyDeps";
 import { InkAnswer } from "./ui/InkAnswer";
 import { MicButton } from "@/features/voice/MicButton";
 import { insertDictated, vocabularyOf } from "@/features/voice/lib/dictation";
@@ -107,6 +108,7 @@ const STATUS_WORD: Record<CriterionStatus, string> = { met: "Met", partly: "Part
 
 function QuestionCard({ question, last, onNext }: { question: Question; last: boolean; onNext: (o: Outcome) => void }) {
   const { pack, record } = usePack();
+  const uid = useUid();
   const conceptId = question.conceptIds[0]!;
   const passages = useMemo(() => packPassages(pack, question.conceptIds), [pack, question.conceptIds]);
   const grader = useGrader(question, pack.language, passages);
@@ -115,7 +117,7 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
   const [choice, setChoice] = useState<string | null>(null);
   // The question's hints that do not give the answer away; every hint shown comes from this list.
   const ladder = useMemo(() => safeLadder(question), [question]);
-  const [text, setText] = useState(() => (question.type === "short" || question.type === "long" ? readDraft(pack.id, question.id) : ""));
+  const [text, setText] = useState(() => (question.type === "short" || question.type === "long" ? readDraft(uid, pack.id, question.id) : ""));
   // A written answer is typed or handwritten; handwriting is read back as text for the learner to confirm before it is marked.
   const [mode, setMode] = useState<"type" | "ink">("type");
   const [outcome, setOutcome] = useState<Outcome | null>(null);
@@ -131,7 +133,7 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
   const why = useMemo(() => whyFor(pack, question), [pack, question]);
   // The draft of a written answer is kept while the question is open (including when nothing could mark it) and dropped once it is settled.
   useEffect(() => {
-    if (written) writeDraft(pack.id, question.id, locked ? "" : text);
+    if (written) writeDraft(uid, pack.id, question.id, locked ? "" : text);
   }, [text, locked]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const log = (type: "answered" | "hint_used" | "solution_viewed", extra: { outcome?: Outcome; confidence?: number; ranOn?: "device" | "cloud" } = {}) =>

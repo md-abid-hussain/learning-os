@@ -34,13 +34,17 @@ describe("why after a wrong answer", () => {
 describe("a draft kept when nothing can mark it", () => {
   beforeEach(() => localStorage.clear());
   it("comes back for the same question and not another", () => {
-    writeDraft("p", "q1", "my long answer");
-    expect(readDraft("p", "q1")).toBe("my long answer");
-    expect(readDraft("p", "q2")).toBe("");
+    writeDraft("u", "p", "q1", "my long answer");
+    expect(readDraft("u", "p", "q1")).toBe("my long answer");
+    expect(readDraft("u", "p", "q2")).toBe("");
+  });
+  it("is not shared between accounts", () => {
+    writeDraft("u1", "p", "q1", "mine");
+    expect(readDraft("u2", "p", "q1")).toBe("");
   });
   it("is removed when emptied or settled", () => {
-    writeDraft("p", "q1", "text");
-    writeDraft("p", "q1", "  ");
-    expect(localStorage.getItem(draftKey("p", "q1"))).toBeNull();
+    writeDraft("u", "p", "q1", "text");
+    writeDraft("u", "p", "q1", "  ");
+    expect(localStorage.getItem(draftKey("u", "p", "q1"))).toBeNull();
   });
 });
