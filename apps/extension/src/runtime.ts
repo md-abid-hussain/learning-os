@@ -1,5 +1,5 @@
 import { createKernel, type DeviceState, type Env, type Kernel, type Task } from "@learning-os/kernel";
-import { createFirebaseAdapter, DEFAULT_MODELS, type FirebaseAdapter } from "../../web/src/ai/firebaseAdapter";
+import { createFirebaseAdapter, DEFAULT_MODELS, type FirebaseAdapter } from "../../app/src/kernel/firebaseAdapter";
 import { getServices, type AppCheckState } from "./firebase";
 
 export type DeviceStatus = "checking" | "unsupported" | "downloadable" | "downloading" | "ready";

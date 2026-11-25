@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from "firebase/firestore";
 import { INV_LEARNER, SHARE, W, assertFails, assertSucceeds, dbFor, dbOf, memberData, packData, seedMember, shareData, useRulesEnvironment } from "./harness";
-import { allowRejoin, leaveWorkspace, removeMember } from "../../apps/web/src/workspace/groups";
+import { allowRejoin, leaveWorkspace, removeMember } from "./clients/workspace/groups";
 
 /**
  * Copy-by-link grants (MD-341), removal and leaving (MD-340), and the monthly per-learner meter (MD-342).

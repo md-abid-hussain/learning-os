@@ -5,7 +5,7 @@ Read this before you start. What the product is and how it is built: [PLAN.md](P
 ## Hard rules
 
 - Never deploy to the live Firebase project (`learning-os-ai`): no rules, hosting, indexes or Remote Config. A `--dry-run` compile is fine. Deploys are the owner's.
-- Never commit secrets: `apps/web/.env.local`, App Check debug tokens, keys. Never print a real token in a command, a file or a report.
+- Never commit secrets: `apps/app/.env.local`, App Check debug tokens, keys. Never print a real token in a command, a file or a report.
 - Never enable billing, add a server (Functions, Storage), or call an AI model outside Firebase AI Logic. Every AI call from a screen goes through the Kernel in `packages/kernel`.
 - Never force-push, skip hooks, or commit to `main` directly. Work on your own branch and merge through a pull request.
 - Stay inside the paths your brief gives you. A small additive change to a shared contract (`packages/schema`, the Kernel's public types) is allowed when your task needs it: call it out in the pull request. Anything larger is a stop (see "When to stop").
@@ -31,7 +31,7 @@ Write tests with the code. Logic that merges, orders or replays data gets proper
 
 ### 2. Gate (green before the review and before merge)
 
-`pnpm install --frozen-lockfile`, `pnpm test`, `pnpm typecheck`, plus `pnpm build` if `apps/web` changed and `pnpm run test:rules` if `firestore.rules`, `tests/rules` or `packages/schema/src/docs.ts` changed.
+`pnpm install --frozen-lockfile`, `pnpm test`, `pnpm typecheck`, plus `pnpm build` if `apps/app` changed and `pnpm run test:rules` if `firestore.rules`, `tests/rules` or `packages/schema/src/docs.ts` changed.
 
 ### 3. Review only what is risky, once, then fix
 
@@ -54,7 +54,7 @@ What the one review covers, by what the change touches:
 |---|---|
 | Any code | `code-review` skill at medium effort on the diff |
 | `packages/*` logic (schema, kernel, learner model, pack pipeline) | The system design section and decision record for that area; tests for failure paths (offline, partial sync, bad input), not only the happy path |
-| `apps/web` screens and components | States and wording against the screen spec. You (not the reviewer) walk the changed screens once in the browser preview and read the console. If you touched `firebase.ts`, env handling or dev-only routes, build for production and confirm no dev-only code, emulator setting or debug token is in the output |
+| `apps/app` screens and components | States and wording against the screen spec. You (not the reviewer) walk the changed screens once in the browser preview and read the console. If you touched `firebase.ts`, env handling or dev-only routes, build for production and confirm no dev-only code, emulator setting or debug token is in the output |
 | `firestore.rules`, document schemas | `firebase-security-rules-auditor` once, on the final rules after your fixes (merge needs 4 of 5 or better and no major finding open). Every rule change has an emulator test that fails without it |
 | Sign-in, tokens, App Check, anything a stranger can reach | The `security-review` checklist, inside the same review |
 | AI calls, prompts, the Pack Builder, agents | Every call goes through the Kernel and Firebase AI Logic; tests use a fake model adapter (structure, not wording); the pull request states what ran against a real model and what did not |

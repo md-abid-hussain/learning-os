@@ -98,15 +98,6 @@
       "note": "README pitch"
     },
     {
-      "id": "m10",
-      "kind": "text",
-      "path": "apps/web/src/pages/pack/Listen.tsx",
-      "rev": 1,
-      "anchor": "Made once and shared: every learner plays the same audio, so it uses the cloud once, not once per learner.",
-      "line": 290,
-      "note": "Listen audio is made once per pack (PR 54)"
-    },
-    {
       "id": "m11",
       "kind": "text",
       "path": "apps/app/src/features/welcome/content.ts",

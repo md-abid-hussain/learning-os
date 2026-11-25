@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Timestamp, collection, doc, getDocs, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
-import { confirmMark, createTest, deleteTest, getMySubmission, getTest, listMyTests, listSubmissions, listTests, sendSubmission, type NewTest, type SubmissionInput } from "../../apps/web/src/exam/tests";
+import { confirmMark, createTest, deleteTest, getMySubmission, getTest, listMyTests, listSubmissions, listTests, sendSubmission, type NewTest, type SubmissionInput } from "./clients/exam/tests";
 import { W, assertFails, assertSucceeds, dbFor, dbOf, useRulesEnvironment } from "./harness";
 
 /**

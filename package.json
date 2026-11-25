@@ -7,13 +7,9 @@
     "dev": "pnpm --filter @learning-os/app dev",
     "build": "pnpm --filter @learning-os/app build",
     "preview": "pnpm --filter @learning-os/app preview",
-    "dev:web": "pnpm --filter @learning-os/web dev",
-    "build:web": "pnpm --filter @learning-os/web build",
-    "preview:web": "pnpm --filter @learning-os/web preview",
     "test": "pnpm -r --if-present test",
     "typecheck": "pnpm -r --if-present typecheck",
     "test:rules": "npx -y firebase-tools@latest emulators:exec --only firestore --project demo-learning-os \"pnpm --filter @learning-os/rules-tests test:rules\"",
-    "dev:credits": "pnpm --filter @learning-os/web dev --mode quota --port 5174 --strictPort",
     "firebase": "npx -y firebase-tools@latest",
     "deploy:rules:own": "npx -y firebase-tools@latest deploy --only firestore:rules,firestore:indexes --project own",
     "deploy:rules:credits": "npx -y firebase-tools@latest deploy --only firestore:rules,firestore:indexes --project credits"
