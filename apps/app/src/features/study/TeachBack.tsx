@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { ResultChip } from "@/features/route";
 import { MicButton } from "@/features/voice/MicButton";
-import { vocabularyOf } from "@/features/voice/lib/dictation";
+import { insertDictated, vocabularyOf } from "@/features/voice/lib/dictation";
 import { announce } from "@/kernel/live";
 import { cancelQueued, getKernel, onQueuedJobDone, trackedKernel, useRuntime } from "@/kernel/runtime";
 import { storage } from "@/kernel/storage";
@@ -16,7 +16,7 @@ import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
 import { autoCloudCheck } from "./lib/cloudCheckSetting";
 import { learnPath } from "./lib/paths";
-import { checkExplanation, keyPointsOf, parseQueuedCheck, teachBackTask, VIA_LABEL, type TeachBackResult, type Via } from "./lib/teachback";
+import { checkExplanation, keyPointsOf, MIN_EXPLANATION_WORDS, parseQueuedCheck, teachBackTask, tooShort, VIA_LABEL, type TeachBackResult, type Via } from "./lib/teachback";
 import { usePack } from "./PackLayout";
 import { InkAnswer } from "./ui/InkAnswer";
 import { MasteryMeter } from "./ui/MasteryMeter";
@@ -56,6 +56,13 @@ const card = "rounded-card border border-line bg-surface p-4 shadow-card";
  */
 export function Component() {
   const { conceptId = "" } = useParams();
+  const { pack } = usePack();
+  // Everything below (the draft, the stage, the check in flight, the recorded outcome) belongs to one concept of one pack, so
+  // moving to another concept starts it afresh instead of carrying the last one's explanation and result across.
+  return <TeachBackScreen key={`${pack.id}.${conceptId}`} conceptId={conceptId} />;
+}
+
+function TeachBackScreen({ conceptId }: { conceptId: string }) {
   const { pack, base, state, record } = usePack();
   const { online } = useRuntime();
   const concept = pack.concepts.find((c) => c.id === conceptId);
@@ -113,7 +120,7 @@ export function Component() {
 
   const check = async (explanation: string, how: Via) => {
     const kernel = trackedKernel();
-    if (!kernel || !concept || !explanation.trim()) return;
+    if (!kernel || !concept || !explanation.trim() || tooShort(explanation)) return;
     abort.current?.abort();
     const controller = new AbortController();
     abort.current = controller;
@@ -160,11 +167,11 @@ export function Component() {
     if (!queuedId) return;
     return onQueuedJobDone((job, done) => {
       if (job.id !== queuedId) return;
-      const result = parseQueuedCheck(keyPoints, done.text, extractJson);
+      const result = parseQueuedCheck(keyPoints, done.text, extractJson, text);
       if (result) finishWith(result, done.trace, false);
       else setStage({ name: "failed" });
     });
-  }, [queuedId, keyPoints, finishWith]);
+  }, [queuedId, keyPoints, finishWith, text]);
 
   if (!concept) {
     return (
@@ -242,7 +249,7 @@ export function Component() {
                 className="w-full resize-y rounded-control border border-line bg-paper p-3 text-small outline-none focus-visible:border-cloud"
               />
               <div className="flex flex-wrap items-center gap-3">
-                <Button type="button" size="sm" disabled={!text.trim()} onClick={() => void check(text, via)}>
+                <Button type="button" size="sm" disabled={tooShort(text)} onClick={() => void check(text, via)}>
                   Check my explanation
                 </Button>
                 {mode === "speak" && (
@@ -250,13 +257,13 @@ export function Component() {
                     label="Speak your explanation"
                     vocabulary={vocabulary}
                     onText={(spoken) => {
-                      setText((previous) => (previous.trim() ? `${previous.trim()} ${spoken}` : spoken));
+                      setText((previous) => insertDictated(previous, spoken));
                       setVia("spoken");
                     }}
                   />
                 )}
                 <p className="text-caption text-ink-2">
-                  {planned === "device" ? "Checked on this device." : planned === "cloud" ? "Checked in the cloud: this device has no model ready." : planned === "queued" ? "You are offline. It is checked when you are back online." : "Not available here right now."}
+                  {text.trim() && tooShort(text) ? `Write at least ${MIN_EXPLANATION_WORDS} words to check it.` : planned === "device" ? "Checked on this device." : planned === "cloud" ? "Checked in the cloud: this device has no model ready." : planned === "queued" ? "You are offline. It is checked when you are back online." : "Not available here right now."}
                 </p>
               </div>
             </div>

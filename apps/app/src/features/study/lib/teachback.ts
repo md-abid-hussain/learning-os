@@ -142,23 +142,61 @@ export interface TeachBackResult {
 
 export const NUDGE = "This key point isn't in your explanation yet.";
 
-/** A nudge that repeats the key point it is about is the answer, not a nudge: it is replaced by a plain line. */
+const STOP = new Set("that this with from have they their there which would could should about into than then them these those what when where your also been were will does just very more most some such only over under".split(" "));
+const tokens = (text: string): string[] => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().split(/\s+/).filter(Boolean);
+/** The words that carry meaning, cut to five letters so "reflects", "reflected" and "reflection" are one. */
+const stems = (text: string): Set<string> => new Set(tokens(text).filter((w) => w.length >= 4 && !STOP.has(w)).map((w) => w.slice(0, 5)));
+
+/**
+ * Would this nudge hand over the key point it is about? It does when it repeats the point word for word, copies a run of five
+ * of its words, or says nearly all of its meaning-carrying words ("mitochondria release energy by oxidising glucose" restated
+ * in another order). A nudge that does is replaced by a plain line.
+ */
 export function safeReason(reason: string, point: string, status: PointStatus): string {
   if (status === "covered") return reason;
   const flat = squash(reason);
   const target = squash(point);
-  return target.length >= 12 && flat.includes(target) ? NUDGE : reason;
+  if (target.length >= 12 && flat.includes(target)) return NUDGE;
+  const r = tokens(reason);
+  const p = tokens(point);
+  const padded = ` ${r.join(" ")} `;
+  for (let i = 0; i + 5 <= p.length; i += 1) if (padded.includes(` ${p.slice(i, i + 5).join(" ")} `)) return NUDGE;
+  const need = stems(point);
+  if (need.size >= 4) {
+    const have = stems(reason);
+    let hit = 0;
+    for (const w of need) if (have.has(w)) hit += 1;
+    if (hit / need.size >= 0.75) return NUDGE;
+  }
+  return reason;
 }
+
+/** An explanation shorter than this many words is not an explanation: nothing is checked, and the learner is asked for more. */
+export const MIN_EXPLANATION_WORDS = 5;
+const WORDS_PER_POINT = 4;
+export const wordCount = (text: string): number => tokens(text).length;
+export const tooShort = (text: string): boolean => wordCount(text) < MIN_EXPLANATION_WORDS;
 
 export function outcomeOf(covered: number, total: number, anyWrong: boolean): TeachBackResult["outcome"] {
   if (total > 0 && covered === total && !anyWrong) return "correct";
   return covered === 0 ? "incorrect" : "partial";
 }
 
-export function toTeachBack(keyPoints: readonly string[], raw: RawTeachBack): TeachBackResult {
+/**
+ * The result for the model's grades. With the `explanation`, a few words cannot cover many points: each point covered needs
+ * about four words to say it in, so a one-line explanation never scores "all covered" whatever the model said. The extra
+ * "covered" grades (the later points) become "missed".
+ */
+export function toTeachBack(keyPoints: readonly string[], raw: RawTeachBack, explanation?: string): TeachBackResult {
   const byN = new Map(raw.points.map((p) => [p.n, p]));
+  const allowed = explanation === undefined ? Infinity : tooShort(explanation) ? 0 : Math.max(1, Math.floor(wordCount(explanation) / WORDS_PER_POINT));
+  let used = 0;
   const points = keyPoints.map<CheckedPoint>((point, i) => {
     const given = byN.get(i + 1)!;
+    if (given.status === "covered") {
+      used += 1;
+      if (used > allowed) return { n: i + 1, point, status: "missed", reason: NUDGE };
+    }
     return { n: i + 1, point, status: given.status, reason: safeReason(given.reason, point, given.status) };
   });
   const covered = points.filter((p) => p.status === "covered").length;
@@ -200,13 +238,13 @@ export async function checkExplanation(kernel: Kernel, input: TeachBackInput, op
   const first = await runStructured(kernel, task, schema);
   if (first.status === "queued") return { status: "queued", jobId: first.jobId };
   const trace = first.runs[first.runs.length - 1]!.trace;
-  const device = { status: "done" as const, result: toTeachBack(input.keyPoints, first.value), trace, repaired: first.repaired, escalated: false };
+  const device = { status: "done" as const, result: toTeachBack(input.keyPoints, first.value, input.explanation), trace, repaired: first.repaired, escalated: false };
   if (!device.result.lowConfidence || !options.autoEscalate || input.cloud || trace.target !== "device") return device;
   if (!kernel.canEscalate(task, "low-confidence").escalate) return device;
   try {
     const second = await runStructured(kernel, { ...task, escalation: "low-confidence" }, schema);
     if (second.status === "queued") return device;
-    return { status: "done", result: toTeachBack(input.keyPoints, second.value), trace: second.runs[second.runs.length - 1]!.trace, repaired: second.repaired, escalated: true };
+    return { status: "done", result: toTeachBack(input.keyPoints, second.value, input.explanation), trace: second.runs[second.runs.length - 1]!.trace, repaired: second.repaired, escalated: true };
   } catch {
     // The cloud could not check it either: the device's check stands.
     return device;
@@ -214,9 +252,9 @@ export async function checkExplanation(kernel: Kernel, input: TeachBackInput, op
 }
 
 /** A check that finished while the learner was away (queued offline): turn its text into a result, or null if unusable. */
-export function parseQueuedCheck(keyPoints: readonly string[], text: string, extract: (text: string) => unknown): TeachBackResult | null {
+export function parseQueuedCheck(keyPoints: readonly string[], text: string, extract: (text: string) => unknown, explanation?: string): TeachBackResult | null {
   const parsed = teachBackSchemaFor(keyPoints.length).safeParse(extract(text));
-  return parsed.success ? toTeachBack(keyPoints, parsed.data) : null;
+  return parsed.success ? toTeachBack(keyPoints, parsed.data, explanation) : null;
 }
 
 /** How the check is described on the result: the meta line under "Your explanation". */

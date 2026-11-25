@@ -1,7 +1,7 @@
 import { StructuredOutputError, createKernel, memoryQueue, extractJson, type Env, type GenerateRequest } from "@learning-os/kernel";
 import { describe, expect, it } from "vitest";
 import { createFakeAdapter, testEnv } from "@learning-os/kernel/testing";
-import { NUDGE, checkExplanation, keyPointsOf, outcomeOf, parseQueuedCheck, safeReason, teachBackSchemaFor, teachBackTask, toTeachBack } from "./teachback";
+import { NUDGE, checkExplanation, keyPointsOf, outcomeOf, parseQueuedCheck, safeReason, teachBackSchemaFor, teachBackTask, toTeachBack, tooShort } from "./teachback";
 
 const concept = {
   summary: "Afterload is the resistance the ventricle ejects against. Higher afterload lowers stroke volume.",
@@ -146,4 +146,43 @@ describe("checkExplanation through the Kernel", () => {
     expect(parseQueuedCheck(POINTS, reply(["covered", "covered", "covered"]), extractJson)).toMatchObject({ allCovered: true, outcome: "correct" });
     expect(parseQueuedCheck(POINTS, "garbage", extractJson)).toBeNull();
   });
+});
+
+describe("a short explanation cannot cover everything", () => {
+  const allCovered = teachBackSchemaFor(3).parse(JSON.parse(reply(["covered", "covered", "covered"])));
+  it("covers nothing for a few words, whatever the model said", () => {
+    const r = toTeachBack(POINTS, allCovered, "it pushes back");
+    expect(r.covered).toBe(0);
+    expect(r.allCovered).toBe(false);
+    expect(r.outcome).toBe("incorrect");
+    expect(r.points.every((p) => p.reason === NUDGE)).toBe(true);
+  });
+  it("allows about one covered point for every four words, keeping the earliest", () => {
+    const r = toTeachBack(POINTS, allCovered, "Afterload is the pushback the heart works against");
+    expect(r.points.map((p) => p.status)).toEqual(["covered", "covered", "missed"]);
+  });
+  it("leaves a full explanation and a call without one as the model graded", () => {
+    expect(toTeachBack(POINTS, allCovered, base.explanation + " Also the heart then needs more oxygen to keep up with it.").allCovered).toBe(true);
+    expect(toTeachBack(POINTS, allCovered).allCovered).toBe(true);
+  });
+  it("applies on a check through the Kernel and on a queued result", async () => {
+    const { kernel } = setup([reply(["covered", "covered", "covered"])]);
+    const out = await checkExplanation(kernel, { ...base, explanation: "ok" });
+    expect(out.status === "done" && out.result.allCovered).toBe(false);
+    expect(parseQueuedCheck(POINTS, reply(["covered", "covered", "covered"]), extractJson, "ok")?.covered).toBe(0);
+  });
+  it("counts words", () => {
+    expect(tooShort("one two three four")).toBe(true);
+    expect(tooShort("one two three four five")).toBe(false);
+  });
+});
+
+describe("safeReason catches a key point that is given away without being quoted", () => {
+  const point = "Mitochondria release energy by oxidising glucose.";
+  it.each([
+    "You need to say that glucose is oxidised to release energy in the mitochondria.",
+    "Mention that mitochondria release energy by oxidising glucose, in your own words.",
+    "Think: release energy, oxidising glucose, mitochondria.",
+  ])("replaces: %s", (reason) => expect(safeReason(reason, point, "missed")).toBe(NUDGE));
+  it.each(["You named the organelle but not what it does with food.", "Say what the energy comes from."])("keeps: %s", (reason) => expect(safeReason(reason, point, "missed")).toBe(reason));
 });
