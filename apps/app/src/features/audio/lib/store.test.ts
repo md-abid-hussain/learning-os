@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { IDBFactory, IDBKeyRange } from "fake-indexeddb";
 import { describe, expect, it } from "vitest";
-import { AudioDb, DexieAudioStore, MemoryAudioStore, type AudioStore, type LessonMeta } from "./store";
+import { AudioDb, DexieAudioStore, MemoryAudioStore, removePackAudio, setAudioStore, type AudioStore, type LessonMeta } from "./store";
 
 const meta = (over: Partial<LessonMeta> = {}): LessonMeta => ({
   workspaceId: "w1",
@@ -70,3 +70,20 @@ describe.each(stores)("the audio store (%s)", (_name, make) => {
   });
 });
 
+
+describe("removePackAudio", () => {
+  it("removes every saved lesson of a unit that is gone, and only that unit's", async () => {
+    const store = new MemoryAudioStore();
+    setAudioStore(store);
+    try {
+      await store.put(meta({ workspaceId: "device", packId: "gone", lessonId: "a" }), new Uint8Array([1]));
+      await store.put(meta({ workspaceId: "device", packId: "gone", lessonId: "b", mode: "discussion" }), new Uint8Array([2]));
+      await store.put(meta({ workspaceId: "device", packId: "kept", lessonId: "c" }), new Uint8Array([3]));
+      await removePackAudio("gone");
+      expect(await store.list("device", "gone")).toEqual([]);
+      expect((await store.list("device", "kept")).map((m) => m.lessonId)).toEqual(["c"]);
+    } finally {
+      setAudioStore(null);
+    }
+  });
+});

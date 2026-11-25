@@ -1,6 +1,7 @@
 import { CourseSchema, MessageSchema, PackSchema, PassageSchema, RECORD_BODY_MAX, SourceSchema, ThreadSchema, recordKey, type Passage, type RecordKind } from "@learning-os/schema";
 import { z } from "zod";
 import { getKv, setKv, type LearningOsDB } from "@/data/db";
+import { removePackAudio } from "@/features/audio/lib/store";
 
 /*
  * Sync of the rebuilt app's own work (courses, unit packs, sources and their passages, tutor threads and messages) to the
@@ -190,7 +191,9 @@ async function removeLocal(db: LearningOsDB, r: Pick<RemoteRecord, "kind" | "ref
     case "course":
       return db.courses.delete(r.ref);
     case "pack":
-      return db.packs.delete(r.ref);
+      await db.packs.delete(r.ref);
+      // The unit's saved audio goes with it, so deleted material is not left playable on a shared device.
+      return removePackAudio(r.ref);
     case "source":
       return db.sources.delete(r.ref);
     case "thread":

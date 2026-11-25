@@ -159,3 +159,12 @@ export function getAudioStore(): AudioStore {
 export function setAudioStore(next: AudioStore | null): void {
   current = next;
 }
+
+/** A unit that is gone from this device takes its saved audio (lessons and overviews) with it. Never throws: a failure here must not hold up what deleted the unit. */
+export async function removePackAudio(packId: string): Promise<void> {
+  try {
+    await getAudioStore().removePack("device", packId);
+  } catch {
+    /* the audio stays until the next clean-up; nothing else depends on it */
+  }
+}
