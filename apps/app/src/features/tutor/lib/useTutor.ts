@@ -13,6 +13,7 @@ import { useStudyDeps, useUid } from "@/features/study/lib/useStudyDeps";
 import { getEnv, runOtherWay, runTask, trackedKernel } from "@/kernel/runtime";
 import { indexMaterial, loadMaterial, pinChoices } from "./material";
 import { buildTurnTask, planTurn, recentHistory, visualTask, type VisualKind } from "./turn";
+import { DEVICE_COULD_NOT, isEcho } from "./echo";
 import { cleanSummary, planSummary, summaryKey, summaryTask, uncovered } from "./summary";
 import { candidateConcepts, isAnswerTurn, resolveVerdicts, verdictEvent, verdictTask, VerdictSchema } from "./verdict";
 
@@ -101,7 +102,8 @@ export function useTutor(courseId: string | null) {
           scopeTokens: material.tokens,
           passageCount: material.passages.length,
           // What the device would carry: the summary and the messages it does not cover, not the whole thread.
-          threadTokens: Math.ceil((uncovered(history, covered).reduce((n, m) => n + m.text.length, summary.length)) / 4),
+          threadTokens: Math.ceil(uncovered(history, covered).reduce((n, m) => n + m.text.length, 0) / 4),
+          summaryTokens: Math.ceil(summary.length / 4),
         });
         // Whole course for a cloud turn that can take it (no ranking, more accurate for broad questions); a few retrieved passages otherwise.
         let chosen = material.passages;
@@ -124,9 +126,28 @@ export function useTutor(courseId: string | null) {
           summary,
         });
         setPending({ phase: "answering", target: plan.target ?? "cloud", text: "", sources: sent.length });
-        const result = await runTask({ ...task, signal: controller.signal }, (chunk) => setPending((p) => (p?.phase === "answering" ? { ...p, text: p.text + chunk } : p)));
+        const onChunk = (chunk: string) => setPending((p) => (p?.phase === "answering" ? { ...p, text: p.text + chunk } : p));
+        let result = await runTask({ ...task, signal: controller.signal }, onChunk);
         if (result.status !== "done") {
           setPending({ phase: "failed", reason: "You are offline and this needs the cloud. Ask again when you are back online." });
+          return;
+        }
+        // A reply that only echoes the question (or is empty) is a failed device run: the cloud takes it when the policy allows, otherwise it is not saved as an answer.
+        if (isEcho(result.text, question) && result.trace.target === "device") {
+          const kernel = trackedKernel();
+          if (kernel?.canEscalate(task, "invalid-output").escalate) {
+            setPending({ phase: "answering", target: "cloud", text: "", sources: sent.length });
+            try {
+              const again = await runTask({ ...task, escalation: "invalid-output", signal: controller.signal }, onChunk);
+              if (again.status === "done") result = again;
+            } catch {
+              // The cloud could not take it (blocked, offline, refused): the device's failed answer is dropped below.
+              if (controller.signal.aborted) return setPending(null);
+            }
+          }
+        }
+        if (isEcho(result.text, question)) {
+          setPending({ phase: "failed", reason: DEVICE_COULD_NOT });
           return;
         }
         const checked = readCitations(result.text, sent);
@@ -148,7 +169,7 @@ export function useTutor(courseId: string | null) {
         });
         await saveThread({ messageCount: history.length + 2, updatedAt: Date.now(), title: thread?.title ?? question.slice(0, 80) });
         setPending(null);
-        if (isAnswerTurn(mode, history) && !controller.signal.aborted) {
+        if (isAnswerTurn(mode, history, question) && !controller.signal.aborted) {
           const asked = [...history].reverse().find((m) => m.role === "tutor")?.text ?? "";
           const noted = await recordVerdicts({ courseId, uid, deps, asked, answer: question, reply: checked.text });
           if (noted.length > 0) setRecorded({ messageId, items: noted });
@@ -249,7 +270,7 @@ async function recordVerdicts(input: { courseId: string | null; uid: string; dep
     const target = result.runs[result.runs.length - 1]?.trace.target;
     const ranOn = target === "device" || target === "cloud" ? target : undefined;
     const noted: Noted[] = [];
-    for (const v of resolveVerdicts(result.value, concepts)) {
+    for (const v of resolveVerdicts(result.value, concepts, ranOn)) {
       const packKey = packKeyFor(input.uid, v.pack.id);
       const state = await loadStudyState(packKey, input.deps);
       const event = verdictEvent(v, state, packKey, ranOn);

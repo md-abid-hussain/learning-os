@@ -264,8 +264,19 @@ export function createSnapSession(deps: SessionDeps) {
     emit();
   }
 
+  /** Forget every snap: queued work is cancelled, photo previews are released, nothing stays for the next person. */
+  function clear() {
+    for (const [job] of pending) void deps.cancelQueued(job);
+    pending.clear();
+    for (const snap of snaps.values()) if (snap.photoUrl) URL.revokeObjectURL(snap.photoUrl);
+    snaps.clear();
+    reads.clear();
+    emit();
+  }
+
   return {
     get,
+    clear,
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => void listeners.delete(listener);

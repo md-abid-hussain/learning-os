@@ -230,4 +230,19 @@ describe("the photo preview address", () => {
     await Promise.resolve();
     expect(session.get(id)).toMatchObject({ stage: "read", question: "My own question: 2 + 2" });
   });
+
+  it("clear() empties every snap, cancels queued work and releases the photo previews", async () => {
+    const revoke = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+    const { session, jobs } = setup({ online: false, device: "unavailable" });
+    const id = await session.startPhoto(PHOTO, "blob:http://localhost/one");
+    await session.idle(id);
+    expect(jobs.size).toBe(1);
+    const typed = session.startTyped(QUESTION)!;
+    session.clear();
+    expect(session.get(id)).toBeUndefined();
+    expect(session.get(typed)).toBeUndefined();
+    expect(jobs.size).toBe(0);
+    expect(revoke).toHaveBeenCalledWith("blob:http://localhost/one");
+    revoke.mockRestore();
+  });
 });

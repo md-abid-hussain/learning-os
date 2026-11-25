@@ -1,0 +1,21 @@
+/**
+ * A model that has lost its instructions (an input that overflowed the device, or one it could not follow) can send the
+ * question straight back. That is not an answer: it is never saved as one, and the turn is treated as a failed device run.
+ */
+
+const words = (text: string): string[] => text.toLowerCase().replace(/\[p\d+\]/g, " ").replace(/[^\p{L}\p{N}]+/gu, " ").trim().split(/\s+/).filter(Boolean);
+
+/** True for an empty reply, one that equals the question, or one that is the question with a few words added or dropped. */
+export function isEcho(reply: string, question: string): boolean {
+  const a = words(reply);
+  const q = words(question);
+  if (a.length === 0) return true;
+  if (q.length === 0) return false;
+  if (a.join(" ") === q.join(" ")) return true;
+  const inQuestion = new Set(q);
+  const shared = a.filter((w) => inQuestion.has(w)).length;
+  // Nearly every word of the reply is the question's, and it adds little of its own.
+  return shared / a.length >= 0.85 && a.length <= q.length + 3 && shared / q.length >= 0.7;
+}
+
+export const DEVICE_COULD_NOT = "The device couldn't answer this. Try the cloud, or ask it another way.";
