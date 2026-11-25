@@ -2,15 +2,20 @@ import { Headphones, Square, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { useLiveQuery } from "dexie-react-hooks";
+import type { AudioMode } from "@learning-os/schema";
 import { Reveal, ShimmerLines } from "@/components/fx";
 import { Button } from "@/components/ui/button";
 import { db } from "@/data/db";
 import { useAllPacks } from "@/features/study/lib/usePacks";
 import { useTitle } from "@/lib/useTitle";
+import { cn } from "@/lib/utils";
 import { AudioPlayer, spoken } from "./AudioPlayer";
 import { LOCAL_WORKSPACE } from "./lib/overview";
+import { LENGTHS, type LessonLength } from "./lib/script";
 import { getAudioStore } from "./lib/store";
 import { useOverviews } from "./lib/useOverviews";
+
+const pill = (on: boolean) => cn("inline-flex h-9 items-center rounded-full border px-3.5 text-small font-medium transition-colors disabled:opacity-50", on ? "border-cloud bg-cloud-soft text-cloud" : "border-line hover:bg-surface-2");
 
 /** The audio overview of each unit of a course (or of every course): a two-voice conversation, made once, kept on this device. Units are the chapters; "Play all" goes through them in order. */
 export function Component() {
@@ -19,7 +24,10 @@ export function Component() {
   const all = useAllPacks();
   useTitle(course ? `Audio · ${course.title}` : "Audio");
   const units = (all ?? []).filter((u) => !courseId || u.row.courseId === courseId);
-  const overviews = useOverviews(units.map((u) => u.pack));
+  // What "Make overview" makes: two voices or one narrator, about 2 or 4 minutes. Each kind is kept on its own per unit.
+  const [mode, setMode] = useState<AudioMode>("discussion");
+  const [length, setLength] = useState<LessonLength>("standard");
+  const overviews = useOverviews(units.map((u) => u.pack), mode, length);
   const [openId, setOpenId] = useState<string | null>(null);
   const [queue, setQueue] = useState<string[]>([]);
   const [file, setFile] = useState<{ id: string; bytes: Uint8Array } | null>(null);
@@ -55,8 +63,21 @@ export function Component() {
         <div>
           <h1 className="font-serif text-h2">Audio overview</h1>
           <p className="text-small text-ink-2">
-            Two voices talk through a unit, from what the unit says. {courseId ? <Link to={`/course/${courseId}`} className="underline underline-offset-2">{course?.title ?? "Course"}</Link> : "All units on this device."}
+            One or two voices talk through a unit, from what the unit says. {courseId ? <Link to={`/course/${courseId}`} className="underline underline-offset-2">{course?.title ?? "Course"}</Link> : "All units on this device."}
           </p>
+        </div>
+        <div role="radiogroup" aria-label="Kind and length" className="flex w-full flex-wrap items-center gap-1.5">
+          {([["discussion", "Two voices"], ["narration", "Narrated"]] as const).map(([value, label]) => (
+            <button key={value} type="button" role="radio" aria-checked={mode === value} disabled={overviews.making !== null} onClick={() => { setOpenId(null); setQueue([]); setMode(value); }} className={pill(mode === value)}>
+              {label}
+            </button>
+          ))}
+          <span className="mx-1 h-5 w-px bg-line" aria-hidden="true" />
+          {(Object.keys(LENGTHS) as LessonLength[]).map((l) => (
+            <button key={l} type="button" role="radio" aria-checked={length === l} disabled={overviews.making !== null} onClick={() => setLength(l)} className={pill(length === l)}>
+              About {LENGTHS[l]} min
+            </button>
+          ))}
         </div>
         {ready.length > 1 && (
           <Button size="sm" onClick={playAll}>
