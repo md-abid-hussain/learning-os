@@ -1,6 +1,6 @@
 import { planInputs, streak, type PackState, type PlanItem, type StreakInfo } from "@learning-os/learner-model";
 import type { Pack } from "@learning-os/schema";
-import { cardsPath, learnPath, practicePath } from "./paths";
+import { cardsPath, learnPath, listenPath, practicePath } from "./paths";
 import { conceptRows, packLevel, secureCount } from "./overview";
 
 /** The minutes a normal day has until the goal step of onboarding records the learner's own. */
@@ -21,6 +21,8 @@ export interface TodayRow {
   minutes: number;
   /** The concept this session is about and whether it is one the learner is weak on (shown as a chip). */
   concept?: { title: string; weak: boolean };
+  /** Where "Listen" goes: the audio lesson of the row's concept. Rows about one concept only. */
+  listenTo?: string;
 }
 
 export interface PackProgress {
@@ -65,7 +67,7 @@ function rowFor(input: TodayInput, item: PlanItem, many: boolean): TodayRow {
   const chip = concept ? { title, weak } : undefined;
   if (item.kind === "learn") {
     const reason = item.reason.code === "next_new_concept" ? "new concept" : "keep going";
-    return { key, kind: "learn", packId: pack.id, title: `Learn: ${title}`, meta: `${where}${minutes(item.minutes)} · ${reason}`, to: learnPath(base, conceptId!), minutes: item.minutes, concept: chip };
+    return { key, kind: "learn", packId: pack.id, title: `Learn: ${title}`, meta: `${where}${minutes(item.minutes)} · ${reason}`, to: learnPath(base, conceptId!), minutes: item.minutes, concept: chip, ...(concept ? { listenTo: listenPath(base, concept.id) } : {}) };
   }
   const n = item.questionIds.length;
   const detail = item.kind === "review" ? "fading, so worth a look" : weak ? "needs more work" : "to secure it";
@@ -79,6 +81,7 @@ function rowFor(input: TodayInput, item: PlanItem, many: boolean): TodayRow {
     to: practicePath(base, conceptId),
     minutes: item.minutes,
     concept: chip,
+    ...(concept ? { listenTo: listenPath(base, concept.id) } : {}),
   };
 }
 

@@ -1,4 +1,4 @@
-import { Flame } from "lucide-react";
+import { Flame, Headphones } from "lucide-react";
 import { Link } from "react-router";
 import { CountUp, Reveal, SpotlightCard } from "@/components/fx";
 import { Chip } from "@/components/ui/chip";
@@ -55,8 +55,8 @@ export function Component() {
         <Reveal index={1} as="section" aria-label="Queue" className="flex flex-col gap-2.5">
           <ol className="flex flex-col gap-2.5">
             {plan.rows.map((row, i) => (
-              <li key={row.key}>
-                <Link to={row.to} className="flex items-center gap-4 rounded-card border border-line bg-surface p-4 transition-colors hover:bg-surface-2">
+              <li key={row.key} className="flex items-center gap-2 rounded-card border border-line bg-surface transition-colors hover:bg-surface-2">
+                <Link to={row.to} className="flex min-w-0 flex-1 items-center gap-4 p-4">
                   <span aria-hidden="true" className="grid size-8 place-items-center rounded-full bg-surface-2 font-mono text-mono">
                     {i + 1}
                   </span>
@@ -67,6 +67,11 @@ export function Component() {
                   {row.concept?.weak && <Chip tone="outline">Weak</Chip>}
                   <Chip>{KIND_LABEL[row.kind]}</Chip>
                 </Link>
+                {row.listenTo && (
+                  <Link to={row.listenTo} aria-label={`Listen to ${row.concept?.title ?? "this concept"}`} title="Listen" className="mr-3 grid size-10 shrink-0 place-items-center rounded-full border border-line text-ink-2 transition-colors hover:bg-surface hover:text-ink">
+                    <Headphones aria-hidden="true" className="size-4" />
+                  </Link>
+                )}
               </li>
             ))}
           </ol>

@@ -31,6 +31,7 @@ describe("buildToday", () => {
     const missed = event({ type: "answered", conceptId: "one-step-equations", questionId: "q-one-add", outcome: "incorrect", ts: NOW - 3 * DAY });
     const plan = buildToday([input([missed, event({ type: "explained", conceptId: "variables-expressions", ts: NOW - 3 * DAY })])], NOW);
     expect(plan.rows[0]).toMatchObject({ kind: "cards", title: "Review 1 card", to: "/study/sample-math-8/cards" });
+    expect(plan.rows[0]!.listenTo).toBeUndefined();
     expect(plan.dueCards).toBe(1);
   });
 
@@ -43,6 +44,7 @@ describe("buildToday", () => {
     const practise = plan.rows.find((r) => r.kind === "practise");
     expect(practise).toMatchObject({ to: "/study/sample-math-8/practice/variables-expressions" });
     expect(practise!.concept!.weak).toBe(true);
+    expect(practise!.listenTo).toBe("/study/sample-math-8/listen?concept=variables-expressions");
     expect(practise!.meta).toMatch(/questions? ·/);
   });
 
