@@ -1,3 +1,4 @@
+import { sameText } from "./lib/syllabus";
 import type { PackState } from "@learning-os/learner-model";
 import type { Course, FlowBlock, Unit } from "@learning-os/schema";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -76,7 +77,7 @@ export function Component() {
           <h1 className="font-serif text-h2 sm:text-h1">{row.title}</h1>
           <p className="text-body text-ink-2">
             {items.length} {items.length === 1 ? "unit" : "units"}
-            {course?.term ? ` · ${course.term}` : ""}
+            {course?.term && !sameText(course.term, row.title) ? ` · ${course.term}` : ""}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">

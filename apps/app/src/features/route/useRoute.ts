@@ -19,6 +19,9 @@ export function useRoute() {
     return () => clearInterval(id);
   }, [running]);
 
+  // The chip shows the latest device call's first-word time, not the typical one kept for the sheet: after a faster run it
+  // must not keep saying "slow". No call since the page loaded: no time.
+  const latest = runtime.traces.find((t) => t.kind !== "warmup" && t.target === "device" && !t.fellBack && t.firstChunkMs !== null);
   const allowance = allowanceOf(cloudRunsToday(now), DAILY_CLOUD_ALLOWANCE, now);
   const state = deriveRouteState(
     {
@@ -26,7 +29,7 @@ export function useRoute() {
       device: runtime.device,
       downloadProgress: runtime.downloadProgress,
       deviceSpeed: runtime.deviceSpeed,
-      firstWordMs: runtime.firstWordMs,
+      firstWordMs: latest?.firstChunkMs ?? null,
       routePref: runtime.routePref,
       inflight: runtime.inflight,
       queued: runtime.queued,

@@ -147,8 +147,8 @@ export function deriveRouteState(i: RouteInputs, now: number): RouteState {
   if (!i.online) return { kind: "offline", detail: i.queued > 0 ? `${i.queued} queued` : i.device === "ready" ? "Device only" : "Nothing can run" };
   const deviceReady = i.device === "ready" && i.routePref !== "cloud";
   if (deviceReady) {
-    const speed = i.deviceSpeed === "unknown" ? "ready" : i.deviceSpeed;
-    return { kind: "device", detail: `Gemma 4 · ${speed}${i.firstWordMs ? ` · ${formatMs(i.firstWordMs)}` : ""}` };
+    // `firstWordMs` here is the latest call's time (see useRoute), never an average that can go stale.
+    return { kind: "device", detail: `Gemma 4 · ${i.firstWordMs ? formatMs(i.firstWordMs) : "ready"}` };
   }
   return { kind: "cloud", detail: i.aiConfigured ? `Gemini · ${i.cloudLeft} left today` : "Not configured" };
 }
