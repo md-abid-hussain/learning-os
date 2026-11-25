@@ -1,7 +1,7 @@
 import { StructuredOutputError, createKernel, memoryQueue, extractJson, type Env, type GenerateRequest } from "@learning-os/kernel";
 import { describe, expect, it } from "vitest";
 import { createFakeAdapter, testEnv } from "@learning-os/kernel/testing";
-import { NUDGE, checkExplanation, keyPointsOf, outcomeOf, parseQueuedCheck, safeReason, teachBackSchemaFor, teachBackTask, toTeachBack, tooShort } from "./teachback";
+import { NUDGE, checkExplanation, keyPointsOf, outcomeOf, parseQueuedCheck, safeReason, teachBackSchemaFor, teachBackTask, toTeachBack, tooShort, safeFollowUp, FOLLOW_UP_FALLBACK } from "./teachback";
 
 const concept = {
   summary: "Afterload is the resistance the ventricle ejects against. Higher afterload lowers stroke volume.",
@@ -189,4 +189,22 @@ describe("safeReason catches a key point that is given away without being quoted
     "Think: release energy, oxidising glucose, mitochondria.",
   ])("replaces: %s", (reason) => expect(safeReason(reason, point, "missed")).toBe(NUDGE));
   it.each(["You named the organelle but not what it does with food.", "Say what the energy comes from."])("keeps: %s", (reason) => expect(safeReason(reason, point, "missed")).toBe(reason));
+});
+
+describe("the follow-up question", () => {
+  const pts = (...status: Status[]) => POINTS.map((point, i) => ({ n: i + 1, point, status: status[i]!, reason: "r" }));
+  it("is kept when it asks without answering", () => {
+    expect(safeFollowUp("What happens to the heart's oxygen demand?", pts("covered", "missed", "missed"))).toBe("What happens to the heart's oxygen demand?");
+  });
+  it("is replaced when it states a key point the learner has not covered", () => {
+    expect(safeFollowUp("Why does higher afterload lower stroke volume?", pts("covered", "missed", "covered"))).toBe(FOLLOW_UP_FALLBACK);
+    expect(safeFollowUp("   ", pts("covered", "covered", "covered"))).toBe(FOLLOW_UP_FALLBACK);
+  });
+  it("may mention a point that is already covered", () => {
+    expect(safeFollowUp("Afterload is the resistance the ventricle ejects against: what raises it?", pts("covered", "missed", "missed"))).not.toBe(FOLLOW_UP_FALLBACK);
+  });
+  it("is checked inside toTeachBack", () => {
+    const raw = teachBackSchemaFor(3).parse({ points: [1, 2, 3].map((n) => ({ n, status: "missed", reason: "r" })), followUp: "Remember that higher afterload lowers stroke volume, so what then?", confidence: 0.9 });
+    expect(toTeachBack(POINTS, raw).followUp).toBe(FOLLOW_UP_FALLBACK);
+  });
 });
