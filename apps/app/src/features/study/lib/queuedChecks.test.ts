@@ -1,15 +1,14 @@
 import type { DoneResult, QueuedJob } from "@learning-os/kernel";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-let hear: ((job: QueuedJob, done: DoneResult) => void) | null = null;
-let cleared: (() => void) | null = null;
+const held = vi.hoisted(() => ({ hear: null as ((job: unknown, done: unknown) => void) | null, cleared: null as (() => void) | null }));
 vi.mock("@/kernel/runtime", () => ({
   onSessionCleared: (listener: () => void) => {
-    cleared = listener;
+    held.cleared = listener;
     return () => undefined;
   },
-  onQueuedJobDone: (listener: (job: QueuedJob, done: DoneResult) => void) => {
-    hear = listener;
+  onQueuedJobDone: (listener: (job: unknown, done: unknown) => void) => {
+    held.hear = listener;
     return () => undefined;
   },
 }));
@@ -30,23 +29,23 @@ describe("queued teach-back checks", () => {
     expect(queuedCheck("p.c")).toMatchObject({ jobId: "j1" });
     const seen = vi.fn();
     const stop = subscribeQueuedChecks(seen);
-    hear!(job("other"), done(reply));
+    held.hear!(job("other"), done(reply));
     expect(queuedCheck("p.c")?.result).toBeUndefined();
-    hear!(job("j1"), done(reply));
+    held.hear!(job("j1"), done(reply));
     expect(queuedCheck("p.c")?.result?.value).toMatchObject({ covered: 1, total: 2 });
     expect(seen).toHaveBeenCalled();
     stop();
   });
   it("marks an unusable answer as failed, and forgets on request", () => {
     rememberQueuedCheck("p.c", { jobId: "j2", explanation: EXPLANATION, keyPoints: POINTS });
-    hear!(job("j2"), done("not json"));
+    held.hear!(job("j2"), done("not json"));
     expect(queuedCheck("p.c")?.failed).toBe(true);
     forgetQueuedCheck("p.c");
     expect(queuedCheck("p.c")).toBeUndefined();
   });
   it("are all dropped when the session is cleared (sign-out, another person)", () => {
     rememberQueuedCheck("p.c", { jobId: "j3", explanation: EXPLANATION, keyPoints: POINTS });
-    cleared!();
+    held.cleared!();
     expect(queuedCheck("p.c")).toBeUndefined();
   });
 });
