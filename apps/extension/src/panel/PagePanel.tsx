@@ -3,6 +3,7 @@ import Markdown from "react-markdown";
 import { KernelError, type DoneResult } from "@learning-os/kernel";
 import { INBOX_KEY, loadInbox } from "../capture/inbox";
 import { askTask, excerptOf, indexPage, labelPassages, passagesOf, readCitations, retrieve, snippetOf, type Answered, type Sent } from "../capture/pageAsk";
+import { samePage } from "../capture/address";
 import { activeTab, CAPTURE_MESSAGES, captureTab, CaptureError, isNewSite, jumpToPassage } from "../capture/tab";
 import type { Capture } from "../capture/types";
 import { getKernel, refreshDevice, withPrivacy, type DeviceStatus } from "../runtime";
@@ -11,7 +12,7 @@ import { DeviceNote, GetModel, SAFE_MARKDOWN, WEB_APP, Where } from "./shared";
 /** The address the app opens for one capture. The app pulls the page text from the extension; nothing travels in the address but the id. */
 export const continueUrl = (id: string) => `${WEB_APP.replace(/\/$/, "")}/capture/${encodeURIComponent(id)}`;
 
-const sameAddress = (a: string | undefined, b: string) => !!a && a.split("#")[0] === b;
+const sameAddress = samePage;
 
 /** The capture for the page in the active tab, kept up to date as the learner changes tab or page. */
 function useCurrent(focusId: string | null) {
@@ -119,12 +120,12 @@ function CapturedPage({ capture, tab, device, onDevice, onRecapture }: { capture
       const result = await jumpToPassage(capture, snippetOf(passage));
       setJump(
         result === "shown"
-          ? null
+          ? "Shown on the page."
           : result === "wrong-tab"
             ? "Open that page in this tab to jump to the passage."
             : result === "no-permission"
               ? "Click the toolbar button on the page to let the extension scroll it, then try again."
-              : "That passage is no longer on the page.",
+              : "That passage is not on the page now. The page may have changed since you captured it: capture it again.",
       );
     },
     [capture],
