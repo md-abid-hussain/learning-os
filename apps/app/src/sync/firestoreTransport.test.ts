@@ -176,3 +176,17 @@ describe("summary of a pack keyed by the person's Personal workspace", () => {
     await expect(transport.writeSummary({ ...(summary as object), packId: "class-2~unit-1" } as never)).rejects.toMatchObject({ code: "invalid" });
   });
 });
+
+describe("a pack assigned by several classes", () => {
+  const summary = { v: 1, modelVersion: 1, packId: "p_u~unit-1", asOf: 1, mastery: {}, counts: { events: 0 }, lastActive: null } as never;
+  it("writes the summary to every class that holds it, and reports a failure after the others were tried", async () => {
+    mocks.setDoc.mockResolvedValue(undefined);
+    const t = createFirestoreTransport({ db, uid: "u", workspaceOf: () => "c2", alsoIn: () => ["c1", "c2"] });
+    await t.writeSummary(summary);
+    expect(mocks.setDoc.mock.calls.map((c) => (c[0] as { path: unknown[] }).path[2])).toEqual(["c2", "c1"]);
+    mocks.setDoc.mockReset();
+    mocks.setDoc.mockRejectedValueOnce(new Error("boom")).mockResolvedValue(undefined);
+    await expect(t.writeSummary(summary)).rejects.toThrow("boom");
+    expect(mocks.setDoc).toHaveBeenCalledTimes(2);
+  });
+});

@@ -152,9 +152,33 @@ export function setPolicyProvider(provider: (() => { policyDeviceOnly: boolean; 
   policyProvider = provider;
 }
 
+/** Told after every cloud run that counts (not a warm-up, not an unmetered check), so a class can count its own cloud use. */
+let cloudRunListener: (() => void) | null = null;
+export function setCloudRunListener(listener: (() => void) | null): void {
+  cloudRunListener = listener;
+}
+
+/**
+ * Device-only scope for a background job that was started while a device-only class applied: every task made while the job runs is
+ * marked device-only. Jobs can overlap, so the scope is a count; an overlapping personal job is held to device-only too (fails closed).
+ */
+let deviceOnlyScopes = 0;
+export async function withDeviceOnlyScope<T>(on: boolean, work: () => Promise<T>): Promise<T> {
+  if (!on) return work();
+  deviceOnlyScopes += 1;
+  try {
+    return await work();
+  } finally {
+    deviceOnlyScopes -= 1;
+  }
+}
+
+/** Whether a device-only class policy applies to work started right now. */
+export const deviceOnlyNow = (): boolean => deviceOnlyScopes > 0 || (policyProvider?.().policyDeviceOnly ?? false);
+
 /** A task made while a device-only class policy applies is marked device-only, and stays so in the queue. */
 export function stampPolicy<T extends Task>(task: T): T {
-  return policyProvider?.().policyDeviceOnly && task.privacy !== "device-only" ? { ...task, privacy: "device-only" } : task;
+  return deviceOnlyNow() && task.privacy !== "device-only" ? { ...task, privacy: "device-only" } : task;
 }
 
 /** What the Kernel sees: the workspace's policy (device-only, the advisory daily cloud limit), read live on every call. */
@@ -165,7 +189,7 @@ function currentEnv(): Env {
     online: state.online,
     device: toKernelDevice(state.device),
     deviceSpeed: state.deviceSpeed,
-    policyDeviceOnly: policy?.policyDeviceOnly ?? false,
+    policyDeviceOnly: (policy?.policyDeviceOnly ?? false) || deviceOnlyScopes > 0,
     cloudBudgetExhausted: cloudRunsToday(Date.now()) >= DAILY_CLOUD_ALLOWANCE || (policy?.cloudBudgetExhausted ?? false),
     routePref: forcedPref ?? state.routePref,
     // This browser's switches over Remote Config's over the policy table, already checked against the hard limits.
@@ -265,7 +289,10 @@ export function getKernel(): Kernel | null {
         if (trace.target === "device") deviceWarm = true;
         return;
       }
-      if (unmetered === 0) recordTrace(trace);
+      if (unmetered === 0) {
+        recordTrace(trace);
+        if (trace.target === "cloud") cloudRunListener?.();
+      }
       void kernelStore?.addTrace(trace, unmetered === 0);
       const patch: Partial<RuntimeState> = { traces: [trace, ...state.traces].slice(0, 50) };
       // Speed comes from warm runs only: the first run after a page load may be a cold start.

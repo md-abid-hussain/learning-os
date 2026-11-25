@@ -3,8 +3,8 @@ import { useAuth } from "@/auth/AuthProvider";
 import { getServices } from "@/auth/firebase";
 import { useClasses } from "./classes";
 import { readWorkspacePolicy } from "./policy";
-import { setPolicyProvider } from "@/kernel/runtime";
-import { adoptCachedPolicy, kernelPolicy, setClassPolicy, setPolicyOwner } from "./policyStore";
+import { setCloudRunListener, setPolicyProvider } from "@/kernel/runtime";
+import { adoptCachedPolicy, kernelPolicy, noteCloudRun, setClassPolicy, setPolicyOwner } from "./policyStore";
 
 /** How often a signed-in tab asks each class for its policy again, besides when it regains focus or the connection. */
 const REFRESH_MS = 5 * 60_000;
@@ -22,7 +22,11 @@ export function ClassPolicySync() {
   // The Kernel reads the policy of the class being worked on on every call.
   useEffect(() => {
     setPolicyProvider(() => kernelPolicy());
-    return () => setPolicyProvider(null);
+    setCloudRunListener(() => noteCloudRun());
+    return () => {
+      setPolicyProvider(null);
+      setCloudRunListener(null);
+    };
   }, []);
 
   useEffect(() => {

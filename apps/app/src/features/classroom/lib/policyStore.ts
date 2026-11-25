@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import type { Role } from "@learning-os/schema";
-import { cloudRunsToday, useMeterVersion } from "@/kernel/shareMeter";
+import { dayKey, useMeterVersion } from "@/kernel/shareMeter";
 import { classOfPack } from "./classPackRegistry";
 import { DEFAULT_WORKSPACE_POLICY, cloudLimitReached, cloudRunsLeft, normalizePolicy, type WorkspacePolicy } from "./policy";
 
@@ -74,6 +74,28 @@ export function clearPolicies(): void {
   emit();
 }
 
+const countKey = (classId: string, now: number) => `los.classcloud.${uid ?? ""}.${classId}.${dayKey(now)}`;
+
+/** Cloud runs counted for this class today on this device (the limit is per class, not for the person's whole day). */
+export function classCloudToday(classId: string, now = Date.now()): number {
+  try {
+    return Number(localStorage.getItem(countKey(classId, now)) ?? 0) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** A cloud run just finished: it counts for the class being worked on, if any. */
+export function noteCloudRun(classId: string | null = activeClassId(), now = Date.now()): void {
+  if (!classId) return;
+  try {
+    localStorage.setItem(countKey(classId, now), String(classCloudToday(classId, now) + 1));
+  } catch {
+    // Not counted; the limit is a guide.
+  }
+  emit();
+}
+
 /** The class the person is working on right now, from where they are in the app. Null for their own work. */
 export function activeClassId(location: Pick<Location, "pathname" | "search"> = window.location): string | null {
   const { pathname, search } = location;
@@ -92,7 +114,7 @@ export function kernelPolicy(classId: string | null = activeClassId(), now = Dat
   const cached = policies.get(classId)?.policy ?? readCachedPolicy(classId);
   if (!cached) return { policyDeviceOnly: true, cloudBudgetExhausted: false };
   const entry = policies.get(classId) ?? { role: "learner" as Role, policy: cached };
-  return { policyDeviceOnly: entry.policy.deviceOnly, cloudBudgetExhausted: cloudLimitReached(entry.policy, entry.role, cloudRunsToday(now)) };
+  return { policyDeviceOnly: entry.policy.deviceOnly, cloudBudgetExhausted: cloudLimitReached(entry.policy, entry.role, classCloudToday(classId, now)) };
 }
 
 export interface PolicyView {
@@ -115,7 +137,7 @@ export function useClassPolicy(classId: string | null): PolicyView {
   useMeterVersion();
   const entry = classId ? policies.get(classId) : undefined;
   const policy = entry?.policy ?? DEFAULT_WORKSPACE_POLICY;
-  const used = cloudRunsToday(Date.now());
+  const used = classId ? classCloudToday(classId) : 0;
   const role = entry?.role ?? null;
   return { policy, role, runsLeft: role ? cloudRunsLeft(policy, role, used) : null, limitReached: role ? cloudLimitReached(policy, role, used) : false };
 }
