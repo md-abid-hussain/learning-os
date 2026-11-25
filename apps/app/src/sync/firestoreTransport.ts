@@ -63,6 +63,14 @@ export interface FirestoreTransportOptions {
   maxConflicts?: number;
   /** Told when a session is set aside. */
   onQuarantined?(info: { sessionId: string; attempts: number }): void;
+  /**
+   * A class that keeps refusing the learner's summary (a member who was removed gets "permission denied" every round) is
+   * reported here after `dropAfterDenials` refusals in a row, and only once the server confirms the person has no membership
+   * in it, so the app can stop trying it. A success starts the count again.
+   */
+  onWorkspaceDenied?(workspaceId: string): void;
+  /** Refusals in a row, with the pack present in the class, before `onWorkspaceDenied`. Default 3. */
+  dropAfterDenials?: number;
   /** Clock for the stuck-write expiry; tests replace it. */
   now?(): number;
 }
@@ -111,6 +119,8 @@ export function createFirestoreTransport(options: FirestoreTransportOptions): Sy
   const timeoutMs = options.timeoutMs ?? 20_000;
   const pageSize = options.pageSize ?? 50;
   const maxPages = options.maxPages ?? 100;
+  /** Refusals in a row per class (see `onWorkspaceDenied`). Declared up here: the code below the `return` only holds hoisted functions. */
+  const denials = new Map<string, number>();
   const sessionRef = (id: string) => doc(db, "users", uid, "events", id);
 
   const stuckAfterMs = options.stuckAfterMs ?? 5 * 60_000;
@@ -242,18 +252,40 @@ export function createFirestoreTransport(options: FirestoreTransportOptions): Sy
       const first = options.workspaceOf(lookup);
       const targets = [...new Set([...(first === null ? [] : [first]), ...(options.alsoIn?.(lookup) ?? [])])];
       if (targets.length === 0) throw new SyncError("no-workspace", `Pack ${summary.packId} is not in a workspace on the server.`);
-      // Every workspace is tried; the first failure is reported after the others had their turn.
+      // Every workspace is tried; a failure is reported after the others had their turn. The first one that is a real fault is the
+      // one reported: a class with nothing to report to yet, or a write still in flight, must not hide a refusal in another class.
       let failure: unknown;
+      let real: unknown;
       for (const workspaceId of targets) {
         try {
           await writeTo(summary, scoped, packId, ownScope, workspaceId);
+          denials.delete(workspaceId);
         } catch (error) {
           failure ??= error;
+          const quiet = error instanceof SyncError && (error.code === "no-workspace" || error.code === "in-flight");
+          if (!quiet) real ??= error;
+          // A removed member's pack read is refused too, so that failure arrives as "no-workspace" with the refusal as its cause.
+          if (codeOf(error) === "permission-denied" || (error instanceof SyncError && codeOf(error.cause) === "permission-denied")) noteDenied(workspaceId);
         }
       }
+      if (real !== undefined) throw real;
       if (failure !== undefined) throw failure;
     },
   };
+
+  function noteDenied(workspaceId: string): void {
+    const n = (denials.get(workspaceId) ?? 0) + 1;
+    if (n < (options.dropAfterDenials ?? 3)) return void denials.set(workspaceId, n);
+    denials.delete(workspaceId);
+    // Refusals alone are not proof (a token or App Check that has not recovered gives the same): the class is dropped only when
+    // the server itself says this person has no membership there. A person can always read their own membership document.
+    void getDocFromServer(doc(db, "workspaces", workspaceId, "members", uid)).then(
+      (member) => {
+        if (!member.exists()) options.onWorkspaceDenied?.(workspaceId);
+      },
+      () => undefined,
+    );
+  }
 
   async function writeTo(summary: ProgressSummary, scoped: ReturnType<typeof splitStateDocId>, packId: string, ownScope: boolean, workspaceId: string): Promise<void> {
     // The pack key names its workspace; a summary never goes to a different one.
