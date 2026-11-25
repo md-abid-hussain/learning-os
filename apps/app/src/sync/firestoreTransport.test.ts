@@ -189,4 +189,57 @@ describe("a pack assigned by several classes", () => {
     await expect(t.writeSummary(summary)).rejects.toThrow("boom");
     expect(mocks.setDoc).toHaveBeenCalledTimes(2);
   });
+
+describe("a class that keeps refusing the summary", () => {
+  const summary = { v: 1, modelVersion: 1, packId: "p_u~unit-1", asOf: 1, mastery: {}, counts: { events: 0 }, lastActive: null } as never;
+  const settle = () => new Promise((r) => setTimeout(r, 0));
+  /** setDoc refused; the pack read is refused too (what a removed member gets); the membership read says what it says. */
+  function removedMember(membership: "gone" | "present" | "unreadable") {
+    mocks.setDoc.mockReset();
+    mocks.setDoc.mockRejectedValue(denied);
+    mocks.getDocFromServer.mockReset();
+    mocks.getDocFromServer.mockImplementation(async (ref: { path: unknown[] }) => {
+      if (ref.path[3] === "members") {
+        if (membership === "unreadable") throw new Error("offline");
+        return { exists: () => membership === "present" };
+      }
+      throw denied; // the pack document
+    });
+    const dropped: string[] = [];
+    const t = createFirestoreTransport({ db, uid: "u", workspaceOf: () => "gone", onWorkspaceDenied: (w) => dropped.push(w) });
+    return { t, dropped };
+  }
+  it("is dropped after three refusals in a row when the server says the person is no longer a member", async () => {
+    const { t, dropped } = removedMember("gone");
+    for (let i = 0; i < 3; i += 1) await expect(t.writeSummary(summary)).rejects.toBeDefined();
+    await settle();
+    expect(dropped).toEqual(["gone"]);
+  });
+  it("is kept when the membership still exists (a transient refusal), or cannot be checked", async () => {
+    for (const membership of ["present", "unreadable"] as const) {
+      const { t, dropped } = removedMember(membership);
+      for (let i = 0; i < 4; i += 1) await expect(t.writeSummary(summary)).rejects.toBeDefined();
+      await settle();
+      expect(dropped).toEqual([]);
+    }
+  });
+  it("starts the count again after a success", async () => {
+    const { t, dropped } = removedMember("gone");
+    for (let i = 0; i < 2; i += 1) await expect(t.writeSummary(summary)).rejects.toBeDefined();
+    mocks.setDoc.mockResolvedValueOnce(undefined);
+    await t.writeSummary(summary);
+    mocks.setDoc.mockRejectedValue(denied);
+    for (let i = 0; i < 2; i += 1) await expect(t.writeSummary(summary)).rejects.toBeDefined();
+    await settle();
+    expect(dropped).toEqual([]);
+  });
+  it("reports the first real fault, not a quiet one from another class", async () => {
+    mocks.getDocFromServer.mockResolvedValue({ exists: () => false });
+    const t = createFirestoreTransport({ db, uid: "u", workspaceOf: () => "c1", alsoIn: () => ["c1", "c2"] });
+    mocks.setDoc.mockReset();
+    mocks.setDoc.mockRejectedValueOnce(denied).mockRejectedValueOnce(new Error("boom"));
+    // c1: refused and the pack is missing there (quiet: nothing to report to yet); c2: a real failure.
+    await expect(t.writeSummary(summary)).rejects.toThrow("boom");
+  });
+});
 });

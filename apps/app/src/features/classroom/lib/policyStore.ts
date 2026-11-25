@@ -43,8 +43,50 @@ export const getClassPolicy = (classId: string): ClassPolicy | undefined => poli
 /** Who is signed in, so a unit in the URL can be matched to its class. */
 export function setPolicyOwner(next: string | null): void {
   if (uid === next) return;
+  const switched = uid !== null && next !== null;
   uid = next;
-  if (next === null) clearPolicies();
+  if (next === null || switched) clearPolicies();
+  if (next !== null) {
+    pruneOldCounters();
+    seedFromCache();
+  }
+}
+
+/**
+ * Put what this device last saw of each class policy in memory at once, before the class list has loaded, so a screen asking
+ * "is this class device-only?" in that moment is not told "no". The role is not kept with the cache, so it starts as the
+ * strictest (learner) and the class list corrects it.
+ */
+export function seedFromCache(): void {
+  try {
+    let added = false;
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const k = localStorage.key(i);
+      if (!k?.startsWith(CACHE_PREFIX)) continue;
+      const classId = k.slice(CACHE_PREFIX.length);
+      const cached = readCachedPolicy(classId);
+      if (cached && !policies.has(classId)) {
+        policies.set(classId, { role: "learner", policy: cached });
+        added = true;
+      }
+    }
+    if (added) emit();
+  } catch {
+    // No storage: the policies are read from the server as before.
+  }
+}
+
+/** Each day starts a new counter per class; the old days' counters are of no use, so they are removed. */
+export function pruneOldCounters(now = Date.now()): void {
+  try {
+    const today = dayKey(now);
+    for (let i = localStorage.length - 1; i >= 0; i -= 1) {
+      const k = localStorage.key(i);
+      if (k?.startsWith("los.classcloud.") && k.slice(k.lastIndexOf(".") + 1) !== today) localStorage.removeItem(k);
+    }
+  } catch {
+    // Left in place; they are small.
+  }
 }
 
 /** A policy was read from the server, or just saved by an Owner or Admin. */
@@ -60,7 +102,15 @@ export function setClassPolicy(classId: string, role: Role, policy: WorkspacePol
 
 /** The read failed: the policy kept on this device (if any) stays in force. */
 export function adoptCachedPolicy(classId: string, role: Role): void {
-  if (policies.has(classId)) return;
+  const have = policies.get(classId);
+  if (have) {
+    // Seeded from the cache before the class list loaded (as the strictest role): the list now says what the role really is.
+    if (have.role !== role) {
+      policies.set(classId, { ...have, role });
+      emit();
+    }
+    return;
+  }
   const cached = readCachedPolicy(classId);
   if (cached) {
     policies.set(classId, { role, policy: cached });
