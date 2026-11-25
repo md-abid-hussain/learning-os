@@ -1,3 +1,4 @@
+import fc from "fast-check";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   DEFAULT_RETRY,
@@ -6,6 +7,7 @@ import {
   createKernel,
   createTokenBucket,
   isRetryable,
+  retryAfterMs,
   realSleep,
   withRetry,
 } from "./index";
@@ -37,6 +39,23 @@ describe("backoffDelay", () => {
 });
 
 describe("isRetryable", () => {
+  it("retries busy and server errors, and a dropped connection", () => {
+    for (const status of [429, 500, 502, 503, 504]) expect(isRetryable(httpError(status))).toBe(true);
+    expect(isRetryable(new Error("The model is experiencing high demand. Please try again later."))).toBe(true);
+    expect(isRetryable(new TypeError("Failed to fetch"))).toBe(true);
+    expect(isRetryable(new Error("AI: error fetching from https://x (fetch-error)"))).toBe(true);
+    // Not a status code: a token count.
+    expect(isRetryable(new Error("prompt had 15000 tokens"))).toBe(false);
+  });
+
+  it("never retries a bad request, App Check, sign-in, a missing model or our own schema errors", () => {
+    for (const status of [400, 401, 403, 404, 422]) expect(isRetryable(httpError(status))).toBe(false);
+    expect(isRetryable(httpError(403, "App Check token is invalid"))).toBe(false);
+    expect(isRetryable(new Error("The model returned text that does not match the schema"))).toBe(false);
+    // A status wins over wording: a 400 that mentions "unavailable" is still a 400.
+    expect(isRetryable(httpError(400, "feature unavailable"))).toBe(false);
+  });
+
   it("retries 429 and 503 only", () => {
     expect(isRetryable(httpError(429))).toBe(true);
     expect(isRetryable(httpError(503))).toBe(true);
@@ -75,7 +94,7 @@ describe("withRetry", () => {
     expect(sleeps).toEqual([2000, 4000, 8000]);
   });
 
-  it("gives up after 5 attempts with a typed error that keeps the cause", async () => {
+  it("gives up after 4 attempts with a typed error that keeps the cause", async () => {
     const sleeps: number[] = [];
     let calls = 0;
     const cause = httpError(503);
@@ -84,9 +103,9 @@ describe("withRetry", () => {
       throw cause;
     }, deps(sleeps)).catch((e: unknown) => e);
     expect(failure).toBeInstanceOf(RateLimitedError);
-    expect(failure).toMatchObject({ attempts: 5, cause });
-    expect(calls).toBe(5);
-    expect(sleeps).toHaveLength(4);
+    expect(failure).toMatchObject({ attempts: 4, cause });
+    expect(calls).toBe(4);
+    expect(sleeps).toHaveLength(3);
   });
 
   it("does not retry other errors", async () => {
@@ -111,6 +130,74 @@ describe("withRetry", () => {
       return "ok";
     }, deps(sleeps));
     expect(sleeps).toEqual([5000, 60_000]);
+  });
+
+  it("reads a Retry-After header (seconds or date), RetryInfo, and 'retry in' wording", () => {
+    expect(retryAfterMs(Object.assign(httpError(429), { headers: new Headers({ "Retry-After": "7" }) }))).toBe(7000);
+    expect(retryAfterMs(Object.assign(httpError(429), { headers: { "retry-after": "3" } }))).toBe(3000);
+    expect(retryAfterMs(Object.assign(httpError(503), { headers: { "retry-after": "Wed, 21 Oct 2026 07:28:10 GMT" } }), Date.parse("Wed, 21 Oct 2026 07:28:00 GMT"))).toBe(10_000);
+    expect(retryAfterMs({ customErrorData: { errorDetails: [{ "@type": "RetryInfo", retryDelay: "12.5s" }] } })).toBe(12_500);
+    expect(retryAfterMs(new Error("Quota exceeded. Please retry in 12.3s."))).toBe(12_300);
+    expect(retryAfterMs(httpError(500))).toBeUndefined();
+  });
+
+  it("waits the server's Retry-After instead of the backoff", async () => {
+    const sleeps: number[] = [];
+    let n = 0;
+    await withRetry(async () => {
+      if (++n === 1) throw Object.assign(httpError(429), { headers: { "retry-after": "5" } });
+      return "ok";
+    }, deps(sleeps));
+    expect(sleeps).toEqual([5000]);
+  });
+
+  it("never retries once the signal is aborted, even for a retryable error", async () => {
+    const controller = new AbortController();
+    let calls = 0;
+    await expect(
+      withRetry(
+        async () => {
+          calls += 1;
+          controller.abort();
+          throw httpError(503);
+        },
+        { ...deps([]), signal: controller.signal },
+      ),
+    ).rejects.toMatchObject({ status: 503 });
+    expect(calls).toBe(1);
+  });
+
+  it("property: waits stay within the cap, never shrink below half the previous ceiling, and the call count never exceeds the cap", async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        fc.integer({ min: 1, max: 6 }),
+        fc.integer({ min: 100, max: 5000 }),
+        fc.integer({ min: 1000, max: 120_000 }),
+        fc.array(fc.double({ min: 0, max: 1, noNaN: true }), { minLength: 8, maxLength: 8 }),
+        fc.constantFrom(429, 500, 503),
+        async (maxAttempts, baseMs, capMs, randoms, status) => {
+          const retry = { baseMs, capMs, maxAttempts };
+          const sleeps: number[] = [];
+          let calls = 0;
+          let r = 0;
+          await withRetry(
+            async () => {
+              calls += 1;
+              throw httpError(status);
+            },
+            { retry, random: () => randoms[r++ % randoms.length]!, sleep: async (ms: number) => void sleeps.push(ms) },
+          ).catch(() => undefined);
+          expect(calls).toBe(maxAttempts);
+          expect(sleeps).toHaveLength(maxAttempts - 1);
+          sleeps.forEach((ms, i) => {
+            const ceiling = Math.min(capMs, baseMs * 2 ** i);
+            expect(ms).toBeGreaterThanOrEqual(Math.floor(ceiling / 2));
+            expect(ms).toBeLessThanOrEqual(capMs);
+          });
+        },
+      ),
+      { numRuns: 100 },
+    );
   });
 
   it("stops retrying when canRetry says no", async () => {
@@ -177,14 +264,60 @@ describe("with fake timers", () => {
     expect(result.status === "done" && result.trace.attempts).toBe(3);
   });
 
-  it("the Kernel gives up with RateLimitedError after 5 attempts", async () => {
+  it("records the retries in the trace, and retries a 500 'high demand'", async () => {
+    let n = 0;
+    const adapter = createFakeAdapter(() => (++n < 3 ? httpError(500, "The model is experiencing high demand") : "ok"));
+    const kernel = createKernel({ adapter, env: () => testEnv({ device: "unavailable" }), random: () => 1, limits: { buckets: false } });
+    const pending = kernel.run({ kind: "explain", parts: text });
+    await vi.advanceTimersByTimeAsync(6000);
+    const result = await pending;
+    expect(result.status === "done" && result.trace.retries).toEqual({ count: 2, waitedMs: 6000 });
+    const clean = createKernel({ adapter: createFakeAdapter(() => "ok"), env: () => testEnv({ device: "unavailable" }), limits: { buckets: false } });
+    const first = await clean.run({ kind: "explain", parts: text });
+    expect(first.status === "done" && first.trace.retries).toBeUndefined();
+  });
+
+  it("does not retry a 403 (App Check) or a 400", async () => {
+    for (const status of [400, 403]) {
+      const adapter = createFakeAdapter(() => httpError(status));
+      const kernel = createKernel({ adapter, env: () => testEnv({ device: "unavailable" }), limits: { buckets: false } });
+      await expect(kernel.run({ kind: "explain", parts: text })).rejects.toMatchObject({ status });
+      expect(adapter.calls).toHaveLength(1);
+    }
+  });
+
+  it("retries a dropped connection, but leaves device failures alone", async () => {
+    let n = 0;
+    const adapter = createFakeAdapter(() => (++n < 2 ? new TypeError("Failed to fetch") : "ok"));
+    const kernel = createKernel({ adapter, env: () => testEnv({ device: "unavailable" }), random: () => 1, limits: { buckets: false } });
+    const pending = kernel.run({ kind: "explain", parts: text });
+    await vi.advanceTimersByTimeAsync(2000);
+    await pending;
+    expect(adapter.calls).toHaveLength(2);
+
+    const device = createFakeAdapter(() => httpError(503), "device");
+    const deviceKernel = createKernel({ adapter: device, env: () => testEnv(), limits: { buckets: false }, firstWordLimitMs: 60_000 });
+    await expect(deviceKernel.run({ kind: "explain", parts: text })).rejects.toMatchObject({ status: 503 });
+    expect(device.calls).toHaveLength(1);
+  });
+
+  it("an already-aborted request is never sent", async () => {
+    const adapter = createFakeAdapter(() => httpError(429));
+    const kernel = createKernel({ adapter, env: () => testEnv({ device: "unavailable" }), limits: { buckets: false } });
+    const controller = new AbortController();
+    controller.abort();
+    await expect(kernel.run({ kind: "explain", parts: text, signal: controller.signal })).rejects.toMatchObject({ name: "AbortError" });
+    expect(adapter.calls).toHaveLength(0);
+  });
+
+  it("the Kernel gives up with RateLimitedError after 4 attempts", async () => {
     const adapter = createFakeAdapter(() => httpError(503));
     const kernel = createKernel({ adapter, env: () => testEnv({ device: "unavailable" }), random: () => 1, limits: { buckets: false } });
     const pending = kernel.run({ kind: "explain", parts: text });
     const assertion = expect(pending).rejects.toBeInstanceOf(RateLimitedError);
-    await vi.advanceTimersByTimeAsync(2000 + 4000 + 8000 + 16000);
+    await vi.advanceTimersByTimeAsync(2000 + 4000 + 8000);
     await assertion;
-    expect(adapter.calls).toHaveLength(5);
+    expect(adapter.calls).toHaveLength(4);
   });
 
   it("an abort during a backoff wait ends the run at once", async () => {
