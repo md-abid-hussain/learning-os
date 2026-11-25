@@ -1,5 +1,5 @@
 import { AlertDialog } from "radix-ui";
-import { CircleCheck, Flag, Wifi, WifiOff } from "lucide-react";
+import { CircleCheck, Flag, Keyboard, PenLine, Wifi, WifiOff } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import type { Question } from "@learning-os/schema";
@@ -9,6 +9,7 @@ import { Markdown } from "@/components/content/Markdown";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { optionLetter } from "@/features/study/lib/marking";
+import { InkAnswer } from "@/features/study/ui/InkAnswer";
 import { getKernel, useRuntime } from "@/kernel/runtime";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
@@ -22,6 +23,50 @@ import { availability, clock, clockName, endsAt, FIVE_MINUTES, remainingMs } fro
 import { useTest } from "./exam/useTest";
 
 const when = (ms: number) => new Date(ms).toLocaleString(undefined, { weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" });
+
+/**
+ * A written answer: typed, or handwritten and read back as text. Handwriting goes through the same reader as Practice (on this
+ * device when its model is ready); the learner fixes what it read and confirms, and only that text is kept and marked, so
+ * marking is unchanged and never sees the picture.
+ */
+export function WrittenAnswer({ inkKey, rows, value, onChange, className }: { inkKey: string; rows: number; value: string; onChange: (v: string) => void; className: string }) {
+  const [mode, setMode] = useState<"type" | "ink">("type");
+  return (
+    <div className="flex flex-col gap-2">
+      <div role="radiogroup" aria-label="How to answer" className="flex gap-1.5">
+        {([["type", "Type", Keyboard], ["ink", "Write", PenLine]] as const).map(([id, label, Icon]) => (
+          <button
+            key={id}
+            type="button"
+            role="radio"
+            aria-checked={mode === id}
+            onClick={() => setMode(id)}
+            className={cn("inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-small font-medium transition-colors", mode === id ? "border-device bg-device-soft text-device" : "border-line hover:bg-surface-2")}
+          >
+            <Icon aria-hidden="true" className="size-3.5" /> {label}
+          </button>
+        ))}
+      </div>
+      {mode === "ink" ? (
+        <InkAnswer
+          storageKey={inkKey}
+          onTypeInstead={() => setMode("type")}
+          onConfirmed={(answer) => {
+            // Handwriting adds to what is already typed instead of replacing it.
+            onChange(value.trim() ? `${value.trimEnd()}
+${answer}` : answer);
+            setMode("type");
+          }}
+        />
+      ) : (
+        <label className="flex flex-col gap-1 text-small font-medium">
+          Your answer
+          <textarea rows={rows} value={value} onChange={(e) => onChange(e.target.value)} className={className} />
+        </label>
+      )}
+    </div>
+  );
+}
 
 function Confirm({ open, onOpenChange, title, body, keep, confirm, onConfirm }: { open: boolean; onOpenChange(open: boolean): void; title: string; body: string; keep: string; confirm: string; onConfirm(): void }) {
   return (
@@ -309,9 +354,7 @@ function Run({ test, questions, language, uid, online, home, classId }: { test: 
           </label>
         )}
         {(q.type === "short" || q.type === "long") && (
-          <label className="flex flex-col gap-1 text-small font-medium">Your answer
-            <textarea rows={q.type === "long" ? 8 : 4} value={value} onChange={(e) => void setAnswer(e.target.value)} className={field} />
-          </label>
+          <WrittenAnswer key={q.id} inkKey={`learningOs.ink.v1.test.${attempt.key}.${q.id}`} rows={q.type === "long" ? 8 : 4} value={value} onChange={(v) => void setAnswer(v)} className={field} />
         )}
         <p className="text-caption text-ink-2">Saved on this device</p>
       </section>
