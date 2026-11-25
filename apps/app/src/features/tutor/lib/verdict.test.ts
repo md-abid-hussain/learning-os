@@ -70,11 +70,35 @@ describe("tutor verdicts", () => {
     expect(questionFor(pack, withCard, ref.conceptId)).not.toBe(first);
   });
 
-  it("treats Check my work as always an answer and Quiz me as an answer only after the tutor has asked", () => {
-    expect(isAnswerTurn("check", [])).toBe(true);
-    expect(isAnswerTurn("quiz", [])).toBe(false);
-    expect(isAnswerTurn("quiz", [{ role: "user" }, { role: "tutor" }])).toBe(true);
-    expect(isAnswerTurn("guide", [{ role: "tutor" }])).toBe(false);
+  it("never treats a plain question as an answer, in either mode", () => {
+    const asked = [{ role: "user" as const }, { role: "tutor" as const }];
+    for (const q of ["Why do we subtract from both sides?", "how does this work", "Can you explain isolating a variable?", "What is a variable?"]) {
+      expect(isAnswerTurn("check", [], q)).toBe(false);
+      expect(isAnswerTurn("quiz", asked, q)).toBe(false);
+    }
+  });
+  it("ignores acknowledgements and questions in other scripts", () => {
+    const asked = [{ role: "user" as const }, { role: "tutor" as const }];
+    for (const m of ["ok", "Thanks!", "next", "got it"]) expect(isAnswerTurn("quiz", asked, m)).toBe(false);
+    expect(isAnswerTurn("check", [], "为什么要两边都减3？")).toBe(false);
+    expect(isAnswerTurn("check", [], "لماذا نطرح 3؟")).toBe(false);
+  });
+  it("needs working in Check my work, and counts it when it has an equation or a number", () => {
+    expect(isAnswerTurn("check", [], "3x + 5 = 20, so 3x = 15, so x = 5")).toBe(true);
+    expect(isAnswerTurn("check", [], "I subtract then divide")).toBe(false);
+    expect(isAnswerTurn("check", [], "I got 5")).toBe(true);
+    expect(isAnswerTurn("check", [], "Is x = 5 right?")).toBe(true);
+  });
+  it("counts a Quiz me reply only after the tutor has asked, and not in other modes", () => {
+    expect(isAnswerTurn("quiz", [], "To isolate the variable")).toBe(false);
+    expect(isAnswerTurn("quiz", [{ role: "user" }, { role: "tutor" }], "To isolate the variable")).toBe(true);
+    expect(isAnswerTurn("guide", [{ role: "tutor" }], "x = 5")).toBe(false);
+  });
+  it("asks a device miss to be surer than any other verdict before it becomes a card", () => {
+    const raw = VerdictSchema.parse({ verdicts: [{ concept: 1, correct: false, confidence: 0.7, answer: "x" }] });
+    expect(resolveVerdicts(raw, concepts, "device")).toHaveLength(0);
+    expect(resolveVerdicts(raw, concepts, "cloud")).toHaveLength(1);
+    expect(resolveVerdicts(VerdictSchema.parse({ verdicts: [{ concept: 1, correct: false, confidence: 0.9, answer: "x" }] }), concepts, "device")).toHaveLength(1);
   });
 });
 

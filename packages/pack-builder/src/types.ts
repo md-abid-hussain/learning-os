@@ -101,7 +101,9 @@ export type FlagCode =
   | "prerequisite-dropped"
   | "prerequisite-cycle"
   | "outline-truncated"
-  | "validation-failed";
+  | "validation-failed"
+  /** A section was built on the fast model because the main one stayed busy after its retries. */
+  | "built-on-fast-model";
 
 /** Something the teacher should look at. The pack is never silently changed to hide it. */
 export interface Flag {
@@ -130,6 +132,8 @@ export interface SectionRecord {
   attempts: number;
   error?: string;
   data?: SectionOutput;
+  /** Set when the section was built on the fast model after the main one stayed busy. */
+  builtOn?: "fast";
 }
 
 export interface DiagramRecord {
@@ -217,6 +221,8 @@ export interface SectionReport {
   attempts: number;
   questions: number;
   error?: string;
+  /** "fast" when the section was built on the fast model after the main one stayed busy. */
+  builtOn?: "fast";
 }
 
 /** What the build progress and review screens read. Derived from the state; nothing else is stored. */

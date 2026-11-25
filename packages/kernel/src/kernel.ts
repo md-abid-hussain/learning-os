@@ -1,4 +1,5 @@
 import { runAfter, runBefore, type CodeCheck, type CodeChecksSpec } from "./codeChecks";
+import { createPacer, type PacingConfig } from "./pacing";
 import { estimateTextTokens, estimateTokens } from "./limits";
 import {
   DEFAULT_BUCKETS,
@@ -38,6 +39,12 @@ import type {
   Turn,
 } from "./types";
 
+/** Why a cloud call is waiting, and for how long when that is known. */
+export interface TaskWait {
+  reason: "pacing" | "retry";
+  delayMs?: number;
+}
+
 export interface Task extends Omit<TaskSpec, "inputTokensEst"> {
   /** The new user message. */
   parts: Part[];
@@ -62,6 +69,11 @@ export interface Task extends Omit<TaskSpec, "inputTokensEst"> {
    */
   codeChecks?: CodeChecksSpec;
   maxOutputTokens?: number;
+  /**
+   * Told when this task's cloud call is waiting for the cloud: queued behind the pacing limiter, or backing off after a
+   * busy answer. Called again with `undefined` when the wait is over. Runtime only: it is not kept with a queued task.
+   */
+  onWait?: (wait: TaskWait | undefined) => void;
   /** Speak the text with these voices (cloud only; implies "speech"). Used by the `speak` kind. */
   speech?: SpeechSpec;
   /** On-device sampling. Default "most-predictable" for every kind of task; ask for "balanced" when variety matters. */
@@ -162,6 +174,8 @@ export interface KernelOptions {
    */
   limits?: { buckets?: Partial<Record<ModelClass, BucketConfig>> | false; retry?: RetryOptions | false };
   sleep?: Sleep;
+  /** Concurrency and requests-per-minute for cloud calls, read at each call (so Remote Config can change it). Absent or `false`: no pacing (the app passes its Remote Config values). */
+  pacing?: (() => PacingConfig) | false;
   random?: () => number;
   /** How long a device run may go without a first word before it moves to the cloud. Defaults to `DEVICE_FIRST_WORD_LIMIT_MS`. */
   firstWordLimitMs?: number;
@@ -189,6 +203,7 @@ export function createKernel(options: KernelOptions): Kernel {
   const random = options.random ?? Math.random;
   const retry = options.limits?.retry === false ? false : (options.limits?.retry ?? DEFAULT_RETRY);
   const bucketConfig = options.limits?.buckets === false ? {} : (options.limits?.buckets ?? DEFAULT_BUCKETS);
+  const pacer = options.pacing ? createPacer(options.pacing, { now, sleep }) : undefined;
   const buckets = new Map<ModelClass, TokenBucket>();
   const bucketFor = (modelClass: ModelClass): TokenBucket | undefined => {
     const config = bucketConfig[modelClass];
@@ -208,6 +223,7 @@ export function createKernel(options: KernelOptions): Kernel {
     queueIfOffline: task.queueIfOffline,
     scope: task.scope,
     mode: task.mode,
+    cloudTier: task.cloudTier,
     inputTokensEst: task.inputTokensEst ?? estimateTokens([...task.parts, ...runBefore(task.codeChecks).parts], task.system, task.history),
   });
 
@@ -271,6 +287,22 @@ export function createKernel(options: KernelOptions): Kernel {
     const paced = async () => {
       if (task.signal?.aborted) throw abortError();
       await bucket?.acquire(task.signal);
+      // Cloud calls share the pacing limiter; what the learner is waiting for goes first.
+      const release =
+        pacer && decision.target === "cloud"
+          ? await pacer.acquire({
+              priority: task.urgency ?? effectiveProfile(task.kind, options.env()).urgency,
+              signal: task.signal,
+              onWait: (wait) => task.onWait?.(wait ? { reason: "pacing", ...(wait.delayMs !== undefined ? { delayMs: wait.delayMs } : {}) } : undefined),
+            })
+          : undefined;
+      try {
+        return await attemptOnce();
+      } finally {
+        release?.();
+      }
+    };
+    const attemptOnce = async () => {
       const onText = (chunk: string) => {
         // Text from a device attempt that was given up on must never reach the screen next to the cloud answer.
         if (abandoned) return;
@@ -309,7 +341,10 @@ export function createKernel(options: KernelOptions): Kernel {
             now,
             signal: task.signal,
             canRetry: () => firstChunkMs === null,
-            onRetry: ({ delayMs }) => void (waitedMs += delayMs),
+            onRetry: ({ delayMs }) => {
+              waitedMs += delayMs;
+              task.onWait?.({ reason: "retry", delayMs });
+            },
           })
         : { value: await paced(), attempts: 1 };
     } catch (error) {
@@ -337,6 +372,7 @@ export function createKernel(options: KernelOptions): Kernel {
       outTokensEst: result.outTokens ?? estimateTextTokens(result.text),
       attempts,
       ...(attempts > 1 ? { retries: { count: attempts - 1, waitedMs } } : {}),
+      ...(task.cloudTier && decision.modelClass === "cloudFast" ? { cloudTier: task.cloudTier } : {}),
       tokensEstimated: result.inTokens === undefined || result.outTokens === undefined,
       ...(result.source === "device" && result.sampling ? { sampling: result.sampling } : {}),
       ...(tracedNeeds(task).length > 0 ? { needs: tracedNeeds(task) } : {}),

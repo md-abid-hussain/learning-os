@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { Timestamp, doc, getDoc, getDocs, collection, setDoc } from "firebase/firestore";
 import { PackSchema } from "@learning-os/schema";
-import { MemoryPackRepository } from "../../apps/web/src/packs/memoryRepository";
-import { listRemotePacks, publishPack, type PackStoreDeps } from "../../apps/web/src/packs/cloudStore";
-import sample from "../../apps/web/src/packs/samples/sample-math-8.json";
-import { assignPack, listAssignments } from "../../apps/web/src/workspace/assignments";
+import { MemoryPackRepository } from "./clients/packs/memoryRepository";
+import { listRemotePacks, publishPack, type PackStoreDeps } from "./clients/packs/cloudStore";
+import sample from "./clients/packs/samples/sample-math-8.json";
+import { assignPack, listAssignments } from "./clients/workspace/assignments";
 import {
   GroupError,
   createBatch,
@@ -23,7 +23,7 @@ import {
   setInviteDisabled,
   updateMember,
   removeMember,
-} from "../../apps/web/src/workspace/groups";
+} from "./clients/workspace/groups";
 import { W, dbOf, environment, inviteData, seedMember, useRulesEnvironment } from "./harness";
 
 /**
@@ -271,7 +271,7 @@ describe("review follow-ups", () => {
 
 describe("insights: progress summaries", () => {
   it("lets staff read the numbers learners' devices wrote for a pack, and no learner read the others' (levels and counters only)", async () => {
-    const { loadProgress } = await import("../../apps/web/src/workspace/insights");
+    const { loadProgress } = await import("./clients/workspace/insights");
     const { progressData } = await import("./harness");
     await environment().withSecurityRulesDisabled(async (context) => {
       await setDoc(doc(context.firestore(), `workspaces/${W}/packs/pubpack`), { title: "P", subjectProfile: "x", level: "L", language: "en", currentVersion: 1, visibility: "published", assignedBatchIds: [], createdBy: "olive", createdAt: Timestamp.now(), updatedAt: Timestamp.now() });

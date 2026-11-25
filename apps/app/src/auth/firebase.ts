@@ -12,7 +12,7 @@ import {
 import { getAI, GoogleAIBackend, type AI } from "firebase/ai";
 
 /*
- * Same pattern and the same env vars as apps/web/src/firebase.ts (same Firebase project), without the AI Logic and
+ * Same pattern and the same env vars as the previous web app (same Firebase project), without the AI Logic and
  * credits-project parts: AI calls live in the Kernel (packages/kernel), not here. Every build-time value is read as
  * `import.meta.env.NAME` directly, never through an alias, so Vite can replace it and drop dead branches.
  */

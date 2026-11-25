@@ -15,7 +15,7 @@ import { getCreditsAI, getServices } from "@/auth/firebase";
 import { announce } from "./live";
 import { isPhoneDevice } from "./platform";
 import { createFirebaseAdapter, type FirebaseAdapter } from "./firebaseAdapter";
-import { currentModels, loadRemoteSettings } from "./remoteSettings";
+import { currentModels, currentPacing, loadRemoteSettings } from "./remoteSettings";
 import { currentStarts } from "./startSwitches";
 import { addSample, isSample, loadSamples, saveSamples, shouldWarmUp, speedOf, typicalFirstWordMs } from "./deviceSpeed";
 import { clearMeter, cloudRunsToday, recordTrace } from "./shareMeter";
@@ -279,6 +279,7 @@ export function getKernel(): Kernel | null {
   const raw = createKernel({
     adapter,
     env: currentEnv,
+    pacing: currentPacing,
     queue,
     onJobDone: (job, result) => {
       for (const listener of [...jobDoneListeners]) listener(job, result);
@@ -446,6 +447,8 @@ export async function prepareDevice(): Promise<void> {
  */
 export function setSessionOwner(uid: string | null): void {
   if (uid === owner) return;
+  // Leaving one person (for nobody, or for another): what screens hold in memory for them goes too.
+  if (owner !== null) notifyCleared();
   epoch += 1;
   previousOwner = owner ?? previousOwner;
   owner = uid;
@@ -458,9 +461,19 @@ export function setSessionOwner(uid: string | null): void {
   void restoreFromDevice();
 }
 
+const clearListeners = new Set<() => void>();
+const notifyCleared = () => clearListeners.forEach((listener) => listener());
+/** Run `listener` when a person signs out or another one takes over, so in-memory work (a Snap & Solve photo) never reaches the next person. Returns the way to stop listening. */
+export function onSessionCleared(listener: () => void): () => void {
+  clearListeners.add(listener);
+  return () => void clearListeners.delete(listener);
+}
+
 /** Sign-out on a shared device: nothing one person queued or traced may carry over to the next. */
 export function clearSessionState(leavingUid?: string): void {
   jobs.clear();
+  // With someone signed in, `setSessionOwner(null)` below tells the listeners; with nobody it would not.
+  if (owner === null) notifyCleared();
   const leaving = leavingUid ?? owner ?? previousOwner;
   setSessionOwner(null);
   if (leaving) void deleteKernelStore(`learning-os-kernel-${leaving}`);

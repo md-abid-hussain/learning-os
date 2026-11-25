@@ -220,6 +220,8 @@ export function createPackBuilder(deps: PackBuilderDeps): PackBuilder {
       needs?: CloudNeed[];
       codeExecution?: boolean;
       extra?: string;
+      /** "fast" asks the Kernel for the fast model in place of the smart or deep one. */
+      tier?: "fast";
     }): Promise<{ value: T; runs: DoneResult[] }> {
       const prompt = deps.prompts[opts.key];
       const parts: Part[] = [{ type: "text", text: renderTemplate(prompt.template, opts.vars) }];
@@ -237,6 +239,7 @@ export function createPackBuilder(deps: PackBuilderDeps): PackBuilder {
         codeExecution: opts.codeExecution,
         queueIfOffline: false,
         urgency: "background",
+        ...(opts.tier ? { cloudTier: opts.tier } : {}),
         maxOutputTokens: prompt.maxOutputTokens,
         signal,
       };
@@ -321,27 +324,38 @@ export function createPackBuilder(deps: PackBuilderDeps): PackBuilder {
         while (record.status === "pending") {
           record.attempts += 1;
           try {
-            const { value } = await ask<SectionOutput>({
-              step: "sections",
-              kind: "pack.section",
-              key: "section",
-              vars: {
-                ...baseVars,
-                tone: profile.tone,
-                guidance: profile.guidance,
-                conceptTitle: concept.title,
-                conceptSummary: concept.summary,
-                prerequisites: concept.prerequisiteIds.map((id) => conceptById.get(id)?.title ?? id).join("; ") || "nothing in particular",
-                otherConcepts: others,
-                questionMix: describeMix(profile.questionMix),
-                answerStyle: describeAnswerChecking(profile),
-                hintCount: profile.hintLadderLength,
-                workedExamples: profile.workedExamples,
-              },
-              material: sectionMaterial(concept.unitIds),
-              schema: SectionSchema,
-              needs: ["long-output"],
-            });
+            const askSection = (tier?: "fast") =>
+              ask<SectionOutput>({
+                step: "sections",
+                kind: "pack.section",
+                key: "section",
+                vars: {
+                  ...baseVars,
+                  tone: profile.tone,
+                  guidance: profile.guidance,
+                  conceptTitle: concept.title,
+                  conceptSummary: concept.summary,
+                  prerequisites: concept.prerequisiteIds.map((id) => conceptById.get(id)?.title ?? id).join("; ") || "nothing in particular",
+                  otherConcepts: others,
+                  questionMix: describeMix(profile.questionMix),
+                  answerStyle: describeAnswerChecking(profile),
+                  hintCount: profile.hintLadderLength,
+                  workedExamples: profile.workedExamples,
+                },
+                material: sectionMaterial(concept.unitIds),
+                schema: SectionSchema,
+                needs: ["long-output"],
+                tier,
+              });
+            let value: SectionOutput;
+            try {
+              ({ value } = await askSection());
+            } catch (error) {
+              // The main model stayed busy after the Kernel's retries: one more try on the fast model before the build pauses.
+              if (isAbortError(error) || signal?.aborted || !(error instanceof RateLimitedError)) throw error;
+              ({ value } = await askSection("fast"));
+              record.builtOn = "fast";
+            }
             record.status = "done";
             record.data = value;
             delete record.error;
