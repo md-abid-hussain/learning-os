@@ -35,8 +35,9 @@ export function jobFraction(job: Pick<Job, "progress" | "state">): number {
 export function friendlyError(message: string): string {
   if (/appcheck|app check/i.test(message)) return "The AI service did not accept this request (App Check). Try again, or check Device and cloud.";
   if (/too many states|schema/i.test(message) && /400/.test(message)) return "The AI service could not use the shape of this request. This is a bug in the app.";
-  if (/429|quota|rate/i.test(message)) return "The cloud asked to slow down or today's allowance is used up. Try again later.";
-  if (/(401|403)|permission/i.test(message)) return "The AI service refused this request. Check Device and cloud.";
+  if (/stayed busy|asked to slow down|high demand|overloaded|unavailable|\b(500|502|503|504)\b/i.test(message)) return "The cloud is busy right now. Nothing was lost: try again in a minute.";
+  if (/\b429\b|quota|rate/i.test(message)) return "The cloud asked to slow down or today's allowance is used up. Try again later.";
+  if (/\b(401|403)\b|permission/i.test(message)) return "The AI service refused this request. Check Device and cloud.";
   if (/network|fetch failed|offline|failed to fetch/i.test(message)) return "No connection. It carries on when you are back online.";
   const plain = message.replace(/https?:\/\/\S+/g, "").replace(/\s+/g, " ").replace(/\(AI\/[a-z-]+\)/gi, "").trim();
   return plain.length > 140 ? `${plain.slice(0, 137)}...` : plain || "It did not finish.";

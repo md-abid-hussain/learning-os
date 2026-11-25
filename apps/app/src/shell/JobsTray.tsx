@@ -5,6 +5,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from 
 import { useActiveJobs, useRecentJobs } from "@/jobs/hooks";
 import { jobFraction, jobStatusLine, jobTitle } from "@/jobs/labels";
 import { getJobs } from "@/jobs/runtime";
+import { useJobWait, useNow, waitLine } from "@/jobs/waits";
 
 function IconButton({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
   return (
@@ -18,12 +19,17 @@ function JobItem({ job }: { job: Job }) {
   const jobs = getJobs();
   const pct = Math.round(jobFraction(job) * 100);
   const title = jobTitle(job);
+  const wait = useJobWait(job.id);
+  const waiting = job.state === "running" ? wait : undefined;
+  const now = useNow(waiting?.until !== undefined);
   return (
     <li className="flex flex-col gap-3 rounded-card border border-line p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 [overflow-wrap:anywhere]">
           <div className="text-body">{title}</div>
-          <div className="text-small text-ink-2">{jobStatusLine(job)}</div>
+          <div className="text-small text-ink-2" role={waiting ? "status" : undefined}>
+            {waiting ? waitLine(waiting, now) : jobStatusLine(job)}
+          </div>
         </div>
         <Chip tone={job.where === "auto" ? "neutral" : job.where}>{job.where === "cloud" ? "Cloud" : job.where === "device" ? "Device" : "Auto"}</Chip>
       </div>
@@ -44,9 +50,15 @@ function JobItem({ job }: { job: Job }) {
           </IconButton>
         )}
         {(job.state === "failed" || job.state === "cancelled") && (
-          <IconButton label={`Try ${title} again`} onClick={() => void jobs.retry(job.id)}>
+          <button
+            type="button"
+            aria-label={`Retry ${title}`}
+            onClick={() => void jobs.retry(job.id)}
+            className="flex h-10 items-center gap-2 rounded-full border border-line px-4 text-small text-ink hover:bg-surface-2"
+          >
             <RotateCw aria-hidden="true" className="size-4" />
-          </IconButton>
+            Retry
+          </button>
         )}
         {(job.state === "queued" || job.state === "running" || job.state === "paused") && (
           <IconButton label={`Cancel ${title}`} onClick={() => void jobs.cancel(job.id)}>

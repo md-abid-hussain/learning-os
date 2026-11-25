@@ -44,6 +44,10 @@ describe("isRetryable", () => {
     expect(isRetryable(new Error("The model is experiencing high demand. Please try again later."))).toBe(true);
     expect(isRetryable(new TypeError("Failed to fetch"))).toBe(true);
     expect(isRetryable(new Error("AI: error fetching from https://x (fetch-error)"))).toBe(true);
+    // A status written only in the message (no status field) is read, and only as a whole number.
+    expect(isRetryable(new Error("AI: Error fetching from https://x: Fetch server returned an HTTP error status. HTTP status: 503. (AI/fetch-error)"))).toBe(true);
+    expect(isRetryable(new Error("HTTP status: 500"))).toBe(true);
+    expect(isRetryable(new Error("HTTP status: 4290"))).toBe(false);
     // Not a status code: a token count.
     expect(isRetryable(new Error("prompt had 15000 tokens"))).toBe(false);
   });
