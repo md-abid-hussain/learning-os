@@ -115,7 +115,7 @@ function statusOf(err: unknown): number | undefined {
 const TRANSIENT_STATUS = new Set([429, 500, 502, 503, 504]);
 
 const TRANSIENT_MESSAGE =
-  /(429|500|502|503|504)|RESOURCE_EXHAUSTED|UNAVAILABLE|DEADLINE_EXCEEDED|INTERNAL|high demand|overloaded|quota exceeded|too many requests|fetch-error|failed to fetch|networkerror|network error|load failed|ECONNRESET|ETIMEDOUT/i;
+  /\b(429|500|502|503|504)\b|RESOURCE_EXHAUSTED|UNAVAILABLE|DEADLINE_EXCEEDED|INTERNAL|high demand|overloaded|quota exceeded|too many requests|fetch-error|failed to fetch|networkerror|network error|load failed|ECONNRESET|ETIMEDOUT/i;
 
 /**
  * Transient failures are retried: 429, 500, 502, 503 and 504, "high demand", and a dropped connection. Everything else

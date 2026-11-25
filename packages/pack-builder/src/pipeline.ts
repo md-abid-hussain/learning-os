@@ -11,6 +11,7 @@ import {
   type ModelClass,
   type Part,
   type Task,
+  type TaskWait,
   type TaskKind,
 } from "@learning-os/kernel";
 import type { ZodType } from "zod";
@@ -115,6 +116,8 @@ export interface PackBuilderDeps {
   now?: () => number;
   newId?: () => string;
   onEvent?: (event: BuildEvent) => void;
+  /** Told when a cloud call of this build waits for the cloud (pacing or a retry backoff), and again when the wait ends. */
+  onWait?: (wait: TaskWait | undefined) => void;
   /** Model names to show in the report, by class (from Remote Config). */
   modelNames?: Partial<Record<ModelClass, string>>;
 }
@@ -239,6 +242,7 @@ export function createPackBuilder(deps: PackBuilderDeps): PackBuilder {
         codeExecution: opts.codeExecution,
         queueIfOffline: false,
         urgency: "background",
+        ...(deps.onWait ? { onWait: deps.onWait } : {}),
         ...(opts.tier ? { cloudTier: opts.tier } : {}),
         maxOutputTokens: prompt.maxOutputTokens,
         signal,
