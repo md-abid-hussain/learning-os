@@ -5,3 +5,14 @@ packages:
 allowBuilds:
   '@firebase/util': false
   protobufjs: false
+# Security overrides for Dependabot alerts #1-#5 (Nov 25, 2026). The packages that pull these in
+# (firebase 13.4.0, workbox-build 7.4.1, rehype-katex 7.0.1, micromark-extension-math 3.1.0) are
+# already at their latest versions and still pin the vulnerable ranges.
+overrides:
+  # Node-only Firestore transport (rules tests); the browser SDK uses WebChannel. GHSA for < 1.13.6.
+  '@grpc/grpc-js@<1.13.6': ^1.13.6
+  # Math rendering in Markdown answers (remark-math, rehype-katex); the app itself already uses 0.19.
+  'katex@<0.18.2': ^0.19.1
+  # Build-time only (vite-plugin-pwa -> workbox-build).
+  'glob@>=9.0.0 <=14.0.1': ^14.0.2
+  'minimatch@>=7.0.0 <11.0.1': ^11.0.1
