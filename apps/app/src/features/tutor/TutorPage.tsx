@@ -110,6 +110,12 @@ export function Component() {
 
         {tutor.messages.map((m) => (m.role === "user" ? <UserBubble key={m.id} text={m.text} /> : <TutorMessage key={m.id} message={m} titles={tutor.titles} tutor={tutor} />))}
 
+        {tutor.recorded && !busy && (
+          <p className="text-caption text-ink-2" aria-live="polite">
+            Saved to your progress: {tutor.recorded.items.map((i) => `${i.title} (${i.correct ? "right" : "missed, now a card"})`).join("; ")}
+          </p>
+        )}
+
         {tutor.pending?.phase === "searching" && (
           <div>
             <p className="mb-2 text-small text-ink-2">Looking through the course…</p>
