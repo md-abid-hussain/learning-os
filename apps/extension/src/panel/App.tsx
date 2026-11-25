@@ -58,9 +58,23 @@ export function App() {
   return (
     <main>
       <h1>Learning OS</h1>
-      <div role="tablist" aria-label="Learning OS" className="tabs">
+      <div
+        role="tablist"
+        aria-label="Learning OS"
+        className="tabs"
+        onKeyDown={(e) => {
+          // The tab pattern: one tab stop, arrow keys (and Home and End) move between the tabs and open the one reached.
+          const keys = ["ArrowLeft", "ArrowRight", "Home", "End"];
+          if (!keys.includes(e.key)) return;
+          e.preventDefault();
+          const at = Math.max(0, tabs.findIndex((t) => t.id === tab));
+          const to = e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1 : (at + (e.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
+          setTab(tabs[to]!.id);
+          (e.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]')[to])?.focus();
+        }}
+      >
         {tabs.map((t) => (
-          <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>
+          <button key={t.id} role="tab" aria-selected={tab === t.id} tabIndex={tab === t.id ? 0 : -1} onClick={() => setTab(t.id)}>
             {t.label}
           </button>
         ))}

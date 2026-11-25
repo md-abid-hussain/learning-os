@@ -120,8 +120,8 @@
       "kind": "text",
       "path": "README.md",
       "rev": 2,
-      "anchor": "- On-device tutoring needs Chrome 158 or later (with the Gemma 4 flag) on a desktop computer with enough GPU memory for the local model.",
-      "line": 15
+      "anchor": "On-device tutoring needs Chrome 158 or later (with the Gemma 4 flag) on a desktop computer with enough GPU memory for the local model; about 3 GB of GPU memory is recommended and 20 GB of free disk to install it. Other devices use the cloud automatically.",
+      "line": 59
     },
     {
       "id": "m13",
@@ -157,19 +157,28 @@
       "kind": "text",
       "path": "apps/app/src/features/welcome/WelcomePage.tsx",
       "rev": 2,
-      "note": "landing hybrid section",
       "anchor": "Chrome's built-in Gemma 4 tutors for free and offline on capable devices: desktop Chrome 158 or later with the Gemma 4 flag, and about 3 GB of GPU memory recommended.",
-      "line": 106
+      "line": 106,
+      "note": "landing hybrid section"
     },
     {
       "id": "m23",
       "kind": "text",
       "path": "apps/app/src/features/welcome/content.ts",
       "rev": 2,
-      "note": "landing FAQ",
       "anchor": "Desktop Chrome 158 or later with the Gemma 4 flag turned on, with about 3 GB of GPU memory recommended and 20 GB of free disk to install the model. Other devices use the cloud automatically.",
-      "line": 29
+      "line": 29,
+      "note": "landing FAQ"
+    },
+    {
+      "id": "m24",
+      "kind": "text",
+      "path": "README.md",
+      "rev": 2,
+      "note": "README limits (#124)",
+      "anchor": "On-device input is limited to about 9K tokens on the web.",
+      "line": 85
     }
   ],
-  "next": 24
+  "next": 25
 }
