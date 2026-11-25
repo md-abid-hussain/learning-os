@@ -153,16 +153,15 @@ export function deriveRouteState(i: RouteInputs, now: number): RouteState {
   return { kind: "cloud", detail: i.aiConfigured ? `Gemini · ${i.cloudLeft} left today` : "Not configured" };
 }
 
-/** Screen-reader label for the control. */
+/** Screen-reader text added after the words on the control, so the accessible name starts with what is shown (WCAG 2.5.3). */
 export function routeAriaLabel(state: RouteState): string {
   switch (state.kind) {
     case "device":
-      return `Where AI runs: on this device${state.running ? ", working" : ""}. Open details`;
     case "cloud":
-      return `Where AI runs: in the cloud${state.running ? ", working" : ""}. Open details`;
+      return `. Where AI runs${state.running ? ", working" : ""}. Open details`;
     case "offline":
-      return "Offline. Open details";
+      return ". Open details";
     case "downloading":
-      return `Setting up offline tutoring, ${state.percent} percent. Open details`;
+      return ". Offline tutoring is downloading. Open details";
   }
 }
