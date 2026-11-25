@@ -137,7 +137,7 @@ export function verdictEvent(v: ResolvedVerdict, state: PackState, packKey: stri
 /** A message that asks something: ends in "?" or opens with a question word. */
 export function looksLikeQuestion(message: string): boolean {
   const m = message.trim();
-  return m.endsWith("?") || /^(why|how|what|when|where|who|which|can|could|should|would|is|are|do|does|did|explain|tell me|show me)\b/i.test(m);
+  return /[?？؟]$/.test(m) || /^(why|how|what|when|where|who|which|can|could|should|would|is|are|do|does|did|explain|tell me|show me)\b/i.test(m);
 }
 
 /**
@@ -151,6 +151,8 @@ export function isAnswerTurn(mode: string, history: readonly { role: "user" | "t
   const hasEquals = message.includes("=");
   const hasNumber = /\d/.test(message);
   if (mode === "check") return asks ? hasEquals : hasEquals || hasNumber;
+  // "ok", "thanks", "next" answer nothing.
+  if (/^(ok(ay)?|thanks?|thank you|next|go|yes|no|sure|cool|got it|continue)[.!\s]*$/i.test(message.trim())) return false;
   if (mode === "quiz") return history.some((m) => m.role === "tutor") && (!asks || hasEquals || hasNumber);
   return false;
 }

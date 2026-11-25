@@ -77,6 +77,12 @@ describe("tutor verdicts", () => {
       expect(isAnswerTurn("quiz", asked, q)).toBe(false);
     }
   });
+  it("ignores acknowledgements and questions in other scripts", () => {
+    const asked = [{ role: "user" as const }, { role: "tutor" as const }];
+    for (const m of ["ok", "Thanks!", "next", "got it"]) expect(isAnswerTurn("quiz", asked, m)).toBe(false);
+    expect(isAnswerTurn("check", [], "为什么要两边都减3？")).toBe(false);
+    expect(isAnswerTurn("check", [], "لماذا نطرح 3؟")).toBe(false);
+  });
   it("needs working in Check my work, and counts it when it has an equation or a number", () => {
     expect(isAnswerTurn("check", [], "3x + 5 = 20, so 3x = 15, so x = 5")).toBe(true);
     expect(isAnswerTurn("check", [], "I subtract then divide")).toBe(false);
