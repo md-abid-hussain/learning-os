@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_MODELS } from "./firebaseAdapter";
-import { parseModelNames } from "./remoteSettings";
+import { parseModelNames, parsePacing } from "./remoteSettings";
 
 const from = (values: Record<string, string>) => (key: string) => values[key];
 
@@ -22,5 +22,14 @@ describe("model names from Remote Config", () => {
   it("trims whitespace and rejects anything that could change the request path", () => {
     expect(parseModelNames(from({ model_cloud_fast: " gemini-3.5-flash " })).cloudFast).toBe("gemini-3.5-flash");
     expect(parseModelNames(from({ model_cloud_fast: "../../evil" })).cloudFast).toBe(DEFAULT_MODELS.cloudFast);
+  });
+});
+
+describe("parsePacing", () => {
+  it("reads good values, clamps wild ones and keeps the defaults for junk", () => {
+    expect(parsePacing((key) => ({ cloud_max_concurrent: "2", cloud_requests_per_minute: "20" })[key])).toEqual({ maxConcurrent: 2, perMinute: 20 });
+    expect(parsePacing((key) => ({ cloud_max_concurrent: "0", cloud_requests_per_minute: "100000" })[key])).toEqual({ maxConcurrent: 1, perMinute: 600 });
+    expect(parsePacing(() => undefined)).toEqual({ maxConcurrent: 3, perMinute: 12 });
+    expect(parsePacing(() => "many")).toEqual({ maxConcurrent: 3, perMinute: 12 });
   });
 });
