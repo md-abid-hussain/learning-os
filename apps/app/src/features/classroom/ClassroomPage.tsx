@@ -15,6 +15,7 @@ import { AssignPanel, MyAssignments } from "./ui/AssignPanel";
 import { InvitePanel } from "./ui/InvitePanel";
 import { InsightsPanel } from "./ui/InsightsPanel";
 import { MyTests, TestsPanel } from "./ui/TestsPanel";
+import { PolicyNotice, PolicyPanel } from "./ui/PolicyPanel";
 import { PeoplePanel } from "./ui/PeoplePanel";
 import type { Firestore } from "firebase/firestore";
 
@@ -108,6 +109,7 @@ function ClassBody({ cls, onLeft }: { cls: ClassView; onLeft(): void }) {
         <h2 className="font-serif text-h3">{membership.name}</h2>
         <Chip tone="outline">{ROLE_WORD[membership.role]}</Chip>
       </div>
+      <PolicyNotice classId={membership.id} />
       {isStaff(membership.role) ? (
         <>
           <AssignPanel cls={cls} />
@@ -115,6 +117,7 @@ function ClassBody({ cls, onLeft }: { cls: ClassView; onLeft(): void }) {
           <InsightsPanel cls={cls} />
           <InvitePanel cls={cls} />
           <PeoplePanel cls={cls} />
+          {(membership.role === "owner" || membership.role === "admin") && <PolicyPanel cls={cls} />}
         </>
       ) : (
         <>

@@ -146,15 +146,27 @@ const toKernelDevice = (status: DeviceStatus): DeviceState =>
   // A phone runs the phone web app with no on-device model, whatever the browser reports.
   isPhoneDevice ? "unavailable" : status === "ready" ? "ready" : status === "downloading" ? "downloading" : "unavailable";
 
+/** Class policy (Classroom): device-only and the per-learner daily cloud limit of the class being worked on. Set once at start-up by the Classroom feature. */
+let policyProvider: (() => { policyDeviceOnly: boolean; cloudBudgetExhausted: boolean }) | null = null;
+export function setPolicyProvider(provider: (() => { policyDeviceOnly: boolean; cloudBudgetExhausted: boolean }) | null): void {
+  policyProvider = provider;
+}
+
+/** A task made while a device-only class policy applies is marked device-only, and stays so in the queue. */
+export function stampPolicy<T extends Task>(task: T): T {
+  return policyProvider?.().policyDeviceOnly && task.privacy !== "device-only" ? { ...task, privacy: "device-only" } : task;
+}
+
 /** What the Kernel sees: the workspace's policy (device-only, the advisory daily cloud limit), read live on every call. */
 function currentEnv(): Env {
+  const policy = policyProvider?.();
   return {
     platform: "web",
     online: state.online,
     device: toKernelDevice(state.device),
     deviceSpeed: state.deviceSpeed,
-    policyDeviceOnly: false,
-    cloudBudgetExhausted: cloudRunsToday(Date.now()) >= DAILY_CLOUD_ALLOWANCE,
+    policyDeviceOnly: policy?.policyDeviceOnly ?? false,
+    cloudBudgetExhausted: cloudRunsToday(Date.now()) >= DAILY_CLOUD_ALLOWANCE || (policy?.cloudBudgetExhausted ?? false),
     routePref: forcedPref ?? state.routePref,
     // This browser's switches over Remote Config's over the policy table, already checked against the hard limits.
     starts: currentStarts(),
@@ -240,7 +252,7 @@ export function getKernel(): Kernel | null {
   adapter = createFirebaseAdapter(services.ai, currentModels, { creditsAi: getCreditsAI() ?? undefined });
   // Remote Config (model names, start switches) loads in the background; until it does, the code defaults apply.
   void loadRemoteSettings();
-  kernel = createKernel({
+  const raw = createKernel({
     adapter,
     env: currentEnv,
     queue,
@@ -267,6 +279,9 @@ export function getKernel(): Kernel | null {
       set(patch);
     },
   });
+  // Every task is stamped with the class policy at the moment it is made, so a task that waits in the queue (or is restored
+  // after a restart) is still device-only when it finally runs, wherever the person is by then.
+  kernel = { ...raw, plan: (task) => raw.plan(stampPolicy(task)), canEscalate: (task, reason) => raw.canEscalate(stampPolicy(task), reason), run: (task, onChunk) => raw.run(stampPolicy(task), onChunk) };
   return kernel;
 }
 
