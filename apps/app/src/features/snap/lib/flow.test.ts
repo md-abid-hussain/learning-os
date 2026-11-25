@@ -278,10 +278,16 @@ describe("units", () => {
     expect(normalizeUnit("Meters")).toBe("m");
     expect(normalizeUnit("m / s")).toBe("m/s");
     expect(normalizeUnit("meters per second")).toBe("m/s");
+    expect(normalizeUnit("percent")).toBe("%");
     expect(normalizeUnit("ms")).toBe("ms");
     expect(unitsDisagree("cm", "m")).toBe(true);
     expect(unitsDisagree("m", "meters")).toBe(false);
-    expect(unitsDisagree("m s^-1", "m/s")).toBe(false);
     expect(unitsDisagree(null, "m")).toBe(false);
+  });
+  it.each([
+    ["mL", "milliliters"], ["m²", "square meters"], ["m/s²", "meters per second squared"], ["kg m/s²", "newtons"], ["°C", "degrees Celsius"], ["mol", "moles"],
+    ["Hz", "hertz"], ["kJ", "kilojoules"], ["Pa", "pascals"], ["K", "kelvin"], ["km/h", "kph"], ["mph", "miles per hour"], ["feet", "ft"], ["unit", "units"], ["Ω", "ohms"], ["$", "dollars"], ["%", "percent"], ["m s^-1", "m/s"],
+  ])("never calls %s against %s a disagreement (unknown or equal units)", (a, b) => {
+    expect(unitsDisagree(a, b)).toBe(false);
   });
 });

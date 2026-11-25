@@ -11,6 +11,9 @@ describe("stateFinalAnswer", () => {
     "Notice the units: the speed is given in km/h but the time is in minutes.",
     "Check that 2x + 1 is the same shape as the expression in the question.",
     "Take 4 from both sides and you get 3(x − 2) = 15. What undoes the 3?",
+    "Add them, then you get 2 equations in 2 unknowns.",
+    "You end up with 3 steps to follow.",
+    "We get 2 triangles that share a side.",
     "Subtracting gives you 15 on the right, then divide: 15 / 3.",
   ])("lets a hint that only points the way through: %s", (hint) => {
     expect(stateFinalAnswer(hint)).toBe(false);
@@ -31,6 +34,10 @@ describe("stateFinalAnswer", () => {
     "That gives you 7 in the end.",
     "It comes to 7 m/s.",
     "Which gives 7.",
+    "You'll get 19.",
+    "That's 19 in total.",
+    "It equals 19.",
+    "This makes 19.",
   ])("refuses a hint that states the final answer: %s", (hint) => {
     expect(stateFinalAnswer(hint)).toBe(true);
   });

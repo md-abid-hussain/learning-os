@@ -132,7 +132,7 @@ export function createSnapSession(deps: SessionDeps) {
     snaps.set(id, blank(id, { source: "photo", photo, photoUrl, stage: "reading" }));
     emit();
     // The page opens on "Reading…" at once; the reading finishes behind it (`idle` waits for it).
-    reads.set(id, read(id));
+    reads.set(id, read(id).catch(() => patch(id, { stage: "failed" })).finally(() => void reads.delete(id)));
     return id;
   }
 
