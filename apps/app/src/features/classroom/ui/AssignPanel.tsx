@@ -10,6 +10,7 @@ import { deleteAssignment, listAssignments, listMyAssignments, type AssignmentRo
 import { assignUnits, listAssignable, packTitles, pullAssigned } from "../lib/classPacks";
 import { groupMessage, useLoad } from "../lib/useLoad";
 import type { ClassView } from "../ClassroomPage";
+import { ProgressNotice } from "./ProgressNotice";
 import { Select } from "./Select";
 
 const due = (ms: number | null) => (ms ? `Due ${new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short" })}` : "No due date");
@@ -187,6 +188,7 @@ export function MyAssignments({ cls }: { cls: ClassView }) {
           </button>
         )}
       </div>
+      <ProgressNotice />
       <ul className="divide-y divide-line rounded-card border border-line bg-surface">
         {rows.load.value.map((a) => (
           <li key={a.id} className="flex items-center justify-between gap-2 px-4 py-3">
