@@ -123,6 +123,11 @@ export interface TaskSpec {
   queueIfOffline?: boolean;
   /** What the task reads from the learner's material: how many tokens, and whether it is picked passages or the whole scope. */
   scope?: { tokens: number; kind: "passages" | "whole" };
+  /**
+   * "fast" asks for the fast cloud model (flash-lite) in place of the smart or deep one: a last resort when the bigger
+   * model stayed busy. It never changes where a task runs, only which cloud model; tools and speech keep their own.
+   */
+  cloudTier?: "fast";
   /** A label for the tutor's mode. Routing stays in the profile; the planner and the trace read it. */
   mode?: TutorMode;
 }
@@ -323,6 +328,8 @@ export interface Trace {
   latencyMs: number;
   inTokensEst: number;
   outTokensEst: number;
+  /** Set when the task asked for the fast cloud model because the bigger one stayed busy ("answered on the fast model"). */
+  cloudTier?: "fast";
   /** Model calls made for this task (more than one after a retry on 429 or 503). */
   attempts?: number;
   /** Set when the cloud call was retried after a busy or failing server: how many retries, and how long the Kernel waited between them. */

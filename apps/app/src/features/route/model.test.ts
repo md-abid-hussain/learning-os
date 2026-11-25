@@ -40,6 +40,9 @@ describe("wording", () => {
     expect(reasonSentence(trace)).toContain("Retried 2×, after waiting 9 s.");
     expect(reasonSentence({ ...trace, retries: undefined })).not.toContain("Retried");
   });
+  it("says when the fast model stood in", () => {
+    expect(reasonSentence({ target: "cloud", reason: "needs-cloud-capability", needs: ["long-output"], cloudTier: "fast" })).toContain("Built on the fast model");
+  });
   it("formats times", () => {
     expect(formatMs(340)).toBe("340 ms");
     expect(formatMs(1234)).toBe("1.2 s");
