@@ -1,5 +1,5 @@
 import { extractJson, type Trace } from "@learning-os/kernel";
-import { onQueuedJobDone } from "@/kernel/runtime";
+import { onQueuedJobDone, onSessionCleared } from "@/kernel/runtime";
 import { parseQueuedCheck, type TeachBackResult } from "./teachback";
 
 /**
@@ -50,3 +50,9 @@ export function rememberQueuedCheck(key: string, entry: QueuedCheck): void {
 export function forgetQueuedCheck(key: string): void {
   if (entries.delete(key)) emit();
 }
+
+/** Sign-out and a change of person: nothing one person had waiting (their explanation, their result) is shown to the next. */
+onSessionCleared(() => {
+  entries.clear();
+  emit();
+});

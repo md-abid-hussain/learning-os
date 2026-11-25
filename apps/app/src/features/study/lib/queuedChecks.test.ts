@@ -2,7 +2,12 @@ import type { DoneResult, QueuedJob } from "@learning-os/kernel";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 let hear: ((job: QueuedJob, done: DoneResult) => void) | null = null;
+let cleared: (() => void) | null = null;
 vi.mock("@/kernel/runtime", () => ({
+  onSessionCleared: (listener: () => void) => {
+    cleared = listener;
+    return () => undefined;
+  },
   onQueuedJobDone: (listener: (job: QueuedJob, done: DoneResult) => void) => {
     hear = listener;
     return () => undefined;
@@ -37,6 +42,11 @@ describe("queued teach-back checks", () => {
     hear!(job("j2"), done("not json"));
     expect(queuedCheck("p.c")?.failed).toBe(true);
     forgetQueuedCheck("p.c");
+    expect(queuedCheck("p.c")).toBeUndefined();
+  });
+  it("are all dropped when the session is cleared (sign-out, another person)", () => {
+    rememberQueuedCheck("p.c", { jobId: "j3", explanation: EXPLANATION, keyPoints: POINTS });
+    cleared!();
     expect(queuedCheck("p.c")).toBeUndefined();
   });
 });
