@@ -28,7 +28,7 @@ export function ProductMark({ className }: { className?: string }) {
 export function Wordmark({ className }: { className?: string }) {
   return (
     <span className={cn("inline-flex items-baseline gap-1.5 leading-none", className)}>
-      <span className="font-serif text-[24px] tracking-[-0.01em]">Learning</span>
+      <span className="font-serif text-[24px] tracking-[-0.01em]">Learning</span>{" "}
       <span className="font-mono text-[11px] font-medium tracking-[0.14em] text-ink-2">OS</span>
     </span>
   );

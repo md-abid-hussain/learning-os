@@ -104,7 +104,7 @@ export function Compare() {
       </div>
 
       {done.length > 0 && (
-        <div className="overflow-x-auto rounded-card border border-line">
+        <div tabIndex={0} role="region" aria-label="Timings" className="overflow-x-auto rounded-card border border-line">
           <table className="w-full min-w-[480px] text-left text-small">
             <thead>
               <tr className="bg-surface-2">
