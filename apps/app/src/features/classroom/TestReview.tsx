@@ -13,7 +13,7 @@ import { validMark } from "./exam/scoring";
 import { confirmMark, listSubmissions, type SubmissionRow } from "./exam/tests";
 import { useTest } from "./exam/useTest";
 import { usePerson } from "./lib/classes";
-import { listMembers, type MemberRow } from "./lib/groups";
+import { listMembers, memberLabel, type MemberRow } from "./lib/groups";
 import { groupMessage, useLoad } from "./lib/useLoad";
 import { toast } from "sonner";
 
@@ -44,7 +44,7 @@ export function Component() {
   const [busy, setBusy] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const item = queue?.find((x) => x.id === current) ?? queue?.[0] ?? null;
-  const nameOf = (uid: string) => (members.load.status === "ready" ? members.load.value.find((m) => m.uid === uid)?.displayName : undefined) ?? "A learner";
+  const nameOf = (uid: string) => memberLabel(members.load.status === "ready" ? members.load.value.find((m) => m.uid === uid)?.displayName : undefined);
   const first = (uid: string) => {
     const name = members.load.status === "ready" ? members.load.value.find((m) => m.uid === uid)?.displayName : undefined;
     return name ? name.split(" ")[0]! : "The learner";

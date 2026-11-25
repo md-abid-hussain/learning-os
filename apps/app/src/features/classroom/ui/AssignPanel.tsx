@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { db as device } from "@/data/db";
 import { cn } from "@/lib/utils";
-import { deleteAssignment, listAssignments, listMyAssignments, type AssignmentRow } from "../lib/assignments";
+import { deleteAssignment, listAssignments, listMyAssignments, oneRowPerUnit, type AssignmentRow } from "../lib/assignments";
 import { assignUnits, listAssignable, packTitles, pullAssigned } from "../lib/classPacks";
 import { groupMessage, useLoad } from "../lib/useLoad";
 import type { ClassView } from "../ClassroomPage";
@@ -66,10 +66,10 @@ export function AssignPanel({ cls }: { cls: ClassView }) {
       setBusy(false);
     }
   }
-  async function remove(a: AssignmentRow) {
+  async function remove(a: AssignmentRow & { ids: string[] }) {
     if (!db) return;
     try {
-      await deleteAssignment(db, membership.id, a.id);
+      for (const id of a.ids) await deleteAssignment(db, membership.id, id);
       toast("Assignment removed");
       setTick((t) => t + 1);
     } catch (e) {
@@ -133,10 +133,10 @@ export function AssignPanel({ cls }: { cls: ClassView }) {
       {rows.load.status === "ready" && rows.load.value.length > 0 && (
         <details className="rounded-card border border-line bg-surface">
           <summary className="flex min-h-11 cursor-pointer items-center justify-between px-4 text-small font-medium">
-            Assigned <Chip tone="neutral">{rows.load.value.length}</Chip>
+            Assigned <Chip tone="neutral">{oneRowPerUnit(rows.load.value).length}</Chip>
           </summary>
           <ul className="divide-y divide-line border-t border-line">
-            {rows.load.value.map((a) => (
+            {oneRowPerUnit(rows.load.value).map((a) => (
               <li key={a.id} className="flex items-center justify-between gap-2 px-4 py-2.5">
                 <div className="min-w-0">
                   <p className="truncate text-small font-medium">{titles[a.packId] ?? "A unit"}</p>
@@ -190,7 +190,7 @@ export function MyAssignments({ cls }: { cls: ClassView }) {
       </div>
       <ProgressNotice />
       <ul className="divide-y divide-line rounded-card border border-line bg-surface">
-        {rows.load.value.map((a) => (
+        {oneRowPerUnit(rows.load.value).map((a) => (
           <li key={a.id} className="flex items-center justify-between gap-2 px-4 py-3">
             <div className="min-w-0">
               <p className="truncate text-small font-medium">{titles[a.packId] ?? "A unit"}</p>

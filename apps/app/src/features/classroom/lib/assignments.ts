@@ -35,6 +35,20 @@ export interface AssignmentRow {
   createdAt: number | null;
 }
 
+/**
+ * One row per unit. Assigning a unit again leaves a second assignment document, and the list showed the unit twice. The newest
+ * stays (the list is newest first); `ids` holds every document of the unit, so removing the row removes them all.
+ */
+export function oneRowPerUnit<T extends { id: string; packId: string }>(rows: readonly T[]): (T & { ids: string[] })[] {
+  const byPack = new Map<string, T & { ids: string[] }>();
+  for (const row of rows) {
+    const seen = byPack.get(row.packId);
+    if (seen) seen.ids.push(row.id);
+    else byPack.set(row.packId, { ...row, ids: [row.id] });
+  }
+  return [...byPack.values()];
+}
+
 /** Every assignment of the workspace (staff). */
 export function listAssignments(db: Firestore, workspaceId: string): Promise<AssignmentRow[]> {
   return run(async () => {
