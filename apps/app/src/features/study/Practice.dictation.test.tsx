@@ -8,6 +8,7 @@ import sample from "./lib/fixtures/sample-math-8.json";
 import { stateFrom } from "./lib/testing";
 
 const pack = PackSchema.parse(sample);
+vi.mock("./lib/useStudyDeps", () => ({ useUid: () => "test-uid" }));
 vi.mock("./PackLayout", () => ({ usePack: () => ({ pack, base: "/study/p", state: stateFrom([]), record: vi.fn(async () => ({})) }) }));
 vi.mock("@/kernel/runtime", () => ({ trackedKernel: () => null, getKernel: () => null, useRuntime: () => ({ online: true, device: "ready" }) }));
 vi.mock("@/features/voice/MicButton", () => ({

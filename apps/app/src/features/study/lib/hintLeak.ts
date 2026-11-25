@@ -117,3 +117,8 @@ export function chooseHint(
   }
   return null;
 }
+
+/** The pack's hints that are safe to show: one that leaks the key (a bad pack) is never offered, whatever its rung. */
+export function safeLadder(question: Pick<Question, "type" | "options" | "answer" | "hintLadder">): string[] {
+  return question.hintLadder.filter((rung) => !leaksAnswer(rung, question));
+}
