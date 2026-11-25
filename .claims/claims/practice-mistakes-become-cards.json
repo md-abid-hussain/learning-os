@@ -21,10 +21,20 @@
       "kind": "text",
       "path": "docs/design/screen-specs.md",
       "rev": 1,
-      "note": "Cards empty state spec",
       "anchor": "A wrong answer in practice becomes a card automatically.",
-      "line": 1659
+      "line": 1659,
+      "note": "Cards empty state spec"
+    },
+    {
+      "id": "m3",
+      "kind": "code",
+      "path": "apps/app/src/features/tutor/TutorPage.tsx",
+      "rev": 1,
+      "note": "tutor verdict line (#120)",
+      "anchor": "missed, now a card",
+      "line": 116,
+      "block": "0368cb0a4dca"
     }
   ],
-  "next": 3
+  "next": 4
 }

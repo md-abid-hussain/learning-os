@@ -24,7 +24,7 @@
       "path": "PLAN.md",
       "rev": 1,
       "anchor": "LICENSE (Apache-2.0), README.md",
-      "line": 220
+      "line": 223
     },
     {
       "id": "m2",
@@ -32,7 +32,7 @@
       "path": "PLAN.md",
       "rev": 1,
       "anchor": "Public GitHub repo, Apache-2.0 license visible in About",
-      "line": 293
+      "line": 296
     },
     {
       "id": "m3",
@@ -40,7 +40,7 @@
       "path": "PLAN.md",
       "rev": 1,
       "anchor": "Demo video ≤3 min on YouTube (public, English)",
-      "line": 295
+      "line": 298
     },
     {
       "id": "m4",
@@ -48,7 +48,7 @@
       "path": "docs/architecture/system-design.md",
       "rev": 1,
       "anchor": "Apache-2.0, README with setup, emulator config",
-      "line": 345
+      "line": 377
     },
     {
       "id": "m5",
@@ -64,16 +64,16 @@
       "path": "docs/design/design-system.md",
       "rev": 1,
       "anchor": "## 7. Accessibility requirements (WCAG 2.1 AA)",
-      "line": 203
+      "line": 734
     },
     {
       "id": "m7",
       "kind": "text",
       "path": "README.md",
       "rev": 1,
-      "note": "licence not yet present as a file",
-      "anchor": "Apache-2.0. The `LICENSE` file is added before the repository is published.",
-      "line": 54
+      "anchor": "Apache-2.0. See [LICENSE](LICENSE).",
+      "line": 104,
+      "note": "licence not yet present as a file"
     }
   ],
   "next": 8,

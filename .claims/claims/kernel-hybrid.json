@@ -80,7 +80,7 @@
       "kind": "text",
       "path": "README.md",
       "rev": 1,
-      "anchor": "Every AI call goes through one Kernel built on the Firebase AI Logic SDK.",
+      "anchor": "Every AI call, from every screen, goes through one Kernel built on the Firebase AI Logic SDK (`packages/kernel`).",
       "line": 13
     },
     {
@@ -125,28 +125,46 @@
       "kind": "text",
       "path": "apps/app/src/features/welcome/WelcomePage.tsx",
       "rev": 1,
-      "note": "landing hybrid section",
       "anchor": "Every AI call goes through one Kernel built on Firebase AI Logic, and the route chip tells you where each answer ran.",
-      "line": 120
+      "line": 120,
+      "note": "landing hybrid section"
     },
     {
       "id": "m18",
       "kind": "text",
       "path": "apps/app/src/features/welcome/WelcomePage.tsx",
       "rev": 1,
-      "note": "landing hero",
       "anchor": "The tutor answers on your device when it can, and in the cloud when it can't.",
-      "line": 63
+      "line": 63,
+      "note": "landing hero"
     },
     {
       "id": "m19",
       "kind": "text",
       "path": "apps/app/pwa.config.ts",
       "rev": 1,
-      "note": "PWA manifest description",
       "anchor": "Paste your syllabus, get a course. The tutor answers on your device when it can, and in the cloud when it can't.",
-      "line": 19
+      "line": 19,
+      "note": "PWA manifest description"
+    },
+    {
+      "id": "m20",
+      "kind": "text",
+      "path": "README.md",
+      "rev": 1,
+      "note": "README four modes (#124)",
+      "anchor": "The Kernel uses all four Firebase AI Logic modes: prefer on-device, only on-device, prefer cloud, and only cloud.",
+      "line": 14
+    },
+    {
+      "id": "m21",
+      "kind": "text",
+      "path": "docs/JUDGES.md",
+      "rev": 1,
+      "note": "judge guide (#124)",
+      "anchor": "the app shows which, and you can run it the other way",
+      "line": 3
     }
   ],
-  "next": 20
+  "next": 22
 }

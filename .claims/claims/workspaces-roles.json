@@ -58,7 +58,7 @@
       "path": "docs/architecture/system-design.md",
       "rev": 1,
       "anchor": "role: owner|admin|teacher|learner, batchIds[], inviteCode",
-      "line": 194
+      "line": 200
     },
     {
       "id": "m6",
@@ -94,7 +94,7 @@
       "path": "firestore.rules",
       "rev": 1,
       "anchor": "data.role in ['owner', 'admin', 'teacher', 'learner'] &&",
-      "line": 97,
+      "line": 307,
       "block": "a5124680ad7d",
       "note": "roles enforced by the security rules"
     },
@@ -113,9 +113,18 @@
       "path": "README.md",
       "rev": 1,
       "anchor": "Enable Authentication (Google, Anonymous and Email link)",
-      "line": 45,
+      "line": 46,
       "note": "setup steps"
+    },
+    {
+      "id": "m15",
+      "kind": "text",
+      "path": "README.md",
+      "rev": 1,
+      "note": "README (#124)",
+      "anchor": "One account can belong to many workspaces (Personal, Group, Organisation) with four roles: Owner, Admin, Teacher, Learner.",
+      "line": 16
     }
   ],
-  "next": 15
+  "next": 16
 }

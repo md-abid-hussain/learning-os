@@ -122,7 +122,7 @@
       "path": "README.md",
       "rev": 1,
       "anchor": "The app runs on Firebase's free Spark plan with no application server.",
-      "line": 14
+      "line": 17
     },
     {
       "id": "m14",
@@ -138,10 +138,28 @@
       "kind": "text",
       "path": "apps/app/src/features/welcome/content.ts",
       "rev": 1,
-      "note": "landing FAQ",
       "anchor": "There is no application server. Learning OS runs on Firebase's free Spark plan, with every AI call going through Firebase AI Logic and protected by App Check.",
-      "line": 41
+      "line": 41,
+      "note": "landing FAQ"
+    },
+    {
+      "id": "m20",
+      "kind": "text",
+      "path": "README.md",
+      "rev": 1,
+      "note": "README (#124)",
+      "anchor": "The app runs on Firebase's free Spark plan with no application server. App Check is enforced for AI calls.",
+      "line": 17
+    },
+    {
+      "id": "m21",
+      "kind": "text",
+      "path": "README.md",
+      "rev": 1,
+      "note": "README (#124)",
+      "anchor": "Cloud budget limits are advisory and applied by the app, because there is no server.",
+      "line": 88
     }
   ],
-  "next": 20
+  "next": 22
 }
