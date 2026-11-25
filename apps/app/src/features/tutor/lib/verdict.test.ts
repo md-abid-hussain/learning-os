@@ -86,7 +86,11 @@ describe("tutor verdicts", () => {
   it("needs working in Check my work, and counts it when it has an equation or a number", () => {
     expect(isAnswerTurn("check", [], "3x + 5 = 20, so 3x = 15, so x = 5")).toBe(true);
     expect(isAnswerTurn("check", [], "I subtract then divide")).toBe(false);
-    expect(isAnswerTurn("check", [], "I got 5")).toBe(true);
+    expect(isAnswerTurn("check", [], "I got 5")).toBe(false);
+    expect(isAnswerTurn("check", [], "check problem 3")).toBe(false);
+    expect(isAnswerTurn("check", [], "I don't get step 2")).toBe(false);
+    expect(isAnswerTurn("check", [], "3x + 5 so 3x")).toBe(true);
+    expect(isAnswerTurn("check", [], "2 * 4 gives 8")).toBe(true);
     expect(isAnswerTurn("check", [], "Is x = 5 right?")).toBe(true);
   });
   it("counts a Quiz me reply only after the tutor has asked, and not in other modes", () => {
