@@ -29,7 +29,8 @@ const content = (text: string): string[] => words(text).filter((w) => w.length >
  */
 export function isBadReply(reply: string, question: string, context: string): boolean {
   const clean = reply.replace(/\[p\d+\]/gi, "").trim();
-  if (clean.length < 8 || isEcho(reply, question)) return true;
+  // A bare "x = 5" or "No." is a real answer; only a scrap of no letters and no digits is not.
+  if (clean.length === 0 || (clean.length < 8 && !/[\p{L}\p{N}]/u.test(clean)) || isEcho(reply, question)) return true;
   const mine = content(reply);
   if (mine.length < 8) return false;
   const known = new Set([...content(question), ...content(context)]);

@@ -22,13 +22,14 @@ describe("an unusable reply from an overflowed model", () => {
   const context = "Subtracting the same amount from both sides keeps the equation balanced so the variable can be isolated.";
   it("catches empty, scrap, echo and off-topic text", () => {
     expect(isBadReply("", q, context)).toBe(true);
-    expect(isBadReply("ok.", q, context)).toBe(true);
+    expect(isBadReply(".", q, context)).toBe(true);
     expect(isBadReply(q, q, context)).toBe(true);
     expect(isBadReply("The quarterly marketing budget exceeded projections across several regional divisions last autumn.", q, context)).toBe(true);
   });
   it("keeps a real answer, a short one, and one from general knowledge", () => {
     expect(isBadReply("Because it keeps the equation balanced [P1].", q, context)).toBe(false);
     expect(isBadReply("To keep it equal.", q, context)).toBe(false);
+    for (const short of ["No.", "x = 5", "42", "Yes [P1]"]) expect(isBadReply(short, "Is x = 5?", context)).toBe(false);
     expect(isBadReply("Doing the same thing to both sides never changes the solution, which is why subtracting from both sides is allowed.", q, "")).toBe(false);
   });
 });

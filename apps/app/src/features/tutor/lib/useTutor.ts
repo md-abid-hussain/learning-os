@@ -13,7 +13,7 @@ import { useStudyDeps, useUid } from "@/features/study/lib/useStudyDeps";
 import { getEnv, runOtherWay, runTask, trackedKernel } from "@/kernel/runtime";
 import { indexMaterial, loadMaterial, pinChoices } from "./material";
 import { buildTurnTask, planTurn, recentHistory, visualTask, type VisualKind } from "./turn";
-import { DEVICE_COULD_NOT, isBadReply } from "./echo";
+import { DEVICE_COULD_NOT, isBadReply, isEcho } from "./echo";
 import { deviceSizedTurn, ranWholeOnDevice } from "./replan";
 import { cleanSummary, planSummary, summaryKey, summaryTask, uncovered } from "./summary";
 import { candidateConcepts, isAnswerTurn, resolveVerdicts, verdictEvent, verdictTask, VerdictSchema } from "./verdict";
@@ -129,13 +129,14 @@ export function useTutor(courseId: string | null) {
         setPending({ phase: "answering", target: plan.target ?? "cloud", text: "", sources: sent.length });
         const onChunk = (chunk: string) => setPending((p) => (p?.phase === "answering" ? { ...p, text: p.text + chunk } : p));
         let result = await runTask({ ...task, signal: controller.signal }, onChunk);
-        const material_ = sent.map((s) => s.passage.text).join(" ");
+        // The first check is against everything sent, so it mostly catches empty, scrap and echo; the last one is against what the answer was really given.
+        const sentText = sent.map((s) => s.passage.text).join(" ");
         if (result.status !== "done") {
           setPending({ phase: "failed", reason: "You are offline and this needs the cloud. Ask again when you are back online." });
           return;
         }
         // The whole course went to the cloud, which could not take it, and the device answered with it: if that answer is unusable, ask the device again with a prompt it can hold (no cloud retry: the cloud already failed).
-        if (ranWholeOnDevice(plan.shape, result.trace.target) && isBadReply(result.text, question, material_)) {
+        if (ranWholeOnDevice(plan.shape, result.trace.target) && isBadReply(result.text, question, sentText)) {
           const ids = [...material.titles.keys()];
           const smaller = await deviceSizedTurn({
             turn: { mode, question, courseTitle: course?.title ?? null, weak, web, summary },
@@ -144,14 +145,19 @@ export function useTutor(courseId: string | null) {
             search: async (q, k) => (await rerankingRetriever(trackedKernel()).search(q, { k, scope: { sourceIds: ids }, signal: controller.signal })).map((h) => h.passage),
           });
           setPending({ phase: "answering", target: "device", text: "", sources: smaller.sent.length });
-          const again = await runTask({ ...smaller.task, signal: controller.signal }, onChunk);
-          if (again.status === "done") {
-            result = again;
-            sent = smaller.sent;
+          try {
+            const again = await runTask({ ...smaller.task, signal: controller.signal }, onChunk);
+            if (again.status === "done") {
+              result = again;
+              sent = smaller.sent;
+            }
+          } catch {
+            // No usable device model (not ready, too large): the failed answer is dropped below with the plain message.
+            if (controller.signal.aborted) return setPending(null);
           }
         }
         // A reply that only echoes the question (or is empty) is a failed device run: the cloud takes it when the policy allows, otherwise it is not saved as an answer.
-        else if (isBadReply(result.text, question, material_) && result.trace.target === "device") {
+        else if (isBadReply(result.text, question, sentText) && result.trace.target === "device") {
           const kernel = trackedKernel();
           if (kernel?.canEscalate(task, "invalid-output").escalate) {
             setPending({ phase: "answering", target: "cloud", text: "", sources: sent.length });
@@ -164,7 +170,8 @@ export function useTutor(courseId: string | null) {
             }
           }
         }
-        if (isBadReply(result.text, question, sent.map((s) => s.passage.text).join(" "))) {
+        const unusable = result.trace.target === "device" ? isBadReply(result.text, question, sent.map((s) => s.passage.text).join(" ")) : isEcho(result.text, question);
+        if (unusable) {
           setPending({ phase: "failed", reason: DEVICE_COULD_NOT });
           return;
         }
