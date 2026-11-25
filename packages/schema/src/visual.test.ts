@@ -332,6 +332,15 @@ describe("course, thread, message, job and citation records", () => {
     expect(SourceSchema.safeParse({ ...s, grounding: [{ uri: "https://example.com" }] }).success).toBe(true);
   });
 
+  it("keeps Google's Search suggestions markup on a source and a message, bounded", () => {
+    const s = { id: "s1", kind: "search", title: "t", createdAt: 1 };
+    expect(SourceSchema.safeParse({ ...s, searchEntry: "<div>chip</div>" }).success).toBe(true);
+    expect(SourceSchema.safeParse({ ...s, searchEntry: "x".repeat(8001) }).success).toBe(false);
+    const m = { id: "m1", role: "tutor", text: "a", createdAt: 1 };
+    expect(MessageSchema.safeParse({ ...m, searchEntry: "<div>chip</div>" }).success).toBe(true);
+    expect(MessageSchema.safeParse({ ...m, searchEntry: "x".repeat(8001) }).success).toBe(false);
+  });
+
   it("fills thread defaults", () => {
     const t = ThreadSchema.parse({ id: "t1", updatedAt: 1 });
     expect(t).toMatchObject({ courseId: null, mode: "guide", scope: { course: true, web: false, sourceIds: [] }, summary: "" });
