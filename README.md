@@ -101,4 +101,4 @@ Full method, date and machine: [docs/validation/measured-2026-11-25.md](docs/val
 
 ## Licence
 
-Apache-2.0. The `LICENSE` file is added before the repository is published.
+Apache-2.0. See [LICENSE](LICENSE).
