@@ -189,4 +189,30 @@ describe("a pack assigned by several classes", () => {
     await expect(t.writeSummary(summary)).rejects.toThrow("boom");
     expect(mocks.setDoc).toHaveBeenCalledTimes(2);
   });
+
+describe("a class that keeps refusing the summary", () => {
+  const summary = { v: 1, modelVersion: 1, packId: "p_u~unit-1", asOf: 1, mastery: {}, counts: { events: 0 }, lastActive: null } as never;
+  it("is reported after three refusals in a row, and a success starts the count again", async () => {
+    const dropped: string[] = [];
+    mocks.getDocFromServer.mockResolvedValue({ exists: () => true });
+    const t = createFirestoreTransport({ db, uid: "u", workspaceOf: () => "gone", onWorkspaceDenied: (w) => dropped.push(w) });
+    mocks.setDoc.mockRejectedValue(denied);
+    for (let i = 0; i < 2; i += 1) await expect(t.writeSummary(summary)).rejects.toBe(denied);
+    mocks.setDoc.mockResolvedValueOnce(undefined);
+    await t.writeSummary(summary);
+    mocks.setDoc.mockRejectedValue(denied);
+    for (let i = 0; i < 2; i += 1) await expect(t.writeSummary(summary)).rejects.toBe(denied);
+    expect(dropped).toEqual([]);
+    await expect(t.writeSummary(summary)).rejects.toBe(denied);
+    expect(dropped).toEqual(["gone"]);
+  });
+  it("reports the first real fault, not a quiet one from another class", async () => {
+    mocks.getDocFromServer.mockResolvedValue({ exists: () => false });
+    const t = createFirestoreTransport({ db, uid: "u", workspaceOf: () => "c1", alsoIn: () => ["c1", "c2"] });
+    mocks.setDoc.mockReset();
+    mocks.setDoc.mockRejectedValueOnce(denied).mockRejectedValueOnce(new Error("boom"));
+    // c1: refused and the pack is missing there (quiet: nothing to report to yet); c2: a real failure.
+    await expect(t.writeSummary(summary)).rejects.toThrow("boom");
+  });
+});
 });

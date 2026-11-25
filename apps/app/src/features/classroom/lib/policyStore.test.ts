@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { clearMeter } from "@/kernel/shareMeter";
 import { getEnv, setPolicyProvider } from "@/kernel/runtime";
 import { cloudLimitReached, cloudRunsLeft, normalizePolicy } from "./policy";
-import { rememberClassPack } from "./classPackRegistry";
-import { activeClassId, classCloudToday, clearPolicies, kernelPolicy, noteCloudRun, setClassPolicy, setPolicyOwner } from "./policyStore";
+import { classesOfPack, forgetClass, rememberClassPack } from "./classPackRegistry";
+import { activeClassId, adoptCachedPolicy, cacheKey, classCloudToday, clearPolicies, getClassPolicy, kernelPolicy, noteCloudRun, pruneOldCounters, seedFromCache, setClassPolicy, setPolicyOwner } from "./policyStore";
 
 const at = (pathname: string, search = "") => ({ pathname, search });
 
@@ -109,5 +109,40 @@ describe("a task made on a device-only class stays device-only after the person 
     setPolicyProvider(() => kernelPolicy("w1"));
     const build = { kind: "unit.build", parts: [{ type: "text", text: "notes" }] } as never as Task;
     expect(stampPolicy(build).privacy).toBe("device-only");
+  });
+});
+
+describe("housekeeping of the class cache", () => {
+  it("removes the cloud counters of earlier days and keeps today's", () => {
+    const now = new Date(2026, 10, 25, 12).getTime();
+    localStorage.setItem("los.classcloud.u1.c1.2026-11-24", "4");
+    localStorage.setItem("los.classcloud.u1.c1.2026-11-25", "2");
+    localStorage.setItem("other.key", "x");
+    pruneOldCounters(now);
+    expect(localStorage.getItem("los.classcloud.u1.c1.2026-11-24")).toBeNull();
+    expect(localStorage.getItem("los.classcloud.u1.c1.2026-11-25")).toBe("2");
+    expect(localStorage.getItem("other.key")).toBe("x");
+  });
+
+  it("puts the policies kept on this device in memory before the class list loads, as the strictest role, then the list corrects the role", () => {
+    localStorage.setItem(cacheKey("c1"), JSON.stringify({ allowLinkSharing: false, deviceOnly: true }));
+    expect(getClassPolicy("c1")).toBeUndefined();
+    seedFromCache();
+    expect(getClassPolicy("c1")).toMatchObject({ role: "learner", policy: { deviceOnly: true } });
+    adoptCachedPolicy("c1", "teacher");
+    expect(getClassPolicy("c1")?.role).toBe("teacher");
+  });
+});
+
+describe("forgetClass", () => {
+  it("takes a class out of every pack's list, and removes a pack left with none", () => {
+    rememberClassPack("u1", "p1", "a");
+    rememberClassPack("u1", "p1", "b");
+    rememberClassPack("u1", "p2", "a");
+    rememberClassPack("u2", "p1", "a");
+    forgetClass("u1", "a");
+    expect(classesOfPack("u1", "p1")).toEqual(["b"]);
+    expect(classesOfPack("u1", "p2")).toEqual([]);
+    expect(classesOfPack("u2", "p1")).toEqual(["a"]);
   });
 });

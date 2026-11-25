@@ -33,3 +33,23 @@ export function rememberClassPack(uid: string, packId: string, classId: string):
 export function classOfPack(uid: string, packKey: string): string | null {
   return classesOfPack(uid, packKey).at(-1) ?? null;
 }
+
+/**
+ * Stop reporting to a class: it is taken out of every pack's list for this person. Used when the class keeps refusing the
+ * summary (the person was removed from it), so the same refusal is not met every round. A unit assigned again by the class
+ * (after the person rejoins) is recorded again when it is downloaded.
+ */
+export function forgetClass(uid: string, classId: string): void {
+  try {
+    const prefix = `los.classpack.${uid}.`;
+    for (let i = localStorage.length - 1; i >= 0; i -= 1) {
+      const k = localStorage.key(i);
+      if (!k || !k.startsWith(prefix)) continue;
+      const rest = classesOfPack(uid, k.slice(prefix.length)).filter((c) => c !== classId);
+      if (rest.length === 0) localStorage.removeItem(k);
+      else localStorage.setItem(k, JSON.stringify(rest));
+    }
+  } catch {
+    // Without storage nothing was remembered either.
+  }
+}
