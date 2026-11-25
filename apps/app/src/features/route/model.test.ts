@@ -35,6 +35,11 @@ describe("wording", () => {
     expect(needsPhrase(undefined)).toBeNull();
     expect(reasonSentence({ target: "cloud", reason: "needs-cloud-capability", needs: ["pdf"] })).toContain("read a PDF");
   });
+  it("says when the cloud call was retried", () => {
+    const trace = { target: "cloud" as const, reason: "no-local-model" as const, retries: { count: 2, waitedMs: 9000 } };
+    expect(reasonSentence(trace)).toContain("Retried 2×, after waiting 9 s.");
+    expect(reasonSentence({ ...trace, retries: undefined })).not.toContain("Retried");
+  });
   it("formats times", () => {
     expect(formatMs(340)).toBe("340 ms");
     expect(formatMs(1234)).toBe("1.2 s");

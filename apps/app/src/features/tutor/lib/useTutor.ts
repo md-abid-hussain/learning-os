@@ -13,6 +13,7 @@ import { useStudyDeps, useUid } from "@/features/study/lib/useStudyDeps";
 import { getEnv, runOtherWay, runTask, trackedKernel } from "@/kernel/runtime";
 import { indexMaterial, loadMaterial, pinChoices } from "./material";
 import { buildTurnTask, planTurn, recentHistory, visualTask, type VisualKind } from "./turn";
+import { cleanSummary, planSummary, summaryKey, summaryTask, uncovered } from "./summary";
 import { candidateConcepts, isAnswerTurn, resolveVerdicts, verdictEvent, verdictTask, VerdictSchema } from "./verdict";
 
 export type StoredMessage = Message & { threadId: string; taskId?: string };
@@ -88,6 +89,8 @@ export function useTutor(courseId: string | null) {
       await db.messages.put({ id: newId("m"), threadId, role: "user", text: question, blocks: [], citations: [], createdAt: Date.now() });
       setPending({ phase: "searching" });
       try {
+        const covered = ((await db.kv.get(summaryKey(threadId)))?.value as number | undefined) ?? 0;
+        const summary = (await db.threads.get(threadId))?.summary ?? "";
         const material = await loadMaterial(courseId, pinned);
         await indexMaterial(material);
         const plan = planTurn({
@@ -97,7 +100,8 @@ export function useTutor(courseId: string | null) {
           question,
           scopeTokens: material.tokens,
           passageCount: material.passages.length,
-          threadTokens: Math.ceil(history.reduce((n, m) => n + m.text.length, 0) / 4),
+          // What the device would carry: the summary and the messages it does not cover, not the whole thread.
+          threadTokens: Math.ceil((uncovered(history, covered).reduce((n, m) => n + m.text.length, summary.length)) / 4),
         });
         // Whole course for a cloud turn that can take it (no ranking, more accurate for broad questions); a few retrieved passages otherwise.
         let chosen = material.passages;
@@ -117,6 +121,7 @@ export function useTutor(courseId: string | null) {
           history: recentHistory(history, plan.target === "cloud" ? 8 : 2).map((m) => ({ role: m.role, text: m.text })),
           weak,
           web,
+          summary,
         });
         setPending({ phase: "answering", target: plan.target ?? "cloud", text: "", sources: sent.length });
         const result = await runTask({ ...task, signal: controller.signal }, (chunk) => setPending((p) => (p?.phase === "answering" ? { ...p, text: p.text + chunk } : p)));
@@ -148,6 +153,7 @@ export function useTutor(courseId: string | null) {
           const noted = await recordVerdicts({ courseId, uid, deps, asked, answer: question, reply: checked.text });
           if (noted.length > 0) setRecorded({ messageId, items: noted });
         }
+        if (!controller.signal.aborted) void summarise(threadId);
       } catch (error) {
         if (controller.signal.aborted) return setPending(null);
         setPending({ phase: "failed", reason: error instanceof Error ? error.message : "That did not work." });
@@ -178,9 +184,10 @@ export function useTutor(courseId: string | null) {
 
   const stop = () => abort.current?.abort();
   const clear = useCallback(async () => {
-    await db.transaction("rw", db.messages, db.threads, async () => {
+    await db.transaction("rw", db.messages, db.threads, db.kv, async () => {
       await db.messages.where("threadId").equals(threadId).delete();
       await db.threads.delete(threadId);
+      await db.kv.delete(summaryKey(threadId));
     });
     setPending(null);
   }, [threadId]);
@@ -188,6 +195,32 @@ export function useTutor(courseId: string | null) {
   const runOther = useCallback((message: StoredMessage, onChunk: (t: string) => void) => (message.taskId && message.trace ? runOtherWay({ taskId: message.taskId, target: message.trace.target } as Trace, onChunk) : Promise.resolve(null)), []);
 
   return useMemo(() => ({ messages: messages ?? [], loaded: messages !== undefined, titles: titles ?? new Map<string, string>(), pending, mode, setMode, web, toggleWeb, send, stop, clear, visualize, runOther, recorded, pinned, setPinned, choices: choices ?? [] }), [messages, titles, pending, mode, web, send, clear, visualize, runOther, recorded, pinned, choices]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
+/** Folds the settled older messages of a thread into its rolling summary, in the background and on the device first. Never throws. */
+async function summarise(threadId: string): Promise<void> {
+  const kernel = trackedKernel();
+  if (!kernel) return;
+  try {
+    const messages = (await db.messages.where("threadId").equals(threadId).sortBy("createdAt")) as StoredMessage[];
+    const covered = ((await db.kv.get(summaryKey(threadId)))?.value as number | undefined) ?? 0;
+    const plan = planSummary(messages, covered);
+    const thread = await db.threads.get(threadId);
+    if (!plan || !thread) return;
+    const result = await kernel.run(summaryTask(thread.summary, plan.fold));
+    if (result.status !== "done") return;
+    const text = cleanSummary(result.text);
+    if (!text) return;
+    // The thread may have been cleared while this ran: write only if it is still there.
+    await db.transaction("rw", db.threads, db.kv, async () => {
+      const now = await db.threads.get(threadId);
+      if (!now) return;
+      await db.threads.update(threadId, { summary: text });
+      await db.kv.put({ key: summaryKey(threadId), value: plan.through, updatedAt: Date.now() });
+    });
+  } catch {
+    // The summary is an optimisation: without it the turn simply carries its last few messages.
+  }
 }
 
 export interface Noted {

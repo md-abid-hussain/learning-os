@@ -17,6 +17,7 @@ import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
 import { VisualBlocks } from "@/visuals/VisualBlocks";
 import { useLiveQuery } from "dexie-react-hooks";
+import { dedupeCitations } from "@/features/library/lib/ask";
 import { useTutor, type StoredMessage } from "./lib/useTutor";
 import { MODE_INFO, VISUAL_KINDS, type VisualKind } from "./lib/turn";
 
@@ -202,6 +203,7 @@ function UserBubble({ text }: { text: string }) {
 
 function TutorMessage({ message, titles, tutor }: { message: StoredMessage; titles: Map<string, string>; tutor: ReturnType<typeof useTutor> }) {
   const trace = chipTrace(message);
+  const citations = dedupeCitations(message.citations);
   const [making, setMaking] = useState<VisualKind | null>(null);
   const [failed, setFailed] = useState(false);
   const [more, setMore] = useState(false);
@@ -232,9 +234,9 @@ function TutorMessage({ message, titles, tutor }: { message: StoredMessage; titl
       </div>
       {message.blocks.length > 0 && <VisualBlocks input={{ v: 1, blocks: message.blocks }} />}
       {message.citations.some((c) => c.webUrl) && <StoredSearchSuggestions id={message.id} />}
-      {message.citations.length > 0 && (
+      {citations.length > 0 && (
         <ul className="flex flex-wrap gap-2" aria-label="Sources">
-          {message.citations.map((c, i) => (
+          {citations.map((c, i) => (
             <li key={c.passageId}>
               {c.webUrl ? (
                 <a href={c.webUrl} target="_blank" rel="noreferrer noopener" className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line px-3 text-small hover:bg-surface-2">

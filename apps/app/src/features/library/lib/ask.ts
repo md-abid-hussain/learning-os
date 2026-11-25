@@ -47,6 +47,17 @@ export interface Answered {
  * Pull the [P#] marks out of an answer and keep only those that name a passage that was actually sent. A mark for anything
  * else is dropped from the citations and removed from the text, and the answer is marked "partly unverified".
  */
+/** One chip per passage (or web address): two labels that point at the same passage are one citation. First one wins. */
+export function dedupeCitations<T extends { passageId: string; webUrl?: string }>(citations: readonly T[]): T[] {
+  const seen = new Set<string>();
+  return citations.filter((c) => {
+    const key = c.webUrl ?? c.passageId;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 export function readCitations(answer: string, sent: readonly Sent[]): Answered {
   const byLabel = new Map(sent.map((s) => [s.label, s]));
   const claimed = [...answer.matchAll(/\[P(\d+)\]/g)].map((m) => `P${m[1]}`);
@@ -59,5 +70,5 @@ export function readCitations(answer: string, sent: readonly Sent[]): Answered {
   const sentences = answer.split(/(?<=[.!?])\s+/).filter((x) => x.trim().length > 20);
   const uncited = sentences.length > 0 && citations.length === 0;
   const text = answer.replace(/\[P(\d+)\]/g, (m, n: string) => (byLabel.has(`P${n}`) ? m : ""));
-  return { text, citations: citations as Answered["citations"], partlyUnverified: partlyUnverified || uncited };
+  return { text, citations: dedupeCitations(citations) as Answered["citations"], partlyUnverified: partlyUnverified || uncited };
 }
