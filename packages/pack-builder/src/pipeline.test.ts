@@ -232,6 +232,77 @@ describe("checkpoint and resume", () => {
   });
 });
 
+describe("fast-model fallback for sections", () => {
+  const busy = () => Object.assign(new Error("The model is experiencing high demand"), { status: 500 });
+
+  /** Make every section request on a class other than the fast one fail as busy; `fastFails` makes the fast one fail too. */
+  function busyUnlessFast(h: ReturnType<typeof setup>, fastFails = false) {
+    const original = h.adapter.generate.bind(h.adapter);
+    h.adapter.generate = async (req, onChunk) => {
+      if (req.system?.includes("teaching content for one concept") && (fastFails || req.modelClass !== "cloudFast")) {
+        h.adapter.calls.push(req);
+        throw busy();
+      }
+      return original(req, onChunk);
+    };
+  }
+
+  it("builds a busy section on the fast model, and the report and the trace say so", async () => {
+    const h = setup();
+    busyUnlessFast(h);
+    const outcome = await h.builder.start({ sources: [textSource()], options: options({ concurrency: 1 }) });
+    expect(outcome.status).toBe("complete");
+    expect(outcome.report.sections.every((s) => s.status === "done" && s.builtOn === "fast")).toBe(true);
+    expect(outcome.report.flags).toContainEqual(expect.objectContaining({ code: "built-on-fast-model", severity: "info" }));
+    expect(outcome.report.models.map((m) => m.modelClass)).toContain("cloudFast");
+    // Each section made its retried calls on the main class, then one on the fast class.
+    const sectionCalls = h.adapter.calls.filter((c) => c.system?.includes("teaching content for one concept"));
+    expect(sectionCalls.filter((c) => c.modelClass === "cloudFast")).toHaveLength(3);
+    expect(sectionCalls.filter((c) => c.modelClass === "cloudSmart").length).toBeGreaterThan(0);
+  });
+
+  it("pauses the build when the fast model is busy too, without counting an attempt against the section", async () => {
+    const h = setup();
+    busyUnlessFast(h, true);
+    const outcome = await h.builder.start({ sources: [textSource()], options: options({ concurrency: 1 }) });
+    expect(outcome).toMatchObject({ status: "paused", state: { pauseReason: "rate-limited" } });
+    expect(Object.values(outcome.state.sections).every((s) => s.attempts === 0 && s.status === "pending" && !s.builtOn)).toBe(true);
+    const sectionCalls = h.adapter.calls.filter((c) => c.system?.includes("teaching content for one concept"));
+    expect(sectionCalls.filter((c) => c.modelClass === "cloudFast").length).toBeGreaterThan(0);
+  });
+
+  it("uses the deep tier's fallback too, and never falls back for a bad section, an App Check refusal or an abort", async () => {
+    const deep = setup();
+    busyUnlessFast(deep);
+    const done = await deep.builder.start({ sources: [textSource()], options: options({ concurrency: 1, tier: "deep" }) });
+    expect(done.report.sections.every((s) => s.builtOn === "fast")).toBe(true);
+
+    const refused = setup();
+    const original = refused.adapter.generate.bind(refused.adapter);
+    refused.adapter.generate = async (req, onChunk) => {
+      if (req.system?.includes("teaching content for one concept")) throw Object.assign(new Error("App Check token is invalid"), { status: 403 });
+      return original(req, onChunk);
+    };
+    const out = await refused.builder.start({ sources: [textSource()], options: options({ concurrency: 1 }) });
+    expect(out.status).not.toBe("paused");
+    expect(refused.adapter.calls.some((c) => c.modelClass === "cloudFast" && c.system?.includes("teaching content for one concept"))).toBe(false);
+
+    const aborted = setup();
+    const controller = new AbortController();
+    const orig = aborted.adapter.generate.bind(aborted.adapter);
+    aborted.adapter.generate = async (req, onChunk) => {
+      if (req.system?.includes("teaching content for one concept")) {
+        controller.abort();
+        throw busy();
+      }
+      return orig(req, onChunk);
+    };
+    const stopped = await aborted.builder.start({ sources: [textSource()], options: options({ concurrency: 1 }), signal: controller.signal });
+    expect(stopped.status).toBe("paused");
+    expect(aborted.adapter.calls.some((c) => c.modelClass === "cloudFast" && c.system?.includes("teaching content for one concept"))).toBe(false);
+  });
+});
+
 describe("failure handling", () => {
   it("repairs a section whose first answer is not valid, with one extra call", async () => {
     const h = setup({ breakSection: (title, n) => title === "Stroke volume" && n === 1 });
@@ -333,7 +404,7 @@ describe("failure handling", () => {
     const original = h.adapter.generate.bind(h.adapter);
     let n = 0;
     h.adapter.generate = async (req, onChunk) => {
-      if (++n === 2) {
+      if (++n === 2 || n === 3) {
         onChunk?.("partial");
         throw Object.assign(new Error("503"), { status: 503 });
       }

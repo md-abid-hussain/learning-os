@@ -11,11 +11,16 @@ const run = (
   chunked = false,
 ): Decision => ({ action: "run", target, mode, modelClass, reason, chunked });
 
-/** The deep model wins over the tools model, which wins over the smart model. */
-function cloudClassFor(needs: CloudNeed[]): ModelClass {
+/**
+ * The deep model wins over the tools model, which wins over the smart model. The fast tier stands in for the smart and
+ * the deep model when the caller asked for it, never for the tools or the speech model.
+ */
+function cloudClassFor(needs: CloudNeed[], tier?: "fast"): ModelClass {
   if (needs.includes("speech")) return "tts";
+  const tools = needs.some((n) => n.startsWith("tools.") || n === "grounding" || n === "url-context");
+  if (tier === "fast" && !tools) return "cloudFast";
   if (needs.includes("deep")) return "cloudDeep";
-  return needs.some((n) => n.startsWith("tools.") || n === "grounding" || n === "url-context") ? "cloudTools" : "cloudSmart";
+  return tools ? "cloudTools" : "cloudSmart";
 }
 
 /**
@@ -58,7 +63,7 @@ export function route(task: TaskSpec, rawEnv: Env): Decision {
     if (!env.online) {
       return canQueue ? { action: "queue", reason: "offline" } : { action: "reject", code: "OFFLINE", reason: "offline" };
     }
-    return run("cloud", "ONLY_IN_CLOUD", cloudClassFor(needs), "needs-cloud-capability");
+    return run("cloud", "ONLY_IN_CLOUD", cloudClassFor(needs, task.cloudTier), "needs-cloud-capability");
   }
 
   // 1b. A runtime switch sent this kind to the cloud. It is a preference, not a need: when the cloud cannot be used

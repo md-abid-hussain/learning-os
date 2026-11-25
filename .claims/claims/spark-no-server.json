@@ -134,42 +134,6 @@
       "note": "voice and wording rules"
     },
     {
-      "id": "m15",
-      "kind": "text",
-      "path": "apps/web/src/components/ai/StreamText.tsx",
-      "rev": 1,
-      "anchor": "CLOUD_LIMIT_REACHED: \"Your workspace has used today's cloud allowance. On-device tutoring still works.",
-      "line": 14,
-      "note": "cloud limit message"
-    },
-    {
-      "id": "m16",
-      "kind": "text",
-      "path": "apps/web/src/components/ai/labels.ts",
-      "rev": 1,
-      "anchor": "\"cloud-limit-reached\": \"Your workspace has used today's cloud allowance.",
-      "line": 43,
-      "note": "route reason label"
-    },
-    {
-      "id": "m17",
-      "kind": "text",
-      "path": "apps/web/src/pages/workspace/Policy.tsx",
-      "rev": 1,
-      "anchor": "This is a guide, not a hard cap: each learner's device counts its own cloud runs, so someone using more than one device can go past it.",
-      "line": 113,
-      "note": "limits advisory, applied by the app (PR 37)"
-    },
-    {
-      "id": "m18",
-      "kind": "text",
-      "path": "apps/web/src/pages/Snap.tsx",
-      "rev": 1,
-      "anchor": "Your workspace has used today's cloud allowance.",
-      "line": 213,
-      "note": "Snap cloud-limit message (PR 33)"
-    },
-    {
       "id": "m19",
       "kind": "text",
       "path": "apps/app/src/features/welcome/content.ts",

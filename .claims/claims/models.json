@@ -110,20 +110,20 @@
     {
       "id": "m12",
       "kind": "code",
-      "path": "apps/web/src/ai/firebaseAdapter.ts",
+      "path": "apps/app/src/kernel/firebaseAdapter.ts",
       "rev": 1,
       "anchor": "cloudFast: \"gemini-3.5-flash-lite\",",
-      "line": 20,
+      "line": 40,
       "block": "f4c07e3cd0c6",
       "note": "bundled default"
     },
     {
       "id": "m13",
       "kind": "code",
-      "path": "apps/web/src/ai/firebaseAdapter.ts",
+      "path": "apps/app/src/kernel/firebaseAdapter.ts",
       "rev": 1,
       "anchor": "cloudSmart: \"gemini-4-hydrogen\",",
-      "line": 21,
+      "line": 41,
       "block": "3f865af0f2db",
       "note": "bundled default"
     },

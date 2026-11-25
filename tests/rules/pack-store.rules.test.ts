@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Bytes, collection, doc, getDoc, getDocs, setDoc, serverTimestamp, updateDoc } from "firebase/firestore";
 import { PackSchema, sha256HexOf, type Pack } from "@learning-os/schema";
-import { MemoryPackRepository } from "../../apps/web/src/packs/memoryRepository";
-import { PackStoreError, downloadPack, listRemotePacks, publishPack, refreshPacks, versionChecksum, type PackStoreDeps } from "../../apps/web/src/packs/cloudStore";
-import sample from "../../apps/web/src/packs/samples/sample-math-8.json";
+import { MemoryPackRepository } from "./clients/packs/memoryRepository";
+import { PackStoreError, downloadPack, listRemotePacks, publishPack, refreshPacks, versionChecksum, type PackStoreDeps } from "./clients/packs/cloudStore";
+import sample from "./clients/packs/samples/sample-math-8.json";
 import { W, X, assertFails, dbFor, environment, seedMember, useRulesEnvironment } from "./harness";
 
 /**
@@ -323,7 +323,7 @@ describe("rules still hold", () => {
 
 describe("loadPackHistory (the version list on the review screens)", () => {
   it("lists published versions newest first for staff, and says nothing for a pack that was never published", async () => {
-    const { loadPackHistory } = await import("../../apps/web/src/packs/versions");
+    const { loadPackHistory } = await import("./clients/packs/versions");
     const { deps, pack } = await published();
     expect(await loadPackHistory(dbFor("owner"), W, pack.id)).toBeNull();
     await publishPack(deps, W, pack.id);

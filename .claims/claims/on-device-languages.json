@@ -65,33 +65,6 @@
       "line": 285
     },
     {
-      "id": "m6",
-      "kind": "text",
-      "path": "apps/web/src/components/ai/ModelStatus.tsx",
-      "rev": 2,
-      "anchor": "On-device answers are in English. Other languages use the cloud.",
-      "line": 56,
-      "note": "model status, ready"
-    },
-    {
-      "id": "m7",
-      "kind": "text",
-      "path": "apps/web/src/pages/Device.tsx",
-      "rev": 2,
-      "anchor": "English (other languages use the cloud)",
-      "line": 128,
-      "note": "device page, languages row"
-    },
-    {
-      "id": "m8",
-      "kind": "text",
-      "path": "apps/web/src/pages/pack/Learn.tsx",
-      "rev": 2,
-      "anchor": "On-device answers are in English, so the cloud answered this one.",
-      "line": 556,
-      "note": "Learn language note"
-    },
-    {
       "id": "m9",
       "kind": "text",
       "path": "apps/app/src/features/welcome/content.ts",
