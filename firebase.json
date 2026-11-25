@@ -4,11 +4,12 @@
     "indexes": "firestore.indexes.json"
   },
   "hosting": {
-    "public": "apps/web/dist",
+    "public": "apps/app/dist",
     "ignore": [
       "firebase.json",
       "**/.*",
-      "**/node_modules/**"
+      "**/node_modules/**",
+      "**/*.map"
     ],
     "rewrites": [
       {
