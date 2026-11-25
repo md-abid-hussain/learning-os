@@ -96,7 +96,7 @@ export function Benchmark() {
           <p className="text-small text-ink-2">
             Last run {new Date(result.finishedAt).toLocaleString()}. The device completed {s.deviceShare.completed} of {s.deviceShare.attempted} tasks it was given ({pct(s.deviceShare.share)}).
           </p>
-          <div className="overflow-x-auto rounded-card border border-line">
+          <div tabIndex={0} role="region" aria-label="Benchmark results" className="overflow-x-auto rounded-card border border-line">
             <table className="w-full min-w-[560px] text-left text-small">
               <thead>
                 <tr className="bg-surface-2">
