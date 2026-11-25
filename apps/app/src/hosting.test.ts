@@ -31,9 +31,11 @@ describe("hosting headers (firebase.json)", () => {
 
   it("allows only what the app talks to", () => {
     const connect = csp.get("connect-src")!.join(" ");
-    for (const host of ["https://*.googleapis.com", "https://*.firebaseio.com", "https://*.firebaseapp.com", "https://www.google.com/recaptcha/"]) expect(connect).toContain(host);
+    for (const host of ["https://*.googleapis.com", "https://*.firebaseapp.com", "https://www.google.com/recaptcha/"]) expect(connect).toContain(host);
     expect(connect).not.toMatch(/(^| )\*( |$)|(^| )https:( |$)/);
     expect(csp.get("worker-src")).toContain("blob:");
+    // Nothing unused is allowed: fonts are bundled, and Firestore does not use firebaseio.
+    expect(all.get("Content-Security-Policy")).not.toMatch(/fonts\.g|firebaseio/);
   });
 
   it("caches only the hashed assets for good, and publishes no source maps", () => {
