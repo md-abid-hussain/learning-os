@@ -48,6 +48,8 @@ export interface TurnInput {
   /** Titles of concepts the learner model says are weak, for Quiz me. */
   weak: readonly string[];
   web: boolean;
+  /** The rolling summary of what came before `history`, when the thread has one. */
+  summary?: string;
 }
 
 export function buildTurnTask(input: TurnInput): Task {
@@ -63,7 +65,7 @@ export function buildTurnTask(input: TurnInput): Task {
     system: `${BASE}\n${MODE_INFO[input.mode].instruction}${input.web ? "\nThe web switch is on: you may use Google Search, and say when a claim comes from the web." : ""}\nCourse: ${input.courseTitle ?? "everything the student has added"}.${weak}`,
     scope: { tokens, kind: input.sent.length > 24 ? "whole" : "passages" },
     scopeTrace: { passageIds: input.sent.map((s) => s.passage.id), sourceIds: [...new Set(input.sent.map((s) => s.source.id))], tokens, kind: input.sent.length > 24 ? "whole" : "passages" },
-    parts: [{ type: "text", text: `PASSAGES\n${passages || "(none matched)"}\n\n${history ? `CONVERSATION SO FAR\n${history}\n\n` : ""}STUDENT\n${input.question}${input.sent.length > 0 ? "\n\n(Cite the passages you use as [P1], [P2], right after each claim.)" : ""}` }],
+    parts: [{ type: "text", text: `PASSAGES\n${passages || "(none matched)"}\n\n${input.summary ? `EARLIER IN THIS CONVERSATION (summary)\n${input.summary.slice(0, 1200)}\n\n` : ""}${history ? `CONVERSATION SO FAR\n${history}\n\n` : ""}STUDENT\n${input.question}${input.sent.length > 0 ? "\n\n(Cite the passages you use as [P1], [P2], right after each claim.)" : ""}` }],
   };
 }
 
