@@ -325,6 +325,8 @@ export interface Trace {
   outTokensEst: number;
   /** Model calls made for this task (more than one after a retry on 429 or 503). */
   attempts?: number;
+  /** Set when the cloud call was retried after a busy or failing server: how many retries, and how long the Kernel waited between them. */
+  retries?: { count: number; waitedMs: number };
   /** True when the SDK reported no token counts and the numbers above are the Kernel's own estimate. */
   tokensEstimated?: boolean;
   /** Sampling mode of an on-device run, as the session actually used it. */

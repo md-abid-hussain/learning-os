@@ -1,6 +1,6 @@
 import type { ModelClass } from "./types";
 
-/** System design 3.4: a token bucket per model class, and retry with backoff on 429 and 503. */
+/** System design 3.4: a token bucket per model class, and retry with backoff on 429, 500 and 503 and the like. */
 
 export interface BucketConfig {
   /** Largest burst. */
@@ -29,7 +29,7 @@ export interface RetryOptions {
   maxAttempts: number;
 }
 
-export const DEFAULT_RETRY: RetryOptions = { baseMs: 2000, capMs: 60_000, maxAttempts: 5 };
+export const DEFAULT_RETRY: RetryOptions = { baseMs: 2000, capMs: 60_000, maxAttempts: 4 };
 
 export type Sleep = (ms: number, signal?: AbortSignal) => Promise<void>;
 
@@ -111,20 +111,66 @@ function statusOf(err: unknown): number | undefined {
   return undefined;
 }
 
-/** 429 and 503 are retried; everything else (bad request, auth, App Check) is not. */
+/** Statuses that mean "try again shortly": too many requests, a server error, a busy or timed-out gateway. */
+const TRANSIENT_STATUS = new Set([429, 500, 502, 503, 504]);
+
+const TRANSIENT_MESSAGE =
+  /(429|500|502|503|504)|RESOURCE_EXHAUSTED|UNAVAILABLE|DEADLINE_EXCEEDED|INTERNAL|high demand|overloaded|quota exceeded|too many requests|fetch-error|failed to fetch|networkerror|network error|load failed|ECONNRESET|ETIMEDOUT/i;
+
+/**
+ * Transient failures are retried: 429, 500, 502, 503 and 504, "high demand", and a dropped connection. Everything else
+ * is not: a 400 (bad request or a schema the model refused), a 401 or 403 (sign-in, App Check) or a 404 will give the
+ * same answer next time, and an aborted request was cancelled on purpose.
+ */
 export function isRetryable(err: unknown): boolean {
   if (isAbortError(err)) return false;
   const status = statusOf(err);
-  if (status !== undefined) return status === 429 || status === 503;
+  if (status !== undefined) return TRANSIENT_STATUS.has(status);
   const message = err instanceof Error ? err.message : String(err);
-  return /\b(429|503)\b|RESOURCE_EXHAUSTED|UNAVAILABLE|overloaded|quota exceeded/i.test(message);
+  return TRANSIENT_MESSAGE.test(message);
 }
 
-/** A server-suggested wait, when the error carries one. */
-function retryAfterMs(err: unknown): number | undefined {
+function headerValue(headers: unknown, name: string): string | undefined {
+  if (typeof headers !== "object" || headers === null) return undefined;
+  const h = headers as { get?: (n: string) => unknown } & Record<string, unknown>;
+  const raw = typeof h.get === "function" ? h.get(name) : (h[name] ?? h[name.toLowerCase()]);
+  return typeof raw === "string" || typeof raw === "number" ? String(raw) : undefined;
+}
+
+/** "12", "12s" and "1.5s" (the API's RetryInfo format) in seconds, or an HTTP date, as milliseconds from `nowMs`. */
+function parseDelay(value: string, nowMs: number): number | undefined {
+  const seconds = /^\s*(\d+(?:\.\d+)?)\s*s?\s*$/i.exec(value);
+  if (seconds) return Math.round(Number(seconds[1]) * 1000);
+  const date = Date.parse(value);
+  return Number.isNaN(date) ? undefined : Math.max(0, date - nowMs);
+}
+
+/** A server-suggested wait, when the error carries one: `retryAfterMs`, a `Retry-After` header, RetryInfo, or "retry in 12s". */
+export function retryAfterMs(err: unknown, nowMs: number = Date.now()): number | undefined {
   if (typeof err !== "object" || err === null) return undefined;
-  const v = (err as Record<string, unknown>).retryAfterMs;
-  return typeof v === "number" && v >= 0 ? v : undefined;
+  const e = err as Record<string, unknown>;
+  if (typeof e.retryAfterMs === "number" && e.retryAfterMs >= 0) return e.retryAfterMs;
+  const custom = e.customErrorData as Record<string, unknown> | undefined;
+  const candidates: unknown[] = [
+    headerValue(e.headers, "retry-after"),
+    headerValue((e.response as Record<string, unknown> | undefined)?.headers, "retry-after"),
+    headerValue(custom?.headers, "retry-after"),
+  ];
+  const details = custom?.errorDetails ?? e.errorDetails;
+  if (Array.isArray(details)) {
+    for (const d of details) {
+      if (typeof d === "object" && d !== null && typeof (d as Record<string, unknown>).retryDelay === "string") candidates.push((d as Record<string, unknown>).retryDelay);
+    }
+  }
+  for (const c of candidates) {
+    if (typeof c !== "string") continue;
+    const ms = parseDelay(c, nowMs);
+    if (ms !== undefined) return ms;
+  }
+  const message = err instanceof Error ? err.message : "";
+  const hint = /retry (?:in|after) (\d+(?:\.\d+)?)\s*(ms|s|sec|seconds?)?/i.exec(message);
+  if (hint) return Math.round(Number(hint[1]) * (hint[2]?.toLowerCase() === "ms" ? 1 : 1000));
+  return undefined;
 }
 
 /**
@@ -144,6 +190,8 @@ export interface RetryDeps {
   /** Return false to stop retrying, for example once streamed text has already reached the user. */
   canRetry?: () => boolean;
   onRetry?: (info: { attempt: number; delayMs: number; error: unknown }) => void;
+  /** Current time, to read an HTTP-date `Retry-After`. Defaults to `Date.now`. */
+  now?: () => number;
 }
 
 export async function withRetry<T>(fn: (attempt: number) => Promise<T>, deps: RetryDeps): Promise<{ value: T; attempts: number }> {
@@ -151,9 +199,10 @@ export async function withRetry<T>(fn: (attempt: number) => Promise<T>, deps: Re
     try {
       return { value: await fn(attempt), attempts: attempt };
     } catch (error) {
-      if (!isRetryable(error) || deps.canRetry?.() === false) throw error;
+      // A cancelled request is never sent again, whatever error it died with.
+      if (deps.signal?.aborted || !isRetryable(error) || deps.canRetry?.() === false) throw error;
       if (attempt >= deps.retry.maxAttempts) throw new RateLimitedError(attempt, error);
-      const suggested = retryAfterMs(error);
+      const suggested = retryAfterMs(error, deps.now?.());
       const delayMs = Math.min(deps.retry.capMs, suggested ?? backoffDelay(attempt, deps.retry, deps.random));
       deps.onRetry?.({ attempt, delayMs, error });
       await deps.sleep(delayMs, deps.signal);

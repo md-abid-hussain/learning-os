@@ -265,6 +265,7 @@ export function createKernel(options: KernelOptions): Kernel {
     // A structured answer can take long to start on a slow device, so it gets more time before it counts as stuck.
     const limitMs = task.schema ? firstWordLimitMs * 3 : firstWordLimitMs;
     let abandoned = false;
+    let waitedMs = 0;
     const bucket = bucketFor(decision.modelClass);
     // Each attempt takes a token from the class's bucket.
     const paced = async () => {
@@ -299,8 +300,17 @@ export function createKernel(options: KernelOptions): Kernel {
     // A retry after text has reached the user would show that text twice, so none is attempted then.
     let outcome: { value: GenerateResult; attempts: number };
     try {
-      outcome = retry
-        ? await withRetry(paced, { retry, random, sleep, signal: task.signal, canRetry: () => firstChunkMs === null })
+      // Only cloud calls are retried: a device run has no busy server to wait out. Time spent waiting is kept for the trace.
+      outcome = retry && decision.target === "cloud"
+        ? await withRetry(paced, {
+            retry,
+            random,
+            sleep,
+            now,
+            signal: task.signal,
+            canRetry: () => firstChunkMs === null,
+            onRetry: ({ delayMs }) => void (waitedMs += delayMs),
+          })
         : { value: await paced(), attempts: 1 };
     } catch (error) {
       if (!(error instanceof NoFirstWord)) throw error;
@@ -326,6 +336,7 @@ export function createKernel(options: KernelOptions): Kernel {
       inTokensEst: result.inTokens ?? spec(task).inputTokensEst,
       outTokensEst: result.outTokens ?? estimateTextTokens(result.text),
       attempts,
+      ...(attempts > 1 ? { retries: { count: attempts - 1, waitedMs } } : {}),
       tokensEstimated: result.inTokens === undefined || result.outTokens === undefined,
       ...(result.source === "device" && result.sampling ? { sampling: result.sampling } : {}),
       ...(tracedNeeds(task).length > 0 ? { needs: tracedNeeds(task) } : {}),
