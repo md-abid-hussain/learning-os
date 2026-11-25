@@ -13,13 +13,16 @@ import { trackedKernel } from "@/kernel/runtime";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
 import { hintHasWrongSum, hintTask, tidyHint, type CriterionStatus } from "./lib/grading";
-import { chooseHint } from "./lib/hintLeak";
+import { chooseHint, safeLadder } from "./lib/hintLeak";
+import { readDraft, writeDraft } from "./lib/draft";
+import { whyFor } from "./lib/explanation";
 import { markMcq, markNumeric, optionLetter } from "./lib/marking";
 import { packPassages } from "./lib/passages";
 import { buildSet } from "./lib/practiceSet";
 import { cardsPath } from "./lib/paths";
 import { useGrader } from "./lib/useGrader";
 import { usePack } from "./PackLayout";
+import { useUid } from "./lib/useStudyDeps";
 import { InkAnswer } from "./ui/InkAnswer";
 import { MicButton } from "@/features/voice/MicButton";
 import { insertDictated, vocabularyOf } from "@/features/voice/lib/dictation";
@@ -105,13 +108,16 @@ const STATUS_WORD: Record<CriterionStatus, string> = { met: "Met", partly: "Part
 
 function QuestionCard({ question, last, onNext }: { question: Question; last: boolean; onNext: (o: Outcome) => void }) {
   const { pack, record } = usePack();
+  const uid = useUid();
   const conceptId = question.conceptIds[0]!;
   const passages = useMemo(() => packPassages(pack, question.conceptIds), [pack, question.conceptIds]);
   const grader = useGrader(question, pack.language, passages);
   const vocabulary = useMemo(() => vocabularyOf(pack.concepts.map((c) => c.title)), [pack.concepts]);
   const started = useRef(Date.now());
   const [choice, setChoice] = useState<string | null>(null);
-  const [text, setText] = useState("");
+  // The question's hints that do not give the answer away; every hint shown comes from this list.
+  const ladder = useMemo(() => safeLadder(question), [question]);
+  const [text, setText] = useState(() => (question.type === "short" || question.type === "long" ? readDraft(uid, pack.id, question.id) : ""));
   // A written answer is typed or handwritten; handwriting is read back as text for the learner to confirm before it is marked.
   const [mode, setMode] = useState<"type" | "ink">("type");
   const [outcome, setOutcome] = useState<Outcome | null>(null);
@@ -124,6 +130,11 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
   const lastWrong = useRef<string | null>(null);
   const written = question.type === "short" || question.type === "long";
   const locked = outcome !== null || shown;
+  const why = useMemo(() => whyFor(pack, question), [pack, question]);
+  // The draft of a written answer is kept while the question is open (including when nothing could mark it) and dropped once it is settled.
+  useEffect(() => {
+    if (written) writeDraft(uid, pack.id, question.id, locked ? "" : text);
+  }, [text, locked]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const log = (type: "answered" | "hint_used" | "solution_viewed", extra: { outcome?: Outcome; confidence?: number; ranOn?: "device" | "cloud" } = {}) =>
     record({ conceptId, questionId: question.id, type, ...(extra.outcome ? { outcome: extra.outcome } : {}), ...(extra.confidence !== undefined ? { confidence: extra.confidence } : {}), ...(extra.ranOn ? { ranOn: extra.ranOn } : {}), durationMs: Date.now() - started.current });
@@ -188,19 +199,19 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
   };
 
   const nextHint = () => {
-    setRevealed((n) => Math.min(question.hintLadder.length, n + 1));
+    setRevealed((n) => Math.min(ladder.length, n + 1));
     void log("hint_used");
   };
 
   /** A hint written for this wrong answer by the device. It is shown only if it does not contain the answer. */
-  const askHint = async () => {
+  const askHint = async (settled = false) => {
     setAskingHint(true);
     let candidate: string | null = null;
     let trace: Trace | null = null;
     const kernel = trackedKernel();
     if (kernel) {
       try {
-        const result = await kernel.run(hintTask({ question, attempt: text, earlierHints: question.hintLadder.slice(0, revealed), language: pack.language, passages }));
+        const result = await kernel.run(hintTask({ question, attempt: text, earlierHints: ladder.slice(0, revealed), language: pack.language, passages }));
         if (result.status === "done") {
           candidate = hintHasWrongSum(result.codeChecks) ? null : tidyHint(result.text);
           trace = result.trace;
@@ -209,12 +220,13 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
         // No model reachable: the pack's own next hint is used instead.
       }
     }
-    const chosen = chooseHint(question, revealed, candidate);
+    const chosen = chooseHint({ ...question, hintLadder: ladder }, revealed, candidate);
     setAskingHint(false);
     if (!chosen) return setDeviceHint("none");
     if (chosen.rung !== null) setRevealed(chosen.rung + 1);
     setDeviceHint({ text: chosen.text, trace: chosen.fellBack ? null : trace });
-    void log("hint_used", chosen.fellBack ? {} : { ranOn: trace?.target });
+    // A hint asked for after the answer was settled must not count against the next attempt at this question.
+    if (!settled) void log("hint_used", chosen.fellBack ? {} : { ranOn: trace?.target });
     announce("Hint ready.");
   };
 
@@ -330,9 +342,9 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
               }}
             />
           )}
-          {question.hintLadder.length > revealed && (
+          {ladder.length > revealed && (
             <Button variant="outline" onClick={nextHint}>
-              <Lightbulb aria-hidden="true" className="size-4" /> Hint {revealed + 1} of {question.hintLadder.length}
+              <Lightbulb aria-hidden="true" className="size-4" /> Hint {revealed + 1} of {ladder.length}
             </Button>
           )}
           {(wrongNumber || (written && grading.status === "graded" && outcome !== "correct")) && (
@@ -361,7 +373,7 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
 
       {revealed > 0 && (
         <ol aria-label="Hints" className="flex flex-col gap-2">
-          {question.hintLadder.slice(0, revealed).map((h, i) => (
+          {ladder.slice(0, revealed).map((h, i) => (
             <li key={i} className="rounded-card bg-surface-2 p-3.5 text-small">
               <span className="mr-2 font-medium">Hint {i + 1}</span>
               <Markdown inline>{h}</Markdown>
@@ -410,6 +422,11 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
               {grading.cloud === "checking" ? "Asking the cloud…" : "Check with the cloud"}
             </Button>
           )}
+          {written && outcome !== "correct" && !shown && deviceHint === null && (
+            <Button variant="outline" size="sm" className="self-start" disabled={askingHint} onClick={() => void askHint(true)}>
+              {askingHint ? "Writing a hint…" : "Hint for my answer"}
+            </Button>
+          )}
           {grading.cloud === "unavailable" && <p className="text-small text-ink-2">The cloud is not reachable right now. The device's marks stand.</p>}
           {grading.cloud === "failed" && <p className="text-small text-danger">The cloud check did not work. The device's marks stand.</p>}
         </div>
@@ -417,7 +434,7 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
 
       {locked && (
         <div aria-live="polite" className="flex flex-col gap-4">
-          {question.type !== "mcq" || shown ? (
+          {question.type !== "mcq" || shown || (outcome !== "correct" && !why) ? (
             <div className="rounded-card border border-line bg-surface p-4">
               <div className="mb-1 text-small uppercase tracking-wide text-ink-2">{written ? "A good answer" : "The answer"}</div>
               <Markdown>{question.answer}</Markdown>
@@ -425,6 +442,21 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
           ) : null}
           {outcome && !written && (
             <p className={cn("text-body font-medium", outcome === "correct" ? "text-success" : "text-danger")}>{outcome === "correct" ? "Correct." : "Not quite."}</p>
+          )}
+          {outcome !== "correct" && why && (
+            <details className="rounded-card border border-line bg-surface p-4">
+              <summary className="cursor-pointer text-small font-medium">Why: a worked example</summary>
+              <div className="mt-3 flex flex-col gap-2 text-small">
+                <Markdown>{why.problem}</Markdown>
+                <ol className="flex list-decimal flex-col gap-1.5 pl-5">
+                  {why.steps.map((step, i) => (
+                    <li key={i}>
+                      <Markdown inline>{step}</Markdown>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            </details>
           )}
           <Button
             className="self-start"
