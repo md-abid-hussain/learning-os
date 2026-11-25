@@ -4,6 +4,7 @@ import { CountUp, Reveal } from "@/components/fx";
 import { Markdown } from "@/components/content/Markdown";
 import { Button } from "@/components/ui/button";
 import { useTitle } from "@/lib/useTitle";
+import { cn } from "@/lib/utils";
 import { announce } from "@/kernel/live";
 import { cardFace, intervalLabels, sessionCards, type SessionCard } from "./lib/cards";
 import { usePack } from "./PackLayout";
@@ -21,7 +22,7 @@ const RATINGS = [
  * so a closed tab loses nothing, and it works with no network.
  */
 export function Component() {
-  const { pack, base, state, record } = usePack();
+  const { pack, base, state, record, removeCard } = usePack();
   useTitle(`Cards · ${pack.title}`);
   const [params] = useSearchParams();
   const conceptId = params.get("concept") ?? undefined;
@@ -30,6 +31,8 @@ export function Component() {
   const [deck, setDeck] = useState<SessionCard[] | null>(null);
   const [at, setAt] = useState(0);
   const [flipped, setFlipped] = useState(false);
+  // "Remove card" asks twice: the first press arms it, the second takes the card away.
+  const [armed, setArmed] = useState(false);
   const [ratings, setRatings] = useState<{ rating: number }[]>([]);
   const started = useRef(Date.now());
   const nowRef = useRef(Date.now());
@@ -56,6 +59,22 @@ export function Component() {
     started.current = Date.now();
     announce(`${RATINGS[rating - 1]!.label}. ${at + 1} of ${deck!.length} done`);
   };
+
+  const remove = async () => {
+    if (!current) return;
+    if (!armed) return setArmed(true);
+    setArmed(false);
+    await removeCard(current.card.questionId);
+    // The card is gone from the deck: move on without counting it as a review.
+    setAt((n) => n + 1);
+    setFlipped(false);
+    started.current = Date.now();
+    announce("Card removed.");
+  };
+
+  useEffect(() => {
+    setArmed(false);
+  }, [at]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -113,7 +132,16 @@ export function Component() {
         <span>
           {current.conceptTitle} · {at + 1} of {deck.length}
         </span>
-        <span>{mode === "anyway" ? "Reviewing early" : "Due now"}</span>
+        <span className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => void remove()}
+            className={cn("rounded-control px-2 py-1 transition-colors hover:bg-surface-2", armed ? "text-danger" : "text-ink-2")}
+          >
+            {armed ? "Sure? Remove it" : "Remove card"}
+          </button>
+          <span>{mode === "anyway" ? "Reviewing early" : "Due now"}</span>
+        </span>
       </div>
       <div className="h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
         <div className="h-full rounded-full bg-ink transition-[width]" style={{ width: `${(at / deck.length) * 100}%` }} />

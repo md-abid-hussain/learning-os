@@ -47,7 +47,10 @@ export interface RecordDeps {
 }
 
 export type EventInput = Pick<StudyEvent, "packId" | "conceptId" | "type"> &
-  Partial<Pick<StudyEvent, "questionId" | "outcome" | "confidence" | "durationMs" | "rating" | "ranOn">>;
+  Partial<Pick<StudyEvent, "questionId" | "outcome" | "confidence" | "durationMs" | "rating" | "ranOn" | "voids">> & {
+    /** Stamp the event later than this timestamp. A void passes the time of the event it takes back, so it always sorts after it. */
+    notBefore?: number;
+  };
 
 /**
  * Stamp an interaction with an id, the device id and a timestamp, and write it to the outbox. The timestamp is
@@ -58,7 +61,7 @@ export async function recordEvent(deps: RecordDeps, input: EventInput): Promise<
   const event: StudyEvent = {
     v: 1,
     id: (deps.newId ?? (() => crypto.randomUUID()))(),
-    ts: await deps.store.nextTs(deps.clock.now()),
+    ts: Math.max(await deps.store.nextTs(deps.clock.now()), (input.notBefore ?? -1) + 1),
     deviceId: deps.deviceId,
     packId: input.packId,
     conceptId: input.conceptId,
@@ -70,6 +73,7 @@ export async function recordEvent(deps: RecordDeps, input: EventInput): Promise<
   if (input.durationMs !== undefined) event.durationMs = input.durationMs;
   if (input.rating !== undefined) event.rating = input.rating;
   if (input.ranOn !== undefined) event.ranOn = input.ranOn;
+  if (input.voids !== undefined) event.voids = input.voids;
   await deps.store.append([event]);
   return event;
 }

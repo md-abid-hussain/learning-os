@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { EventInput, PackState, StudyEvent } from "@learning-os/learner-model";
-import { loadStudyState, onStudyEvent, recordStudyEvent, type StudyDeps } from "./learner";
+import { cardEventsOf, loadStudyState, onStudyEvent, recordStudyEvent, voidEvents, type StudyDeps } from "./learner";
 
 export type StudyStateLoad = { status: "loading"; state: null } | { status: "ready"; state: PackState } | { status: "error"; state: null };
 
@@ -63,5 +63,25 @@ export function usePackState(packId: string, deps: StudyDeps) {
     [packId, deps],
   );
 
-  return { ...load, record, reload };
+  /** Remove the card of a question: take back the answers and reviews that made it. Returns how many events were taken back. */
+  const removeCard = useCallback(
+    (questionId: string): Promise<number> => {
+      const run = async (): Promise<number> => {
+        const targets = await cardEventsOf(packId, questionId, deps);
+        if (targets.length === 0) return 0;
+        const state = await voidEvents(packId, targets, { deps, source: me.current });
+        if (currentPack.current === packId) {
+          latest.current = state;
+          setLoad({ packId, load: { status: "ready", state } });
+        }
+        return targets.length;
+      };
+      const next = chain.current.then(run, run);
+      chain.current = next.catch(() => undefined);
+      return next;
+    },
+    [packId, deps],
+  );
+
+  return { ...load, record, reload, removeCard };
 }

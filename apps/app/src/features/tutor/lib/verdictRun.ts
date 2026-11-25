@@ -9,6 +9,12 @@ export interface Noted {
   title: string;
   correct: boolean;
   ranOn?: "device" | "cloud";
+  /** What was written, so the learner can take it back: the event, its time, and the pack state it went into. */
+  eventId: string;
+  ts: number;
+  conceptId: string;
+  packKey: string;
+  undone?: boolean;
 }
 
 /**
@@ -39,8 +45,8 @@ export async function recordVerdicts(input: { kernel: Kernel | null; courseId: s
       const state = await loadStudyState(packKey, input.deps);
       const event = verdictEvent(v, state, packKey, ranOn);
       if (!event) continue;
-      await recordStudyEvent(event, state, { deps: input.deps });
-      noted.push({ title: v.title, correct: v.correct, ranOn });
+      const { event: written } = await recordStudyEvent(event, state, { deps: input.deps });
+      noted.push({ title: v.title, correct: v.correct, ranOn, eventId: written.id, ts: written.ts, conceptId: v.conceptId, packKey });
     }
     return noted;
   } catch {
