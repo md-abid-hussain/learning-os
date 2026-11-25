@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/features/study/ui/InkAnswer", () => ({
   InkAnswer: ({ onConfirmed, onTypeInstead }: { onConfirmed(a: string): void; onTypeInstead(): void }) => (
@@ -18,8 +18,9 @@ function Harness({ start = "" }: { start?: string }) {
 }
 
 describe("WrittenAnswer", () => {
+  beforeEach(() => localStorage.clear());
   it("reopens in Write when unconfirmed strokes are saved for the question", () => {
-    localStorage.setItem("k", JSON.stringify({ v: 1, w: 100, h: 100, strokes: [{ id: 1, points: [{ x: 1, y: 1, p: 0.5 }] }] }));
+    localStorage.setItem("k", JSON.stringify({ v: 1, width: 100, height: 100, strokes: [{ id: 1, points: [{ x: 1, y: 1, p: 0.5 }] }] }));
     render(<Harness />);
     expect(screen.getByRole("radio", { name: "Write" }).getAttribute("aria-checked")).toBe("true");
   });
