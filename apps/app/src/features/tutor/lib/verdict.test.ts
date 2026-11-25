@@ -7,7 +7,7 @@ import linear from "../../../../../../samples/packs/linear-equations-argon.pack.
 import { candidateConcepts, isAnswerTurn, MAX_CONCEPTS, MAX_VERDICTS, questionFor, resolveVerdicts, verdictEvent, verdictTask, VerdictSchema } from "./verdict";
 
 const pack = PackSchema.parse(linear);
-const concepts = candidateConcepts([pack], "isolating a variable");
+const concepts = candidateConcepts([pack], pack.concepts.map((c) => c.title).join(" "));
 
 describe("tutor verdicts", () => {
   it("offers a numbered, capped list with the concepts the exchange mentions first", () => {
@@ -84,3 +84,9 @@ async function foldOne(state: PackState, input: NonNullable<ReturnType<typeof ve
   expect((await loadStudyState("k", deps)).concepts).toBeDefined();
   return next;
 }
+
+describe("when nothing in the exchange names a concept", () => {
+  it("offers none, so no call is made", () => {
+    expect(candidateConcepts([pack], "hello there")).toEqual([]);
+  });
+});
