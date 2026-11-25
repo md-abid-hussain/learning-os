@@ -46,6 +46,7 @@ const cases: [string, Partial<TaskSpec>, Partial<Env>, Expected][] = [
   ["the fast tier replaces the deep model", { needs: ["deep"], cloudTier: "fast" }, {}, { action: "run", target: "cloud", mode: "ONLY_IN_CLOUD", modelClass: "cloudFast" }],
   ["the fast tier never replaces the tools model", { needs: ["tools.search"], cloudTier: "fast" }, {}, { action: "run", target: "cloud", mode: "ONLY_IN_CLOUD", modelClass: "cloudTools" }],
   ["the fast tier never replaces speech", { needs: ["speech"], cloudTier: "fast" }, {}, { action: "run", target: "cloud", mode: "ONLY_IN_CLOUD", modelClass: "tts" }],
+  ["the fast tier does not replace a deep tools run", { needs: ["tools.code", "deep"], cloudTier: "fast" }, {}, { action: "run", target: "cloud", mode: "ONLY_IN_CLOUD", modelClass: "cloudDeep" }],
   ["the deep need wins over tools", { needs: ["tools.code", "deep"] }, {}, { action: "run", target: "cloud", mode: "ONLY_IN_CLOUD", modelClass: "cloudDeep" }],
   ["deep work queues while offline", { needs: ["deep"] }, { online: false }, { action: "queue" }],
   ["deep work under a device-only policy is a contradiction", { needs: ["deep"] }, { policyDeviceOnly: true }, { action: "reject", code: "NEEDS_CLOUD_BUT_DEVICE_ONLY" }],

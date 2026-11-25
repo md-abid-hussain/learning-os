@@ -352,7 +352,7 @@ export function createPackBuilder(deps: PackBuilderDeps): PackBuilder {
               ({ value } = await askSection());
             } catch (error) {
               // The main model stayed busy after the Kernel's retries: one more try on the fast model before the build pauses.
-              if (isAbortError(error) || signal?.aborted || error instanceof Pause || pauseReasonOf(error) !== "rate-limited") throw error;
+              if (isAbortError(error) || signal?.aborted || !(error instanceof RateLimitedError)) throw error;
               ({ value } = await askSection("fast"));
               record.builtOn = "fast";
             }
