@@ -121,42 +121,6 @@
       "note": "Android route"
     },
     {
-      "id": "m13",
-      "kind": "text",
-      "path": "apps/web/src/pages/Device.tsx",
-      "rev": 1,
-      "anchor": "Short tasks like hints, explanations and grading run on this device when it's ready. Longer tasks, web research and audio use the cloud. Every result shows where it ran.",
-      "line": 116,
-      "note": "device page"
-    },
-    {
-      "id": "m14",
-      "kind": "text",
-      "path": "apps/web/src/components/study/DictationMic.tsx",
-      "rev": 1,
-      "anchor": "Transcribed in the cloud, tidied up on this device.",
-      "line": 55,
-      "note": "dictation result says where each step ran (PR 48)"
-    },
-    {
-      "id": "m15",
-      "kind": "text",
-      "path": "apps/web/src/pages/onboardingLead.ts",
-      "rev": 1,
-      "anchor": "Grading ran on this device. This is a starting point, not a score.",
-      "line": 65,
-      "note": "setup quick check, device"
-    },
-    {
-      "id": "m16",
-      "kind": "text",
-      "path": "apps/web/src/pages/onboardingLead.ts",
-      "rev": 1,
-      "anchor": "Grading ran in the cloud. This is a starting point, not a score.",
-      "line": 63,
-      "note": "setup quick check, cloud"
-    },
-    {
       "id": "m17",
       "kind": "text",
       "path": "apps/app/src/features/welcome/WelcomePage.tsx",

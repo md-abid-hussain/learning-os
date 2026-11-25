@@ -50,7 +50,7 @@ The app opens at http://localhost:5180. Without Firebase configuration it still 
 
 Never commit `.env.local` or a debug token.
 
-Other commands: `pnpm test`, `pnpm typecheck`, `pnpm build` (production build in `apps/app/dist`), `pnpm preview`. The previous app is still in `apps/web` (`pnpm dev:web`, `pnpm build:web`).
+Other commands: `pnpm test`, `pnpm typecheck`, `pnpm build` (production build in `apps/app/dist`), `pnpm preview`.
 
 To try the signed-in screens without a live project, `VITE_USE_EMULATORS=true` in `apps/app/.env.local` connects Authentication and Firestore to the Firebase emulators and skips App Check. AI answers are not available in that mode.
 
@@ -92,11 +92,11 @@ Full method, date and machine: [docs/validation/measured-2026-11-25.md](docs/val
 | Path | What it is |
 |---|---|
 | `apps/app` | The web app (React, Vite), installable from Chrome |
-| `apps/web` | The previous web app, kept until it is removed |
 | `apps/extension` | Chrome extension |
 | `packages/kernel` | Routing, limits, traces, the four inference modes |
 | `packages/schema` | Pack format, roles, study events |
 | `packages/*` | Learner model, pack builder, jobs, retrieval, visuals, workers |
+| `tests/rules` | Firestore rules tests (emulator) |
 | `docs/` | System design, decision records, testing strategy, design system |
 
 ## Licence

@@ -176,7 +176,7 @@ export const TASK_PROFILES: Record<TaskKind, TaskProfile> = {
   "pack.verify": cloud("pack.verify", "Checking numeric answers", "Runs the maths to confirm an answer key."),
 };
 
-/** The kinds the rebuild adds. The old app (apps/web) does not use them and keeps them out of its Device page. */
+/** The kinds the rebuild adds. The previous app did not use them. */
 export const REBUILD_TASK_KINDS = ["intent", "syllabus.parse", "course.roadmap", "web.search", "web.fetch", "source.digest", "tutor.turn", "tutor.summarize", "tutor.live", "visual.block", "cards.make", "audio.overview", "suggest", "code.explain"] as const satisfies readonly TaskKind[];
 
 export const profileOf = (kind: TaskKind): TaskProfile => TASK_PROFILES[kind];

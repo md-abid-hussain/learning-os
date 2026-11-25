@@ -11,7 +11,7 @@ Learning OS is a hybrid-AI learning platform for Google's #BuildHybridAI 2026 ha
 | What | Where | State |
 |---|---|---|
 | **New app (the one being built)** | `apps/app` | Rebuild per `docs/redesign/`. About 55–60% done. |
-| Old app (fallback) | `apps/web` | Full feature set from PRs #1–#62. Stays runnable until the new app replaces it (package P14). |
+| Old app | removed in P14 | It lives in git history before the P14 removal PR. |
 | Engine (reused by both) | `packages/kernel`, `learner-model`, `pack-builder`, `schema`, plus new `jobs`, `retrieval`, `visuals`, `workers` | |
 | Chrome extension | `apps/extension` | v1 merged (#62); v2 is package P10. |
 | Redesign spec | `docs/redesign/` (review, product-spec, design-direction, architecture, build-plan, `handover-port-pass.md` on the #84 branch) | Merged #63. |
@@ -31,14 +31,14 @@ Learning OS is a hybrid-AI learning platform for Google's #BuildHybridAI 2026 ha
 2. "Port what the old app had" into `apps/app` (not reachable in the new app yet): workspaces and roles; Usage and device setup; Snap & Solve, handwriting (ink), teach-back, Listen audio; Classroom (P11: classes, invites, assign, tests, Marks to confirm, Insights) and workspace policy; offline PWA shell.
 3. P12 rules and data for the new records (courses, units, sources, threads), with emulator tests.
 4. P5b advanced visuals, P9b audio overview / voice tutor (first to cut), P10 extension v2.
-5. P14 cutover: hosting, README with measured numbers, judge instructions, accessibility pass, remove `apps/web`.
+5. P14 cutover: hosting, README with measured numbers, judge instructions, accessibility pass, remove `apps/web` (all done).
 
 ## 4. Owner preferences and rules (important)
 
 - **Usage:** the owner pays for Claude usage. **Never start more than one sub-session without an explicit yes on the count.** The rebuild runs as **one** session. No subagent fan-out; one review subagent only where CLAUDE.md requires it (Kernel routing, grading, sync, rules, sign-in).
 - **Quality bar:** the owner rejected the old UI and a static shell. No hardcoded or fake data in the UI; real data and the real Kernel everywhere; animated, polished, AI-forward design (shadcn + React Bits + Aceternity, "Ink and Signal"). Judge by what the owner sees, not by green tests. Walk screens in a real browser on the real model.
 - **Models:** Sonnet 5.5 for build work unless the owner says otherwise.
-- **Never:** deploy (rules, hosting, Remote Config) without the owner's yes; commit or print secrets (`apps/web/.env.local`, `apps/web/.env.quota.local`, the App Check debug token, which also shows in the browser console); call AI outside Firebase AI Logic; work around permission denials.
+- **Never:** deploy (rules, hosting, Remote Config) without the owner's yes; commit or print secrets (`apps/app/.env.local`, the App Check debug token, which also shows in the browser console); call AI outside Firebase AI Logic; work around permission denials.
 - **Linear:** workspace `md-abid-hussain`, team `MD`, project **Learning OS**. In Review when a PR is open, Done when merged. The Linear connector must be reconnected on a new Claude account.
 - **Claims:** tracked with claimkeeper in `.claims/` (17 claims). Changing a claim's meaning is the owner's decision.
 

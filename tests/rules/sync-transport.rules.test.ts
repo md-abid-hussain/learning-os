@@ -10,7 +10,7 @@ import {
   type SyncDeps,
 } from "@learning-os/learner-model";
 import { StudyEventSchema, type StudyEvent } from "@learning-os/schema";
-import { createFirestoreTransport, decodeCursor, encodeCursor, SyncError } from "../../apps/web/src/sync/firestoreTransport";
+import { createFirestoreTransport, decodeCursor, encodeCursor, SyncError } from "./clients/sync/firestoreTransport";
 import { W, X, assertFails, assertSucceeds, dbFor, dbOf, environment, seedMember, useRulesEnvironment } from "./harness";
 
 /**

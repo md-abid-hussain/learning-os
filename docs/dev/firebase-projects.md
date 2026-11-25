@@ -7,15 +7,16 @@ Learning OS runs against one of two Firebase projects. They belong to **two diff
 | `own` (also `default`) | `learning-os-ai` | The owner's own account | The real product: sign-in, Firestore, hosting, free Gemini models. Judges use this one. | Permanent |
 | `credits` | `fbailogic26vrt-3061` | The hackathon credits account (gcplab.me) | Paid models (`gemini-4-argon`, image generation, higher limits) | Deleted with the account, about Nov 24, 2026 |
 
+> **Nov 25, 2026:** the credits project has expired and the previous web app (`apps/web`) is removed, so `pnpm dev:credits`, `.env.quota.local` and the credits setup below are kept only as history. Everyday work is `pnpm dev` on `learning-os-ai`.
+
 Anything that must survive judging (Dec 10–16) lives in `own`. Use `credits` only to try the paid models and to build demo content before it expires.
 
-## Three ways to run the app
+## Ways to run the app
 
 | Command | App config | AI calls | Use it for |
 |---|---|---|---|
 | `pnpm dev` (the new app, `apps/app`, from port 5180) | `apps/app/.env.local` → `learning-os-ai` | Free models on `learning-os-ai`; deep tier (`gemini-4-argon`) on the credits project through a second, AI-only Firebase app (`VITE_QUOTA_FIREBASE_*`) | Everyday work. Your data stays in your own project. |
-| `pnpm dev:credits` (the old app, `apps/web`, port 5174) | `apps/web/.env.quota.local` overrides `VITE_FIREBASE_*` → the whole app runs on the credits project | Everything on the credits project | Testing the full app on paid models. Needs the one-time setup below. |
-| `pnpm --filter @learning-os/web dev:emulators` | Local emulators | Fake / none | Rules and data tests without any real project |
+| `pnpm dev` with `VITE_USE_EMULATORS=true` in `apps/app/.env.local` | Local emulators (start them with `pnpm firebase emulators:start --only auth,firestore`) | Fake / none | Rules and data tests without any real project |
 
 Vite loads `.env.local` in every mode, then `.env.quota.local` on top in `--mode quota`, so the quota file only needs the values that change.
 
@@ -42,7 +43,7 @@ Sign in to the Firebase console **with the credits account**, open `fbailogic26v
    pnpm deploy:rules:credits
    ```
 
-5. Run `pnpm dev:credits` and open `http://localhost:5174`.
+5. (Historical) The previous app ran with `pnpm dev:credits` at `http://localhost:5174`; that script is gone.
 
 Without step 1 and 2, guest sign-in hangs on "Opening your workspace…".
 
@@ -81,8 +82,8 @@ npx -y firebase-tools@latest login:use <your-own-email>
 The new project gets a new id. Update:
 
 1. `.firebaserc` → the `credits` alias.
-2. `apps/web/.env.quota.local` → the five `VITE_FIREBASE_*` values from the new web app's config.
-3. `apps/web/.env.local` → the five `VITE_QUOTA_FIREBASE_*` values (same config).
+2. `.env.quota.local` → the five `VITE_FIREBASE_*` values from the new web app's config.
+3. `apps/app/.env.local` → the five `VITE_QUOTA_FIREBASE_*` values (same config).
 4. Register the debug token in the new project, then repeat the one-time setup above.
 
 The full checklist is also on Linear MD-269.

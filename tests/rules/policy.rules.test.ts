@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
 import { DEFAULT_WORKSPACE_POLICY } from "@learning-os/schema";
-import { readWorkspacePolicy, saveWorkspacePolicy } from "../../apps/web/src/workspace/policy";
+import { readWorkspacePolicy, saveWorkspacePolicy } from "./clients/workspace/policy";
 import { ADMINS, SHARE, SHARE_NEW, W, X, assertFails, assertSucceeds, dbFor, matrix, shareData, useRulesEnvironment, type Actor } from "./harness";
 
 /**

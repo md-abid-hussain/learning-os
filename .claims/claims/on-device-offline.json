@@ -153,60 +153,6 @@
       "note": "cloud-only state"
     },
     {
-      "id": "m16",
-      "kind": "text",
-      "path": "apps/web/src/pages/SignIn.tsx",
-      "rev": 2,
-      "anchor": "Tutoring on capable devices.",
-      "line": 24,
-      "note": "sign-in pitch"
-    },
-    {
-      "id": "m17",
-      "kind": "text",
-      "path": "apps/web/src/components/ai/ModelStatus.tsx",
-      "rev": 2,
-      "anchor": "Offline tutoring needs Chrome on a capable desktop or laptop.",
-      "line": 63,
-      "note": "model status, no local model"
-    },
-    {
-      "id": "m18",
-      "kind": "text",
-      "path": "apps/web/src/components/ai/ModelStatus.tsx",
-      "rev": 2,
-      "anchor": "Hints, explanations and grading now run on this device, online or off.",
-      "line": 56,
-      "note": "model status, ready"
-    },
-    {
-      "id": "m19",
-      "kind": "text",
-      "path": "apps/web/src/shell/StatusChips.tsx",
-      "rev": 2,
-      "anchor": "On-device tutoring still works. Your progress is saved on this device and syncs when you're back online.",
-      "line": 36,
-      "note": "offline popover"
-    },
-    {
-      "id": "m20",
-      "kind": "text",
-      "path": "apps/web/src/pages/Onboarding.tsx",
-      "rev": 2,
-      "anchor": "Hints, explanations and grading can run on this device, so they keep working offline.",
-      "line": 238,
-      "note": "setup device step"
-    },
-    {
-      "id": "m21",
-      "kind": "text",
-      "path": "apps/web/src/pages/pack/Cards.tsx",
-      "rev": 2,
-      "anchor": "Cards work with no internet.",
-      "line": 26,
-      "note": "Cards footnote"
-    },
-    {
       "id": "m22",
       "kind": "text",
       "path": "apps/app/src/features/welcome/WelcomePage.tsx",

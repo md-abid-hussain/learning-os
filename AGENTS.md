@@ -14,7 +14,7 @@ Start here: [PLAN.md](PLAN.md), [docs/README.md](docs/README.md), [system design
 
 | Path | What |
 |---|---|
-| `apps/web` | The web app and installable PWA: React 19, Vite, shadcn/ui, Firebase 13 |
+| `apps/app` | The web app and installable PWA: React 19, Vite, shadcn/ui, Firebase 13 |
 | `packages/kernel` | Every AI call: routing (`policy.ts` is the device/cloud task table), adapters, queue, traces, agent runner |
 | `packages/learner-model` | Event-sourced learner state: mastery, FSRS cards, plan. Local-first, synced |
 | `packages/pack-builder` | Material → Learning Pack pipeline, subject profiles |
@@ -27,7 +27,7 @@ Start here: [PLAN.md](PLAN.md), [docs/README.md](docs/README.md), [system design
 ## Hard rules (summary; full list in CLAUDE.md)
 
 - **Never deploy** anything to a live Firebase project (rules, indexes, hosting, Remote Config). The owner deploys. `--dry-run` is fine.
-- **Never commit or print secrets:** `apps/web/.env.local`, `apps/web/.env.quota.local`, App Check debug tokens, keys. The debug token appears in the browser console in dev mode: never copy it into a file, a PR, a screenshot or a report.
+- **Never commit or print secrets:** `apps/app/.env.local`, App Check debug tokens, keys. The debug token appears in the browser console in dev mode: never copy it into a file, a PR, a screenshot or a report.
 - **No server, no billing, no AI outside Firebase AI Logic.** Every AI call from a screen goes through the Kernel. Outside AI or search services (Linkup, ElevenLabs, OpenAI…) are not allowed in the app.
 - **Branch + pull request** for every change; never push to `main`, never force-push, never skip hooks.
 - Stay inside the paths your task names. Shared contracts (`packages/schema`, Kernel public types): small additive changes only, called out in the PR.
@@ -43,9 +43,8 @@ Start here: [PLAN.md](PLAN.md), [docs/README.md](docs/README.md), [system design
 | Types | `pnpm typecheck` |
 | Web build | `pnpm build` |
 | Rules tests (emulator) | `pnpm run test:rules` |
-| Dev server, own project | `pnpm dev` → http://localhost:5173 |
-| Dev server, whole app on the credits project | `pnpm dev:credits` → http://localhost:5174 |
-| Dev server, emulators only | `pnpm --filter @learning-os/web dev:emulators` |
+| Dev server, own project | `pnpm dev` → http://localhost:5180 (the next free port from 5180 if taken) |
+| Dev server, emulators only | `VITE_USE_EMULATORS=true` in `apps/app/.env.local`, then `pnpm dev` (start the Auth and Firestore emulators with `pnpm firebase emulators:start --only auth,firestore`) |
 | Firebase CLI (not installed globally) | `pnpm firebase <args>` or `npx -y firebase-tools@latest <args>` |
 
 Run the gate (install, test, typecheck, plus build / rules tests when relevant) before review and before merge, not after every edit.
