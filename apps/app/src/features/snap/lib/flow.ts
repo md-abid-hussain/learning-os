@@ -184,6 +184,44 @@ export function isSingleNumber(answer: string): boolean {
   return unit.length <= 14 && !/\d/.test(unit.replace(/[²³]/g, "")) && !/[=,;]|\b(?:or|and)\b/i.test(unit) && unit.split(/\s+/).length <= 2;
 }
 
+/** Units the check knows, by the spellings a model uses. Anything else is "unknown" and never makes a disagreement. */
+const KNOWN_UNITS: Record<string, string[]> = {
+  m: ["m", "meter", "metre"], cm: ["cm", "centimeter", "centimetre"], mm: ["mm", "millimeter", "millimetre"], km: ["km", "kilometer", "kilometre"],
+  s: ["s", "sec", "second"], ms: ["ms", "millisecond"], min: ["min", "minute"], h: ["h", "hr", "hour"],
+  kg: ["kg", "kilogram"], g: ["g", "gram"], mg: ["mg", "milligram"], l: ["l", "liter", "litre"], ml: ["ml", "milliliter", "millilitre"],
+  n: ["n", "newton"], j: ["j", "joule"], kj: ["kj", "kilojoule"], w: ["w", "watt"], pa: ["pa", "pascal"], hz: ["hz", "hertz"],
+  mol: ["mol", "mole"], k: ["k", "kelvin"], deg: ["deg", "°", "degree"], "%": ["%", "percent"], v: ["v", "volt"], a: ["a", "amp", "ampere"],
+};
+const CANONICAL = new Map(Object.entries(KNOWN_UNITS).flatMap(([canon, spellings]) => spellings.map((x) => [x, canon] as const)));
+
+/** One unit word as its canonical unit, or null when it is not one this check knows. */
+const known = (word: string): string | null => CANONICAL.get(word) ?? CANONICAL.get(word.replace(/s$/, "")) ?? null;
+
+/**
+ * A unit as a comparable token ("m/s", "meters per second", "Meters / second" are the same), or null when any part of it is a
+ * unit this check does not know (compound or unusual units, exponents): those are never compared.
+ */
+export function normalizeUnit(unit: string): string | null {
+  const flat = unit.toLowerCase().replace(/\s+per\s+/g, "/").replace(/\s*\/\s*/g, "/").replace(/[\s.]/g, "");
+  const parts = flat.split("/").map(known);
+  return parts.length > 0 && parts.every((p) => p !== null) ? parts.join("/") : null;
+}
+
+/** The unit written after a single number: "7 m/s" gives "m/s"; "7" gives null. */
+export function unitOfAnswer(answer: string): string | null {
+  const text = answer.replace(/[−‒–]/g, "-").trim();
+  const match = /^-?[\d.,]+(?:\s*\/\s*\d+)?(?:\s*[×x*·]\s*10\s*(?:\^|\*\*)\s*\{?-?\d+\}?)?\s*(.*)$/i.exec(text);
+  const unit = match?.[1]?.trim();
+  return unit ? unit : null;
+}
+
+/** Two units disagree only when both are given, both are known units, and they are different. Anything else is not a disagreement. */
+export const unitsDisagree = (a: string | null | undefined, b: string | null | undefined): boolean => {
+  if (!a || !b) return false;
+  const [x, y] = [normalizeUnit(a), normalizeUnit(b)];
+  return x !== null && y !== null && x !== y;
+};
+
 /** Compare the worked answer with an independent run of the calculation. Never throws on a failed check. */
 export async function checkAnswer(kernel: Kernel, question: string, answer: string | null, signal?: AbortSignal): Promise<SolutionCheck> {
   if (answer && /unanswerable/i.test(answer)) return { status: "unchecked", reason: "unanswerable" };
@@ -200,9 +238,13 @@ export async function checkAnswer(kernel: Kernel, question: string, answer: stri
     if (ran === 0) return { status: "unchecked", reason: "no-code-run", trace: last.trace };
     const computed = typeof result.value.value === "number" ? result.value.value : parseNumber(computedText);
     if (computed === undefined) return { status: "unchecked", reason: "check-failed", trace: last.trace };
-    return numbersMatch(stated, computed, CHECK_TOLERANCE)
-      ? { status: "confirmed", computed: computedText, trace: last.trace }
-      : { status: "mismatch", computed: computedText, trace: last.trace };
+    // The same number in another unit ("19 cm" against "19 m") is a different answer.
+    const computedUnit = result.value.unit ?? (typeof result.value.value === "string" ? unitOfAnswer(computedText) : null);
+    const sameNumber = numbersMatch(stated, computed, CHECK_TOLERANCE) && !unitsDisagree(unitOfAnswer(answer!), computedUnit);
+    const shown = result.value.unit && !computedText.includes(result.value.unit) ? `${computedText} ${result.value.unit}` : computedText;
+    return sameNumber
+      ? { status: "confirmed", computed: shown, trace: last.trace }
+      : { status: "mismatch", computed: shown, trace: last.trace };
   } catch (error) {
     if (signal?.aborted) throw error;
     return { status: "unchecked", reason: "check-failed" };

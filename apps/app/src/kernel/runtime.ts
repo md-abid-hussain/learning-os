@@ -15,7 +15,7 @@ import { getCreditsAI, getServices } from "@/auth/firebase";
 import { announce } from "./live";
 import { isPhoneDevice } from "./platform";
 import { createFirebaseAdapter, type FirebaseAdapter } from "./firebaseAdapter";
-import { currentModels, loadRemoteSettings } from "./remoteSettings";
+import { currentModels, currentPacing, loadRemoteSettings } from "./remoteSettings";
 import { currentStarts } from "./startSwitches";
 import { addSample, isSample, loadSamples, saveSamples, shouldWarmUp, speedOf, typicalFirstWordMs } from "./deviceSpeed";
 import { clearMeter, cloudRunsToday, recordTrace } from "./shareMeter";
@@ -279,6 +279,7 @@ export function getKernel(): Kernel | null {
   const raw = createKernel({
     adapter,
     env: currentEnv,
+    pacing: currentPacing,
     queue,
     onJobDone: (job, result) => {
       for (const listener of [...jobDoneListeners]) listener(job, result);
