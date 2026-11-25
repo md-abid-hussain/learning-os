@@ -14,7 +14,7 @@ pnpm --filter @learning-os/extension build:dev   # → apps/extension/dist-dev (
 pnpm --filter @learning-os/extension build       # → apps/extension/dist (production: no debug token, no App Check)
 ```
 
-1. Copy `apps/web/.env.local` to `apps/extension/.env.local` and keep only the `VITE_FIREBASE_*` lines and `VITE_APPCHECK_DEBUG_TOKEN` (git-ignored). `VITE_WEB_APP_URL` is where "Open Learning OS" goes.
+1. Copy `apps/app/.env.local` to `apps/extension/.env.local` and keep only the `VITE_FIREBASE_*` lines and `VITE_APPCHECK_DEBUG_TOKEN` (git-ignored). `VITE_WEB_APP_URL` is where "Open Learning OS" goes.
 2. Register the debug token in Firebase console → App Check → your web app → Manage debug tokens (the web app's token already works: the extension uses the same app).
 3. In a **separate Chrome profile** with Chrome 158 or later, turn on `chrome://flags/#gemma4-for-built-in-ai`, open `chrome://extensions`, switch on Developer mode, **Load unpacked** → `apps/extension/dist-dev`.
 4. Open any page, highlight a sentence, right-click → Explain this. If the model is not on the profile yet, the panel offers "Get the on-device model".

@@ -100,24 +100,6 @@
       "line": 214
     },
     {
-      "id": "m11",
-      "kind": "text",
-      "path": "apps/web/src/pages/SignIn.tsx",
-      "rev": 1,
-      "anchor": "Saved on this device first, then synced to your account.",
-      "line": 27,
-      "note": "sign-in pitch"
-    },
-    {
-      "id": "m12",
-      "kind": "text",
-      "path": "apps/web/src/pages/workspace/Insights.tsx",
-      "rev": 1,
-      "anchor": "You see mastery levels and activity for packs in this workspace.",
-      "line": 196,
-      "note": "teacher-visible progress line (PR 34)"
-    },
-    {
       "id": "m13",
       "kind": "text",
       "path": "apps/app/src/features/welcome/content.ts",

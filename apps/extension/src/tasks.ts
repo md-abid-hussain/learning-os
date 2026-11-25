@@ -1,8 +1,8 @@
 import type { Task } from "@learning-os/kernel";
 import { z } from "zod";
 import quiz from "../../../prompts/tutor/passage-quiz.json";
-import { COMMON, PromptFileSchema, clip, dataPart, renderTemplate } from "../../web/src/ai/tutorPrompts";
-import { explainTask } from "../../web/src/ai/tutorTasks";
+import { COMMON, PromptFileSchema, clip, dataPart, renderTemplate } from "../../app/src/kernel/tutor/tutorPrompts";
+import { explainTask } from "../../app/src/kernel/tutor/tutorTasks";
 
 export const QUESTION_COUNT = 3;
 const QUIZ = PromptFileSchema.extend({ template: z.string().min(1) }).parse(quiz);

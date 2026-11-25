@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { sha256HexOf } from "@learning-os/schema";
-import { AudioRemoteError, deleteRemoteLesson, downloadLesson, listRemoteLessons, publishLesson } from "../../apps/web/src/audio/remote";
-import type { LessonMeta } from "../../apps/web/src/audio/store";
+import { AudioRemoteError, deleteRemoteLesson, downloadLesson, listRemoteLessons, publishLesson } from "./clients/audio/remote";
+import type { LessonMeta } from "./clients/audio/store";
 import { W, dbFor, useRulesEnvironment } from "./harness";
 
 /** The audio lesson store against the Firestore emulator and the real rules: staff publish, learners list and download. */
