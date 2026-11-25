@@ -17,10 +17,12 @@ export interface ClassPolicy {
 }
 
 const CACHE_PREFIX = "los.classpolicy.";
-export const cacheKey = (classId: string) => `${CACHE_PREFIX}${classId}`;
+/** The policy kept on this device is kept per person: on a shared device one person's classes are not another's. */
+export const cacheKey = (classId: string, owner: string | null = uid) => `${CACHE_PREFIX}${owner ?? "-"}.${classId}`;
 
 /** What this device last saw for the class, or null. Tolerates anything stored there. */
 export function readCachedPolicy(classId: string): WorkspacePolicy | null {
+  if (uid === null) return null;
   try {
     const raw = localStorage.getItem(cacheKey(classId));
     return raw ? normalizePolicy(JSON.parse(raw)) : null;
@@ -48,6 +50,7 @@ export function setPolicyOwner(next: string | null): void {
   if (next === null || switched) clearPolicies();
   if (next !== null) {
     pruneOldCounters();
+    dropUnownedPolicyCache();
     seedFromCache();
   }
 }
@@ -62,8 +65,9 @@ export function seedFromCache(): void {
     let added = false;
     for (let i = 0; i < localStorage.length; i += 1) {
       const k = localStorage.key(i);
-      if (!k?.startsWith(CACHE_PREFIX)) continue;
-      const classId = k.slice(CACHE_PREFIX.length);
+      const mine = `${CACHE_PREFIX}${uid}.`;
+      if (!k?.startsWith(mine)) continue;
+      const classId = k.slice(mine.length);
       const cached = readCachedPolicy(classId);
       if (cached && !policies.has(classId)) {
         policies.set(classId, { role: "learner", policy: cached });
@@ -73,6 +77,18 @@ export function seedFromCache(): void {
     if (added) emit();
   } catch {
     // No storage: the policies are read from the server as before.
+  }
+}
+
+/** Policies kept before the cache was per person (`los.classpolicy.<class>`, no person in the key) belong to nobody now: removed. */
+export function dropUnownedPolicyCache(): void {
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i -= 1) {
+      const k = localStorage.key(i);
+      if (k?.startsWith(CACHE_PREFIX) && !k.slice(CACHE_PREFIX.length).includes(".")) localStorage.removeItem(k);
+    }
+  } catch {
+    // Left in place; they are never read.
   }
 }
 
@@ -93,6 +109,7 @@ export function pruneOldCounters(now = Date.now()): void {
 export function setClassPolicy(classId: string, role: Role, policy: WorkspacePolicy): void {
   policies.set(classId, { role, policy });
   try {
+    if (uid === null) throw new Error("nobody signed in");
     localStorage.setItem(cacheKey(classId), JSON.stringify(policy));
   } catch {
     // The policy still applies in memory.
