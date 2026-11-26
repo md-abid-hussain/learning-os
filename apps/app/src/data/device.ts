@@ -22,7 +22,7 @@ export function activeDbName(): string {
 }
 
 /** The database that holds a person's own (Personal workspace) data. */
-const personDbName = (): string => storage.get(NAME_KEY) ?? BASE_DB;
+export const personDbName = (): string => storage.get(NAME_KEY) ?? BASE_DB;
 
 /**
  * Group and organisation workspaces keep their courses, sources and threads apart from the person's Personal ones, in a

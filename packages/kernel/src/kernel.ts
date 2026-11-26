@@ -2,7 +2,11 @@ import { runAfter, runBefore, type CodeCheck, type CodeChecksSpec } from "./code
 import { createPacer, type PacingConfig } from "./pacing";
 import { estimateTextTokens, estimateTokens } from "./limits";
 import {
+  DAILY_QUOTA,
+  RateLimitedError,
   abortError,
+  isAbortError,
+  isRetryable,
   createTokenBucket,
   realSleep,
   sanitizeBuckets,
@@ -69,6 +73,8 @@ export interface Task extends Omit<TaskSpec, "inputTokensEst"> {
    */
   codeChecks?: CodeChecksSpec;
   maxOutputTokens?: number;
+  /** A higher limit for a run in the cloud, where the model spends part of the limit on thinking before the answer (a JSON answer cut off midway fails as INVALID_JSON). The device keeps `maxOutputTokens`. */
+  cloudMaxOutputTokens?: number;
   /**
    * Told when this task's cloud call is waiting for the cloud: queued behind the pacing limiter, or backing off after a
    * busy answer. Called again with `undefined` when the wait is over. Runtime only: it is not kept with a queued task.
@@ -145,7 +151,14 @@ export interface QueuedJob {
   attempts?: number;
   /** When a drain took this job to run it. While the lease is fresh no other drain (another tab) runs it; a drain that died leaves a lease that runs out. */
   claimedAt?: number;
+  /** Who holds the claim (the app passes its tab id), so a claim whose holder is gone can be taken back before the lease runs out. */
+  claimedBy?: string;
+  /** Failures that said nothing about the job (offline, a busy server). Capped, so a job that always fails the same way is not retried for ever. */
+  transientFailures?: number;
 }
+
+/** After this many failures that blame the connection or the server, the next one counts as an attempt. */
+export const MAX_TRANSIENT_FAILURES = 20;
 
 /** Storage for work waiting for a connection. */
 export interface JobQueue {
@@ -158,9 +171,9 @@ export interface JobQueue {
    * not under a fresh claim, else undefined. Without it the Kernel reads, checks and writes, which two tabs without a
    * Web Lock could interleave.
    */
-  claim?(id: string, now: number, leaseMs: number): Promise<QueuedJob | undefined>;
+  claim?(id: string, now: number, leaseMs: number, by?: string): Promise<QueuedJob | undefined>;
   /** Give a claimed job back with a new failure count. Does nothing when the job is gone (cancelled meanwhile). */
-  release?(id: string, attempts: number): Promise<void>;
+  release?(id: string, attempts: number, transientFailures?: number): Promise<void>;
 }
 
 /** How long a claim holds a job before another drain may take it (a drain that died mid-run). */
@@ -176,16 +189,16 @@ export function memoryQueue(): JobQueue {
     add: async (job) => void jobs.set(job.id, job),
     all: async () => [...jobs.values()],
     remove: async (id) => void jobs.delete(id),
-    claim: async (id, now, leaseMs) => {
+    claim: async (id, now, leaseMs, by) => {
       const job = jobs.get(id);
       if (!job || (job.claimedAt !== undefined && now - job.claimedAt < leaseMs)) return undefined;
-      const claimed = { ...job, claimedAt: now };
+      const claimed = { ...job, claimedAt: now, claimedBy: by };
       jobs.set(id, claimed);
       return claimed;
     },
-    release: async (id, attempts) => {
+    release: async (id, attempts, transientFailures) => {
       const job = jobs.get(id);
-      if (job) jobs.set(id, { ...job, attempts, claimedAt: undefined });
+      if (job) jobs.set(id, { ...job, attempts, ...(transientFailures !== undefined ? { transientFailures } : {}), claimedAt: undefined, claimedBy: undefined });
     },
   };
 }
@@ -214,6 +227,8 @@ export interface KernelOptions {
   onJobFailed?: (job: QueuedJob, error: unknown) => void;
   maxDrainAttempts?: number;
   claimLeaseMs?: number;
+  /** Names this drain's claims (the app's tab id). */
+  claimant?: string;
   /** Longest one waiting job may run in a drain. */
   jobTimeoutMs?: number;
 }
@@ -251,6 +266,8 @@ export function createKernel(options: KernelOptions): Kernel {
   const maxDrainAttempts = Math.max(1, Math.floor(options.maxDrainAttempts ?? MAX_DRAIN_ATTEMPTS));
   const claimLeaseMs = options.claimLeaseMs ?? CLAIM_LEASE_MS;
   const jobTimeoutMs = options.jobTimeoutMs ?? DRAIN_JOB_TIMEOUT_MS;
+  // A lease shorter than the longest run would let a second tab take a job that is still running.
+  if (claimLeaseMs <= jobTimeoutMs) throw new RangeError("claimLeaseMs must be longer than jobTimeoutMs");
   const pacer = options.pacing ? createPacer(options.pacing, { now, sleep }) : undefined;
   const buckets = new Map<ModelClass, TokenBucket>();
   const bucketFor = (modelClass: ModelClass): TokenBucket | undefined => {
@@ -281,7 +298,7 @@ export function createKernel(options: KernelOptions): Kernel {
   function outputLimit(task: Task, decision: Extract<Decision, { action: "run" }>): number | undefined {
     const profile = effectiveProfile(task.kind, options.env());
     const ceiling = decision.target === "device" && profile.start === "device" ? profile.deviceOutputTokens : undefined;
-    const asked = task.maxOutputTokens ?? ceiling;
+    const asked = (decision.target === "cloud" ? task.cloudMaxOutputTokens : undefined) ?? task.maxOutputTokens ?? ceiling;
     return asked !== undefined && ceiling !== undefined ? Math.min(asked, ceiling) : asked;
   }
 
@@ -474,20 +491,34 @@ export function createKernel(options: KernelOptions): Kernel {
   /** Take a job to run it. Undefined: it is gone (cancelled, or another tab ran it) or another drain holds it. */
   async function claimJob(id: string): Promise<QueuedJob | undefined> {
     const t = now();
-    if (queue.claim) return queue.claim(id, t, claimLeaseMs);
+    if (queue.claim) return queue.claim(id, t, claimLeaseMs, options.claimant);
     const job = (await queue.all()).find((j) => j.id === id);
     if (!job || (job.claimedAt !== undefined && t - job.claimedAt < claimLeaseMs)) return undefined;
-    const claimed = { ...job, claimedAt: t };
+    const claimed = { ...job, claimedAt: t, claimedBy: options.claimant };
     await queue.add(claimed);
     return claimed;
   }
 
-  async function releaseJob(job: QueuedJob, attempts: number): Promise<void> {
-    if (queue.release) return queue.release(job.id, attempts);
-    if ((await queue.all()).some((j) => j.id === job.id)) await queue.add({ ...job, attempts, claimedAt: undefined });
+  async function releaseJob(job: QueuedJob, attempts: number, transientFailures = job.transientFailures): Promise<void> {
+    if (queue.release) return queue.release(job.id, attempts, transientFailures);
+    if ((await queue.all()).some((j) => j.id === job.id)) await queue.add({ ...job, attempts, transientFailures, claimedAt: undefined, claimedBy: undefined });
   }
 
   /** Run one waiting job with a deadline: the call is aborted on a cancel or on the deadline, so a hung call cannot hold the drain. */
+  /** The call timed out in the drain: a job that hangs every time must not be kept for ever, so this one counts. */
+  class DrainTimeout extends Error {}
+
+  /**
+   * A failure that says nothing about the job: offline, a dropped connection, a busy or failing server, a quota. It backs off
+   * without spending one of the job's attempts, so a long offline stretch never costs a learner their queued work.
+   */
+  function isTransientFailure(error: unknown): boolean {
+    if (error instanceof DrainTimeout) return false;
+    if (!options.env().online) return true;
+    if (error instanceof RateLimitedError) return true;
+    return isRetryable(error) || DAILY_QUOTA.test(error instanceof Error ? error.message : String(error)) || (error instanceof KernelError && error.code === "OFFLINE");
+  }
+
   async function runWaiting(job: QueuedJob, controller: AbortController, reportable: () => boolean): Promise<DoneResult> {
     const decision = plan(job.task);
     if (decision.action !== "run") throw new Error("not runnable");
@@ -495,7 +526,7 @@ export function createKernel(options: KernelOptions): Kernel {
     const deadline = new Promise<never>((_, reject) => {
       timer = setTimeout(() => {
         controller.abort();
-        reject(new Error(`Timed out after ${Math.round(jobTimeoutMs / 1000)}s`));
+        reject(new DrainTimeout(`Timed out after ${Math.round(jobTimeoutMs / 1000)}s`));
       }, jobTimeoutMs);
     });
     // The signal in a stored job was stripped (it belonged to a screen that is gone); this run has its own.
@@ -510,6 +541,16 @@ export function createKernel(options: KernelOptions): Kernel {
 
   const stillQueued = async (id: string) => (await queue.all()).some((j) => j.id === id);
 
+  /** A drain that stops because the person changed gives its claim back, so the job does not sit under a lease nobody is working. */
+  async function abandon(job: QueuedJob, completed: number): Promise<number> {
+    try {
+      await releaseJob(job, job.attempts ?? 0);
+    } catch {
+      // Nothing to give back (the store is gone); the lease runs out by itself.
+    }
+    return completed;
+  }
+
   async function drainOnce(drainOptions: DrainOptions): Promise<number> {
     const current = drainOptions.isCurrent ?? (() => true);
     let completed = 0;
@@ -519,7 +560,7 @@ export function createKernel(options: KernelOptions): Kernel {
       if (plan(listed.task).action !== "run") continue;
       const job = await claimJob(listed.id);
       if (!job) continue; // cancelled meanwhile, run by another tab, or held by one
-      if (!current()) return completed;
+      if (!current()) return abandon(job, completed);
       const controller = new AbortController();
       running.set(job.id, controller);
       let result: DoneResult;
@@ -527,10 +568,13 @@ export function createKernel(options: KernelOptions): Kernel {
         result = await runWaiting(job, controller, current);
       } catch (error) {
         running.delete(job.id);
-        if (!current()) return completed;
+        if (!current()) return abandon(job, completed);
         // Cancelled while it ran: it is already gone from the queue.
         if (!(await stillQueued(job.id))) continue;
-        const attempts = (job.attempts ?? 0) + 1;
+        // Transient: back off, keep the job, keep its count. Deterministic (a refusal, a bad request): it counts.
+        const transient = isTransientFailure(error) && (job.transientFailures ?? 0) < MAX_TRANSIENT_FAILURES;
+        const attempts = (job.attempts ?? 0) + (transient ? 0 : 1);
+        const transientFailures = (job.transientFailures ?? 0) + (transient ? 1 : 0);
         if (!current()) return completed;
         if (attempts >= maxDrainAttempts) {
           await queue.remove(job.id);
@@ -542,12 +586,12 @@ export function createKernel(options: KernelOptions): Kernel {
             // A screen's listener failing must not stop the rest of the queue.
           }
         } else {
-          await releaseJob(job, attempts);
+          await releaseJob(job, attempts, transientFailures);
         }
         continue; // one failing job never stops the others
       }
       running.delete(job.id);
-      if (!current()) return completed;
+      if (!current()) return abandon(job, completed);
       // Cancelled while it ran, even if the call ignored the abort: its answer is not wanted and is not delivered.
       if (!(await stillQueued(job.id))) continue;
       if (!current()) return completed;

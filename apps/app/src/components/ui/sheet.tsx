@@ -1,6 +1,6 @@
 import { X } from "lucide-react";
 import { Dialog } from "radix-ui";
-import type { ComponentProps } from "react";
+import { useRef, type ComponentProps } from "react";
 import { cn } from "@/lib/utils";
 
 export const Sheet = Dialog.Root;
@@ -14,8 +14,12 @@ export function SheetContent({
   className,
   children,
   side = "right",
+  onOpenAutoFocus,
+  onCloseAutoFocus,
   ...props
 }: ComponentProps<typeof Dialog.Content> & { side?: "right" | "bottom" }) {
+  // A sheet opened from a button the page controls (no SheetTrigger) would drop focus to the page on close: give it back to whatever opened it.
+  const opener = useRef<HTMLElement | null>(null);
   return (
     <Dialog.Portal>
       <Dialog.Overlay className="fixed inset-0 z-40 bg-ink/30 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0" />
@@ -28,6 +32,17 @@ export function SheetContent({
             "inset-x-0 bottom-0 max-h-[85dvh] rounded-t-sheet border-t border-line data-[state=open]:slide-in-from-bottom data-[state=closed]:slide-out-to-bottom",
           className,
         )}
+        onOpenAutoFocus={(e) => {
+          opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+          onOpenAutoFocus?.(e);
+        }}
+        onCloseAutoFocus={(e) => {
+          onCloseAutoFocus?.(e);
+          if (!e.defaultPrevented && opener.current?.isConnected) {
+            e.preventDefault();
+            opener.current.focus();
+          }
+        }}
         {...props}
       >
         {children}

@@ -115,7 +115,7 @@ function statusOf(err: unknown): number | undefined {
 /** Statuses that mean "try again shortly": too many requests, a server error, a busy or timed-out gateway. */
 const TRANSIENT_STATUS = new Set([429, 500, 502, 503, 504]);
 
-const DAILY_QUOTA = /per[\s_-]?day|daily/i;
+export const DAILY_QUOTA = /per[\s_-]?day|daily/i;
 
 const TRANSIENT_MESSAGE =
   /\b(429|500|502|503|504)\b|RESOURCE_EXHAUSTED|UNAVAILABLE|DEADLINE_EXCEEDED|INTERNAL|high demand|overloaded|quota exceeded|too many requests|fetch-error|failed to fetch|networkerror|network error|load failed|ECONNRESET|ETIMEDOUT/i;
