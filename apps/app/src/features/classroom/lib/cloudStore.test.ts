@@ -1,6 +1,6 @@
 // @vitest-environment node
 import fc from "fast-check";
-import { PackSchema, type Pack } from "@learning-os/schema";
+import { PackSchema, chunkPack, type Pack } from "@learning-os/schema";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import sample from "../../study/lib/fixtures/sample-math-8.json";
 
@@ -15,7 +15,7 @@ interface Ref {
 }
 const fake = vi.hoisted(() => {
   const docs = new Map<string, { data: Record<string, unknown>; rev: number }>();
-  const state = { clock: 1_000_000, yieldMs: 0, txApplyDelay: 0, txAckDelay: 0 };
+  const state = { txGets: 0, clock: 1_000_000, yieldMs: 0, txApplyDelay: 0, txAckDelay: 0 };
   const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
   return { docs, state, sleep };
 });
@@ -107,6 +107,7 @@ vi.mock("firebase/firestore", () => {
         const ops: (() => void)[] = [];
           const tx = {
           get: async (r: Ref) => {
+            state.txGets += 1;
             await tick();
             reads.set(r.path, docs.get(r.path)?.rev ?? 0);
             return snap(r.path);
@@ -127,7 +128,7 @@ vi.mock("firebase/firestore", () => {
   };
 });
 
-import { PackStoreError, listRemotePacks, publishPack, versionChecksum, type PackRepository, type PackStoreDeps } from "./cloudStore";
+import { PackStoreError, TX_CHUNK_LIMITS, listRemotePacks, publishPack, versionChecksum, type PackRepository, type PackStoreDeps } from "./cloudStore";
 
 let W = "w1";
 let runNo = 0;
@@ -185,6 +186,7 @@ beforeEach(() => {
   fake.state.clock = 1_000_000;
   fake.state.txApplyDelay = 0;
   fake.state.txAckDelay = 0;
+  fake.state.txGets = 0;
   fake.state.yieldMs = 0;
 });
 
@@ -294,6 +296,59 @@ describe("a draft whose chunks were cleared by another run", () => {
     await expect(publish(depsFor("ann", repo.repo, { timeoutMs: 2000 }), W, pack.id)).rejects.toMatchObject({ code: "stale" });
     fake.docs.set = original;
     expect(fake.docs.get(path(pack, "versions", "1"))?.data.status).toBe("draft");
+  });
+});
+
+describe("how a publish checks its chunks, by pack size", () => {
+  const chunkCount = (pack: Pack) => chunkPack(pack).length;
+
+  it("re-reads every chunk inside the transaction up to the limit, and reads them just before it above the limit", async () => {
+    const pack = packOf();
+    const n = chunkCount(pack);
+    expect(n).toBeGreaterThan(1);
+    const big = { chunks: 1000, bytes: Number.MAX_SAFE_INTEGER };
+
+    await publish(depsFor("ann", memoryRepo([pack]).repo, { txLimits: { ...big, chunks: n } }), W, pack.id);
+    // draft + pack + one read per chunk
+    expect(fake.state.txGets).toBe(2 + n);
+
+    fake.docs.clear();
+    fake.state.txGets = 0;
+    await publish(depsFor("ann", memoryRepo([pack]).repo, { txLimits: { ...big, chunks: n - 1 } }), W, pack.id);
+    expect(fake.state.txGets).toBe(2);
+
+    fake.docs.clear();
+    fake.state.txGets = 0;
+    await publish(depsFor("ann", memoryRepo([pack]).repo, { txLimits: { chunks: 1000, bytes: 1 } }), W, pack.id);
+    expect(fake.state.txGets).toBe(2);
+  });
+
+  it("still refuses a draft whose chunks were cleared when the pack is above the transaction limit", async () => {
+    const pack = packOf();
+    const repo = memoryRepo([pack]);
+    const original = fake.docs.set.bind(fake.docs);
+    let done = false;
+    fake.docs.set = (k, v) => {
+      const out = original(k, v);
+      if (!done && k === path(pack, "versions", "1") && v.data.status === "draft") {
+        done = true;
+        setTimeout(() => {
+          for (const key of [...fake.docs.keys()]) if (key.startsWith(path(pack, "versions", "1", "chunks") + "/")) fake.docs.delete(key);
+        }, 4);
+      }
+      return out;
+    };
+    fake.state.yieldMs = 2;
+    await expect(publish(depsFor("ann", repo.repo, { timeoutMs: 2000, txLimits: { chunks: 0, bytes: 0 } }), W, pack.id)).rejects.toMatchObject({ code: "stale" });
+    fake.docs.set = original;
+  });
+
+  it("the largest pack the builder makes stays inside the limits", () => {
+    // 60 concepts (the builder's maximum), each with about 30 KB of section and 30 KB of diagram, in chunks of up to 900 KB.
+    const worstBytes = 60 * (30 + 30) * 1024;
+    const chunks = Math.ceil(worstBytes / (900 * 1024)) + 4; // one partly filled chunk per kind
+    expect(chunks).toBeLessThanOrEqual(TX_CHUNK_LIMITS.chunks);
+    expect(worstBytes).toBeLessThanOrEqual(TX_CHUNK_LIMITS.bytes);
   });
 });
 

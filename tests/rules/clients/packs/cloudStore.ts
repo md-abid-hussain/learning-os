@@ -65,6 +65,8 @@ export interface PackStoreDeps {
   timeoutMs?: number;
   /** The clock, for tests. */
   now?: () => number;
+  /** The most chunks and bytes a publish re-reads inside its transaction; above it the chunks are checked just before. For tests. */
+  txLimits?: { chunks: number; bytes: number };
   /** First wait between looks at the server after a commit timed out (then twice, then four times as long). Default 1 s. */
   adoptWaitMs?: number;
   /** Called after a pack was saved into the local repository (publish and download both do). */
@@ -77,6 +79,13 @@ const OTHER_DRAFT_LIVE_MS = 10 * 60_000;
 /** One commit carries at most this much chunk data: a request is limited to 10 MiB. */
 const BATCH_BYTES = 4 * 1024 * 1024;
 const BATCH_OPS = 100;
+/**
+ * A transaction reads each chunk of the draft again before publishing. Firestore limits a transaction (a 10 MiB request, a
+ * 270 s lifetime, and every read is held until commit), so only a pack up to this size is checked that way. A builder pack is
+ * a handful of chunks (at most 60 concepts of about 30 KB each, plus diagrams, in chunks of up to 900 KB); a larger one (an
+ * imported or hand-made pack of thousands of questions) is checked by a read just before the transaction instead.
+ */
+export const TX_CHUNK_LIMITS = { chunks: 40, bytes: 8 * 1024 * 1024 };
 
 const codeOf = (error: unknown): string | undefined =>
   typeof error === "object" && error !== null ? (error as { code?: string }).code : undefined;
@@ -235,7 +244,9 @@ export async function publishPack(deps: PackStoreDeps, workspaceId: string, pack
     await flush();
 
     // Between the draft writes and the publish, another publisher may have removed or replaced our draft: look again.
-    await verifyDraft(versionRef, uid, draftStamp, timeoutMs);
+    const limits = deps.txLimits ?? TX_CHUNK_LIMITS;
+    const checkChunksInTransaction = built.length <= limits.chunks && built.reduce((n, c) => n + c.bytes, 0) <= limits.bytes;
+    await verifyDraft(versionRef, uid, draftStamp, checkChunksInTransaction ? undefined : built, timeoutMs);
 
     // Step 2: publish the version and move the pack to it, in one transaction that re-reads the draft and the pack.
     const publishVersion = { status: "published", checksum, publishedAt: serverTimestamp() };
@@ -260,7 +271,7 @@ export async function publishPack(deps: PackStoreDeps, workspaceId: string, pack
           }
           // Every chunk we wrote is still there with our checksum. Another run clearing a draft deletes chunks before the
           // version document, so only this read, inside the transaction, shows it in time.
-          for (const chunk of built) {
+          for (const chunk of checkChunksInTransaction ? built : []) {
             const seen = await tx.get(doc(versionRef, "chunks", chunk.id));
             if (!seen.exists() || seen.get("checksum") !== chunk.checksum) {
               throw new PackStoreError("stale", "Someone else changed this version while it was being published. Try again.");
@@ -328,14 +339,23 @@ function stampOf(draft: { exists(): boolean; get(field: string): unknown }, uid:
 }
 
 /**
- * Our draft is still there and is the one we made (same creation stamp). A cheap early check; the publish transaction checks the
- * stamp and every chunk again, because that is the moment that counts.
+ * Our draft is still there and is the one we made (same creation stamp). For a pack too large for the transaction to re-read
+ * its chunks (`chunks` given), this read also checks every chunk; the transaction then checks only the stamp, so a run that
+ * clears the draft in the last moments can still get through (a pack that large is rare and the checksum on download refuses it).
  */
-async function verifyDraft(versionRef: ReturnType<typeof doc>, uid: string, stamp: number | undefined, timeoutMs: number): Promise<void> {
+async function verifyDraft(
+  versionRef: ReturnType<typeof doc>,
+  uid: string,
+  stamp: number | undefined,
+  chunks: readonly { id: string; checksum: string }[] | undefined,
+  timeoutMs: number,
+): Promise<void> {
+  const stale = () => new PackStoreError("stale", "Someone else changed this version while it was being published. Try again.");
   const draft = await bounded(getDocFromServer(versionRef), timeoutMs);
-  if (!draft.exists() || draft.get("status") !== "draft" || stamp === undefined || stamp < 0 || stampOf(draft, uid) !== stamp) {
-    throw new PackStoreError("stale", "Someone else changed this version while it was being published. Try again.");
-  }
+  if (!draft.exists() || draft.get("status") !== "draft" || stamp === undefined || stamp < 0 || stampOf(draft, uid) !== stamp) throw stale();
+  if (!chunks) return;
+  const have = new Map((await bounded(getDocsFromServer(collection(versionRef, "chunks")), timeoutMs)).docs.map((d) => [d.id, d.get("checksum") as string | undefined]));
+  if (!chunks.every((c) => have.get(c.id) === c.checksum)) throw stale();
 }
 
 /** After a timeout: look up to three times, waiting longer each time, for our version to show up as published. */
