@@ -11,6 +11,8 @@ export interface QueuedCheck {
   jobId: string;
   explanation: string;
   keyPoints: readonly string[];
+  /** The pack's language, for the words the check ignores. */
+  language?: string;
   result?: { value: TeachBackResult; trace: Trace };
   failed?: boolean;
 }
@@ -33,7 +35,7 @@ function listen() {
   onQueuedJobDone((job, done) => {
     for (const entry of entries.values()) {
       if (entry.jobId !== job.id || entry.result || entry.failed) continue;
-      const value = parseQueuedCheck(entry.keyPoints, done.text, extractJson, entry.explanation);
+      const value = parseQueuedCheck(entry.keyPoints, done.text, extractJson, entry.explanation, entry.language);
       if (value) entry.result = { value, trace: done.trace };
       else entry.failed = true;
       emit();
