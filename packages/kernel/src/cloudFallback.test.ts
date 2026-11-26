@@ -147,3 +147,14 @@ describe("the device answering after a cloud failure is final", () => {
     expect(adapter.calls.filter((c) => c.mode === "ONLY_IN_CLOUD" || c.mode === "PREFER_IN_CLOUD")).toHaveLength(2);
   });
 });
+
+describe("a task that carries an escalation but was only sent to the cloud because the device is slow", () => {
+  it("still falls back to the device when the cloud fails", async () => {
+    // "invalid-output" is not in this kind's escalation list, so the router ignores it and the slow-device rule decides.
+    const { kernel, adapter } = setup(withStatus(403, "Forbidden"));
+    const task = interactive({ kind: "cleanup", escalation: "low-confidence" });
+    expect(kernel.plan(task)).toMatchObject({ reason: "device-too-slow" });
+    await expect(kernel.run(task)).resolves.toMatchObject({ status: "done", trace: { target: "device", reason: "cloud-failed" } });
+    expect(adapter.calls).toHaveLength(2);
+  });
+});
