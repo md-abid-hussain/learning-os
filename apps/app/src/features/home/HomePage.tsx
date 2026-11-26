@@ -92,7 +92,8 @@ export function Component() {
                   <div className="text-body text-ink-2">
                     {next.course.title} · Unit {next.course.unitIndex} of {next.course.unitCount}
                   </div>
-                  <div className="mt-2 flex flex-wrap gap-2.5">
+                  {next.course.cardsDue > 0 || next.course.weakConcepts[0] ? (
+                  <div className="flex flex-wrap gap-2.5">
                     {next.course.cardsDue > 0 ? (
                       <Chip>
                         <CountUp value={next.course.cardsDue} />
@@ -101,7 +102,8 @@ export function Component() {
                     ) : null}
                     {next.course.weakConcepts[0] ? <Chip>Weak: {next.course.weakConcepts[0].toLowerCase()}</Chip> : null}
                   </div>
-                  <div className="mt-3 flex flex-wrap gap-3">
+                  ) : null}
+                  <div className="mt-2 flex flex-wrap gap-3">
                     <Button asChild>
                       <Link to="/study" aria-label={`Continue ${next.course.unitTitle}`}>Continue</Link>
                     </Button>
