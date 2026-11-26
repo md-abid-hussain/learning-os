@@ -42,6 +42,8 @@ interface Running {
   last: RoundOutcome | null;
   /** Hand-off to the leader from a tab that is not the leader (and the leader's side of it). */
   link: TabLink | null;
+  /** The leader's gap between forced rounds, applied to what other tabs ask for too. */
+  gate: ((force: boolean, exempt: boolean) => boolean) | null;
   stop(): void;
 }
 let running: Running | null = null;
@@ -85,12 +87,12 @@ export function startLearnerSync(db: Firestore, uid: string): void {
   if (running?.uid === uid) return;
   stopLearnerSync();
   setSyncState("synced"); // nothing of the previous person's chip state carries over
-  const entry: Running = { uid, controller: null, last: null, link: null, stop: () => undefined };
+  const entry: Running = { uid, controller: null, last: null, link: null, gate: null, stop: () => undefined };
   running = entry;
   entry.link = createTabLink({
     uid,
     open: (name) => (typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(name)),
-    leader: () => (entry.controller ? { request: (o) => entry.controller!.request(o), upload: () => strictUpload(entry) } : null),
+    leader: () => (entry.controller ? { request: (o) => entry.controller!.request({ force: entry.gate ? entry.gate(o.force, o.exempt) : o.force }), upload: () => strictUpload(entry) } : null),
     // The leader's state, shown here: this tab's chip does not say "synced" while the leader is failing.
     mirror: (state) => {
       if (running?.uid === uid) setSyncState(state);
@@ -108,19 +110,24 @@ export function startLearnerSync(db: Firestore, uid: string): void {
         entry.last = outcome;
       },
       (state) => entry.link?.announce(state),
+      (gate) => {
+        entry.gate = gate;
+      },
     );
     return () => {
       entry.controller = null;
+      entry.gate = null;
       stopRounds();
     };
   });
   // A tab that is not the leader still records events and still sees the page hidden, come back online or be closed: it asks the
   // leader to upload then, so what it recorded does not wait for the leader's own five-minute round.
-  const forward = (force: boolean) => {
-    if (!entry.controller) void entry.link?.request({ force }, 10_000);
+  // Hiding the page is held to the leader's gap between forced rounds like its own; closing the page is not.
+  const forward = (force: boolean, exempt = false) => {
+    if (!entry.controller) void entry.link?.request({ force, exempt }, 10_000);
   };
   const onVisibility = () => forward(document.visibilityState === "hidden");
-  const onPageHide = () => forward(true);
+  const onPageHide = () => forward(true, true);
   const onOnline = () => forward(false);
   document.addEventListener("visibilitychange", onVisibility);
   addEventListener("pagehide", onPageHide);
@@ -135,7 +142,7 @@ export function startLearnerSync(db: Firestore, uid: string): void {
   };
 }
 
-function startRounds(db: Firestore, uid: string, onController: (controller: SyncController) => void, onRound: (outcome: RoundOutcome) => void = () => undefined, onState: (state: SyncState) => void = () => undefined): () => void {
+function startRounds(db: Firestore, uid: string, onController: (controller: SyncController) => void, onRound: (outcome: RoundOutcome) => void = () => undefined, onState: (state: SyncState) => void = () => undefined, onGate: (gate: (force: boolean, exempt: boolean) => boolean) => void = () => undefined): () => void {
   const { events, snapshots } = learnerStorage(uid);
   const deps: SyncDeps = {
     store: events,
@@ -183,15 +190,18 @@ function startRounds(db: Firestore, uid: string, onController: (controller: Sync
   onController(controller);
 
   let lastForced = Number.NEGATIVE_INFINITY;
-  const ask = (force = false, exempt = false) => {
+  /** Whether a round asked for as `force` really is forced: hiding the page again within the gap runs an ordinary round (sealed sessions only). */
+  const gate = (force: boolean, exempt: boolean): boolean => {
     if (force && !exempt) {
       const at = Date.now();
-      // Hiding the page again within the gap runs an ordinary round (sealed sessions only).
-      if (at - lastForced < FORCE_MIN_GAP_MS) force = false;
-      else lastForced = at;
-    }
-    if (force && exempt) lastForced = Date.now();
-    void controller.request({ force });
+      if (at - lastForced < FORCE_MIN_GAP_MS) return false;
+      lastForced = at;
+    } else if (force) lastForced = Date.now();
+    return force;
+  };
+  onGate(gate);
+  const ask = (force = false, exempt = false) => {
+    void controller.request({ force: gate(force, exempt) });
   };
   const onVisibility = () => ask(document.visibilityState === "hidden");
   // Closing the page is the last chance to seal the session in progress: never held back by the gap.

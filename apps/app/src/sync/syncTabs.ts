@@ -19,13 +19,14 @@ export interface ChannelLike {
 }
 
 type Message =
-  | { t: "req"; id: string; kind: "sync" | "flush" | "upload"; force: boolean }
+  | { t: "req"; id: string; kind: "sync" | "flush" | "upload"; force: boolean; exempt: boolean }
   | { t: "done"; id: string; check?: UploadCheck }
   | { t: "state"; state: SyncState }
   | { t: "hello" };
 
 export interface LeaderApi {
-  request(options: { force: boolean }): Promise<void>;
+  /** `exempt`: not held back by the leader's gap between forced rounds (sign-out, a page being closed). */
+  request(options: { force: boolean; exempt: boolean }): Promise<void>;
   upload(): Promise<UploadCheck>;
 }
 
@@ -43,7 +44,7 @@ export interface TabLinkDeps {
 
 export interface TabLink {
   /** "Sync now": run here when leader, else hand to the leader. Resolves when the round covering it finished, or after `waitMs`. */
-  request(options?: { force?: boolean }, waitMs?: number): Promise<void>;
+  request(options?: { force?: boolean; exempt?: boolean }, waitMs?: number): Promise<void>;
   /** Upload before sign-out: like `request({ force: true })`, bounded by `waitMs`. Never throws. */
   flush(waitMs: number): Promise<void>;
   /** A strict upload of everything, for "remove my data": "not-leader" when no leader answers within `waitMs`. */
@@ -67,7 +68,7 @@ export function createTabLink(deps: TabLinkDeps): TabLink {
     if (m.t === "req" && leader) {
       const reply = (check?: UploadCheck) => channel?.postMessage({ t: "done", id: m.id, ...(check ? { check } : {}) } satisfies Message);
       if (m.kind === "upload") void leader.upload().then(reply, () => reply("left-behind"));
-      else void leader.request({ force: m.force }).then(() => reply(), () => reply());
+      else void leader.request({ force: m.force, exempt: m.exempt }).then(() => reply(), () => reply());
     } else if (m.t === "done") waiting.get(m.id)?.(m.check);
     else if (m.t === "state" && !leader) deps.mirror(m.state);
     else if (m.t === "hello" && leader) channel?.postMessage({ t: "state", state: deps.currentState() } satisfies Message);
@@ -76,7 +77,7 @@ export function createTabLink(deps: TabLinkDeps): TabLink {
   channel?.postMessage({ t: "hello" } satisfies Message);
 
   /** Ask the leader and wait for its answer, at most `waitMs` (then `undefined`: nobody answered). */
-  function ask(kind: "sync" | "flush" | "upload", force: boolean, waitMs: number): Promise<{ answered: boolean; check?: UploadCheck }> {
+  function ask(kind: "sync" | "flush" | "upload", force: boolean, exempt: boolean, waitMs: number): Promise<{ answered: boolean; check?: UploadCheck }> {
     if (!channel) return Promise.resolve({ answered: false });
     const id = newId();
     return new Promise((resolve) => {
@@ -89,21 +90,21 @@ export function createTabLink(deps: TabLinkDeps): TabLink {
         waiting.delete(id);
         resolve({ answered: true, ...(check ? { check } : {}) });
       });
-      channel.postMessage({ t: "req", id, kind, force } satisfies Message);
+      channel.postMessage({ t: "req", id, kind, force, exempt } satisfies Message);
     });
   }
 
   return {
     async request(options = {}, waitMs = 30_000) {
       const leader = deps.leader();
-      if (leader) return leader.request({ force: options.force ?? false });
-      await ask("sync", options.force ?? false, waitMs);
+      if (leader) return leader.request({ force: options.force ?? false, exempt: options.exempt ?? false });
+      await ask("sync", options.force ?? false, options.exempt ?? false, waitMs);
     },
     async flush(waitMs) {
       try {
         const leader = deps.leader();
-        if (leader) await Promise.race([leader.request({ force: true }), new Promise<void>((r) => setTimeout(r, waitMs))]);
-        else await ask("flush", true, waitMs);
+        if (leader) await Promise.race([leader.request({ force: true, exempt: true }), new Promise<void>((r) => setTimeout(r, waitMs))]);
+        else await ask("flush", true, true, waitMs);
       } catch {
         // Never throws: what is left stays on this device for the next sign-in.
       }
@@ -111,7 +112,7 @@ export function createTabLink(deps: TabLinkDeps): TabLink {
     async upload(waitMs) {
       const leader = deps.leader();
       if (leader) return leader.upload();
-      const answer = await ask("upload", true, waitMs);
+      const answer = await ask("upload", true, true, waitMs);
       return answer.answered && answer.check ? answer.check : "not-leader";
     },
     announce(state) {

@@ -21,12 +21,13 @@ function bus() {
 }
 
 function tab(open: (n: string) => ChannelLike, opts: { leader: boolean; upload?: UploadCheck; slow?: number }) {
-  const log = { requests: [] as boolean[], mirrored: [] as SyncState[], uploads: 0 };
+  const log = { requests: [] as boolean[], exempts: [] as boolean[], mirrored: [] as SyncState[], uploads: 0 };
   let state: SyncState = "synced";
   let n = 0;
   const leaderApi: LeaderApi = {
-    request: async ({ force }) => {
+    request: async ({ force, exempt }) => {
       log.requests.push(force);
+      log.exempts.push(exempt);
       if (opts.slow) await new Promise((r) => setTimeout(r, opts.slow));
     },
     upload: async () => {
@@ -68,6 +69,17 @@ describe("tabs of one person", () => {
     await link.flush(10_000);
     await link.request({ force: true }, 10_000);
     expect(await link.upload(10_000)).toBe("not-leader");
+  });
+
+  it("tells the leader which requests are exempt from its gap between forced rounds: a sign-out flush and a closing page are, a page being hidden is not", async () => {
+    const open = bus();
+    const leader = tab(open, { leader: true });
+    const other = tab(open, { leader: false });
+    await other.link.flush(1000);
+    await other.link.request({ force: true, exempt: true });
+    await other.link.request({ force: true });
+    expect(leader.log.requests).toEqual([true, true, true]);
+    expect(leader.log.exempts).toEqual([true, true, false]);
   });
 
   it("'sync now' from another tab runs a round in the leader, and the leader's own request runs here", async () => {
