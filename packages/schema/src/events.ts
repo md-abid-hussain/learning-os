@@ -2,7 +2,7 @@ import { z } from "zod";
 
 export const EVENT_SCHEMA_VERSION = 1;
 
-export const KNOWN_EVENT_TYPES = ["explained", "answered", "hint_used", "card_reviewed", "solution_viewed", "voided"] as const;
+export const KNOWN_EVENT_TYPES = ["explained", "answered", "hint_used", "card_reviewed", "solution_viewed", "voided", "card_removed"] as const;
 export type KnownEventType = (typeof KNOWN_EVENT_TYPES)[number];
 export const isKnownEventType = (type: string): type is KnownEventType => (KNOWN_EVENT_TYPES as readonly string[]).includes(type);
 

@@ -1,4 +1,4 @@
-import { toast } from "sonner";
+import { notify } from "@/kernel/live";
 import type { RecordRef, RecordSyncResult } from "./recordSync";
 
 /**
@@ -35,5 +35,5 @@ const told = new Set<string>();
 
 /** Show what a round should say, as toasts. */
 export function announceRecordRound(result: Pick<RecordSyncResult, "replaced" | "held" | "tooLarge"> & Partial<Pick<RecordSyncResult, "heldReplaced">>): void {
-  for (const message of noticesFor(result, told)) toast(message);
+  for (const message of noticesFor(result, told)) notify(message);
 }

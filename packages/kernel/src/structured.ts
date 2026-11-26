@@ -144,7 +144,11 @@ function balancedSpans(text: string, limit: number): { text: string; start: numb
     const parsed = span ? tryParse(span) : undefined;
     if (span && parsed?.ok) {
       spans.push({ text: span, start: at, value: parsed.value });
-      from = at + span.length;
+      // A parsed span is taken whole. The one exception is a wrapper the prose opened around a single object ("![ {answer} ]"):
+      // its inside is searched too. Longer or nested arrays are not, so none of their elements is offered as the answer.
+      const v = parsed.value;
+      const wrapper = Array.isArray(v) && v.length === 1 && typeof v[0] === "object" && v[0] !== null && !Array.isArray(v[0]);
+      from = wrapper ? at + 1 : at + span.length;
     } else from = at + 1;
   }
   return spans;
