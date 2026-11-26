@@ -9,7 +9,7 @@ type Stop = { tone: "device" | "cloud" | "offline"; label: string; line: string 
 const STOPS: readonly Stop[] = [
   { tone: "device", label: "On this device", line: "Gemma 4 answers. No connection needed." },
   { tone: "cloud", label: "Cloud", line: "Gemini answers when your device can't." },
-  { tone: "offline", label: "Offline", line: "No signal: the device tutor keeps going." },
+  { tone: "offline", label: "Offline", line: "No signal: a device with the model keeps going." },
 ];
 
 const chip = {
@@ -61,6 +61,7 @@ export function RouteDemo({ className }: { className?: string }) {
         </span>
         <span className="text-small text-ink-2">{s.line}</span>
       </div>
+      <p className="text-caption text-ink-2">An illustration of how answers are routed on a device with the model, not the state of this browser.</p>
       <figcaption className="sr-only">The route chip names where each answer ran: this device, the cloud, or offline.</figcaption>
     </figure>
   );
