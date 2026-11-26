@@ -5,7 +5,7 @@ import { dbNameForUid, deviceOwner, forgetDb, setDeviceOwner, type DeviceOwner }
 import { learnerStorage } from "@/features/study/lib/store";
 
 /** Tables that carry the learner's own work. Jobs and build checkpoints belong to the session that made them and are not carried over. */
-const WORK_TABLES = ["kv", "courses", "packs", "sources", "passages", "sourceTexts", "threads", "messages"] as const;
+const WORK_TABLES = ["kv", "courses", "packs", "sources", "passages", "sourceTexts", "threads", "messages", "notes"] as const;
 
 /** Copy a person's work from one device database to another. Putting a row twice changes nothing, so a retry is safe. */
 export async function copyWork(from: LearningOsDB, to: LearningOsDB): Promise<number> {

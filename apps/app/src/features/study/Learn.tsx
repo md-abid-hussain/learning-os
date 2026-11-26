@@ -1,6 +1,6 @@
 import { ArrowLeft, ArrowRight, BookmarkPlus, Highlighter, MessageCircleQuestion } from "lucide-react";
 import type { VisualEnvelope } from "@learning-os/schema";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { Reveal, ShimmerLines, StreamText } from "@/components/fx";
 import { Diagram } from "@/components/content/Diagram";
@@ -87,7 +87,8 @@ export function Component() {
   const selected = useReaderSelection(readerRef);
   const selectionRect = useSelectionRect(readerRef, selected !== "");
   const unitLinks = useUnitLinks(packId, pack.title);
-  const notes = useConceptNotes(packId, conceptId);
+  const loadedNotes = useConceptNotes(packId, conceptId);
+  const notes = useMemo(() => loadedNotes ?? [], [loadedNotes]);
   const run = useKernelRun();
   const [variant, setVariant] = useState<ExplainVariant | null>(null);
   const [askOpen, setAskOpen] = useState(false);
@@ -117,9 +118,11 @@ export function Component() {
     if (!root) return;
     const found = notes.filter((n) => n.quote && (!n.level || n.level === level)).map((n) => ({ id: n.id, range: findTextRange(root, n.quote!) }));
     const clear = paintRanges("learn-highlight", found.flatMap((f) => (f.range ? [f.range] : [])));
+    const target = jumpTo ? notes.find((n) => n.id === jumpTo) : undefined;
     const jump = jumpTo ? found.find((f) => f.id === jumpTo)?.range : null;
-    if (jump) {
-      jump.startContainer.parentElement?.scrollIntoView({ block: "center" });
+    // Done once the passage is shown, or when it cannot be (the note is gone, or the words changed): the level is free again.
+    if (jumpTo && loadedNotes && (jump || !target || !target.level || target.level === level)) {
+      jump?.startContainer.parentElement?.scrollIntoView({ block: "center" });
       setParams(
         (p) => {
           p.delete("hl");
@@ -129,7 +132,7 @@ export function Component() {
       );
     }
     return clear;
-  }, [notes, level, conceptId, jumpTo, setParams]);
+  }, [notes, loadedNotes, level, conceptId, jumpTo, setParams]);
 
   const links = () => ({ ...unitLinks, packId, conceptId, conceptTitle: concept?.title, level });
   const saveText = (text: string, ranOn?: "device" | "cloud") => void saveWithUndo({ ...links(), source: "explanation", text, ...(ranOn ? { ranOn } : {}) }, "Saved to notes");

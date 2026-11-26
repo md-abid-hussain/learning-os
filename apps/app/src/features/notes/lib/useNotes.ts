@@ -22,9 +22,9 @@ export function useUnitLinks(packId: string, unitTitle: string): Pick<NewNote, "
   }, [row, packId, unitTitle]);
 }
 
-/** This concept's notes on this device, live. */
-export function useConceptNotes(packId: string, conceptId: string): NoteRow[] {
-  return useLiveQuery(() => db.notes.where("conceptId").equals(conceptId).filter((n) => n.packId === packId).toArray(), [packId, conceptId]) ?? [];
+/** This concept's notes on this device, live. `undefined` while the first read is pending. */
+export function useConceptNotes(packId: string, conceptId: string): NoteRow[] | undefined {
+  return useLiveQuery(() => db.notes.where("conceptId").equals(conceptId).filter((n) => n.packId === packId).toArray(), [packId, conceptId]);
 }
 
 /** Every note on this device, live. `undefined` while the first read is pending. */
