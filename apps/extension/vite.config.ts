@@ -2,7 +2,7 @@ import react from "@vitejs/plugin-react";
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { defineConfig, loadEnv, type Plugin } from "vite";
-import { connectableMatches } from "./src/origins";
+import { connectableMatches, productionManifestProblems } from "./src/origins";
 
 /** Writes the built manifest with `externally_connectable` set from `VITE_WEB_APP_URL` (see src/origins.ts). */
 function manifestOrigins(webAppUrl: string | undefined, production: boolean): Plugin {
@@ -13,6 +13,10 @@ function manifestOrigins(webAppUrl: string | undefined, production: boolean): Pl
       const file = resolve(options.dir ?? "dist", "manifest.json");
       const manifest = JSON.parse(readFileSync(file, "utf8")) as { externally_connectable?: { matches: string[] } };
       manifest.externally_connectable = { matches: connectableMatches(webAppUrl, { production }) };
+      if (production) {
+        const problems = productionManifestProblems(manifest.externally_connectable.matches, webAppUrl);
+        if (problems.length) throw new Error(`Refusing to build: ${problems.join("; ")}`);
+      }
       writeFileSync(file, `${JSON.stringify(manifest, null, 2)}
 `);
     },

@@ -49,3 +49,21 @@ export function isAllowedSender(sender: { id?: string; origin?: string; url?: st
     }
   });
 }
+
+/** True for a match that lets a page on a local port reach the extension. */
+export const isLocalMatch = (match: string): boolean => /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?:[:/]|$)/i.test(match);
+
+/**
+ * What is wrong with the manifest a production build is about to ship: a local match when the app address is not local, or
+ * a match that is not a plain https origin pattern. An empty list means it is fine.
+ */
+export function productionManifestProblems(matches: readonly string[], webAppUrl?: string): string[] {
+  const problems: string[] = [];
+  const appIsLocal = !!webAppUrl && isLocalMatch(webAppUrl);
+  for (const m of matches) {
+    if (isLocalMatch(m)) {
+      if (!appIsLocal) problems.push(`externally_connectable lists a local address (${m}) in a production build`);
+    } else if (!/^https:\/\/[a-z0-9.-]+\/\*$/i.test(m)) problems.push(`externally_connectable lists "${m}", which is not an https origin pattern`);
+  }
+  return problems;
+}

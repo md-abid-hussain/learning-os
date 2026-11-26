@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { connectableMatches, isAllowedSender } from "./origins";
+import { connectableMatches, isAllowedSender, productionManifestProblems } from "./origins";
 
 const manifest = JSON.parse(readFileSync(new URL("../public/manifest.json", import.meta.url), "utf8")) as { key: string; externally_connectable: { matches: string[] } };
 
@@ -46,5 +46,18 @@ describe("isAllowedSender", () => {
   });
   it("refuses a local page when the production list has no localhost", () => {
     expect(isAllowedSender({ origin: "http://localhost:5173" }, connectableMatches(undefined, { production: true }))).toBe(false);
+  });
+});
+
+describe("productionManifestProblems", () => {
+  it("is empty for the production list", () => {
+    expect(productionManifestProblems(connectableMatches(undefined, { production: true }))).toEqual([]);
+    expect(productionManifestProblems(connectableMatches("https://app.example.org/x", { production: true }), "https://app.example.org/x")).toEqual([]);
+  });
+  it("names a local match, or one that is not https, in a production build", () => {
+    expect(productionManifestProblems(connectableMatches())).toHaveLength(1);
+    expect(productionManifestProblems(["http://example.org/*"])).toHaveLength(1);
+    expect(productionManifestProblems(["https://*/*"])).toHaveLength(1);
+    expect(productionManifestProblems(connectableMatches(), "http://localhost:5173")).toEqual([]);
   });
 });

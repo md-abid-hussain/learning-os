@@ -17,13 +17,17 @@ export function cleanMermaidSvg(svg: string): string | null {
       if (v !== null && !/^#[\w.-]+$/.test(v)) node.removeAttribute(name);
     }
   });
-  const out = purify.sanitize(svg, {
-    USE_PROFILES: { svg: true, svgFilters: false },
-    ADD_TAGS: ["style"],
-    FORBID_TAGS: ["script", "foreignObject", "iframe", "image", "a", "animate", "animateTransform", "animateMotion", "set", "mpath", "feImage", "object", "embed", "link", "meta", "base"],
-    ALLOW_DATA_ATTR: false,
-  });
-  purify.removeAllHooks();
+  let out: string;
+  try {
+    out = purify.sanitize(svg, {
+      USE_PROFILES: { svg: true, svgFilters: false },
+      ADD_TAGS: ["style"],
+      FORBID_TAGS: ["script", "foreignObject", "iframe", "image", "a", "animate", "animateTransform", "animateMotion", "set", "mpath", "feImage", "object", "embed", "link", "meta", "base"],
+      ALLOW_DATA_ATTR: false,
+    });
+  } finally {
+    purify.removeAllHooks();
+  }
   if (!out) return null;
   const css = [...out.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)].map((m) => m[1]).join("\n");
   // CSS escapes and entities can spell url( or @import without writing it, so any is refused along with the loaders themselves.

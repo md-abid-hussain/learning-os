@@ -21,3 +21,12 @@ describe("the code runner frame", () => {
     for (const api of ["fetch", "XMLHttpRequest", "WebSocket", "importScripts", "EventSource"]) expect(js).toContain(`"${api}"`);
   });
 });
+
+describe("the hosting header for the frame", () => {
+  it("adds sandbox to the same policy for everything under /sandbox", () => {
+    const config = JSON.parse(readFileSync(resolve(process.cwd(), "../../firebase.json"), "utf8")) as { hosting: { headers: { source: string; headers: { key: string; value: string }[] }[] } };
+    const rule = config.hosting.headers.find((h) => h.source === "/sandbox/**");
+    const csp = rule?.headers.find((h) => h.key === "Content-Security-Policy")?.value;
+    expect(csp).toBe(`sandbox ${SANDBOX_ATTR}; ${SANDBOX_CSP}`);
+  });
+});
