@@ -2,13 +2,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { KernelError, StructuredOutputError, type CodePassage, type RunTarget, type Trace } from "@learning-os/kernel";
 import type { Question } from "@learning-os/schema";
 import { trackedKernel } from "@/kernel/runtime";
+import { isFallback } from "@/kernel/fallbackNote";
 import { autoCloudCheck } from "./cloudCheckSetting";
 import { gradeAnswer, gradeTask, type Grade } from "./grading";
 
 /** What the screen shows for a written answer, from "Check" to the graded rubric. */
 export type GradeUi =
   | { status: "idle" }
-  | { status: "checking"; target: RunTarget }
+  | { status: "checking"; target: RunTarget; fellBack?: boolean }
   | { status: "graded"; grade: Grade; trace: Trace; cloud: CloudCheck }
   /** The output failed validation after one repair try. */
   | { status: "failed" }
@@ -59,7 +60,7 @@ export function useGrader(question: Question, language: string, passages?: CodeP
       const planned = kernel.plan(gradeTask(question, answer, { language, passages, signal: controller.signal }));
       setUi({ status: "checking", target: planned.action === "run" ? planned.target : "cloud" });
       try {
-        const result = await gradeAnswer(kernel, question, answer, { language, passages, signal: controller.signal });
+        const result = await gradeAnswer(kernel, question, answer, { language, passages, signal: controller.signal, onWait: (wait) => !controller.signal.aborted && isFallback(wait) && setUi((now) => (now.status === "checking" ? { ...now, target: "device", fellBack: true } : now)) });
         if (controller.signal.aborted) return null;
         if (result.status === "stayed") {
           setUi({ status: "idle" }); // only a cloud check can stay; a plain grade never does

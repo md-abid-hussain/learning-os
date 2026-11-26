@@ -366,3 +366,17 @@ describe("the cloud fails while the device is slow (MD-440)", () => {
     expect(adapter.calls).toHaveLength(4);
   });
 });
+
+describe("a clear explanation of the argon pack's variables concept (MD-440 probe)", () => {
+  it("keeps every point covered that the model graded covered; the matcher does not demote them", async () => {
+    const pack = (await import("../../../../../../samples/packs/linear-equations-argon.pack.json")).default as { concepts: { id: string; summary: string; explanations: { simple: string } }[] };
+    const concept = pack.concepts.find((c) => c.id === "variables-and-algebraic-expressions")!;
+    const points = keyPointsOf(concept as never);
+    expect(points).toHaveLength(6);
+    const explanation = "A variable is a letter that stands for a number we do not know yet, and an algebraic expression combines variables, numbers and operations like 3x plus 2 without an equals sign.";
+    const allCovered = teachBackSchemaFor(6).parse(JSON.parse(reply(Array(6).fill("covered") as Status[])));
+    // Rubric of the check: the cap and the numeric rule never demote these, so "1 of 6" seen on Gemma was the device model's own judgement.
+    const r = toTeachBack(points, allCovered, explanation, "en");
+    expect(r.points.map((p) => p.status)).toEqual(Array(6).fill("covered"));
+  });
+});

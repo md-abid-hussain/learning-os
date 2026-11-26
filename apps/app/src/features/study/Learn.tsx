@@ -1,3 +1,4 @@
+import { cloudDidNotAnswer } from "@/kernel/fallbackNote";
 import { ArrowLeft, ArrowRight, BookmarkPlus, Highlighter, MessageCircleQuestion } from "lucide-react";
 import type { VisualEnvelope } from "@learning-os/schema";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -277,7 +278,7 @@ export function Component() {
         </div>
         {run.state.status === "preparing" && (
           <div>
-            <p className="mb-2 text-small text-ink-2">{run.state.plannedTarget === "device" ? "Thinking on this device…" : "Asking the cloud…"}</p>
+            <p className="mb-2 text-small text-ink-2">{run.state.fellBack ? cloudDidNotAnswer("Thinking") : run.state.plannedTarget === "device" ? "Thinking on this device…" : "Asking the cloud…"}</p>
             <ShimmerLines lines={3} />
           </div>
         )}
