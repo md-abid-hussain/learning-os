@@ -29,6 +29,7 @@ const h = vi.hoisted(() => {
     agree: vi.fn(),
     take: vi.fn(),
     purgeLegacyPersonalKeys: vi.fn(),
+    ensureToken: vi.fn(async () => undefined),
     upload: { value: "ok" as string },
     onlyTab: { value: true as boolean | null },
     lost: { value: null as string | null },
@@ -63,7 +64,7 @@ vi.mock("firebase/auth", () => ({
 }));
 vi.mock("./firebase", () => ({ isConfigured: true, getServices: () => ({ auth: h.auth, db: h.firestore }) }));
 vi.mock("@/sync/learnerSync", () => ({ startLearnerSync: h.startLearnerSync, stopLearnerSync: h.stopLearnerSync, flushLearnerSync: h.flushLearnerSync, uploadEverythingNow: async () => h.upload.value }));
-vi.mock("./accounts", () => ({ reconcileDevice: h.reconcileDevice, removeDeviceData: h.removeDeviceData, purgeLegacyPersonalKeys: h.purgeLegacyPersonalKeys, whatWouldBeLost: async () => h.lost.value, willMoveGuestWork: () => h.moving.value, agreeToMoveGuestWork: h.agree, takeGuestMoveConsent: () => { h.take(); const c = h.consent.value; h.consent.value = false; return c; } }));
+vi.mock("./accounts", () => ({ ensureAccountToken: h.ensureToken, reconcileDevice: h.reconcileDevice, removeDeviceData: h.removeDeviceData, purgeLegacyPersonalKeys: h.purgeLegacyPersonalKeys, whatWouldBeLost: async () => h.lost.value, willMoveGuestWork: () => h.moving.value, agreeToMoveGuestWork: h.agree, takeGuestMoveConsent: () => { h.take(); const c = h.consent.value; h.consent.value = false; return c; } }));
 vi.mock("firebase/firestore", () => ({ terminate: h.terminate, clearIndexedDbPersistence: h.clearPersistence }));
 vi.mock("@/kernel/runtime", () => ({ clearSessionState: h.clearSessionState, onlyThisTab: async () => h.onlyTab.value, refreshDeviceStatus: vi.fn(async () => undefined), setSessionOwner: vi.fn() }));
 
@@ -92,7 +93,9 @@ beforeEach(() => {
 describe("AuthProvider sync wiring", () => {
   it("starts learner sync for a signed-in account, with that person's uid", async () => {
     mount();
+    h.auth.currentUser = account; // Firebase has the user in place before it fires the event
     await act(async () => h.fire(account));
+    expect(h.ensureToken).toHaveBeenCalledWith(account);
     expect(h.startLearnerSync).toHaveBeenCalledWith(h.firestore, "u1");
     expect(h.stopLearnerSync).not.toHaveBeenCalled();
     expect(api.status).toBe("ready");
@@ -133,6 +136,9 @@ describe("AuthProvider sync wiring", () => {
     await act(async () => api.upgradeWithGoogle());
     expect(h.startLearnerSync).toHaveBeenCalledWith(h.firestore, "g1");
     expect(h.reconcileDevice).toHaveBeenCalledWith(linked, expect.anything(), { moveGuestWork: false });
+    // The token cached from the guest's time is replaced before the first write, not after.
+    expect(h.ensureToken).toHaveBeenCalledWith(linked);
+    expect(h.ensureToken.mock.invocationCallOrder[0]).toBeLessThan(h.startLearnerSync.mock.invocationCallOrder[0]!);
   });
 
   it("signing out uploads the last progress first", async () => {
@@ -216,27 +222,20 @@ describe("email links", () => {
     expect(api.storedEmail()).toBeNull();
   });
 
-  it("links the guest when asked, and forgets the address after", async () => {
+  it("keep-my-work signs in with the link once (never links first, which would use the link up) and forgets the address after", async () => {
     mount();
     await act(async () => h.fire(guest));
     h.auth.currentUser = guest;
     await act(async () => api.sendEmailLink("a@b.c", { keepGuestWork: true }));
     await act(async () => api.completeEmailLink("https://x/finish", "a@b.c", { linkGuest: true }));
-    expect(h.linkWithCredential).toHaveBeenCalled();
-    expect(h.signInWithEmailLink).not.toHaveBeenCalled();
+    expect(h.linkWithCredential).not.toHaveBeenCalled();
+    expect(h.signInWithCredential).not.toHaveBeenCalled();
+    expect(h.signInWithEmailLink).toHaveBeenCalledTimes(1);
+    expect(h.signInWithEmailLink).toHaveBeenCalledWith(h.auth, "a@b.c", "https://x/finish");
+    // They asked to keep their work: the move that follows the sign-in is not asked about again.
+    expect(h.agree).toHaveBeenCalled();
     expect(api.storedEmail()).toBeNull();
     expect(api.storedKeepGuestWork()).toBe(false);
-  });
-
-  it("signs in to the account that already has this address, carrying the guest's work, when linking finds it exists", async () => {
-    mount();
-    await act(async () => h.fire(guest));
-    h.auth.currentUser = guest;
-    h.linkWithCredential.mockRejectedValueOnce({ code: "auth/email-already-in-use" });
-    await act(async () => api.completeEmailLink("https://x/finish", "a@b.c", { linkGuest: true }));
-    expect(h.signInWithCredential).toHaveBeenCalledWith(h.auth, { email: "a@b.c", href: "https://x/finish" });
-    // They asked to keep their work: the move that follows is not asked about again.
-    expect(h.agree).toHaveBeenCalled();
   });
 
   it("without linking, signs in with the link; a refusal reaches the screen as a plain failure", async () => {
@@ -312,8 +311,7 @@ describe("asking before a guest's work is moved", () => {
     mount();
     await act(async () => h.fire(guest));
     h.auth.currentUser = guest;
-    h.linkWithCredential.mockRejectedValueOnce({ code: "auth/email-already-in-use" });
-    h.signInWithCredential.mockRejectedValueOnce({ code: "auth/network-request-failed" });
+    h.signInWithEmailLink.mockRejectedValueOnce({ code: "auth/network-request-failed" });
     await expect(act(async () => api.completeEmailLink("https://x/finish", "a@b.c", { linkGuest: true }))).rejects.toBeDefined();
     expect(h.agree).toHaveBeenCalled();
     // The choice was given back when the sign-in failed: a later plain sign-in asks.
