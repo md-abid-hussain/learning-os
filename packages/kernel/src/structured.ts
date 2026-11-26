@@ -48,14 +48,17 @@ export function extractJson(text: string): unknown {
     const parsed = first ? tryParse(first) : undefined;
     return parsed?.ok ? parsed.value : undefined;
   }
+  // Several objects may parse ("use {} here" before the real answer): the answer is the largest, the others are fragments or asides.
+  let best: { value: unknown; size: number } | undefined;
   let firstOther: { value: unknown } | undefined;
   for (const span of balancedSpans(trimmed, 16)) {
     const parsed = tryParse(span);
     if (!parsed.ok) continue;
-    if (typeof parsed.value === "object" && parsed.value !== null && !Array.isArray(parsed.value)) return parsed.value;
-    firstOther ??= { value: parsed.value };
+    if (typeof parsed.value === "object" && parsed.value !== null && !Array.isArray(parsed.value)) {
+      if (!best || span.length > best.size) best = { value: parsed.value, size: span.length };
+    } else firstOther ??= { value: parsed.value };
   }
-  return firstOther?.value;
+  return best ? best.value : firstOther?.value;
 }
 
 function tryParse(text: string): { ok: true; value: unknown } | { ok: false } {

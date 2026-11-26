@@ -21,6 +21,8 @@ describe("extractJson", () => {
     ["array", "[1,2,3]", [1, 2, 3]],
     ["prose with braces before the JSON", 'Use {name} like so. {"a":1}', { a: 1 }],
     ["prose with brackets before the object", 'See [1]. {"a":1}', { a: 1 }],
+    ["an empty object in prose before the JSON", 'Use {} for none. {"a":1}', { a: 1 }],
+    ["a small object in prose before and after the JSON", 'Note {x: 1}. {"a":{"b":2},"c":3} and {"d":1}', { a: { b: 2 }, c: 3 }],
     ["an unclosed brace in prose before the JSON", 'Oops { then {"a":1}', { a: 1 }],
   ])("%s", (_n, text, expected) => expect(extractJson(text)).toEqual(expected));
 
