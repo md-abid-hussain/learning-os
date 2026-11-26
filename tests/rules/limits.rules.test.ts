@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { collection, doc, getDoc, getDocs, setDoc, updateDoc, writeBatch, serverTimestamp } from "firebase/firestore";
-import { W, assertFails, assertSucceeds, chunkData, dbFor, deviceData, eventsData, noteData, packData, profileData, snapshotData, stateData, usageData, useRulesEnvironment, versionData } from "./harness";
+import { collection, collectionGroup, doc, getDoc, getDocs, query, where, setDoc, updateDoc, writeBatch, serverTimestamp } from "firebase/firestore";
+import { W, assertFails, assertSucceeds, chunkData, dbFor, memberData, wsData, deviceData, eventsData, noteData, packData, profileData, snapshotData, stateData, usageData, useRulesEnvironment, versionData } from "./harness";
 
 /**
  * MD-345: volume limits that need no counter. A guest (free, anonymous) writes nothing under users/{uid}; the largest batch the
@@ -97,5 +97,42 @@ describe("a refused learner-state write is harmless", () => {
     batch.set(doc(lena(), key), stateData({ snapshot: snapshotData("pubpack", {}, { cards }) }));
     await assertFails(batch.commit());
     expect((await getDoc(doc(lena(), "users/lena/notes/keep-me"))).exists()).toBe(false);
+  });
+});
+
+describe("a guest's own personal workspace is its only other write, and usageByUser is not part of it", () => {
+  const usage = (db: ReturnType<typeof guest>, uid: string, wid: string) =>
+    setDoc(doc(db, `workspaces/${wid}/usageByUser/${uid}_202611`), { uid, month: "202611", deviceCalls: 1, cloudCalls: 0, costEstMicros: 0, updatedAt: serverTimestamp() });
+
+  async function bootstrapGuest() {
+    const batch = writeBatch(guest());
+    batch.set(doc(guest(), "workspaces", "p_gus"), wsData({ ownerUid: "gus", type: "personal", name: "Personal" }));
+    batch.set(doc(guest(), "workspaces", "p_gus", "members", "gus"), memberData("owner", { uid: "gus" }));
+    await assertSucceeds(batch.commit());
+  }
+
+  it("a guest owner of p_gus cannot write usageByUser; a signed-in member can", async () => {
+    await bootstrapGuest();
+    await assertFails(usage(guest(), "gus", "p_gus"));
+    await assertSucceeds(usage(dbFor("owner"), "olive", W));
+  });
+
+  it("a guest can still read everything the app reads for it", async () => {
+    await bootstrapGuest();
+    // the workspace, its own member document, "my workspaces" (the collection-group query by uid), and its own empty users/{uid} collections
+    expect((await getDoc(doc(guest(), "workspaces/p_gus"))).exists()).toBe(true);
+    expect((await getDoc(doc(guest(), "workspaces/p_gus/members/gus"))).get("role")).toBe("owner");
+    const mine = await getDocs(query(collectionGroup(guest(), "members"), where("uid", "==", "gus")));
+    expect(mine.size).toBe(1);
+    for (const sub of ["events", "state", "notes", "usage", "devices"]) await assertSucceeds(getDocs(collection(guest(), "users", "gus", sub)));
+    // records are for signed-in accounts only (a guest's work stays on the device), so the app never reads them for a guest
+    await assertFails(getDocs(collection(guest(), "users", "gus", "records")));
+    await assertSucceeds(getDoc(doc(guest(), "users/gus")));
+  });
+
+  it("and cannot read another person's or a group's data", async () => {
+    await bootstrapGuest();
+    await assertFails(getDocs(collection(guest(), "users", "lena", "events")));
+    await assertFails(getDoc(doc(guest(), `workspaces/${W}`)));
   });
 });

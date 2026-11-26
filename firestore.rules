@@ -1264,7 +1264,7 @@ service cloud.firestore {
       match /usageByUser/{key} {
         allow read: if isAdminUp(wid) ||
                        (isMember(wid) && (resource == null || resource.data.uid == request.auth.uid));
-        allow create: if isMember(wid) &&
+        allow create: if isSignedInUser() && isMember(wid) &&
                          hasRequiredFields(['uid', 'month', 'deviceCalls', 'cloudCalls', 'costEstMicros', 'updatedAt']) &&
                          hasOnlyAllowedFields(['uid', 'month', 'deviceCalls', 'cloudCalls', 'costEstMicros', 'updatedAt']) &&
                          request.resource.data.uid == request.auth.uid &&
@@ -1275,7 +1275,7 @@ service cloud.firestore {
                          isBoundedInt(request.resource.data.cloudCalls, 0, 1000000000) &&
                          isBoundedInt(request.resource.data.costEstMicros, 0, 1000000000) &&
                          isNow(request.resource.data.updatedAt);
-        allow update: if isMember(wid) &&
+        allow update: if isSignedInUser() && isMember(wid) &&
                          resource.data.uid == request.auth.uid &&
                          hasOnlyAllowedFields(['uid', 'month', 'deviceCalls', 'cloudCalls', 'costEstMicros', 'updatedAt']) &&
                          areImmutableFieldsUnchanged(['uid', 'month']) &&
