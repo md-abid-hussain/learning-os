@@ -5,6 +5,12 @@ import { GOOD_SVG } from "./test-utils";
 const svg = (inner: string, attrs = 'viewBox="0 0 10 10"') => `<svg ${attrs}>${inner}</svg>`;
 
 describe("validateSvg", () => {
+  it("refuses @{ metadata and url() but allows the words click and link in labels", () => {
+    expect(validateMermaid("flowchart TD\n  A@{ icon: 'x' } --> B").ok).toBe(false);
+    expect(validateMermaid("flowchart TD\n  classDef c fill:#fff,background:url(https://x.test/a.png)\n  A:::c --> B").ok).toBe(false);
+    expect(validateMermaid("flowchart TD\n  A --> B; click A call f()").ok).toBe(false);
+    expect(validateMermaid("flowchart TD\n  A[Click the link] --> B[Link layer]").ok).toBe(true);
+  });
   it("accepts a plain diagram and returns it unchanged", () => {
     expect(validateSvg(GOOD_SVG)).toEqual({ ok: true, content: GOOD_SVG });
   });
