@@ -20,6 +20,16 @@ function download(name: string, text: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+/**
+ * The banner over the heat map. One or two weak concepts are named; more than two would be a run-on sentence of titles, so they are
+ * counted and the table, which marks each one with a warning, is where to look.
+ */
+export function weakSentence(titles: readonly string[]): string {
+  const why = "at least half of the learners who started are below Practising";
+  if (titles.length <= 2) return `${titles.join(" and ")} ${titles.length === 1 ? "is" : "are"} weak: ${why}.`;
+  return `${titles.length} concepts are weak: ${why}. They are marked in the table.`;
+}
+
 /** Insights: for a unit the class was given, who has started, mastery by concept (heatmap), who has not been active. Reads only the progress summaries learners' devices write: levels and counts, never answers or notes. Collapsed until opened. */
 export function InsightsPanel({ cls }: { cls: ClassView }) {
   return (
@@ -95,7 +105,7 @@ function Body({ cls }: { cls: ClassView }) {
               {weak.length > 0 && (
                 <p role="status" className="flex items-start gap-2 rounded-control bg-offline-soft p-3 text-small">
                   <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-                  {weak.map((c) => c.title).join(" and ")} {weak.length === 1 ? "is" : "are"} weak: at least half of the learners who have started are below Practising.
+                  {weakSentence(weak.map((c) => c.title))}
                 </p>
               )}
               <div className="flex items-center justify-between gap-2">
