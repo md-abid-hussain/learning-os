@@ -1,0 +1,879 @@
+{
+ "ms": 163524,
+ "pack": {
+  "schemaVersion": 1,
+  "id": "introduction-to-contract-law-7tceufgr",
+  "title": "Introduction to Contract Law",
+  "subjectProfile": "humanities",
+  "subject": "Introduction to Contract Law",
+  "level": "University",
+  "language": "en",
+  "concepts": [
+   {
+    "id": "what-is-a-contract",
+    "title": "What is a Contract",
+    "summary": "This unit explores what a contract is, focusing on agreement, bargain, and intention, and the functions of contract law. It also highlights the difference between a promise, a gift, and a contract, and distinguishes between bilateral and unilateral contracts.",
+    "prerequisites": [],
+    "explanations": {
+     "simple": "A contract is an agreement where there is a bargain and intention. It is different from a promise or a gift. Contracts can be either bilateral or unilateral.",
+     "standard": "This unit explores what a contract is, focusing on agreement, bargain, and intention, and the functions of contract law. It also highlights the difference between a promise, a gift, and a contract, and distinguishes between bilateral and unilateral contracts.",
+     "deep": "This unit explores what a contract is, focusing on agreement, bargain, and intention, and the functions of contract law. It also highlights the difference between a promise, a gift, and a contract, and distinguishes between bilateral and unilateral contracts."
+    },
+    "sourceRefs": []
+   },
+   {
+    "id": "contract-formation",
+    "title": "Contract Formation",
+    "summary": "This unit covers the elements required for contract formation, including offers and invitations to treat, acceptance, counter-offers, and termination of an offer. It also addresses the certainty of terms.",
+    "prerequisites": [],
+    "explanations": {
+     "simple": "Contract formation is about how a contract is made. This involves understanding offers, how someone accepts an offer, and what happens when an offer is accepted or rejected. It also covers making sure the terms of the agreement are clear.",
+     "standard": "Contract formation involves specific elements that must be present for a contract to be established. This includes understanding offers and invitations to treat, the process of acceptance, handling counter-offers, and the methods for terminating an offer, such as by lapse, revocation, or rejection. Furthermore, the certainty of the terms of the contract is also a necessary part of this formation stage.",
+     "deep": "Contract formation involves specific elements that must be present for a contract to be established. This includes understanding offers and invitations to treat, the process of acceptance, handling counter-offers, and the methods for terminating an offer, such as by lapse, revocation, or rejection. Furthermore, the certainty of the terms of the contract is also a necessary part of this formation stage."
+    },
+    "sourceRefs": []
+   },
+   {
+    "id": "consideration",
+    "title": "Consideration",
+    "summary": "This focuses on the requirement of consideration, including its sufficiency and adequacy, and introduces concepts like past consideration, and the presumption regarding social and family arrangements.",
+    "prerequisites": [],
+    "explanations": {
+     "simple": "Consideration is something you give someone in exchange for something they give you in a contract. For a contract to be valid, both sides must give something up or promise something in it.",
+     "standard": "Consideration is a requirement for a contract, focusing on its sufficiency and adequacy. Key aspects include past consideration and the presumption that social and family arrangements are not binding, which is contrasted with commercial arrangements. The principle also addresses the requirement of consideration, which must be sufficient, but does not necessarily need to be adequate.",
+     "deep": "Consideration is a requirement for a contract, focusing on its sufficiency and adequacy. Key aspects include past consideration and the presumption that social and family arrangements are not binding, which is contrasted with commercial arrangements. The principle also addresses the requirement of consideration, which must be sufficient, but does not necessarily need to be adequate."
+    },
+    "sourceRefs": []
+   },
+   {
+    "id": "intention-to-create-relations",
+    "title": "Intention to Create Relations",
+    "summary": "This area examines the intention to create legal relations in a contract, noting the presumption that social and family arrangements are not considered binding while commercial arrangements are.",
+    "prerequisites": [],
+    "explanations": {
+     "simple": "This looks at whether people actually intend for a contract to have legal consequences. There is a belief that agreements made in social or family settings are generally not legally binding. However, agreements in a commercial setting are considered binding.",
+     "standard": "This area of contract law examines the intention to create legal relations in a contract. A key point is the presumption that social and family arrangements are not considered legally binding. Conversely, commercial arrangements are presumed to be intended to create legal relations. This difference in presumption is significant when assessing whether a social or private arrangement constitutes a contract capable of giving rise to legal obligations.",
+     "deep": "This area of contract law examines the intention to create legal relations in a contract. A key point is the presumption that social and family arrangements are not considered legally binding. Conversely, commercial arrangements are presumed to be intended to create legal relations. This difference in presumption is significant when assessing whether a social or private arrangement constitutes a contract capable of giving rise to legal obligations."
+    },
+    "sourceRefs": []
+   },
+   {
+    "id": "contract-terms",
+    "title": "Contract Terms",
+    "summary": "This unit deals with the content of a contract, covering express and implied terms, as well as conditions, warranties, innominate terms, and clauses like exclusion and limitation.",
+    "prerequisites": [],
+    "explanations": {
+     "simple": "Contract terms are the content of a contract. These terms are divided into express and implied terms, and there are others like conditions, warranties, innominate terms, and clauses for exclusion and limitation.",
+     "standard": "This unit deals with the content of a contract, which includes express and implied terms, as well as conditions, warranties, and innominate terms. Additionally, it covers clauses such as exclusion and limitation, and when these clauses bind.",
+     "deep": "This unit deals with the content of a contract, which includes express and implied terms, as well as conditions, warranties, and innominate terms. Additionally, it covers clauses such as exclusion and limitation, and when these clauses bind."
+    },
+    "sourceRefs": []
+   },
+   {
+    "id": "incorporation-of-terms",
+    "title": "Incorporation of Terms",
+    "summary": "This concept covers how terms are formally included in a contract, specifically through incorporation by notice and by signature.",
+    "prerequisites": [],
+    "explanations": {
+     "simple": "Incorporation of terms is how contract terms are formally put into a contract through two main ways: by notice or by signature.",
+     "standard": "Incorporation of terms in a contract covers the methods by which the terms of the agreement are formally included. This occurs through two primary mechanisms: incorporation by notice and incorporation by signature. The notes indicate that these two methods are the ways terms are brought into the contract.",
+     "deep": "Incorporation of terms in a contract covers the methods by which the terms of the agreement are formally included. This occurs through two primary mechanisms: incorporation by notice and incorporation by signature. The notes indicate that these two methods are the ways terms are brought into the contract."
+    },
+    "sourceRefs": []
+   },
+   {
+    "id": "vitiating-factors",
+    "title": "Vitiating Factors",
+    "summary": "This unit outlines potential factors that can invalidate a contract, such as misrepresentation, mistake, duress, and undue influence.",
+    "prerequisites": [],
+    "explanations": {
+     "simple": "Vitiating factors are things that can invalidate a contract. Examples of these factors include misrepresentation, mistake, duress, and undue influence.",
+     "standard": "Vitiating factors are potential elements that can invalidate a contract. These factors outline situations where a contract may be set aside. Key examples of these factors include misrepresentation, mistake, duress, and undue influence.",
+     "deep": "Vitiating factors are potential elements that can invalidate a contract. These factors outline situations where a contract may be set aside. Key examples of these factors include misrepresentation, mistake, duress, and undue influence."
+    },
+    "sourceRefs": []
+   },
+   {
+    "id": "breach-and-remedies",
+    "title": "Breach and Remedies",
+    "summary": "This final stage covers what constitutes a breach of contract, and the available remedies, namely damages for expectation loss, remoteness, and the exception of specific performance.",
+    "prerequisites": [],
+    "explanations": {
+     "simple": "A breach of contract happens when someone fails to follow the terms of an agreement. There are different ways to fix this, such as seeking damages to cover the loss you experienced or, in some cases, getting specific performance.",
+     "standard": "This final stage of the law covers what counts as a breach of a contract and the available remedies. Remedies include damages for expectation loss, remoteness, and the exception of specific performance. Damages are often sought to compensate for the loss of expectation. The concept of remoteness is relevant when determining the extent of damages that can be awarded. As an alternative, specific performance may be available as an exception to the general rule regarding damages.",
+     "deep": "This final stage of the law covers what counts as a breach of a contract and the available remedies. Remedies include damages for expectation loss, remoteness, and the exception of specific performance. Damages are often sought to compensate for the loss of expectation. The concept of remoteness is relevant when determining the extent of damages that can be awarded. As an alternative, specific performance may be available as an exception to the general rule regarding damages."
+    },
+    "sourceRefs": []
+   }
+  ],
+  "questions": [
+   {
+    "id": "what-is-a-contract-q-0s62weph",
+    "conceptIds": [
+     "what-is-a-contract"
+    ],
+    "type": "mcq",
+    "stem": "What is a contract fundamentally about, according to the unit's exploration of what a contract is?",
+    "options": [
+     "A promise being exchanged for a gift",
+     "An agreement, bargain, and intention",
+     "A gift transferring property rights",
+     "A unilateral command"
+    ],
+    "answer": "An agreement, bargain, and intention",
+    "hintLadder": [
+     "Think about the core elements that define an arrangement.",
+     "What are the foundational components needed for an agreement to be considered a contract?",
+     "Consider the purpose or essence of what makes something a contract."
+    ]
+   },
+   {
+    "id": "what-is-a-contract-q-8ew07cor",
+    "conceptIds": [
+     "what-is-a-contract"
+    ],
+    "type": "short",
+    "stem": "Distinguish between a promise, a gift, and a contract.",
+    "answer": "A contract requires agreement, bargain, and intention, which is different from a gift which transfers property rights.",
+    "hintLadder": [
+     "Compare a contract with other types of agreements.",
+     "What key differences exist between a promise and a gift?",
+     "Focus on what is missing or present in a gift compared to a contract."
+    ],
+    "rubric": {
+     "criteria": [
+      {
+       "id": "c1",
+       "description": "The answer distinguishes between a promise, a gift, and a contract.",
+       "marks": 1
+      }
+     ]
+    }
+   },
+   {
+    "id": "contract-formation-q-qja6ew56",
+    "conceptIds": [
+     "contract-formation"
+    ],
+    "type": "mcq",
+    "stem": "Which of the following is an element covered in the unit of contract formation?",
+    "options": [
+     "Consideration",
+     "Termination of an offer",
+     "Certainty of terms",
+     "Past consideration"
+    ],
+    "answer": "Certainty of terms",
+    "hintLadder": [
+     "Think about the core components that must exist for a contract to be formed.",
+     "Consider what element relates to the specific details proposed in an offer.",
+     "What characteristic relates to the clarity and definiteness of the terms?"
+    ]
+   },
+   {
+    "id": "contract-formation-q-9b9ziexn",
+    "conceptIds": [
+     "contract-formation"
+    ],
+    "type": "short",
+    "stem": "What distinguishes an offer from an invitation to treat?",
+    "answer": "An offer is a firm proposal made with an intention that the offeror is bound to be legally and/or commercially created upon definite acceptance.",
+    "hintLadder": [
+     "Examine the difference between a binding proposal and an invitation to anyone to make a proposal.",
+     "Focus on the intention behind the communication.",
+     "What distinction lies in how an offer is presented versus how an invitation to treat is presented?"
+    ],
+    "rubric": {
+     "criteria": [
+      {
+       "id": "c1",
+       "description": "Accurately distinguishes between an offer and an invitation to treat.",
+       "marks": 1
+      }
+     ]
+    }
+   },
+   {
+    "id": "contract-formation-q-j1h4duwq",
+    "conceptIds": [
+     "contract-formation"
+    ],
+    "type": "short",
+    "stem": "Name three factors or events that can lead to the termination of an offer.",
+    "answer": "The termination of an offer can occur by lapse, revocation, or rejection.",
+    "hintLadder": [
+     "Recall the ways in which an offer can cease to be viable.",
+     "Identify three distinct ways an offer can become invalid.",
+     "What are the three main categories mentioned regarding the ending of an offer?"
+    ],
+    "rubric": {
+     "criteria": [
+      {
+       "id": "c1",
+       "description": "Identifies at least three factors for offer termination.",
+       "marks": 1
+      }
+     ]
+    }
+   },
+   {
+    "id": "consideration-q-h501677h",
+    "conceptIds": [
+     "consideration"
+    ],
+    "type": "mcq",
+    "stem": "Which of the following is mentioned in relation to consideration in the notes?",
+    "options": [
+     "The consideration must be adequate",
+     "The consideration must be sufficient but need not be adequate",
+     "Past consideration is always binding",
+     "Consideration is only required for bilateral contracts"
+    ],
+    "answer": "The consideration must be sufficient but need not be adequate",
+    "hintLadder": [
+     "Think about the core requirement mentioned in relation to consideration.",
+     "Identify the specific requirement that must be met.",
+     "Consider the nature of what is required for consideration."
+    ]
+   },
+   {
+    "id": "consideration-q-fwg06r2c",
+    "conceptIds": [
+     "consideration"
+    ],
+    "type": "short",
+    "stem": "What is the presumption regarding social and family arrangements concerning consideration?",
+    "answer": "There is a presumption that social and family arrangements are not binding, but commercial ones are binding.",
+    "hintLadder": [
+     "What is the presumption discussed concerning social and family arrangements and consideration?",
+     "Focus on the contrast between different types of arrangements.",
+     "Examine what the notes suggest is binding or not binding in relation to consideration."
+    ],
+    "rubric": {
+     "criteria": [
+      {
+       "id": "c1",
+       "description": "Correctly states the presumption regarding social and family arrangements.",
+       "marks": 1
+      }
+     ]
+    }
+   },
+   {
+    "id": "consideration-q-7u8l1hma",
+    "conceptIds": [
+     "consideration"
+    ],
+    "type": "short",
+    "stem": "What is one example of consideration mentioned in the notes?",
+    "answer": "Examples of consideration mentioned include sufficiency, adequacy, past consideration, and part payment of a debt.",
+    "hintLadder": [
+     "Look for specific examples of consideration provided in the notes.",
+     "Identify what the notes list as examples.",
+     "Recall the different elements of consideration mentioned in relation to the concept."
+    ],
+    "rubric": {
+     "criteria": [
+      {
+       "id": "c1",
+       "description": "Lists at least one valid type of consideration found in the notes.",
+       "marks": 1
+      }
+     ]
+    }
+   },
+   {
+    "id": "intention-to-create-relations-q-1cusqqdu",
+    "conceptIds": [
+     "intention-to-create-relations"
+    ],
+    "type": "mcq",
+    "stem": "What is the presumption regarding the binding nature of social and family arrangements in contract law?",
+    "options": [
+     "Social and family arrangements are always binding.",
+     "Social and family arrangements are presumptively binding.",
+     "Social and family arrangements are not considered binding, while commercial arrangements are.",
+     "The presumption is that all arrangements are equally binding."
+    ],
+    "answer": "Social and family arrangements are not considered binding, while commercial arrangements are.",
+    "hintLadder": [
+     "Consider the general presumption in contract law regarding social and family arrangements.",
+     "Think about what the notes state about their binding nature.",
+     "Contrast this with another type of arrangement mentioned in the notes."
+    ]
+   },
+   {
+    "id": "intention-to-create-relations-q-4omyhlte",
+    "conceptIds": [
+     "intention-to-create-relations"
+    ],
+    "type": "short",
+    "stem": "Explain the presumption concerning the intention to create legal relations in a contract according to the notes.",
+    "answer": "There is a presumption that social and family arrangements are not considered binding on contract, whereas commercial arrangements are presumed to be binding.",
+    "hintLadder": [
+     "Focus on the presumption related to the intention to create legal relations in a contract.",
+     "Identify the specific presumption discussed in the notes.",
+     "How does the presumption apply differently depending on the type of arrangement?"
+    ],
+    "rubric": {
+     "criteria": [
+      {
+       "id": "c1",
+       "description": "Identifies the presumption regarding social and family arrangements not being binding.",
+       "marks": 1
+      }
+     ]
+    }
+   },
+   {
+    "id": "intention-to-create-relations-q-2gq9xh46",
+    "conceptIds": [
+     "intention-to-create-relations"
+    ],
+    "type": "short",
+    "stem": "What is the key difference in the presumption regarding contract formation mentioned in the notes?",
+    "answer": "The notes indicate a difference in presumption regarding whether social and family arrangements are binding compared to commercial arrangements.",
+    "hintLadder": [
+     "Analyze the notes to find the distinguishing factor between the presumptions discussed.",
+     "What is the core difference highlighted between social and family arrangements and commercial arrangements?",
+     "Try to articulate the key point of divergence in the presumption."
+    ],
+    "rubric": {
+     "criteria": [
+      {
+       "id": "c1",
+       "description": "Addresses the difference between presumptions concerning social and family arrangements and commercial arrangements.",
+       "marks": 1
+      }
+     ]
+    }
+   },
+   {
+    "id": "contract-terms-q-272hthlv",
+    "conceptIds": [
+     "contract-terms"
+    ],
+    "type": "mcq",
+    "stem": "Which of the following is NOT explicitly mentioned as a type of contract term in Unit 4?",
+    "options": [
+     "Conditions",
+     "Warranties",
+     "Innominate terms",
+     "Offer"
+    ],
+    "answer": "Offer",
+    "hintLadder": [
+     "Consider what is listed as a type of contract term.",
+     "Think about the specific list mentioned in the source material.",
+     "Examine the options to identify the one that does not appear in that list."
+    ]
+   },
+   {
+    "id": "contract-terms-q-kx8a5sen",
+    "conceptIds": [
+     "contract-terms"
+    ],
+    "type": "short",
+    "stem": "Briefly explain the difference between express and implied terms in the context of a contract.",
+    "answer": "Express terms are those explicitly stated in the contract, whereas implied terms are terms that are inferred or assumed to be present by law.",
+    "hintLadder": [
+     "Recall the distinction between terms stated clearly and terms that are assumed or inferred.",
+     "Examine how express terms differ from implied terms.",
+     "Focus on where the terms originate—is it stated directly, or does it come from legal inference?"
+    ],
+    "rubric": {
+     "criteria": [
+      {
+       "id": "c1",
+       "description": "The answer correctly distinguishes between express and implied terms.",
+       "marks": 1
+      }
+     ]
+    }
+   },
+   {
+    "id": "contract-terms-q-2ydmw2dv",
+    "conceptIds": [
+     "contract-terms"
+    ],
+    "type": "short",
+    "stem": "What is the purpose of damages in contract law, as mentioned in Unit 5?",
+    "answer": "The purpose of damages is to compensate the injured party for expectation loss.",
+    "hintLadder": [
+     "What is the main goal when awarding damages in contract law?",
+     "Reflect on the concept of loss or expectation.",
+     "Determine the function of damages in relation to the injured party."
+    ],
+    "rubric": {
+     "criteria": [
+      {
+       "id": "c1",
+       "description": "The answer accurately states that the purpose of damages is to compensate for expectation loss.",
+       "marks": 1
+      }
+     ]
+    }
+   },
+   {
+    "id": "incorporation-of-terms-q-ifzxg8kj",
+    "conceptIds": [
+     "incorporation-of-terms"
+    ],
+    "type": "mcq",
+    "stem": "Which method is one way to form a contract, as mentioned in the notes?",
+    "options": [
+     "By offer and acceptance",
+     "By consideration",
+     "By incorporation by notice",
+     "By the postal rule"
+    ],
+    "answer": "By incorporation by notice",
+    "hintLadder": [
+     "Consider how contracts can be formed, focusing on the methods mentioned in the notes."
+    ]
+   },
+   {
+    "id": "incorporation-of-terms-q-evpn21w2",
+    "conceptIds": [
+     "incorporation-of-terms"
+    ],
+    "type": "short",
+    "stem": "What is one method of incorporating terms into a contract according to the notes?",
+    "answer": "Terms can be incorporated into a contract by notice or by signature.",
+    "hintLadder": [
+     "Think about the specific ways terms might be integrated into a contract, looking for mechanisms like signature or notice."
+    ],
+    "rubric": {
+     "criteria": [
+      {
+       "id": "c1",
+       "description": "The answer must mention one of the specified ways terms are incorporated.",
+       "marks": 1
+      }
+     ]
+    }
+   },
+   {
+    "id": "incorporation-of-terms-q-p8qm9y5n",
+    "conceptIds": [
+     "incorporation-of-terms"
+    ],
+    "type": "short",
+    "stem": "Name two types of terms discussed in the notes.",
+    "answer": "The types of terms discussed are conditions, warranties, and innominate terms.",
+    "hintLadder": [
+     "Identify and list the different categories of terms that the notes introduce."
+    ],
+    "rubric": {
+     "criteria": [
+      {
+       "id": "c1",
+       "description": "The answer must name at least two types of terms.",
+       "marks": 1
+      }
+     ]
+    }
+   },
+   {
+    "id": "vitiating-factors-q-puzh64dc",
+    "conceptIds": [
+     "vitiating-factors"
+    ],
+    "type": "mcq",
+    "stem": "Which of the following is not listed as a potential viating factor in contract law, according to the unit outline?",
+    "options": [
+     "misrepresentation",
+     "mistake",
+     "duress",
+     "undue influence",
+     "past consideration"
+    ],
+    "answer": "past consideration",
+    "hintLadder": [
+     "Think about what the unit outline states as potential viating factors.",
+     "Examine the list of factors provided and identify the one that is not mentioned.",
+     "Compare the options against the known factors to find the outlier."
+    ]
+   },
+   {
+    "id": "vitiating-factors-q-fzdu1715",
+    "conceptIds": [
+     "vitiating-factors"
+    ],
+    "type": "short",
+    "stem": "Briefly describe one of the potential vitiating factors mentioned in the notes.",
+    "answer": "One potential vitiating factor is misrepresentation, which can invalidate a contract.",
+    "hintLadder": [
+     "Focus on the second question. You need to describe one of the vitiating factors.",
+     "Begin by recalling the specific factor you are asked to describe.",
+     "Consider what effect this factor has on a contract."
+    ],
+    "rubric": {
+     "criteria": [
+      {
+       "id": "c1",
+       "description": "Identifies one specific vitiating factor mentioned in the notes.",
+       "marks": 1
+      }
+     ]
+    }
+   },
+   {
+    "id": "breach-and-remedies-q-xs1ryav6",
+    "conceptIds": [
+     "breach-and-remedies"
+    ],
+    "type": "mcq",
+    "stem": "Which of the following is NOT explicitly mentioned as a remedy for breach of contract in the notes?",
+    "options": [
+     "Damages for expectation loss",
+     "Remoteness",
+     "Specific performance",
+     "Interest"
+    ],
+    "answer": "Interest",
+    "hintLadder": [
+     "Consider what is specifically listed as a remedy for a breach of contract.",
+     "Focus on identifying which option is not on the list of remedies mentioned.",
+     "Review the provided notes to spot the remedies discussed."
+    ]
+   },
+   {
+    "id": "breach-and-remedies-q-a4ntp7z1",
+    "conceptIds": [
+     "breach-and-remedies"
+    ],
+    "type": "short",
+    "stem": "What are the available remedies for a breach of contract, according to the notes?",
+    "answer": "The available remedies are damages for expectation loss, damages for remoteness, and the exception of specific performance.",
+    "hintLadder": [
+     "Identify the main categories of remedies available for a breach of contract.",
+     "Think about the different types of legal consequences recognized.",
+     "Look for the comprehensive list of remedies presented in the source material."
+    ],
+    "rubric": {
+     "criteria": [
+      {
+       "id": "c1",
+       "description": "The answer must list the three types of remedies mentioned.",
+       "marks": 1
+      }
+     ]
+    }
+   },
+   {
+    "id": "breach-and-remedies-q-mv69qu1f",
+    "conceptIds": [
+     "breach-and-remedies"
+    ],
+    "type": "short",
+    "stem": "Explain the purpose of damages mentioned in relation to breach of contract.",
+    "answer": "The purpose of damages is for expectation loss.",
+    "hintLadder": [
+     "Determine the underlying reason or goal behind claiming damages for a breach.",
+     "Focus on the type of loss that damages are intended to compensate for.",
+     "Connect the concept of damages back to the expectation being lost."
+    ],
+    "rubric": {
+     "criteria": [
+      {
+       "id": "c1",
+       "description": "The answer must state the purpose of damages.",
+       "marks": 1
+      }
+     ]
+    }
+   },
+   {
+    "id": "breach-and-remedies-q-kcnf5mi3",
+    "conceptIds": [
+     "breach-and-remedies"
+    ],
+    "type": "short",
+    "stem": "What is the exception to damages mentioned in the notes?",
+    "answer": "The exception to damages is specific performance.",
+    "hintLadder": [
+     "What is the specific alternative remedy discussed as an exception to the rules regarding damages?",
+     "Examine the notes for the specific action or remedy that can be pursued when damages are not suitable.",
+     "Find the mention of the exception to damages in the text."
+    ],
+    "rubric": {
+     "criteria": [
+      {
+       "id": "c1",
+       "description": "The answer must identify the exception to damages.",
+       "marks": 1
+      }
+     ]
+    }
+   }
+  ],
+  "workedExamples": [],
+  "diagrams": [],
+  "builtOn": "device"
+ },
+ "flags": [],
+ "runs": 25,
+ "steps": [
+  [
+   0,
+   "outline",
+   "Reading part 1 of 1"
+  ],
+  [
+   42,
+   "outline",
+   "Read part 1 of 1"
+  ],
+  [
+   42,
+   "explain",
+   "Writing: What is a Contract"
+  ],
+  [
+   46,
+   "explain",
+   "Wrote: What is a Contract"
+  ],
+  [
+   46,
+   "questions",
+   "Questions: What is a Contract"
+  ],
+  [
+   52,
+   "questions",
+   "Questions: What is a Contract"
+  ],
+  [
+   52,
+   "hints",
+   "Hints: What is a Contract"
+  ],
+  [
+   58,
+   "hints",
+   "Hints: What is a Contract"
+  ],
+  [
+   58,
+   "explain",
+   "Writing: Contract Formation"
+  ],
+  [
+   60,
+   "explain",
+   "Wrote: Contract Formation"
+  ],
+  [
+   60,
+   "questions",
+   "Questions: Contract Formation"
+  ],
+  [
+   65,
+   "questions",
+   "Questions: Contract Formation"
+  ],
+  [
+   65,
+   "hints",
+   "Hints: Contract Formation"
+  ],
+  [
+   75,
+   "hints",
+   "Hints: Contract Formation"
+  ],
+  [
+   75,
+   "explain",
+   "Writing: Consideration"
+  ],
+  [
+   85,
+   "explain",
+   "Wrote: Consideration"
+  ],
+  [
+   85,
+   "questions",
+   "Questions: Consideration"
+  ],
+  [
+   93,
+   "questions",
+   "Questions: Consideration"
+  ],
+  [
+   93,
+   "hints",
+   "Hints: Consideration"
+  ],
+  [
+   101,
+   "hints",
+   "Hints: Consideration"
+  ],
+  [
+   101,
+   "explain",
+   "Writing: Intention to Create Relations"
+  ],
+  [
+   106,
+   "explain",
+   "Wrote: Intention to Create Relations"
+  ],
+  [
+   106,
+   "questions",
+   "Questions: Intention to Create Relations"
+  ],
+  [
+   112,
+   "questions",
+   "Questions: Intention to Create Relations"
+  ],
+  [
+   112,
+   "hints",
+   "Hints: Intention to Create Relations"
+  ],
+  [
+   117,
+   "hints",
+   "Hints: Intention to Create Relations"
+  ],
+  [
+   117,
+   "explain",
+   "Writing: Contract Terms"
+  ],
+  [
+   121,
+   "explain",
+   "Wrote: Contract Terms"
+  ],
+  [
+   121,
+   "questions",
+   "Questions: Contract Terms"
+  ],
+  [
+   126,
+   "questions",
+   "Questions: Contract Terms"
+  ],
+  [
+   126,
+   "hints",
+   "Hints: Contract Terms"
+  ],
+  [
+   128,
+   "hints",
+   "Hints: Contract Terms"
+  ],
+  [
+   128,
+   "explain",
+   "Writing: Incorporation of Terms"
+  ],
+  [
+   131,
+   "explain",
+   "Wrote: Incorporation of Terms"
+  ],
+  [
+   131,
+   "questions",
+   "Questions: Incorporation of Terms"
+  ],
+  [
+   136,
+   "questions",
+   "Questions: Incorporation of Terms"
+  ],
+  [
+   136,
+   "hints",
+   "Hints: Incorporation of Terms"
+  ],
+  [
+   139,
+   "hints",
+   "Hints: Incorporation of Terms"
+  ],
+  [
+   139,
+   "explain",
+   "Writing: Vitiating Factors"
+  ],
+  [
+   142,
+   "explain",
+   "Wrote: Vitiating Factors"
+  ],
+  [
+   142,
+   "questions",
+   "Questions: Vitiating Factors"
+  ],
+  [
+   145,
+   "questions",
+   "Questions: Vitiating Factors"
+  ],
+  [
+   145,
+   "hints",
+   "Hints: Vitiating Factors"
+  ],
+  [
+   150,
+   "hints",
+   "Hints: Vitiating Factors"
+  ],
+  [
+   150,
+   "explain",
+   "Writing: Breach and Remedies"
+  ],
+  [
+   153,
+   "explain",
+   "Wrote: Breach and Remedies"
+  ],
+  [
+   153,
+   "questions",
+   "Questions: Breach and Remedies"
+  ],
+  [
+   158,
+   "questions",
+   "Questions: Breach and Remedies"
+  ],
+  [
+   158,
+   "hints",
+   "Hints: Breach and Remedies"
+  ],
+  [
+   164,
+   "hints",
+   "Hints: Breach and Remedies"
+  ],
+  [
+   164,
+   "assemble",
+   "Putting the pack together"
+  ],
+  [
+   164,
+   "assemble",
+   "Pack ready"
+  ]
+ ]
+}

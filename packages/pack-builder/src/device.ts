@@ -2,6 +2,7 @@ import { runStructured, StructuredOutputError, type DoneResult, type Kernel, typ
 import { PACK_SCHEMA_VERSION, PackSchema, QuestionSchema, type Pack } from "@learning-os/schema";
 import { z } from "zod";
 import { assignStableIds, normalizeText, shortHash, slug } from "./ids";
+import { wrapBareLatex } from "./latex";
 import { cleanSetting, delimitSource, PromptError, PromptSchema, renderTemplate, RulesSchema, type Prompt, type Rules } from "./prompts";
 import type { PreviousBuild } from "./types";
 
@@ -153,7 +154,10 @@ export function parseDevicePrompts(raw: Partial<Record<DevicePromptKey, unknown>
 
 // --- What the model returns -------------------------------------------------------------------
 
-const text = z.string().trim().min(1);
+// A small model that loses its way can write a run of control characters ("\u0005\u0005..."). That is not text: it is refused,
+// so the Kernel's one repair attempt asks again instead of the pack keeping garbage.
+const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/;
+const text = z.string().trim().min(1).refine((t) => !CONTROL.test(t), "contains control characters");
 
 export const DeviceOutlineSchema = z.object({ concepts: z.array(z.object({ title: text.max(120), summary: text.max(500) })).min(1).max(8) });
 export const DeviceExplainSchema = z.object({ simple: text, standard: text });
@@ -376,7 +380,7 @@ export async function buildDevicePack(input: DeviceBuildInput, deps: DeviceBuild
       summary: concept.summary,
       prerequisites: [],
       // The pack format has three levels; this tier writes two, so the deep one repeats the standard one rather than inventing more.
-      explanations: { simple: explain.simple, standard: explain.standard, deep: explain.standard },
+      explanations: { simple: wrapBareLatex(explain.simple), standard: wrapBareLatex(explain.standard), deep: wrapBareLatex(explain.standard) },
       sourceRefs: [],
     });
 
@@ -392,7 +396,9 @@ export async function buildDevicePack(input: DeviceBuildInput, deps: DeviceBuild
 
     // Keep only the questions that are valid on their own, before spending a step on their hints.
     const valid: { raw: (typeof drafted.questions)[number]; answer: string }[] = [];
-    for (const raw of drafted.questions) {
+    for (const original of drafted.questions) {
+      // Formulas written with no dollar signs are wrapped so they render (the same wrap on the answer and its options keeps them equal).
+      const raw = { ...original, stem: wrapBareLatex(original.stem), answer: wrapBareLatex(original.answer), ...(original.options ? { options: original.options.map(wrapBareLatex) } : {}) };
       if (raw.type === "mcq") {
         const options = [...new Set(raw.options ?? [])];
         const answer = matchOption(raw.answer, options);
@@ -429,7 +435,7 @@ export async function buildDevicePack(input: DeviceBuildInput, deps: DeviceBuild
       takenQuestions,
     );
     valid.forEach(({ raw, answer }, index) => {
-      const ladder = (hinted?.ladders.find((l) => l.question === index + 1)?.hints ?? []).filter((h) => !leaksAnswer(h, answer)).slice(0, 3);
+      const ladder = (hinted?.ladders.find((l) => l.question === index + 1)?.hints ?? []).map(wrapBareLatex).filter((h) => !leaksAnswer(h, answer)).slice(0, 3);
       const candidate = {
         id: questionIds[index]!,
         conceptIds: [id],
