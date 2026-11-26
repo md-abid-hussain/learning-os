@@ -32,7 +32,7 @@
       "path": "docs/architecture/system-design.md",
       "rev": 1,
       "anchor": "without exposing the learner's private notes or raw event log",
-      "line": 224,
+      "line": 225,
       "note": "why progress summaries are a separate document"
     },
     {
@@ -60,7 +60,36 @@
       "anchor": "Teachers don't see your notes",
       "line": 1799,
       "note": "visibility note"
+    },
+    {
+      "id": "m11",
+      "kind": "code",
+      "path": "apps/app/src/features/notes/NotesPage.tsx",
+      "rev": 1,
+      "note": "Notes page header (#167)",
+      "anchor": "Only you can see these, not teachers or admins.",
+      "line": 49,
+      "block": "21afd5ad4b5e"
+    },
+    {
+      "id": "m12",
+      "kind": "code",
+      "path": "apps/app/src/features/notes/NotesPage.tsx",
+      "rev": 1,
+      "note": "Notes empty state (#167)",
+      "anchor": "Only you can see your notes.",
+      "line": 105,
+      "block": "f53024706c16"
+    },
+    {
+      "id": "m13",
+      "kind": "text",
+      "path": "docs/architecture/system-design.md",
+      "rev": 1,
+      "note": "records collection (#167)",
+      "anchor": "personal notes and highlights. Owner only; never written for a guest",
+      "line": 197
     }
   ],
-  "next": 11
+  "next": 14
 }
