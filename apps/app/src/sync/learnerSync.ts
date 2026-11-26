@@ -1,8 +1,8 @@
 import { classesOfPack, classOfPack, forgetClass } from "@/features/classroom/lib/classPackRegistry";
 import type { Firestore } from "firebase/firestore";
 import { syncOnce, systemClock, type SyncDeps, type SyncResult } from "@learning-os/learner-model";
-import { db as deviceDb } from "@/data/db";
-import { activeWorkspaceId, dbNameForUid, deviceOwner } from "@/data/device";
+import { personalDb } from "@/data/db";
+import { dbNameForUid, deviceOwner } from "@/data/device";
 import { sampleIds } from "@/data/seed";
 import { learnerStorage } from "@/features/study/lib/store";
 import { getRuntimeState, setSyncState } from "@/kernel/runtime";
@@ -76,11 +76,11 @@ function whileLeader(uid: string, work: () => () => void): () => void {
 }
 
 /**
- * Records sync reads the device database this page opened. Right after a different person signs in, that is still the previous
+ * Records sync reads the person's own (Personal) database, whichever workspace is open. Right after a different person signs in, that is still the previous
  * person's (the page reloads onto their own a moment later), so nothing is read from it unless it is this person's Personal one.
  */
-export function canSyncRecords(uid: string, openDbName: string): boolean {
-  return activeWorkspaceId() === null && deviceOwner()?.uid === uid && openDbName === dbNameForUid(uid);
+export function canSyncRecords(uid: string, personalDbName: string): boolean {
+  return deviceOwner()?.uid === uid && personalDbName === dbNameForUid(uid);
 }
 
 export function startLearnerSync(db: Firestore, uid: string): void {
@@ -167,10 +167,10 @@ function startRounds(db: Firestore, uid: string, onController: (controller: Sync
     run: async ({ force }) => {
       const result = await syncOnce(deps, { force });
       let recordsFailed = 0;
-      // Courses, sources and threads follow the learner events. Only the Personal workspace syncs (a group's data stays on the device).
-      if (canSyncRecords(uid, deviceDb.name)) {
+      // Courses, sources, threads and notes follow the learner events. Only the Personal database syncs (a group's data stays on the device).
+      if (canSyncRecords(uid, personalDb.name)) {
         const samples = sampleIds();
-        const records = await syncRecords(deviceDb, uid, createRecordRemote(db, uid), { skip: (kind, ref) => (kind === "course" || kind === "pack" ? (kind === "course" ? samples.courses : samples.packs).has(ref) : false) }).catch((error: unknown) => ({ error, failed: 1 }));
+        const records = await syncRecords(personalDb, uid, createRecordRemote(db, uid), { skip: (kind, ref) => (kind === "course" || kind === "pack" ? (kind === "course" ? samples.courses : samples.packs).has(ref) : false) }).catch((error: unknown) => ({ error, failed: 1 }));
         recordsFailed = records.failed;
         if ("replaced" in records && running?.uid === uid) announceRecordRound(records);
         if (records.failed > 0) result.downloadError ??= records.error;

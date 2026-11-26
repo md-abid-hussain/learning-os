@@ -83,3 +83,56 @@ describe("grouping and search", () => {
     );
   });
 });
+
+describe("notes made in a group workspace move to the personal database (MD-437)", () => {
+  it("moves them once, keeps a newer personal copy, and removes the workspace copies", async () => {
+    const { movePersonalNotes } = await import("./notes");
+    const { LearningOsDB } = await import("./db");
+    const ws = new LearningOsDB("t437-ws");
+    const personal = new LearningOsDB("t437-personal");
+    const note = (id: string, updatedAt: number, text: string) => ({ id, source: "typed" as const, text, createdAt: 1, updatedAt });
+    await ws.notes.bulkPut([note("a", 5, "workspace a"), note("b", 5, "workspace b")]);
+    await personal.notes.put(note("b", 9, "personal b, newer"));
+    expect(await movePersonalNotes(ws, personal)).toBe(2);
+    expect((await personal.notes.get("a"))?.text).toBe("workspace a");
+    expect((await personal.notes.get("b"))?.text).toBe("personal b, newer");
+    expect(await ws.notes.count()).toBe(0);
+    // Nothing more to move: idempotent, and the same database is never "moved" onto itself.
+    expect(await movePersonalNotes(ws, personal)).toBe(0);
+    expect(await movePersonalNotes(personal, personal)).toBe(0);
+    await ws.delete();
+    await personal.delete();
+  });
+
+  it("saveNote writes to the personal database by default", async () => {
+    const { saveNote } = await import("./notes");
+    const { personalDb } = await import("./db");
+    const row = await saveNote({ source: "typed", text: "mine" });
+    expect((await personalDb.notes.get(row.id))?.text).toBe("mine");
+    await personalDb.notes.delete(row.id);
+  });
+});
+
+describe("every workspace's notes move, not only the open one (MD-437)", () => {
+  it("sweeps all of this person's workspace databases", async () => {
+    const { moveAllWorkspaceNotes } = await import("./notes");
+    const { LearningOsDB } = await import("./db");
+    const personal = new LearningOsDB("t437b");
+    const w1 = new LearningOsDB("t437b-w-one");
+    const w2 = new LearningOsDB("t437b-w-two");
+    const other = new LearningOsDB("t437c-w-someone-else");
+    const note = (id: string) => ({ id, source: "typed" as const, text: id, createdAt: 1, updatedAt: 1 });
+    await w1.notes.put(note("n1"));
+    await w2.notes.put(note("n2"));
+    await other.notes.put(note("n3"));
+    w1.close();
+    w2.close();
+    expect(await moveAllWorkspaceNotes(personal)).toBe(2);
+    expect((await personal.notes.toArray()).map((n) => n.id).sort()).toEqual(["n1", "n2"]);
+    expect(await other.notes.count()).toBe(1);
+    await personal.delete();
+    await other.delete();
+    await new LearningOsDB("t437b-w-one").delete();
+    await new LearningOsDB("t437b-w-two").delete();
+  });
+});
