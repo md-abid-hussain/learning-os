@@ -56,7 +56,7 @@ describe("claim before run", () => {
   it("does not run a job another drain claimed, and takes it back once the lease ran out", async () => {
     const queue = memoryQueue();
     let t = 1_000;
-    const { kernel, adapter, state } = setup(() => "ok", { queue, now: () => t, claimLeaseMs: 500 });
+    const { kernel, adapter, state } = setup(() => "ok", { queue, now: () => t, claimLeaseMs: 500, jobTimeoutMs: 100 });
     await kernel.run(task("a"));
     state.online = true;
     const [job] = await queue.all();
@@ -289,5 +289,57 @@ describe("person switch during the queue write", () => {
     state.online = true;
     await kernel.drain({ isCurrent: () => person === "alice" });
     expect(failed).toEqual([]);
+  });
+});
+
+describe("transient failures do not spend attempts", () => {
+  it("an offline stretch longer than the attempt limit keeps the job", async () => {
+    const { kernel, state } = setup(() => new TypeError("Failed to fetch"), { maxDrainAttempts: 3 });
+    await kernel.run(task("a"));
+    state.online = true;
+    for (let i = 0; i < 10; i++) await kernel.drain();
+    expect(await kernel.queued()).toBe(1);
+  });
+
+  it("503, 429 and a dropped connection keep the job; a 400 counts toward the limit", async () => {
+    const { kernel, state } = setup((req) => {
+      const l = label(req);
+      if (l === "busy") return Object.assign(new Error("busy"), { status: 503 });
+      if (l === "slow") return Object.assign(new Error("slow down"), { status: 429 });
+      return Object.assign(new Error("bad"), { status: 400 });
+    }, { maxDrainAttempts: 3 });
+    await kernel.run(task("busy"));
+    await kernel.run(task("slow"));
+    await kernel.run(task("bad"));
+    state.online = true;
+    for (let i = 0; i < 5; i++) await kernel.drain();
+    expect(await kernel.queued()).toBe(2);
+  });
+
+  it("losing the connection mid-drain keeps the job, whatever the error says", async () => {
+    const { kernel, state } = setup(() => {
+      state.online = false;
+      return new Error("something odd");
+    }, { maxDrainAttempts: 1 });
+    await kernel.run(task("a"));
+    state.online = true;
+    await kernel.drain();
+    expect(await kernel.queued()).toBe(1);
+  });
+
+  it("a stale drain gives its claim back unchanged", async () => {
+    const queue = memoryQueue();
+    let person = "a";
+    const { kernel, state } = setup(async () => { person = "b"; return "ok"; }, { queue });
+    await kernel.run(task("a"));
+    state.online = true;
+    await kernel.drain({ isCurrent: () => person === "a" });
+    const [row] = await queue.all();
+    expect(row?.claimedAt).toBeUndefined();
+    expect(row?.attempts ?? 0).toBe(0);
+  });
+
+  it("refuses a lease shorter than the job timeout", () => {
+    expect(() => setup(() => "ok", { claimLeaseMs: 10, jobTimeoutMs: 100 })).toThrow(RangeError);
   });
 });
