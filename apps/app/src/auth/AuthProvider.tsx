@@ -15,12 +15,13 @@ import {
 } from "firebase/auth";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { db } from "@/data/db";
-import { clearSessionState, refreshDeviceStatus, setSessionOwner } from "@/kernel/runtime";
+import { clearSessionState, onlyThisTab, refreshDeviceStatus, setSessionOwner } from "@/kernel/runtime";
 import { storage } from "@/kernel/storage";
 import { forgetJoin } from "./pendingJoin";
-import { reconcileDevice } from "./accounts";
-import { classify } from "./errors";
-import { flushLearnerSync, startLearnerSync, stopLearnerSync } from "@/sync/learnerSync";
+import { purgeLegacyPersonalKeys, reconcileDevice, removeDeviceData, whatWouldBeLost } from "./accounts";
+import { AuthError, classify } from "./errors";
+import { clearIndexedDbPersistence, terminate } from "firebase/firestore";
+import { flushLearnerSync, startLearnerSync, stopLearnerSync, uploadEverythingNow } from "@/sync/learnerSync";
 import { getServices, isConfigured } from "./firebase";
 
 export { AuthError, type AuthFailure } from "./errors";
@@ -40,11 +41,17 @@ export interface AuthApi {
   sendEmailLink(email: string, options?: { keepGuestWork?: boolean }): Promise<void>;
   isEmailLink(href: string): boolean;
   storedEmail(): string | null;
+  /** Whether the link being opened was asked for from a guest who wants to keep their work. Remembered on this device when the link was sent: the link itself is never trusted for it. */
+  storedKeepGuestWork(): boolean;
+  /** Forget the address (and the keep-my-work choice) remembered for a link that cannot be finished. */
+  forgetEmailLink(): void;
   completeEmailLink(href: string, email: string, options?: { linkGuest?: boolean }): Promise<void>;
-  signOutUser(): Promise<void>;
+  /** With `removeData`, everything this person has on this device is removed after the last upload (it stays in their account). */
+  signOutUser(options?: { removeData?: boolean }): Promise<void>;
 }
 
 const EMAIL_KEY = "los.emailForSignIn";
+const EMAIL_KEEP_KEY = "los.emailKeepWork";
 const AuthContext = createContext<AuthApi | null>(null);
 
 /**
@@ -73,6 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (r.change === "switched") location.reload();
         });
         setSessionOwner(next.uid);
+        purgeLegacyPersonalKeys();
         // Progress uploads for an account only. A guest stays on this device (it is copied across if they sign in).
         if (next.isAnonymous) stopLearnerSync();
         else startLearnerSync(services.db, next.uid);
@@ -137,12 +145,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         run(async () => {
           if (!auth) return;
           const url = new URL("/sign-in/finish", location.origin);
-          if (options?.keepGuestWork) url.searchParams.set("keep", "1");
           await sendSignInLinkToEmail(auth, email, { url: url.toString(), handleCodeInApp: true });
           storage.set(EMAIL_KEY, email);
+          // Kept here, not in the link: whoever opens a link cannot decide that a guest's work is merged into an account.
+          if (options?.keepGuestWork) storage.set(EMAIL_KEEP_KEY, "1");
+          else storage.remove(EMAIL_KEEP_KEY);
         }),
       isEmailLink: (href) => (auth ? isSignInWithEmailLink(auth, href) : false),
       storedEmail: () => storage.get(EMAIL_KEY),
+      storedKeepGuestWork: () => storage.get(EMAIL_KEEP_KEY) === "1",
+      forgetEmailLink: () => {
+        storage.remove(EMAIL_KEY);
+        storage.remove(EMAIL_KEEP_KEY);
+      },
       completeEmailLink: (href, email, options) =>
         run(async () => {
           if (!auth) return;
@@ -155,6 +170,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               if (classify(e).failure !== "exists") throw e;
               await signInWithCredential(auth, credential);
               storage.remove(EMAIL_KEY);
+              storage.remove(EMAIL_KEEP_KEY);
               return;
             }
             await refresh();
@@ -162,15 +178,45 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             await signInWithEmailLink(auth, email, href);
           }
           storage.remove(EMAIL_KEY);
+          storage.remove(EMAIL_KEEP_KEY);
         }),
-      signOutUser: () =>
+      signOutUser: (options) =>
         run(async () => {
           if (!auth) return;
           // The next person on this device gets their own database; a guest's is deleted when they are replaced.
           storage.remove(EMAIL_KEY);
+          storage.remove(EMAIL_KEEP_KEY);
           forgetJoin();
+          const leaving = auth.currentUser;
           // Upload the last of this person's progress first; a slow or failed upload stays on the device for the next sign-in.
-          await flushLearnerSync();
+          if (!options?.removeData) await flushLearnerSync();
+          if (options?.removeData && leaving && !leaving.isAnonymous) {
+            // One tab only: another could reopen what is being deleted, and Firestore's own cache can only be cleared from the last tab.
+            if ((await onlyThisTab()) !== true) throw new AuthError("other-tabs");
+            // Removing is only safe once everything is in their account, checked now by a fresh upload in this tab, not by the chip.
+            const uploaded = await uploadEverythingNow(leaving.uid);
+            if (uploaded !== "ok") throw new AuthError(uploaded === "offline" ? "offline" : uploaded === "not-leader" ? "other-tabs" : "unsynced");
+            // Group-workspace work and unsent test answers exist only here: removing them would lose them for good.
+            const lost = await whatWouldBeLost(leaving.uid);
+            if (lost) throw new AuthError(lost);
+            // Nothing may reopen their databases while they are deleted: sync stops, the Kernel lets go of its store (and deletes it).
+            stopLearnerSync();
+            clearSessionState(leaving.uid);
+            try {
+              const firestore = getServices()?.db;
+              if (firestore) {
+                // Firestore keeps its own copy of their records in this browser: shut it and clear it (the page reloads after).
+                await terminate(firestore);
+                await clearIndexedDbPersistence(firestore).catch(() => undefined);
+              }
+              await removeDeviceData(leaving.uid, db);
+              await signOut(auth);
+            } finally {
+              // Sync is stopped and Firestore shut by now, whatever happened: the page starts again from what is left.
+              location.reload();
+            }
+            return;
+          }
           await signOut(auth);
         }),
     };

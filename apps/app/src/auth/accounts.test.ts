@@ -102,3 +102,109 @@ describe("reconcileDevice", () => {
     await back.delete();
   });
 });
+
+describe("removing a person's data from this device", () => {
+  it("removes their databases, test attempts and the keys that name them, and nobody else's", async () => {
+    const { removeDeviceData } = await import("./accounts");
+    const { getExamStore, setExamStore, MemoryExamStore, newAttempt } = await import("@/features/classroom/exam/local");
+    setExamStore(new MemoryExamStore());
+    setDeviceOwner({ uid: "u1", guest: false }, dbNameFor("u1"));
+    const mine = new LearningOsDB(dbNameFor("u1"));
+    await mine.courses.put({ id: "c", title: "Mine", tone: "device", unitIndex: 1, unitCount: 1, unitTitle: "U", cardsDue: 0, weakConcepts: [], updatedAt: 1 });
+    const workspace = new LearningOsDB(`${dbNameFor("u1")}-w-team`);
+    await workspace.courses.put({ id: "w", title: "Team", tone: "device", unitIndex: 1, unitCount: 1, unitTitle: "U", cardsDue: 0, weakConcepts: [], updatedAt: 1 });
+    workspace.close();
+    const theirs = new LearningOsDB(dbNameFor("u2"));
+    await theirs.courses.put({ id: "t", title: "Theirs", tone: "device", unitIndex: 1, unitCount: 1, unitTitle: "U", cardsDue: 0, weakConcepts: [], updatedAt: 1 });
+    theirs.close();
+    await learnerStorage("u1").events.append([event(stateDocId(personalWorkspaceId("u1"), "p"), "e1")]);
+    await getExamStore().putAttempt(newAttempt("w", "t", "u1", 1));
+    await getExamStore().putAttempt(newAttempt("w", "t", "u2", 1));
+    localStorage.setItem("learningOs.ink.v2.u1.p.q", "strokes");
+    localStorage.setItem("learningOs.ink.v2.u2.p.q", "theirs");
+    localStorage.setItem("los.classpack.u1.p", '["c"]');
+    localStorage.setItem("los.theme", "dark");
+
+    await removeDeviceData("u1", mine);
+
+    const names = (await Dexie.getDatabaseNames());
+    expect(names).not.toContain(dbNameFor("u1"));
+    expect(names).not.toContain(`${dbNameFor("u1")}-w-team`);
+    expect(names).not.toContain("learning-os-learner-u1");
+    expect(names).toContain(dbNameFor("u2"));
+    expect(await getExamStore().getAttempt("w", "t", "u1")).toBeNull();
+    expect(await getExamStore().getAttempt("w", "t", "u2")).not.toBeNull();
+    expect(localStorage.getItem("learningOs.ink.v2.u1.p.q")).toBeNull();
+    expect(localStorage.getItem("los.classpack.u1.p")).toBeNull();
+    expect(localStorage.getItem("learningOs.ink.v2.u2.p.q")).toBe("theirs");
+    expect(localStorage.getItem("los.theme")).toBe("dark");
+    expect(deviceOwner()).toBeNull();
+    setExamStore(null);
+    await Dexie.delete(dbNameFor("u2"));
+  });
+
+  it("drops drawings, drafts and levels kept before they were per person, and keeps test drawings and today's keys", async () => {
+    const { purgeLegacyPersonalKeys } = await import("./accounts");
+    localStorage.setItem("learningOs.ink.v1.pack.q", "old");
+    localStorage.setItem("learningOs.ink.v1.teachback.pack.c", "old");
+    localStorage.setItem("learningOs.teachback.v1.pack.c", "old");
+    localStorage.setItem("los.readerLevel", "deep");
+    localStorage.setItem("learningOs.ink.v1.test.w~t~u1.q", "kept");
+    localStorage.setItem("learningOs.ink.v2.u1.pack.q", "kept");
+    purgeLegacyPersonalKeys();
+    expect(Object.keys(localStorage).sort()).toEqual(["learningOs.ink.v1.test.w~t~u1.q", "learningOs.ink.v2.u1.pack.q"]);
+  });
+});
+
+describe("removing the first person's data (the plain database name)", () => {
+  it("never touches anyone else's databases, whose names start with the plain name", async () => {
+    const { removeDeviceData } = await import("./accounts");
+    setDeviceOwner({ uid: "first", guest: false });
+    const mine = new LearningOsDB(BASE_DB);
+    await mine.courses.put({ id: "c", title: "Mine", tone: "device", unitIndex: 1, unitCount: 1, unitTitle: "U", cardsDue: 0, weakConcepts: [], updatedAt: 1 });
+    const other = new LearningOsDB(dbNameFor("second"));
+    await other.courses.put({ id: "o", title: "Other", tone: "device", unitIndex: 1, unitCount: 1, unitTitle: "U", cardsDue: 0, weakConcepts: [], updatedAt: 1 });
+    other.close();
+    const otherAudio = new LearningOsDB(`${dbNameFor("second")}-w-team`);
+    await otherAudio.courses.put({ id: "w", title: "W", tone: "device", unitIndex: 1, unitCount: 1, unitTitle: "U", cardsDue: 0, weakConcepts: [], updatedAt: 1 });
+    otherAudio.close();
+    await removeDeviceData("first", mine);
+    const names = await Dexie.getDatabaseNames();
+    expect(names).not.toContain(BASE_DB);
+    expect(names).toContain(dbNameFor("second"));
+    expect(names).toContain(`${dbNameFor("second")}-w-team`);
+    await Dexie.delete(dbNameFor("second"));
+    await Dexie.delete(`${dbNameFor("second")}-w-team`);
+  });
+});
+
+describe("what removing would lose for good", () => {
+  it("is nothing for Personal work only; group-workspace rows and unsent test answers block it", async () => {
+    const { whatWouldBeLost } = await import("./accounts");
+    const { setExamStore, MemoryExamStore, newAttempt, getExamStore } = await import("@/features/classroom/exam/local");
+    setExamStore(new MemoryExamStore());
+    setDeviceOwner({ uid: "u9", guest: false }, dbNameFor("u9"));
+    expect(await whatWouldBeLost("u9")).toBeNull();
+    await getExamStore().putAttempt(newAttempt("w", "t", "u9", 1));
+    expect(await whatWouldBeLost("u9")).toBe("unsent-test");
+    setExamStore(new MemoryExamStore());
+    const ws = new LearningOsDB(`${dbNameFor("u9")}-w-team`);
+    await ws.courses.put({ id: "w", title: "W", tone: "device", unitIndex: 1, unitCount: 1, unitTitle: "U", cardsDue: 0, weakConcepts: [], updatedAt: 1 });
+    ws.close();
+    expect(await whatWouldBeLost("u9")).toBe("group-work");
+    await Dexie.delete(`${dbNameFor("u9")}-w-team`);
+    setExamStore(null);
+  });
+
+  it("removes a person's test drawings and remembered workspace names too", async () => {
+    const { removeDeviceData } = await import("./accounts");
+    setDeviceOwner({ uid: "u7", guest: false }, dbNameFor("u7"));
+    localStorage.setItem("learningOs.ink.v1.test.w~t~u7.q", "strokes");
+    localStorage.setItem("learning-os:workspace:u7", "{}");
+    localStorage.setItem("learning-os:workspace:u8", "{}");
+    await removeDeviceData("u7");
+    expect(localStorage.getItem("learningOs.ink.v1.test.w~t~u7.q")).toBeNull();
+    expect(localStorage.getItem("learning-os:workspace:u7")).toBeNull();
+    expect(localStorage.getItem("learning-os:workspace:u8")).toBe("{}");
+  });
+});

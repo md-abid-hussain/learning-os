@@ -235,6 +235,12 @@ if (typeof navigator !== "undefined" && navigator.locks) {
   void navigator.locks.request(`${TAB_LOCK}${TAB_ID}`, () => new Promise<void>(() => undefined)).catch(() => undefined);
 }
 
+/** Whether this is the only Learning OS tab open in this browser (null when the browser cannot say). */
+export async function onlyThisTab(): Promise<boolean | null> {
+  const open = await otherOpenTabs();
+  return open === null ? null : [...open].every((id) => id === TAB_ID);
+}
+
 /** Open tabs other than this one (by id), or null when the browser cannot say. */
 async function otherOpenTabs(): Promise<Set<string> | null> {
   if (typeof navigator === "undefined" || !navigator.locks?.query) return null;

@@ -2916,6 +2916,7 @@ Shared rules for every screen in this wave:
 - [ ] Type, Write and Speak are all available, in that order; Type works with no microphone and no pen.
 - [ ] Results list every pack key point for the concept with an icon and a status word for screen readers ("Covered" or "Missed"), not icons alone.
 - [ ] The check judges coverage only; reasons never comment on grammar, spelling or style, and never praise ("Covered." is the met reason).
+- [ ] An explanation of fewer than 5 words is not checked: "Check my explanation" stays off and the line under it reads "Write at least 5 words to check it." (words are counted by the browser's word segmenter, so languages written without spaces count properly). A short explanation cannot score "all covered": at most one key point per three words counts as covered, the ones it states most plainly first; the rest show as missed with the plain nudge.
 - [ ] Exactly one follow-up question is shown; "Skip" closes it without changing mastery.
 - [ ] RunBadge shows "On this device" or "Cloud" on the result; the checking line is in an `aria-live=polite` region and the result is announced once.
 - [ ] Offline with a local model, teach-back works fully for Type and Write; Speak follows S5.2 offline (record for later). Offline without a local model, the explanation is saved and queued.

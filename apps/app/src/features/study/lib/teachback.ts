@@ -142,21 +142,32 @@ export interface TeachBackResult {
 
 export const NUDGE = "This key point isn't in your explanation yet.";
 
-const STOP = new Set("that this with from have they their there which would could should about into than then them these those what when where your also been were will does just very more most some such only over under".split(" "));
+/** Common words that carry no meaning of their own, per language (the pack's language, by its base code). Others fall back to English. */
+const STOP_WORDS: Record<string, Set<string>> = {
+  en: new Set("that this with from have they their there which would could should about into than then them these those what when where your also been were will does just very more most some such only over under".split(" ")),
+  es: new Set("para como pero porque cuando donde este esta estos estas esos esas tiene tienen sobre entre desde hasta también todo todos muy más menos cada otro otra otros otras puede pueden".split(" ")),
+  fr: new Set("pour dans avec sans mais comme quand donc cette ceux celle celles leur leurs nous vous elle elles sont était être avoir fait plus moins tout tous très aussi entre depuis".split(" ")),
+  de: new Set("dass oder aber wenn weil dann auch noch sind sein eine einer einem einen eines dieser diese dieses diesem nicht mehr sehr kann können wird werden durch über unter zwischen".split(" ")),
+  pt: new Set("para como mas porque quando onde este esta estes estas esse essa isso também todo todos muito mais menos cada outro outra outros outras pode podem entre desde".split(" ")),
+};
+const stopFor = (language = "en"): Set<string> => STOP_WORDS[language.toLowerCase().split(/[-_]/)[0] ?? "en"] ?? STOP_WORDS.en!;
 const tokens = (text: string): string[] => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().split(/\s+/).filter(Boolean);
 /** The words that carry meaning, cut to five letters so "reflects", "reflected" and "reflection" are one. */
-const stems = (text: string): Set<string> => new Set(tokens(text).filter((w) => w.length >= 4 && !STOP.has(w)).map((w) => w.slice(0, 5)));
+const stems = (text: string, language?: string): Set<string> => {
+  const stop = stopFor(language);
+  return new Set(tokens(text).filter((w) => w.length >= 4 && !stop.has(w)).map((w) => w.slice(0, 5)));
+};
 
 /**
  * Would this nudge hand over the key point it is about? It does when it repeats the point word for word, copies a run of five
  * of its words, or says nearly all of its meaning-carrying words ("mitochondria release energy by oxidising glucose" restated
  * in another order). A nudge that does is replaced by a plain line.
  */
-export function safeReason(reason: string, point: string, status: PointStatus): string {
-  return status !== "covered" && givesAway(reason, point) ? NUDGE : reason;
+export function safeReason(reason: string, point: string, status: PointStatus, language?: string): string {
+  return status !== "covered" && givesAway(reason, point, language) ? NUDGE : reason;
 }
 
-function givesAway(text: string, point: string): boolean {
+function givesAway(text: string, point: string, language?: string): boolean {
   const flat = squash(text);
   const target = squash(point);
   if (target.length >= 12 && flat.includes(target)) return true;
@@ -164,9 +175,9 @@ function givesAway(text: string, point: string): boolean {
   const p = tokens(point);
   const padded = ` ${r.join(" ")} `;
   for (let i = 0; i + 5 <= p.length; i += 1) if (padded.includes(` ${p.slice(i, i + 5).join(" ")} `)) return true;
-  const need = stems(point);
+  const need = stems(point, language);
   if (need.size >= 4) {
-    const have = stems(text);
+    const have = stems(text, language);
     let hit = 0;
     for (const w of need) if (have.has(w)) hit += 1;
     if (hit / need.size >= 0.75) return true;
@@ -180,10 +191,10 @@ export const FOLLOW_UP_FALLBACK = "Can you give an example of this, in your own 
  * The follow-up question to show. It is the model's, unless it is empty or states a key point the learner has not covered yet
  * (a question that answers itself): then it is a plain one that carries no key point.
  */
-export function safeFollowUp(followUp: string, points: readonly CheckedPoint[]): string {
+export function safeFollowUp(followUp: string, points: readonly CheckedPoint[], language?: string): string {
   const text = followUp.trim();
   if (!text) return FOLLOW_UP_FALLBACK;
-  return points.some((p) => p.status !== "covered" && givesAway(text, p.point)) ? FOLLOW_UP_FALLBACK : text;
+  return points.some((p) => p.status !== "covered" && givesAway(text, p.point, language)) ? FOLLOW_UP_FALLBACK : text;
 }
 
 /** An explanation shorter than this many words is not an explanation: nothing is checked, and the learner is asked for more. */
@@ -210,27 +221,44 @@ export function outcomeOf(covered: number, total: number, anyWrong: boolean): Te
   return covered === 0 ? "incorrect" : "partial";
 }
 
+/** How much of a key point the explanation says in its own words: the share of the point's meaning-carrying words it uses. */
+export function matchStrength(point: string, explanation: string, language?: string): number {
+  const need = stems(point, language);
+  if (need.size === 0) return 0;
+  const have = stems(explanation, language);
+  let hit = 0;
+  for (const w of need) if (have.has(w)) hit += 1;
+  return hit / need.size;
+}
+
 /**
  * The result for the model's grades. With the `explanation`, a few words cannot cover many points: each point covered needs
- * about four words to say it in, so a one-line explanation never scores "all covered" whatever the model said. The extra
- * "covered" grades (the later points) become "missed".
+ * about three words to say it in, so a one-line explanation never scores "all covered" whatever the model said. When there are
+ * more "covered" grades than that allows, the ones the explanation says most plainly stay covered (by `matchStrength`, then in
+ * the pack's order); the rest become "missed".
  */
-export function toTeachBack(keyPoints: readonly string[], raw: RawTeachBack, explanation?: string): TeachBackResult {
+export function toTeachBack(keyPoints: readonly string[], raw: RawTeachBack, explanation?: string, language?: string): TeachBackResult {
   const byN = new Map(raw.points.map((p) => [p.n, p]));
   const allowed = explanation === undefined ? Infinity : tooShort(explanation) ? 0 : Math.max(1, Math.floor(wordCount(explanation) / WORDS_PER_POINT));
-  let used = 0;
+  const coveredIdx = keyPoints.map((_, i) => i).filter((i) => byN.get(i + 1)!.status === "covered");
+  const keep = new Set(
+    explanation === undefined
+      ? coveredIdx
+      : coveredIdx
+          .map((i) => ({ i, strength: matchStrength(keyPoints[i]!, explanation, language) }))
+          .sort((x, y) => y.strength - x.strength || x.i - y.i)
+          .slice(0, Number.isFinite(allowed) ? allowed : coveredIdx.length)
+          .map((x) => x.i),
+  );
   const points = keyPoints.map<CheckedPoint>((point, i) => {
     const given = byN.get(i + 1)!;
-    if (given.status === "covered") {
-      used += 1;
-      if (used > allowed) return { n: i + 1, point, status: "missed", reason: NUDGE };
-    }
-    return { n: i + 1, point, status: given.status, reason: safeReason(given.reason, point, given.status) };
+    if (given.status === "covered" && !keep.has(i)) return { n: i + 1, point, status: "missed", reason: NUDGE };
+    return { n: i + 1, point, status: given.status, reason: safeReason(given.reason, point, given.status, language) };
   });
   const covered = points.filter((p) => p.status === "covered").length;
   return {
     points,
-    followUp: safeFollowUp(raw.followUp, points),
+    followUp: safeFollowUp(raw.followUp, points, language),
     confidence: raw.confidence,
     lowConfidence: raw.confidence < LOW_CONFIDENCE_THRESHOLD,
     covered,
@@ -266,13 +294,13 @@ export async function checkExplanation(kernel: Kernel, input: TeachBackInput, op
   const first = await runStructured(kernel, task, schema);
   if (first.status === "queued") return { status: "queued", jobId: first.jobId };
   const trace = first.runs[first.runs.length - 1]!.trace;
-  const device = { status: "done" as const, result: toTeachBack(input.keyPoints, first.value, input.explanation), trace, repaired: first.repaired, escalated: false };
+  const device = { status: "done" as const, result: toTeachBack(input.keyPoints, first.value, input.explanation, input.language), trace, repaired: first.repaired, escalated: false };
   if (!device.result.lowConfidence || !options.autoEscalate || input.cloud || trace.target !== "device") return device;
   if (!kernel.canEscalate(task, "low-confidence").escalate) return device;
   try {
     const second = await runStructured(kernel, { ...task, escalation: "low-confidence" }, schema);
     if (second.status === "queued") return device;
-    return { status: "done", result: toTeachBack(input.keyPoints, second.value, input.explanation), trace: second.runs[second.runs.length - 1]!.trace, repaired: second.repaired, escalated: true };
+    return { status: "done", result: toTeachBack(input.keyPoints, second.value, input.explanation, input.language), trace: second.runs[second.runs.length - 1]!.trace, repaired: second.repaired, escalated: true };
   } catch {
     // The cloud could not check it either: the device's check stands.
     return device;
@@ -280,9 +308,9 @@ export async function checkExplanation(kernel: Kernel, input: TeachBackInput, op
 }
 
 /** A check that finished while the learner was away (queued offline): turn its text into a result, or null if unusable. */
-export function parseQueuedCheck(keyPoints: readonly string[], text: string, extract: (text: string) => unknown, explanation?: string): TeachBackResult | null {
+export function parseQueuedCheck(keyPoints: readonly string[], text: string, extract: (text: string) => unknown, explanation?: string, language?: string): TeachBackResult | null {
   const parsed = teachBackSchemaFor(keyPoints.length).safeParse(extract(text));
-  return parsed.success ? toTeachBack(keyPoints, parsed.data, explanation) : null;
+  return parsed.success ? toTeachBack(keyPoints, parsed.data, explanation, language) : null;
 }
 
 /** How the check is described on the result: the meta line under "Your explanation". */

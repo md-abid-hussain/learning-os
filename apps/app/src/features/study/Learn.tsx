@@ -3,6 +3,7 @@ import type { VisualEnvelope } from "@learning-os/schema";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { Reveal, ShimmerLines, StreamText } from "@/components/fx";
+import { personalKey } from "@/data/device";
 import { Diagram } from "@/components/content/Diagram";
 import { Markdown } from "@/components/content/Markdown";
 import { Button } from "@/components/ui/button";
@@ -28,11 +29,11 @@ const LEVELS = [
   { value: "deep", label: "Deep" },
 ] as const;
 type Level = (typeof LEVELS)[number]["value"];
-const LEVEL_KEY = "los.readerLevel";
+const levelKey = () => personalKey("los.readerLevel", "level");
 /** Reading counts as "explained" after this long on a concept, so opening it by mistake does not. */
 export const READ_DWELL_MS = 8_000;
 
-const savedLevel = (): Level => (LEVELS.some((l) => l.value === storage.get(LEVEL_KEY)) ? (storage.get(LEVEL_KEY) as Level) : "standard");
+const savedLevel = (): Level => (LEVELS.some((l) => l.value === storage.get(levelKey())) ? (storage.get(levelKey()) as Level) : "standard");
 
 /** The words the learner has selected inside `ref`, or "" when the selection is elsewhere. */
 function useReaderSelection(ref: React.RefObject<HTMLElement | null>): string {
@@ -209,7 +210,7 @@ export function Component() {
                 role="radio"
                 aria-checked={level === l.value}
                 onClick={() => {
-                  storage.set(LEVEL_KEY, l.value);
+                  storage.set(levelKey(), l.value);
                   setLevel(l.value);
                 }}
                 className={cn("h-10 rounded-full px-4 text-small font-medium transition-colors", level === l.value ? "bg-ink text-paper" : "border border-line hover:bg-surface-2")}

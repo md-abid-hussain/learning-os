@@ -19,6 +19,7 @@ import { learnPath } from "./lib/paths";
 import { forgetQueuedCheck, queuedCheck, queuedCheckKey, rememberQueuedCheck, subscribeQueuedChecks } from "./lib/queuedChecks";
 import { checkExplanation, keyPointsOf, MIN_EXPLANATION_WORDS, teachBackTask, tooShort, VIA_LABEL, type TeachBackResult, type Via } from "./lib/teachback";
 import { usePack } from "./PackLayout";
+import { personalKey } from "@/data/device";
 import { InkAnswer } from "./ui/InkAnswer";
 import { MasteryMeter } from "./ui/MasteryMeter";
 
@@ -37,8 +38,8 @@ type Stage =
   | { name: "unavailable"; why: "allowance" | "device-only" | "offline" }
   | { name: "failed" };
 
-const draftKey = (packId: string, conceptId: string) => `learningOs.teachback.v1.${packId}.${conceptId}`;
-const inkKey = (packId: string, conceptId: string) => `learningOs.ink.v1.teachback.${packId}.${conceptId}`;
+const draftKey = (packId: string, conceptId: string) => personalKey("learningOs.teachback.v2", packId, conceptId);
+const inkKey = (packId: string, conceptId: string) => personalKey("learningOs.ink.v2", "teachback", packId, conceptId);
 
 const STAY_TO_UNAVAILABLE: Record<StayReason, "allowance" | "device-only" | "offline"> = {
   offline: "offline",
@@ -47,6 +48,9 @@ const STAY_TO_UNAVAILABLE: Record<StayReason, "allowance" | "device-only" | "off
   "not-for-this-kind": "device-only",
   "not-on-device": "device-only",
 };
+
+/** How long a waiting check may be missing from the queue before it is let go (see the effect that uses it). */
+const STALE_QUEUE_MS = 3000;
 
 const card = "rounded-card border border-line bg-surface p-4 shadow-card";
 
@@ -137,7 +141,7 @@ function TeachBackScreen({ conceptId }: { conceptId: string }) {
       const outcome = await checkExplanation(kernel, { conceptTitle: concept.title, summary: concept.summary, keyPoints, explanation, language: pack.language, signal: controller.signal }, { autoEscalate: autoCloudCheck.get() });
       if (controller.signal.aborted) return;
       if (outcome.status === "queued") {
-        rememberQueuedCheck(queuedKey, { jobId: outcome.jobId, explanation, keyPoints });
+        rememberQueuedCheck(queuedKey, { jobId: outcome.jobId, explanation, keyPoints, language: pack.language });
         return setStage({ name: "queued", jobId: outcome.jobId, explanation });
       }
       if (outcome.status === "stayed") return setStage({ name: "unavailable", why: STAY_TO_UNAVAILABLE[outcome.why] });
@@ -184,6 +188,23 @@ function TeachBackScreen({ conceptId }: { conceptId: string }) {
       setStage({ name: "queued", jobId: waiting.jobId, explanation: waiting.explanation });
     }
   }, [waiting, stage.name, finishWith, queuedKey]);
+
+  // A waiting check whose task has left the Kernel's queue without a result (cancelled from the queue list, or dropped) is
+  // waiting for nothing. A finished task leaves the queue a moment before its result arrives, so this looks again after a
+  // few seconds and only then lets the entry go; the explanation stays in the box.
+  const waitingJob = waiting && !waiting.result && !waiting.failed ? waiting.jobId : null;
+  const inQueue = waitingJob !== null && runtime.queue.some((q) => q.id === waitingJob);
+  useEffect(() => {
+    if (waitingJob === null || inQueue) return;
+    const timer = setTimeout(() => {
+      const now = queuedCheck(queuedKey);
+      if (now && now.jobId === waitingJob && !now.result && !now.failed) {
+        forgetQueuedCheck(queuedKey);
+        setStage((s) => (s.name === "queued" ? { name: "answering" } : s));
+      }
+    }, STALE_QUEUE_MS);
+    return () => clearTimeout(timer);
+  }, [waitingJob, inQueue, queuedKey]);
 
   if (!concept) {
     return (

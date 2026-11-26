@@ -23,28 +23,45 @@ const h = vi.hoisted(() => {
     signInAnonymously: vi.fn(async () => undefined),
     linkWithPopup: vi.fn(async () => undefined),
     reconcileDevice: vi.fn(async () => ({ change: "none" })),
+    removeDeviceData: vi.fn(async () => undefined),
+    purgeLegacyPersonalKeys: vi.fn(),
+    upload: { value: "ok" as string },
+    onlyTab: { value: true as boolean | null },
+    lost: { value: null as string | null },
+    terminate: vi.fn(async () => undefined),
+    clearPersistence: vi.fn(async () => undefined),
+    clearSessionState: vi.fn(),
+    linkWithCredential: vi.fn(async () => undefined),
+    signInWithCredential: vi.fn(async () => undefined),
+    signInWithEmailLink: vi.fn(async () => undefined),
+    sendSignInLinkToEmail: vi.fn(async () => undefined),
     firestore: { name: "firestore" },
   };
 });
 
 vi.mock("firebase/auth", () => ({
-  EmailAuthProvider: {},
-  GoogleAuthProvider: class {},
+  EmailAuthProvider: { credentialWithLink: (email: string, href: string) => ({ email, href }) },
+  GoogleAuthProvider: class {
+    static credentialFromError() {
+      return null;
+    }
+  },
   isSignInWithEmailLink: () => false,
-  linkWithCredential: vi.fn(),
+  linkWithCredential: h.linkWithCredential,
   linkWithPopup: h.linkWithPopup,
   onAuthStateChanged: h.onAuthStateChanged,
-  sendSignInLinkToEmail: vi.fn(),
+  sendSignInLinkToEmail: h.sendSignInLinkToEmail,
   signInAnonymously: h.signInAnonymously,
-  signInWithCredential: vi.fn(),
-  signInWithEmailLink: vi.fn(),
+  signInWithCredential: h.signInWithCredential,
+  signInWithEmailLink: h.signInWithEmailLink,
   signInWithPopup: vi.fn(),
   signOut: vi.fn(),
 }));
 vi.mock("./firebase", () => ({ isConfigured: true, getServices: () => ({ auth: h.auth, db: h.firestore }) }));
-vi.mock("@/sync/learnerSync", () => ({ startLearnerSync: h.startLearnerSync, stopLearnerSync: h.stopLearnerSync, flushLearnerSync: h.flushLearnerSync }));
-vi.mock("./accounts", () => ({ reconcileDevice: h.reconcileDevice }));
-vi.mock("@/kernel/runtime", () => ({ clearSessionState: vi.fn(), refreshDeviceStatus: vi.fn(async () => undefined), setSessionOwner: vi.fn() }));
+vi.mock("@/sync/learnerSync", () => ({ startLearnerSync: h.startLearnerSync, stopLearnerSync: h.stopLearnerSync, flushLearnerSync: h.flushLearnerSync, uploadEverythingNow: async () => h.upload.value }));
+vi.mock("./accounts", () => ({ reconcileDevice: h.reconcileDevice, removeDeviceData: h.removeDeviceData, purgeLegacyPersonalKeys: h.purgeLegacyPersonalKeys, whatWouldBeLost: async () => h.lost.value }));
+vi.mock("firebase/firestore", () => ({ terminate: h.terminate, clearIndexedDbPersistence: h.clearPersistence }));
+vi.mock("@/kernel/runtime", () => ({ clearSessionState: h.clearSessionState, onlyThisTab: async () => h.onlyTab.value, refreshDeviceStatus: vi.fn(async () => undefined), setSessionOwner: vi.fn() }));
 
 import { AuthProvider, useAuth, type AuthApi } from "./AuthProvider";
 
@@ -60,6 +77,10 @@ const guest = { uid: "g1", isAnonymous: true, reload: vi.fn(async () => undefine
 beforeEach(() => {
   vi.clearAllMocks();
   h.auth.currentUser = null;
+  h.upload.value = "ok";
+  h.onlyTab.value = true;
+  h.lost.value = null;
+  localStorage.clear();
 });
 
 describe("AuthProvider sync wiring", () => {
@@ -118,5 +139,104 @@ describe("AuthProvider sync wiring", () => {
     vi.mocked(signOut).mockImplementationOnce(async () => void order.push("signOut"));
     await act(async () => api.signOutUser());
     expect(order).toEqual(["flush", "signOut"]);
+  });
+});
+
+describe("removing this person's data at sign-out", () => {
+  const reload = vi.fn();
+  beforeEach(() => {
+    Object.defineProperty(window, "location", { configurable: true, value: { ...window.location, reload, origin: "http://localhost" } });
+  });
+
+  it("checks everything is uploaded, clears Firestore's copy, removes everything of this person, signs out and reloads", async () => {
+    mount();
+    await act(async () => h.fire(account));
+    h.auth.currentUser = account;
+    const order: string[] = [];
+    h.clearPersistence.mockImplementationOnce(async () => void order.push("firestore"));
+    h.removeDeviceData.mockImplementationOnce(async () => void order.push("remove"));
+    const { signOut } = await import("firebase/auth");
+    vi.mocked(signOut).mockImplementationOnce(async () => void order.push("signOut"));
+    await act(async () => api.signOutUser({ removeData: true }));
+    expect(order).toEqual(["firestore", "remove", "signOut"]);
+    expect(h.terminate).toHaveBeenCalledWith(h.firestore);
+    expect(h.removeDeviceData).toHaveBeenCalledWith("u1", expect.anything());
+    expect(h.clearSessionState).toHaveBeenCalledWith("u1");
+    expect(reload).toHaveBeenCalled();
+  });
+
+  it.each([
+    ["some work did not reach the account", (): void => void (h.upload.value = "left-behind"), "unsynced"],
+    ["offline", (): void => void (h.upload.value = "offline"), "offline"],
+    ["another tab is the one syncing", (): void => void (h.upload.value = "not-leader"), "other-tabs"],
+    ["another tab is open", (): void => void (h.onlyTab.value = false), "other-tabs"],
+    ["the browser cannot say which tabs are open", (): void => void (h.onlyTab.value = null), "other-tabs"],
+    ["there is group-workspace work only here", (): void => void (h.lost.value = "group-work"), "group-work"],
+    ["a test answer has not been sent", (): void => void (h.lost.value = "unsent-test"), "unsent-test"],
+  ] as const)("removes nothing and signs nobody out when %s", async (_what, arrange, failure) => {
+    mount();
+    await act(async () => h.fire(account));
+    h.auth.currentUser = account;
+    arrange();
+    await expect(act(async () => api.signOutUser({ removeData: true }))).rejects.toMatchObject({ failure });
+    expect(h.removeDeviceData).not.toHaveBeenCalled();
+    expect(h.terminate).not.toHaveBeenCalled();
+    const { signOut } = await import("firebase/auth");
+    expect(signOut).not.toHaveBeenCalled();
+  });
+
+  it("an ordinary sign-out keeps this device's copy", async () => {
+    mount();
+    await act(async () => h.fire(account));
+    h.auth.currentUser = account;
+    await act(async () => api.signOutUser());
+    expect(h.removeDeviceData).not.toHaveBeenCalled();
+    expect(reload).not.toHaveBeenCalled();
+  });
+});
+
+describe("email links", () => {
+  it("remembers the keep-my-work choice on this device, never in the link", async () => {
+    mount();
+    await act(async () => h.fire(guest));
+    await act(async () => api.sendEmailLink("a@b.c", { keepGuestWork: true }));
+    const settings = (h.sendSignInLinkToEmail.mock.calls[0] as unknown[])[2] as { url: string };
+    expect(settings.url).not.toContain("keep");
+    expect(api.storedKeepGuestWork()).toBe(true);
+    expect(api.storedEmail()).toBe("a@b.c");
+    await act(async () => api.sendEmailLink("a@b.c"));
+    expect(api.storedKeepGuestWork()).toBe(false);
+    api.forgetEmailLink();
+    expect(api.storedEmail()).toBeNull();
+  });
+
+  it("links the guest when asked, and forgets the address after", async () => {
+    mount();
+    await act(async () => h.fire(guest));
+    h.auth.currentUser = guest;
+    await act(async () => api.sendEmailLink("a@b.c", { keepGuestWork: true }));
+    await act(async () => api.completeEmailLink("https://x/finish", "a@b.c", { linkGuest: true }));
+    expect(h.linkWithCredential).toHaveBeenCalled();
+    expect(h.signInWithEmailLink).not.toHaveBeenCalled();
+    expect(api.storedEmail()).toBeNull();
+    expect(api.storedKeepGuestWork()).toBe(false);
+  });
+
+  it("signs in to the account that already has this address, carrying the guest's work, when linking finds it exists", async () => {
+    mount();
+    await act(async () => h.fire(guest));
+    h.auth.currentUser = guest;
+    h.linkWithCredential.mockRejectedValueOnce({ code: "auth/email-already-in-use" });
+    await act(async () => api.completeEmailLink("https://x/finish", "a@b.c", { linkGuest: true }));
+    expect(h.signInWithCredential).toHaveBeenCalledWith(h.auth, { email: "a@b.c", href: "https://x/finish" });
+  });
+
+  it("without linking, signs in with the link; a refusal reaches the screen as a plain failure", async () => {
+    mount();
+    await act(async () => h.fire(guest));
+    await act(async () => api.completeEmailLink("https://x/finish", "a@b.c"));
+    expect(h.signInWithEmailLink).toHaveBeenCalledWith(h.auth, "a@b.c", "https://x/finish");
+    h.signInWithEmailLink.mockRejectedValueOnce({ code: "auth/expired-action-code" });
+    await expect(act(async () => api.completeEmailLink("https://x/finish", "a@b.c"))).rejects.toMatchObject({ failure: "expired" });
   });
 });
