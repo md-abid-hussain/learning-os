@@ -3525,10 +3525,7 @@ Chrome 158 is one constant (`MIN_CHROME`) used here and in Lab, Device. The size
 | Sync: not sent | A held edit was replaced by the newer version after the update | "Your edit to <thing> was not sent: the newer version from another device replaced it here after the update." (several: "<n> of your edits were not sent: the newer versions from another device replaced them here after the update.") |
 | Sync: too large | A record is too large to sync | "<Thing> is too large to sync. It stays on this device only." (several: "<n> items are too large to sync. They stay on this device only."), once per record per page load. |
 | Fallback: cloud failed | Teach-back's cloud check fails for good and the device can do it | Status line "The cloud didn't answer. Checking on this device…", spoken once. Other progress lines: "Asking the cloud…", "The model was slow to load. Trying again on this device…", "Still checking on this device. The first check loads the model, so it takes longer…", "Comparing with the key points on this device…". |
-| Tray and queue | Connection returns, queue changes | Spoken only: "You're back online.", "<n> task(s) waiting", "Cancelled: <title>", "Gave up on a waiting task after several tries: <title>", "Getting this device ready: <25/50/75>%", "Offline tutoring is ready". |
-
-**Flags**
-- "Back online", "Gave up on a waiting task", "Cancelled" and the model-download progress are spoken only; a sighted person gets no message (the Jobs tray and the status bar show some, not all). Decide whether "Gave up on a waiting task after several tries" (work lost) should be a visible toast like the photo notice.
+| Tray and queue | Connection returns, queue changes, work cancelled or given up, model download | Toasts: "You're back online." and "Cancelled: <title>" (4 s); "Gave up on a waiting task after several tries: <title>. It did not run, so there is no answer for it. Ask again to try once more." (15 s, closable); one toast for the download, "Getting this device ready: <25/50/75>%" updated in place, then "Offline tutoring is ready". Spoken only: "<n> task(s) waiting", and the offline line. |
 
 ### S8.5 Classroom
 
