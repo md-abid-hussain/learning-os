@@ -1,5 +1,5 @@
 import type { Job } from "@learning-os/schema";
-import { Pause, Play, RotateCw, X } from "lucide-react";
+import { ChevronRight, ListChecks, Pause, Play, RotateCw, X } from "lucide-react";
 import { Chip } from "@/components/ui/chip";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useActiveJobs, useRecentJobs } from "@/jobs/hooks";
@@ -79,23 +79,25 @@ export function JobsTray() {
   const active = useActiveJobs() ?? [];
   const recent = useRecentJobs() ?? [];
   const count = active.filter((j) => j.state !== "paused").length;
+  // A stopped job needs a decision (retry), so it stays in view; finished ones are history and start collapsed.
+  const stopped = recent.filter((j) => j.state === "failed");
+  const finished = recent.filter((j) => j.state !== "failed");
   return (
     <Sheet>
-      <SheetTrigger className="flex h-10 items-center gap-2.5 rounded-card border border-line bg-surface px-3.5 text-small transition-colors hover:bg-surface-2">
-        Jobs
+      <SheetTrigger aria-label={count > 0 ? `Jobs, ${count} running` : "Jobs"} className="relative flex size-10 items-center justify-center gap-2.5 rounded-card border border-line bg-surface text-small transition-colors hover:bg-surface-2 sm:w-auto sm:px-3.5">
+        <ListChecks aria-hidden="true" className="size-4 sm:hidden" />
+        <span className="hidden sm:inline">Jobs</span>
         {count > 0 && (
-          <span className="rounded-full bg-cloud px-2 text-caption font-medium text-paper" aria-label={`${count} running`}>
+          <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-cloud px-1.5 text-center text-caption font-medium text-paper sm:static sm:px-2">
             {count}
           </span>
         )}
       </SheetTrigger>
       <SheetContent className="overflow-y-auto overflow-x-hidden">
         <SheetTitle className="font-serif text-h3">Jobs</SheetTitle>
-        <SheetDescription className="text-ink-2">
-          Background work runs while Learning OS is open in a tab. If every tab is closed it waits, then carries on from where it stopped the next time you open the app.
-        </SheetDescription>
+        <SheetDescription className="text-small text-ink-2">Runs while the app is open. If you close it, it carries on from where it stopped.</SheetDescription>
         {active.length === 0 && recent.length === 0 ? (
-          <div className="rounded-card border border-dashed border-line p-6 text-center text-ink-2">Nothing running right now. Building a course or importing a source shows up here.</div>
+          <div className="rounded-card border border-dashed border-line p-5 text-center text-small text-ink-2">Nothing running. Builds and imports show up here.</div>
         ) : (
           <>
             {active.length > 0 && (
@@ -105,15 +107,28 @@ export function JobsTray() {
                 ))}
               </ul>
             )}
-            {recent.length > 0 && (
+            {stopped.length > 0 && (
               <section className="flex flex-col gap-3">
-                <h3 className="text-small font-medium uppercase tracking-wide text-ink-2">Last 24 hours</h3>
+                <h3 className="text-caption font-medium uppercase tracking-wide text-ink-2">Stopped</h3>
                 <ul className="flex flex-col gap-3">
-                  {recent.map((j) => (
+                  {stopped.map((j) => (
                     <JobItem key={j.id} job={j} />
                   ))}
                 </ul>
               </section>
+            )}
+            {finished.length > 0 && (
+              <details className="group flex flex-col gap-3">
+                <summary className="flex cursor-pointer list-none items-center gap-2 text-caption font-medium uppercase tracking-wide text-ink-2 [&::-webkit-details-marker]:hidden">
+                  <ChevronRight aria-hidden="true" className="size-3.5 transition-transform group-open:rotate-90" />
+                  Finished, last 24 h ({finished.length})
+                </summary>
+                <ul className="mt-3 flex flex-col gap-3">
+                  {finished.map((j) => (
+                    <JobItem key={j.id} job={j} />
+                  ))}
+                </ul>
+              </details>
             )}
           </>
         )}

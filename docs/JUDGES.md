@@ -29,13 +29,15 @@ When the top-bar control says the device is ready, step 3 and the offline step b
 
 ## The tour
 
-**1. Home and the route control (30 s).** Open the app. A guest workspace opens with a sample course. In the top bar, the route control shows the current state (device ready, cloud, or offline). Open it: **Device and cloud** shows the device status, today's cloud allowance, a preference (Automatic, Prefer this device, Prefer the cloud) and the last calls.
+The first on-device answer after opening the app can take 10 to 20 seconds while the model warms up (the top-bar chip counts up while it works); later answers start in about a second or two. Open the course **Linear equations** for the steps below that need a course.
+
+**1. Home and the route control (30 s).** Open the app. A guest workspace opens with three built courses (Gettysburg Address, Linear equations, Software testing strategy) in the left rail. In the top bar, the route control shows the current state (device ready, cloud, or offline). Open it: **Device and cloud** shows the device status, today's cloud allowance, a preference (Automatic, Prefer this device, Prefer the cloud) and the last calls.
 
 **2. Lab, Compare (90 s).** Open **Lab, Compare**, keep the default prompt and press **Run both ways**. The same prompt runs on this device and then in the cloud. Each side shows its answer, a chip saying where it ran and why, and a table with first word, whole answer and tokens per second. This is the Kernel using different inference modes for one task.
 
 **3. The route chip in real use (60 s).** Open the course **Tutor** (Ask) and ask a question about the sample course. The answer streams with a chip showing where it ran and a one-line reason (hover or focus the chip). Ask a second question: the chip can differ between two messages in the same chat.
 
-**4. Run the other way (30 s).** On an answer, use **Run on the cloud** (or **Run on this device**, whichever is the other path); the same task runs there and you can compare the two answers. The same action is on each row of **Recent calls** in the route sheet. Running it the other way does not change your saved preference.
+**4. Run the other way (30 s).** On an answer, use **Run on cloud** (or **Run on this device**, whichever is the other path); the same task runs there and you can compare the two answers. The same action is on each row of **Recent calls** in the route sheet. Running it the other way does not change your saved preference.
 
 **5. Go offline (60 s).** Open DevTools, Network, set **Offline** (or turn on airplane mode). The route control changes to its offline state. Ask the tutor again: with the model ready, the answer still arrives, from the device. Work that needs the cloud, such as building a course, says you are offline and waits in a queue, resuming when you go back online. The app shell itself also opens offline once installed.
 

@@ -29,7 +29,7 @@ const h = vi.hoisted(() => {
     agree: vi.fn(),
     take: vi.fn(),
     purgeLegacyPersonalKeys: vi.fn(),
-    ensureToken: vi.fn(async () => undefined),
+    ensureToken: vi.fn(async () => true),
     upload: { value: "ok" as string },
     onlyTab: { value: true as boolean | null },
     lost: { value: null as string | null },
@@ -95,8 +95,9 @@ describe("AuthProvider sync wiring", () => {
     mount();
     h.auth.currentUser = account; // Firebase has the user in place before it fires the event
     await act(async () => h.fire(account));
+    await expect((h.startLearnerSync.mock.calls.at(-1)![2] as () => Promise<boolean>)()).resolves.toBe(true);
     expect(h.ensureToken).toHaveBeenCalledWith(account);
-    expect(h.startLearnerSync).toHaveBeenCalledWith(h.firestore, "u1");
+    expect(h.startLearnerSync).toHaveBeenCalledWith(h.firestore, "u1", expect.any(Function));
     expect(h.stopLearnerSync).not.toHaveBeenCalled();
     expect(api.status).toBe("ready");
   });
@@ -134,11 +135,15 @@ describe("AuthProvider sync wiring", () => {
       h.auth.currentUser = linked;
     });
     await act(async () => api.upgradeWithGoogle());
-    expect(h.startLearnerSync).toHaveBeenCalledWith(h.firestore, "g1");
+    expect(h.startLearnerSync).toHaveBeenCalledWith(h.firestore, "g1", expect.any(Function));
     expect(h.reconcileDevice).toHaveBeenCalledWith(linked, expect.anything(), { moveGuestWork: false });
-    // The token cached from the guest's time is replaced before the first write, not after.
+    // The token cached from the guest's time is replaced before each round's first write: sync is handed the check.
+    const ready = h.startLearnerSync.mock.calls.at(-1)![2] as () => Promise<boolean>;
+    await expect(ready()).resolves.toBe(true);
     expect(h.ensureToken).toHaveBeenCalledWith(linked);
-    expect(h.ensureToken.mock.invocationCallOrder[0]).toBeLessThan(h.startLearnerSync.mock.invocationCallOrder[0]!);
+    // ...and not for someone who is no longer signed in.
+    h.auth.currentUser = null;
+    await expect(ready()).resolves.toBe(false);
   });
 
   it("signing out uploads the last progress first", async () => {
