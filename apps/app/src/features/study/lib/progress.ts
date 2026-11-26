@@ -1,6 +1,7 @@
 import { dueWithin, recentActivity, streak, weakConcepts, type DayHistory, type StreakInfo, type WeakConcept } from "@learning-os/learner-model";
 import { conceptRows, packLevel, secureCount, type ConceptRow } from "./overview";
 import type { TodayInput } from "./today";
+import { displayLocale } from "@/lib/locale";
 
 const DAY_MS = 86_400_000;
 
@@ -62,7 +63,7 @@ export function buildProgress(inputs: readonly TodayInput[], now: number): Progr
 }
 
 /** "Not yet", "Today", "Yesterday", "3 days ago", or a date for anything older than a week. */
-export function lastPractised(lastSeen: number | null, now: number, locale?: Intl.LocalesArgument): string {
+export function lastPractised(lastSeen: number | null, now: number, locale: string = displayLocale()): string {
   if (lastSeen === null) return "Not yet";
   const days = Math.floor((now - lastSeen) / DAY_MS);
   if (days <= 0) return "Today";

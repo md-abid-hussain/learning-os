@@ -14,8 +14,9 @@ import { cn } from "@/lib/utils";
 import { VisualBlocks } from "@/visuals/VisualBlocks";
 import { toast } from "sonner";
 import { deleteWithUndo, saveWithUndo, useAllNotes, useCourseTitles } from "./lib/useNotes";
+import { displayLocale } from "@/lib/locale";
 
-const dateFmt = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" });
+const dateFmt = new Intl.DateTimeFormat(displayLocale(), { day: "numeric", month: "short" });
 
 /** Where "Open" takes a note: its concept in Learn, scrolled to the highlight; or the unit when there is no concept. */
 function sourcePath(note: NoteRow): string | null {

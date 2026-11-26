@@ -23,8 +23,9 @@ import { KIND_LABEL, kindOf, marksOf } from "./exam/select";
 import { getMySubmission, sendSubmission } from "./exam/tests";
 import { availability, clock, clockName, endsAt, FIVE_MINUTES, remainingMs } from "./exam/timing";
 import { useTest } from "./exam/useTest";
+import { displayLocale } from "@/lib/locale";
 
-const when = (ms: number) => new Date(ms).toLocaleString(undefined, { weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" });
+const when = (ms: number) => new Date(ms).toLocaleString(displayLocale(), { weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" });
 
 /**
  * A written answer: typed, or handwritten and read back as text. Handwriting goes through the same reader as Practice (on this

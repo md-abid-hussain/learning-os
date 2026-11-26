@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { displayLocale } from "@/lib/locale";
 import {
   createKernel,
   type DeviceState,
@@ -224,7 +225,7 @@ function describe(task: Task): { title: string; source: string } {
   return { title: snippet || task.kind, source: task.kind };
 }
 
-const clock = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
+const clock = new Intl.DateTimeFormat(displayLocale(), { hour: "numeric", minute: "2-digit" });
 
 function syncQueue() {
   const all = [...jobs.values()].sort((a, b) => a.queuedAt - b.queuedAt);

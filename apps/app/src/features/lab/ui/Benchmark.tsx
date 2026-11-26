@@ -5,6 +5,7 @@ import { formatMs } from "@/features/route/model";
 import { getRuntimeState, runUnmetered, trackedKernel } from "@/kernel/runtime";
 import { GradingMeasure } from "./GradingMeasure";
 import { labStore, runLab, summarize, type LabProgress, type LabResult, type Timing } from "../lib/hybridLab";
+import { displayLocale } from "@/lib/locale";
 
 const ms = (v: number | null) => (v === null ? "n/a" : formatMs(v));
 const pct = (v: number | null) => (v === null ? "n/a" : `${Math.round(v * 100)}%`);
@@ -96,7 +97,7 @@ export function Benchmark() {
       {s && result && (
         <>
           <p className="text-small text-ink-2">
-            Last run {new Date(result.finishedAt).toLocaleString()}. The device completed {s.deviceShare.completed} of {s.deviceShare.attempted} tasks it was given ({pct(s.deviceShare.share)}).
+            Last run {new Date(result.finishedAt).toLocaleString(displayLocale())}. The device completed {s.deviceShare.completed} of {s.deviceShare.attempted} tasks it was given ({pct(s.deviceShare.share)}).
           </p>
           <div tabIndex={0} role="region" aria-label="Benchmark results" className="overflow-x-auto rounded-card border border-line">
             <table className="w-full min-w-[560px] text-left text-small">

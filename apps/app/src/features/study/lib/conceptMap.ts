@@ -1,6 +1,7 @@
 import type { MasteryLevel } from "@learning-os/learner-model";
 import type { Concept, Pack } from "@learning-os/schema";
 import type { ConceptRow } from "./overview";
+import { displayLocale } from "@/lib/locale";
 
 /**
  * The concept map (S5.5): a pack's prerequisite graph, laid out and shaded by mastery. Everything here is plain arithmetic
@@ -174,8 +175,8 @@ export function wrapTitle(title: string, max = 17): [string, string?] {
 
 const DAY = 86_400_000;
 
-/** "Last practised Monday" for this week, "Last practised 3 March" before that, or "Not studied yet". The day and month follow the browser's locale (`locale` is for tests). */
-export function lastPractisedNote(lastSeen: number | null, now: number, locale?: Intl.LocalesArgument): string {
+/** "Last practised Monday" for this week, "Last practised 3 March" before that, or "Not studied yet". The day and month are in the person's English variant (`displayLocale`; `locale` is for tests). */
+export function lastPractisedNote(lastSeen: number | null, now: number, locale: string = displayLocale()): string {
   if (lastSeen === null) return "Not studied yet";
   const age = now - lastSeen;
   if (age < DAY && new Date(lastSeen).getDate() === new Date(now).getDate()) return "Last practised today";

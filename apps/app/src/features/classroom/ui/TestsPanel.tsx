@@ -9,8 +9,9 @@ import { packForTest } from "../exam/useTest";
 import { availability } from "../exam/timing";
 import { groupMessage, useLoad } from "../lib/useLoad";
 import type { ClassView } from "../ClassroomPage";
+import { displayLocale } from "@/lib/locale";
 
-const when = (ms: number) => new Date(ms).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+const when = (ms: number) => new Date(ms).toLocaleString(displayLocale(), { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 const STATE = { before: "Scheduled", open: "Open", closed: "Closed" } as const;
 
 /** Teacher: the class's tests, a way to build one, and the marks to confirm for each. */

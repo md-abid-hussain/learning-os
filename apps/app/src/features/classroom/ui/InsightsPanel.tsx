@@ -12,6 +12,7 @@ import { groupMessage, useLoad } from "../lib/useLoad";
 import { SUMMARY, SummaryChevron } from "./SummaryChevron";
 import type { ClassView } from "../ClassroomPage";
 import { Select } from "./Select";
+import { displayLocale } from "@/lib/locale";
 
 function download(name: string, text: string) {
   const url = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
@@ -125,7 +126,7 @@ function Body({ cls }: { cls: ClassView }) {
                 {insights.inactive.map((l) => (
                   <li key={l.uid} className="flex flex-wrap justify-between gap-2 px-4 py-2.5 text-small">
                     <span className="break-words">{l.name}</span>
-                    <span className="text-ink-2">{l.lastActive ? `Last active ${new Date(l.lastActive).toLocaleDateString(undefined, { day: "numeric", month: "short" })}` : "Has not opened the unit"}</span>
+                    <span className="text-ink-2">{l.lastActive ? `Last active ${new Date(l.lastActive).toLocaleDateString(displayLocale(), { day: "numeric", month: "short" })}` : "Has not opened the unit"}</span>
                   </li>
                 ))}
               </ul>
