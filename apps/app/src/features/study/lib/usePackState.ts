@@ -79,12 +79,24 @@ export function usePackState(packId: string, deps: StudyDeps) {
    * Resolves with the event, or null when the question has no card.
    */
   const removeCard = useCallback(
-    async (questionId: string): Promise<StudyEvent | null> => {
-      const card = (latest.current ?? (await loadStudyState(packId, deps))).cards[questionId];
-      if (!card) return null;
-      return record({ conceptId: card.conceptId, questionId, type: "card_removed" });
+    (questionId: string): Promise<StudyEvent | null> => {
+      // Inside the chain, so a card made by a write still in flight is already in the state when it is looked up.
+      const run = async (): Promise<StudyEvent | null> => {
+        const card = (latest.current ?? (await loadStudyState(packId, deps))).cards[questionId];
+        if (!card) return null;
+        const { event } = await recordStudyEvent({ conceptId: card.conceptId, questionId, type: "card_removed", packId }, latest.current ?? (await loadStudyState(packId, deps)), { deps, source: me.current });
+        const state = await loadStudyState(packId, deps);
+        if (currentPack.current === packId) {
+          latest.current = state;
+          setLoad({ packId, load: { status: "ready", state } });
+        }
+        return event;
+      };
+      const next = chain.current.then(run, run);
+      chain.current = next.catch(() => undefined);
+      return next;
     },
-    [packId, deps, record],
+    [packId, deps],
   );
 
   return { ...load, record, reload, removeCard };

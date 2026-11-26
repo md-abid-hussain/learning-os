@@ -246,6 +246,15 @@ describe("card_removed (MD-433)", () => {
     );
   });
 
+  it("a review or miss that sorts after the removal makes a new card, the same in replay and restore", () => {
+    const { miss, review, removed } = log();
+    const late = ev({ type: "answered", outcome: "incorrect", ts: T0 + 30, conceptId: miss.conceptId, packId: miss.packId, questionId: "q1", id: "late-miss" });
+    const full = replay([miss, review, removed, late], { packId: miss.packId });
+    expect(Object.keys(full.cards)).toEqual(["q1"]);
+    const snap = snapshot(replay([miss, review, removed], { packId: miss.packId }));
+    expect(derived(restore(snap, [late]))).toEqual(derived(full));
+  });
+
   it("restore agrees with replay when the removal comes after the snapshot", () => {
     const { miss, review, removed } = log();
     const snap = snapshot(replay([miss, review], { packId: miss.packId }));
