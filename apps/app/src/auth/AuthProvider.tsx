@@ -133,7 +133,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Linking keeps the uid and fires no auth event: start uploading progress now that this is an account.
     if (current && !current.isAnonymous) {
       await ensureAccountToken(current);
-      startLearnerSync(getServices()!.db, current.uid);
+      // Someone may have signed out meanwhile: start only for the person who is still signed in.
+      if (getServices()?.auth.currentUser?.uid === current.uid) startLearnerSync(getServices()!.db, current.uid);
     }
     setVersion((v) => v + 1);
   }, []);
