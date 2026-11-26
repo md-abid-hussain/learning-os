@@ -2,11 +2,30 @@
 
 This tour shows the one thing the product is built around: hybrid inference. Every AI result runs on your device or in the cloud, the app shows which, and you can run it the other way.
 
-## Before you start (one minute, once)
+## Before you start (three minutes, once)
 
-Use desktop Chrome 158 or later. For the on-device half, set the flags in [the README](../README.md#chrome-setup-for-on-device-tutoring) (`gemma4-for-built-in-ai`, `prompt-api-multimodal-input` and `prompt-api-sampling-mode` Enabled, `decisions-api` at Default) and restart Chrome; start Chrome with `--disable-features=OnDeviceModelForceCpuBackend` to use the GPU. Open **Lab, Device**: it shows whether the model is ready and downloads it once if not.
+**Open the hosted app:** https://learning-os-ai.web.app in desktop Chrome 158 or later. No account is needed: choose **Continue as guest**. A guest workspace opens with three real, built study units (Linear equations, the Gettysburg Address, Software testing strategy), so there is something to study at once.
 
-No on-device model? The tour still works: every step that needs the device says so and shows the cloud instead. You can continue as a guest; no account is needed.
+### Turn on the on-device model (Gemma 4 in Chrome)
+
+The on-device half needs a laptop or desktop with Chrome 158 or later, about 3 GB of GPU memory and room on disk for the model. The app's front page, **/welcome**, tells you whether your browser can run it and lists these steps if not.
+
+1. Open `chrome://flags` and set:
+
+   | Flag | Setting |
+   |---|---|
+   | `gemma4-for-built-in-ai` | Enabled |
+   | `prompt-api-multimodal-input` | Enabled |
+   | `prompt-api-sampling-mode` | Enabled |
+   | `decisions-api` | Default |
+
+2. Restart Chrome (the **Relaunch** button at the bottom of the flags page).
+3. Open the app, then **Lab, Device**. Choose **Set up offline tutoring**: the model downloads once (a few gigabytes; keep the tab open until it says ready).
+4. Optional, for speed: start Chrome with the switch `--disable-features=OnDeviceModelForceCpuBackend` so the model uses the GPU.
+
+When the top-bar control says the device is ready, step 3 and the offline step below run on your machine.
+
+**No on-device model?** The tour still works: every step that needs the device says so and shows the cloud instead. On a phone, the app uses the cloud.
 
 ## The tour
 
@@ -30,6 +49,7 @@ No on-device model? The tour still works: every step that needs the device says 
 
 ## If something does not work
 
-- Cloud arm shows an error: the cloud call needs App Check to accept your browser. Reload and retry.
+- Cloud arm shows an error: the cloud call needs App Check to accept your browser. Reload and retry; if it keeps failing, tell the team (the app says it could not reach the cloud, and the on-device arm still works).
+- Sign-in: guests need nothing. To keep work across devices, sign in with Google or an email link from **Account**.
 - The device arm says it was skipped: the model is not ready; see Lab, Device.
 - On-device answers are in English only; other languages go to the cloud and the app says so.
