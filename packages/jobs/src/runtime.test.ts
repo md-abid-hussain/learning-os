@@ -266,12 +266,21 @@ describe("jobs that fail only for lack of a connection", () => {
     expect(await rt.get(job.id)).toMatchObject({ state: "failed", attempts: 2 });
   });
 
-  it("a non-leader tab does not run held jobs on resume", async () => {
-    let held = false;
-    const lock = { acquire: () => {}, release: () => {} };
-    const { rt } = make({ lock, isOffline: () => held });
-    await rt.resumeOffline();
-    expect(rt.leader).toBe(false);
-    held = true;
+  it("a held job can be retried by hand at once", async () => {
+    let online = false;
+    let calls = 0;
+    const { rt } = make({ isOffline: () => !online });
+    rt.register("source.ingest", async () => {
+      calls += 1;
+      if (!online) throw new Error("Failed to fetch");
+    });
+    rt.start();
+    const job = await rt.enqueue({ kind: "source.ingest" });
+    await rt.idle();
+    online = true;
+    await rt.retry(job.id);
+    await rt.idle();
+    expect(calls).toBe(2);
+    expect((await rt.get(job.id))!.state).toBe("done");
   });
 });

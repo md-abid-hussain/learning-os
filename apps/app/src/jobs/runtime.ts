@@ -19,6 +19,10 @@ export function stampJobs(rt: JobRuntime): JobRuntime {
   return rt;
 }
 
+/** A failure caused by having no connection: the browser says it is offline and the error looks like a network one (a bug in a handler is not held). */
+export const isOffline = (error: unknown): boolean =>
+  typeof navigator !== "undefined" && !navigator.onLine && /fetch|network|offline|connection|load failed/i.test(error instanceof Error ? error.message : String(error));
+
 let runtime: JobRuntime | null = null;
 
 /**
@@ -28,7 +32,7 @@ let runtime: JobRuntime | null = null;
  */
 export function getJobs(): JobRuntime {
   if (!runtime) {
-    runtime = stampJobs(createJobRuntime({ store: dexieJobStore(), lock: webLocksLeader(), channel: broadcastJobChannel(), isOffline: () => typeof navigator !== "undefined" && !navigator.onLine }));
+    runtime = stampJobs(createJobRuntime({ store: dexieJobStore(), lock: webLocksLeader(), channel: broadcastJobChannel(), isOffline }));
     registerLibraryJobs(runtime);
     runtime.register("unit.build", createUnitBuildHandler());
     // The connection is back: jobs held for lack of it run again (once; the leader tab runs them).
