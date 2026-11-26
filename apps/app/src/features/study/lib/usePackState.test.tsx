@@ -53,4 +53,18 @@ describe("usePackState", () => {
     await act(async () => again!.resolve(state(again!.seen)));
     expect((result.current.state as unknown as { log: string[] }).log).toEqual(["local"]);
   });
+
+  it("when two reloads overlap, the one that started last is shown even if it answers first", async () => {
+    h.log = [];
+    h.loads = [];
+    const { result } = renderHook(() => usePackState("w~p2", deps));
+    await act(async () => h.loads.shift()!.resolve(state(["initial"])));
+    await act(async () => announceRemoteStudyEvents(["w~p2"]));
+    const older = h.loads.shift()!;
+    await act(async () => announceRemoteStudyEvents(["w~p2"]));
+    const newer = h.loads.shift()!;
+    await act(async () => newer.resolve(state(["new"])));
+    await act(async () => older.resolve(state(["old"])));
+    expect((result.current.state as unknown as { log: string[] }).log).toEqual(["new"]);
+  });
 });

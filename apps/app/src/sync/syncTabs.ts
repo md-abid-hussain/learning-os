@@ -1,5 +1,9 @@
 import type { SyncState } from "./controller";
 
+/** At most this many pack ids are relayed at once, each once. */
+const MAX_PACKS = 200;
+const boundedPacks = (ids: readonly unknown[]): string[] => [...new Set(ids.filter((id): id is string => typeof id === "string" && id.length > 0))].slice(0, MAX_PACKS);
+
 /**
  * Hand-off between the tabs of one person. Only the tab holding the sync lock (the leader) runs rounds, but every tab records
  * events and every tab can be where the person signs out. Over a BroadcastChannel named for the person:
@@ -78,7 +82,7 @@ export function createTabLink(deps: TabLinkDeps): TabLink {
       else void leader.request({ force: m.force, exempt: m.exempt ?? m.kind === "flush" }).then(() => reply(), () => reply());
     } else if (m.t === "done") waiting.get(m.id)?.(m.check);
     else if (m.t === "state" && !leader) deps.mirror(m.state);
-    else if (m.t === "packs" && Array.isArray(m.packs)) deps.onPacks?.(m.packs.filter((p): p is string => typeof p === "string"));
+    else if (m.t === "packs" && Array.isArray(m.packs)) deps.onPacks?.(boundedPacks(m.packs));
     else if (m.t === "hello" && leader) channel?.postMessage({ t: "state", state: deps.currentState() } satisfies Message);
   };
   channel?.addEventListener("message", onMessage);
@@ -127,7 +131,8 @@ export function createTabLink(deps: TabLinkDeps): TabLink {
       channel?.postMessage({ t: "state", state } satisfies Message);
     },
     announcePacks(packs) {
-      if (packs.length > 0) channel?.postMessage({ t: "packs", packs: [...packs] } satisfies Message);
+      const bounded = boundedPacks(packs);
+      if (bounded.length > 0) channel?.postMessage({ t: "packs", packs: bounded } satisfies Message);
     },
     close() {
       channel?.removeEventListener("message", onMessage);

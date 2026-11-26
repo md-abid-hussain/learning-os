@@ -194,3 +194,22 @@ describe("events downloaded by the leader tab", () => {
     expect(leader.log.packs).toEqual([]);
   });
 });
+
+describe("the packs relayed between tabs are bounded", () => {
+  it("each pack once, at most 200, on the sending and the receiving side", async () => {
+    const open = bus();
+    const leader = tab(open, { leader: true });
+    const other = tab(open, { leader: false });
+    leader.link.announcePacks([...Array.from({ length: 300 }, (_, i) => `p${i}`), "p0", "p1"]);
+    await settle();
+    expect(other.log.packs).toHaveLength(1);
+    expect(other.log.packs[0]).toHaveLength(200);
+    expect(new Set(other.log.packs[0]).size).toBe(200);
+    // A hostile or damaged message from another tab is bounded and cleaned on arrival too.
+    const raw = open("learning-os-sync-u1");
+    raw.postMessage({ t: "packs", packs: ["x", "x", 7, null, ...Array.from({ length: 400 }, (_, i) => `q${i}`)] });
+    await settle();
+    expect(other.log.packs[1]).toHaveLength(200);
+    expect(other.log.packs[1]![0]).toBe("x");
+  });
+});
