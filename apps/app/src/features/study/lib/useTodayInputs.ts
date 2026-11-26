@@ -13,7 +13,8 @@ export function useTodayInputs(): TodayInput[] | undefined {
   const packs = useAllPacks();
   const deps = useStudyDeps();
   const uid = useUid();
-  const [inputs, setInputs] = useState<TodayInput[] | undefined>();
+  // Kept with the person it was read for: after sign-in finishes the uid changes, and the first person's (empty, "local") state must not stand in for the account's.
+  const [read, setRead] = useState<{ uid: string; inputs: TodayInput[] } | undefined>();
   const [tick, setTick] = useState(0);
 
   useEffect(() => onStudyEvent(() => setTick((n) => n + 1)), []);
@@ -22,12 +23,12 @@ export function useTodayInputs(): TodayInput[] | undefined {
     if (!packs) return;
     let live = true;
     void Promise.all(packs.map(async ({ pack }) => ({ pack, state: await loadStudyState(packKeyFor(uid, pack.id), deps) }))).then((all) => {
-      if (live) setInputs(all);
+      if (live) setRead({ uid, inputs: all });
     });
     return () => {
       live = false;
     };
   }, [packs, deps, uid, tick]);
 
-  return inputs;
+  return read?.uid === uid ? read.inputs : undefined;
 }
