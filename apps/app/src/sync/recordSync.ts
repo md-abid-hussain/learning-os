@@ -47,6 +47,15 @@ interface Known {
   hash: string;
   rev: number;
   deleted?: boolean;
+  /**
+   * The server holds a version of this record this app cannot read (written by a newer version of the app). It is never
+   * overwritten from here, even if it is edited on this device: the edit stays on this device until the app is updated.
+   */
+  held?: true;
+  /** The hash of the body as the server holds it, when that differs from `hash` (what this device stored after reading it). */
+  raw?: string;
+  /** When the server wrote the held version: pulls start from there again, so an updated app reads it. */
+  heldAt?: number;
 }
 interface State {
   uid: string;
@@ -144,14 +153,21 @@ export async function collectLocal(db: LearningOsDB, skip: SyncOptions["skip"] =
   for (const p of await db.passages.toArray()) (bySource.get(p.sourceId) ?? bySource.set(p.sourceId, []).get(p.sourceId)!).push(p);
   for (const [sourceId, passages] of bySource) {
     passages.sort((a, b) => a.ord - b.ord);
-    for (let i = 0; i * PASSAGES_PER_CHUNK < passages.length; i++) add("chunk", String(i), JSON.stringify(passages.slice(i * PASSAGES_PER_CHUNK, (i + 1) * PASSAGES_PER_CHUNK)), sourceId);
+    // Chunks by `ord` bucket, not by position: with gaps in `ord`, a position-cut chunk would overlap the next one's span.
+    const buckets = new Map<number, Passage[]>();
+    for (const p of passages) (buckets.get(chunkOf(p.ord)) ?? buckets.set(chunkOf(p.ord), []).get(chunkOf(p.ord))!).push(p);
+    for (const [n, rows] of buckets) add("chunk", String(n), JSON.stringify(rows), sourceId);
   }
   return out;
 }
 
-/** Store (or, for a deleted marker, remove) one record on this device. Returns the stored body, or null if it was not valid and was skipped. */
-async function applyRemote(db: LearningOsDB, r: RemoteRecord): Promise<{ body: string } | { removed: true } | null> {
+/**
+ * Store (or, for a deleted marker, remove) one record on this device. Returns the stored body, or null if it was not valid and was
+ * skipped. With `dry` nothing is written: it only says whether this app can read the record.
+ */
+async function applyRemote(db: LearningOsDB, r: RemoteRecord, dry = false): Promise<{ body: string } | { removed: true } | null> {
   if (r.deleted) {
+    if (dry) return { removed: true };
     await removeLocal(db, r);
     return { removed: true };
   }
@@ -165,18 +181,21 @@ async function applyRemote(db: LearningOsDB, r: RemoteRecord): Promise<{ body: s
     case "course": {
       const row = CourseRowSchema.safeParse(json);
       if (!row.success || row.data.id !== r.ref) return null;
+      if (dry) return { body: "" };
       await db.courses.put(row.data);
       return { body: JSON.stringify(row.data) };
     }
     case "pack": {
       const row = PackRowSchema.safeParse(json);
       if (!row.success || row.data.id !== r.ref) return null;
+      if (dry) return { body: "" };
       await db.packs.put(row.data);
       return { body: JSON.stringify(row.data) };
     }
     case "source": {
       const row = SourceSchema.safeParse(json);
       if (!row.success || row.data.id !== r.ref) return null;
+      if (dry) return { body: "" };
       const kept = await keepSearchEntry(db, row.data);
       await db.sources.put(kept.rest);
       return { body: kept.body };
@@ -184,12 +203,14 @@ async function applyRemote(db: LearningOsDB, r: RemoteRecord): Promise<{ body: s
     case "thread": {
       const row = ThreadSchema.safeParse(json);
       if (!row.success || row.data.id !== r.ref) return null;
+      if (dry) return { body: "" };
       await db.threads.put(row.data);
       return { body: JSON.stringify(row.data) };
     }
     case "message": {
       const row = MessageRowSchema.safeParse(json);
       if (!row.success || row.data.id !== r.ref || row.data.threadId !== r.parent) return null;
+      if (dry) return { body: "" };
       const kept = await keepSearchEntry(db, row.data);
       await db.messages.put(kept.rest);
       return { body: kept.body };
@@ -197,6 +218,7 @@ async function applyRemote(db: LearningOsDB, r: RemoteRecord): Promise<{ body: s
     case "note": {
       const row = NoteRowSchema.safeParse(json);
       if (!row.success || row.data.id !== r.ref) return null;
+      if (dry) return { body: "" };
       await db.notes.put(row.data);
       return { body: JSON.stringify(row.data) };
     }
@@ -204,17 +226,33 @@ async function applyRemote(db: LearningOsDB, r: RemoteRecord): Promise<{ body: s
       const rows = ChunkSchema.safeParse(json);
       const n = Number(r.ref);
       if (!rows.success || !r.parent || !Number.isInteger(n) || rows.data.some((p) => p.sourceId !== r.parent)) return null;
+      if (dry) return { body: "" };
       const sourceId = r.parent;
+      const [from, to] = chunkSpan(n, rows.data);
       await db.transaction("rw", db.passages, async () => {
         const have = await db.passages.where("sourceId").equals(sourceId).toArray();
-        const lo = n * PASSAGES_PER_CHUNK;
         const keep = new Set(rows.data.map((p) => p.id));
-        await db.passages.bulkDelete(have.filter((p) => p.ord >= lo && p.ord < lo + PASSAGES_PER_CHUNK && !keep.has(p.id)).map((p) => p.id));
+        // Only passages in this chunk's own span are replaced: never one that belongs to the next chunk.
+        await db.passages.bulkDelete(have.filter((p) => p.ord >= from && p.ord < to && !keep.has(p.id)).map((p) => p.id));
         await db.passages.bulkPut(rows.data);
       });
       return { body: JSON.stringify(rows.data.slice().sort((a, b) => a.ord - b.ord)) };
     }
   }
+}
+
+/** The chunk a passage belongs to: by its `ord`, so a chunk always holds the same span of a source, gaps or not. */
+export const chunkOf = (ord: number): number => Math.floor(ord / PASSAGES_PER_CHUNK);
+
+/**
+ * The span of `ord`s a pulled chunk replaces. A chunk made by this version holds only its own bucket (`chunkOf`), so it owns
+ * the whole bucket. One made by an older version was cut by position, so with gaps in `ord` it can reach into the next
+ * bucket: it then owns only the span its own passages cover, so applying it never deletes another chunk's passages.
+ */
+export function chunkSpan(n: number, rows: readonly Pick<Passage, "ord">[]): [number, number] {
+  if (rows.every((p) => chunkOf(p.ord) === n)) return [n * PASSAGES_PER_CHUNK, (n + 1) * PASSAGES_PER_CHUNK];
+  const ords = rows.map((p) => p.ord);
+  return [Math.min(...ords), Math.max(...ords) + 1];
 }
 
 async function removeLocal(db: LearningOsDB, r: Pick<RemoteRecord, "kind" | "ref" | "parent">): Promise<void> {
@@ -250,6 +288,8 @@ export interface RecordSyncResult {
   failed: number;
   /** Records from the server that did not validate and were left alone. */
   skipped: number;
+  /** Local edits not sent because the server holds a newer version this app cannot read (see `Known.held`). */
+  held: number;
   /** The first error of the round, for the caller's "attention" state. */
   error?: unknown;
 }
@@ -257,7 +297,7 @@ export interface RecordSyncResult {
 /** One round: pull what changed on the server, then push what changed here. Never throws for a single bad record. */
 export async function syncRecords(db: LearningOsDB, uid: string, remote: RecordRemote, options: SyncOptions = {}): Promise<RecordSyncResult> {
   const now = options.now ?? Date.now;
-  const result: RecordSyncResult = { pulled: 0, pushed: 0, failed: 0, skipped: 0 };
+  const result: RecordSyncResult = { pulled: 0, pushed: 0, failed: 0, skipped: 0, held: 0 };
   let state = await getKv<State | null>(STATE_KEY, null, db);
   // Another person's memory of the server is never reused.
   if (!state || state.uid !== uid) state = { uid, cursor: 0, known: {} };
@@ -265,16 +305,29 @@ export async function syncRecords(db: LearningOsDB, uid: string, remote: RecordR
 
   // ---- pull
   // Read this device after the network wait, so an edit made during the pull is seen as an edit and not overwritten.
-  const incoming = await remote.pull(Math.max(0, state.cursor - CURSOR_OVERLAP_MS));
+  // Held records are read again each round (from when they were written), so once the app is updated it can read them.
+  const heldSince = Object.values(state.known).reduce((min, k) => (k.held && k.heldAt !== undefined ? Math.min(min, k.heldAt) : min), state.cursor);
+  const incoming = await remote.pull(Math.max(0, heldSince - CURSOR_OVERLAP_MS));
   let local = await collectLocal(db, options.skip);
   try {
   for (const r of incoming) {
     state.cursor = Math.max(state.cursor, r.updatedAtMs);
     if (options.skip?.(r.kind, r.parent ?? r.ref)) continue;
     const known = state.known[r.key];
-    if (known && r.rev <= known.rev) continue;
+    if (known && r.rev < known.rev) continue;
+    // The same clock can come back with a different body: two devices wrote in the same millisecond, and the server kept the
+    // later write. The server's copy is the one both converge to, so a different body at an equal clock is taken as newer.
+    if (known && r.rev === known.rev && (r.deleted ? Boolean(known.deleted) : !known.deleted && [known.hash, known.raw].includes(hashOf(r.body))) && !known.held) continue;
     const mine = local.get(r.key);
-    const changedHere = known ? (mine ? hashOf(mine.body) !== known.hash : !known.deleted) : mine !== undefined;
+    // A version this app cannot read (a newer app wrote it) is left on the server untouched, and is never overwritten from here.
+    if (!(await applyRemote(db, r, true))) {
+      state.known[r.key] = { hash: known?.hash ?? (mine ? hashOf(mine.body) : ""), rev: r.rev, ...(known?.deleted ? { deleted: true as const } : {}), held: true, heldAt: r.updatedAtMs };
+      result.skipped += 1;
+      continue;
+    }
+    // A held record that can now be read: the server's version is newer than anything made here while it was held (those edits
+    // were made against an older copy and never sent), so it is applied.
+    const changedHere = known?.held ? false : known ? (mine ? hashOf(mine.body) !== known.hash : !known.deleted) : mine !== undefined;
     if (changedHere) {
       // Edited here too: this device's version is uploaded below with a clock above the server's.
       state.known[r.key] = { hash: known?.hash ?? "", rev: r.rev, deleted: known?.deleted };
@@ -286,7 +339,7 @@ export async function syncRecords(db: LearningOsDB, uid: string, remote: RecordR
       continue;
     }
     result.pulled += 1;
-    state.known[r.key] = "removed" in applied ? { hash: "", rev: r.rev, deleted: true } : { hash: hashOf(applied.body), rev: r.rev };
+    state.known[r.key] = "removed" in applied ? { hash: "", rev: r.rev, deleted: true } : { hash: hashOf(applied.body), rev: r.rev, ...(hashOf(r.body) !== hashOf(applied.body) ? { raw: hashOf(r.body) } : {}) };
   }
   } finally {
     // Even if applying one record threw (a full disk), what was applied before it is remembered, so it is not sent back as an edit.
@@ -313,6 +366,10 @@ export async function syncRecords(db: LearningOsDB, uid: string, remote: RecordR
   for (const [key, entry] of local) {
     if (consecutiveFailures >= 3) break; // the server is refusing or unreachable: stop, the rest waits for the next round
     const known = state.known[key];
+    if (known?.held) {
+      if (known.deleted || known.hash !== hashOf(entry.body)) result.held += 1;
+      continue;
+    }
     if (known && !known.deleted && known.hash === hashOf(entry.body)) continue;
     // Bigger than the record limit (a very long course): kept on this device only.
     if (entry.body.length > RECORD_BODY_MAX[entry.kind]) continue;
@@ -320,7 +377,7 @@ export async function syncRecords(db: LearningOsDB, uid: string, remote: RecordR
   }
   for (const [key, known] of Object.entries(state.known)) {
     if (consecutiveFailures >= 3) break;
-    if (known.deleted || local.has(key)) continue;
+    if (known.deleted || known.held || local.has(key)) continue;
     const [kind, a, b] = key.split("~") as [RecordKind, string, string | undefined];
     await send(key, { kind, ref: b ?? a!, parent: b === undefined ? undefined : a, body: "", deleted: true }, known);
   }
