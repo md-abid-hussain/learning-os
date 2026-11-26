@@ -1,7 +1,7 @@
 import type { BuildState } from "@learning-os/pack-builder";
 import type { Course, Job, Message, Passage, Source, Thread } from "@learning-os/schema";
 import Dexie, { type EntityTable } from "dexie";
-import { activeDbName, BASE_DB } from "./device";
+import { activeDbName, activeWorkspaceId, BASE_DB, personDbName } from "./device";
 
 /** A small key/value store for settings and flags that are not worth their own table. */
 export interface KvRow {
@@ -160,6 +160,12 @@ export class LearningOsDB extends Dexie {
 }
 
 export const db = new LearningOsDB(activeDbName());
+
+/**
+ * The person's own (Personal workspace) database, whichever workspace is open. Notes and highlights are private to the person and
+ * sync to their own account, so they are always written here, not into a group workspace's database (which never syncs).
+ */
+export const personalDb: LearningOsDB = activeWorkspaceId() === null ? db : new LearningOsDB(personDbName());
 
 export async function getKv<T>(key: string, fallback: T, database: LearningOsDB = db): Promise<T> {
   const row = await database.kv.get(key);

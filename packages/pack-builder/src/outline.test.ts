@@ -187,7 +187,7 @@ describe("parseNumber and numbersMatch", () => {
   it("returns undefined when there is no number or the fraction divides by zero", () => {
     expect(parseNumber("none")).toBeUndefined();
     expect(parseNumber("")).toBeUndefined();
-    expect(parseNumber("1/0")).toBe(1);
+    expect(parseNumber("1/0")).toBeUndefined();
   });
 
   it("compares within a relative tolerance", () => {

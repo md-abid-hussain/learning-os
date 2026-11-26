@@ -52,10 +52,10 @@ const nodeTypes = { flow: FlowNode };
  * A flow block drawn with React Flow, laid out by dagre in code. Nodes are focusable and labelled; a node with a `link`
  * (or when `onOpen` is given) opens on click or Enter. Mastery shading comes from `levels`, never from the model.
  */
-export default function FlowView({ block, levels, onOpen, height }: { block: FlowBlock; levels?: NodeLevels; onOpen?: (id: string, unitId?: string) => void; height?: number }) {
+export default function FlowView({ block, levels, onOpen, height, direction }: { block: FlowBlock; levels?: NodeLevels; onOpen?: (id: string, unitId?: string) => void; height?: number; direction?: "LR" | "TB" }) {
   const { full } = useMotion();
   const { nodes, edges, size } = useMemo(() => {
-    const placed = layoutFlow(block);
+    const placed = layoutFlow(block, direction);
     const byId = new Map(block.nodes.map((n) => [n.id, n]));
     const ns: Node<FlowNodeData>[] = placed.nodes.map((p) => {
       const n = byId.get(p.id)!;
@@ -82,7 +82,7 @@ export default function FlowView({ block, levels, onOpen, height }: { block: Flo
       labelBgStyle: { fill: "var(--paper)" },
     }));
     return { nodes: ns, edges: es, size: placed };
-  }, [block, levels, onOpen, full]);
+  }, [block, levels, onOpen, full, direction]);
 
   const wrap = useRef<HTMLDivElement>(null);
   const h = height ?? Math.min(560, Math.max(220, size.height + 40));

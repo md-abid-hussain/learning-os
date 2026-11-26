@@ -39,6 +39,12 @@ describe("backoffDelay", () => {
 });
 
 describe("isRetryable", () => {
+  it("does not retry a daily quota", () => {
+    expect(isRetryable(httpError(429, "Quota exceeded for metric generate_content_free_tier_requests_per_day"))).toBe(false);
+    expect(isRetryable(httpError(429, "Quota exceeded: limit 50 per day"))).toBe(false);
+    expect(isRetryable(httpError(429, "Resource exhausted, retry in 12s"))).toBe(true);
+  });
+
   it("retries busy and server errors, and a dropped connection", () => {
     for (const status of [429, 500, 502, 503, 504]) expect(isRetryable(httpError(status))).toBe(true);
     expect(isRetryable(new Error("The model is experiencing high demand. Please try again later."))).toBe(true);

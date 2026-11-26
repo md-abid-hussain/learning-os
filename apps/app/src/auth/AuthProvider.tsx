@@ -23,6 +23,7 @@ import { AuthError, classify } from "./errors";
 import { clearIndexedDbPersistence, terminate } from "firebase/firestore";
 import { flushLearnerSync, startLearnerSync, stopLearnerSync, uploadEverythingNow } from "@/sync/learnerSync";
 import { getServices, isConfigured } from "./firebase";
+import { GuestMoveDialog } from "./GuestMoveDialog";
 
 export { AuthError, type AuthFailure } from "./errors";
 
@@ -263,22 +264,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const current = getServices()?.auth.currentUser ?? user;
     // Another tab may have answered already: then this page has the wrong database open, and starts again.
     const answer = (yes: boolean) => current && (willMoveGuestWork(current) ? reconcile(current, false, yes) : location.reload());
-    return (
-      <div role="dialog" aria-modal="true" aria-labelledby="guest-move-h" aria-describedby="guest-move-d" className="grid min-h-dvh place-items-center bg-paper p-6 text-ink">
-        <div className="flex max-w-[440px] flex-col gap-3">
-          <h1 id="guest-move-h" className="font-serif text-h3">Bring this device&apos;s guest work into your account?</h1>
-          <p id="guest-move-d" className="text-body text-ink-2">Courses, sources and progress made here as a guest. If you say no, they stay on this device, apart from your account.</p>
-          <div className="flex gap-3">
-            <button type="button" onClick={() => answer(true)} className="h-10 rounded-full bg-ink px-5 text-small font-medium text-paper">
-              Yes
-            </button>
-            <button type="button" autoFocus onClick={() => answer(false)} className="h-10 rounded-full border border-line px-5 text-small font-medium">
-              No
-            </button>
-          </div>
-        </div>
-      </div>
-    );
+    return <GuestMoveDialog onAnswer={answer} />;
   }
 
   if (move !== "idle") {
@@ -292,7 +278,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           </p>
           {move === "failed" && current && (
             <div>
-              <button type="button" onClick={() => reconcile(current, true)} className="h-10 rounded-full bg-ink px-5 text-small font-medium text-paper">
+              <button type="button" autoFocus onClick={() => reconcile(current, true)} className="h-10 rounded-full bg-ink px-5 text-small font-medium text-paper">
                 Try again
               </button>
             </div>

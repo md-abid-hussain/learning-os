@@ -180,3 +180,30 @@ describe("one database per person", () => {
     expect(await again.traces()).toEqual([]);
   });
 });
+
+describe("claiming a waiting task", () => {
+  it("is held by one claim, survives a reload as claimed, and is taken again when the lease ran out", async () => {
+    const open = browser();
+    await open().jobs.add(job("a"));
+    const first = open();
+    expect((await first.jobs.claim!("a", NOW, 1000))?.claimedAt).toBe(NOW);
+    expect(await open().jobs.claim!("a", NOW + 10, 1000)).toBeUndefined(); // another tab, same database
+    expect((await open().jobs.all())[0]?.claimedAt).toBe(NOW);
+    expect((await open().jobs.claim!("a", NOW + 1001, 1000))?.claimedAt).toBe(NOW + 1001);
+  });
+
+  it("a released task keeps its failure count and can be claimed again; a removed one cannot", async () => {
+    const open = browser();
+    const store = open();
+    await store.jobs.add(job("a"));
+    await store.jobs.claim!("a", NOW, 1000);
+    await store.jobs.release!("a", 2);
+    const [row] = await open().jobs.all();
+    expect(row?.attempts).toBe(2);
+    expect(row?.claimedAt).toBeUndefined();
+    await store.jobs.remove("a");
+    expect(await store.jobs.claim!("a", NOW + 5, 1000)).toBeUndefined();
+    await store.jobs.release!("a", 3); // gone: nothing comes back
+    expect(await open().jobs.all()).toEqual([]);
+  });
+});

@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { IDBFactory, IDBKeyRange } from "fake-indexeddb";
 import { describe, expect, it } from "vitest";
-import { AudioDb, DexieAudioStore, MemoryAudioStore, removePackAudio, setAudioStore, type AudioStore, type LessonMeta } from "./store";
+import { activeDbName } from "@/data/device";
+import { AudioDb, DexieAudioStore, MemoryAudioStore, audioStoreFor, removePackAudio, setAudioStore, type AudioStore, type LessonMeta } from "./store";
 
 const meta = (over: Partial<LessonMeta> = {}): LessonMeta => ({
   workspaceId: "w1",
@@ -82,6 +83,41 @@ describe("removePackAudio", () => {
       await removePackAudio("gone");
       expect(await store.list("device", "gone")).toEqual([]);
       expect((await store.list("device", "kept")).map((m) => m.lessonId)).toEqual(["c"]);
+    } finally {
+      setAudioStore(null);
+    }
+  });
+});
+
+describe("removePackAudio and workspaces", () => {
+  const lesson = (db: string) => meta({ workspaceId: "device", packId: "same", lessonId: `in-${db}` });
+
+  it("removes a pack's audio from the cache of the database the pack lived in, not the open one", async () => {
+    const open = new MemoryAudioStore();
+    setAudioStore(open);
+    const other = audioStoreFor("person-w-g1");
+    try {
+      await open.put(lesson("open"), new Uint8Array([1]));
+      await other.put(lesson("group"), new Uint8Array([2]));
+      await removePackAudio("same", "person-w-g1");
+      expect(await other.list("device", "same")).toEqual([]);
+      expect((await open.list("device", "same")).map((m) => m.lessonId)).toEqual(["in-open"]);
+    } finally {
+      setAudioStore(null);
+    }
+  });
+
+  it("removes from the open cache when the pack lived in the open database, and leaves another workspace's alone", async () => {
+    const open = new MemoryAudioStore();
+    setAudioStore(open);
+    const other = audioStoreFor("person-w-g2");
+    try {
+      await open.put(lesson("open"), new Uint8Array([1]));
+      await other.put(lesson("group"), new Uint8Array([2]));
+      await removePackAudio("same", activeDbName());
+      await removePackAudio("same");
+      expect(await open.list("device", "same")).toEqual([]);
+      expect((await other.list("device", "same")).map((m) => m.lessonId)).toEqual(["in-group"]);
     } finally {
       setAudioStore(null);
     }

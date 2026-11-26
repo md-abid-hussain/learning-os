@@ -7,6 +7,7 @@ import { ResultChip } from "@/features/route";
 import type { Trace } from "@learning-os/kernel";
 import { askSingleTask } from "@/kernel/tutor/tutorTasks";
 import type { AskTurn } from "@/kernel/tutor/tutorPrompts";
+import { useAnnounceStream } from "@/kernel/live";
 import { useKernelRun } from "@/kernel/useKernelRun";
 
 interface Props {
@@ -40,6 +41,7 @@ export function AskSheet({ open, onOpenChange, conceptTitle, passage, context, l
 
   // The answer joins the thread when it finishes.
   const { status, text, trace } = run.state;
+  useAnnounceStream(status === "preparing" || status === "streaming", "Writing the answer.");
   useEffect(() => {
     if (status === "done" && trace && asked) {
       setThread((t) => [...t, { question: asked, answer: text, trace }]);
@@ -62,7 +64,7 @@ export function AskSheet({ open, onOpenChange, conceptTitle, passage, context, l
         <SheetTitle className="font-serif text-h3">Ask about this</SheetTitle>
         <SheetDescription className="text-ink-2">About “{conceptTitle}”. It sees this concept and your selection, nothing else.</SheetDescription>
         {passage !== context && <blockquote className="line-clamp-4 rounded-control border-l-2 border-line bg-surface-2 p-3 text-small text-ink-2">{passage}</blockquote>}
-        <div aria-live="polite" className="flex flex-1 flex-col gap-4">
+        <div className="flex flex-1 flex-col gap-4">
           {thread.map((turn, i) => (
             <div key={i} className="flex flex-col gap-2">
               <p className="self-end rounded-card bg-ink px-4 py-2.5 text-small text-paper">{turn.question}</p>

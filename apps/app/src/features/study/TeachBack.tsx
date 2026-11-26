@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 import { autoCloudCheck } from "./lib/cloudCheckSetting";
 import { learnPath } from "./lib/paths";
 import { forgetQueuedCheck, queuedCheck, queuedCheckKey, rememberQueuedCheck, subscribeQueuedChecks } from "./lib/queuedChecks";
-import { checkExplanation, keyPointsOf, MIN_EXPLANATION_WORDS, teachBackTask, tooShort, VIA_LABEL, type TeachBackResult, type Via } from "./lib/teachback";
+import { checkExplanation, keyPointsOf, MIN_EXPLANATION_WORDS, teachBackTask, tooShort, VIA_LABEL, warmTeachBack, type TeachBackResult, type Via } from "./lib/teachback";
 import { usePack } from "./PackLayout";
 import { personalKey } from "@/data/device";
 import { InkAnswer } from "./ui/InkAnswer";
@@ -32,7 +32,7 @@ type Mode = (typeof MODES)[number]["value"];
 
 type Stage =
   | { name: "answering" }
-  | { name: "checking"; target: "device" | "cloud" }
+  | { name: "checking"; target: "device" | "cloud"; retrying?: boolean }
   | { name: "checked"; result: TeachBackResult; trace: Trace; escalated: boolean; cloudAsk: "idle" | "checking" | "unavailable" }
   | { name: "queued"; jobId: string; explanation: string }
   | { name: "unavailable"; why: "allowance" | "device-only" | "offline" }
@@ -51,6 +51,18 @@ const STAY_TO_UNAVAILABLE: Record<StayReason, "allowance" | "device-only" | "off
 
 /** How long a waiting check may be missing from the queue before it is let go (see the effect that uses it). */
 const STALE_QUEUE_MS = 3000;
+
+/** True once `on` has held for `ms`. */
+function useAfter(on: boolean, ms: number): boolean {
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    setLate(false);
+    if (!on) return;
+    const timer = setTimeout(() => setLate(true), ms);
+    return () => clearTimeout(timer);
+  }, [on, ms]);
+  return late;
+}
 
 const card = "rounded-card border border-line bg-surface p-4 shadow-card";
 
@@ -103,6 +115,11 @@ function TeachBackScreen({ conceptId }: { conceptId: string }) {
     [concept, keyPoints, pack.language],
   );
   const runtime = useRuntime();
+  // While the learner writes, load the model session the check will use, so the first check is not a cold start.
+  useEffect(() => {
+    const kernel = getKernel();
+    if (kernel && runtime.device === "ready") void warmTeachBack(kernel);
+  }, [runtime.device]);
   // Where "Check" would run right now, for the line beside the button.
   const planned = useMemo(() => {
     const decision = getKernel()?.plan(taskFor("x"));
@@ -138,7 +155,7 @@ function TeachBackScreen({ conceptId }: { conceptId: string }) {
     setStage({ name: "checking", target: plannedNow.action === "run" ? plannedNow.target : "cloud" });
     announce("Checking your explanation.");
     try {
-      const outcome = await checkExplanation(kernel, { conceptTitle: concept.title, summary: concept.summary, keyPoints, explanation, language: pack.language, signal: controller.signal }, { autoEscalate: autoCloudCheck.get() });
+      const outcome = await checkExplanation(kernel, { conceptTitle: concept.title, summary: concept.summary, keyPoints, explanation, language: pack.language, signal: controller.signal }, { autoEscalate: autoCloudCheck.get(), onRetry: () => !controller.signal.aborted && setStage((s) => (s.name === "checking" ? { ...s, retrying: true } : s)) });
       if (controller.signal.aborted) return;
       if (outcome.status === "queued") {
         rememberQueuedCheck(queuedKey, { jobId: outcome.jobId, explanation, keyPoints, language: pack.language });
@@ -226,6 +243,8 @@ function TeachBackScreen({ conceptId }: { conceptId: string }) {
   const level = masteryOf(concept.id, state.concepts[concept.id], Date.now()).level;
   const moved = levelBefore.current !== null && level > levelBefore.current;
   const busy = stage.name === "checking";
+  // The first check on a device can spend a long time loading the model: say so once it has run for a while, instead of a bare wait.
+  const slow = useAfter(busy, 8_000);
 
   return (
     <div className="flex max-w-[720px] flex-col gap-5">
@@ -311,7 +330,13 @@ function TeachBackScreen({ conceptId }: { conceptId: string }) {
 
       {busy && (
         <p role="status" aria-live="polite" className="text-small text-ink-2">
-          {stage.target === "device" ? "Comparing with the key points on this device…" : "Asking the cloud…"}
+          {stage.target === "cloud"
+            ? "Asking the cloud…"
+            : stage.retrying
+              ? "The model was slow to load. Trying again on this device…"
+              : slow
+                ? "Still checking on this device. The first check loads the model, so it takes longer…"
+                : "Comparing with the key points on this device…"}
         </p>
       )}
 

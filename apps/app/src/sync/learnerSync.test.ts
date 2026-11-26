@@ -1,0 +1,124 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+// learnerSync imports the whole app (Dexie, Firebase, the Kernel runtime): only the pieces under test are real.
+vi.mock("@/data/db", () => ({ personalDb: { name: "x" } }));
+vi.mock("@/data/device", () => ({ dbNameForUid: () => "x", deviceOwner: () => null }));
+vi.mock("@/data/seed", () => ({ sampleIds: () => ({ courses: new Set(), packs: new Set() }) }));
+vi.mock("@/features/study/lib/store", () => ({ learnerStorage: () => ({ events: {}, snapshots: {} }) }));
+vi.mock("@/features/classroom/lib/classPackRegistry", () => ({ classesOfPack: () => [], classOfPack: () => null, forgetClass: () => undefined }));
+vi.mock("@/kernel/runtime", () => ({ getRuntimeState: () => ({ sync: "synced" }), setSyncState: () => undefined }));
+vi.mock("@/kernel/storage", () => ({ storage: { get: () => null, set: () => undefined, remove: () => undefined } }));
+vi.mock("./firestoreTransport", () => ({ createFirestoreTransport: () => ({}) }));
+vi.mock("./recordRemote", () => ({ createRecordRemote: () => ({}) }));
+vi.mock("./recordSync", () => ({ syncRecords: async () => ({ pulled: 0, pushed: 0, failed: 0, skipped: 0, held: 0, replaced: [], heldReplaced: [], tooLarge: [] }) }));
+vi.mock("./notices", () => ({ announceRecordRound: () => undefined }));
+vi.mock("@learning-os/learner-model", () => ({ syncOnce: async () => ({}), systemClock: {} }));
+
+import { createForceGate, FORCE_MIN_GAP_MS, whileLeader } from "./learnerSync";
+
+describe("the gap between forced rounds", () => {
+  it("lets one forced round through, then holds the next to an ordinary round until the gap has passed", () => {
+    let t = 1_000;
+    const gate = createForceGate(() => t);
+    expect(gate(true, false)).toBe(true);
+    t += FORCE_MIN_GAP_MS - 1;
+    expect(gate(true, false)).toBe(false);
+    t += 2;
+    expect(gate(true, false)).toBe(true);
+  });
+  it("never holds back what is not forced, and never holds back an exempt request (sign-out, a page being closed)", () => {
+    let t = 0;
+    const gate = createForceGate(() => t);
+    expect(gate(false, false)).toBe(false);
+    expect(gate(true, true)).toBe(true);
+    t += 1;
+    expect(gate(true, true)).toBe(true);
+    expect(gate(false, true)).toBe(false);
+  });
+  it("an exempt forced round restarts the gap for the ones that are not", () => {
+    let t = 0;
+    const gate = createForceGate(() => t);
+    expect(gate(true, true)).toBe(true);
+    t += 1_000;
+    expect(gate(true, false)).toBe(false);
+    t += FORCE_MIN_GAP_MS;
+    expect(gate(true, false)).toBe(true);
+  });
+});
+
+/** Web Locks stand-in: exclusive per name, granted in the order asked, released when the callback's promise settles. */
+function fakeLocks() {
+  const queues = new Map<string, Array<() => void>>();
+  const held = new Set<string>();
+  const grant = async (name: string, cb: () => unknown) => {
+    held.add(name);
+    try {
+      await cb();
+    } finally {
+      held.delete(name);
+      queues.get(name)?.shift()?.();
+    }
+  };
+  return {
+    request: (name: string, options: { signal?: AbortSignal }, cb: () => unknown): Promise<void> =>
+      new Promise((resolve, reject) => {
+        const start = () => {
+          if (options.signal?.aborted) return reject(new DOMException("aborted", "AbortError"));
+          void grant(name, cb).then(resolve, reject);
+        };
+        if (!held.has(name)) return start();
+        (queues.get(name) ?? queues.set(name, []).get(name)!).push(start);
+        options.signal?.addEventListener("abort", () => {
+          const q = queues.get(name) ?? [];
+          const i = q.indexOf(start);
+          if (i >= 0) {
+            q.splice(i, 1);
+            reject(new DOMException("aborted", "AbortError"));
+          }
+        });
+      }),
+  };
+}
+
+const settle = () => new Promise((r) => setTimeout(r, 5));
+afterEach(() => vi.unstubAllGlobals());
+
+describe("one tab syncs at a time", () => {
+  it("only the tab holding the lock does the work; when it stops, the next one starts", async () => {
+    vi.stubGlobal("navigator", { locks: fakeLocks() });
+    const log: string[] = [];
+    const tab = (name: string) => whileLeader("u1", () => {
+      log.push(`${name}:start`);
+      return () => void log.push(`${name}:stop`);
+    });
+    const stopA = tab("A");
+    const stopB = tab("B");
+    const stopC = tab("C");
+    await settle();
+    expect(log).toEqual(["A:start"]);
+    stopA();
+    await settle();
+    expect(log).toEqual(["A:start", "A:stop", "B:start"]);
+    // A tab that stops while it is still waiting never starts, and the lock passes over it.
+    stopC();
+    stopB();
+    await settle();
+    expect(log).toEqual(["A:start", "A:stop", "B:start", "B:stop"]);
+  });
+
+  it("different people never wait for each other", async () => {
+    vi.stubGlobal("navigator", { locks: fakeLocks() });
+    const log: string[] = [];
+    whileLeader("u1", () => (log.push("u1"), () => undefined));
+    whileLeader("u2", () => (log.push("u2"), () => undefined));
+    await settle();
+    expect(log.sort()).toEqual(["u1", "u2"]);
+  });
+
+  it("without Web Locks every tab runs at once (wasteful, never wrong)", () => {
+    vi.stubGlobal("navigator", {});
+    const work = vi.fn(() => () => undefined);
+    whileLeader("u1", work);
+    expect(work).toHaveBeenCalledTimes(1);
+  });
+});

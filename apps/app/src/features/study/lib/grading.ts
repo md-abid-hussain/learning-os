@@ -42,10 +42,34 @@ export interface Grade {
 
 const roundHalf = (n: number) => Math.round(n * 2) / 2;
 
+/**
+ * Deterministic tidying of what the model returned, before the checks: an id is matched to the rubric ignoring case and
+ * surrounding space, and a criterion listed twice with the same marks is kept once. Two entries for one id that disagree on
+ * the marks are left as they are: the checks refuse them, so the Kernel repairs or retries instead of guessing which was meant.
+ */
+export function tidyCriteria(rubric: Rubric, value: unknown): unknown {
+  if (typeof value !== "object" || value === null || !Array.isArray((value as { criteria?: unknown }).criteria)) return value;
+  const canonical = new Map(rubric.criteria.map((c) => [c.id.trim().toLowerCase(), c.id]));
+  const kept: unknown[] = [];
+  const marksOf = new Map<string, unknown>();
+  for (const entry of (value as { criteria: unknown[] }).criteria) {
+    if (typeof entry !== "object" || entry === null) {
+      kept.push(entry);
+      continue;
+    }
+    const e = entry as { id?: unknown; marks?: unknown };
+    const id = typeof e.id === "string" ? (canonical.get(e.id.trim().toLowerCase()) ?? e.id) : e.id;
+    if (typeof id === "string" && marksOf.has(id) && marksOf.get(id) === e.marks) continue;
+    if (typeof id === "string") marksOf.set(id, marksOf.has(id) ? NaN : e.marks);
+    kept.push({ ...e, id });
+  }
+  return { ...(value as object), criteria: kept };
+}
+
 /** The shape the model must return for this rubric: every criterion once, marks within its limit. */
 export function gradeSchemaFor(rubric: Rubric) {
   const byId = new Map(rubric.criteria.map((c) => [c.id, c]));
-  return z
+  const shape = z
     .object({
       criteria: z
         .array(
@@ -72,6 +96,7 @@ export function gradeSchemaFor(rubric: Rubric) {
         if (!seen.has(id)) ctx.addIssue({ code: "custom", path: ["criteria"], message: `the criterion "${id}" is missing` });
       }
     });
+  return z.preprocess((value) => tidyCriteria(rubric, value), shape) as unknown as typeof shape;
 }
 
 export type RawGrade = z.infer<ReturnType<typeof gradeSchemaFor>>;
@@ -151,6 +176,8 @@ export function gradeTask(question: Question, answer: string, options: GradeOpti
     system: request.system,
     parts: request.parts,
     maxOutputTokens: request.maxOutputTokens,
+    // In the cloud the model's own thinking counts against the limit: 700 left some grades cut off midway (INVALID_JSON, MD-394).
+    cloudMaxOutputTokens: 2_048,
     schema: gradeJsonSchema(),
     // In plain code, before the model: the sums and conversions in the answer, and the passage that bears on the question.
     codeChecks: { learnerText: answer, ...(options.passages?.length ? { lookup: { query: question.stem, passages: options.passages } } : {}) },

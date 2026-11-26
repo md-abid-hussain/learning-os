@@ -1,0 +1,135 @@
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { db } from "@/data/db";
+import { memoryStudyDeps } from "@/features/study/lib/testing";
+
+// The Kernel, the retriever, the material and the verdict call are replaced; the hook, the planner, the database and the echo checks are real.
+const runTask = vi.fn();
+const recordVerdicts = vi.fn();
+const deviceSizedTurn = vi.fn();
+let env = { platform: "web", online: true, device: "ready", deviceSpeed: "fast", policyDeviceOnly: false, cloudBudgetExhausted: false };
+vi.mock("@/kernel/runtime", () => ({
+  getEnv: () => env,
+  runTask: (...a: unknown[]) => runTask(...a),
+  runOtherWay: async () => null,
+  trackedKernel: () => ({ canEscalate: () => ({ escalate: false }) }),
+}));
+const search = vi.fn(async () => []);
+vi.mock("@/features/library/lib/retriever", () => ({ rerankingRetriever: () => ({ search: (...a: unknown[]) => (search as (...x: unknown[]) => Promise<unknown[]>)(...a) }) }));
+vi.mock("@/features/study/lib/useStudyDeps", () => {
+  const deps = memoryStudyDeps();
+  return { useStudyDeps: () => deps, useUid: () => "u1" };
+});
+vi.mock("./verdictRun", () => ({ recordVerdicts: (...a: unknown[]) => recordVerdicts(...a) }));
+vi.mock("./replan", async (original) => ({ ...(await original<typeof import("./replan")>()), deviceSizedTurn: (...a: unknown[]) => deviceSizedTurn(...a) }));
+const material = { passages: [] as unknown[], titles: new Map<string, string>(), tokens: 50 };
+vi.mock("./material", () => ({ loadMaterial: async () => material, indexMaterial: async () => {}, pinChoices: async () => [] }));
+vi.mock("./summary", async (original) => ({ ...(await original<typeof import("./summary")>()), summaryTask: () => ({}), planSummary: () => null }));
+
+import { useTutor } from "./useTutor";
+
+const done = (text: string, target: "device" | "cloud" = "cloud") => ({ status: "done", text, trace: { target, reason: "test", taskId: "t1", latencyMs: 1 } });
+const REPLY = "Subtract three from both sides, so the equation stays balanced.";
+const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+
+async function startQuiz() {
+  await db.threads.put({ id: "tutor-all", courseId: null, mode: "quiz", scope: { course: true, sourceIds: [], web: false }, summary: "", messageCount: 2, updatedAt: 1 });
+  await db.messages.bulkPut([
+    { id: "m0", threadId: "tutor-all", role: "user", text: "quiz me", blocks: [], citations: [], createdAt: 1 },
+    { id: "m1", threadId: "tutor-all", role: "tutor", text: "What do you do to both sides?", blocks: [], citations: [], createdAt: 2 },
+  ]);
+  const hook = renderHook(() => useTutor(null));
+  await waitFor(() => expect(hook.result.current.mode).toBe("quiz"));
+  return hook;
+}
+
+describe("useTutor verdicts (hook level)", () => {
+  beforeEach(async () => {
+    runTask.mockReset();
+    recordVerdicts.mockReset();
+    deviceSizedTurn.mockReset();
+    search.mockClear();
+    env = { platform: "web", online: true, device: "ready", deviceSpeed: "fast", policyDeviceOnly: false, cloudBudgetExhausted: false };
+    await Promise.all([db.messages.clear(), db.threads.clear(), db.kv.clear()]);
+  });
+
+  it("lets a slow verdict finish when the learner answers again, and ends it only when they leave", async () => {
+    runTask.mockResolvedValue(done(REPLY));
+    const signals: AbortSignal[] = [];
+    recordVerdicts.mockImplementation((input: { signal: AbortSignal }) => {
+      signals.push(input.signal);
+      return new Promise(() => {}); // never settles: a very slow device
+    });
+    const hook = await startQuiz();
+    await act(async () => hook.result.current.send("I subtract 3 from both sides, x = 4"));
+    await waitFor(() => expect(signals).toHaveLength(1));
+    await act(async () => hook.result.current.send("and then x = 5"));
+    await waitFor(() => expect(signals).toHaveLength(2));
+    expect(signals[0]!.aborted).toBe(false);
+    expect(signals[1]!.aborted).toBe(false);
+    hook.unmount();
+    expect(signals.every((s) => s.aborted)).toBe(true);
+  });
+
+  it("shows the note only for the latest turn: an older verdict that finishes late is written but not shown", async () => {
+    runTask.mockResolvedValue(done(REPLY));
+    const resolvers: Array<(n: unknown[]) => void> = [];
+    recordVerdicts.mockImplementation(() => new Promise((resolve) => resolvers.push(resolve)));
+    const hook = await startQuiz();
+    const note = (title: string) => [{ title, correct: true, eventId: "e", ts: 1, conceptId: "c", packKey: "k" }];
+    await act(async () => hook.result.current.send("x = 4"));
+    await act(async () => hook.result.current.send("x = 5"));
+    await waitFor(() => expect(resolvers).toHaveLength(2));
+    await act(async () => resolvers[0]!(note("old")));
+    expect(hook.result.current.recorded).toBeNull();
+    await act(async () => resolvers[1]!(note("new")));
+    await waitFor(() => expect(hook.result.current.recorded?.items[0]?.title).toBe("new"));
+    hook.unmount();
+  });
+
+  it("records no verdict when the re-planned device turn also fails", async () => {
+    // A whole-course turn that the device answered with scrap, then a smaller device prompt that throws.
+    env = { ...env, device: "unavailable" };
+    material.tokens = 20_000;
+    material.passages = Array.from({ length: 60 }, (_, i) => ({ id: `p${i}`, sourceId: "s", text: "t", tokens: 10 }));
+    runTask.mockResolvedValueOnce(done("", "device")).mockRejectedValueOnce(new Error("device model not ready"));
+    deviceSizedTurn.mockResolvedValue({ task: { kind: "tutor.turn" }, sent: [] });
+    const hook = await startQuiz();
+    await act(async () => hook.result.current.send("x = 4"));
+    await waitFor(() => expect(hook.result.current.pending?.phase).toBe("failed"));
+    expect(deviceSizedTurn).toHaveBeenCalledTimes(1);
+    expect(recordVerdicts).not.toHaveBeenCalled();
+    material.tokens = 50;
+    material.passages = [];
+    hook.unmount();
+  });
+
+  it("calls no verdict for a plain question, and none after a failed turn", async () => {
+    runTask.mockResolvedValue({ status: "queued" });
+    const hook = await startQuiz();
+    await act(async () => hook.result.current.send("x = 4"));
+    await settle();
+    expect(recordVerdicts).not.toHaveBeenCalled();
+    runTask.mockResolvedValue(done(REPLY));
+    await act(async () => hook.result.current.send("Why do we do that?"));
+    await settle();
+    expect(recordVerdicts).not.toHaveBeenCalled();
+    hook.unmount();
+  });
+
+  it("Check my work retrieves a few passages even when the plan is the whole course", async () => {
+    env = { ...env, device: "unavailable" };
+    material.tokens = 20_000;
+    material.passages = Array.from({ length: 60 }, (_, i) => ({ id: `p${i}`, sourceId: "s", text: "t", tokens: 10 }));
+    runTask.mockResolvedValue(done(REPLY));
+    await db.threads.put({ id: "tutor-all", courseId: null, mode: "check", scope: { course: true, sourceIds: [], web: false }, summary: "", messageCount: 0, updatedAt: 1 });
+    const hook = renderHook(() => useTutor(null));
+    await waitFor(() => expect(hook.result.current.mode).toBe("check"));
+    await act(async () => hook.result.current.send("3x + 5 = 20 so x = 5"));
+    await settle();
+    expect(search).toHaveBeenCalled();
+    material.tokens = 50;
+    material.passages = [];
+    hook.unmount();
+  });
+});
