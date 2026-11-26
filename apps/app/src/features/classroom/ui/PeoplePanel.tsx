@@ -30,11 +30,12 @@ export function PeoplePanel({ cls }: { cls: ClassView }) {
   if (load.status === "error") return <p className="text-small text-ink-2">The people couldn't be read. Try again when you're online.</p>;
   const learners = load.value.filter((m) => m.role === "learner").length;
   return (
-    <details className="rounded-card border border-line bg-surface">
-      <summary className="flex min-h-11 cursor-pointer items-center justify-between px-4 text-small font-medium">
-        People <Chip tone="neutral">{load.value.length} · {learners} {learners === 1 ? "learner" : "learners"}</Chip>
-      </summary>
-      <ul className="divide-y divide-line border-t border-line">
+    <section aria-labelledby="people-h" className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 id="people-h" className="font-serif text-h3">People</h2>
+        <Chip tone="neutral">{load.value.length} · {learners} {learners === 1 ? "learner" : "learners"}</Chip>
+      </div>
+      <ul className="divide-y divide-line rounded-card border border-line bg-surface">
         {load.value.map((m) => (
           <li key={m.uid} className="flex items-center justify-between gap-2 px-4 py-2.5">
             <div className="min-w-0">
@@ -61,6 +62,6 @@ export function PeoplePanel({ cls }: { cls: ClassView }) {
         confirm="Remove"
         onConfirm={() => removing && void remove(removing)}
       />
-    </details>
+    </section>
   );
 }

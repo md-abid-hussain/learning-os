@@ -46,7 +46,8 @@ export function useTutor(courseId: string | null) {
   const deps = useStudyDeps();
   const uid = useUid();
   const messages = useLiveQuery(async () => (await db.messages.where("threadId").equals(threadId).sortBy("createdAt")) as StoredMessage[], [threadId]);
-  const thread = useLiveQuery(() => db.threads.get(threadId), [threadId]);
+  // `null` once loaded with no saved thread, `undefined` while loading: the mode pills wait for it, so they never flash the default.
+  const thread = useLiveQuery(async () => (await db.threads.get(threadId)) ?? null, [threadId]);
   const pinned = useMemo(() => thread?.scope.sourceIds ?? [], [thread?.scope.sourceIds]);
   const choices = useLiveQuery(() => pinChoices(courseId), [courseId]);
   const titles = useLiveQuery(async () => (await loadMaterial(courseId)).titles, [courseId]);
@@ -293,7 +294,7 @@ export function useTutor(courseId: string | null) {
 
   const runOther = useCallback((message: StoredMessage, onChunk: (t: string) => void) => (message.taskId && message.trace ? runOtherWay({ taskId: message.taskId, target: message.trace.target } as Trace, onChunk) : Promise.resolve(null)), []);
 
-  return useMemo(() => ({ messages: messages ?? [], loaded: messages !== undefined, titles: titles ?? new Map<string, string>(), pending, mode, setMode, web, toggleWeb, send, stop, clear, visualize, runOther, recorded, undo, pinned, setPinned, choices: choices ?? [] }), [messages, titles, pending, mode, web, send, clear, visualize, runOther, recorded, undo, pinned, choices]); // eslint-disable-line react-hooks/exhaustive-deps
+  return useMemo(() => ({ messages: messages ?? [], loaded: messages !== undefined, modeReady: thread !== undefined, titles: titles ?? new Map<string, string>(), pending, mode, setMode, web, toggleWeb, send, stop, clear, visualize, runOther, recorded, undo, pinned, setPinned, choices: choices ?? [] }), [messages, titles, pending, mode, thread, web, send, clear, visualize, runOther, recorded, undo, pinned, choices]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 /** Folds the settled older messages of a thread into its rolling summary, in the background and on the device first. Never throws. */

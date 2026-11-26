@@ -30,12 +30,11 @@ function Pill({ on, onChange, label, sub, disabled }: { on: boolean; onChange(ne
 
 /** Owner and Admin: what the class keeps on devices, how much cloud each learner may use, and who may share by link. Collapsed until opened. Enforced through the Kernel's environment (device only, daily cloud limit) and the rules (sharing). */
 export function PolicyPanel({ cls }: { cls: ClassView }) {
-  const [open, setOpen] = useState(false);
   return (
-    <details className="rounded-card border border-line bg-surface" onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary className="flex min-h-11 cursor-pointer items-center px-4 font-serif text-h3">Policy</summary>
-      <div className="border-t border-line p-4">{open && <Loader cls={cls} />}</div>
-    </details>
+    <section aria-labelledby="policy-h" className="flex flex-col gap-4">
+      <h2 id="policy-h" className="font-serif text-h3">Policy</h2>
+      <Loader cls={cls} />
+    </section>
   );
 }
 

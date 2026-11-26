@@ -23,9 +23,21 @@ export function Diagram({ diagram }: { diagram: DiagramData }) {
           className="mx-auto max-w-[480px] overflow-hidden text-ink [&>svg]:h-auto [&>svg]:w-full"
         />
       ) : null}
-      <figcaption className="text-small text-ink-2">
-        <Markdown inline>{diagram.alt}</Markdown>
-      </figcaption>
+      {svg ? (
+        // The drawing already carries this text for a screen reader; sighted readers open it when they want it.
+        <figcaption className="text-small text-ink-2">
+          <details className="group">
+            <summary className="w-fit cursor-pointer rounded-control px-1.5 py-0.5 hover:bg-surface-2">Describe</summary>
+            <p className="mt-1">
+              <Markdown inline>{diagram.alt}</Markdown>
+            </p>
+          </details>
+        </figcaption>
+      ) : (
+        <figcaption className="text-small text-ink-2">
+          <Markdown inline>{diagram.alt}</Markdown>
+        </figcaption>
+      )}
     </figure>
   );
 }
