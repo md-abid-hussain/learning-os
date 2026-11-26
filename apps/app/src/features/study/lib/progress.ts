@@ -62,11 +62,11 @@ export function buildProgress(inputs: readonly TodayInput[], now: number): Progr
 }
 
 /** "Not yet", "Today", "Yesterday", "3 days ago", or a date for anything older than a week. */
-export function lastPractised(lastSeen: number | null, now: number): string {
+export function lastPractised(lastSeen: number | null, now: number, locale?: Intl.LocalesArgument): string {
   if (lastSeen === null) return "Not yet";
   const days = Math.floor((now - lastSeen) / DAY_MS);
   if (days <= 0) return "Today";
   if (days === 1) return "Yesterday";
   if (days < 7) return `${days} days ago`;
-  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }).format(new Date(lastSeen));
+  return new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" }).format(new Date(lastSeen));
 }

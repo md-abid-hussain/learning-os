@@ -46,6 +46,8 @@ describe("lastPractised", () => {
     expect(lastPractised(NOW - 1000, NOW)).toBe("Today");
     expect(lastPractised(NOW - DAY - 1000, NOW)).toBe("Yesterday");
     expect(lastPractised(NOW - 3 * DAY, NOW)).toBe("3 days ago");
-    expect(lastPractised(NOW - 30 * DAY, NOW)).toMatch(/\d/);
+    expect(lastPractised(NOW - 30 * DAY, NOW, "en-GB")).toMatch(/^\d{1,2} [A-Z][a-z]{2}$/);
+    expect(lastPractised(NOW - 30 * DAY, NOW, "en-US")).toMatch(/^[A-Z][a-z]{2} \d{1,2}$/);
+    expect(lastPractised(NOW - 30 * DAY, NOW)).toMatch(/\d/); // the browser's own locale
   });
 });
