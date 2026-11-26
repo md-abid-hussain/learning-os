@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createKernel, memoryQueue, type Task } from "./kernel";
 import { DEVICE_SESSION_MESSAGE, DEVICE_SESSION_RETRY_MS, DeviceSessionError, isDeviceSessionError } from "./deviceSession";
 import { createFakeAdapter, testEnv } from "./testing";
+import type { ModelAdapter } from "./types";
 
 const sessionError = () => Object.assign(new Error("The device is unable to create a session to run the model. Please check the result of availability() first."), { name: "InvalidStateError" });
 const task: Task = { kind: "explain", parts: [{ type: "text", text: "hi" }], privacy: "device-only" };
@@ -136,5 +137,42 @@ describe("a busy model that says kErrorUnknown", () => {
     });
     await expect(other.run({ kind: "explain", parts: [{ type: "text", text: "hi" }] })).rejects.toThrow("other");
     expect(calls).toBe(1);
+  });
+});
+
+describe("a busy model after text has already streamed", () => {
+  const busy = () => Object.assign(new Error("An unknown error occurred: kErrorUnknown"), { name: "UnknownError" });
+
+  it("is not retried or moved: what the person has read stays the answer's start", async () => {
+    let calls = 0;
+    const adapter: ModelAdapter = {
+      async generate(_req, onChunk) {
+        calls += 1;
+        onChunk?.("The first words");
+        throw busy();
+      },
+    };
+    const kernel = createKernel({ adapter, env: () => testEnv({}), queue: memoryQueue(), limits: { buckets: false, retry: false }, sleep: async () => undefined });
+    const seen: string[] = [];
+    const failure = await kernel.run({ kind: "explain", parts: [{ type: "text", text: "hi" }] }, (t) => seen.push(t)).catch((e: unknown) => e);
+    expect(failure).not.toBeInstanceOf(DeviceSessionError);
+    expect(calls).toBe(1);
+    expect(seen).toEqual(["The first words"]);
+  });
+
+  it("a second try that streams text and then fails is not moved either", async () => {
+    let calls = 0;
+    const adapter: ModelAdapter = {
+      async generate(_req, onChunk) {
+        calls += 1;
+        if (calls === 1) throw busy();
+        onChunk?.("Some words");
+        throw busy();
+      },
+    };
+    const kernel = createKernel({ adapter, env: () => testEnv({}), queue: memoryQueue(), limits: { buckets: false, retry: false }, sleep: async () => undefined });
+    const failure = await kernel.run({ kind: "explain", parts: [{ type: "text", text: "hi" }] }).catch((e: unknown) => e);
+    expect(failure).not.toBeInstanceOf(DeviceSessionError);
+    expect(calls).toBe(2);
   });
 });
