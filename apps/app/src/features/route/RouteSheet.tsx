@@ -13,7 +13,7 @@ import { ResultChip } from "./ResultChip";
 import { useRoute } from "./useRoute";
 
 const PREFS: { value: RoutePref; label: string; hint: string }[] = [
-  { value: "auto", label: "Automatic", hint: "Recommended. The Kernel picks per task and tells you why." },
+  { value: "auto", label: "Automatic", hint: "Recommended. Learning OS picks per task and says why." },
   { value: "device", label: "Prefer this device", hint: "Private and free. Tasks only the cloud can do still go there." },
   { value: "cloud", label: "Prefer the cloud", hint: "Fastest on a slow device. Uses today's allowance." },
 ];
@@ -58,7 +58,7 @@ export function RouteSheet() {
       </Section>
 
       <Link to="/lab" className="-mt-1 inline-flex h-10 items-center self-start rounded-full border border-line px-4 text-small font-medium hover:bg-surface-2">
-        Open the Lab: usage, compare, benchmark
+        Open the Lab
       </Link>
 
       <Section title="Preference">
