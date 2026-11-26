@@ -33,6 +33,16 @@ describe("recording verdicts end to end (fake model, real store)", () => {
     expect(Object.values(state.concepts).some((c) => c.evidence.incorrect === 1)).toBe(true);
   });
 
+  it("before sign-in has resolved the person: nothing is written, no model call is spent, nothing throws, and the next turn records", async () => {
+    const adapter = adapterWith(() => verdict());
+    const deps = { ...memoryStudyDeps(), settled: false };
+    expect(await recordVerdicts({ ...base, kernel: kernelFor(adapter), deps })).toEqual([]);
+    expect(adapter.calls).toHaveLength(0);
+    expect(Object.keys((await loadStudyState(packKeyFor("u1", pack.id), deps)).cards)).toHaveLength(0);
+    const noted = await recordVerdicts({ ...base, kernel: kernelFor(adapter), deps: { ...deps, settled: true } });
+    expect(noted).toHaveLength(1);
+  });
+
   it("can be undone: the mark, its card and its effect on mastery go away", async () => {
     const deps = memoryStudyDeps();
     const [item] = await recordVerdicts({ ...base, kernel: kernelWith(() => verdict()), deps });

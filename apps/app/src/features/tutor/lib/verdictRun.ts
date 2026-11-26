@@ -25,6 +25,9 @@ export interface Noted {
 export async function recordVerdicts(input: { kernel: Kernel | null; courseId: string | null; uid: string; deps: StudyDeps; asked: string; answer: string; reply: string; signal?: AbortSignal }): Promise<Noted[]> {
   const { kernel, signal } = input;
   if (!kernel || signal?.aborted) return [];
+  // Sign-in has not resolved the person yet: a mark could not be filed (and a model call would be wasted). Marks are a side effect of
+  // the answer, which is unaffected; the learner is not told, and the next Quiz me or Check my work turn records as usual.
+  if (input.deps.settled === false) return [];
   try {
     const rows = input.courseId ? await db.packs.where("courseId").equals(input.courseId).toArray() : await db.packs.toArray();
     const packs = rows.flatMap((r) => {
