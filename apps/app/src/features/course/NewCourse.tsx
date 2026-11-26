@@ -334,7 +334,7 @@ function CourseReview({ course, onChange, onRemove }: { course: DraftCourse; onC
         <div>
           <h3 className="mb-2 text-small font-medium uppercase tracking-wide text-ink-2">Roadmap</h3>
           <Suspense fallback={<ShimmerLines lines={4} />}>
-            <FlowView block={roadmap} height={Math.min(520, 120 + course.units.length * 44)} />
+            <FlowView block={roadmap} direction="TB" height={Math.min(640, 32 + course.units.length * 96)} />
           </Suspense>
         </div>
       </div>
