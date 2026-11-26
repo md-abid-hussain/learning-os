@@ -1,0 +1,86 @@
+{
+ "v": 1,
+ "blocks": [
+  {
+   "type": "flow",
+   "layout": "tree",
+   "title": "Water Cycle Stages",
+   "nodes": [
+    {
+     "id": "start",
+     "label": "Sun's Heat",
+     "kind": "start",
+     "detail": "Sun heats water in oceans and lakes."
+    },
+    {
+     "id": "evap",
+     "label": "Evaporation",
+     "kind": "step",
+     "detail": "Water turns into vapour and rises."
+    },
+    {
+     "id": "condense",
+     "label": "Condensation",
+     "kind": "step",
+     "detail": "Vapour cools and forms clouds."
+    },
+    {
+     "id": "precip",
+     "label": "Precipitation",
+     "kind": "step",
+     "detail": "Water falls as rain or snow."
+    },
+    {
+     "id": "runoff",
+     "label": "Runoff/Infiltration",
+     "kind": "step",
+     "detail": "Water runs off or soaks into the ground."
+    },
+    {
+     "id": "return",
+     "label": "Return to Water Body",
+     "kind": "step",
+     "detail": "Water returns to oceans and lakes."
+    },
+    {
+     "id": "cycle_repeat",
+     "label": "Cycle Repeats",
+     "kind": "decision",
+     "detail": "The cycle repeats."
+    }
+   ],
+   "edges": [
+    {
+     "from": "start",
+     "to": "evap",
+     "label": "Heated Water"
+    },
+    {
+     "from": "evap",
+     "to": "condense",
+     "label": "Water Vapour"
+    },
+    {
+     "from": "condense",
+     "to": "precip",
+     "label": "Cloud Formation"
+    },
+    {
+     "from": "precip",
+     "to": "runoff",
+     "label": "Water Falls"
+    },
+    {
+     "from": "runoff",
+     "to": "return",
+     "label": "Groundwater/Rivers"
+    },
+    {
+     "from": "return",
+     "to": "start",
+     "label": "Cycle Complete"
+    }
+   ]
+  }
+ ]
+}

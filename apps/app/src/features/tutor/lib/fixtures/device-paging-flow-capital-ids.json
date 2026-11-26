@@ -1,0 +1,169 @@
+{
+ "v": 1,
+ "blocks": [
+  {
+   "type": "flow",
+   "layout": "dag",
+   "title": "How Paging Works",
+   "nodes": [
+    {
+     "id": "A",
+     "label": "Start (Address)",
+     "kind": "start"
+    },
+    {
+     "id": "B",
+     "label": "Split Address",
+     "kind": "step",
+     "detail": "Page Number + Offset"
+    },
+    {
+     "id": "C",
+     "label": "MMU Lookup (Page Table)",
+     "kind": "step",
+     "detail": "Lookup Page Table"
+    },
+    {
+     "id": "D",
+     "label": "TLB Check",
+     "kind": "decision",
+     "detail": "Is Page in TLB?"
+    },
+    {
+     "id": "E",
+     "label": "Frame Number",
+     "kind": "step",
+     "detail": "Get Frame Number"
+    },
+    {
+     "id": "F",
+     "label": "Combine Address",
+     "kind": "step",
+     "detail": "Frame Number + Offset"
+    },
+    {
+     "id": "G",
+     "label": "Memory Access",
+     "kind": "step",
+     "detail": "Access Memory Frame"
+    },
+    {
+     "id": "H",
+     "label": "Page Fault? (No)",
+     "kind": "decision",
+     "detail": "Page Table Entry Valid?"
+    },
+    {
+     "id": "I",
+     "label": "Page Fault Handler",
+     "kind": "step",
+     "detail": "Load Page from Disk"
+    },
+    {
+     "id": "J",
+     "label": "End",
+     "kind": "end"
+    }
+   ],
+   "edges": [
+    {
+     "from": "A",
+     "to": "B",
+     "label": "Address Split"
+    },
+    {
+     "from": "B",
+     "to": "C",
+     "label": "Look up Page"
+    },
+    {
+     "from": "C",
+     "to": "D",
+     "label": "Check TLB"
+    },
+    {
+     "from": "D",
+     "to": "E",
+     "label": "If Hit"
+    },
+    {
+     "from": "D",
+     "to": "H",
+     "label": "If Miss"
+    },
+    {
+     "from": "E",
+     "to": "F",
+     "label": "Combine"
+    },
+    {
+     "from": "F",
+     "to": "G",
+     "label": "Access Memory"
+    },
+    {
+     "from": "H",
+     "to": "G",
+     "label": "Valid Page"
+    },
+    {
+     "from": "H",
+     "to": "I",
+     "label": "Page Fault"
+    },
+    {
+     "from": "I",
+     "to": "E",
+     "label": "Load Page"
+    },
+    {
+     "from": "I",
+     "to": "J",
+     "label": "Load Complete"
+    }
+   ]
+  },
+  {
+   "type": "flow",
+   "layout": "dag",
+   "title": "Key Concepts Summary",
+   "nodes": [
+    {
+     "id": "K1",
+     "label": "Frames",
+     "kind": "concept",
+     "detail": "Fixed-size memory blocks"
+    },
+    {
+     "id": "K2",
+     "label": "Page Table",
+     "kind": "concept",
+     "detail": "Maps Page Number to Frame Number"
+    },
+    {
+     "id": "K3",
+     "label": "MMU",
+     "kind": "concept",
+     "detail": "Translates Address (Page/Offset)"
+    }
+   ],
+   "edges": [
+    {
+     "from": "K1",
+     "to": "K2",
+     "label": "Organizes Memory"
+    },
+    {
+     "from": "K2",
+     "to": "K3",
+     "label": "Uses Mapping"
+    },
+    {
+     "from": "K3",
+     "to": "K1",
+     "label": "Result"
+    }
+   ]
+  }
+ ]
+}

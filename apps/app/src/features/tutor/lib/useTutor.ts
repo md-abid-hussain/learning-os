@@ -1,7 +1,7 @@
 import { isFallback } from "@/kernel/fallbackNote";
 import { runStructured, type Trace, type TutorMode } from "@learning-os/kernel";
 import { weakConcepts } from "@learning-os/learner-model";
-import { PackSchema, parseVisualEnvelope, VisualEnvelopeSchema, type Message, type Thread } from "@learning-os/schema";
+import { PackSchema, parseVisualEnvelope, type Message, type Thread } from "@learning-os/schema";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { saveSearchEntry } from "@/components/SearchSuggestions";
@@ -13,7 +13,7 @@ import { packKeyFor } from "@/features/study/lib/store";
 import { useStudyDeps, useUid } from "@/features/study/lib/useStudyDeps";
 import { getEnv, runOtherWay, runTask, trackedKernel } from "@/kernel/runtime";
 import { indexMaterial, loadMaterial, pinChoices } from "./material";
-import { buildTurnTask, planTurn, recentHistory, visualTask, type VisualKind } from "./turn";
+import { buildTurnTask, planTurn, recentHistory, visualTask, VisualAnswerSchema, type VisualKind } from "./turn";
 import { contextFor, DEVICE_COULD_NOT, isBadReply, isEcho } from "./echo";
 import { deviceSizedTurn, ranWholeOnDevice, retrievesPassages } from "./replan";
 import { cleanSummary, planSummary, summaryKey, summaryTask, uncovered } from "./summary";
@@ -263,7 +263,7 @@ export function useTutor(courseId: string | null) {
       if (!kernel) return "failed";
       const question = [...(await db.messages.where("threadId").equals(threadId).sortBy("createdAt"))].reverse().find((m) => m.role === "user" && m.createdAt <= message.createdAt)?.text ?? "";
       try {
-        const result = await runStructured(kernel, visualTask(kind, message.text, question), VisualEnvelopeSchema, { escalate: true });
+        const result = await runStructured(kernel, visualTask(kind, message.text, question), VisualAnswerSchema, { escalate: true });
         if (result.status !== "done") return "failed";
         const parsed = parseVisualEnvelope(result.value);
         if (parsed.envelope.blocks.length === 0) return "failed";
