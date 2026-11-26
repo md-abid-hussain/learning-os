@@ -48,4 +48,25 @@ describe("a missed multiple-choice question in Practice", () => {
       expect(screen.getByText("Added to your cards.")).toBeTruthy();
     }
   });
+
+  it("clears the hints once the question is answered right: neither the shown hint nor the hint button stays", () => {
+    open();
+    for (let i = 0; i < 8 && !screen.queryAllByRole("radio").length; i += 1) {
+      fireEvent.click(screen.getByRole("button", { name: /Show the answer/ }));
+      fireEvent.click(screen.getByRole("button", { name: /Next question|Finish/ }));
+    }
+    const hintButton = screen.queryByRole("button", { name: /^Hint 1 of/ });
+    expect(hintButton).toBeTruthy();
+    fireEvent.click(hintButton);
+    expect(screen.getByLabelText("Hints")).toBeTruthy();
+    const mcq = pack.questions.filter((q) => q.type === "mcq" && q.options);
+    const radios = screen.getAllByRole("radio");
+    const right = mcq.map((q) => radios.find((r) => (r.textContent ?? "").replace(/\s/g, "").includes(q.answer.replace(/[\s$]/g, "")))).find(Boolean);
+    expect(right).toBeTruthy();
+    fireEvent.click(right);
+    fireEvent.click(screen.getByRole("button", { name: "Check" }));
+    expect(screen.getByText("Correct.")).toBeTruthy();
+    expect(screen.queryByLabelText("Hints")).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Hint \d of/ })).toBeNull();
+  });
 });

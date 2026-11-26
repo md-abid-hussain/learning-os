@@ -133,6 +133,8 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
   const lastWrong = useRef<string | null>(null);
   const written = question.type === "short" || question.type === "long";
   const locked = outcome !== null || shown;
+  /** Settled as right (a choice, a number, or a grade with full marks): the hints did their job, so no hint is offered or kept on screen. */
+  const settledRight = outcome === "correct" || (grader.ui.status === "graded" && grader.ui.grade.outcome === "correct");
   const why = useMemo(() => whyFor(pack, question), [pack, question]);
   // The draft of a written answer is kept while the question is open (including when nothing could mark it, and while a
   // low-confidence grade waits to be accepted) and dropped only once the grade is written: see `clearDraft`.
@@ -358,7 +360,7 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
               }}
             />
           )}
-          {ladder.length > revealed && (
+          {ladder.length > revealed && !settledRight && (
             <Button variant="outline" onClick={nextHint}>
               <Lightbulb aria-hidden="true" className="size-4" /> Hint {revealed + 1} of {ladder.length}
             </Button>
@@ -387,7 +389,7 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
         </p>
       )}
 
-      {revealed > 0 && (
+      {revealed > 0 && !settledRight && (
         <ol aria-label="Hints" className="flex flex-col gap-2">
           {ladder.slice(0, revealed).map((h, i) => (
             <li key={i} className="rounded-card bg-surface-2 p-3.5 text-small">
@@ -397,7 +399,7 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
           ))}
         </ol>
       )}
-      {deviceHint && (
+      {deviceHint && !settledRight && (
         <div aria-live="polite" className="rounded-card bg-surface-2 p-3.5 text-small">
           {deviceHint === "none" ? (
             "There are no more hints for this one. Try again, or show the answer."

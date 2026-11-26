@@ -175,14 +175,14 @@ export function Component() {
       </section>
       {!flipped ? (
         <Button onClick={() => setFlipped(true)} autoFocus className="self-start">
-          Show answer <kbd className="rounded border border-paper/30 px-1.5 font-mono text-caption">Space</kbd>
+          Show answer <kbd className="hidden rounded border border-paper/30 px-1.5 font-mono text-caption [@media(hover:hover)_and_(min-width:640px)]:inline">Space</kbd>
         </Button>
       ) : (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {RATINGS.map(({ rating, key, label }) => (
             <Button key={rating} variant={rating === 3 ? "default" : "outline"} onClick={() => rate(rating)} className="h-auto min-h-14 flex-col gap-0.5 py-2.5">
               <span>
-                {label} <kbd className="font-mono text-caption opacity-70">{rating}</kbd>
+                {label} <kbd className="hidden font-mono text-caption opacity-70 [@media(hover:hover)_and_(min-width:640px)]:inline">{rating}</kbd>
               </span>
               <span className="text-caption font-normal opacity-80">{intervals[key]}</span>
             </Button>
