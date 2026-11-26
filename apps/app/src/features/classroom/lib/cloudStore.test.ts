@@ -308,12 +308,28 @@ describe("the other publisher's draft window runs on the server's clock", () => 
     }
   });
 
+  it("clears a draft under a pack that no longer exists, since no live publish leaves one", async () => {
+    const pack = packOf();
+    seedOtherDraft(pack, 60_000);
+    fake.docs.delete(path(pack));
+    await expect(publish(depsFor("ann", memoryRepo([pack]).repo), W, pack.id)).resolves.toMatchObject({ version: 1 });
+    expect(fake.docs.has(path(pack, "versions", "1", "chunks", "bob-0"))).toBe(false);
+  });
+
   it("keeps the draft when the server's time cannot be had", async () => {
     const pack = packOf();
     seedOtherDraft(pack, 60 * 60_000);
-    // No way to read the server clock: the pack document is not writable.
-    fake.docs.delete(path(pack));
-    await expect(publish(depsFor("ann", memoryRepo([pack]).repo), W, pack.id)).rejects.toMatchObject({ code: "stale" });
+    // No way to read the server clock: the probe write on the pack fails.
+    const original = fake.docs.set.bind(fake.docs);
+    fake.docs.set = (k, v) => {
+      if (k === path(pack) && v.data.updatedAt !== undefined && (v.data.updatedAt as { toMillis: () => number }).toMillis() > 0) throw new Error("offline");
+      return original(k, v);
+    };
+    try {
+      await expect(publish(depsFor("ann", memoryRepo([pack]).repo), W, pack.id)).rejects.toMatchObject({ code: "stale" });
+    } finally {
+      fake.docs.set = original;
+    }
     expect(fake.docs.has(path(pack, "versions", "1", "chunks", "bob-0"))).toBe(true);
   });
 });

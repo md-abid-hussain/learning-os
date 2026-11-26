@@ -192,7 +192,7 @@ export async function publishPack(deps: PackStoreDeps, workspaceId: string, pack
     const currentVersion = existing.exists() ? ((existing.get("currentVersion") as number | undefined) ?? 0) : 0;
     const version = currentVersion + 1;
     const versionRef = doc(packRef, "versions", String(version));
-    await discardDraft(deps, packRef, version, timeoutMs);
+    await discardDraft(deps, packRef, version, existing.exists(), timeoutMs);
 
     const draftVersion = {
       version,
@@ -313,14 +313,15 @@ export async function publishPack(deps: PackStoreDeps, workspaceId: string, pack
 }
 
 /** A draft left by a publish that stopped half way: remove it (chunks first, in the same commits) so its number can be used. */
-async function discardDraft(deps: PackStoreDeps, packRef: ReturnType<typeof doc>, version: number, timeoutMs: number): Promise<void> {
+async function discardDraft(deps: PackStoreDeps, packRef: ReturnType<typeof doc>, version: number, packExists: boolean, timeoutMs: number): Promise<void> {
   const versionRef = doc(packRef, "versions", String(version));
   const existing = await bounded(getDocFromServer(versionRef), timeoutMs);
   if (!existing.exists()) return;
   if (existing.get("status") !== "draft") throw new PackStoreError("stale", "That version was already published. Refresh and try again.");
   // A draft of someone else who is publishing right now is theirs: deleting its chunks would corrupt their publish.
   // One that has sat for a while was left behind and can go.
-  if (existing.get("createdBy") !== deps.uid) {
+  // A publish creates the pack and its first draft in one commit, so a draft under a pack that does not exist is never live.
+  if (packExists && existing.get("createdBy") !== deps.uid) {
     const created = existing.get("createdAt") as { toMillis?: () => number } | null | undefined;
     const busy = new PackStoreError("stale", "Someone else is publishing this pack right now. Try again in a few minutes.");
     if (typeof created?.toMillis !== "function") throw busy;
