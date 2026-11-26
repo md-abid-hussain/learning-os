@@ -53,3 +53,12 @@ Phone walk: production build, fresh context at 390 by 844 with touch (a narrow d
 ### Not covered
 
 Google sign-in, the sign-in link opened on a different device, sign-out, and a real phone (touch behaviour, the keyboard, the cloud-only tutor).
+
+### Update: shell fixes after the phone walk
+
+- **Finding 1 (Lab entry): fixed.** "Lab" is now an item in the left rail, below Notes, and stays in the account menu (the phone's route to it, like Notes). JUDGES.md says so.
+- **Finding 3 (tap targets): fixed.** Account button 44 by 44 px (it was squeezed to 22 by 40 in a narrow top bar), the exam date field 127 by 44, the tutor's course link 106 by 44 (padding with negative margin, so nothing moves).
+- **Finding 4 (guest account button): withdrawn.** It does open a menu (motion, theme, Keep my work: sign in, Sign out, Notes, Snap and Solve, Lab, Settings). My walk used a synthetic click, which Radix ignores; a real tap opens it. Nothing to change.
+- **Finding 5 (toast): partly an artifact, partly fixed.** The toast stayed because my hidden test tab pauses toast timers. The real overlap was that on a phone the toast sat over the bottom bar and its mic button; toasts now sit 104 px above the bottom edge on phones, with a 4 s duration set explicitly.
+
+Before and after: `docs/validation/screenshots/shell-before-*.png` and `shell-after-*.png`.
