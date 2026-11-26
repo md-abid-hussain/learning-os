@@ -10,13 +10,14 @@ import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { db } from "@/data/db";
 import { ResultChip } from "@/features/route";
-import { useActiveJobs } from "@/jobs/hooks";
+import { useActiveJobs, useRecentJobs } from "@/jobs/hooks";
 import { jobFraction } from "@/jobs/labels";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
 import { MicButton } from "@/features/voice/MicButton";
 import { AddSourceSheet } from "./AddSourceSheet";
 import { StoredSearchSuggestions } from "@/components/SearchSuggestions";
+import { failuresBySource } from "./lib/failure";
 import { deleteSource } from "./lib/sources";
 import { stripCitationMarks } from "./lib/ask";
 import { OfflineNotice } from "@/components/ui/offline-notice";
@@ -95,6 +96,7 @@ function Courses() {
 function Sources({ onAdd }: { onAdd: () => void }) {
   const sources = useLiveQuery(() => db.sources.orderBy("createdAt").reverse().toArray(), []);
   const active = useActiveJobs() ?? [];
+  const failures = failuresBySource(useRecentJobs() ?? []);
   if (!sources) return null;
   if (sources.length === 0) {
     return (
@@ -110,13 +112,13 @@ function Sources({ onAdd }: { onAdd: () => void }) {
   return (
     <ul className="flex flex-col gap-3">
       {sources.map((s) => (
-        <SourceRow key={s.id} source={s} progress={active.filter((j) => j.params.sourceId === s.id).map((j) => jobFraction(j))[0]} working={active.some((j) => j.params.sourceId === s.id)} />
+        <SourceRow key={s.id} source={s} progress={active.filter((j) => j.params.sourceId === s.id).map((j) => jobFraction(j))[0]} working={active.some((j) => j.params.sourceId === s.id)} failure={failures.get(s.id)} />
       ))}
     </ul>
   );
 }
 
-function SourceRow({ source, working, progress }: { source: Source; working: boolean; progress?: number }) {
+function SourceRow({ source, working, progress, failure }: { source: Source; working: boolean; progress?: number; failure?: string }) {
   const Icon = KIND_ICON[source.kind];
   return (
     <li className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4">
@@ -126,7 +128,7 @@ function SourceRow({ source, working, progress }: { source: Source; working: boo
           <div className="flex flex-wrap items-center gap-2">
             <span className="truncate text-body font-medium">{source.title}</span>
             <Chip tone="outline">{KIND_LABEL[source.kind]}</Chip>
-            {working ? <Chip tone="cloud">Working{progress ? ` ${Math.round(progress * 100)}%` : "…"}</Chip> : source.status === "failed" ? <Chip tone="outline">Failed: see Jobs</Chip> : source.status === "pending" ? <Chip tone="outline">Waiting</Chip> : <Chip tone="device">{source.passageCount} passages</Chip>}
+            {working ? <Chip tone="cloud">Working{progress ? ` ${Math.round(progress * 100)}%` : "…"}</Chip> : source.status === "failed" ? <Chip tone="outline">Failed: {failure ?? "see Jobs"}</Chip> : source.status === "pending" ? <Chip tone="outline">Waiting</Chip> : <Chip tone="device">{source.passageCount} passages</Chip>}
           </div>
           {source.digest && <p className="mt-1 text-small text-ink-2">{source.digest}</p>}
           {source.url && (
