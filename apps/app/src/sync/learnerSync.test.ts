@@ -6,7 +6,8 @@ vi.mock("@/data/device", () => ({ dbNameForUid: () => "x", deviceOwner: () => nu
 vi.mock("@/data/seed", () => ({ sampleIds: () => ({ courses: new Set(), packs: new Set() }) }));
 vi.mock("@/features/study/lib/store", () => ({ learnerStorage: () => ({ events: {}, snapshots: {} }) }));
 vi.mock("@/features/classroom/lib/classPackRegistry", () => ({ classesOfPack: () => [], classOfPack: () => null, forgetClass: () => undefined }));
-vi.mock("@/kernel/runtime", () => ({ getRuntimeState: () => ({ sync: "synced" }), setSyncState: () => undefined }));
+const setState = vi.hoisted(() => vi.fn());
+vi.mock("@/kernel/runtime", () => ({ getRuntimeState: () => ({ sync: "synced" }), setSyncState: setState }));
 vi.mock("@/kernel/storage", () => ({ storage: { get: () => null, set: () => undefined, remove: () => undefined } }));
 vi.mock("./firestoreTransport", () => ({ createFirestoreTransport: () => ({}) }));
 vi.mock("./recordRemote", () => ({ createRecordRemote: () => ({}) }));
@@ -120,5 +121,29 @@ describe("one tab syncs at a time", () => {
     const work = vi.fn(() => () => undefined);
     whileLeader("u1", work);
     expect(work).toHaveBeenCalledTimes(1);
+  });
+
+  it("a lock request that fails for any reason but being stopped is logged and shown as attention, not swallowed", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    setState.mockClear();
+    vi.stubGlobal("navigator", { locks: { request: () => Promise.reject(new Error("locks are broken")) } });
+    whileLeader("u1", () => () => undefined);
+    await settle();
+    expect(warn).toHaveBeenCalled();
+    expect(setState).toHaveBeenCalledWith("attention");
+    warn.mockRestore();
+  });
+
+  it("being stopped while waiting is the normal end: no warning, no attention", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    setState.mockClear();
+    vi.stubGlobal("navigator", { locks: fakeLocks() });
+    whileLeader("u9", () => () => undefined); // holds the lock
+    const stop = whileLeader("u9", () => () => undefined); // waits
+    stop();
+    await settle();
+    expect(warn).not.toHaveBeenCalled();
+    expect(setState).not.toHaveBeenCalled();
+    warn.mockRestore();
   });
 });

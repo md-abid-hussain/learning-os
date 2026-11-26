@@ -83,7 +83,13 @@ export function whileLeader(uid: string, work: () => () => void): () => void {
         release = resolve;
       });
     })
-    .catch(() => undefined); // aborted while waiting
+    .catch((error: unknown) => {
+      // Aborted while waiting (this tab stopped before it was ever the leader) is the normal end. Anything else (the lock request
+      // refused, or the sync failing to start) is a real fault: it is logged and shown as "attention", not swallowed.
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      console.warn("Sync could not start in this tab", error);
+      setSyncState("attention");
+    });
   return () => {
     stopped = true;
     abort.abort();
