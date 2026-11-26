@@ -307,8 +307,9 @@ export function createFirestoreTransport(options: FirestoreTransportOptions): Sy
         try {
           snap = await withTimeout(getDocsFromServer(q), timeoutMs);
         } catch (error) {
-          if (page === 0) throw error; // nothing delivered yet: an ordinary failed download
-          // Keep what the earlier pages delivered; the next round continues from the cursor.
+          if (page === 0 && sessions.length === 0) throw error; // nothing delivered yet: an ordinary failed download
+          // Keep what was already delivered (a set-aside document read again by id, or an earlier page): it is no longer in the
+          // set-aside list, so dropping it here would lose it. The next round continues from the cursor.
           return { sessions, cursor: next, error };
         }
         for (const d of snap.docs) {

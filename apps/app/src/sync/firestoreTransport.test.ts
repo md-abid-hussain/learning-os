@@ -177,6 +177,18 @@ describe("downloads", () => {
     expect(saved.at(-1)).toEqual({});
   });
 
+  it("keeps a set-aside document that was read again when the page query then fails", async () => {
+    let clock = 1_000;
+    const store = { load: () => ({ b: { at: 0, reason: "x" } }), save: () => undefined };
+    mocks.getDocFromServer.mockReset();
+    mocks.getDocFromServer.mockResolvedValue({ exists: () => true, id: "b", data: () => ({ schemaVersion: EVENT_SCHEMA_VERSION, deviceId: "dev", startedAt: 1, endedAt: 2, events: [{}] }) });
+    mocks.getDocsFromServer.mockRejectedValue(new Error("offline"));
+    const t = createFirestoreTransport({ db, uid: "u", workspaceOf: () => null, unreadableStore: store, quarantineRetryMs: 10, now: () => clock });
+    const result = await t.downloadSessions(null);
+    expect(result.sessions.map((s) => s.id)).toEqual(["b"]);
+    expect(result.error).toBeDefined();
+  });
+
   it("a set-aside document survives a restart (the store), and a damaged store is the same as none", async () => {
     const kept = { s1: { at: 0, reason: "x" } };
     mocks.getDocsFromServer.mockResolvedValue({ docs: [] });
