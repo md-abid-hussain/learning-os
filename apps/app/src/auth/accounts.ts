@@ -124,10 +124,11 @@ export type RemoveBlock = "group-work" | "unsent-test";
 
 /**
  * What would be lost for good: work made in a group workspace (it stays on this device, it never syncs to the account) and test
- * answers the class has not received yet. Either one means nothing is removed.
+ * answers the class has not received yet (the person's, or those of a guest whose work they left here). Either one means nothing is removed.
  */
 export async function whatWouldBeLost(uid: string): Promise<RemoveBlock | null> {
-  if (await getExamStore().hasUnsynced(uid).catch(() => true)) return "unsent-test";
+  // The person's own, and those of any guest whose work they left on this device (removing the person removes that too).
+  for (const who of [uid, ...leftGuestsOf(uid)]) if (await getExamStore().hasUnsynced(who).catch(() => true)) return "unsent-test";
   const { workspaces } = await databasesOf(uid);
   for (const name of workspaces.filter((n) => !n.endsWith("-audio"))) {
     const db = new LearningOsDB(name);
