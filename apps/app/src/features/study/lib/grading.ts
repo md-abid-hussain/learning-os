@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { LOW_CONFIDENCE_THRESHOLD, runStructured, wrongChecks, type CodeCheck, type CodePassage, type Kernel, type StayReason, type StructuredResult, type Task, type TaskWait, type Trace } from "@learning-os/kernel";
+import { LOW_CONFIDENCE_THRESHOLD, runStructured, wrongChecks, type CodeCheck, type CodePassage, type Kernel, type StayReason, type StructuredResult, type StructuredUsage, type Task, type TaskWait, type Trace } from "@learning-os/kernel";
 import type { Question } from "@learning-os/schema";
 import { buildGrade, buildHint, HINT_LIMITS } from "@/kernel/tutor/tutorPrompts";
 import { isEnglish } from "@/kernel/tutor/tutorTasks";
@@ -143,7 +143,7 @@ export function toGrade(rubric: Rubric, raw: RawGrade): Grade {
 }
 
 export type GradeResult =
-  | { status: "done"; grade: Grade; trace: Trace; repaired: boolean }
+  | { status: "done"; grade: Grade; trace: Trace; repaired: boolean; /** Model calls and tokens spent, repairs included. */ usage: StructuredUsage }
   | { status: "queued"; jobId: string }
   /** The cloud check was asked for but the policy keeps the grade on the device: offline, or a device-only workspace. */
   | { status: "stayed"; why: StayReason };
@@ -207,7 +207,7 @@ export async function gradeAnswer(kernel: Kernel, question: Question, answer: st
   const result: StructuredResult<RawGrade> = await runStructured(kernel, task, gradeSchemaFor(question.rubric!));
   if (result.status === "queued") return { status: "queued", jobId: result.jobId };
   const trace = result.runs[result.runs.length - 1]!.trace;
-  return { status: "done", grade: toGrade(question.rubric!, result.value), trace, repaired: result.repaired };
+  return { status: "done", grade: toGrade(question.rubric!, result.value), trace, repaired: result.repaired, usage: result.usage };
 }
 
 // ------------------------------------------------------------------ hints
