@@ -29,7 +29,7 @@ When the top-bar control says the device is ready, step 3 and the offline step b
 
 ## The tour
 
-The first on-device answer after opening the app can take 10 to 20 seconds while the model warms up (the top-bar chip counts up while it works); later answers start in about a second or two. Open the course **Linear equations** for the steps below that need a course.
+The first on-device answer after opening the app can take 10 to 20 seconds while the model warms up (the top-bar chip counts up while it works); later answers are faster. Lab, Device shows the typical first word on your machine and, separately, the first answer after opening the app. Open the course **Linear equations** for the steps below that need a course.
 
 **1. Home and the route control (30 s).** Open the app. A guest workspace opens with three built courses (Gettysburg Address, Linear equations, Software testing strategy) in the left rail. In the top bar, the route control shows the current state (device ready, cloud, or offline). Open it: **Device and cloud** shows the device status, today's cloud allowance, a preference (Automatic, Prefer this device, Prefer the cloud) and the last calls.
 
@@ -39,7 +39,7 @@ The first on-device answer after opening the app can take 10 to 20 seconds while
 
 **4. Run the other way (30 s).** On an answer, use **Run on cloud** (or **Run on this device**, whichever is the other path); the same task runs there and you can compare the two answers. The same action is on each row of **Recent calls** in the route sheet. Running it the other way does not change your saved preference.
 
-**5. Go offline (60 s).** Open DevTools, Network, set **Offline** (or turn on airplane mode). The route control changes to its offline state. Ask the tutor again: with the model ready, the answer still arrives, from the device. Work that needs the cloud, such as building a course, says you are offline and waits in a queue, resuming when you go back online. The app shell itself also opens offline once installed.
+**5. Go offline (60 s).** Open DevTools, Network, set **Offline** (or turn on airplane mode). The route control changes to its offline state. Ask the tutor again: with the model ready, the answer still arrives, from the device. Work that needs the cloud, such as building a course, says you are offline and waits in a queue, resuming when you go back online. Without an on-device model (a Chrome without the flags), offline still lets you read, review flashcards and do multiple-choice practice; a question to the tutor says it cannot answer offline, and an explanation waits until you are back online. The app shell itself also opens offline once installed.
 
 **6. A device-only class (60 s).** Open **Classroom**, create or open a class you own, and expand **Policy**. Turn on **Keep AI on devices**, save, then open that class's course and ask the tutor something. The chip says it ran on the device because the workspace keeps learner input on the device; if the device is not ready, the task waits instead of going to the cloud. The same panel sets a daily cloud limit per learner and who may share by link.
 
@@ -54,5 +54,6 @@ The first on-device answer after opening the app can take 10 to 20 seconds while
 - Cloud arm shows an error: the cloud call needs App Check to accept your browser. Reload and retry; if it keeps failing, tell the team (the app says it could not reach the cloud, and the on-device arm still works).
 - The cloud does not answer in the tutor, Learn, Practice marking or hints, or Teach-back (blocked, or no first word within about 20 seconds): with the device model ready, the screen says the cloud did not answer and the device answers instead, with a Device chip. Work only the cloud can do shows its error.
 - Sign-in: guests need nothing. To keep work across devices, sign in with Google or an email link from **Account**.
+- The on-device model cannot start or is busy with another window (for example two tabs asking at once): the app retries once and, where the task may leave the device, the cloud answers and the route sheet says why; in a device-only class, or offline, it says the model could not start and to try again, and nothing goes to the cloud.
 - The device arm says it was skipped: the model is not ready; see Lab, Device.
 - On-device answers are in English only; other languages go to the cloud and the app says so.

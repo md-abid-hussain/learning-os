@@ -241,3 +241,12 @@ describe("building a pack on the device", () => {
     await expect(buildDevicePack(input, { kernel, prompts, signal: controller.signal })).rejects.toThrow();
   });
 });
+
+describe("device output with control characters", () => {
+  it("is refused by the schemas, so the repair attempt asks again", async () => {
+    const { DeviceExplainSchema, DeviceHintsSchema } = await import("./device");
+    expect(DeviceExplainSchema.safeParse({ simple: "Flow is $Q$.", standard: "Flow is $Q = \\frac{\u0005\u0005}{R}$." }).success).toBe(false);
+    expect(DeviceHintsSchema.safeParse({ ladders: [{ question: 1, hints: ["\u0005\u0005"] }] }).success).toBe(false);
+    expect(DeviceExplainSchema.safeParse({ simple: "Flow is $Q$.\nPressure drives it.", standard: "Flow is $Q$." }).success).toBe(true);
+  });
+});

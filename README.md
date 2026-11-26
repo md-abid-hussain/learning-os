@@ -13,6 +13,7 @@ Learning OS is one small operating layer under many study tools, not a chatbot w
 - **One Kernel.** Every AI call, from every screen, goes through one Kernel built on the Firebase AI Logic SDK (`packages/kernel`). Screens never call a model themselves.
 - **Four inference modes.** The Kernel uses all four Firebase AI Logic modes: prefer on-device, only on-device, prefer cloud, and only cloud. It picks one per task from the task, the device, the connection and the workspace policy, and falls back when it must.
 - **When the cloud does not answer.** If a cloud call fails, or gives no first word within about 20 seconds, a task the device can do runs once on the device instead, and the screen says so. Work that only the cloud can do (building a course, web research) shows its error instead.
+- **When the device does not start.** If the on-device model cannot start a session (twice, one retry in between) or is busy with another window, a task that may move runs once in the cloud and the route sheet says why. A task that may not move (a device-only workspace, offline, or the daily cloud allowance used up) says the model could not start and to try again, and the cloud is not called.
 - **The route chip.** Every AI result shows where it ran (this device or the cloud) and why. The top-bar control opens a sheet with the last calls, the speed and the daily cloud allowance, and any call can be run the other way.
 - **Workspaces and roles.** One account can belong to many workspaces (Personal, Group, Organisation) with four roles: Owner, Admin, Teacher, Learner. A class can be set to keep AI on devices and to cap each learner's cloud use; the Kernel enforces both.
 - **No server.** The app runs on Firebase's free Spark plan with no application server. App Check is enforced for AI calls.
@@ -25,8 +26,8 @@ Learning OS is one small operating layer under many study tools, not a chatbot w
 - **Library.** Add files, links and notes, search across them, import web pages, with citations.
 - **Snap and Solve, handwriting, voice.** Read a photo or handwriting, dictate a question, listen to an audio lesson.
 - **Classroom.** Share a course as a class, join by link or QR, assign, tests with marks to confirm, a dashboard, and a class policy.
-- **Lab.** Usage, a side-by-side run on the device and in the cloud, a benchmark of marking, explaining, hints and search, and a check of whether this device is ready.
-- **Installable and offline.** A Chrome-installable app whose shell works offline. Actions that need the cloud say so when you are offline, and some wait until you are back online. The welcome page checks whether this browser can run the on-device model.
+- **Lab.** Usage, a side-by-side run on the device and in the cloud, a benchmark of marking, explaining, hints and search, and a check of whether this device is ready, which shows the typical first word separately from the first answer after opening the app (the model loading).
+- **Installable and offline.** A Chrome-installable app whose shell works offline. Actions that need the cloud say so when you are offline, and some wait until you are back online. Offline in a browser with no on-device model, reading, flashcards and multiple-choice practice still work; questions to the tutor and explanations cannot be answered (the tutor says so) or wait until you are back online. The welcome page checks whether this browser can run the on-device model.
 - **Chrome extension** (`apps/extension`): capture a page or a selection and continue in the app.
 
 ## Run it

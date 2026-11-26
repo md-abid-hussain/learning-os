@@ -1,0 +1,901 @@
+{
+ "ms": 173004,
+ "pack": {
+  "schemaVersion": 1,
+  "id": "cardiovascular-physiology-ft9f9x6i",
+  "title": "Cardiovascular Physiology",
+  "subjectProfile": "medicine",
+  "subject": "Cardiovascular Physiology",
+  "level": "University",
+  "language": "en",
+  "concepts": [
+   {
+    "id": "cardiac-muscle-action-potential",
+    "title": "Cardiac Muscle Action Potential",
+    "summary": "Covers ventricular and pacemaker cells, phases 0 to 4 of the action potential, involved ion currents, refractory periods, and excitation-contraction coupling.",
+    "prerequisites": [],
+    "explanations": {
+     "simple": "The cardiac muscle action potential describes the electrical events, or phases 0 to 4, in cells like ventricular and pacemaker cells. This involves specific ion movements and is important for how the muscle contracts. It also includes concepts like refractory periods and how excitation-contraction coupling works.",
+     "standard": "The action potential in cardiac muscle cells, encompassing both ventricular and pacemaker cells, involves distinct phases from 0 to 4. These phases are governed by specific ion currents. The concept also includes refractory periods and the process of excitation-contraction coupling. This entire process is a key aspect studied within Unit 1 of the Cardiovascular Physiology course.",
+     "deep": "The action potential in cardiac muscle cells, encompassing both ventricular and pacemaker cells, involves distinct phases from 0 to 4. These phases are governed by specific ion currents. The concept also includes refractory periods and the process of excitation-contraction coupling. This entire process is a key aspect studied within Unit 1 of the Cardiovascular Physiology course."
+    },
+    "sourceRefs": []
+   },
+   {
+    "id": "the-cardiac-cycle",
+    "title": "The Cardiac Cycle",
+    "summary": "Describes the phases from atrial systole to isovolumetric relaxation, pressure-volume loops, heart sounds, and cardiac output ($CO = HR \\times SV$).",
+    "prerequisites": [],
+    "explanations": {
+     "simple": "The cardiac cycle describes the steps of the heart starting from when the atria fill and moving through phases until the ventricle relaxes. This includes pressure-volume loops, heart sounds, and calculating cardiac output using the formula $CO = HR \\times SV$.",
+     "standard": "The cardiac cycle involves several distinct phases, starting from atrial systole and progressing to isovolumetric relaxation. Key features include pressure-volume loops, the detection of heart sounds, and the calculation of cardiac output, defined as $CO = HR \\times SV$. This cycle is also related to preload, afterload, and the Frank-Starling relationship.",
+     "deep": "The cardiac cycle involves several distinct phases, starting from atrial systole and progressing to isovolumetric relaxation. Key features include pressure-volume loops, the detection of heart sounds, and the calculation of cardiac output, defined as $CO = HR \\times SV$. This cycle is also related to preload, afterload, and the Frank-Starling relationship."
+    },
+    "sourceRefs": []
+   },
+   {
+    "id": "frank-starling-relationship",
+    "title": "Frank-Starling Relationship",
+    "summary": "Explains the relationship between preload, afterload, and the Frank-Starling mechanism.",
+    "prerequisites": [],
+    "explanations": {
+     "simple": "The Frank-Starling relationship explains how the stretch of the heart muscle (preload) affects the amount of blood the heart pumps out (stroke volume) when the resistance (afterload) and filling pressure (preload) are considered.",
+     "standard": "The Frank-Starling mechanism relates preload, afterload, and the relationship between cardiac muscle contraction and the subsequent relaxation phase of the cardiac cycle. Preload refers to the ventricular filling pressure, which determines the degree of stretch in the ventricle at the start of systole. This stretch influences the force of the subsequent myocardial contraction, leading to the ejection of blood. Afterload is the resistance the ventricle must overcome to eject blood, while the Frank-Starling relationship dictates that the stroke volume is dependent on the degree of ventricular filling (preload). This mechanism ensures that the volume of blood ejected is appropriate based on the preceding filling volume.",
+     "deep": "The Frank-Starling mechanism relates preload, afterload, and the relationship between cardiac muscle contraction and the subsequent relaxation phase of the cardiac cycle. Preload refers to the ventricular filling pressure, which determines the degree of stretch in the ventricle at the start of systole. This stretch influences the force of the subsequent myocardial contraction, leading to the ejection of blood. Afterload is the resistance the ventricle must overcome to eject blood, while the Frank-Starling relationship dictates that the stroke volume is dependent on the degree of ventricular filling (preload). This mechanism ensures that the volume of blood ejected is appropriate based on the preceding filling volume."
+    },
+    "sourceRefs": []
+   },
+   {
+    "id": "electrocardiogram-components",
+    "title": "Electrocardiogram Components",
+    "summary": "Includes lead placement, the P wave, QRS complex, and T wave, along with their intervals and axis, and the recognition of certain arrhythmias.",
+    "prerequisites": [],
+    "explanations": {
+     "simple": "The electrocardiogram (ECG) checks several things: where the leads are placed, the P wave, the QRS complex, and the T wave. It also looks at the time intervals between these waves and the axis of the complex to help recognise certain heart rhythm problems.",
+     "standard": "The electrocardiogram (ECG) involves lead placement, the identification of the P wave, the QRS complex, and the T wave, along with the measurement of their intervals and axis. These components are used to assess cardiac function and recognise specific arrhythmias, such as sinus rhythm, atrial fibrillation, and first-degree block.",
+     "deep": "The electrocardiogram (ECG) involves lead placement, the identification of the P wave, the QRS complex, and the T wave, along with the measurement of their intervals and axis. These components are used to assess cardiac function and recognise specific arrhythmias, such as sinus rhythm, atrial fibrillation, and first-degree block."
+    },
+    "sourceRefs": []
+   },
+   {
+    "id": "haemodynamics-basics",
+    "title": "Haemodynamics Basics",
+    "summary": "Defines flow, pressure, and resistance, and introduces concepts like Poiseuille's law and the fourth-power effect of radius.",
+    "prerequisites": [],
+    "explanations": {
+     "simple": "Flow is how much blood moves, pressure is the force of the blood, and resistance is how much the blood opposes that flow. Poiseuille's law relates these three, and the radius of the blood vessels has a very important effect on how much flow occurs.",
+     "standard": "Haemodynamics involves defining flow, pressure, and resistance. The relationship between flow (Q) and resistance (R) is defined by the equation $Q = \\frac{\\text{delta P}}{R}$. A key principle in haemodynamics is Poiseuille's law, which describes the flow through a tube where the resistance is dependent on the radius of the vessel. Furthermore, poiseuille's law includes a factor that demonstrates the fourth-power effect of the radius, meaning changes in the radius significantly impact the flow rate.",
+     "deep": "Haemodynamics involves defining flow, pressure, and resistance. The relationship between flow (Q) and resistance (R) is defined by the equation $Q = \\frac{\\text{delta P}}{R}$. A key principle in haemodynamics is Poiseuille's law, which describes the flow through a tube where the resistance is dependent on the radius of the vessel. Furthermore, poiseuille's law includes a factor that demonstrates the fourth-power effect of the radius, meaning changes in the radius significantly impact the flow rate."
+    },
+    "sourceRefs": []
+   },
+   {
+    "id": "mean-arterial-pressure-map",
+    "title": "Mean Arterial Pressure (MAP)",
+    "summary": "Describes the calculation of MAP using the formula $MAP = DBP + \\frac{1}{3} \\times Pulse Pressure$, and relates to arterial compliance.",
+    "prerequisites": [],
+    "explanations": {
+     "simple": "Mean Arterial Pressure (MAP) is calculated using the formula $MAP = DBP + \\frac{1}{3} \\times \\text{Pulse Pressure}$. This calculation helps relate to arterial compliance.",
+     "standard": "Mean Arterial Pressure (MAP) is calculated using the formula $MAP = DBP + \\frac{1}{3} \\times \\text{Pulse Pressure}$. This calculation is related to arterial compliance. The concept describes how MAP is determined using the diastolic blood pressure (DBP) and one-third of the pulse pressure.",
+     "deep": "Mean Arterial Pressure (MAP) is calculated using the formula $MAP = DBP + \\frac{1}{3} \\times \\text{Pulse Pressure}$. This calculation is related to arterial compliance. The concept describes how MAP is determined using the diastolic blood pressure (DBP) and one-third of the pulse pressure."
+    },
+    "sourceRefs": []
+   },
+   {
+    "id": "blood-pressure-regulation",
+    "title": "Blood Pressure Regulation",
+    "summary": "Covers mechanisms such as the baroreceptor reflex, autonomic control of heart rate, and the renin-angiotensin-aldosterone system for blood pressure control.",
+    "prerequisites": [],
+    "explanations": {
+     "simple": "Blood pressure is controlled by systems like the baroreceptor reflex and the autonomic control of heart rate. Another important system is the renin-angiotensin-aldosterone system, which helps regulate blood pressure.",
+     "standard": "Blood pressure is regulated by several mechanisms, including the baroreceptor reflex, autonomic control of heart rate, and the renin-angiotensin-aldosterone system. These mechanisms are involved in both short-term and long-term control of blood pressure. The baroreceptor reflex is one way to adjust pressure, involving sensors that detect changes and send signals to the autonomic nervous system to control heart rate and vascular resistance. The renin-angiotensin-aldosterone system is another system for pressure control. This concept covers the interplay between these mechanisms to maintain stable blood pressure.",
+     "deep": "Blood pressure is regulated by several mechanisms, including the baroreceptor reflex, autonomic control of heart rate, and the renin-angiotensin-aldosterone system. These mechanisms are involved in both short-term and long-term control of blood pressure. The baroreceptor reflex is one way to adjust pressure, involving sensors that detect changes and send signals to the autonomic nervous system to control heart rate and vascular resistance. The renin-angiotensin-aldosterone system is another system for pressure control. This concept covers the interplay between these mechanisms to maintain stable blood pressure."
+    },
+    "sourceRefs": []
+   },
+   {
+    "id": "clinical-integration",
+    "title": "Clinical Integration",
+    "summary": "Focuses on integrating cardiac output, resistance, and pressure in clinical scenarios like exercise, haemorrhage, and heart failure.",
+    "prerequisites": [],
+    "explanations": {
+     "simple": "Clinical integration in cardiovascular physiology means looking at how cardiac output, resistance, and pressure work together in real-world situations like during exercise, when there is bleeding, or in heart failure.",
+     "standard": "Clinical integration focuses on combining the concepts of cardiac output ($CO$), systemic resistance ($R$), and pressure ($\\text{dP}$) to understand physiological states in clinical scenarios such as exercise, haemorrhage, and heart failure. This involves applying the definitions of cardiac output ($CO = HR \\times SV$), flow ($Q = \\frac{\\text{dP}}{R}$), and pressure dynamics. For example, in scenarios like exercise or heart failure, one must assess how changes in these variables interact to determine the patient's hemodynamic status.",
+     "deep": "Clinical integration focuses on combining the concepts of cardiac output ($CO$), systemic resistance ($R$), and pressure ($\\text{dP}$) to understand physiological states in clinical scenarios such as exercise, haemorrhage, and heart failure. This involves applying the definitions of cardiac output ($CO = HR \\times SV$), flow ($Q = \\frac{\\text{dP}}{R}$), and pressure dynamics. For example, in scenarios like exercise or heart failure, one must assess how changes in these variables interact to determine the patient's hemodynamic status."
+    },
+    "sourceRefs": []
+   }
+  ],
+  "questions": [
+   {
+    "id": "cardiac-muscle-action-potential-q-ywak9naf",
+    "conceptIds": [
+     "cardiac-muscle-action-potential"
+    ],
+    "type": "mcq",
+    "stem": "Which of the following best describes the components covered in the study of the cardiac muscle action potential?",
+    "options": [
+     "Ventricular fibrillation only",
+     "Phases 0 to 4 of the action potential, ion currents, refractory periods, and excitation-contraction coupling",
+     "The P wave and QRS complex on an electrocardiogram",
+     "Poisseuil's law and the fourth-power effect of radius"
+    ],
+    "answer": "Phases 0 to 4 of the action potential, ion currents, refractory periods, and excitation-contraction coupling",
+    "hintLadder": [
+     "Consider the main focus areas when studying the cardiac muscle action potential.",
+     "Think about the stages or aspects of the action potential that are analyzed.",
+     "What are the key biological mechanisms involved in understanding this process?"
+    ]
+   },
+   {
+    "id": "cardiac-muscle-action-potential-q-yeheqlp7",
+    "conceptIds": [
+     "cardiac-muscle-action-potential"
+    ],
+    "type": "short",
+    "stem": "Name three specific elements that are covered in the study of the cardiac muscle action potential.",
+    "answer": "The action potential phases (0 to 4), involved ion currents, and refractory periods.",
+    "hintLadder": [],
+    "rubric": {
+     "criteria": [
+      {
+       "id": "c1",
+       "description": "Identifies at least three distinct elements of the action potential studied.",
+       "marks": 1
+      }
+     ]
+    }
+   },
+   {
+    "id": "cardiac-muscle-action-potential-q-7q1tvm8c",
+    "conceptIds": [
+     "cardiac-muscle-action-potential"
+    ],
+    "type": "short",
+    "stem": "What are the differences between ventricular cells and pacemaker cells with respect to their action potentials?",
+    "answer": "Ventricular cells and pacemaker cells have different action potentials.",
+    "hintLadder": [],
+    "rubric": {
+     "criteria": [
+      {
+       "id": "c1",
+       "description": "Mentions that ventricular and pacemaker cells have different action potentials.",
+       "marks": 1
+      }
+     ]
+    }
+   },
+   {
+    "id": "the-cardiac-cycle-q-dgpffr45",
+    "conceptIds": [
+     "the-cardiac-cycle"
+    ],
+    "type": "mcq",
+    "stem": "Which of the following describes a phase of the cardiac cycle mentioned in the notes?",
+    "options": [
+     "Pacemaker potential firing",
+     "Isovolumetric contraction",
+     "Atrial systole",
+     "Isovolumetric relaxation"
+    ],
+    "answer": "Atrial systole",
+    "hintLadder": [
+     "Consider the different phases of the cardiac cycle that are described in the notes.",
+     "Identify the specific phase the question is asking about.",
+     "Relate the phase to the other components mentioned in the notes."
+    ]
+   },
+   {
+    "id": "the-cardiac-cycle-q-z1dhg2zq",
+    "conceptIds": [
+     "the-cardiac-cycle"
+    ],
+    "type": "short",
+    "stem": "What is Cardiac Output denoted by, and what are the key components of this formula?",
+    "answer": "Cardiac Output ($CO$) is defined as $HR \\times SV$, where $HR$ is heart rate and $SV$ is stroke volume.",
+    "hintLadder": [
+     "Recall the formula for Cardiac Output and identify its components.",
+     "Focus on what the variables in the formula represent based on the provided information.",
+     "How are heart rate and stroke volume related to the expression for Cardiac Output?"
+    ],
+    "rubric": {
+     "criteria": [
+      {
+       "id": "c1",
+       "description": "Correct definition of Cardiac Output ($CO$)",
+       "marks": 1
+      }
+     ]
+    }
+   },
+   {
+    "id": "the-cardiac-cycle-q-9rdiq3ae",
+    "conceptIds": [
+     "the-cardiac-cycle"
+    ],
+    "type": "short",
+    "stem": "Describe the phases of the cardiac cycle mentioned in the notes.",
+    "answer": "The phases described include atrial systole, isovolumetric relaxation, pressure-volume loops, heart sounds, stroke volume, ejection fraction, and cardiac output ($CO = HR \\times SV$).",
+    "hintLadder": [
+     "Break down the sequence of phases of the cardiac cycle mentioned in the notes.",
+     "List the specific events or phases in the order they occur.",
+     "Ensure you include all the phases explicitly listed in the notes."
+    ],
+    "rubric": {
+     "criteria": [
+      {
+       "id": "c1",
+       "description": "Inclusion of all mentioned phases/components in the description",
+       "marks": 1
+      }
+     ]
+    }
+   },
+   {
+    "id": "frank-starling-relationship-q-zekxx3dz",
+    "conceptIds": [
+     "frank-starling-relationship"
+    ],
+    "type": "mcq",
+    "stem": "Which physiological concept explains the relationship between preload, afterload, and the Frank-Starling mechanism?",
+    "options": [
+     "Poiseuille's law",
+     "Compliance of arteries",
+     "The Frank-Starling relationship",
+     "Baroreceptor reflex"
+    ],
+    "answer": "The Frank-Starling relationship",
+    "hintLadder": [
+     "Think about the core idea that describes the connection between preload, afterload, and the Frank-Starling mechanism.",
+     "Identify what the concept itself is.",
+     "Consider the relationship between these factors."
+    ]
+   },
+   {
+    "id": "frank-starling-relationship-q-x4ga49jv",
+    "conceptIds": [
+     "frank-starling-relationship"
+    ],
+    "type": "short",
+    "stem": "Explain the Frank-Starling mechanism in relation to preload and the heart's emptying.",
+    "answer": "The Frank-Starling mechanism explains the relationship between preload (the degree of ventricular filling) and stroke volume. Increased preload leads to increased ventricular filling, which in turn can lead to an increase in the subsequent stroke volume.",
+    "hintLadder": [
+     "Focus on how preload influences the ventricle before considering the outcome.",
+     "Trace the sequence of events from increased filling to the resulting change in stroke volume.",
+     "What happens to the heart's emptying following an increase in preload?"
+    ],
+    "rubric": {
+     "criteria": [
+      {
+       "id": "c1",
+       "description": "The answer correctly relates preload and ventricular filling.",
+       "marks": 1
+      },
+      {
+       "id": "c2",
+       "description": "The answer correctly states that increased filling can lead to increased stroke volume.",
+       "marks": 1
+      }
+     ]
+    }
+   },
+   {
+    "id": "frank-starling-relationship-q-vrujij6g",
+    "conceptIds": [
+     "frank-starling-relationship"
+    ],
+    "type": "short",
+    "stem": "Briefly define preload, afterload, and the Frank-Starling relationship.",
+    "answer": "Preload is the degree of ventricular filling (related to venous return). Afterload is the resistance the ventricle must overcome during ejection. The Frank-Starling relationship is the mechanism describing how this interaction affects stroke volume.",
+    "hintLadder": [
+     "Recall the definitions for preload and afterload, and how they relate to the Frank-Starling relationship.",
+     "Distinguish between the degree of ventricular filling and the resistance the ventricle must overcome.",
+     "Connect these three elements to describe the mechanism of stroke volume change."
+    ],
+    "rubric": {
+     "criteria": [
+      {
+       "id": "c1",
+       "description": "The answer correctly defines preload.",
+       "marks": 1
+      },
+      {
+       "id": "c2",
+       "description": "The answer correctly defines afterload.",
+       "marks": 1
+      },
+      {
+       "id": "c3",
+       "description": "The answer correctly links these three concepts via the Frank-Starling relationship.",
+       "marks": 1
+      }
+     ]
+    }
+   },
+   {
+    "id": "electrocardiogram-components-q-b8jz6evb",
+    "conceptIds": [
+     "electrocardiogram-components"
+    ],
+    "type": "mcq",
+    "stem": "Which component of the electrocardiogram is primarily associated with atrial depolarization?",
+    "options": [
+     "QRS complex",
+     "T wave",
+     "P wave",
+     "ST segment"
+    ],
+    "answer": "P wave",
+    "hintLadder": [
+     "Focus on the electrical events occurring in the atria.",
+     "Consider which part of the ECG trace reflects this activity.",
+     "Relate the component to the initial electrical activation of the heart."
+    ]
+   },
+   {
+    "id": "electrocardiogram-components-q-57wy3c78",
+    "conceptIds": [
+     "electrocardiogram-components"
+    ],
+    "type": "short",
+    "stem": "Briefly describe the components that constitute an electrocardiogram.",
+    "answer": "The electrocardiogram includes lead placement, the P wave, the QRS complex, and the T wave, along with their intervals, axis, and recognition of certain arrhythmias.",
+    "hintLadder": [
+     "Identify all the key parts that make up an electrocardiogram.",
+     "Think about the waveform elements and the derived measurements.",
+     "What are the fundamental elements measured in an ECG?"
+    ],
+    "rubric": {
+     "criteria": [
+      {
+       "id": "c1",
+       "description": "Lists lead placement, P wave, QRS complex, and T wave",
+       "marks": 1
+      }
+     ]
+    }
+   },
+   {
+    "id": "electrocardiogram-components-q-z32pgd95",
+    "conceptIds": [
+     "electrocardiogram-components"
+    ],
+    "type": "short",
+    "stem": "What is the relationship between cardiac output ($\\text{CO}$), heart rate ($\\text{HR}$), and stroke volume ($\\text{SV}$)?",
+    "answer": "Cardiac output is calculated as $\\text{CO} = \\text{HR} \\times \\text{SV}$.",
+    "hintLadder": [
+     "Recall the formula used to express cardiac output.",
+     "Identify the three variables that are involved in this relationship.",
+     "How does the calculated value depend on the relationship between the other two variables?"
+    ],
+    "rubric": {
+     "criteria": [
+      {
+       "id": "c1",
+       "description": "Correctly states the formula for cardiac output",
+       "marks": 1
+      }
+     ]
+    }
+   },
+   {
+    "id": "haemodynamics-basics-q-gsmrgb4z",
+    "conceptIds": [
+     "haemodynamics-basics"
+    ],
+    "type": "mcq",
+    "stem": "The relationship between flow (Q), pressure difference (delta P), and resistance (R) is described by which fundamental relationship?",
+    "options": [
+     "Q is proportional to R.",
+     "Q is proportional to $\\frac{1}{R}$",
+     "Q is proportional to $\\frac{dP}{R}$",
+     "Q is proportional to $\\frac{dP}{R}$ raised to the power of 4."
+    ],
+    "answer": "Q is proportional to $\\frac{dP}{R}$",
+    "hintLadder": [
+     "Think about the fundamental relationship that connects flow, pressure difference, and resistance.",
+     "Consider how flow is directly related to the pressure change across a system.",
+     "Recall the roles of flow, pressure difference ($\\text{delta P}$), and resistance ($R$)"
+    ]
+   },
+   {
+    "id": "haemodynamics-basics-q-x2zcov2l",
+    "conceptIds": [
+     "haemodynamics-basics"
+    ],
+    "type": "short",
+    "stem": "State the formula used to define flow (Q) in terms of pressure difference ($\\Delta P$) and resistance (R).",
+    "answer": "The relationship is $Q = \\frac{\\Delta P}{R}$.",
+    "hintLadder": [
+     "Look for the specific mathematical formula that defines flow ($Q$).",
+     "Identify the components involved in this flow equation, namely pressure difference and resistance.",
+     "Examine how $\\text{delta P}$ and $R$ are used together in the definition of flow ($Q$)"
+    ],
+    "rubric": {
+     "criteria": [
+      {
+       "id": "c1",
+       "description": "Correctly states the formula for flow (Q) in terms of pressure difference ($\\Delta P$) and resistance (R).",
+       "marks": 1
+      }
+     ]
+    }
+   },
+   {
+    "id": "haemodynamics-basics-q-j16ez9x0",
+    "conceptIds": [
+     "haemodynamics-basics"
+    ],
+    "type": "short",
+    "stem": "What concept relates the flow rate to the radius of a tube, as mentioned in haemodynamics?",
+    "answer": "Poiseuille's law is mentioned in relation to flow and the fourth-power effect of radius.",
+    "hintLadder": [
+     "Ponder the concept that links the flow rate to the radius of a tube in haemodynamics.",
+     "Think about a law that describes the fourth-power effect of the radius on flow.",
+     "Relate the concept of flow rate to the geometry of the tube"
+    ],
+    "rubric": {
+     "criteria": [
+      {
+       "id": "c1",
+       "description": "Answers the question by mentioning Poiseuille's law or the fourth-power effect of radius.",
+       "marks": 1
+      }
+     ]
+    }
+   },
+   {
+    "id": "mean-arterial-pressure-map-q-zqtiyo0s",
+    "conceptIds": [
+     "mean-arterial-pressure-map"
+    ],
+    "type": "mcq",
+    "stem": "The formula for calculating Mean Arterial Pressure (MAP) is given by:",
+    "options": [
+     "MAP = DBP + Pulse Pressure",
+     "MAP = DBP + \\frac{1}{3} \\times \\text{Pulse Pressure}",
+     "MAP = \\frac{1}{3} \\times \\text{Pulse Pressure} - \\text{DBP}",
+     "MAP = \\text{DBP} \\times \\frac{1}{3} \\times \\text{Pulse Pressure}"
+    ],
+    "answer": "MAP = DBP + \\frac{1}{3} \\times \\text{Pulse Pressure}",
+    "hintLadder": [
+     "Think about what the formula for MAP involves adding to the pulse pressure.",
+     "Identify the two main components in the MAP formula.",
+     "Focus on the relationship MAP has to arterial compliance."
+    ]
+   },
+   {
+    "id": "mean-arterial-pressure-map-q-j11inph5",
+    "conceptIds": [
+     "mean-arterial-pressure-map"
+    ],
+    "type": "short",
+    "stem": "What relationship does MAP relate to, in the context of haemodynamics?",
+    "answer": "MAP relates to arterial compliance.",
+    "hintLadder": [
+     "Recall the formula provided for calculating Mean Arterial Pressure (MAP).",
+     "Consider what the terms in the formula represent in a physiological context.",
+     "Try to relate MAP to the concepts of haemodynamics."
+    ],
+    "rubric": {
+     "criteria": [
+      {
+       "id": "c1",
+       "description": "Identifies that MAP relates to arterial compliance",
+       "marks": 1
+      }
+     ]
+    }
+   },
+   {
+    "id": "mean-arterial-pressure-map-q-r6v37f1u",
+    "conceptIds": [
+     "mean-arterial-pressure-map"
+    ],
+    "type": "short",
+    "stem": "State the formula used to calculate Mean Arterial Pressure (MAP).",
+    "answer": "MAP = DBP + \\frac{1}{3} \\times \\text{Pulse Pressure}.",
+    "hintLadder": [
+     "State the specific equation provided for calculating Mean Arterial Pressure (MAP).",
+     "Ensure you correctly identify the components involved in the calculation.",
+     "Review the relationship MAP has with arterial compliance."
+    ],
+    "rubric": {
+     "criteria": [
+      {
+       "id": "c1",
+       "description": "Writes the correct formula for MAP",
+       "marks": 1
+      }
+     ]
+    }
+   },
+   {
+    "id": "blood-pressure-regulation-q-srf9aqk9",
+    "conceptIds": [
+     "blood-pressure-regulation"
+    ],
+    "type": "mcq",
+    "stem": "Which of the following mechanisms is mentioned in the notes as a way to regulate blood pressure?",
+    "options": [
+     "The baroreceptor reflex and autonomic control of heart rate",
+     "The cardiac cycle phases (preload, afterload)",
+     "Poeille's law",
+     "The P wave of the electrocardiogram"
+    ],
+    "answer": "The baroreceptor reflex and autonomic control of heart rate",
+    "hintLadder": [
+     "Think about the general idea of how blood pressure is controlled.",
+     "Consider the general type of control system mentioned in relation to blood pressure regulation.",
+     "Look for mechanisms described in the notes that directly involve sensing and adjusting blood pressure."
+    ]
+   },
+   {
+    "id": "blood-pressure-regulation-q-xlhx0yrd",
+    "conceptIds": [
+     "blood-pressure-regulation"
+    ],
+    "type": "short",
+    "stem": "Name two specific mechanisms mentioned in the notes for the regulation of blood pressure.",
+    "answer": "The mechanisms mentioned are the baroreceptor reflex, autonomic control of heart rate, and the renin-angiotensin-aldosterone system.",
+    "hintLadder": [
+     "Identify two distinct ways the notes indicate blood pressure is regulated.",
+     "Start by listing the specific control pathways mentioned in the text.",
+     "Focus on different components or loops mentioned in the notes."
+    ],
+    "rubric": {
+     "criteria": [
+      {
+       "id": "c1",
+       "description": "Name two regulating mechanisms",
+       "marks": 1
+      }
+     ]
+    }
+   },
+   {
+    "id": "clinical-integration-q-yprkouft",
+    "conceptIds": [
+     "clinical-integration"
+    ],
+    "type": "mcq",
+    "stem": "The concept of Clinical Integration in cardiovascular physiology primarily requires the integration of which three core hemodynamic parameters in clinical scenarios?",
+    "options": [
+     "Cardiac cycle timing only",
+     "Cardiac output, resistance, and pressure",
+     "ECG intervals and arterial pressure",
+     "Ventricular action potential phases"
+    ],
+    "answer": "Cardiac output, resistance, and pressure",
+    "hintLadder": [
+     "Consider the key hemodynamic parameters that must be considered when linking physiology to clinical situations.",
+     "Identify the specific three parameters that are central to the concept of Clinical Integration in cardiovascular physiology.",
+     "Focus on the components involved in assessing cardiovascular function in a clinical context."
+    ]
+   },
+   {
+    "id": "clinical-integration-q-4uo0jy60",
+    "conceptIds": [
+     "clinical-integration"
+    ],
+    "type": "short",
+    "stem": "Describe how the Frank-Starling relationship relates to cardiac output, preload, and afterload during diastole.",
+    "answer": "The Frank-Starling relationship describes how the filling volume (preload) of the ventricle influences stroke volume, which in turn affects cardiac output.",
+    "hintLadder": [
+     "Think about how the concept of Frank-Starling relates to the mechanics of blood flow and cardiac function.",
+     "Examine the roles of preload, cardiac output, and afterload in the context of the Frank-Starling mechanism during diastole.",
+     "Relate the concept to the influence of ventricular filling on the resulting cardiac output."
+    ],
+    "rubric": {
+     "criteria": [
+      {
+       "id": "c1",
+       "description": "Correctly links preload to stroke volume",
+       "marks": 1
+      },
+      {
+       "id": "c2",
+       "description": "Mentions the relationship involves cardiac output",
+       "marks": 1
+      }
+     ]
+    }
+   },
+   {
+    "id": "clinical-integration-q-20y23xn0",
+    "conceptIds": [
+     "clinical-integration"
+    ],
+    "type": "short",
+    "stem": "In cases of haemorrhage, explain the relationship between blood volume, afterload, and the resulting change in cardiac output.",
+    "answer": "Haemorrhage reduces blood volume, which typically decreases preload, leading to a reduction in stroke volume and subsequently lowering cardiac output.",
+    "hintLadder": [
+     "Analyze the impact of a specific physiological stressor, such as haemorrhage, on the cardiovascular system.",
+     "Determine how changes in blood volume and afterload affect the preload and the resulting cardiac output.",
+     "Trace the sequence of events from the initial change (haemorrhage) to the final outcome (cardiac output)."
+    ],
+    "rubric": {
+     "criteria": [
+      {
+       "id": "c1",
+       "description": "Identifies the effect of haemorrhage on preload",
+       "marks": 1
+      },
+      {
+       "id": "c2",
+       "description": "Explains the consequence for cardiac output",
+       "marks": 1
+      }
+     ]
+    }
+   }
+  ],
+  "workedExamples": [],
+  "diagrams": [],
+  "builtOn": "device"
+ },
+ "flags": [],
+ "runs": 25,
+ "steps": [
+  [
+   0,
+   "outline",
+   "Reading part 1 of 1"
+  ],
+  [
+   17,
+   "outline",
+   "Read part 1 of 1"
+  ],
+  [
+   17,
+   "explain",
+   "Writing: Cardiac Muscle Action Potential"
+  ],
+  [
+   22,
+   "explain",
+   "Wrote: Cardiac Muscle Action Potential"
+  ],
+  [
+   22,
+   "questions",
+   "Questions: Cardiac Muscle Action Potential"
+  ],
+  [
+   27,
+   "questions",
+   "Questions: Cardiac Muscle Action Potential"
+  ],
+  [
+   27,
+   "hints",
+   "Hints: Cardiac Muscle Action Potential"
+  ],
+  [
+   30,
+   "hints",
+   "Hints: Cardiac Muscle Action Potential"
+  ],
+  [
+   30,
+   "explain",
+   "Writing: The Cardiac Cycle"
+  ],
+  [
+   33,
+   "explain",
+   "Wrote: The Cardiac Cycle"
+  ],
+  [
+   33,
+   "questions",
+   "Questions: The Cardiac Cycle"
+  ],
+  [
+   38,
+   "questions",
+   "Questions: The Cardiac Cycle"
+  ],
+  [
+   38,
+   "hints",
+   "Hints: The Cardiac Cycle"
+  ],
+  [
+   42,
+   "hints",
+   "Hints: The Cardiac Cycle"
+  ],
+  [
+   42,
+   "explain",
+   "Writing: Frank-Starling Relationship"
+  ],
+  [
+   45,
+   "explain",
+   "Wrote: Frank-Starling Relationship"
+  ],
+  [
+   45,
+   "questions",
+   "Questions: Frank-Starling Relationship"
+  ],
+  [
+   50,
+   "questions",
+   "Questions: Frank-Starling Relationship"
+  ],
+  [
+   50,
+   "hints",
+   "Hints: Frank-Starling Relationship"
+  ],
+  [
+   53,
+   "hints",
+   "Hints: Frank-Starling Relationship"
+  ],
+  [
+   53,
+   "explain",
+   "Writing: Electrocardiogram Components"
+  ],
+  [
+   57,
+   "explain",
+   "Wrote: Electrocardiogram Components"
+  ],
+  [
+   57,
+   "questions",
+   "Questions: Electrocardiogram Components"
+  ],
+  [
+   65,
+   "questions",
+   "Questions: Electrocardiogram Components"
+  ],
+  [
+   65,
+   "hints",
+   "Hints: Electrocardiogram Components"
+  ],
+  [
+   72,
+   "hints",
+   "Hints: Electrocardiogram Components"
+  ],
+  [
+   72,
+   "explain",
+   "Writing: Haemodynamics Basics"
+  ],
+  [
+   80,
+   "explain",
+   "Wrote: Haemodynamics Basics"
+  ],
+  [
+   80,
+   "questions",
+   "Questions: Haemodynamics Basics"
+  ],
+  [
+   113,
+   "questions",
+   "Questions: Haemodynamics Basics"
+  ],
+  [
+   113,
+   "hints",
+   "Hints: Haemodynamics Basics"
+  ],
+  [
+   139,
+   "hints",
+   "Hints: Haemodynamics Basics"
+  ],
+  [
+   139,
+   "explain",
+   "Writing: Mean Arterial Pressure (MAP)"
+  ],
+  [
+   144,
+   "explain",
+   "Wrote: Mean Arterial Pressure (MAP)"
+  ],
+  [
+   144,
+   "questions",
+   "Questions: Mean Arterial Pressure (MAP)"
+  ],
+  [
+   151,
+   "questions",
+   "Questions: Mean Arterial Pressure (MAP)"
+  ],
+  [
+   151,
+   "hints",
+   "Hints: Mean Arterial Pressure (MAP)"
+  ],
+  [
+   154,
+   "hints",
+   "Hints: Mean Arterial Pressure (MAP)"
+  ],
+  [
+   154,
+   "explain",
+   "Writing: Blood Pressure Regulation"
+  ],
+  [
+   157,
+   "explain",
+   "Wrote: Blood Pressure Regulation"
+  ],
+  [
+   157,
+   "questions",
+   "Questions: Blood Pressure Regulation"
+  ],
+  [
+   160,
+   "questions",
+   "Questions: Blood Pressure Regulation"
+  ],
+  [
+   160,
+   "hints",
+   "Hints: Blood Pressure Regulation"
+  ],
+  [
+   163,
+   "hints",
+   "Hints: Blood Pressure Regulation"
+  ],
+  [
+   163,
+   "explain",
+   "Writing: Clinical Integration"
+  ],
+  [
+   165,
+   "explain",
+   "Wrote: Clinical Integration"
+  ],
+  [
+   165,
+   "questions",
+   "Questions: Clinical Integration"
+  ],
+  [
+   170,
+   "questions",
+   "Questions: Clinical Integration"
+  ],
+  [
+   170,
+   "hints",
+   "Hints: Clinical Integration"
+  ],
+  [
+   173,
+   "hints",
+   "Hints: Clinical Integration"
+  ],
+  [
+   173,
+   "assemble",
+   "Putting the pack together"
+  ],
+  [
+   173,
+   "assemble",
+   "Pack ready"
+  ]
+ ]
+}
