@@ -132,4 +132,31 @@ describe("useTutor verdicts (hook level)", () => {
     material.passages = [];
     hook.unmount();
   });
+
+  it("keeps the marks after a reload, and what was undone stays undone (MD-433)", async () => {
+    runTask.mockResolvedValue(done(REPLY));
+    const mark = { title: "Isolating a variable", correct: false, eventId: "ev-1", ts: 5, conceptId: "c1", packKey: "k1" };
+    recordVerdicts.mockResolvedValue([mark]);
+    const first = await startQuiz();
+    await act(async () => first.result.current.send("x = 4"));
+    await waitFor(() => expect(first.result.current.recorded?.items[0]?.undone).toBeFalsy());
+    await waitFor(() => expect(first.result.current.recorded).not.toBeNull());
+    first.unmount();
+    // A fresh mount (a reload) finds the same marks, not undone.
+    const second = renderHook(() => useTutor(null));
+    await waitFor(() => expect(second.result.current.recorded?.items[0]?.title).toBe("Isolating a variable"));
+    expect(second.result.current.recorded?.items[0]?.undone).toBeFalsy();
+    let ok = false;
+    await act(async () => void (ok = await second.result.current.undo(0)));
+    expect(ok).toBe(true);
+    expect(second.result.current.recorded?.items[0]?.undone).toBe(true);
+    second.unmount();
+    // After another reload the label is still "undone", read from the log.
+    const third = renderHook(() => useTutor(null));
+    await waitFor(() => expect(third.result.current.recorded?.items[0]?.undone).toBe(true));
+    // The next message clears the note.
+    await act(async () => third.result.current.send("what else?"));
+    await waitFor(() => expect(third.result.current.recorded).toBeNull());
+    third.unmount();
+  });
 });

@@ -19,8 +19,8 @@ export interface PackContext {
   state: PackState;
   /** Write one study event to the local log and fold it into `state`. */
   record: (input: Omit<EventInput, "packId">) => Promise<StudyEvent>;
-  /** Remove a question's card by taking back the answers and reviews that made it. Resolves with how many events were taken back. */
-  removeCard: (questionId: string) => Promise<number>;
+  /** Remove a question's card (its answers and reviews stay). Resolves with the event written, or null when there was no card. */
+  removeCard: (questionId: string) => Promise<StudyEvent | null>;
 }
 
 const Ctx = createContext<PackContext | null>(null);
