@@ -9,6 +9,7 @@ import {
   type SnapshotStore,
   type StudyEvent,
 } from "@learning-os/learner-model";
+import { announceStudyEvent } from "./studyEvents";
 
 /** What the study screens need from the learner model: where events live, who is writing them, and what time it is. */
 export interface StudyDeps {
@@ -19,8 +20,6 @@ export interface StudyDeps {
   /** Source of event ids. Defaults to crypto.randomUUID(). */
   newId?: () => string;
 }
-
-const listeners = new Set<(packId: string, source: unknown) => void>();
 
 /**
  * Current state of a pack from the local log. `packKey` is `stateDocId(workspaceId, packId)`: pack ids are only unique
@@ -50,7 +49,7 @@ export async function recordStudyEvent(
     input,
   );
   const state = await applyLocalEvent(use.events, current, event);
-  for (const listener of listeners) listener(input.packId, options.source);
+  announceStudyEvent(input.packId, options.source);
   return { event, state };
 }
 
@@ -70,8 +69,4 @@ export async function voidEvents(
   return state;
 }
 
-/** Hear about events written anywhere in this tab, other than by `source`. */
-export function onStudyEvent(listener: (packId: string, source: unknown) => void): () => void {
-  listeners.add(listener);
-  return () => void listeners.delete(listener);
-}
+export { onStudyEvent } from "./studyEvents";
