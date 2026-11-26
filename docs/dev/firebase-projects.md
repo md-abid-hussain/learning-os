@@ -7,7 +7,18 @@ Learning OS runs against one of two Firebase projects. They belong to **two diff
 | `own` (also `default`) | `learning-os-ai` | The owner's own account | The real product: sign-in, Firestore, hosting, free Gemini models. Judges use this one. | Permanent |
 | `credits` | `fbailogic26vrt-3061` | The hackathon credits account (gcplab.me) | Paid models (`gemini-4-argon`, image generation, higher limits) | Deleted with the account, about Nov 24, 2026 |
 
-> **Nov 25, 2026:** the credits project has expired and the previous web app (`apps/web`) is removed, so `pnpm dev:credits`, `.env.quota.local` and the credits setup below are kept only as history. Everyday work is `pnpm dev` on `learning-os-ai`.
+> **Nov 26, 2026:** the first credits project expired on Nov 25 and a new credits account arrives on Nov 27. The app keeps everything (sign-in, Firestore) on `learning-os-ai` and uses the credits project **only for AI calls**, in development. The previous web app (`apps/web`), `pnpm dev:credits` and `.env.quota.local` are gone.
+
+## Using the new credits account (AI calls only, development)
+
+1. **Web app:** sign in to the Firebase console with the credits account, open its project, then Project settings → General → Your apps → Add app → Web. Copy the config.
+2. **AI Logic:** Build → AI Logic → Get started, and pick the Gemini Developer API.
+3. **App Check:** register the web app with reCAPTCHA Enterprise, then add **the same debug token** you use for `learning-os-ai` (Apps → ⋮ → Manage debug tokens). It must be registered in **both** projects (see below).
+4. **`apps/app/.env.local`:** put the config into the five `VITE_QUOTA_FIREBASE_*` values (`apps/app/.env.example` lists them). Add `VITE_QUOTA_ROUTE_ALL=1` to send every cloud class (fast, smart, tools, deep, speech) to the credits project; leave it empty to send only the deep tier.
+5. **Run** `pnpm dev`. The route chip on a cloud result says "credits" and Lab → Usage lists each class's project and model. None of this is in a production build: it is guarded by `import.meta.env.DEV`.
+6. **`.firebaserc`:** point the `credits` alias at the new project id (only needed for CLI commands against it).
+
+With `VITE_QUOTA_ROUTE_ALL=1` the credits project is sent the same model names as the main one (Remote Config or the code defaults). If the credits account does not serve one of them, that class fails instead of falling back, so check Lab → Usage → Cloud routes first. If the deep model name is empty, the deep tier still stands in with the smart model on the main project, and the panel says so.
 
 Anything that must survive judging (Dec 10–16) lives in `own`. Use `credits` only to try the paid models and to build demo content before it expires.
 
@@ -15,10 +26,8 @@ Anything that must survive judging (Dec 10–16) lives in `own`. Use `credits` o
 
 | Command | App config | AI calls | Use it for |
 |---|---|---|---|
-| `pnpm dev` (the new app, `apps/app`, from port 5180) | `apps/app/.env.local` → `learning-os-ai` | Free models on `learning-os-ai`; deep tier (`gemini-4-argon`) on the credits project through a second, AI-only Firebase app (`VITE_QUOTA_FIREBASE_*`) | Everyday work. Your data stays in your own project. |
+| `pnpm dev` (the new app, `apps/app`, from port 5180) | `apps/app/.env.local` → `learning-os-ai` | Free models on `learning-os-ai`; deep tier (`gemini-4-argon`) on the credits project through a second, AI-only Firebase app (`VITE_QUOTA_FIREBASE_*`), or every cloud class there with `VITE_QUOTA_ROUTE_ALL=1` | Everyday work. Your data stays in your own project. |
 | `pnpm dev` with `VITE_USE_EMULATORS=true` in `apps/app/.env.local` | Local emulators (start them with `pnpm firebase emulators:start --only auth,firestore`) | Fake / none | Rules and data tests without any real project |
-
-Vite loads `.env.local` in every mode, then `.env.quota.local` on top in `--mode quota`, so the quota file only needs the values that change.
 
 Both env files are git-ignored. Never commit them, and never print the App Check debug token.
 
@@ -30,7 +39,7 @@ Firebase console → *project* → App Check → Apps → your web app → ⋮ �
 
 A `403` from `content-firebaseappcheck.googleapis.com/.../projects/<id>` means the token is not registered in project `<id>`.
 
-## One-time setup to run the whole app on the credits project
+## Running the whole app on the credits project (old setup, not used now)
 
 Sign in to the Firebase console **with the credits account**, open `fbailogic26vrt-3061`, then:
 
@@ -77,13 +86,4 @@ npx -y firebase-tools@latest login:use <your-own-email>
 
 `--project own` / `--project credits` come from `.firebaserc`. A permission error on deploy almost always means the CLI account does not match the project.
 
-## If a new credits account arrives (Sprint 3)
-
-The new project gets a new id. Update:
-
-1. `.firebaserc` → the `credits` alias.
-2. `.env.quota.local` → the five `VITE_FIREBASE_*` values from the new web app's config.
-3. `apps/app/.env.local` → the five `VITE_QUOTA_FIREBASE_*` values (same config).
-4. Register the debug token in the new project, then repeat the one-time setup above.
-
-The full checklist is also on Linear MD-269.
+The checklist for a new credits account is in "Using the new credits account" above (and on Linear MD-269).

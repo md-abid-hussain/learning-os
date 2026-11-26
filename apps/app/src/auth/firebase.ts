@@ -89,6 +89,12 @@ const creditsConfig = import.meta.env.DEV
     }
   : null;
 
+/**
+ * Development only: `VITE_QUOTA_ROUTE_ALL=1` sends every cloud model class to the credits project, not just the deep one.
+ * `import.meta.env.DEV` is a build-time constant, so a production build folds this to `false` and drops the variable.
+ */
+export const quotaRouteAll: boolean = import.meta.env.DEV ? import.meta.env.VITE_QUOTA_ROUTE_ALL === "1" : false;
+
 /** True when the credits project is configured (development only). */
 export const hasCreditsProject = Boolean(creditsConfig?.apiKey && creditsConfig.projectId && creditsConfig.appId);
 

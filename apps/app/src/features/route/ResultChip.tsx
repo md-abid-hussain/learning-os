@@ -1,6 +1,7 @@
 import type { Trace } from "@learning-os/kernel";
 import { Cloud, Cpu } from "lucide-react";
 import { Chip } from "@/components/ui/chip";
+import { projectOfTrace } from "@/kernel/routeProject";
 import { formatMs, reasonSentence } from "./model";
 
 /** The privacy / source word on a result: what a learner wants to know about where their words went. */
@@ -23,6 +24,7 @@ export function ResultChip({ trace, className }: { trace: Trace; className?: str
       <span>{device ? "Device" : "Cloud"}</span>
       <span className="font-mono font-normal">{time}</span>
       {resultNote(trace) && <span className="font-normal">{resultNote(trace)}</span>}
+      {import.meta.env.DEV && projectOfTrace(trace) && <span className="font-mono font-normal">credits</span>}
     </Chip>
   );
 }

@@ -115,8 +115,11 @@ function CapturedPage({ capture, tab, device, onDevice, onRecapture }: { capture
 
   const hits = useMemo(() => (query.trim() ? index.search(query, 5) : []), [index, query]);
 
+  const jumpNote = useRef<HTMLParagraphElement>(null);
   const show = useCallback(
     async (passage: { text: string }) => {
+      // Where the learner was: the citation or result they pressed. The page scrolls in the tab, but the panel keeps their place.
+      const from = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       const result = await jumpToPassage(capture, snippetOf(passage));
       setJump(
         result === "shown"
@@ -127,6 +130,13 @@ function CapturedPage({ capture, tab, device, onDevice, onRecapture }: { capture
               ? "Click the toolbar button on the page to let the extension scroll it, then try again."
               : "That passage is not on the page now. The page may have changed since you captured it: capture it again.",
       );
+      setTimeout(() => {
+        // Shown: back on the button pressed (a re-render may have dropped focus), so the next citation is one Tab away.
+        // Not shown: on the line that says why, so it is read out and the learner knows what to do.
+        if (result === "shown") {
+          if (from?.isConnected && document.activeElement !== from) from.focus();
+        } else jumpNote.current?.focus();
+      }, 0);
     },
     [capture],
   );
@@ -277,7 +287,7 @@ function CapturedPage({ capture, tab, device, onDevice, onRecapture }: { capture
           </>
         )}
         {jump && (
-          <p role="status" className="small muted">
+          <p ref={jumpNote} tabIndex={-1} role="status" className="small muted">
             {jump}
           </p>
         )}

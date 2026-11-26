@@ -57,15 +57,17 @@ export interface ModelRoute {
  * Which project and model serve a class. `cloudDeep` needs the credits project; without it, it runs on the smart model on
  * the default project and the route says so, so the deep tier is never a hard failure and never a silent substitution.
  */
-export function modelRoute(modelClass: ModelClass, names: ModelNames, hasCreditsProject: boolean): ModelRoute {
-  if (modelClass === "tts") return { project: "default", model: names.tts ?? DEFAULT_MODELS.tts! };
+export function modelRoute(modelClass: ModelClass, names: ModelNames, hasCreditsProject: boolean, routeAllToCredits = false): ModelRoute {
+  // Development only (`VITE_QUOTA_ROUTE_ALL`): every cloud class runs on the credits project, with the same model names.
+  const project: ProjectLabel = routeAllToCredits && hasCreditsProject ? "credits" : "default";
+  if (modelClass === "tts") return { project, model: names.tts ?? DEFAULT_MODELS.tts! };
   if (modelClass === "cloudDeep") {
     return hasCreditsProject && names.cloudDeep
       ? { project: "credits", model: names.cloudDeep }
       : { project: "default", model: names.cloudSmart, fallbackFrom: "cloudDeep" };
   }
   const model = modelClass === "cloudSmart" ? names.cloudSmart : modelClass === "cloudTools" ? names.cloudTools : names.cloudFast;
-  return { project: "default", model };
+  return { project, model };
 }
 
 const MODE: Record<InferenceMode, (typeof FirebaseMode)[keyof typeof FirebaseMode]> = {
@@ -161,12 +163,15 @@ export interface AdapterOptions {
   outputLanguage?: string;
   /** The AI instance of the credits project, when it is available (development only). It serves `cloudDeep`. */
   creditsAi?: AI;
+  /** Development only: send every cloud class to the credits project, not just `cloudDeep`. */
+  routeAllToCredits?: boolean;
 }
 
 /** The single place where Firebase AI Logic is called. Everything else goes through the Kernel. */
 export function createFirebaseAdapter(ai: AI, models: () => ModelNames, options: AdapterOptions | string = {}): FirebaseAdapter {
   // A string is the old signature: the output language.
-  const { outputLanguage = "en", creditsAi } = typeof options === "string" ? { outputLanguage: options } : options;
+  const { outputLanguage = "en", creditsAi, routeAllToCredits = false } = typeof options === "string" ? { outputLanguage: options } : options;
+  const routeFor = (modelClass: ModelClass, names: ModelNames = models()) => modelRoute(modelClass, names, Boolean(creditsAi), routeAllToCredits);
 
   /**
    * What the SDK does per call on the device (read from `@firebase/ai` 3.1, `ChromeAdapterImpl`): every request calls
@@ -217,7 +222,7 @@ export function createFirebaseAdapter(ai: AI, models: () => ModelNames, options:
   }
 
   function entryFor(req: BuildReq, hasImage: boolean): Entry {
-    const route = modelRoute(req.modelClass, models(), Boolean(creditsAi));
+    const route = routeFor(req.modelClass);
     const key = configKey(req, hasImage, route);
     const cache = req.mode === "ONLY_IN_CLOUD" ? cloudCache : onDeviceCache;
     const hit = cache.get(key);
@@ -277,10 +282,10 @@ export function createFirebaseAdapter(ai: AI, models: () => ModelNames, options:
   /** Text to speech: one unary call to the speech model, which answers with audio (a WAV file) instead of text. */
   async function speak(req: GenerateRequest): Promise<GenerateResult> {
     if (req.mode !== "ONLY_IN_CLOUD" || !req.speech?.voices.length) throw new Error("Speech needs a cloud request with at least one voice.");
-    const route = modelRoute("tts", models(), Boolean(creditsAi));
+    const route = routeFor("tts");
     const { voices, languageCode } = req.speech;
     const named = (v: { speaker?: string; voice: string }) => ({ voiceConfig: { prebuiltVoiceConfig: { voiceName: v.voice } } });
-    const model = getGenerativeModel(ai, {
+    const model = getGenerativeModel(route.project === "credits" && creditsAi ? creditsAi : ai, {
       mode: MODE[req.mode],
       inCloudParams: {
         model: route.model,
@@ -416,13 +421,12 @@ export function createFirebaseAdapter(ai: AI, models: () => ModelNames, options:
 
     routes() {
       const names = models();
-      const has = Boolean(creditsAi);
       return {
-        cloudFast: modelRoute("cloudFast", names, has),
-        cloudSmart: modelRoute("cloudSmart", names, has),
-        cloudTools: modelRoute("cloudTools", names, has),
-        cloudDeep: modelRoute("cloudDeep", names, has),
-        tts: modelRoute("tts", names, has),
+        cloudFast: routeFor("cloudFast", names),
+        cloudSmart: routeFor("cloudSmart", names),
+        cloudTools: routeFor("cloudTools", names),
+        cloudDeep: routeFor("cloudDeep", names),
+        tts: routeFor("tts", names),
       };
     },
   };
