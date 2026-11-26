@@ -7,6 +7,8 @@ import type { KernelStore } from "./kernelStore";
  * - A task whose answer only a live screen can receive (Snap & Solve keeps its questions in memory) belongs to the tab
  *   that queued it. Any other tab leaves it alone; after a restart nobody can receive it, so it is dropped before it
  *   spends a cloud call.
+ * - A result is handed to a screen only in the tab that ran the task (`onQueuedJobDone` is in-page). A task another tab ran
+ *   simply leaves this tab's queue; whatever it produced reaches the person through the stores that sync, not through the queue.
  * - Every other task may run in whichever tab gets to it first. The tabs take turns under a Web Lock, and each one
  *   re-reads the stored queue before every task, so a task another tab already ran or cancelled is not run again.
  */

@@ -334,4 +334,19 @@ describe("No to bringing a guest's work (MD-416)", () => {
     plain.close();
     await Dexie.delete(BASE_DB);
   });
+
+  it("a left guest's unsent test answers also block removal", async () => {
+    const { whatWouldBeLost, reconcileDevice } = await import("./accounts");
+    const { setExamStore, MemoryExamStore, newAttempt, getExamStore } = await import("@/features/classroom/exam/local");
+    setExamStore(new MemoryExamStore());
+    setDeviceOwner({ uid: "lg1", guest: true }, dbNameFor("lg1"));
+    const db = new LearningOsDB(dbNameFor("lg1"));
+    await reconcileDevice({ uid: "lgacct", isAnonymous: false }, db, { moveGuestWork: false });
+    db.close();
+    expect(await whatWouldBeLost("lgacct")).toBeNull();
+    await getExamStore().putAttempt(newAttempt("w", "t", "lg1", 1));
+    expect(await whatWouldBeLost("lgacct")).toBe("unsent-test");
+    setExamStore(null);
+    await Dexie.delete(dbNameFor("lg1"));
+  });
 });
