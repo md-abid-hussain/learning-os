@@ -77,7 +77,7 @@ export function Component() {
             <ArrowLeft aria-hidden="true" className="size-4" /> Study
           </Link>
           <span className="text-small font-medium">{found.pack.title}</span>
-          <nav aria-label="Unit" className="flex gap-1 sm:ml-auto">
+          <nav aria-label="Unit" className="flex flex-wrap gap-1 sm:ml-auto">
             {tabs.map((t) => (
               <NavLink
                 key={t.label}
