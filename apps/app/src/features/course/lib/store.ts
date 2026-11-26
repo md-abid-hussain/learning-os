@@ -60,5 +60,5 @@ export async function deleteCourse(courseId: string): Promise<void> {
     await db.courses.delete(courseId);
   });
   // The units' saved audio goes with them, so deleted material is not left playable on a shared device.
-  await Promise.all(packs.map((id) => removePackAudio(String(id))));
+  await Promise.all(packs.map((id) => removePackAudio(String(id), db.name)));
 }
