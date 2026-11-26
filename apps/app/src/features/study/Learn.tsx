@@ -13,6 +13,7 @@ import { findTextRange, paintRanges } from "@/features/notes/lib/highlight";
 import { saveWithUndo, useConceptNotes, useUnitLinks } from "@/features/notes/lib/useNotes";
 import { EXPLAIN_VARIANTS, VARIANT_LABEL, VARIANT_ANOTHER, type ExplainVariant } from "@/kernel/tutor/tutorPrompts";
 import { explainTask } from "@/kernel/tutor/tutorTasks";
+import { useAnnounceStream } from "@/kernel/live";
 import { useKernelRun } from "@/kernel/useKernelRun";
 import { storage } from "@/kernel/storage";
 import { useTitle } from "@/lib/useTitle";
@@ -91,6 +92,7 @@ export function Component() {
   const loadedNotes = useConceptNotes(packId, conceptId);
   const notes = useMemo(() => loadedNotes ?? [], [loadedNotes]);
   const run = useKernelRun();
+  useAnnounceStream(run.state.status === "preparing" || run.state.status === "streaming", "Writing the explanation.");
   const [variant, setVariant] = useState<ExplainVariant | null>(null);
   const [askOpen, setAskOpen] = useState(false);
   const { reset } = run;
@@ -275,7 +277,7 @@ export function Component() {
           </div>
         )}
         {(run.state.status === "streaming" || run.state.status === "done") && (
-          <div aria-live="polite" className="rounded-control bg-surface-2 p-4 text-body leading-7">
+          <div className="rounded-control bg-surface-2 p-4 text-body leading-7">
             {run.state.status === "streaming" ? <StreamText text={run.state.text} /> : <Markdown>{run.state.text}</Markdown>}
           </div>
         )}

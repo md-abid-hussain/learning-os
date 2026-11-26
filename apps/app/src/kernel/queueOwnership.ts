@@ -7,6 +7,8 @@ import type { KernelStore } from "./kernelStore";
  * - A task whose answer only a live screen can receive (Snap & Solve keeps its questions in memory) belongs to the tab
  *   that queued it. Any other tab leaves it alone; after a restart nobody can receive it, so it is dropped before it
  *   spends a cloud call.
+ * - A result is handed to a screen only in the tab that ran the task (`onQueuedJobDone` is in-page). A task another tab ran
+ *   simply leaves this tab's queue; whatever it produced reaches the person through the stores that sync, not through the queue.
  * - Every other task may run in whichever tab gets to it first. The tabs take turns under a Web Lock, and each one
  *   re-reads the stored queue before every task, so a task another tab already ran or cancelled is not run again.
  */
@@ -49,6 +51,8 @@ export function createTabQueue(options: {
   /** Called after the in-memory list changed. */
   changed(): void;
   jobs: Map<string, QueuedJob>;
+  /** Whether the tab that holds a claim is gone (closed or crashed): its claim is then taken back at once instead of waiting for the lease. */
+  holderGone?(tabId: string): Promise<boolean>;
 }): JobQueue {
   const { tabId, jobs } = options;
   /** Ids whose device write is still in flight (not in the store yet, though they are ours), and ids this tab is removing right now. */
@@ -67,6 +71,8 @@ export function createTabQueue(options: {
         await options.store()?.jobs.add(kept);
       } finally {
         writing.delete(job.id);
+        // Now it is known whether the device kept it.
+        options.changed();
       }
     },
     all: async () => {
@@ -109,11 +115,15 @@ export function createTabQueue(options: {
       const mine = jobs.get(id);
       if (!store?.jobs.claim) {
         if (!mine || (mine.claimedAt !== undefined && now - mine.claimedAt < leaseMs)) return undefined;
-        const claimed = { ...mine, claimedAt: now };
+        const claimed = { ...mine, claimedAt: now, claimedBy: tabId };
         jobs.set(id, claimed);
         return claimed;
       }
-      const claimed = await store.jobs.claim(id, now, leaseMs);
+      if (options.holderGone) {
+        const row = (await store.jobs.all()).find((r) => r.id === id);
+        if (row?.claimedBy && row.claimedBy !== tabId && (await options.holderGone(row.claimedBy))) await store.jobs.release?.(id, row.attempts ?? 0);
+      }
+      const claimed = await store.jobs.claim(id, now, leaseMs, tabId);
       // The person changed while the claim was written: their job must not appear in the next person's list.
       if (options.store() !== store) return undefined;
       if (!claimed) {
@@ -124,10 +134,10 @@ export function createTabQueue(options: {
       jobs.set(id, claimed);
       return claimed;
     },
-    release: async (id, attempts) => {
+    release: async (id, attempts, transientFailures) => {
       const mine = jobs.get(id);
-      if (mine) jobs.set(id, { ...mine, attempts, claimedAt: undefined });
-      await options.store()?.jobs.release?.(id, attempts);
+      if (mine) jobs.set(id, { ...mine, attempts, ...(transientFailures !== undefined ? { transientFailures } : {}), claimedAt: undefined, claimedBy: undefined });
+      await options.store()?.jobs.release?.(id, attempts, transientFailures);
     },
   };
 }

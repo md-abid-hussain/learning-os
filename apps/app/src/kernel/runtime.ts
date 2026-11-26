@@ -19,7 +19,7 @@ import { createFirebaseAdapter, type FirebaseAdapter } from "./firebaseAdapter";
 import { currentModels, currentPacing, loadRemoteSettings } from "./remoteSettings";
 import { currentStarts } from "./startSwitches";
 import { addSample, isSample, loadSamples, saveSamples, shouldWarmUp, speedOf, typicalFirstWordMs } from "./deviceSpeed";
-import { clearMeter, cloudRunsToday, recordTrace } from "./shareMeter";
+import { clearMeter, cloudRunsToday, rebuildMeter, recordTrace } from "./shareMeter";
 import { storage } from "./storage";
 import { deleteKernelStore, openKernelStore, type KernelStore } from "./kernelStore";
 import { createTabQueue, partitionRestored } from "./queueOwnership";
@@ -73,6 +73,8 @@ export interface QueueItem {
   /** "<source app> · added <time>" */
   meta: string;
   status: "waiting" | "running" | "attention";
+  /** False when the task is held in memory only (the device would not store it): it will not survive closing the tab. */
+  kept: boolean;
   queuedAt: number;
 }
 
@@ -223,6 +225,7 @@ function syncQueue() {
       title,
       meta: `${source} · added ${clock.format(job.queuedAt).toLowerCase()}`,
       status: draining && index === 0 ? "running" : "waiting",
+      kept: kernelStore?.isKept(job.id) ?? false,
       queuedAt: job.queuedAt,
     };
   });
@@ -255,7 +258,16 @@ async function otherOpenTabs(): Promise<Set<string> | null> {
   }
 }
 
-const queue: JobQueue = createTabQueue({ tabId: TAB_ID, store: () => kernelStore, changed: syncQueue, jobs });
+const queue: JobQueue = createTabQueue({
+  tabId: TAB_ID,
+  store: () => kernelStore,
+  changed: syncQueue,
+  jobs,
+  holderGone: async (tab) => {
+    const open = await otherOpenTabs();
+    return open !== null && !open.has(tab);
+  },
+});
 
 type JobDoneListener = (job: QueuedJob, result: DoneResult) => void;
 const jobDoneListeners = new Set<JobDoneListener>();
@@ -294,6 +306,7 @@ export function getKernel(): Kernel | null {
     env: currentEnv,
     pacing: currentPacing,
     queue,
+    claimant: TAB_ID,
     onJobFailed: (job) => {
       const { title } = describe(job.task);
       announce(`Gave up on a waiting task after several tries: ${title}`);
@@ -338,9 +351,11 @@ async function restoreFromDevice(): Promise<void> {
   const store = kernelStore;
   const mine = epoch;
   if (!store) return;
-  const [waiting, past] = await Promise.all([store.jobs.all(), store.traces(50)]);
+  const [waiting, stored] = await Promise.all([store.jobs.all(), store.traces()]);
+  const past = stored.slice(0, 50);
   // Someone else signed in, or this person signed out, while this was reading: none of it is theirs to see.
   if (mine !== epoch) return;
+  rebuildMeter(stored);
   // Questions from Snap & Solve are answered into a screen that no longer exists: running them would spend a cloud call
   // nobody receives, so they are dropped. A task another open tab is still waiting on is left to that tab.
   const open = await otherOpenTabs();
@@ -562,6 +577,10 @@ addEventListener("online", () => {
   set({ online: true });
   announce("You're back online.");
   void drainQueue();
+});
+// A tab that comes back to the front, or whose connection returned, looks again: a claim left by a tab that has since closed is taken back.
+addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && state.online) void drainQueue();
 });
 addEventListener("offline", () => {
   set({ online: false });

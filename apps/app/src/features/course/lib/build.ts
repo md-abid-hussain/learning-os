@@ -1,6 +1,6 @@
 import type { JobHandler } from "@learning-os/jobs";
 import type { TaskWait } from "@learning-os/kernel";
-import { buildReport, createPackBuilder, type BuildEvent, type BuildOutcome, type CheckpointStore, type PackBuilder, type SourceInput } from "@learning-os/pack-builder";
+import { BuildBusyError, BuildExistsError, buildReport, createPackBuilder, type BuildEvent, type BuildOutcome, type CheckpointStore, type PackBuilder, type SourceInput } from "@learning-os/pack-builder";
 import type { Course, Pack, Unit } from "@learning-os/schema";
 import { db } from "@/data/db";
 import { loadProfiles, loadPromptSet } from "@/kernel/packBuilderData";
@@ -131,6 +131,8 @@ export function createUnitBuildHandler(deps: UnitBuildDeps = defaultUnitBuildDep
       return { packId };
     } catch (error) {
       publishJobWait(ctx.job.id, undefined);
+      // Another run (a second tab) already has this unit: leave its state alone.
+      if (error instanceof BuildBusyError || error instanceof BuildExistsError) return "stopped";
       const message = error instanceof Error ? error.message : "The build failed.";
       // The unit shows the reason and a retry; the job runtime retries on its own as well.
       await updateUnit(courseId, unitId, { status: "failed", error: message.slice(0, 300) });

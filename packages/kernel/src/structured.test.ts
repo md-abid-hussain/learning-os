@@ -151,3 +151,35 @@ describe("extractJson with LaTeX the model wrote with a single backslash (MD-393
     );
   });
 });
+
+describe("extractJson restores any t/f/b/r command inside a math span, with no list (MD-393)", () => {
+  // Names that are in no list: the rule is the span, not the name.
+  const names = ["tau", "theta", "times", "rho", "frac", "beta", "bmod", "tzzq", "fooz", "bazz", "rque", "tfrac", "bigl", "rightarrow", "tilde"];
+  const wrap = [
+    (m: string) => `$${m}$`,
+    (m: string) => `$$${m}$$`,
+    (m: string) => `\\(${m}\\)`,
+    (m: string) => `\\[${m}\\]`,
+  ];
+
+  it("round-trips unlisted commands in every kind of span, written with one or two backslashes", () => {
+    fc.assert(
+      fc.property(
+        fc.array(fc.tuple(fc.constantFrom(...names), fc.constantFrom("{x}", "_1", " ", "^2", "(y)")), { minLength: 1, maxLength: 6 }),
+        fc.nat(wrap.length - 1),
+        (items, which) => {
+          const math = items.map(([cmd, tail]) => `\\${cmd}${tail}`).join(" ");
+          const text = `Say ${wrap[which]!(math)} now.`;
+          const doubled = JSON.stringify({ q: text });
+          const single = doubled.split("\\\\").join("\\");
+          expect(extractJson(doubled)).toEqual({ q: text });
+          expect(extractJson(single)).toEqual({ q: text });
+        },
+      ),
+    );
+  });
+
+  it("still reads a real tab or newline in prose around a span", () => {
+    expect(extractJson(String.raw`{"q":"a\tb $\tau$ c\nNext"}`)).toEqual({ q: "a\tb $\\tau$ c\nNext" });
+  });
+});

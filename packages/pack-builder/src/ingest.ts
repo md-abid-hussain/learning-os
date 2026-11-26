@@ -71,6 +71,8 @@ export interface Material {
   batches: string[][];
   /** The request parts for some units, as delimited data. */
   partsFor(unitIds: string[]): Part[];
+  /** The text of a text unit; undefined for pages and PDF parts. */
+  textFor(unitId: string): string | undefined;
 }
 
 /**
@@ -154,6 +156,10 @@ export async function buildMaterial(sources: SourceInput[], limits: BuildLimits)
     descriptors,
     units,
     batches,
+    textFor(unitId) {
+      const body = bodies.get(unitId)?.body;
+      return typeof body === "string" ? body : undefined;
+    },
     partsFor(unitIds) {
       return unitIds.flatMap((unitId) => {
         const unit = byUnit.get(unitId);

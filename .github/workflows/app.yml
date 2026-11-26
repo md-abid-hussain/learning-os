@@ -37,6 +37,13 @@ jobs:
             echo "A development-only route or App Check debug code is in the production bundle"; exit 1
           fi
       - name: Extension production manifest has no local address
+        env:
+          VITE_WEB_APP_URL: https://learning-os-ai.web.app
+          VITE_FIREBASE_API_KEY: ci
+          VITE_FIREBASE_AUTH_DOMAIN: ci
+          VITE_FIREBASE_PROJECT_ID: ci
+          VITE_FIREBASE_APP_ID: ci
+          VITE_FIREBASE_MESSAGING_SENDER_ID: ci
         run: |
           pnpm --filter @learning-os/extension build
           if grep -q localhost apps/extension/dist/manifest.json; then

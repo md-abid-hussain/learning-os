@@ -64,9 +64,9 @@ function PracticeSession({ setId }: { setId: string | undefined }) {
   return (
     <div className="flex max-w-[720px] flex-col gap-5">
       <div className="flex items-center justify-between text-small text-ink-2">
-        <span>
+        <h1 className="font-sans text-small font-normal">
           {set.title} · question {at + 1} of {set.questions.length}
-        </span>
+        </h1>
       </div>
       <div className="h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
         <div className="h-full rounded-full bg-ink transition-[width]" style={{ width: `${(at / set.questions.length) * 100}%` }} />
@@ -132,10 +132,14 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
   const written = question.type === "short" || question.type === "long";
   const locked = outcome !== null || shown;
   const why = useMemo(() => whyFor(pack, question), [pack, question]);
-  // The draft of a written answer is kept while the question is open (including when nothing could mark it) and dropped once it is settled.
+  // The draft of a written answer is kept while the question is open (including when nothing could mark it, and while a
+  // low-confidence grade waits to be accepted) and dropped only once the grade is written: see `clearDraft`.
   useEffect(() => {
-    if (written) writeDraft(uid, pack.id, question.id, locked ? "" : text);
+    if (written && !locked) writeDraft(uid, pack.id, question.id, text);
   }, [text, locked]); // eslint-disable-line react-hooks/exhaustive-deps
+  const clearDraft = () => {
+    if (written) writeDraft(uid, pack.id, question.id, "");
+  };
 
   const log = (type: "answered" | "hint_used" | "solution_viewed", extra: { outcome?: Outcome; confidence?: number; ranOn?: "device" | "cloud" } = {}) =>
     record({ conceptId, questionId: question.id, type, ...(extra.outcome ? { outcome: extra.outcome } : {}), ...(extra.confidence !== undefined ? { confidence: extra.confidence } : {}), ...(extra.ranOn ? { ranOn: extra.ranOn } : {}), durationMs: Date.now() - started.current });
@@ -174,15 +178,20 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
     if (grade) {
       setOutcome(grade.outcome);
       // The grade is written once it is settled: a low-confidence one waits for the learner to accept or ask the cloud.
-      if (!grade.lowConfidence) void log("answered", { outcome: grade.outcome, confidence: grade.confidence, ranOn: grade.ranOn });
-      else pending.current = { outcome: grade.outcome, confidence: grade.confidence, ranOn: grade.ranOn };
+      if (!grade.lowConfidence) {
+        void log("answered", { outcome: grade.outcome, confidence: grade.confidence, ranOn: grade.ranOn });
+        clearDraft();
+      } else pending.current = { outcome: grade.outcome, confidence: grade.confidence, ranOn: grade.ranOn };
     }
   };
   const pending = useRef<{ outcome: Outcome; confidence: number; ranOn?: "device" | "cloud" } | null>(null);
   const flush = () => {
     const waiting = pending.current;
     pending.current = null;
-    if (waiting) void log("answered", waiting);
+    if (waiting) {
+      void log("answered", waiting);
+      clearDraft();
+    }
   };
   // Leaving the question by any route writes the grade that was waiting.
   const flushRef = useRef(flush);
@@ -195,6 +204,7 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
       pending.current = null;
       setOutcome(grade.outcome);
       void log("answered", { outcome: grade.outcome, confidence: grade.confidence, ranOn: grade.ranOn });
+      clearDraft();
       announce("Checked in the cloud.");
     }
   };
@@ -226,13 +236,15 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
     if (!chosen) return setDeviceHint("none");
     if (chosen.rung !== null) setRevealed(chosen.rung + 1);
     setDeviceHint({ text: chosen.text, trace: chosen.fellBack ? null : trace });
-    // A hint asked for after the answer was settled must not count against the next attempt at this question.
+    // A hint asked for after the answer was settled is a study aid, not part of an attempt: the answer is already written, so
+    // there is no credit left for it to lower, and it must not count against the next attempt at this question (S3.5).
     if (!settled) void log("hint_used", chosen.fellBack ? {} : { ranOn: trace?.target });
     announce("Hint ready.");
   };
 
   const showAnswer = () => {
     flush();
+    clearDraft();
     setShown(true);
     setOutcome("incorrect");
     void log("solution_viewed");
@@ -269,7 +281,7 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
                     wrong && "border-danger",
                   )}
                 >
-                  <span className="grid size-6 shrink-0 place-items-center rounded-full bg-surface-2 font-mono text-mono">{optionLetter(i)}</span>
+                  <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-full bg-surface-2 font-mono text-mono">{optionLetter(i)}</span>
                   <span className="min-w-0 flex-1">
                     <Markdown inline>{o}</Markdown>
                   </span>

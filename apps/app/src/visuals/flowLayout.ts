@@ -19,7 +19,7 @@ export type FlowDirection = "LR" | "TB";
 /** Wider than this left to right and the picture has to shrink until its text is unreadable, so it is laid out top to bottom instead. */
 export const MAX_LR_WIDTH = 760;
 
-export function layoutFlow(block: Pick<FlowBlock, "layout" | "nodes" | "edges">): { nodes: PlacedNode[]; width: number; height: number; direction: FlowDirection } {
+export function layoutFlow(block: Pick<FlowBlock, "layout" | "nodes" | "edges">, force?: FlowDirection): { nodes: PlacedNode[]; width: number; height: number; direction: FlowDirection } {
   if (block.layout === "radial") {
     const [center, ...rest] = block.nodes;
     const radius = Math.max(220, rest.length * 34);
@@ -44,6 +44,7 @@ export function layoutFlow(block: Pick<FlowBlock, "layout" | "nodes" | "edges">)
     const graph = g.graph();
     return { nodes, width: graph.width ?? 0, height: graph.height ?? 0, direction: rankdir };
   };
+  if (force) return place(force);
   const across = place("LR");
   return across.width > MAX_LR_WIDTH ? place("TB") : across;
 }
