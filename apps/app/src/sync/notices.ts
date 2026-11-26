@@ -31,6 +31,14 @@ export function noticesFor(result: Pick<RecordSyncResult, "replaced" | "held" | 
   return out;
 }
 
+/** A session document this version cannot read was set aside: the rest of the history keeps downloading. Said once per page load. */
+let unreadableTold = false;
+export function announceUnreadableSession(): void {
+  if (unreadableTold) return;
+  unreadableTold = true;
+  toast("Some study history from another device could not be read by this version of Learning OS. It is kept, and tried again after a day. Updating the app may fix it.");
+}
+
 const told = new Set<string>();
 
 /** Show what a round should say, as toasts. */
