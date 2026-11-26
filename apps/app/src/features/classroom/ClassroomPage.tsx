@@ -201,8 +201,8 @@ export function Component() {
   return (
     <div className="flex flex-col gap-6">
       <Reveal as="header" className="flex flex-col gap-2">
-        <h1 className="font-serif text-h2 sm:text-h1">Classroom</h1>
-        <p className="text-body text-ink-2">Share a course as a class, hand out units and tests, and see how everyone is doing.</p>
+        <h1 className="font-serif text-h2">Classroom</h1>
+        <p className="text-body text-ink-2">{current && !isStaff(current.role) ? "Your units and tests from your teacher." : "Share a course as a class, hand out units and tests, and see how everyone is doing."}</p>
       </Reveal>
       {status === "loading" && <div className="h-24 animate-pulse rounded-card bg-surface-2" aria-hidden />}
       {status === "error" && (
