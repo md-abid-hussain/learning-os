@@ -46,6 +46,8 @@ export const SectionSchema = z.object({
     .array(z.object({ problem: text, steps: z.array(text).min(1).max(20) }))
     .max(4)
     .default([]),
+  /** What a learner should be able to say about the concept. Asked for in the same call as the explanations; cleaned when the pack is assembled. */
+  keyPoints: z.array(text).max(12).default([]),
 });
 export type SectionOutput = z.infer<typeof SectionSchema>;
 
