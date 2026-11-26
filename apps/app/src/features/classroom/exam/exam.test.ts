@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Question } from "@learning-os/schema";
 import { finishAttempt, isOver, lockAttempt, rememberReview, saveAnswer, setFlag, startAttempt, submitAttempt, syncAttempt, testQuestions } from "./attempt";
 import { MemoryExamStore, newAttempt, type StoredTest } from "./local";
-import { resultsReleased, scoreTest, validMark, weakestConcept } from "./scoring";
+import { resultsReleased, scoreTest, submittedNote, validMark, weakestConcept } from "./scoring";
 import { autoPlan, bank, clampPlan, estimateMinutes, marksOf, pickQuestions, planTotal } from "./select";
 import { toSubmission } from "./tests";
 import { buildQueue } from "./queue";
@@ -99,6 +99,14 @@ describe("scoring", () => {
     expect(resultsReleased(base, done)).toBe(true);
     expect(resultsReleased({ ...base, now: 50 }, done)).toBe(false);
     expect(resultsReleased({ ...base, showResults: false }, done)).toBe(false);
+  });
+
+  it("tells a learner on a closed test that the teacher's check is pending, and promises nothing before it closes", () => {
+    const waiting = scoreTest(qs, { w1: "x" });
+    const base = { now: 200, closesAt: 100, showResults: true };
+    expect(submittedNote(base, waiting, "Nov 28")).toMatch(/Marks pending your teacher's check/);
+    expect(submittedNote({ ...base, now: 50 }, waiting, "Nov 28")).toMatch(/after the test closes on Nov 28/);
+    expect(submittedNote({ ...base, showResults: false }, waiting, "Nov 28")).toBe("Your teacher will share results with you.");
   });
 
   it("names the concept with the lowest share of marks, or none when nothing was lost", () => {

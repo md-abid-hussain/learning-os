@@ -13,7 +13,7 @@ vi.mock("./firestoreTransport", () => ({ createFirestoreTransport: () => ({}) })
 vi.mock("./recordRemote", () => ({ createRecordRemote: () => ({}) }));
 vi.mock("./recordSync", () => ({ syncRecords: async () => ({ pulled: 0, pushed: 0, failed: 0, skipped: 0, held: 0, replaced: [], heldReplaced: [], tooLarge: [] }) }));
 vi.mock("./notices", () => ({ announceRecordRound: () => undefined }));
-vi.mock("@learning-os/learner-model", () => ({ syncOnce: async () => ({}), systemClock: {} }));
+vi.mock("@learning-os/learner-model", () => ({ syncOnce: vi.fn(async () => ({})), systemClock: {} }));
 
 import { createForceGate, FORCE_MIN_GAP_MS, whileLeader } from "./learnerSync";
 
@@ -144,6 +144,29 @@ describe("one tab syncs at a time", () => {
     await settle();
     expect(warn).not.toHaveBeenCalled();
     expect(setState).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+});
+
+describe("the sign-in token before a round", () => {
+  it("no round writes until the token is ready, and the next round does once it is", async () => {
+    const { syncOnce } = await import("@learning-os/learner-model");
+    vi.mocked(syncOnce).mockClear();
+    vi.stubGlobal("navigator", { onLine: true });
+    vi.stubGlobal("BroadcastChannel", undefined);
+    let ready = false;
+    const tokenReady = vi.fn(async () => ready);
+    const { startLearnerSync, stopLearnerSync, requestSync } = await import("./learnerSync");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    startLearnerSync({} as never, "tok1", tokenReady);
+    await settle();
+    expect(tokenReady).toHaveBeenCalled();
+    expect(syncOnce).not.toHaveBeenCalled(); // the first round was refused before it wrote anything
+    ready = true;
+    await requestSync({ force: true });
+    await settle();
+    expect(syncOnce).toHaveBeenCalled();
+    stopLearnerSync();
     warn.mockRestore();
   });
 });
