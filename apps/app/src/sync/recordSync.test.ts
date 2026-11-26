@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { LearningOsDB, type CourseRow } from "@/data/db";
 import { editNote, removeNote, saveNote } from "@/data/notes";
 import { readSearchEntry, saveSearchEntry } from "@/data/searchEntry";
-import { collectLocal, PASSAGES_PER_CHUNK, syncRecords, type RecordRemote, type RemoteRecord } from "./recordSync";
+import { chunkSpan, collectLocal, isLegacyChunk, PASSAGES_PER_CHUNK, syncRecords, type RecordRemote, type RemoteRecord } from "./recordSync";
 import linear from "../../../../samples/packs/linear-equations-argon.pack.json";
 
 /** An in-memory stand-in for `users/{uid}/records` that applies the rules' clock check, with a server clock that ticks once per write. */
@@ -297,5 +297,128 @@ describe("records sync", () => {
       ),
       { numRuns: 25 },
     );
+  });
+
+  it("property: two devices writing the same record in the same millisecond with different bodies converge", async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.string({ minLength: 1, maxLength: 8 }), fc.string({ minLength: 1, maxLength: 8 }), fc.boolean(), async (t1, t2, xFirst) => {
+        const server = fakeServer();
+        const x = open("tx");
+        const y = open("ty");
+        // Both clocks read the same millisecond, so both uploads carry the same rev.
+        const same = { now: () => 50_000 };
+        try {
+          await x.courses.put(course("c1", { title: t1 }));
+          await y.courses.put(course("c1", { title: t2 }));
+          const [first, second] = xFirst ? [x, y] : [y, x];
+          await syncRecords(first, "u1", server.remote, same);
+          await syncRecords(second, "u1", server.remote, same);
+          for (let i = 0; i < 3; i++) {
+            await syncRecords(x, "u1", server.remote, opts());
+            await syncRecords(y, "u1", server.remote, opts());
+          }
+          expect((await x.courses.get("c1"))?.title).toBe((await y.courses.get("c1"))?.title);
+        } finally {
+          await x.delete();
+          await y.delete();
+        }
+      }),
+      { numRuns: 20 },
+    );
+  });
+
+  it("property: passages with gaps in their order reach the other device exactly, and a re-ingest (ords 0..m-1, which is how a source's passages are replaced) keeps them exact", async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        fc.uniqueArray(fc.integer({ min: 0, max: 200 }), { minLength: 1, maxLength: 90 }),
+        fc.integer({ min: 0, max: 120 }),
+        async (ords, m) => {
+          const server = fakeServer();
+          const x = open("gx");
+          const y = open("gy");
+          try {
+            await x.sources.put({ id: "s1", kind: "note", title: "S", keyTerms: [], passageCount: ords.length, status: "ready", createdAt: 1 });
+            await x.passages.bulkPut(ords.map((o) => passage("s1", o)));
+            await syncRecords(x, "u1", server.remote, opts());
+            await syncRecords(y, "u1", server.remote, opts());
+            const view = async (d: LearningOsDB) => (await d.passages.where("sourceId").equals("s1").toArray()).map((p) => p.ord).sort((a, b) => a - b);
+            expect(await view(y)).toEqual(await view(x));
+            // Re-ingest: every passage of the source is replaced by a fresh, gap-free 0..m-1 (library ingest does exactly this).
+            await x.passages.where("sourceId").equals("s1").delete();
+            await x.passages.bulkPut(Array.from({ length: m }, (_, i) => passage("s1", i)));
+            await syncRecords(x, "u1", server.remote, opts());
+            await syncRecords(y, "u1", server.remote, opts());
+            expect(await view(y)).toEqual(await view(x));
+          } finally {
+            await x.delete();
+            await y.delete();
+          }
+        },
+      ),
+      { numRuns: 25 },
+    );
+  });
+
+  it("a chunk cut by an older version (by position) never replaces passages beyond its own span", () => {
+    // Old cut: ords 50..89 as chunk 1. New buckets own whole spans; old ones only what they cover.
+    const old = Array.from({ length: 40 }, (_, i) => ({ ord: 50 + i }));
+    expect(chunkSpan(1, old)).toEqual([50, 90]);
+    expect(chunkSpan(1, Array.from({ length: 10 }, (_, i) => ({ ord: 40 + i * 3 })))).toEqual([40, 80]);
+    // An old chunk that sits inside one bucket after a previous one reached into it: never below its own first passage.
+    expect(chunkSpan(1, Array.from({ length: 20 }, (_, i) => ({ ord: 50 + i })))).toEqual([50, 80]);
+    expect(isLegacyChunk(0, [{ ord: 0 }, { ord: 45 }])).toBe(true);
+    expect(isLegacyChunk(1, [{ ord: 50 }])).toBe(false);
+  });
+
+  it("never overwrites a record a newer version of the app wrote that this one cannot read, and says it held the edit", async () => {
+    const { docs, remote } = fakeServer();
+    await a.courses.put(course("c1", { title: "Mine" }));
+    await syncRecords(a, "u1", remote, opts());
+    // A newer app version writes a shape this one cannot read, with a newer clock.
+    const newer = { ...JSON.parse(docs.get("course~c1")!.body), title: 42, futureField: true };
+    await remote.push({ key: "course~c1", kind: "course", ref: "c1", body: JSON.stringify(newer), rev: (docs.get("course~c1")!.rev) + 100 });
+    const before = docs.get("course~c1")!.body;
+    // Pulled and left alone; then the learner edits the course here.
+    expect((await syncRecords(a, "u1", remote, opts())).skipped).toBe(1);
+    await a.courses.put(course("c1", { title: "Edited here" }));
+    const round = await syncRecords(a, "u1", remote, opts());
+    expect(round).toMatchObject({ pushed: 0, held: 1 });
+    expect(docs.get("course~c1")!.body).toBe(before);
+    // Deleting it here does not delete the server's newer version either.
+    await a.courses.delete("c1");
+    await syncRecords(a, "u1", remote, opts());
+    expect(docs.get("course~c1")!.deleted).toBeFalsy();
+    // Once the server holds a version this app can read again (here: written by a device that reads it), sync carries on.
+    await remote.push({ key: "course~c1", kind: "course", ref: "c1", body: JSON.stringify(course("c1", { title: "Readable" })), rev: docs.get("course~c1")!.rev + 1 });
+    await syncRecords(a, "u1", remote, opts());
+    expect((await a.courses.get("c1"))?.title).toBe("Readable");
+  });
+
+  it("moving from old position-cut chunks loses no passages (old chunk0 = 0..29 and 40..49, old chunk1 = 50..69)", async () => {
+    const { docs, remote } = fakeServer();
+    const ords = [...Array.from({ length: 30 }, (_, i) => i), ...Array.from({ length: 30 }, (_, i) => 40 + i)];
+    const rows = ords.map((o) => passage("s1", o));
+    // What an older app uploaded for this source: chunks cut by position, 40 at a time.
+    await remote.push({ key: "source~s1", kind: "source", ref: "s1", body: JSON.stringify({ id: "s1", kind: "note", title: "S", keyTerms: [], passageCount: ords.length, status: "ready", createdAt: 1 }), rev: 1 });
+    await remote.push({ key: "chunk~s1~0", kind: "chunk", ref: "0", parent: "s1", body: JSON.stringify(rows.slice(0, 40)), rev: 2 });
+    await remote.push({ key: "chunk~s1~1", kind: "chunk", ref: "1", parent: "s1", body: JSON.stringify(rows.slice(40)), rev: 3 });
+    await syncRecords(a, "u1", remote, opts());
+    expect((await a.passages.where("sourceId").equals("s1").toArray()).map((p) => p.ord).sort((x, y) => x - y)).toEqual(ords);
+    // And after this device re-cuts and uploads, another device gets all of them too.
+    await syncRecords(b, "u1", remote, opts());
+    expect((await b.passages.where("sourceId").equals("s1").toArray()).map((p) => p.ord).sort((x, y) => x - y)).toEqual(ords);
+    expect(docs.get("chunk~s1~0")?.deleted).toBeFalsy();
+  });
+
+  it("never sends a deletion marker for a chunk key last seen in the old form", async () => {
+    const { docs, remote } = fakeServer();
+    const rows = [80, 81, 82].map((o) => passage("s1", o));
+    await remote.push({ key: "source~s1", kind: "source", ref: "s1", body: JSON.stringify({ id: "s1", kind: "note", title: "S", keyTerms: [], passageCount: 3, status: "ready", createdAt: 1 }), rev: 1 });
+    // An old chunk numbered 1 holding ords 80..82 (bucket 2 in the new form).
+    await remote.push({ key: "chunk~s1~1", kind: "chunk", ref: "1", parent: "s1", body: JSON.stringify(rows), rev: 2 });
+    await syncRecords(a, "u1", remote, opts());
+    await syncRecords(a, "u1", remote, opts());
+    expect(docs.get("chunk~s1~1")?.deleted).toBeFalsy();
+    expect(docs.has("chunk~s1~2")).toBe(true);
   });
 });

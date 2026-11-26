@@ -5,14 +5,14 @@ import { defineConfig, loadEnv, type Plugin } from "vite";
 import { connectableMatches } from "./src/origins";
 
 /** Writes the built manifest with `externally_connectable` set from `VITE_WEB_APP_URL` (see src/origins.ts). */
-function manifestOrigins(webAppUrl: string | undefined): Plugin {
+function manifestOrigins(webAppUrl: string | undefined, production: boolean): Plugin {
   return {
     name: "manifest-origins",
     apply: "build",
     writeBundle(options) {
       const file = resolve(options.dir ?? "dist", "manifest.json");
       const manifest = JSON.parse(readFileSync(file, "utf8")) as { externally_connectable?: { matches: string[] } };
-      manifest.externally_connectable = { matches: connectableMatches(webAppUrl) };
+      manifest.externally_connectable = { matches: connectableMatches(webAppUrl, { production }) };
       writeFileSync(file, `${JSON.stringify(manifest, null, 2)}
 `);
     },
@@ -25,7 +25,7 @@ function manifestOrigins(webAppUrl: string | undefined): Plugin {
  * `pnpm build` is the production build; `pnpm build:dev` (mode development) keeps the App Check debug path for local testing.
  */
 export default defineConfig(({ mode }) => ({
-  plugins: [react(), manifestOrigins(loadEnv(mode, process.cwd(), "VITE_").VITE_WEB_APP_URL)],
+  plugins: [react(), manifestOrigins(loadEnv(mode, process.cwd(), "VITE_").VITE_WEB_APP_URL, mode === "production")],
   base: "./",
   build: {
     target: "esnext",
