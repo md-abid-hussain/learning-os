@@ -244,6 +244,30 @@ describe("the same account publishing from two devices", () => {
   });
 });
 
+describe("a draft whose chunks were cleared by another run", () => {
+  it("is not published, even though its version document is still there", async () => {
+    const pack = packOf();
+    const repo = memoryRepo([pack]);
+    const original = fake.docs.set.bind(fake.docs);
+    let done = false;
+    fake.docs.set = (k, v) => {
+      const out = original(k, v);
+      if (!done && k === path(pack, "versions", "1") && v.data.status === "draft") {
+        done = true;
+        // Draft cleanup by another run deletes chunks first and the version document last.
+        setTimeout(() => {
+          for (const key of [...fake.docs.keys()]) if (key.startsWith(path(pack, "versions", "1", "chunks") + "/")) fake.docs.delete(key);
+        }, 4);
+      }
+      return out;
+    };
+    fake.state.yieldMs = 2;
+    await expect(publishPack(depsFor("ann", repo.repo, { timeoutMs: 2000 }), W, pack.id)).rejects.toMatchObject({ code: "stale" });
+    fake.docs.set = original;
+    expect(fake.docs.get(path(pack, "versions", "1"))?.data.status).toBe("draft");
+  });
+});
+
 describe("a publish commit that times out", () => {
   it("adopts the version when the commit landed but the answer was late, and saves it locally", async () => {
     const pack = packOf();

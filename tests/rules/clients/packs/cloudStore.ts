@@ -235,7 +235,7 @@ export async function publishPack(deps: PackStoreDeps, workspaceId: string, pack
     await flush();
 
     // Between the draft writes and the publish, another publisher may have removed or replaced our draft: look again.
-    await verifyDraft(versionRef, uid, draftStamp, timeoutMs);
+    await verifyDraft(versionRef, uid, draftStamp, built, timeoutMs);
 
     // Step 2: publish the version and move the pack to it, in one transaction that re-reads the draft and the pack.
     const publishVersion = { status: "published", checksum, publishedAt: serverTimestamp() };
@@ -320,14 +320,23 @@ function stampOf(draft: { exists(): boolean; get(field: string): unknown }, uid:
 }
 
 /**
- * Our draft is still there, still ours, and is the one we made (same creation stamp). Chunks are not read back: a draft made
- * again by another run has another stamp, and another account cannot take a draft over (createdBy cannot change).
+ * Our draft is still there, is the one we made (same creation stamp), and still has every chunk we wrote. The chunks are read
+ * back because another run may have cleared them (draft cleanup deletes chunks before the version document), which the stamp
+ * alone does not show. The stamp is checked again inside the publish transaction.
  */
-async function verifyDraft(versionRef: ReturnType<typeof doc>, uid: string, stamp: number | undefined, timeoutMs: number): Promise<void> {
+async function verifyDraft(
+  versionRef: ReturnType<typeof doc>,
+  uid: string,
+  stamp: number | undefined,
+  built: readonly { id: string; checksum: string }[],
+  timeoutMs: number,
+): Promise<void> {
+  const stale = () => new PackStoreError("stale", "Someone else changed this version while it was being published. Try again.");
   const draft = await bounded(getDocFromServer(versionRef), timeoutMs);
-  if (!draft.exists() || draft.get("status") !== "draft" || stamp === undefined || stamp < 0 || stampOf(draft, uid) !== stamp) {
-    throw new PackStoreError("stale", "Someone else changed this version while it was being published. Try again.");
-  }
+  if (!draft.exists() || draft.get("status") !== "draft" || stamp === undefined || stamp < 0 || stampOf(draft, uid) !== stamp) throw stale();
+  const chunks = await bounded(getDocsFromServer(collection(versionRef, "chunks")), timeoutMs);
+  const have = new Map(chunks.docs.map((d) => [d.id, d.get("checksum") as string | undefined]));
+  if (!built.every((c) => have.get(c.id) === c.checksum)) throw stale();
 }
 
 /** After a timeout: look up to three times, waiting longer each time, for our version to show up as published. */
