@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { CountUp, SpotlightCard } from "@/components/fx";
 import { Button } from "@/components/ui/button";
 import { formatMs } from "@/features/route/model";
-import { getKernelStore, useRuntime } from "@/kernel/runtime";
+import { getKernelStore, getModelRoutes, useRuntime } from "@/kernel/runtime";
 import type { StoredTrace } from "@/kernel/kernelStore";
 import { cn } from "@/lib/utils";
 import { COST_ASSUMPTION, formatMicros } from "../lib/costModel";
@@ -134,6 +134,28 @@ export function UsageTab() {
           <p className="text-small text-ink-2">{COST_ASSUMPTION}</p>
         </>
       )}
+      {import.meta.env.DEV && <CloudRoutes />}
     </div>
+  );
+}
+
+/** Development only: which project and model each cloud class uses right now ("credits" is the quota project). */
+function CloudRoutes() {
+  const routes = getModelRoutes();
+  if (!routes) return null;
+  return (
+    <section aria-label="Cloud routes" className="flex flex-col gap-1.5 rounded-card border border-dashed border-line p-4 text-small">
+      <h2 className="font-medium">Cloud routes (development)</h2>
+      <ul className="flex flex-col gap-1">
+        {Object.entries(routes).map(([cls, r]) => (
+          <li key={cls} className="flex flex-wrap gap-x-3 font-mono text-mono">
+            <span className="w-24 text-ink-2">{cls}</span>
+            <span className={r.project === "credits" ? "text-cloud" : "text-ink-2"}>{r.project}</span>
+            <span>{r.model}</span>
+            {r.fallbackFrom && <span className="text-ink-2">(stands in for {r.fallbackFrom})</span>}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

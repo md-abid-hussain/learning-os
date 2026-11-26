@@ -11,7 +11,8 @@ import {
   type Task,
   type Trace,
 } from "@learning-os/kernel";
-import { getCreditsAI, getServices } from "@/auth/firebase";
+import { getCreditsAI, getServices, quotaRouteAll } from "@/auth/firebase";
+import { setProjectLookup } from "./routeProject";
 import { announce } from "./live";
 import { isPhoneDevice } from "./platform";
 import { createFirebaseAdapter, type FirebaseAdapter } from "./firebaseAdapter";
@@ -279,7 +280,7 @@ export function getKernel(): Kernel | null {
   if (kernel) return kernel;
   const services = getServices();
   if (!services) return null;
-  adapter = createFirebaseAdapter(services.ai, currentModels, { creditsAi: getCreditsAI() ?? undefined });
+  adapter = createFirebaseAdapter(services.ai, currentModels, { creditsAi: getCreditsAI() ?? undefined, routeAllToCredits: quotaRouteAll });
   // Remote Config (model names, start switches) loads in the background; until it does, the code defaults apply.
   void loadRemoteSettings();
   const raw = createKernel({
@@ -343,6 +344,11 @@ async function restoreFromDevice(): Promise<void> {
   set({ traces: [...state.traces, ...restored].sort((a, b) => b.startedAt - a.startedAt).slice(0, 50) });
   syncQueue();
   if (state.online) void drainQueue();
+}
+
+// The route chip and the Lab say "credits" for a cloud result the credits project served (development only).
+if (import.meta.env.DEV) {
+  setProjectLookup((trace) => (trace.target !== "cloud" || trace.modelClass === "device" ? null : adapter?.routes()[trace.modelClass]?.project === "credits" ? "credits" : null));
 }
 
 /** Which project and model each cloud class uses right now. Null until Firebase is configured. */
