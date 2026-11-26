@@ -1,7 +1,7 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { useMemo } from "react";
 import { toast } from "sonner";
-import { db, type NoteRow } from "@/data/db";
+import { db, personalDb, type NoteRow } from "@/data/db";
 import { NoteTooLongError, removeNote, restoreNote, saveNote, type NewNote } from "@/data/notes";
 
 /** Where a note made on a unit's screen belongs: its course and unit, with titles copied in. `undefined` while loading. */
@@ -24,12 +24,12 @@ export function useUnitLinks(packId: string, unitTitle: string): Pick<NewNote, "
 
 /** This concept's notes on this device, live. `undefined` while the first read is pending. */
 export function useConceptNotes(packId: string, conceptId: string): NoteRow[] | undefined {
-  return useLiveQuery(() => db.notes.where("conceptId").equals(conceptId).filter((n) => n.packId === packId).toArray(), [packId, conceptId]);
+  return useLiveQuery(() => personalDb.notes.where("conceptId").equals(conceptId).filter((n) => n.packId === packId).toArray(), [packId, conceptId]);
 }
 
 /** Every note on this device, live. `undefined` while the first read is pending. */
 export function useAllNotes(): NoteRow[] | undefined {
-  return useLiveQuery(() => db.notes.toArray(), []);
+  return useLiveQuery(() => personalDb.notes.toArray(), []);
 }
 
 /** Course titles on this device, for grouping notes under a course's current name. */
