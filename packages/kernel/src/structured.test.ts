@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import fc from "fast-check";
 import { z } from "zod";
 import { StructuredOutputError, createKernel, extractJson, looksTruncated, runStructured } from "./index";
 import { createFakeAdapter, testEnv } from "./testing";
@@ -20,12 +21,18 @@ describe("extractJson", () => {
     ["array", "[1,2,3]", [1, 2, 3]],
     ["prose with braces before the JSON", 'Use {name} like so. {"a":1}', { a: 1 }],
     ["prose with brackets before the object", 'See [1]. {"a":1}', { a: 1 }],
-    ["an unclosed brace before the JSON", '{ oops {"a":1}', { a: 1 }],
+    ["an unclosed brace in prose before the JSON", 'Oops { then {"a":1}', { a: 1 }],
   ])("%s", (_n, text, expected) => expect(extractJson(text)).toEqual(expected));
 
   it("returns undefined when there is no JSON", () => {
     expect(extractJson("no json here")).toBeUndefined();
     expect(extractJson('{"a":')).toBeUndefined();
+  });
+
+  it("never returns an inner fragment of a reply that starts as JSON but is cut off or broken", () => {
+    expect(extractJson('{"value":12,"unit":"m","steps":[{"value":5},{"value":7,"re')).toBeUndefined();
+    expect(extractJson('{"criteria":[{"id":"a","marks":1,"reason":"x"},]}')).toBeUndefined();
+    expect(extractJson('```json\n{"a":[{"b":1},{"b"\n')).toBeUndefined();
   });
 
   it("detects an output cut off before it closed", () => {
@@ -93,5 +100,35 @@ describe("runStructured", () => {
     const kernel = createKernel({ adapter, env: () => testEnv(), limits: { buckets: false, retry: false } });
     await expect(runStructured(kernel, { kind: "classify", parts }, Shape)).rejects.toThrow("offline");
     expect(adapter.calls).toHaveLength(1);
+  });
+});
+
+describe("extractJson with LaTeX the model wrote with a single backslash (MD-393)", () => {
+  const commands = ["text", "frac", "beta", "nabla", "right", "neq", "rho", "tau", "bar", "times", "to", "nu", "begin", "textbf", "theta", "left", "alpha", "sqrt", "sum", "mathbf", "(", "[", ","];
+
+  it.each([
+    String.raw`\text{m/s}`,
+    String.raw`\frac{a}{b}`,
+    String.raw`\beta + \nabla f \right)`,
+  ])("keeps %s", (math) => {
+    // The device wrote one backslash, as a person would: {"explanation":"$\text{m/s}$"}
+    expect(extractJson(`{"explanation":"$${math}$"}`)).toEqual({ explanation: `$${math}$` });
+  });
+
+  it("still reads real escapes and already-doubled backslashes", () => {
+    expect(extractJson(String.raw`{"a":"line1\nline2\ttab \"q\" é \\frac"}`)).toEqual({ a: 'line1\nline2\ttab "q" é \\frac' });
+    expect(extractJson(String.raw`{"a":"\\text{x}"}`)).toEqual({ a: "\\text{x}" });
+  });
+
+  it("round-trips any run of LaTeX commands, written with one or two backslashes", () => {
+    fc.assert(
+      fc.property(fc.array(fc.tuple(fc.constantFrom(...commands), fc.constantFrom("{x}", "_1", " ", "^2", "")), { minLength: 1, maxLength: 8 }), (items) => {
+        const math = items.map(([cmd, tail]) => `\\${cmd}${tail}`).join(" ");
+        const doubled = JSON.stringify({ q: math });
+        const single = doubled.split("\\\\").join("\\");
+        expect(extractJson(doubled)).toEqual({ q: math });
+        expect(extractJson(single)).toEqual({ q: math });
+      }),
+    );
   });
 });

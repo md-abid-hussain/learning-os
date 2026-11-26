@@ -1,3 +1,4 @@
+import { isAllowedSender } from "./origins";
 import { answerExternal, updateInbox } from "./capture/inbox";
 import { captureTab } from "./capture/tab";
 import { MENU, PENDING_KEY, actionForMenu, toPending } from "./request";
@@ -38,7 +39,12 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
  * The web app pulls captures from the inbox (`inbox.list`, `inbox.get`, `inbox.ack`). Only the origins in the manifest's
  * `externally_connectable` can reach this, and the message is checked before anything is read. Nothing is pushed out.
  */
-chrome.runtime.onMessageExternal.addListener((message, _sender, sendResponse) => {
+chrome.runtime.onMessageExternal.addListener((message, sender, sendResponse) => {
+  // The manifest already limits who can connect; the sender is checked again against that same list before anything is read.
+  if (!isAllowedSender(sender, chrome.runtime.getManifest().externally_connectable?.matches ?? [])) {
+    sendResponse({ ok: false, error: "bad-request" });
+    return false;
+  }
   void updateInbox((list) => {
     const { reply, inbox } = answerExternal(message, list, Date.now());
     sendResponse(reply);

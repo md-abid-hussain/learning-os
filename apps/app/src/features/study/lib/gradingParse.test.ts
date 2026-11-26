@@ -37,7 +37,8 @@ describe("grade parsing: prose around the JSON", () => {
   const prose = fc.string({ maxLength: 40 });
   it("reads the same grade whatever text surrounds it, even text with braces and brackets", () => {
     const text = JSON.stringify(body());
-    const noise = fc.oneof(prose, fc.constantFrom("Use {name} here. ", "See [1] and {x: 1}. ", "{ not json ", "Sure! ", "Grade ready ]"));
+    // Text that opens with a brace or bracket and does not parse is read as a cut-off reply, so prose before the JSON does not start with one.
+    const noise = fc.oneof(prose.filter((t) => !/^s*[{[]/.test(t)), fc.constantFrom("Use {name} here. ", "See [1] and {x: 1}. ", "Not { json ", "Sure! ", "Grade ready ]"));
     fc.assert(fc.property(noise, noise, fc.boolean(), (before, after, fenced) => {
       const wrapped = fenced ? `${before}\n\`\`\`json\n${text}\n\`\`\`\n${after}` : `${before} ${text} ${after}`;
       const result = parse(wrapped);

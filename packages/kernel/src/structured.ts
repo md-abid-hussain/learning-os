@@ -40,6 +40,14 @@ export function extractJson(text: string): unknown {
   const fence = /```(?:json)?\s*([\s\S]*?)```/i.exec(trimmed);
   const fenced = fence?.[1] ? tryParse(fence[1].trim()) : undefined;
   if (fenced?.ok) return fenced.value;
+  // Output that opens with a brace or bracket is the JSON itself, perhaps followed by prose. If that first value is cut off or
+  // does not parse, an inner object would only be a fragment of it: return nothing so the caller repairs.
+  const lead = trimmed.replace(/^```(?:json)?\s*/i, "");
+  if (/^[{[]/.test(lead)) {
+    const first = firstBalanced(lead, 0);
+    const parsed = first ? tryParse(first) : undefined;
+    return parsed?.ok ? parsed.value : undefined;
+  }
   let firstOther: { value: unknown } | undefined;
   for (const span of balancedSpans(trimmed, 16)) {
     const parsed = tryParse(span);
@@ -51,17 +59,50 @@ export function extractJson(text: string): unknown {
 }
 
 function tryParse(text: string): { ok: true; value: unknown } | { ok: false } {
-  try {
-    return { ok: true, value: JSON.parse(text) };
-  } catch {
-    return { ok: false };
+  // The repaired text first: `JSON.parse` reads "\text" as a tab, so a plain parse can succeed and still be wrong.
+  for (const attempt of [repairLatexEscapes(text), text]) {
+    try {
+      return { ok: true, value: JSON.parse(attempt) };
+    } catch {
+      // try the next one
+    }
   }
+  return { ok: false };
 }
 
 /** Whether the text opens a JSON object or array that is never closed: the signature of an output cut off at its limit. */
 export function looksTruncated(text: string): boolean {
   const start = text.search(/[{[]/);
   return start >= 0 && firstBalanced(text, start) === undefined;
+}
+
+/**
+ * LaTeX commands that start with a letter JSON reads as an escape (t, f, b, n, r): "\text" would parse as a tab and "text",
+ * "\frac" as a form feed and "rac". A small device model writes the single backslash a person would; this list tells those
+ * from a real escape such as "\n" before a word.
+ */
+const LATEX_COMMANDS = new Set([
+  "text", "textbf", "textit", "textrm", "textsf", "texttt", "textstyle", "tfrac", "tbinom", "tau", "theta", "times", "to", "tan", "tanh", "top", "triangle", "therefore", "tilde", "tag",
+  "frac", "forall", "flat", "fbox", "frown",
+  "beta", "bar", "begin", "big", "Big", "bigg", "Bigg", "bigcup", "bigcap", "bigoplus", "bigotimes", "bigvee", "bigwedge", "binom", "boldsymbol", "bf", "bm", "bot", "bowtie", "bullet", "backslash", "because", "between", "beth", "breve",
+  "nabla", "neq", "ne", "ni", "notin", "not", "nu", "newline", "nolimits", "norm", "ngeq", "nleq", "nmid", "nsubseteq", "nparallel", "nexists", "nless", "ngtr", "natural", "nearrow", "nwarrow", "nrightarrow", "nleftarrow",
+  "right", "rightarrow", "Rightarrow", "rho", "rangle", "rbrace", "rbrack", "rceil", "rfloor", "rm", "rVert", "rvert", "rightleftharpoons", "rightharpoonup", "Re",
+]);
+
+/**
+ * Double the single backslash of a LaTeX command, and of any other escape JSON does not have ("\l", "\(", "\,"), so the text
+ * parses as the model meant it. Real escapes (`\`, `\"`, `\/`, `\uXXXX`, a lone `\n`) stay.
+ */
+export function repairLatexEscapes(text: string): string {
+  return text.replace(/\\(?:(\\|"|\/|u[0-9a-fA-F]{4})|([A-Za-z]+)|([\s\S]))/g, (whole, keep: string | undefined, word: string | undefined) => {
+    if (keep !== undefined) return whole;
+    if (word !== undefined) {
+      if (LATEX_COMMANDS.has(word)) return "\\" + whole;
+      // A real escape followed by text ("\nNext") stays; a word that starts with any other letter is no escape at all.
+      return /^[bfnrt]/.test(word) ? whole : "\\" + whole;
+    }
+    return "\\" + whole;
+  });
 }
 
 function balancedSpans(text: string, limit: number): string[] {

@@ -131,7 +131,7 @@ export const MermaidBlockSchema = z.strictObject({
     .min(1)
     .refine((s) => bytes(s) <= BLOCK_CAPS.mermaidBytes, "source over 4 KB")
     .refine((s) => (MERMAID_DIAGRAMS as readonly string[]).includes(s.trimStart().split(/\s/, 1)[0] ?? ""), "diagram type not allowed")
-    .refine((s) => !/<\s*\/?\s*(script|iframe)|javascript\s*:|^\s*click\s|%%\{\s*init|\bon\w+\s*=/im.test(s), "script or click handlers are not allowed"),
+    .refine((s) => !/<\s*\/?\s*(script|iframe)|javascript\s*:|(?:^|;)\s*click\s|%%\{|@\{|url\s*\(|\bon\w+\s*=/im.test(s), "script, click handlers or url() are not allowed"),
 });
 
 // ------------------------------------------------------------------------------------------------ chart

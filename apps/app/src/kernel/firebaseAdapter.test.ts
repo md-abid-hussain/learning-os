@@ -421,6 +421,17 @@ describe("text to speech", () => {
   });
 });
 
+describe("grounded answers without grounding metadata (MD-392)", () => {
+  it("returns the text and no sources when the model searched but sent no grounding metadata", async () => {
+    streamChunks = [chunk([{ type: "text", text: "An answer with nothing behind it." }])];
+    finalResponse = { candidates: [{ content: { parts: [{ text: "An answer with nothing behind it." }] } }], functionCalls: () => undefined, text: () => "An answer with nothing behind it." };
+    const result = await createFirebaseAdapter(defaultAi, () => DEFAULT_MODELS).generate(cloudReq({ searchGrounding: true }));
+    expect(result.text).toBe("An answer with nothing behind it.");
+    expect(result.groundingSources).toBeUndefined();
+    expect(result.searchEntryPoint).toBeUndefined();
+  });
+});
+
 describe("URL context and empty answers (the research that came back empty with no sources and no error)", () => {
   it("sends the urlContext tool for a request that reads web pages", async () => {
     await createFirebaseAdapter(defaultAi, () => DEFAULT_MODELS).generate(cloudReq({ urlContext: true }));
