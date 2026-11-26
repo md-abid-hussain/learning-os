@@ -52,6 +52,8 @@ interface Known {
    * overwritten from here, even if it is edited on this device: the edit stays on this device until the app is updated.
    */
   held?: true;
+  /** A chunk key last seen in the older, position-cut form: its number means something else now, so no deletion marker is sent for it. */
+  legacy?: true;
   /** The hash of the body as the server holds it, when that differs from `hash` (what this device stored after reading it). */
   raw?: string;
   /** When the server wrote the held version: pulls start from there again, so an updated app reads it. */
@@ -250,10 +252,15 @@ export const chunkOf = (ord: number): number => Math.floor(ord / PASSAGES_PER_CH
  * bucket: it then owns only the span its own passages cover, so applying it never deletes another chunk's passages.
  */
 export function chunkSpan(n: number, rows: readonly Pick<Passage, "ord">[]): [number, number] {
-  if (rows.every((p) => chunkOf(p.ord) === n)) return [n * PASSAGES_PER_CHUNK, (n + 1) * PASSAGES_PER_CHUNK];
   const ords = rows.map((p) => p.ord);
+  // Up to the end of its bucket (so passages a source no longer has are cleared), but never below its own first passage: an
+  // older chunk that happens to sit inside one bucket may share that bucket with the end of the chunk before it.
+  if (rows.every((p) => chunkOf(p.ord) === n)) return [Math.min(...ords), (n + 1) * PASSAGES_PER_CHUNK];
   return [Math.min(...ords), Math.max(...ords) + 1];
 }
+
+/** Whether a chunk was cut by an older version (by position): its rows reach outside their bucket. */
+export const isLegacyChunk = (n: number, rows: readonly Pick<Passage, "ord">[]): boolean => rows.some((p) => chunkOf(p.ord) !== n);
 
 async function removeLocal(db: LearningOsDB, r: Pick<RemoteRecord, "kind" | "ref" | "parent">): Promise<void> {
   switch (r.kind) {
@@ -339,7 +346,8 @@ export async function syncRecords(db: LearningOsDB, uid: string, remote: RecordR
       continue;
     }
     result.pulled += 1;
-    state.known[r.key] = "removed" in applied ? { hash: "", rev: r.rev, deleted: true } : { hash: hashOf(applied.body), rev: r.rev, ...(hashOf(r.body) !== hashOf(applied.body) ? { raw: hashOf(r.body) } : {}) };
+    const legacy = r.kind === "chunk" && !r.deleted && isLegacyChunk(Number(r.ref), (JSON.parse(r.body) as { ord: number }[]));
+    state.known[r.key] = "removed" in applied ? { hash: "", rev: r.rev, deleted: true } : { hash: hashOf(applied.body), rev: r.rev, ...(hashOf(r.body) !== hashOf(applied.body) ? { raw: hashOf(r.body) } : {}), ...(legacy ? { legacy: true as const } : {}) };
   }
   } finally {
     // Even if applying one record threw (a full disk), what was applied before it is remembered, so it is not sent back as an edit.
@@ -377,7 +385,7 @@ export async function syncRecords(db: LearningOsDB, uid: string, remote: RecordR
   }
   for (const [key, known] of Object.entries(state.known)) {
     if (consecutiveFailures >= 3) break;
-    if (known.deleted || known.held || local.has(key)) continue;
+    if (known.deleted || known.held || known.legacy || local.has(key)) continue;
     const [kind, a, b] = key.split("~") as [RecordKind, string, string | undefined];
     await send(key, { kind, ref: b ?? a!, parent: b === undefined ? undefined : a, body: "", deleted: true }, known);
   }

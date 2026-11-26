@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { LearningOsDB, type CourseRow } from "@/data/db";
 import { editNote, removeNote, saveNote } from "@/data/notes";
 import { readSearchEntry, saveSearchEntry } from "@/data/searchEntry";
-import { chunkSpan, collectLocal, PASSAGES_PER_CHUNK, syncRecords, type RecordRemote, type RemoteRecord } from "./recordSync";
+import { chunkSpan, collectLocal, isLegacyChunk, PASSAGES_PER_CHUNK, syncRecords, type RecordRemote, type RemoteRecord } from "./recordSync";
 import linear from "../../../../samples/packs/linear-equations-argon.pack.json";
 
 /** An in-memory stand-in for `users/{uid}/records` that applies the rules' clock check, with a server clock that ticks once per write. */
@@ -365,6 +365,10 @@ describe("records sync", () => {
     const old = Array.from({ length: 40 }, (_, i) => ({ ord: 50 + i }));
     expect(chunkSpan(1, old)).toEqual([50, 90]);
     expect(chunkSpan(1, Array.from({ length: 10 }, (_, i) => ({ ord: 40 + i * 3 })))).toEqual([40, 80]);
+    // An old chunk that sits inside one bucket after a previous one reached into it: never below its own first passage.
+    expect(chunkSpan(1, Array.from({ length: 20 }, (_, i) => ({ ord: 50 + i })))).toEqual([50, 80]);
+    expect(isLegacyChunk(0, [{ ord: 0 }, { ord: 45 }])).toBe(true);
+    expect(isLegacyChunk(1, [{ ord: 50 }])).toBe(false);
   });
 
   it("never overwrites a record a newer version of the app wrote that this one cannot read, and says it held the edit", async () => {
@@ -389,5 +393,33 @@ describe("records sync", () => {
     await remote.push({ key: "course~c1", kind: "course", ref: "c1", body: JSON.stringify(course("c1", { title: "Readable" })), rev: docs.get("course~c1")!.rev + 1 });
     await syncRecords(a, "u1", remote, opts());
     expect((await a.courses.get("c1"))?.title).toBe("Readable");
+  });
+
+  it("moving from old position-cut chunks loses no passages (old chunk0 = 0..29 and 40..49, old chunk1 = 50..69)", async () => {
+    const { docs, remote } = fakeServer();
+    const ords = [...Array.from({ length: 30 }, (_, i) => i), ...Array.from({ length: 30 }, (_, i) => 40 + i)];
+    const rows = ords.map((o) => passage("s1", o));
+    // What an older app uploaded for this source: chunks cut by position, 40 at a time.
+    await remote.push({ key: "source~s1", kind: "source", ref: "s1", body: JSON.stringify({ id: "s1", kind: "note", title: "S", keyTerms: [], passageCount: ords.length, status: "ready", createdAt: 1 }), rev: 1 });
+    await remote.push({ key: "chunk~s1~0", kind: "chunk", ref: "0", parent: "s1", body: JSON.stringify(rows.slice(0, 40)), rev: 2 });
+    await remote.push({ key: "chunk~s1~1", kind: "chunk", ref: "1", parent: "s1", body: JSON.stringify(rows.slice(40)), rev: 3 });
+    await syncRecords(a, "u1", remote, opts());
+    expect((await a.passages.where("sourceId").equals("s1").toArray()).map((p) => p.ord).sort((x, y) => x - y)).toEqual(ords);
+    // And after this device re-cuts and uploads, another device gets all of them too.
+    await syncRecords(b, "u1", remote, opts());
+    expect((await b.passages.where("sourceId").equals("s1").toArray()).map((p) => p.ord).sort((x, y) => x - y)).toEqual(ords);
+    expect(docs.get("chunk~s1~0")?.deleted).toBeFalsy();
+  });
+
+  it("never sends a deletion marker for a chunk key last seen in the old form", async () => {
+    const { docs, remote } = fakeServer();
+    const rows = [80, 81, 82].map((o) => passage("s1", o));
+    await remote.push({ key: "source~s1", kind: "source", ref: "s1", body: JSON.stringify({ id: "s1", kind: "note", title: "S", keyTerms: [], passageCount: 3, status: "ready", createdAt: 1 }), rev: 1 });
+    // An old chunk numbered 1 holding ords 80..82 (bucket 2 in the new form).
+    await remote.push({ key: "chunk~s1~1", kind: "chunk", ref: "1", parent: "s1", body: JSON.stringify(rows), rev: 2 });
+    await syncRecords(a, "u1", remote, opts());
+    await syncRecords(a, "u1", remote, opts());
+    expect(docs.get("chunk~s1~1")?.deleted).toBeFalsy();
+    expect(docs.has("chunk~s1~2")).toBe(true);
   });
 });
