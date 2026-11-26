@@ -1,8 +1,9 @@
 import fc from "fast-check";
-import type { StudyEvent } from "@learning-os/schema";
+import { StudyEventSchema, type StudyEvent } from "@learning-os/schema";
 import { describe, expect, it } from "vitest";
 import { MemoryEventStore, MemorySnapshotStore } from "./memory";
-import { restore, snapshot } from "./snapshot";
+import { restore, snapshot, StaleSnapshotError } from "./snapshot";
+import { summarise } from "./summary";
 import { OutOfOrderEventError, applyEvent, emptyState, replay, withoutVoided } from "./state";
 import { applyLocalEvent, loadPackState, recordEvent } from "./sync";
 import { backends } from "./backends";
@@ -54,10 +55,18 @@ describe("voiding an event", () => {
     );
   });
 
-  it("takes effect even when the void sorts before its target (another device's clock)", () => {
+  it("is rejected when the void sorts at or before its target (another device's clock): the target stays", () => {
     const x = answer("incorrect", { ts: T0 + DAY, questionId: "q1" });
     const early = ev({ type: "voided", voids: x.id, ts: T0, id: "void-early" });
-    expect(derived(replay([x, early], { packId: "pack1" }))).toEqual(derived(replay([], { packId: "pack1" })));
+    expect(derived(replay([x, early], { packId: "pack1" }))).toEqual(derived(replay([x], { packId: "pack1" })));
+    const same = ev({ type: "voided", voids: x.id, ts: T0 + DAY, deviceId: "a", id: "void-same" });
+    expect(withoutVoided([{ ...x, deviceId: "z" }, same])).toHaveLength(2);
+  });
+
+  it("takes effect when it sorts after its target, wherever it sits in the list", () => {
+    const x = answer("incorrect", { ts: T0, questionId: "q1" });
+    const late = ev({ type: "voided", voids: x.id, ts: T0 + 1, id: "void-late" });
+    expect(derived(replay([late, x], { packId: "pack1" }))).toEqual(derived(replay([], { packId: "pack1" })));
   });
 
   it("removes the card a missed answer made, and leaves other answers and cards alone", () => {
@@ -80,11 +89,22 @@ describe("voiding an event", () => {
     expect(withoutVoided([x, v1, v2]).map((e) => e.id)).toEqual(["v1", "v2"]);
   });
 
-  it("is a bookkeeping-only event when folded: no concept, no day, but it counts", () => {
+  it("is a bookkeeping-only event when folded: no concept, no day, and not counted as an interaction", () => {
     const x = answer("correct");
     const state = replay([x, voidOf(x, { conceptId: "c4" })], { packId: "pack1" });
     expect(state.concepts.c4).toBeUndefined();
+    expect(state.eventCount).toBe(0);
+    expect(summarise(state, T0 + DAY).counts.events).toBe(0);
+  });
+
+  it("keeps an event type from a newer app in the log as a no-op: no concept, no count", () => {
+    const x = answer("correct");
+    const future = ev({ type: "highlighted", conceptId: "c9", ts: T0 + 5, id: "future-1" });
+    const state = replay([x, future], { packId: "pack1" });
+    expect(state.concepts.c9).toBeUndefined();
     expect(state.eventCount).toBe(1);
+    expect(state.recentIds).toContain("future-1");
+    expect(StudyEventSchema.safeParse({ v: 1, id: "f", ts: 1, deviceId: "d", packId: "p", conceptId: "c", type: "highlighted" }).success).toBe(true);
   });
 });
 
@@ -159,5 +179,47 @@ describe("a void travels with sync", () => {
       expect(Object.keys(state.cards)).toHaveLength(0);
       expect(derived(state)).toEqual(derived(replay(await d.events.readAll("pack1"), { packId: "pack1" })));
     }
+  });
+});
+
+describe("restore never silently differs from a rebuild (MD-433)", () => {
+  it("either equals the full replay or asks for a rebuild, for any log, any void (even one that sorts early) and any split (property)", () => {
+    fc.assert(
+      fc.property(eventsAndPick, fc.nat(1000), fc.boolean(), ([events, pick], split, early) => {
+        const target = events[pick % events.length]!;
+        const v = early ? ev({ type: "voided", voids: target.id, ts: Math.max(0, target.ts - 1), conceptId: target.conceptId, packId: target.packId, id: "void-x" }) : voidOf(target, { id: "void-x" });
+        const log = [...events, v].filter((e) => e.packId === events[0]!.packId);
+        const ordered = [...log].sort((a, b) => a.ts - b.ts || (a.deviceId < b.deviceId ? -1 : a.deviceId > b.deviceId ? 1 : a.id < b.id ? -1 : 1));
+        const cut = split % (ordered.length + 1);
+        // The snapshot saw the first `cut` events in order; the rest arrive later, in any order.
+        const snap = snapshot(replay(ordered.slice(0, cut), { packId: events[0]!.packId }));
+        const rest = shuffled(ordered.slice(cut), [split, pick, cut]);
+        const full = replay(log, { packId: events[0]!.packId });
+        try {
+          expect(derived(restore(snap, rest))).toEqual(derived(full));
+        } catch (error) {
+          expect(error).toBeInstanceOf(StaleSnapshotError);
+        }
+      }),
+      { numRuns: 300 },
+    );
+  });
+
+  it("does not fold in a target that arrives after a void that was in the snapshot", () => {
+    const x = answer("incorrect", { ts: T0, questionId: "q1" });
+    const v = voidOf(x);
+    // The snapshot has the void but not its target yet.
+    const snap = snapshot(replay([v], { packId: "pack1" }));
+    expect(() => restore(snap, [x])).toThrow(StaleSnapshotError);
+  });
+});
+
+describe("a pack with only voids or unknown events has no activity", () => {
+  it("counts no events, so the progress screens show none", () => {
+    const x = answer("correct");
+    const onlyVoid = replay([x, voidOf(x)], { packId: "pack1" });
+    expect(onlyVoid.eventCount).toBe(0);
+    const onlyFuture = replay([ev({ type: "highlighted", ts: T0 })], { packId: "pack1" });
+    expect(onlyFuture.eventCount).toBe(0);
   });
 });
