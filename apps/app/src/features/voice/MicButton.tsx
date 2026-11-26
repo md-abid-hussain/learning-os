@@ -20,7 +20,7 @@ const FAILURE: Record<StartFailure, string> = {
  * browser's own speech recognition is not used, ADR-008), then tidied on the device. The words go to `onText`; the audio is
  * never kept. Offline, the recording waits in the Kernel's queue on this device.
  */
-export function MicButton({ onText, vocabulary = [], className, label = "Speak", autoStart = false, onStatus }: { onText: (text: string) => void; vocabulary?: readonly string[]; className?: string; label?: string; autoStart?: boolean; /** Show the status text elsewhere: it is passed here instead of rendered next to the button. */ onStatus?: (text: string) => void }) {
+export function MicButton({ onText, vocabulary = [], className, label = "Speak", autoStart = false, onStatus, language }: { onText: (text: string) => void; /** The language being spoken (a base code); English when absent. Another language is transcribed in the cloud. */ language?: string; vocabulary?: readonly string[]; className?: string; label?: string; autoStart?: boolean; /** Show the status text elsewhere: it is passed here instead of rendered next to the button. */ onStatus?: (text: string) => void }) {
   const [state, setState] = useState<State>({ phase: "idle" });
   const [level, setLevel] = useState(0);
   const active = useRef<ActiveRecording | null>(null);
@@ -36,7 +36,7 @@ export function MicButton({ onText, vocabulary = [], className, label = "Speak",
     if (!kernel) return setState({ phase: "note", text: "AI is not set up in this build, so speech cannot be turned into text." });
     setState({ phase: "working", step: "transcribing" });
     try {
-      const outcome = await dictate(kernel, recording, { vocabulary, language: "en" });
+      const outcome = await dictate(kernel, recording, { vocabulary, language: language ?? "en" });
       if (outcome.status === "done") {
         setState({ phase: "idle" });
         announce("Heard you.");
@@ -46,7 +46,7 @@ export function MicButton({ onText, vocabulary = [], className, label = "Speak",
     } catch (e) {
       setState({ phase: "note", text: e instanceof KernelError && e.code === "CLOUD_LIMIT_REACHED" ? "Today's cloud allowance is used up, so speech cannot be turned into text." : "That did not work. Check Device and cloud in the top bar, then try again." });
     }
-  }, [onText, vocabulary]);
+  }, [onText, vocabulary, language]);
 
   const start = useCallback(async () => {
     try {

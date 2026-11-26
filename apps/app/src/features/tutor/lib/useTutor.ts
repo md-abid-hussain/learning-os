@@ -17,6 +17,7 @@ import { indexMaterial, loadMaterial, pinChoices } from "./material";
 import { buildTurnTask, cannotRunReason, planTurn, recentHistory, visualTask, VisualAnswerSchema, type VisualKind } from "./turn";
 import { contextFor, DEVICE_COULD_NOT, isBadReply, isEcho } from "./echo";
 import { deviceSizedTurn, ranWholeOnDevice, retrievesPassages } from "./replan";
+import { detectLanguage } from "@/lib/language";
 import { cleanSummary, planSummary, summaryKey, summaryTask, uncovered } from "./summary";
 import { voidEvents } from "@/features/study/lib/learner";
 import { isAnswerTurn } from "./verdict";
@@ -131,8 +132,12 @@ export function useTutor(courseId: string | null) {
       await db.messages.put({ id: newId("m"), threadId, role: "user", text: question, blocks: [], citations: [], createdAt: Date.now() });
       setPending({ phase: "searching" });
       try {
+        // The answer is in the language of the question when that is plainly not English, else the course's language.
+        const course = courseId ? await db.courses.get(courseId) : undefined;
+        const asked = detectLanguage(question);
+        const language = asked !== "en" ? asked : (course?.course?.language ?? "en");
         // Nothing to run it on (offline with no on-device model, say): say so now, before any reading or retrieval.
-        const early = cannotRunReason(planTurn({ env: getEnv(), mode, web, question, scopeTokens: 0, passageCount: 0, threadTokens: 0 }), getEnv());
+        const early = cannotRunReason(planTurn({ env: getEnv(), mode, web, question, scopeTokens: 0, passageCount: 0, threadTokens: 0, language }), getEnv(), language);
         if (early) return setPending({ phase: "failed", reason: early });
         const covered = ((await db.kv.get(summaryKey(threadId)))?.value as number | undefined) ?? 0;
         const summary = (await db.threads.get(threadId))?.summary ?? "";
@@ -148,6 +153,7 @@ export function useTutor(courseId: string | null) {
           // What the device would carry: the summary and the messages it does not cover, not the whole thread.
           threadTokens: Math.ceil(uncovered(history, covered).reduce((n, m) => n + m.text.length, 0) / 4),
           summaryTokens: Math.ceil(summary.length / 4),
+          language,
         });
         // Whole course for a cloud turn that can take it (no ranking, more accurate for broad questions); a few retrieved passages otherwise.
         let chosen = material.passages;
@@ -159,7 +165,6 @@ export function useTutor(courseId: string | null) {
         } else chosen = material.passages.slice(0, 200);
         let sent: Sent[] = labelPassages(chosen, new Map([...material.titles].map(([id, title]) => [id, { id, title }])));
         const weak = mode === "quiz" ? await weakTitles(courseId, deps, uid) : [];
-        const course = courseId ? await db.courses.get(courseId) : undefined;
         const task = buildTurnTask({
           mode,
           question,
@@ -169,6 +174,7 @@ export function useTutor(courseId: string | null) {
           weak,
           web,
           summary,
+          language,
         });
         setPending({ phase: "answering", target: plan.target ?? "cloud", text: "", sources: sent.length });
         const onChunk = (chunk: string) => setPending((p) => (p?.phase === "answering" ? { ...p, text: p.text + chunk } : p));
@@ -182,7 +188,7 @@ export function useTutor(courseId: string | null) {
         if (ranWholeOnDevice(retrieved ? "retrieve" : "whole", result.trace.target) && isBadReply(result.text, question, contextFor(result.text, sent))) {
           const ids = [...material.titles.keys()];
           const smaller = await deviceSizedTurn({
-            turn: { mode, question, courseTitle: course?.title ?? null, weak, web, summary },
+            turn: { mode, question, courseTitle: course?.title ?? null, weak, web, summary, language },
             history: history.map((m) => ({ role: m.role, text: m.text })),
             titles: material.titles,
             search: async (q, k) => (await rerankingRetriever(trackedKernel()).search(q, { k, scope: { sourceIds: ids }, signal: controller.signal })).map((h) => h.passage),

@@ -1,5 +1,7 @@
 import { KernelError, runStructured, type DoneResult, type Kernel, type RejectCode, type Task, type Trace } from "@learning-os/kernel";
 import { VerifyReplySchema, lastCodeNumber, numbersMatch, parseNumber, reconcileWithSandbox } from "@learning-os/pack-builder";
+import { isEnglish } from "@/kernel/tutor/tutorTasks";
+import { detectLanguage, languageName } from "@/lib/language";
 import { fallbackHint, stateFinalAnswer } from "./leak";
 import { MAX_HINTS, buildRead, buildSnapHint, buildSolve, buildVerify, type BuiltPrompt } from "./prompts";
 
@@ -22,6 +24,16 @@ const task = (kind: Task["kind"], built: BuiltPrompt, extra: Partial<Task> = {})
   maxOutputTokens: built.maxOutputTokens,
   ...extra,
 });
+
+/**
+ * A question in another language is answered in it, and that needs the cloud (on-device answers are in English). English and
+ * text with no clear language are left exactly as they were.
+ */
+export function inQuestionsLanguage(base: Task, question: string): Task {
+  const language = detectLanguage(question);
+  if (isEnglish(language)) return base;
+  return { ...base, needs: [...new Set([...(base.needs ?? []), "non-english" as const])], parts: [...base.parts, { type: "text", text: `Write the answer in ${languageName(language)}, the language of the question.` }] };
+}
 
 /** A step the Kernel refused (a device-only workspace, the cloud allowance, offline with nothing to wait in). */
 export type Blocked = { status: "blocked"; code: RejectCode };
@@ -93,7 +105,7 @@ export type HintOutcome =
   | { status: "failed" };
 
 export const hintTask = (context: HintContext, extra?: string): Task =>
-  task("hint", buildSnapHint({ question: context.question, earlier: context.earlier, rung: context.earlier.length + 1, extra }), { signal: context.signal });
+  inQuestionsLanguage(task("hint", buildSnapHint({ question: context.question, earlier: context.earlier, rung: context.earlier.length + 1, extra }), { signal: context.signal }), context.question);
 
 /** The hint's text without quotes or a "Hint 2:" label the model put in front (the screen already numbers each hint). */
 export const clean = (text: string) =>
@@ -166,7 +178,7 @@ export type SolveOutcome = { status: "solution"; solution: Solution } | { status
 export const CHECK_TOLERANCE = 1e-6;
 
 export const solveTask = (question: string, signal?: AbortSignal): Task =>
-  task("solve", buildSolve(question), { codeExecution: true, urgency: "interactive", signal });
+  inQuestionsLanguage(task("solve", buildSolve(question), { codeExecution: true, urgency: "interactive", signal }), question);
 
 /** The text of the last "Answer:" line. */
 export function answerOf(text: string): string | null {

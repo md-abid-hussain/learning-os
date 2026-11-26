@@ -330,6 +330,7 @@ function TeachBackScreen({ conceptId }: { conceptId: string }) {
                 {(mode === "speak" || mode === "type") && (
                   <MicButton
                     label="Speak your explanation"
+                    language={pack.language}
                     vocabulary={vocabulary}
                     onText={(spoken) => {
                       touch();

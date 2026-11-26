@@ -17,6 +17,7 @@ import { ResultChip } from "@/features/route";
 import { MicButton } from "@/features/voice/MicButton";
 import { insertDictated } from "@/features/voice/lib/dictation";
 import { reasonSentence } from "@/features/route/model";
+import { detectLanguage, langAttrs } from "@/lib/language";
 import { useMotion } from "@/lib/motion";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
@@ -218,7 +219,7 @@ export function Component() {
           <SourcePins tutor={tutor} />
           </div>
           <div className="flex items-center gap-2">
-            <MicButton label="Speak to the tutor" onText={(t) => setDraft((d) => insertDictated(d, t))} />
+            <MicButton label="Speak to the tutor" language={course?.course?.language} onText={(t) => setDraft((d) => insertDictated(d, t))} />
             {busy ? (
               <Button type="button" variant="outline" size="icon" onClick={tutor.stop} aria-label="Stop">
                 <Square aria-hidden="true" className="size-4" />
@@ -267,7 +268,7 @@ function TutorMessage({ message, titles, tutor }: { message: StoredMessage; titl
   };
 
   return (
-    <article className="flex flex-col gap-3">
+    <article {...langAttrs(detectLanguage(message.text))} className="flex flex-col gap-3">
       <div className="text-body leading-7">
         <Markdown>{stripCitationMarks(message.text)}</Markdown>
       </div>

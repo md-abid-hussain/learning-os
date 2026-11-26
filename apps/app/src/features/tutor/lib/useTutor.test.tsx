@@ -220,4 +220,22 @@ describe("useTutor verdicts (hook level)", () => {
     expect(recordVerdicts).not.toHaveBeenCalled();
     hook.unmount();
   });
+
+  it("answers in the course's language, and in the question's when that is plainly another one; both need the cloud", async () => {
+    runTask.mockResolvedValue(done(REPLY));
+    await db.courses.put({ id: "c-ar", title: "Arabic course", tone: "indigo", unitIndex: 1, unitCount: 1, unitTitle: "U", cardsDue: 0, weakConcepts: [], updatedAt: 1, course: { id: "c-ar", title: "Arabic course", language: "ar", units: [], exams: [], buildPrefs: { where: "cloud", auto: true, enrichWithWeb: false }, createdAt: 1, updatedAt: 1 } } as never);
+    const hook = renderHook(() => useTutor("c-ar"));
+    await waitFor(() => expect(hook.result.current.modeReady).toBe(true));
+    // An English question in an Arabic course: the course's language.
+    await act(async () => hook.result.current.send("Why do we do that?"));
+    await waitFor(() => expect(runTask).toHaveBeenCalledTimes(1));
+    expect(runTask.mock.calls[0]![0]).toMatchObject({ needs: ["non-english"] });
+    expect(runTask.mock.calls[0]![0].system).toContain("Write your whole answer in Arabic");
+    await waitFor(() => expect(hook.result.current.pending).toBeNull());
+    // A question in Hindi in the same course: Hindi.
+    await act(async () => hook.result.current.send("हम दोनों तरफ से 3 क्यों घटाते हैं? यह कैसे काम करता है?"));
+    await waitFor(() => expect(runTask).toHaveBeenCalledTimes(2));
+    expect(runTask.mock.calls[1]![0].system).toContain("Write your whole answer in Hindi");
+    hook.unmount();
+  });
 });
