@@ -272,3 +272,41 @@ describe("a token that is not ready", () => {
     warn.mockRestore();
   });
 });
+
+describe("a forced round held back by the gap", () => {
+  it("tells its owner how long to wait, once per refusal", () => {
+    let t = 1_000;
+    const refused = vi.fn();
+    const gate = createForceGate(() => t, 120_000, refused);
+    expect(gate(true, false)).toBe(true);
+    t += 30_000;
+    expect(gate(true, false)).toBe(false);
+    expect(refused).toHaveBeenCalledWith(90_000);
+    expect(gate(false, false)).toBe(false); // an ordinary round is not a refusal
+    expect(refused).toHaveBeenCalledTimes(1);
+  });
+
+  it("is run once the gap is over, not left to the next round", async () => {
+    vi.useFakeTimers();
+    try {
+      const { syncOnce } = await import("@learning-os/learner-model");
+      vi.mocked(syncOnce).mockClear();
+      vi.stubGlobal("navigator", { onLine: true });
+      vi.stubGlobal("BroadcastChannel", undefined);
+      const { startLearnerSync, stopLearnerSync, requestSync, FORCE_MIN_GAP_MS } = await import("./learnerSync");
+      startLearnerSync({} as never, "tr1");
+      await vi.advanceTimersByTimeAsync(1);
+      await requestSync({ force: true }); // forced now
+      await vi.advanceTimersByTimeAsync(10_000);
+      await requestSync({ force: true }); // inside the gap: an ordinary round now, a forced one later
+      const forcedBefore = vi.mocked(syncOnce).mock.calls.filter((c) => (c[1] as { force: boolean }).force).length;
+      expect(forcedBefore).toBe(1);
+      await vi.advanceTimersByTimeAsync(FORCE_MIN_GAP_MS);
+      const forcedAfter = vi.mocked(syncOnce).mock.calls.filter((c) => (c[1] as { force: boolean }).force).length;
+      expect(forcedAfter).toBe(2);
+      stopLearnerSync();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
