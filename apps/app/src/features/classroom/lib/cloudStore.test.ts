@@ -45,6 +45,11 @@ vi.mock("firebase/firestore", () => {
   };
   const write = (path: string, fields: Record<string, unknown>, merge: boolean) => {
     const prior = docs.get(path);
+    // The rules: a published version never changes back, and nothing is written into a published version's chunks.
+    const denied = () => Object.assign(new Error("denied"), { code: "permission-denied" });
+    if (prior && /\/versions\/\d+$/.test(path) && prior.data.status === "published" && fields.status === "draft") throw denied();
+    const chunkOf = /^(.*\/versions\/\d+)\/chunks\//.exec(path);
+    if (chunkOf && docs.get(chunkOf[1]!)?.data.status === "published") throw denied();
     if (merge && !prior) throw Object.assign(new Error("not found"), { code: "not-found" });
     const next: Record<string, unknown> = merge ? { ...prior!.data } : {};
     for (const [k, v] of Object.entries(fields)) {
@@ -52,6 +57,12 @@ vi.mock("firebase/firestore", () => {
       else next[k] = resolve(v);
     }
     docs.set(path, { data: next, rev: (prior?.rev ?? 0) + 1 });
+  };
+  // The rules: only a draft version, and the chunks of a draft version, can be deleted.
+  const remove = (path: string) => {
+    const owner = /^(.*\/versions\/\d+)(\/chunks\/[^/]+)?$/.exec(path);
+    if (owner && docs.get(owner[1]!)?.data.status === "published") throw Object.assign(new Error("denied"), { code: "permission-denied" });
+    docs.delete(path);
   };
   const tick = () => sleep(state.yieldMs);
   const children = (collectionPath: string) =>
@@ -76,14 +87,14 @@ vi.mock("firebase/firestore", () => {
     },
     deleteDoc: async (r: Ref) => {
       await tick();
-      docs.delete(r.path);
+      remove(r.path);
     },
     writeBatch: () => {
       const ops: (() => void)[] = [];
       return {
         set: (r: Ref, data: Record<string, unknown>) => (ops.push(() => write(r.path, data, false))),
         update: (r: Ref, data: Record<string, unknown>) => (ops.push(() => write(r.path, data, true))),
-        delete: (r: Ref) => (ops.push(() => void docs.delete(r.path))),
+        delete: (r: Ref) => (ops.push(() => remove(r.path))),
         commit: async () => {
           await sleep(state.yieldMs);
           for (const op of ops) op();

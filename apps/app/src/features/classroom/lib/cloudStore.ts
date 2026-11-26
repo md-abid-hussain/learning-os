@@ -241,7 +241,7 @@ export async function publishPack(deps: PackStoreDeps, workspaceId: string, pack
     await flush();
 
     // Between the draft writes and the publish, another publisher may have removed or replaced our draft: look again.
-    await verifyDraft(versionRef, uid, draftStamp, built, timeoutMs);
+    await verifyDraft(versionRef, uid, draftStamp, timeoutMs);
 
     // Step 2: publish the version and move the pack to it, in one transaction that re-reads the draft and the pack.
     const publishVersion = { status: "published", checksum, publishedAt: serverTimestamp() };
@@ -263,6 +263,14 @@ export async function publishPack(deps: PackStoreDeps, workspaceId: string, pack
           const draft = await tx.get(versionRef);
           if (!draft.exists() || draft.get("status") !== "draft" || draft.get("createdBy") !== uid || stampOf(draft, uid) !== draftStamp) {
             throw new PackStoreError("stale", "Someone else changed this version while it was being published. Try again.");
+          }
+          // Every chunk we wrote is still there with our checksum. Another run clearing a draft deletes chunks before the
+          // version document, so only this read, inside the transaction, shows it in time.
+          for (const chunk of built) {
+            const seen = await tx.get(doc(versionRef, "chunks", chunk.id));
+            if (!seen.exists() || seen.get("checksum") !== chunk.checksum) {
+              throw new PackStoreError("stale", "Someone else changed this version while it was being published. Try again.");
+            }
           }
           const current = await tx.get(packRef);
           const now = current.exists() ? ((current.get("currentVersion") as number | undefined) ?? 0) : 0;
@@ -326,23 +334,14 @@ function stampOf(draft: { exists(): boolean; get(field: string): unknown }, uid:
 }
 
 /**
- * Our draft is still there, is the one we made (same creation stamp), and still has every chunk we wrote. The chunks are read
- * back because another run may have cleared them (draft cleanup deletes chunks before the version document), which the stamp
- * alone does not show. The stamp is checked again inside the publish transaction.
+ * Our draft is still there and is the one we made (same creation stamp). A cheap early check; the publish transaction checks the
+ * stamp and every chunk again, because that is the moment that counts.
  */
-async function verifyDraft(
-  versionRef: ReturnType<typeof doc>,
-  uid: string,
-  stamp: number | undefined,
-  built: readonly { id: string; checksum: string }[],
-  timeoutMs: number,
-): Promise<void> {
-  const stale = () => new PackStoreError("stale", "Someone else changed this version while it was being published. Try again.");
+async function verifyDraft(versionRef: ReturnType<typeof doc>, uid: string, stamp: number | undefined, timeoutMs: number): Promise<void> {
   const draft = await bounded(getDocFromServer(versionRef), timeoutMs);
-  if (!draft.exists() || draft.get("status") !== "draft" || stamp === undefined || stamp < 0 || stampOf(draft, uid) !== stamp) throw stale();
-  const chunks = await bounded(getDocsFromServer(collection(versionRef, "chunks")), timeoutMs);
-  const have = new Map(chunks.docs.map((d) => [d.id, d.get("checksum") as string | undefined]));
-  if (!built.every((c) => have.get(c.id) === c.checksum)) throw stale();
+  if (!draft.exists() || draft.get("status") !== "draft" || stamp === undefined || stamp < 0 || stampOf(draft, uid) !== stamp) {
+    throw new PackStoreError("stale", "Someone else changed this version while it was being published. Try again.");
+  }
 }
 
 /** After a timeout: look up to three times, waiting longer each time, for our version to show up as published. */
