@@ -1,6 +1,7 @@
 import type { Course, Unit } from "@learning-os/schema";
 import { db, type CourseRow, type CourseTone } from "@/data/db";
 import { removePackAudio } from "@/features/audio/lib/store";
+import { clearMarks } from "@/features/tutor/lib/marks";
 
 const TONES: CourseTone[] = ["device", "cloud", "warn"];
 
@@ -59,6 +60,8 @@ export async function deleteCourse(courseId: string): Promise<void> {
     await db.packs.bulkDelete(packs);
     await db.courses.delete(courseId);
   });
+  // The course's tutor thread keeps its marks on this device (`tutor-marks:`); they go with the course.
+  await clearMarks(`tutor-${courseId}`);
   // The units' saved audio goes with them, so deleted material is not left playable on a shared device.
   await Promise.all(packs.map((id) => removePackAudio(String(id), db.name)));
 }

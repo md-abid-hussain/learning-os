@@ -159,4 +159,21 @@ describe("useTutor verdicts (hook level)", () => {
     await waitFor(() => expect(third.result.current.recorded).toBeNull());
     third.unmount();
   });
+
+  it("ends a running verdict when the thread is cleared, so it cannot save marks back", async () => {
+    runTask.mockResolvedValue(done(REPLY));
+    let signal!: AbortSignal;
+    recordVerdicts.mockImplementation((input: { signal: AbortSignal }) => {
+      signal = input.signal;
+      return new Promise(() => {});
+    });
+    const hook = await startQuiz();
+    await act(async () => hook.result.current.send("x = 4"));
+    await waitFor(() => expect(signal).toBeDefined());
+    expect(signal.aborted).toBe(false);
+    await act(async () => hook.result.current.clear());
+    expect(signal.aborted).toBe(true);
+    expect(await db.kv.get("tutor-marks:tutor-all")).toBeUndefined();
+    hook.unmount();
+  });
 });
