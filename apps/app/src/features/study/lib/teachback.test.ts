@@ -352,3 +352,17 @@ describe("a check pressed while the warm-up still loads", () => {
     expect(toTeachBack(["Move one side of the equation to the other"], g, "Put the terms from the left across to the right by changing signs").allCovered).toBe(true);
   });
 });
+
+describe("the cloud fails while the device is slow (MD-440)", () => {
+  it("checks on the device once, tells the screen, and the Retry button runs the same route again", async () => {
+    const adapter = createFakeAdapter((req) => (req.mode === "ONLY_IN_CLOUD" || req.mode === "PREFER_IN_CLOUD" ? Object.assign(new Error("Forbidden"), { status: 403 }) : { text: reply(["covered", "covered", "missed"]), source: "device" }));
+    const kernel = createKernel({ adapter, env: () => testEnv({ deviceSpeed: "slow" }), queue: memoryQueue(), limits: { buckets: false, retry: false } });
+    const waits: unknown[] = [];
+    const first = await checkExplanation(kernel, { ...base, onWait: (w) => waits.push(w) });
+    expect(first).toMatchObject({ status: "done", trace: { target: "device", reason: "cloud-failed" } });
+    expect(waits).toEqual([{ reason: "fallback" }, undefined]);
+    const again = await checkExplanation(kernel, base);
+    expect(again).toMatchObject({ status: "done", trace: { target: "device", reason: "cloud-failed" } });
+    expect(adapter.calls).toHaveLength(4);
+  });
+});

@@ -165,6 +165,9 @@ export interface Env {
   starts?: Partial<Record<TaskKind, { start: "device" | "cloud"; source: "local" | "remote" }>>;
 }
 
+/** Why a cloud call failed, in words a trace can carry: no message text and nothing from the request. */
+export type CloudErrorClass = "auth" | "quota" | "server" | "network" | "busy" | "other";
+
 export type RouteReason =
   | "needs-cloud-capability"
   | "policy-device-only"
@@ -183,7 +186,9 @@ export type RouteReason =
   /** Moved to the cloud: the device was unsure of its grade. */
   | "escalated-low-confidence"
   /** Moved to the cloud: the device had not produced a first word within its time limit. */
-  | "escalated-no-first-word";
+  | "escalated-no-first-word"
+  /** Moved to the device: the cloud call failed (sign-in or App Check, quota, a server error, the network) and the device could answer. */
+  | "cloud-failed";
 
 export type RejectCode =
   | "NEEDS_LOCAL_MODEL"
@@ -336,6 +341,8 @@ export interface Trace {
   attempts?: number;
   /** Set when the cloud call was retried after a busy or failing server: how many retries, and how long the Kernel waited between them. */
   retries?: { count: number; waitedMs: number };
+  /** Set when a cloud call failed and the device answered instead: what kind of failure it was. */
+  cloudError?: CloudErrorClass;
   /** True when the SDK reported no token counts and the numbers above are the Kernel's own estimate. */
   tokensEstimated?: boolean;
   /** Sampling mode of an on-device run, as the session actually used it. */

@@ -1,4 +1,4 @@
-import type { ModelClass } from "./types";
+import type { CloudErrorClass, ModelClass } from "./types";
 
 /** System design 3.4: a token bucket per model class, and retry with backoff on 429, 500 and 503 and the like. */
 
@@ -133,6 +133,23 @@ export function isRetryable(err: unknown): boolean {
   if (status !== undefined) return TRANSIENT_STATUS.has(status);
   const message = err instanceof Error ? err.message : String(err);
   return TRANSIENT_MESSAGE.test(message);
+}
+
+/**
+ * What kind of failure a cloud call ended in, for the trace and the choice to answer on the device instead: a sign-in or
+ * App Check refusal (401, 403), a quota (429, "per day", RESOURCE_EXHAUSTED), a server error (5xx), a dropped connection, a
+ * model that stayed busy through the retries, or anything else. Never carries the message or the request.
+ */
+export function classifyCloudError(err: unknown): CloudErrorClass {
+  if (err instanceof RateLimitedError) return "busy";
+  const message = err instanceof Error ? err.message : String(err);
+  const status = statusOf(err);
+  if (status === 401 || status === 403 || /app[\s_-]?check|permission[\s_-]?denied|unauthenticated|api key|forbidden/i.test(message)) return "auth";
+  if (status === 429 || DAILY_QUOTA.test(message) || /RESOURCE_EXHAUSTED|quota/i.test(message)) return "quota";
+  if (status !== undefined && status >= 500) return "server";
+  if (/fetch-error|failed to fetch|networkerror|network error|load failed|ECONNRESET|ETIMEDOUT|offline/i.test(message)) return "network";
+  if (/(500|502|503|504)|UNAVAILABLE|INTERNAL|DEADLINE_EXCEEDED|overloaded|high demand/i.test(message)) return "server";
+  return "other";
 }
 
 function headerValue(headers: unknown, name: string): string | undefined {

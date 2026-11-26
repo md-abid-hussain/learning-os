@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { LOW_CONFIDENCE_THRESHOLD, runStructured, type Kernel, type StayReason, type Task, type Trace } from "@learning-os/kernel";
+import { LOW_CONFIDENCE_THRESHOLD, runStructured, type Kernel, type StayReason, type Task, type TaskWait, type Trace } from "@learning-os/kernel";
 import type { Concept } from "@learning-os/schema";
 import teachBack from "../../../../../../prompts/tutor/teach-back.json";
 import { COMMON, PromptFileSchema, clip, dataPart } from "@/kernel/tutor/tutorPrompts";
@@ -96,6 +96,8 @@ export interface TeachBackInput {
   privacy?: "device-only";
   /** The learner chose the cloud (for a check the device was unsure of). */
   cloud?: boolean;
+  /** Told when the cloud did not answer and the device is checking instead, so the screen can say so. */
+  onWait?: (wait: TaskWait | undefined) => void;
 }
 
 export function teachBackTask(input: TeachBackInput): Task {
@@ -114,6 +116,7 @@ export function teachBackTask(input: TeachBackInput): Task {
     // Offline with no local model the explanation waits in the queue (S5.4 "Queued"); with a model it runs here.
     queueIfOffline: true,
     signal: input.signal,
+    ...(input.onWait ? { onWait: input.onWait } : {}),
     ...(input.privacy ? { privacy: input.privacy } : {}),
     ...(isEnglish(input.language) ? {} : { needs: ["non-english" as const] }),
     ...(input.cloud ? { escalation: "low-confidence" as const } : {}),

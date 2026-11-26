@@ -5,6 +5,7 @@ import {
   DAILY_QUOTA,
   RateLimitedError,
   abortError,
+  classifyCloudError,
   isAbortError,
   isRetryable,
   createTokenBucket,
@@ -28,6 +29,7 @@ import type {
   FunctionCall,
   FunctionDeclaration,
   GenerateRequest,
+  CloudErrorClass,
   TaskKind,
   GenerateResult,
   AudioOutput,
@@ -44,9 +46,9 @@ import type {
   Turn,
 } from "./types";
 
-/** Why a cloud call is waiting, and for how long when that is known. */
+/** Why a cloud call is waiting, and for how long when that is known. "fallback": the cloud call failed and the device is answering instead. */
 export interface TaskWait {
-  reason: "pacing" | "retry";
+  reason: "pacing" | "retry" | "fallback";
   delayMs?: number;
 }
 
@@ -297,6 +299,19 @@ export function createKernel(options: KernelOptions): Kernel {
 
   const plan = (task: Task) => route(spec(task), options.env());
 
+  /**
+   * Where a task whose cloud call failed can run instead: the device, once, and only when the ordinary rules would run it
+   * there if the cloud were out of reach (the same rule that runs a cloud-switched kind on the device offline). A kind the
+   * device cannot do, a task whose needs force the cloud, or a device that is not ready gets none. The result is a device
+   * run, which is never moved back: no loop.
+   */
+  function deviceInstead(task: Task, failed: Extract<Decision, { action: "run" }>): Extract<Decision, { action: "run" }> | null {
+    if (failed.target !== "cloud") return null;
+    const offline = route(spec(task), { ...options.env(), online: false });
+    if (offline.action !== "run" || offline.target !== "device") return null;
+    return { ...offline, reason: "cloud-failed" };
+  }
+
   /** The output limit for a run: the task's own, else the kind's default; on the device never above the kind's ceiling. */
   function outputLimit(task: Task, decision: Extract<Decision, { action: "run" }>): number | undefined {
     const profile = effectiveProfile(task.warmFor ?? task.kind, options.env());
@@ -324,6 +339,8 @@ export function createKernel(options: KernelOptions): Kernel {
     movedFrom?: Extract<Decision, { action: "run" }>,
     /** A drain for a person who has since gone passes this, so the run is not counted as the next person's. */
     reportable: () => boolean = () => true,
+    /** Set when this run is the device answering after a cloud failure: what the cloud failed with. */
+    cloudError?: CloudErrorClass,
   ): Promise<DoneResult> {
     const taskId = newId();
     const startedAt = now();
@@ -418,7 +435,20 @@ export function createKernel(options: KernelOptions): Kernel {
           })
         : { value: await paced(), attempts: 1 };
     } catch (error) {
-      if (!(error instanceof NoFirstWord)) throw error;
+      if (!(error instanceof NoFirstWord)) {
+        // The cloud call failed for good (retries, if any, are used up): a device-capable task answers once on the device.
+        const home = movedFrom === undefined && task.escalation === undefined && firstChunkMs === null && !task.signal?.aborted && !isAbortError(error) ? deviceInstead(task, decision) : null;
+        if (!home) throw error;
+        task.onWait?.({ reason: "fallback" });
+        try {
+          return await execute(task, home, onChunk, decision, reportable, classifyCloudError(error));
+        } catch (deviceError) {
+          // Neither answered: the cloud's reason is the one to report, unless the learner stopped it.
+          throw isAbortError(deviceError) ? deviceError : error;
+        } finally {
+          task.onWait?.(undefined);
+        }
+      }
       const moved = canEscalate(task, "no-first-word");
       if (!moved.escalate) throw error;
       return execute(task, moved.decision, onChunk, decision, reportable);
@@ -442,6 +472,7 @@ export function createKernel(options: KernelOptions): Kernel {
       outTokensEst: result.outTokens ?? estimateTextTokens(result.text),
       attempts,
       ...(attempts > 1 ? { retries: { count: attempts - 1, waitedMs } } : {}),
+      ...(cloudError ? { cloudError } : {}),
       ...(task.cloudTier && decision.modelClass === "cloudFast" ? { cloudTier: task.cloudTier } : {}),
       tokensEstimated: result.inTokens === undefined || result.outTokens === undefined,
       ...(result.source === "device" && result.sampling ? { sampling: result.sampling } : {}),
