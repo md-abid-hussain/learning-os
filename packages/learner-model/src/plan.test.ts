@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Pack, StudyEvent } from "@learning-os/schema";
-import { blockedConcepts, dueWithin, masteryByConcept, recentActivity, planInputs, readyNewConcepts, weakConcepts } from "./plan";
+import { blockedConcepts, dueWithin, masteryByConcept, recentActivity, planInputs, readyNewConcepts, weakConcepts, fadingText, weakText } from "./plan";
 import { replay } from "./state";
 import { DAY, MIN, T0, answer, ev, makePack } from "./test-utils";
 
@@ -160,7 +160,7 @@ describe("planInputs", () => {
     const c1 = plan.items.find((i) => i.conceptIds[0] === "c1");
     expect(c1).toMatchObject({ kind: "practise", minutes: 8 });
     expect(c1?.reason.params["level"]).toBe(2);
-    expect(c1?.reason.text).toMatch(/2 of 4/);
+    expect(c1?.reason.text).toMatch(/getting there with .*, but it isn't secure yet\./);
   });
 
   it("fills the available time, defers what does not fit and keeps ranking order", () => {
@@ -342,5 +342,28 @@ describe("dueWithin", () => {
     expect(dueWithin(state, due - 1, due)).toBe(1);
     expect(dueWithin(state, due, due + DAY)).toBe(0);
     expect(dueWithin(state, due - DAY, due - 1)).toBe(0);
+  });
+});
+
+describe("the plan's reasons read as plain sentences", () => {
+  it("never show a level out of four or a percentage, and name the concept", () => {
+    expect(weakText("Slope", 1)).toBe("You've only just started Slope, so it needs more work.");
+    expect(weakText("Slope", 2)).toBe("You're getting there with Slope, but it isn't secure yet.");
+    expect(fadingText("Slope", 9)).toBe("You haven't practised Slope for 9 days, so it is starting to fade.");
+    expect(fadingText("Slope", 1)).toBe("You haven't practised Slope for 1 day, so it is starting to fade.");
+    expect(fadingText("Slope", 0)).toBe("Slope is starting to fade: it has not been practised recently.");
+    for (const text of [weakText("Slope", 1), weakText("Slope", 2), fadingText("Slope", 3)]) expect(text).not.toMatch(/\d+ of 4|%/);
+  });
+
+  it("come from the pack's concept titles, for every kind of item in a plan", () => {
+    const s = state([...correct("c1", 1)]);
+    const texts = planInputs(s, pack, NOW, 120).items.map((i) => i.reason.text);
+    expect(texts.length).toBeGreaterThan(0);
+    const titles = pack.concepts.map((c) => c.title);
+    for (const text of texts) {
+      if (/flashcards? (is|are) due/.test(text)) continue;
+      expect(titles.some((t) => text.includes(t))).toBe(true);
+      expect(text).not.toMatch(/\d+ of 4|\(\d+%\)|Mastery is only/);
+    }
   });
 });
