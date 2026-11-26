@@ -41,7 +41,7 @@ export function Component() {
   const searching = query.trim() !== "";
 
   return (
-    <div className="flex max-w-[820px] flex-col gap-6">
+    <div className="touch-44 flex max-w-[820px] flex-col gap-6">
       <Reveal as="header" className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1.5">
           <h1 className="font-serif text-h2 sm:text-h1">Notes</h1>

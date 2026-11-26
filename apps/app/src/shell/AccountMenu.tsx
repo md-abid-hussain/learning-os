@@ -58,7 +58,7 @@ export function AccountMenu() {
         <DropdownMenu.Content
           align="end"
           sideOffset={8}
-          className="z-50 w-64 rounded-card border border-line bg-surface p-1.5 shadow-float data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
+          className="touch-44 z-50 w-64 rounded-card border border-line bg-surface p-1.5 shadow-float data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
         >
           <div className="px-3 pb-2 pt-1.5">
             <div className="text-body font-semibold">{who}</div>

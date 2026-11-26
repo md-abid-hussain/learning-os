@@ -10,7 +10,7 @@ export function ConfirmDialog({ open, onOpenChange, title, body, keep = "Keep it
     <AlertDialog.Root open={open} onOpenChange={onOpenChange}>
       <AlertDialog.Portal>
         <AlertDialog.Overlay className="fixed inset-0 z-50 bg-ink/40" />
-        <AlertDialog.Content className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 space-y-4 rounded-card border border-line bg-paper p-6 shadow-float">
+        <AlertDialog.Content className="touch-44 fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 space-y-4 rounded-card border border-line bg-paper p-6 shadow-float">
           <AlertDialog.Title className="font-serif text-h3">{title}</AlertDialog.Title>
           <AlertDialog.Description className="text-small text-ink-2">{body}</AlertDialog.Description>
           <div className="flex flex-wrap justify-end gap-2">

@@ -72,12 +72,12 @@ export function Component() {
   return (
     <Ctx.Provider value={value}>
       <div className="flex flex-col gap-6">
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+        <div className="touch-44 flex flex-wrap items-center gap-x-6 gap-y-3">
           <Link to="/study" className="inline-flex min-h-10 items-center gap-1.5 text-small text-ink-2 hover:text-ink [@media(pointer:coarse)]:min-h-11">
             <ArrowLeft aria-hidden="true" className="size-4" /> Study
           </Link>
           <span className="text-small font-medium">{found.pack.title}</span>
-          <nav aria-label="Unit" className="flex flex-wrap gap-1 sm:ml-auto">
+          <nav aria-label="Unit" className="touch-44 flex flex-wrap gap-1 sm:ml-auto">
             {tabs.map((t) => (
               <NavLink
                 key={t.label}

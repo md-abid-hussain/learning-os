@@ -1,5 +1,5 @@
 import { GraduationCap, Plus } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { Reveal } from "@/components/fx";
@@ -18,7 +18,7 @@ import { InsightsPanel } from "./ui/InsightsPanel";
 import { MyTests, TestsPanel } from "./ui/TestsPanel";
 import { PolicyNotice, PolicyPanel } from "./ui/PolicyPanel";
 import { PeoplePanel } from "./ui/PeoplePanel";
-import { SectionToggle, type SectionOption } from "./ui/SectionToggle";
+import { panelId, SectionToggle, tabId, type SectionOption } from "./ui/SectionToggle";
 import { SUMMARY, SummaryChevron } from "./ui/SummaryChevron";
 import type { Firestore } from "firebase/firestore";
 
@@ -107,6 +107,7 @@ const SECTIONS: readonly SectionOption<Section>[] = [
 function ClassBody({ cls, onLeft }: { cls: ClassView; onLeft(): void }) {
   const { membership, db, person } = cls;
   const [leaving, setLeaving] = useState(false);
+  const tabBase = useId();
   const [params, setParams] = useSearchParams();
   const sections = SECTIONS.filter((o) => o.id !== "policy" || membership.role === "owner" || membership.role === "admin");
   const section = sections.find((o) => o.id === params.get("s"))?.id ?? "units";
@@ -138,13 +139,15 @@ function ClassBody({ cls, onLeft }: { cls: ClassView; onLeft(): void }) {
       <PolicyNotice classId={membership.id} />
       {isStaff(membership.role) ? (
         <>
-          <SectionToggle label="Class sections" options={sections} value={section} onChange={choose} />
-          {section === "units" && <AssignPanel cls={cls} />}
-          {section === "tests" && <TestsPanel cls={cls} />}
-          {section === "insights" && <InsightsPanel cls={cls} />}
-          {section === "invite" && <InvitePanel cls={cls} />}
-          {section === "people" && <PeoplePanel cls={cls} />}
-          {section === "policy" && <PolicyPanel cls={cls} />}
+          <SectionToggle label="Class sections" options={sections} value={section} onChange={choose} idBase={tabBase} />
+          <div role="tabpanel" id={panelId(tabBase)} aria-labelledby={tabId(tabBase, section)} className="flex flex-col gap-6">
+            {section === "units" && <AssignPanel cls={cls} />}
+            {section === "tests" && <TestsPanel cls={cls} />}
+            {section === "insights" && <InsightsPanel cls={cls} />}
+            {section === "invite" && <InvitePanel cls={cls} />}
+            {section === "people" && <PeoplePanel cls={cls} />}
+            {section === "policy" && <PolicyPanel cls={cls} />}
+          </div>
         </>
       ) : (
         <>
@@ -199,7 +202,7 @@ export function Component() {
   const select = (id: string) => setParams({ c: id }, { replace: true });
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="touch-44 flex flex-col gap-6">
       <Reveal as="header" className="flex flex-col gap-2">
         <h1 className="font-serif text-h2">Classroom</h1>
         <p className="text-body text-ink-2">{current && !isStaff(current.role) ? "Your units and tests from your teacher." : "Share a course as a class, hand out units and tests, and see how everyone is doing."}</p>

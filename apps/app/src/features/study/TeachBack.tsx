@@ -11,6 +11,7 @@ import { MicButton } from "@/features/voice/MicButton";
 import { insertDictated, vocabularyOf } from "@/features/voice/lib/dictation";
 import { announce } from "@/kernel/live";
 import { cancelQueued, getKernel, onQueuedJobDone, trackedKernel, useRuntime } from "@/kernel/runtime";
+import { useStartSwitches } from "@/kernel/startSwitches";
 import { storage } from "@/kernel/storage";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
@@ -115,6 +116,7 @@ function TeachBackScreen({ conceptId }: { conceptId: string }) {
     [concept, keyPoints, pack.language],
   );
   const runtime = useRuntime();
+  const starts = useStartSwitches(); // a switch changed while this is open changes where "Check" will run
   // While the learner writes, load the model session the check will use, so the first check is not a cold start.
   useEffect(() => {
     const kernel = getKernel();
@@ -125,7 +127,7 @@ function TeachBackScreen({ conceptId }: { conceptId: string }) {
     const decision = getKernel()?.plan(taskFor("x"));
     if (decision?.action === "run" && decision.target === "cloud") return decision.reason === "device-too-slow" ? "cloud-slow" : decision.reason === "set-to-cloud" ? "cloud-chosen" : "cloud";
     return !decision ? "cloud" : decision.action === "run" ? decision.target : decision.action === "queue" ? "queued" : "blocked";
-  }, [taskFor, runtime.online, runtime.device, runtime.routePref]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [taskFor, runtime.online, runtime.device, runtime.routePref, starts]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const finishWith = useCallback(
     (result: TeachBackResult, trace: Trace, escalated: boolean) => {
@@ -264,7 +266,7 @@ function TeachBackScreen({ conceptId }: { conceptId: string }) {
   }, [progress]);
 
   return (
-    <div className="flex max-w-[720px] flex-col gap-5">
+    <div className="touch-44 flex max-w-[720px] flex-col gap-5">
       <Reveal as="header" className="flex flex-col gap-1.5">
         <Link to={back} className="inline-flex items-center gap-1.5 text-small text-ink-2 hover:text-ink">
           <ArrowLeft aria-hidden="true" className="size-4" /> {concept.title}

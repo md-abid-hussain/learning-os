@@ -22,7 +22,7 @@ export function OmnibarOverlay() {
         <Dialog.Overlay className="fixed inset-0 z-40 bg-ink/30 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=open]:fade-in-0" />
         <Dialog.Content
           aria-describedby={undefined}
-          className="fixed left-1/2 top-[max(8vh,4rem)] z-50 w-[min(760px,calc(100vw-24px))] -translate-x-1/2 outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:slide-in-from-top-2"
+          className="touch-44 fixed left-1/2 top-[max(8vh,4rem)] z-50 w-[min(760px,calc(100vw-24px))] -translate-x-1/2 outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:slide-in-from-top-2"
         >
           <Dialog.Title className="sr-only">Ask or add anything</Dialog.Title>
           {/* Its own spot, above the panel's top-right corner: overlaps nothing. Esc closes too. */}

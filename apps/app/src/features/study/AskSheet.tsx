@@ -60,7 +60,7 @@ export function AskSheet({ open, onOpenChange, conceptTitle, passage, context, l
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="overflow-y-auto" onOpenAutoFocus={(e) => { e.preventDefault(); input.current?.focus(); }}>
+      <SheetContent className="touch-44 overflow-y-auto" onOpenAutoFocus={(e) => { e.preventDefault(); input.current?.focus(); }}>
         <SheetTitle className="font-serif text-h3">Ask about this</SheetTitle>
         <SheetDescription className="text-ink-2">About “{conceptTitle}”. It sees this concept and your selection, nothing else.</SheetDescription>
         {passage !== context && <blockquote className="line-clamp-4 rounded-control border-l-2 border-line bg-surface-2 p-3 text-small text-ink-2">{passage}</blockquote>}

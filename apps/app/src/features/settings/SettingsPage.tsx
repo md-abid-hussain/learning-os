@@ -49,7 +49,7 @@ export function Component() {
   const { theme, setTheme } = useTheme();
   const { status, isGuest } = useAuth();
   return (
-    <Reveal className="flex max-w-[720px] flex-col gap-10">
+    <Reveal className="touch-44 flex max-w-[720px] flex-col gap-10">
       <h1 className="font-serif text-h2">Settings</h1>
 
       <section aria-labelledby="motion-h" className="flex flex-col gap-3">
@@ -93,7 +93,7 @@ export function Component() {
 
       <section aria-labelledby="about-h" className="flex flex-col gap-2">
         <h2 id="about-h" className="text-[20px] font-semibold">About</h2>
-        <Link to="/welcome" className="w-fit text-ink underline underline-offset-4">See the welcome page again</Link>
+        <Link to="/welcome" className="inline-flex w-fit items-center text-ink underline underline-offset-4">See the welcome page again</Link>
       </section>
     </Reveal>
   );

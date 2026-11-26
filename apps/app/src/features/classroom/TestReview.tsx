@@ -81,7 +81,7 @@ export function Component() {
 
   const loading = loaded.status === "loading" || subs.load.status === "loading";
   return (
-    <div className="flex max-w-[980px] flex-col gap-5">
+    <div className="touch-44 flex max-w-[980px] flex-col gap-5">
       <header className="flex flex-col gap-2">
         <Link to={back} className="text-small text-ink-2 underline-offset-2 hover:underline">Back to the class</Link>
         <h1 className="font-serif text-h2">Marks to confirm</h1>
