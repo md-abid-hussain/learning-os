@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { EventInput, PackState, StudyEvent } from "@learning-os/learner-model";
-import { cardEventsOf, loadStudyState, onStudyEvent, recordStudyEvent, voidEvents, type StudyDeps } from "./learner";
+import { loadStudyState, onStudyEvent, recordStudyEvent, type StudyDeps } from "./learner";
 
 export type StudyStateLoad = { status: "loading"; state: null } | { status: "ready"; state: PackState } | { status: "error"; state: null };
 
@@ -19,6 +19,8 @@ export function usePackState(packId: string, deps: StudyDeps) {
   currentPack.current = packId;
   // Two events recorded close together must each build on the other's result, so they run one after another.
   const chain = useRef<Promise<unknown>>(Promise.resolve());
+  /** Counts events written by someone else (the tutor's Undo, another tab). A write that started before one must not publish its state. */
+  const outside = useRef(0);
 
   useEffect(() => {
     let live = true;
@@ -34,7 +36,12 @@ export function usePackState(packId: string, deps: StudyDeps) {
     latest.current = null;
     void reload();
     const off = onStudyEvent((changed, source) => {
-      if (changed === packId && source !== me.current) void reload();
+      if (changed === packId && source !== me.current) {
+        // What this screen holds may now be stale (a take-back, say): drop it at once, so the next write builds on the log, not on it.
+        outside.current += 1;
+        latest.current = null;
+        void reload();
+      }
     });
     return () => {
       live = false;
@@ -47,10 +54,13 @@ export function usePackState(packId: string, deps: StudyDeps) {
   const record = useCallback(
     (input: Omit<EventInput, "packId">): Promise<StudyEvent> => {
       const run = async (): Promise<StudyEvent> => {
+        const seen = outside.current;
         const current = latest.current ?? (await loadStudyState(packId, deps));
-        const { event, state } = await recordStudyEvent({ ...input, packId }, current, { deps, source: me.current });
+        const { event, state: built } = await recordStudyEvent({ ...input, packId }, current, { deps, source: me.current });
         // The learner may have moved to another pack while this was being written; the event is saved either way.
         if (currentPack.current === packId) {
+          // Someone else wrote while this ran: the state built here may miss their change, so read the log instead.
+          const state = outside.current === seen ? built : await loadStudyState(packId, deps);
           latest.current = state;
           setLoad({ packId, load: { status: "ready", state } });
         }
@@ -63,18 +73,24 @@ export function usePackState(packId: string, deps: StudyDeps) {
     [packId, deps],
   );
 
-  /** Remove the card of a question: take back the answers and reviews that made it. Returns how many events were taken back. */
+  /**
+   * Remove the card of a question: a `card_removed` event takes the card (its schedule) off the deck. The answers and reviews
+   * that made it stay, so mastery and the days they count for are untouched. Taking that event back (void) brings the card back.
+   * Resolves with the event, or null when the question has no card.
+   */
   const removeCard = useCallback(
-    (questionId: string): Promise<number> => {
-      const run = async (): Promise<number> => {
-        const targets = await cardEventsOf(packId, questionId, deps);
-        if (targets.length === 0) return 0;
-        const state = await voidEvents(packId, targets, { deps, source: me.current });
+    (questionId: string): Promise<StudyEvent | null> => {
+      // Inside the chain, so a card made by a write still in flight is already in the state when it is looked up.
+      const run = async (): Promise<StudyEvent | null> => {
+        const card = (latest.current ?? (await loadStudyState(packId, deps))).cards[questionId];
+        if (!card) return null;
+        const { event } = await recordStudyEvent({ conceptId: card.conceptId, questionId, type: "card_removed", packId }, latest.current ?? (await loadStudyState(packId, deps)), { deps, source: me.current });
+        const state = await loadStudyState(packId, deps);
         if (currentPack.current === packId) {
           latest.current = state;
           setLoad({ packId, load: { status: "ready", state } });
         }
-        return targets.length;
+        return event;
       };
       const next = chain.current.then(run, run);
       chain.current = next.catch(() => undefined);

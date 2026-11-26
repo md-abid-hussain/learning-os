@@ -18,6 +18,7 @@ import { deviceSizedTurn, ranWholeOnDevice, retrievesPassages } from "./replan";
 import { cleanSummary, planSummary, summaryKey, summaryTask, uncovered } from "./summary";
 import { voidEvents } from "@/features/study/lib/learner";
 import { isAnswerTurn } from "./verdict";
+import { clearMarks, loadMarks, saveMarks } from "./marks";
 import { recordVerdicts, type Noted } from "./verdictRun";
 
 export type StoredMessage = Message & { threadId: string; taskId?: string };
@@ -60,12 +61,16 @@ export function useTutor(courseId: string | null) {
   // Leaving the page ends whatever is still running for this thread, including a verdict.
   useEffect(() => {
     setRecorded(null);
+    // The marks of the last answer come back with the thread, and so does what was taken back.
+    let live = true;
+    void loadMarks(threadId, deps).then((marks) => live && marks && setRecorded(marks), () => {});
     return () => {
+      live = false;
       abort.current?.abort();
       for (const controller of verdicts.current) controller.abort();
       verdicts.current.clear();
     };
-  }, [threadId]);
+  }, [threadId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The mode and the web switch are part of the thread, so they come back when the learner does.
   useEffect(() => {
@@ -101,6 +106,7 @@ export function useTutor(courseId: string | null) {
     } catch {
       return false;
     }
+    // The log now holds the void, so the label is true after a reload too; the stored note itself needs no change.
     setRecorded((r) => (r && r.messageId === recorded.messageId ? { ...r, items: r.items.map((it, i) => (i === index ? { ...it, undone: true } : it)) } : r));
     return true;
   };
@@ -117,6 +123,7 @@ export function useTutor(courseId: string | null) {
       const controller = new AbortController();
       abort.current = controller;
       setRecorded(null);
+      void clearMarks(threadId);
       const history = (await db.messages.where("threadId").equals(threadId).sortBy("createdAt")) as StoredMessage[];
       await db.messages.put({ id: newId("m"), threadId, role: "user", text: question, blocks: [], citations: [], createdAt: Date.now() });
       setPending({ phase: "searching" });
@@ -231,7 +238,10 @@ export function useTutor(courseId: string | null) {
           void recordVerdicts({ kernel: trackedKernel(), courseId, uid, deps, asked, answer: question, reply: checked.text, signal: own.signal })
             .then((noted) => {
               // A newer message may have been sent while this ran: the note is shown only for the latest turn (the marks are written either way).
-              if (noted.length > 0 && turn.current === myTurn && !own.signal.aborted) setRecorded({ messageId, items: noted });
+              if (noted.length > 0 && turn.current === myTurn && !own.signal.aborted) {
+                setRecorded({ messageId, items: noted });
+                void saveMarks(threadId, { messageId, items: noted });
+              }
             })
             .finally(() => verdicts.current.delete(own));
         }
@@ -271,6 +281,8 @@ export function useTutor(courseId: string | null) {
       await db.threads.delete(threadId);
       await db.kv.delete(summaryKey(threadId));
     });
+    await clearMarks(threadId);
+    setRecorded(null);
     setPending(null);
   }, [threadId]);
 
