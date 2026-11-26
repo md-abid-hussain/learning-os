@@ -138,7 +138,7 @@ export function Component() {
             onClick={() => void remove()}
             className={cn("rounded-control px-2 py-1 transition-colors hover:bg-surface-2", armed ? "text-danger" : "text-ink-2")}
           >
-            {armed ? "Sure? Remove it" : "Remove card"}
+            {armed ? "Sure? Its reviews go too" : "Remove card"}
           </button>
           <span>{mode === "anyway" ? "Reviewing early" : "Due now"}</span>
         </span>
