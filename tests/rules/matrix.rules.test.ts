@@ -398,7 +398,7 @@ describe("users/{uid} (profile, devices, events, state, notes, usage): only the 
   matrix("read the profile", (db) => getDoc(doc(db, "users/lena")), ONLY_LENA);
   matrix("update the profile", (db) => updateDoc(doc(db, "users/lena"), { displayName: "Lena K", updatedAt: serverTimestamp() }), ONLY_LENA);
   matrix("delete the profile", (db) => deleteDoc(doc(db, "users/lena")), ONLY_LENA);
-  matrix("create your own profile (lena already has one, so hers is a refused update)", (db, uid) => setDoc(doc(db, `users/${uid}`), profileData()), ["owner", "admin", "teacher", "learner2", "other", "guest"]);
+  matrix("create your own profile (lena already has one, so hers is a refused update)", (db, uid) => setDoc(doc(db, `users/${uid}`), profileData()), ["owner", "admin", "teacher", "learner2", "other"]);
   matrix("read a device", (db) => getDoc(doc(db, user("devices/d1"))), ONLY_LENA);
   matrix("register a device", (db) => setDoc(doc(db, user("devices/d2")), deviceData()), ONLY_LENA);
   matrix("update a device", (db) => updateDoc(doc(db, user("devices/d1")), { lastSeen: serverTimestamp() }), ONLY_LENA);
