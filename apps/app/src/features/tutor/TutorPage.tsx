@@ -178,7 +178,7 @@ export function Component() {
           submit();
         }}
       >
-        {device !== "ready" && <OfflineNotice doing="Answering from the cloud" then="Your question is saved and runs when you are back online." />}
+        {device !== "ready" && <OfflineNotice doing="Answering from the cloud" then="Ask again when you are back online." />}
         <label htmlFor="tutor-q" className="sr-only">
           Message the tutor
         </label>

@@ -62,6 +62,8 @@ export function buildTurnTask(input: TurnInput): Task {
     kind: "tutor.turn",
     mode: input.mode,
     urgency: "interactive",
+    // A turn that cannot run is refused at once with a plain message (see `cannotRunReason`), never held in the queue.
+    queueIfOffline: false,
     ...(input.web ? { searchGrounding: true } : {}),
     system: `${BASE}\n${MODE_INFO[input.mode].instruction}${input.web ? "\nThe web switch is on: you may use Google Search, and say when a claim comes from the web." : ""}\nCourse: ${input.courseTitle ?? "everything the student has added"}.${weak}`,
     scope: { tokens, kind: input.sent.length > 24 ? "whole" : "passages" },
@@ -80,6 +82,22 @@ export interface PlanInput {
   threadTokens: number;
   /** Tokens of the rolling summary, when the thread has one: with it the thread no longer has to move to the cloud for being long. */
   summaryTokens?: number;
+}
+
+/**
+ * What to tell the learner, at once, when the plan has nowhere to run the turn (no connection and no usable on-device model,
+ * the allowance used up, or a workspace that keeps answers on the device). The tutor does not queue a turn: nothing would show
+ * its answer when it ran, so promising "it will wait" would be false. Null when the plan can run.
+ */
+export function cannotRunReason(plan: Pick<ContextPlan, "target" | "decision">, env: Pick<Env, "online" | "device">): string | null {
+  if (plan.target !== null) return null;
+  const device = env.device === "downloading" ? "the on-device model is still downloading" : env.device === "unavailable" ? "this browser has no on-device model" : "the on-device model is not ready";
+  const d = plan.decision;
+  if (d.action === "reject" && d.code === "CLOUD_LIMIT_REACHED") return `Cloud answers are paused for now and ${device}, so the tutor cannot answer yet.`;
+  if (d.action === "reject" && d.code === "NEEDS_LOCAL_MODEL") return `Answers stay on this device here, and ${device}, so the tutor cannot answer yet.`;
+  if (d.action === "reject" && d.code === "NEEDS_CLOUD_BUT_DEVICE_ONLY") return "This needs the cloud, but answers stay on this device here.";
+  if (!env.online) return `You are offline and ${device}, so the tutor cannot answer. Ask again when you are back online.`;
+  return `The tutor cannot answer right now: ${device}. Try again in a moment.`;
 }
 
 /** The one place the shape of a turn is decided: retrieve a few passages (device) or give the whole course (cloud). It only reads numbers. */

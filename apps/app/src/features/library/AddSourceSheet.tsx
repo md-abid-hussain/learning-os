@@ -10,7 +10,7 @@ import { addFile, addNote, addPdf, addPhoto, addSearch, addUrl } from "./lib/sou
 type Mode = "note" | "file" | "photo" | "link" | "search";
 const MODES: { value: Mode; label: string; icon: typeof FileText; where: string }[] = [
   { value: "note", label: "Note", icon: NotebookPen, where: "Stays on this device." },
-  { value: "file", label: "File", icon: FileText, where: "Text and PDF files are read in your browser and stay on this device. A scanned PDF is read page by page, like a photo." },
+  { value: "file", label: "File", icon: FileText, where: "Read in your browser and kept on this device. A scanned PDF is read page by page, like a photo." },
   { value: "photo", label: "Photo", icon: Camera, where: "A model reads the photo: on this device when its model is ready, otherwise in the cloud." },
   { value: "link", label: "Link", icon: Link2, where: "Only the address goes to the cloud, which reads the page." },
   { value: "search", label: "Search", icon: Globe, where: "Only your search words go to the cloud (Google Search)." },
@@ -29,8 +29,6 @@ export function AddSourceSheet({ open, onOpenChange }: { open: boolean; onOpenCh
   const [note, setNote] = useState<string | null>(null);
   const stop = useRef<AbortController | null>(null);
   const cloud = mode === "link" || mode === "search" || (mode === "photo" && device !== "ready");
-  const found = MODES.find((m) => m.value === mode)!;
-  const current = mode === "photo" ? { ...found, where: device === "ready" ? "The model on this device reads the photo. It stays here." : "This device's model is not ready, so the cloud reads the photo." } : found;
 
   const done = () => {
     setTitle("");
@@ -88,7 +86,7 @@ export function AddSourceSheet({ open, onOpenChange }: { open: boolean; onOpenCh
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="overflow-y-auto">
         <SheetTitle className="font-serif text-h3">Add to your library</SheetTitle>
-        <SheetDescription className="text-ink-2">It is split into passages and indexed on this device, so you can ask across everything and get cited answers.</SheetDescription>
+        <SheetDescription className="text-small text-ink-2">Indexed on this device, so you can ask across everything and get citations.</SheetDescription>
         <div role="tablist" aria-label="What to add" className="grid grid-cols-5 gap-1.5">
           {MODES.map((m) => (
             <button
@@ -107,7 +105,19 @@ export function AddSourceSheet({ open, onOpenChange }: { open: boolean; onOpenCh
             </button>
           ))}
         </div>
-        <p className={cn("rounded-control px-3 py-2 text-small", cloud ? "bg-cloud-soft text-cloud" : "bg-device-soft text-device")}>{current.where}</p>
+        {/* Every note is laid out in the same cell and only the current one is seen, so the box keeps one height for all modes. */}
+        <div className="grid">
+          {MODES.map((m) => {
+            const shown = m.value === mode;
+            const text = m.value === "photo" ? { ...m, where: device === "ready" ? "The model on this device reads the photo. It stays here." : "This device's model is not ready, so the cloud reads the photo." }.where : m.where;
+            const toCloud = m.value === "link" || m.value === "search" || (m.value === "photo" && device !== "ready");
+            return (
+              <p key={m.value} aria-hidden={!shown} className={cn("col-start-1 row-start-1 rounded-control px-3 py-2 text-small", toCloud ? "bg-cloud-soft text-cloud" : "bg-device-soft text-device", !shown && "invisible")}>
+                {text}
+              </p>
+            );
+          })}
+        </div>
 
         {mode === "note" && (
           <>
@@ -136,7 +146,7 @@ export function AddSourceSheet({ open, onOpenChange }: { open: boolean; onOpenCh
         {mode === "file" && (
           <label className="flex flex-col gap-1.5 text-small text-ink-2">
             Text file or PDF
-            <input ref={file} type="file" accept=".txt,.md,.markdown,.pdf,text/plain,text/markdown,application/pdf" className="rounded-control border border-dashed border-line p-4 text-body text-ink" />
+            <input ref={file} type="file" accept=".txt,.md,.markdown,.pdf,text/plain,text/markdown,application/pdf" className="rounded-control border border-dashed border-line p-3 text-small text-ink file:mr-3 file:h-9 file:cursor-pointer file:rounded-control file:border file:border-line file:bg-surface file:px-3 file:text-small file:text-ink hover:file:bg-surface-2" />
           </label>
         )}
         {mode === "photo" && (
