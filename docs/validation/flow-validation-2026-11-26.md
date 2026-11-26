@@ -76,6 +76,19 @@ A deliberate squiggle in a written test answer was read back on the device as "A
 - The Auth emulator's guest user from an earlier emulator run makes sign-in fail with "That did not work" after the emulator is restarted (the old anonymous user no longer exists). Dev-only; fix by clearing `firebaseLocalStorageDb`.
 - The dev Chrome on 9224 was closed three times while scripts were running, and the emulators once; shared ports make long walks fragile.
 
+## Classroom results release, finished (own emulator ports, after #257)
+
+Auth and Firestore emulators on their own ports (auth 9280, firestore 8280, real rules), Chrome, Gemma 4. A test closed 5 minutes after it was scheduled.
+
+| Step | Result |
+|---|---|
+| Learner submits before the close | "You will see your result after the test closes on ... and your teacher has confirmed the written marks." |
+| Teacher: Marks to confirm, 10 answers, a mark picked and Save and next for each | Pass: "All marks confirmed", "Learners see their results when the test window closes." |
+| Learner, marks confirmed but the window still open | Still no score (as the spec says) |
+| Learner, after the window closed | Pass: "Your result: 20 out of 30", chip "Reviewed by your teacher", weakest concept, per-question marks |
+| Learner, closed with a mark unconfirmed (earlier run, #257) | "Marks pending your teacher's check. ..." |
+| Teacher Insights after the test | Renders: Started 0/1, "Nobody has started" (the learner only took the test, not the unit), a note that answers and notes are never shown. Minor: "Weak concepts 6, Half below Practising" appears with "No practice yet", which reads oddly before anyone has studied |
+
 ## Cloud test (credits day)
 
 - [ ] Tutor, "Draw this" on a plain explanation: a diagram appears (cloud model).

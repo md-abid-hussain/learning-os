@@ -44,12 +44,12 @@ export function Component() {
       <Reveal index={1} className="grid grid-cols-2 gap-4 min-[900px]:grid-cols-4">
         {[
           { label: "Concepts secure", value: view.secure, suffix: ` / ${view.total}` },
-          { label: "Day streak", value: view.streak.current, suffix: view.streak.longest > view.streak.current ? ` (best ${view.streak.longest})` : "" },
-          { label: "Answered this week", value: view.week.answered, suffix: view.week.answered > 0 ? ` · ${view.week.correctFirstTime} right first time` : "" },
-          { label: "Cards due", value: view.cardsDue, suffix: view.cardsDueNextDay > 0 ? ` · ${view.cardsDueNextDay} tomorrow` : "" },
+          { label: "Day streak", value: view.streak.current, suffix: view.streak.longest > view.streak.current ? ` best ${view.streak.longest}` : "" },
+          { label: "Answered this week", value: view.week.answered, suffix: view.week.answered > 0 ? `${view.week.correctFirstTime} right first time` : "" },
+          { label: "Cards due", value: view.cardsDue, suffix: view.cardsDueNextDay > 0 ? `${view.cardsDueNextDay} tomorrow` : "" },
         ].map((s) => (
           <SpotlightCard key={s.label} className="flex flex-col gap-2">
-            <div className="text-small text-ink-2">{s.label}</div>
+            <div className="min-h-10 text-small text-ink-2 sm:min-h-0">{s.label}</div>
             <div className="font-serif text-[40px] leading-10">
               <CountUp value={s.value} />
             </div>
@@ -60,7 +60,10 @@ export function Component() {
 
       <Reveal index={2} as="section" aria-label="Last seven days" className="flex flex-col gap-3">
         <h2 className="text-small font-medium uppercase tracking-wide text-ink-2">Last seven days</h2>
-        <div className="flex h-32 items-end gap-3 rounded-card border border-line bg-surface p-4">
+        <div className="relative flex h-32 items-end gap-3 rounded-card border border-line bg-surface p-4">
+          {maxDay === 1 && view.history.every((d) => d.answered + d.cardReviews === 0) && (
+            <p className="absolute inset-x-4 top-4 text-small text-ink-2">Nothing answered or reviewed in the last seven days.</p>
+          )}
           {[...view.history].reverse().map((d) => {
             const total = d.answered + d.cardReviews;
             return (
@@ -108,12 +111,15 @@ export function Component() {
                 {p.secure} of {p.total} concepts secure
               </p>
               {p.weak.length > 0 && (
-                <ul className="flex flex-col gap-2">
+                <details className="group">
+                  <summary className="flex w-fit cursor-pointer items-center gap-2 rounded-sm py-1 text-small font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+                    Needs work · {Math.min(p.weak.length, 3)}
+                  </summary>
+                  <ul className="mt-2 flex flex-col gap-2">
                   {p.weak.slice(0, 3).map((w) => (
                     <li key={w.conceptId} className="flex items-center justify-between gap-3 rounded-control bg-surface-2 px-3.5 py-2.5">
                       <span className="text-body">
                         {w.title}
-                        <span className="ml-2 text-small text-ink-2">needs work</span>
                       </span>
                       <Button variant="outline" size="sm" asChild>
                         <Link to={conceptActionPath(p.base, w.action, w.conceptId)} aria-label={`Work on ${w.title}`}>
@@ -122,7 +128,8 @@ export function Component() {
                       </Button>
                     </li>
                   ))}
-                </ul>
+                  </ul>
+                </details>
               )}
             </article>
           ))}

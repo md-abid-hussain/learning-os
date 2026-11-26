@@ -39,7 +39,6 @@ export function Component() {
 
 function Capture() {
   const navigate = useNavigate();
-  const [typing, setTyping] = useState(false);
   const [text, setText] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [opening, setOpening] = useState(false);
@@ -72,9 +71,6 @@ function Capture() {
         <Button size="sm" variant="outline" disabled={opening} onClick={() => upload.current?.click()}>
           <ImagePlus aria-hidden="true" className="size-4" /> Upload
         </Button>
-        <Button size="sm" variant="ghost" onClick={() => setTyping(true)}>
-          <Keyboard aria-hidden="true" className="size-4" /> Type it
-        </Button>
       </div>
       {opening && (
         <p role="status" className="text-small text-ink-2">
@@ -86,8 +82,7 @@ function Capture() {
           {problem}
         </p>
       )}
-      {typing && (
-        <form
+      <form
           className="flex flex-col gap-3"
           onSubmit={(event: FormEvent) => {
             event.preventDefault();
@@ -95,9 +90,9 @@ function Capture() {
           }}
         >
           <label htmlFor="snap-typed" className="text-small font-medium">
-            Your question
+            Or type the question
           </label>
-          <textarea id="snap-typed" autoFocus value={text} onChange={(e) => setText(e.target.value)} rows={4} placeholder="Solve for x: 3(x − 2) + 4 = 19" className={field} />
+          <textarea id="snap-typed" value={text} onChange={(e) => setText(e.target.value)} rows={4} className={field} />
           <div className="flex items-center gap-2">
             <Button type="submit" size="sm" disabled={!text.trim()}>
               Get hints
@@ -105,7 +100,6 @@ function Capture() {
             <MicButton label="Speak the question" onText={(spoken) => setText((previous) => insertDictated(previous, spoken))} />
           </div>
         </form>
-      )}
     </section>
   );
 }

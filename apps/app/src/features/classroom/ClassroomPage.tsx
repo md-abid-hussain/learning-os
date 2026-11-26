@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Reveal } from "@/components/fx";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useAuth } from "@/auth/AuthProvider";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
@@ -17,6 +18,8 @@ import { InsightsPanel } from "./ui/InsightsPanel";
 import { MyTests, TestsPanel } from "./ui/TestsPanel";
 import { PolicyNotice, PolicyPanel } from "./ui/PolicyPanel";
 import { PeoplePanel } from "./ui/PeoplePanel";
+import { SectionToggle, type SectionOption } from "./ui/SectionToggle";
+import { SUMMARY, SummaryChevron } from "./ui/SummaryChevron";
 import type { Firestore } from "firebase/firestore";
 
 /** What every panel of a class needs: the database, who is asking and their membership of this class. */
@@ -91,10 +94,33 @@ function JoinByLink() {
   );
 }
 
+type Section = "units" | "tests" | "insights" | "invite" | "people" | "policy";
+const SECTIONS: readonly SectionOption<Section>[] = [
+  { id: "units", label: "Units" },
+  { id: "tests", label: "Tests" },
+  { id: "insights", label: "Insights" },
+  { id: "invite", label: "Invite" },
+  { id: "people", label: "People" },
+  { id: "policy", label: "Policy" },
+];
+
 function ClassBody({ cls, onLeft }: { cls: ClassView; onLeft(): void }) {
   const { membership, db, person } = cls;
+  const [leaving, setLeaving] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const sections = SECTIONS.filter((o) => o.id !== "policy" || membership.role === "owner" || membership.role === "admin");
+  const section = sections.find((o) => o.id === params.get("s"))?.id ?? "units";
+  const choose = (id: Section) =>
+    setParams(
+      (p) => {
+        const next = new URLSearchParams(p);
+        next.set("s", id);
+        return next;
+      },
+      { replace: true },
+    );
   async function leave() {
-    if (!db || !window.confirm(`Leave ${membership.name}?`)) return;
+    if (!db) return;
     try {
       await leaveWorkspace(db, membership.id, person.uid);
       toast("You left the class");
@@ -112,12 +138,13 @@ function ClassBody({ cls, onLeft }: { cls: ClassView; onLeft(): void }) {
       <PolicyNotice classId={membership.id} />
       {isStaff(membership.role) ? (
         <>
-          <AssignPanel cls={cls} />
-          <TestsPanel cls={cls} />
-          <InsightsPanel cls={cls} />
-          <InvitePanel cls={cls} />
-          <PeoplePanel cls={cls} />
-          {(membership.role === "owner" || membership.role === "admin") && <PolicyPanel cls={cls} />}
+          <SectionToggle label="Class sections" options={sections} value={section} onChange={choose} />
+          {section === "units" && <AssignPanel cls={cls} />}
+          {section === "tests" && <TestsPanel cls={cls} />}
+          {section === "insights" && <InsightsPanel cls={cls} />}
+          {section === "invite" && <InvitePanel cls={cls} />}
+          {section === "people" && <PeoplePanel cls={cls} />}
+          {section === "policy" && <PolicyPanel cls={cls} />}
         </>
       ) : (
         <>
@@ -127,9 +154,18 @@ function ClassBody({ cls, onLeft }: { cls: ClassView; onLeft(): void }) {
       )}
       {membership.role !== "owner" && (
         <div>
-          <Button size="sm" variant="ghost" onClick={() => void leave()}>
+          <Button size="sm" variant="ghost" onClick={() => setLeaving(true)}>
             Leave this class
           </Button>
+          <ConfirmDialog
+            open={leaving}
+            onOpenChange={setLeaving}
+            title={`Leave ${membership.name}?`}
+            body="You will no longer be a member of this class. You can join again with an invite link."
+            keep="Stay in the class"
+            confirm="Leave"
+            onConfirm={() => void leave()}
+          />
         </div>
       )}
     </div>
@@ -196,10 +232,16 @@ export function Component() {
           <ClassBody key={current.id} cls={{ db, person, membership: current }} onLeft={reload} />
         </div>
       )}
-      <div className="grid max-w-[560px] gap-4">
-        <NewClass onCreated={(id) => (reload(), select(id))} />
-        <JoinByLink />
-      </div>
+      <details className="group max-w-[560px] rounded-card border border-line bg-surface" open={classes.length === 0 && status === "ready"}>
+        <summary className={SUMMARY}>
+          Start or join a class
+          <SummaryChevron />
+        </summary>
+        <div className="grid gap-4 border-t border-line p-4">
+          <NewClass onCreated={(id) => (reload(), select(id))} />
+          <JoinByLink />
+        </div>
+      </details>
     </div>
   );
 }

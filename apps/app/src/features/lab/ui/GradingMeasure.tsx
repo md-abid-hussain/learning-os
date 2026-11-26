@@ -45,12 +45,9 @@ export function GradingMeasure() {
   };
 
   return (
-    <section aria-labelledby="grading-measure-title" className="flex max-w-[720px] flex-col gap-3 rounded-card border border-line p-5">
-      <h3 id="grading-measure-title" className="text-small font-medium uppercase tracking-wide text-ink-2">
-        Grading measurement
-      </h3>
-      <p className="text-body text-ink-2">
-        Grades the fixed answers {DEFAULT_RUNS} times on this device and {DEFAULT_RUNS} times in the cloud, and counts failed and repaired runs, tokens and first-word time. It uses the cloud and takes a few minutes. Save the result under docs/validation.
+    <section aria-label="Grading measurement" className="flex flex-col gap-3">
+      <p className="text-small text-ink-2">
+        Grades the fixed answers {DEFAULT_RUNS} times on each path and counts failed and repaired runs, tokens and first-word time. Uses the cloud; takes a few minutes.
       </p>
       <div className="flex flex-wrap items-center gap-3">
         <Button onClick={() => void run()} disabled={running}>

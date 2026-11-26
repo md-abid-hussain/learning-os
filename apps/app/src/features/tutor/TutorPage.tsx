@@ -45,6 +45,7 @@ export function Component() {
   const { device } = useRuntime();
   useTitle(course ? `Tutor · ${course.title}` : "Tutor");
   const [draft, setDraft] = useState("");
+  const [armed, setArmed] = useState(false);
   const end = useRef<HTMLDivElement>(null);
   const { full } = useMotion();
   const busy = tutor.pending?.phase === "searching" || tutor.pending?.phase === "answering";
@@ -85,28 +86,29 @@ export function Component() {
             {tutor.titles.size > 0 ? ` (${tutor.titles.size} ${tutor.titles.size === 1 ? "source" : "sources"})` : ""}
           </p>
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 max-sm:-ml-3">
           <Button variant="ghost" size="sm" asChild>
             <Link to={courseId ? `/course/${courseId}/audio` : "/audio"}>
               <Headphones aria-hidden="true" className="size-4" /> Listen
             </Link>
           </Button>
         {tutor.messages.length > 0 && (
-          <Button variant="ghost" size="sm" onClick={() => void tutor.clear()}>
-            <Trash2 aria-hidden="true" className="size-4" /> New conversation
+          // Clearing deletes the conversation, so it asks twice, like Remove card.
+          <Button variant="ghost" size="sm" className={cn("min-w-[8.25rem] justify-center", armed && "text-danger")} onClick={() => (armed ? (setArmed(false), void tutor.clear()) : setArmed(true))} onBlur={() => setArmed(false)}>
+            <Trash2 aria-hidden="true" className="size-4" /> {armed ? "Sure? Clear it" : "Clear"}
           </Button>
         )}
         </div>
       </header>
 
-      <div role="radiogroup" aria-label="Tutor mode" className="flex flex-wrap gap-2">
+      <div role="radiogroup" aria-label="Tutor mode" className={cn("flex flex-wrap gap-2 transition-opacity", !tutor.modeReady && "opacity-0")}>
         {MODES.map((m) => (
           <button key={m} type="button" role="radio" aria-checked={tutor.mode === m} title={MODE_INFO[m].hint} onClick={() => tutor.setMode(m)} className={cn("h-10 rounded-full px-4 text-small font-medium transition-colors", tutor.mode === m ? "bg-ink text-paper" : "border border-line hover:bg-surface-2")}>
             {MODE_INFO[m].label}
           </button>
         ))}
       </div>
-      <p className="-mt-2 text-small text-ink-2">{MODE_INFO[tutor.mode].hint}.</p>
+      <p className={cn("-mt-2 text-small text-ink-2 transition-opacity", !tutor.modeReady && "opacity-0")}>{MODE_INFO[tutor.mode].hint}.</p>
 
       <section aria-label="Conversation" className="flex flex-1 flex-col gap-5 pb-4">
         {tutor.loaded && tutor.messages.length === 0 && !tutor.pending && (

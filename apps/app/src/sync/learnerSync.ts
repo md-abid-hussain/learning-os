@@ -106,7 +106,8 @@ export function canSyncRecords(uid: string, personalDbName: string): boolean {
   return deviceOwner()?.uid === uid && personalDbName === dbNameForUid(uid);
 }
 
-export function startLearnerSync(db: Firestore, uid: string): void {
+/** `tokenReady` says whether the sign-in token is fit for writes (an upgraded guest's may still say anonymous); asked before every round. */
+export function startLearnerSync(db: Firestore, uid: string, tokenReady?: () => Promise<boolean>): void {
   if (running?.uid === uid) return;
   stopLearnerSync();
   setSyncState("synced"); // nothing of the previous person's chip state carries over
@@ -126,6 +127,7 @@ export function startLearnerSync(db: Firestore, uid: string): void {
     const stopRounds = startRounds(
       db,
       uid,
+      tokenReady,
       (controller) => {
         entry.controller = controller;
       },
@@ -165,7 +167,7 @@ export function startLearnerSync(db: Firestore, uid: string): void {
   };
 }
 
-function startRounds(db: Firestore, uid: string, onController: (controller: SyncController) => void, onRound: (outcome: RoundOutcome) => void = () => undefined, onState: (state: SyncState) => void = () => undefined, onGate: (gate: (force: boolean, exempt: boolean) => boolean) => void = () => undefined): () => void {
+function startRounds(db: Firestore, uid: string, tokenReady: (() => Promise<boolean>) | undefined, onController: (controller: SyncController) => void, onRound: (outcome: RoundOutcome) => void = () => undefined, onState: (state: SyncState) => void = () => undefined, onGate: (gate: (force: boolean, exempt: boolean) => boolean) => void = () => undefined): () => void {
   const { events, snapshots } = learnerStorage(uid);
   const deps: SyncDeps = {
     store: events,
@@ -211,6 +213,8 @@ function startRounds(db: Firestore, uid: string, onController: (controller: Sync
   };
   const controller = createSyncController({
     run: async ({ force }) => {
+      // Writes with a token that still says anonymous are refused: fix it first, and fail the round (shown, retried) if it cannot be.
+      if (tokenReady && !(await tokenReady())) throw new Error("The sign-in token is not ready yet");
       const result = await syncOnce(deps, { force });
       let recordsFailed = 0;
       // Courses, sources, threads and notes follow the learner events. Only the Personal database syncs (a group's data stays on the device).

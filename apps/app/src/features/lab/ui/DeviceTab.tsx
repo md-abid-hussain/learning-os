@@ -6,7 +6,11 @@ import { isPhoneDevice } from "@/kernel/platform";
 import { devPanelEnabled } from "@/kernel/startSwitches";
 import { prepareDevice, refreshDeviceStatus, useRuntime } from "@/kernel/runtime";
 import { cn } from "@/lib/utils";
+import { MIN_CHROME } from "@/features/welcome/deviceVerdict";
 import { StartSwitches } from "./StartSwitches";
+
+/** Free disk to install the model (the welcome FAQ says the same). */
+const FREE_DISK_GB = 20;
 
 type Check = { label: string; state: "ok" | "no" | "wait"; detail: string };
 
@@ -29,9 +33,9 @@ export function DeviceTab() {
   const hasApi = typeof (globalThis as { LanguageModel?: unknown }).LanguageModel !== "undefined";
   const gb = space ? space.free / 1024 ** 3 : null;
   const checks: Check[] = [
-    { label: "Browser", state: isPhoneDevice ? "no" : version !== null && version >= 138 ? "ok" : "no", detail: isPhoneDevice ? "Phones use the cloud: Chrome on a laptop runs the on-device model." : version === null ? "This is not Chrome. On-device tutoring needs Chrome on a laptop or desktop." : version >= 138 ? `Chrome ${version}.` : `Chrome ${version} is too old. Update to a recent Chrome.` },
+    { label: "Browser", state: isPhoneDevice ? "no" : version !== null && version >= MIN_CHROME ? "ok" : "no", detail: isPhoneDevice ? "Phones use the cloud: Chrome on a laptop runs the on-device model." : version === null ? "This is not Chrome. On-device tutoring needs Chrome on a laptop or desktop." : version >= MIN_CHROME ? `Chrome ${version}.` : `Chrome ${version} is too old. Update to Chrome ${MIN_CHROME} or later.` },
     { label: "On-device model API", state: hasApi ? "ok" : "no", detail: hasApi ? "Chrome's built-in model is available to this page." : "This browser does not offer the built-in model API." },
-    { label: "Free space", state: gb === null ? "wait" : gb >= 3 ? "ok" : "no", detail: gb === null ? "Checking…" : `${gb.toFixed(1)} GB free. The model needs about 3 GB once.` },
+    { label: "Free space", state: gb === null ? "wait" : gb >= FREE_DISK_GB ? "ok" : "no", detail: gb === null ? "Checking…" : `${gb.toFixed(1)} GB free. Installing the model needs ${FREE_DISK_GB} GB of free disk; about 3 GB of GPU memory is recommended.` },
     {
       label: "Model",
       state: runtime.device === "ready" ? "ok" : runtime.device === "downloading" || runtime.device === "checking" ? "wait" : "no",

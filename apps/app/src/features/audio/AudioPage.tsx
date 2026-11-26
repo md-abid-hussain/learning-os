@@ -5,6 +5,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import type { AudioMode } from "@learning-os/schema";
 import { Reveal, ShimmerLines } from "@/components/fx";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { db } from "@/data/db";
 import { useAllPacks } from "@/features/study/lib/usePacks";
 import { useTitle } from "@/lib/useTitle";
@@ -30,6 +31,7 @@ export function Component() {
   const overviews = useOverviews(units.map((u) => u.pack), mode, length);
   const [openId, setOpenId] = useState<string | null>(null);
   const [queue, setQueue] = useState<string[]>([]);
+  const [deleting, setDeleting] = useState<{ id: string; title: string } | null>(null);
   const [file, setFile] = useState<{ id: string; bytes: Uint8Array } | null>(null);
 
   // The audio of the open chapter is read when it is opened, never all at once.
@@ -63,11 +65,11 @@ export function Component() {
         <div>
           <h1 className="font-serif text-h2">Audio overview</h1>
           <p className="text-small text-ink-2">
-            One or two voices talk through a unit, from what the unit says. {courseId ? <Link to={`/course/${courseId}`} className="underline underline-offset-2">{course?.title ?? "Course"}</Link> : "All units on this device."}
+            A talk through a whole unit, from what the unit says. {courseId ? <Link to={`/course/${courseId}`} className="underline underline-offset-2">{course?.title ?? "Course"}</Link> : "For one concept, open a unit and choose Listen."}
           </p>
         </div>
         <div role="radiogroup" aria-label="Kind and length" className="flex w-full flex-wrap items-center gap-1.5">
-          {([["discussion", "Two voices"], ["narration", "Narrated"]] as const).map(([value, label]) => (
+          {([["narration", "Narrated"], ["discussion", "Two voices"]] as const).map(([value, label]) => (
             <button key={value} type="button" role="radio" aria-checked={mode === value} disabled={overviews.making !== null} onClick={() => { setOpenId(null); setQueue([]); setMode(value); }} className={pill(mode === value)}>
               {label}
             </button>
@@ -112,7 +114,7 @@ export function Component() {
                       <Button size="sm" variant={isOpen ? "outline" : "default"} onClick={() => { setQueue([]); setOpenId(isOpen ? null : u.pack.id); }}>
                         {isOpen ? "Close" : "Listen"}
                       </Button>
-                      <Button size="icon" variant="ghost" aria-label={`Delete the overview of ${u.pack.title}`} onClick={() => { if (isOpen) setOpenId(null); void overviews.remove(u.pack.id); }}>
+                      <Button size="icon" variant="ghost" aria-label={`Delete the overview of ${u.pack.title}`} onClick={() => setDeleting({ id: u.pack.id, title: u.pack.title })}>
                         <Trash2 aria-hidden className="size-4" />
                       </Button>
                     </>
@@ -129,6 +131,19 @@ export function Component() {
           })}
         </ol>
       )}
+      <ConfirmDialog
+        open={deleting !== null}
+        onOpenChange={(o) => !o && setDeleting(null)}
+        title={`Delete the overview of ${deleting?.title ?? "this unit"}?`}
+        body="The audio is deleted from this device. You can make it again, which uses the cloud."
+        keep="Keep it"
+        confirm="Delete"
+        onConfirm={() => {
+          if (!deleting) return;
+          if (openId === deleting.id) setOpenId(null);
+          void overviews.remove(deleting.id);
+        }}
+      />
     </div>
   );
 }
