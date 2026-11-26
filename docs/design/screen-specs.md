@@ -3639,7 +3639,7 @@ Route `/study/:unit/learn/:concept/teach-back`. Overline "Teach it back"; the pr
 
 **Jobs tray** (top bar): a button with a running count; a sheet "Running and waiting" (each job: title, chip Cloud / Device / Auto, a progress bar named by the job, "Retry <job>" when failed); "Last 24 hours"; empty: "Nothing running right now. Building a course or importing a source shows up here." Opened from a button; closing returns focus to it.
 
-**Settings** (`/settings`): Motion (Full: "Springs, reveals, the route beam and streamed text."; Reduced: "Short fades only. No movement, blur or loops."; Off: "Everything appears at once."; "Your system asks for reduced motion, so Learning OS is using <level> motion."), Theme (light, dark), Account ("You are using a guest session. Your notes stay on this device first." / "Signed in." / "Firebase is not configured for this build, so everything stays on this device."), About ("See the welcome page again").
+**Settings** (`/settings`): Motion (Full: "Springs, reveals, the route beam and streamed text."; Reduced: "Short fades only. No movement, blur or loops."; Off: "Everything appears at once."; "Your system asks for reduced motion, so Learning OS is using <level> motion."), Theme (light, dark), Account ("You are using a guest session. Your work stays on this device." with a "Sign in to keep it" link for a guest / "Signed in." / "Firebase is not configured for this build, so everything stays on this device."), About ("See the welcome page again").
 
 ### Screens in the sections above that also changed
 
