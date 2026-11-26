@@ -11,7 +11,7 @@ export function TopBar() {
   // Home has its own big omnibar, so the top bar's is left out there (the shortcut still works). The spacer keeps everything else in place.
   const onHome = useLocation().pathname === "/";
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-line bg-paper/90 px-4 backdrop-blur sm:h-16 sm:gap-4 sm:px-8">
+    <header className="sticky top-0 z-30 flex h-14 items-center gap-1 border-b border-line bg-paper/90 px-4 backdrop-blur sm:h-16 sm:gap-4 sm:px-8">
       <span className="flex items-center gap-2 sm:hidden" aria-label="Learning OS">
         <ProductMark className="size-7" />
         <Wordmark className="[&>span:first-child]:text-[21px]" />

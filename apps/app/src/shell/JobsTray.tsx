@@ -9,7 +9,7 @@ import { useJobWait, useNow, waitLine } from "@/jobs/waits";
 
 function IconButton({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button type="button" aria-label={label} title={label} onClick={onClick} className="grid size-10 place-items-center rounded-full text-ink-2 hover:bg-surface-2 hover:text-ink">
+    <button type="button" aria-label={label} title={label} onClick={onClick} className="grid size-10 shrink-0 place-items-center rounded-full text-ink-2 hover:bg-surface-2 hover:text-ink">
       {children}
     </button>
   );
