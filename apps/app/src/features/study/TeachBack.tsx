@@ -123,6 +123,7 @@ function TeachBackScreen({ conceptId }: { conceptId: string }) {
   // Where "Check" would run right now, for the line beside the button.
   const planned = useMemo(() => {
     const decision = getKernel()?.plan(taskFor("x"));
+    if (decision?.action === "run" && decision.target === "cloud") return decision.reason === "device-too-slow" ? "cloud-slow" : decision.reason === "set-to-cloud" ? "cloud-chosen" : "cloud";
     return !decision ? "cloud" : decision.action === "run" ? decision.target : decision.action === "queue" ? "queued" : "blocked";
   }, [taskFor, runtime.online, runtime.device, runtime.routePref]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -269,7 +270,7 @@ function TeachBackScreen({ conceptId }: { conceptId: string }) {
           <ArrowLeft aria-hidden="true" className="size-4" /> {concept.title}
         </Link>
         <p className="text-caption uppercase tracking-[0.08em] text-ink-2">Teach it back</p>
-        <h1 tabIndex={-1} className="font-serif text-h3 outline-none sm:text-h2">
+        <h1 tabIndex={-1} className="font-serif text-h3 outline-none">
           Explain {concept.title} to a friend who missed the lecture
         </h1>
         <p className="text-small text-ink-2">Your own words. It is checked against the unit&apos;s key points, for ideas only, not style.</p>
@@ -322,9 +323,9 @@ function TeachBackScreen({ conceptId }: { conceptId: string }) {
               />
               <div className="flex flex-wrap items-center gap-3">
                 <Button type="button" size="sm" disabled={tooShort(text)} onClick={() => void check(text, via)}>
-                  Check my explanation
+                  Check
                 </Button>
-                {mode === "speak" && (
+                {(mode === "speak" || mode === "type") && (
                   <MicButton
                     label="Speak your explanation"
                     vocabulary={vocabulary}
@@ -336,7 +337,7 @@ function TeachBackScreen({ conceptId }: { conceptId: string }) {
                   />
                 )}
                 <p className="text-caption text-ink-2">
-                  {text.trim() && tooShort(text) ? `Write at least ${MIN_EXPLANATION_WORDS} words to check it.` : planned === "device" ? "Checked on this device." : planned === "cloud" ? "Checked in the cloud: this device has no model ready." : planned === "queued" ? "You are offline. It is checked when you are back online." : "Not available here right now."}
+                  {text.trim() && tooShort(text) ? `Write at least ${MIN_EXPLANATION_WORDS} words to check it.` : planned === "device" ? "Checked on this device." : planned === "cloud" ? "Checked in the cloud: this device has no model ready." : planned === "cloud-slow" ? "Checked in the cloud: this device has been slow to answer." : planned === "cloud-chosen" ? "Checked in the cloud, as you chose." : planned === "queued" ? "You are offline. It is checked when you are back online." : "Not available here right now."}
                 </p>
               </div>
             </div>

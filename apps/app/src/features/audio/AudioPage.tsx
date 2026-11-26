@@ -65,11 +65,11 @@ export function Component() {
         <div>
           <h1 className="font-serif text-h2">Audio overview</h1>
           <p className="text-small text-ink-2">
-            One or two voices talk through a unit, from what the unit says. {courseId ? <Link to={`/course/${courseId}`} className="underline underline-offset-2">{course?.title ?? "Course"}</Link> : "All units on this device."}
+            A talk through a whole unit, from what the unit says. {courseId ? <Link to={`/course/${courseId}`} className="underline underline-offset-2">{course?.title ?? "Course"}</Link> : "For one concept, open a unit and choose Listen."}
           </p>
         </div>
         <div role="radiogroup" aria-label="Kind and length" className="flex w-full flex-wrap items-center gap-1.5">
-          {([["discussion", "Two voices"], ["narration", "Narrated"]] as const).map(([value, label]) => (
+          {([["narration", "Narrated"], ["discussion", "Two voices"]] as const).map(([value, label]) => (
             <button key={value} type="button" role="radio" aria-checked={mode === value} disabled={overviews.making !== null} onClick={() => { setOpenId(null); setQueue([]); setMode(value); }} className={pill(mode === value)}>
               {label}
             </button>

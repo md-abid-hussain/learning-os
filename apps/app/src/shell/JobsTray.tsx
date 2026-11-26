@@ -1,5 +1,5 @@
 import type { Job } from "@learning-os/schema";
-import { Pause, Play, RotateCw, X } from "lucide-react";
+import { ListChecks, Pause, Play, RotateCw, X } from "lucide-react";
 import { Chip } from "@/components/ui/chip";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useActiveJobs, useRecentJobs } from "@/jobs/hooks";
@@ -81,8 +81,9 @@ export function JobsTray() {
   const count = active.filter((j) => j.state !== "paused").length;
   return (
     <Sheet>
-      <SheetTrigger className="flex h-10 items-center gap-2.5 rounded-card border border-line bg-surface px-3.5 text-small transition-colors hover:bg-surface-2">
-        Jobs
+      <SheetTrigger aria-label="Jobs" className="flex h-10 min-w-10 items-center justify-center gap-2.5 rounded-card border border-line bg-surface px-2.5 text-small transition-colors hover:bg-surface-2 sm:px-3.5">
+        <ListChecks aria-hidden="true" className="size-4 sm:hidden" />
+        <span className="hidden sm:inline">Jobs</span>
         {count > 0 && (
           <span className="rounded-full bg-cloud px-2 text-caption font-medium text-paper" aria-label={`${count} running`}>
             {count}

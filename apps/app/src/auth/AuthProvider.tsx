@@ -59,6 +59,12 @@ const AuthContext = createContext<AuthApi | null>(null);
  * already exists brings the guest's work across (see `reconcileDevice`). Without Firebase configuration the app still runs
  * locally and `status` is "unconfigured".
  */
+/** Whether the signed-in person's token is fit for writes (see `ensureAccountToken`); false when they are no longer signed in. */
+function tokenReadyFor(uid: string): Promise<boolean> {
+  const current = getServices()?.auth.currentUser;
+  return current && current.uid === uid ? ensureAccountToken(current) : Promise.resolve(false);
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>(isConfigured ? "loading" : "unconfigured");
   const [user, setUser] = useState<User | null>(null);
@@ -105,7 +111,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         purgeLegacyPersonalKeys();
         // Progress uploads for an account only. A guest stays on this device (it is copied across if they sign in).
         if (next.isAnonymous) stopLearnerSync();
-        else void ensureAccountToken(next).then(() => (auth.currentUser?.uid === next.uid ? startLearnerSync(services.db, next.uid) : undefined));
+        else startLearnerSync(services.db, next.uid, () => tokenReadyFor(next.uid));
         void refreshDeviceStatus();
         setUser(next);
         setStatus("ready");
@@ -131,11 +137,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Linking keeps the uid, so this never moves anyone's work; if it ever met a different person, it must not move guest work unasked.
     if (current) await reconcileDevice(current, db, { moveGuestWork: false });
     // Linking keeps the uid and fires no auth event: start uploading progress now that this is an account.
-    if (current && !current.isAnonymous) {
-      await ensureAccountToken(current);
-      // Someone may have signed out meanwhile: start only for the person who is still signed in.
-      if (getServices()?.auth.currentUser?.uid === current.uid) startLearnerSync(getServices()!.db, current.uid);
-    }
+    if (current && !current.isAnonymous) startLearnerSync(getServices()!.db, current.uid, () => tokenReadyFor(current.uid));
     setVersion((v) => v + 1);
   }, []);
 

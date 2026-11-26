@@ -82,8 +82,13 @@ export function Component() {
       <section aria-labelledby="acct-h" className="flex flex-col gap-2">
         <h2 id="acct-h" className="text-[20px] font-semibold">Account</h2>
         <p className="text-ink-2">
-          {status === "ready" ? (isGuest ? "You are using a guest session. Your notes stay on this device first." : "Signed in.") : status === "unconfigured" ? "Firebase is not configured for this build, so everything stays on this device." : status === "loading" ? "Starting your session…" : "Could not start a session. Check your connection."}
+          {status === "ready" ? (isGuest ? "You are using a guest session. Your work stays on this device." : "Signed in.") : status === "unconfigured" ? "Firebase is not configured for this build, so everything stays on this device." : status === "loading" ? "Starting your session…" : "Could not start a session. Check your connection."}
         </p>
+        {status === "ready" && isGuest && (
+          <Link to="/sign-in" className="inline-flex h-10 w-fit items-center rounded-full border border-line px-4 text-small font-medium hover:bg-surface-2">
+            Sign in to keep it
+          </Link>
+        )}
       </section>
 
       <section aria-labelledby="about-h" className="flex flex-col gap-2">
