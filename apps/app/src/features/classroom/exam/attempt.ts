@@ -27,11 +27,14 @@ async function latest(store: ExamStore, attempt: Attempt): Promise<Attempt> {
   return (await store.getAttempt(attempt.workspaceId, attempt.testId, attempt.uid)) ?? attempt;
 }
 
+/** The longest written answer that is kept, in characters. */
+export const ANSWER_MAX = 8000;
+
 /** Record one answer. A submitted attempt, or one past its end, is left as it is. */
 export async function saveAnswer(store: ExamStore, test: StoredTest, attempt: Attempt, questionId: string, answer: string, now: number): Promise<Attempt> {
   const base = await latest(store, attempt);
   if (isOver(base, test, now)) return base;
-  const next: Attempt = { ...base, answers: { ...base.answers, [questionId]: answer.slice(0, 8000) }, updatedAt: now };
+  const next: Attempt = { ...base, answers: { ...base.answers, [questionId]: answer.slice(0, ANSWER_MAX) }, updatedAt: now };
   await store.putAttempt(next);
   return next;
 }

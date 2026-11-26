@@ -20,7 +20,9 @@ export function Diagram({ diagram }: { diagram: DiagramData }) {
           aria-label={diagram.alt}
           // Cleaned by sanitizeSvg above: allowlisted drawing elements only.
           dangerouslySetInnerHTML={{ __html: svg }}
-          className="mx-auto max-w-[480px] overflow-hidden text-ink [&>svg]:h-auto [&>svg]:w-full"
+          // A pack draws with its own colours, chosen on a light page: small saturated labels fall to about 3:1 on the dark card. In dark
+          // mode the drawing therefore sits on a light panel (the light theme's paper and ink), which keeps the author's contrast.
+          className="mx-auto max-w-[480px] overflow-hidden text-ink dark:rounded-control dark:bg-[#F7F6F2] dark:p-3 dark:text-[#0E1116] [&>svg]:h-auto [&>svg]:w-full"
         />
       ) : null}
       {svg ? (

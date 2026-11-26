@@ -115,6 +115,11 @@ describe("scoring", () => {
     const perfect = scoreTest(qs, { m1: "a", n1: "5", w1: "x", w2: "y" }, { w1: { mark: 3, max: 3, at: 1 }, w2: { mark: 3, max: 3, at: 1 } });
     expect(weakestConcept(qs, perfect)).toBeNull();
   });
+  it("names no weakest concept when the test covers only one", () => {
+    const one = qs.filter((q) => q.conceptIds[0] === "c2");
+    const score = scoreTest(one, { w1: "x" }, { w1: { mark: 0, max: 3, at: 1 } });
+    expect(weakestConcept(one, score)).toBeNull();
+  });
 
   it("accepts only whole marks within the maximum", () => {
     expect(validMark(2, 3)).toBe(true);
