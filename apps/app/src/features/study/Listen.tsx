@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Reveal, ShimmerLines } from "@/components/fx";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Chip } from "@/components/ui/chip";
 import { AudioPlayer, spoken } from "@/features/audio/AudioPlayer";
 import { canEncodeOpus, encodeSpeech } from "@/features/audio/lib/encode";
@@ -98,6 +99,7 @@ export function Component() {
     }
   };
 
+  const [removing, setRemoving] = useState<LessonMeta | null>(null);
   const remove = async (m: LessonMeta) => {
     await getAudioStore().remove(LOCAL_WORKSPACE, pack.id, m.lessonId);
     await refresh();
@@ -147,7 +149,7 @@ export function Component() {
                   <span className="min-w-0">{m.title}</span>
                   <span className="text-caption text-ink-2">{Math.max(1, Math.round(m.durationMs / 60_000))} min</span>
                 </button>
-                <Button size="icon" variant="ghost" aria-label={`Remove ${m.title}`} onClick={() => void remove(m)} className="size-9">
+                <Button size="icon" variant="ghost" aria-label={`Remove ${m.title}`} onClick={() => setRemoving(m)} className="size-9">
                   <Trash2 aria-hidden="true" className="size-4" />
                 </Button>
               </li>
@@ -206,6 +208,15 @@ export function Component() {
           </p>
         )}
       </section>
+      <ConfirmDialog
+        open={removing !== null}
+        onOpenChange={(o) => !o && setRemoving(null)}
+        title={`Remove ${removing?.title ?? "this lesson"}?`}
+        body="The audio is deleted from this device. You can make it again, which uses the cloud."
+        keep="Keep it"
+        confirm="Remove"
+        onConfirm={() => removing && void remove(removing)}
+      />
     </div>
   );
 }

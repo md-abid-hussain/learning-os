@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Reveal } from "@/components/fx";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useAuth } from "@/auth/AuthProvider";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
@@ -105,6 +106,7 @@ const SECTIONS: readonly SectionOption<Section>[] = [
 
 function ClassBody({ cls, onLeft }: { cls: ClassView; onLeft(): void }) {
   const { membership, db, person } = cls;
+  const [leaving, setLeaving] = useState(false);
   const [params, setParams] = useSearchParams();
   const sections = SECTIONS.filter((o) => o.id !== "policy" || membership.role === "owner" || membership.role === "admin");
   const section = sections.find((o) => o.id === params.get("s"))?.id ?? "units";
@@ -118,7 +120,7 @@ function ClassBody({ cls, onLeft }: { cls: ClassView; onLeft(): void }) {
       { replace: true },
     );
   async function leave() {
-    if (!db || !window.confirm(`Leave ${membership.name}?`)) return;
+    if (!db) return;
     try {
       await leaveWorkspace(db, membership.id, person.uid);
       toast("You left the class");
@@ -152,9 +154,18 @@ function ClassBody({ cls, onLeft }: { cls: ClassView; onLeft(): void }) {
       )}
       {membership.role !== "owner" && (
         <div>
-          <Button size="sm" variant="ghost" onClick={() => void leave()}>
+          <Button size="sm" variant="ghost" onClick={() => setLeaving(true)}>
             Leave this class
           </Button>
+          <ConfirmDialog
+            open={leaving}
+            onOpenChange={setLeaving}
+            title={`Leave ${membership.name}?`}
+            body="You will no longer be a member of this class. You can join again with an invite link."
+            keep="Stay in the class"
+            confirm="Leave"
+            onConfirm={() => void leave()}
+          />
         </div>
       )}
     </div>
