@@ -65,6 +65,8 @@ export interface PackStoreDeps {
   timeoutMs?: number;
   /** The clock, for tests. */
   now?: () => number;
+  /** First wait between looks at the server after a commit timed out (then twice, then four times as long). Default 1 s. */
+  adoptWaitMs?: number;
   /** Called after a pack was saved into the local repository (publish and download both do). */
   onStored?(info: { workspaceId: string; packId: string; version: number }): void;
 }
@@ -198,8 +200,12 @@ export async function publishPack(deps: PackStoreDeps, workspaceId: string, pack
     let batch = writeBatch(db);
     let ops = 0;
     let bytes = 0;
+    // When our draft was created, as the server stamped it: a draft that is removed and made again by another run
+    // (the same account on a second device) has a different stamp, which is how we notice before publishing.
+    let draftStamp: number | undefined;
     const flush = async () => {
       if (ops > 0) await bounded(batch.commit(), timeoutMs);
+      if (draftStamp === undefined) draftStamp = stampOf(await bounded(getDocFromServer(versionRef), timeoutMs), uid);
       batch = writeBatch(db);
       ops = 0;
       bytes = 0;
@@ -229,7 +235,7 @@ export async function publishPack(deps: PackStoreDeps, workspaceId: string, pack
     await flush();
 
     // Between the draft writes and the publish, another publisher may have removed or replaced our draft: look again.
-    await verifyDraft(deps, versionRef, uid, built, timeoutMs);
+    await verifyDraft(versionRef, uid, draftStamp, timeoutMs);
 
     // Step 2: publish the version and move the pack to it, in one transaction that re-reads the draft and the pack.
     const publishVersion = { status: "published", checksum, publishedAt: serverTimestamp() };
@@ -249,7 +255,7 @@ export async function publishPack(deps: PackStoreDeps, workspaceId: string, pack
       await bounded(
         runTransaction(db, async (tx) => {
           const draft = await tx.get(versionRef);
-          if (!draft.exists() || draft.get("status") !== "draft" || draft.get("createdBy") !== uid) {
+          if (!draft.exists() || draft.get("status") !== "draft" || draft.get("createdBy") !== uid || stampOf(draft, uid) !== draftStamp) {
             throw new PackStoreError("stale", "Someone else changed this version while it was being published. Try again.");
           }
           const current = await tx.get(packRef);
@@ -262,7 +268,9 @@ export async function publishPack(deps: PackStoreDeps, workspaceId: string, pack
       );
     } catch (error) {
       // A commit that timed out may still land. If the server shows our version published with our checksum, it is ours.
-      if (!(error instanceof PackStoreError && error.timedOut && (await publishedAsOurs(versionRef, uid, checksum, timeoutMs)))) throw error;
+      // The transaction may still be running behind the timeout, so look a few times before reporting a failure
+      // (a retry after a late commit would otherwise publish the same pack a second time).
+      if (!(error instanceof PackStoreError && error.timedOut && (await adoptWhenLanded(versionRef, uid, checksum, timeoutMs, deps.adoptWaitMs ?? 1000)))) throw error;
     }
 
     // From here the version is on the server. A failure to save it locally must not read as "not published".
@@ -304,23 +312,31 @@ async function discardDraft(deps: PackStoreDeps, packRef: ReturnType<typeof doc>
   await bounded(deleteDoc(versionRef), timeoutMs);
 }
 
-/** Our draft is still there, still ours, and carries exactly the chunks we wrote. */
-async function verifyDraft(
-  deps: PackStoreDeps,
-  versionRef: ReturnType<typeof doc>,
-  uid: string,
-  built: readonly { id: string; checksum: string }[],
-  timeoutMs: number,
-): Promise<void> {
+/** The server's creation stamp of our draft, in ms; -1 when the draft is not ours. */
+function stampOf(draft: { exists(): boolean; get(field: string): unknown }, uid: string): number {
+  if (!draft.exists() || draft.get("createdBy") !== uid) return -1;
+  const created = draft.get("createdAt") as { toMillis?: () => number } | null | undefined;
+  return typeof created?.toMillis === "function" ? created.toMillis() : -1;
+}
+
+/**
+ * Our draft is still there, still ours, and is the one we made (same creation stamp). Chunks are not read back: a draft made
+ * again by another run has another stamp, and another account cannot take a draft over (createdBy cannot change).
+ */
+async function verifyDraft(versionRef: ReturnType<typeof doc>, uid: string, stamp: number | undefined, timeoutMs: number): Promise<void> {
   const draft = await bounded(getDocFromServer(versionRef), timeoutMs);
-  if (!draft.exists() || draft.get("status") !== "draft" || draft.get("createdBy") !== uid) {
+  if (!draft.exists() || draft.get("status") !== "draft" || stamp === undefined || stamp < 0 || stampOf(draft, uid) !== stamp) {
     throw new PackStoreError("stale", "Someone else changed this version while it was being published. Try again.");
   }
-  const chunks = await bounded(getDocsFromServer(collection(versionRef, "chunks")), timeoutMs);
-  const have = new Map(chunks.docs.map((d) => [d.id, d.get("checksum") as string | undefined]));
-  if (!built.every((c) => have.get(c.id) === c.checksum)) {
-    throw new PackStoreError("stale", "Someone else changed this version while it was being published. Try again.");
+}
+
+/** After a timeout: look up to three times, waiting longer each time, for our version to show up as published. */
+async function adoptWhenLanded(versionRef: ReturnType<typeof doc>, uid: string, checksum: string, timeoutMs: number, waitMs: number): Promise<boolean> {
+  for (const wait of [0, waitMs, waitMs * 2]) {
+    if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+    if (await publishedAsOurs(versionRef, uid, checksum, timeoutMs)) return true;
   }
+  return false;
 }
 
 /** After a commit timed out: is this version published, by us, with the checksum we sent? */
