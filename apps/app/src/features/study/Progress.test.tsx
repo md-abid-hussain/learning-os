@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { displayLocale } from "@/lib/locale";
 import { PackSchema } from "@learning-os/schema";
 import { cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
@@ -65,7 +66,7 @@ describe("Progress", () => {
     view();
     expect(screen.getByText("3", { selector: "span[aria-hidden='true']" })).toBeTruthy();
     expect(screen.getAllByRole("link", { name: "Linear equations" }).some((l) => l.getAttribute("href") === "/course/c1")).toBe(true);
-    const date = new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short" }).format(new Date(now + 12 * 86_400_000));
+    const date = new Intl.DateTimeFormat(displayLocale(), { weekday: "short", day: "numeric", month: "short" }).format(new Date(now + 12 * 86_400_000));
     expect(screen.getByText(date)).toBeTruthy();
     expect(document.body.textContent).toMatch(/in\s*12\s*days/);
   });

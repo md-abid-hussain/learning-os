@@ -11,6 +11,7 @@ import { Select } from "./Select";
 import { createInvite, inviteToken, listInvites, setInviteDisabled, type InviteRow } from "../lib/groups";
 import { groupMessage, useLoad } from "../lib/useLoad";
 import type { ClassView } from "../ClassroomPage";
+import { displayLocale } from "@/lib/locale";
 
 /** The full link for an invite, on this app's own address. */
 export const inviteUrl = (classId: string, code: string) => `${location.origin}/join/${inviteToken(classId, code)}`;
@@ -140,7 +141,7 @@ export function InvitePanel({ cls }: { cls: ClassView }) {
                     <p className="text-small font-medium">
                       {state} · {invite.uses} of {invite.maxUses} used
                     </p>
-                    <p className="text-caption text-ink-2">Expires {new Date(invite.expiresAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}</p>
+                    <p className="text-caption text-ink-2">Expires {new Date(invite.expiresAt).toLocaleDateString(displayLocale(), { day: "numeric", month: "short" })}</p>
                   </div>
                   <div className="flex gap-2">
                     {state === "Active" && (

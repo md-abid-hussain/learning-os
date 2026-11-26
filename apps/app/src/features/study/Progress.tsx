@@ -9,10 +9,11 @@ import { conceptActionPath } from "./lib/paths";
 import { buildProgress } from "./lib/progress";
 import { useTodayInputs } from "./lib/useTodayInputs";
 import { MasteryMeter } from "./ui/MasteryMeter";
+import { displayLocale } from "@/lib/locale";
 
-const dayLabel = (daysAgo: number) => (daysAgo === 0 ? "Today" : new Intl.DateTimeFormat(undefined, { weekday: "short" }).format(new Date(Date.now() - daysAgo * 86_400_000)));
+const dayLabel = (daysAgo: number) => (daysAgo === 0 ? "Today" : new Intl.DateTimeFormat(displayLocale(), { weekday: "short" }).format(new Date(Date.now() - daysAgo * 86_400_000)));
 
-const examDate = (at: number) => new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short" }).format(new Date(at));
+const examDate = (at: number) => new Intl.DateTimeFormat(displayLocale(), { weekday: "short", day: "numeric", month: "short" }).format(new Date(at));
 
 /** Progress: mastery per unit, the streak, this week, cards due, exam countdown. Everything from the learner model's read functions, on this device. */
 export function Component() {

@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { kindLabel, reasonSentence } from "./model";
 import { ResultChip } from "./ResultChip";
 import { useRoute } from "./useRoute";
+import { displayLocale } from "@/lib/locale";
 
 const PREFS: { value: RoutePref; label: string; hint: string }[] = [
   { value: "auto", label: "Automatic", hint: "Recommended. Learning OS picks per task and says why." },
@@ -27,7 +28,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-const resetClock = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
+const resetClock = new Intl.DateTimeFormat(displayLocale(), { hour: "numeric", minute: "2-digit" });
 
 /** The device and cloud sheet (product-spec §3.8): the last call and why, preference, this device, the allowance, the trace list. */
 export function RouteSheet() {

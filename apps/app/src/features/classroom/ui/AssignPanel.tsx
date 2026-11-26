@@ -13,8 +13,9 @@ import { groupMessage, useLoad } from "../lib/useLoad";
 import type { ClassView } from "../ClassroomPage";
 import { ProgressNotice } from "./ProgressNotice";
 import { Select } from "./Select";
+import { displayLocale } from "@/lib/locale";
 
-const due = (ms: number | null) => (ms ? `Due ${new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short" })}` : "No due date");
+const due = (ms: number | null) => (ms ? `Due ${new Date(ms).toLocaleDateString(displayLocale(), { day: "numeric", month: "short" })}` : "No due date");
 
 function useAssignments(cls: ClassView, staff: boolean, tick: number) {
   const { db, membership } = cls;
