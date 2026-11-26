@@ -121,13 +121,14 @@ describe("drain", () => {
     expect(adapter.calls).toHaveLength(1);
   });
 
-  it("leaves a job queued and surfaces the error when it fails", async () => {
+  it("keeps a failing job queued for another try and still runs the others", async () => {
     let online = false;
-    const adapter = createFakeAdapter(() => new Error("boom"));
+    const adapter = createFakeAdapter((req) => (JSON.stringify(req.parts).includes("bad") ? new Error("boom") : "ok"));
     const kernel = createKernel({ adapter, env: () => testEnv({ online }), limits: { buckets: false, retry: false } });
+    await kernel.run({ kind: "research", needs: ["pdf"], parts: [{ type: "text", text: "bad" }] });
     await kernel.run({ kind: "research", needs: ["pdf"], parts: text });
     online = true;
-    await expect(kernel.drain()).rejects.toThrow("boom");
+    expect(await kernel.drain()).toBe(1);
     expect(await kernel.queued()).toBe(1);
   });
 });

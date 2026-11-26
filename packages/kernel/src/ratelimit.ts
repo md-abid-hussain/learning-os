@@ -209,3 +209,30 @@ export async function withRetry<T>(fn: (attempt: number) => Promise<T>, deps: Re
     }
   }
 }
+
+const finite = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
+
+/**
+ * A bucket or retry config is data (Remote Config can send it): a capacity under 1 or a refill rate of 0 would make a
+ * call wait for ever. A bad entry falls back to that class's default (none: no limit); a class left out has no limit.
+ */
+export function sanitizeBuckets(input: Partial<Record<ModelClass, BucketConfig>> | undefined): Partial<Record<ModelClass, BucketConfig>> {
+  if (!input) return DEFAULT_BUCKETS;
+  const out: Partial<Record<ModelClass, BucketConfig>> = {};
+  for (const key of Object.keys(input) as ModelClass[]) {
+    const c = input[key];
+    if (!c) continue;
+    if (finite(c.capacity) && finite(c.refillPerSecond) && c.capacity >= 1 && c.refillPerSecond > 0) out[key] = { capacity: Math.floor(c.capacity), refillPerSecond: c.refillPerSecond };
+    else if (DEFAULT_BUCKETS[key]) out[key] = DEFAULT_BUCKETS[key];
+  }
+  return out;
+}
+
+export function sanitizeRetry(input: Partial<RetryOptions> | undefined): RetryOptions {
+  const pick = (v: unknown, fallback: number, min: number) => (finite(v) && v >= min ? v : fallback);
+  return {
+    baseMs: pick(input?.baseMs, DEFAULT_RETRY.baseMs, 0),
+    capMs: pick(input?.capMs, DEFAULT_RETRY.capMs, 0),
+    maxAttempts: Math.floor(pick(input?.maxAttempts, DEFAULT_RETRY.maxAttempts, 1)),
+  };
+}
