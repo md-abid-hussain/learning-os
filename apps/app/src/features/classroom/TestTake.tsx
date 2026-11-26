@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 import { finishAttempt, lockAttempt, rememberReview, saveAnswer, setFlag, startAttempt, syncAttempt, testQuestions } from "./exam/attempt";
 import { markWrittenOnDevice } from "./exam/deviceMarking";
 import { getExamStore, type Attempt, type StoredTest } from "./exam/local";
-import { resultsReleased, scoreTest, weakestConcept } from "./exam/scoring";
+import { resultsReleased, scoreTest, submittedNote, weakestConcept } from "./exam/scoring";
 import { KIND_LABEL, kindOf, marksOf } from "./exam/select";
 import { getMySubmission, sendSubmission } from "./exam/tests";
 import { availability, clock, clockName, endsAt, FIVE_MINUTES, remainingMs } from "./exam/timing";
@@ -299,7 +299,7 @@ function Run({ test, questions, language, uid, online, home, classId }: { test: 
         <h1 className="flex items-center gap-2 font-serif text-h2"><CircleCheck aria-hidden className="size-6 text-success" /> Submitted</h1>
         {marking ? <p role="status" className="text-small text-ink-2">Checking against the rubric on this device</p> : <p className="text-small">{sent} {how}</p>}
         {onDevice && written && !marking && <div><Chip tone="device">On this device</Chip></div>}
-        <p className="text-caption text-ink-2">{test.showResults ? `You will see your result after the test closes on ${when(test.closesAt)} and your teacher has confirmed the written marks.` : "Your teacher will share results with you."}</p>
+        <p className="text-caption text-ink-2">{submittedNote({ now, closesAt: test.closesAt, showResults: test.showResults }, score, when(test.closesAt))}</p>
         <div><Button asChild size="sm" variant="outline"><Link to={home}>Back to the class</Link></Button></div>
       </Card>
     );
