@@ -7,6 +7,7 @@ import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
 import { announce } from "@/kernel/live";
 import { cardFace, intervalLabels, sessionCards, type SessionCard } from "./lib/cards";
+import { practicePath } from "./lib/paths";
 import { usePack } from "./PackLayout";
 
 const RATINGS = [
@@ -105,7 +106,7 @@ export function Component() {
               You reviewed <CountUp value={done} /> {done === 1 ? "card" : "cards"}. {ratings.filter((r) => r.rating <= 2).length > 0 ? `${ratings.filter((r) => r.rating <= 2).length} came back as hard: they return sooner.` : "None felt hard."}
             </>
           ) : Object.keys(state.cards).length === 0 ? (
-            "A card is made when you miss a question in Practice. The scheduler then brings it back at the right time, so there is nothing to review until then."
+            "A card is made when you miss a question in Practice. It comes back here when it is due, so nothing is waiting yet."
           ) : (
             `Nothing is due right now. ${later} ${later === 1 ? "card is" : "cards are"} scheduled for later.`
           )}
@@ -116,7 +117,12 @@ export function Component() {
               Review anyway
             </Button>
           )}
-          <Button asChild>
+          {Object.keys(state.cards).length === 0 && done === 0 && (
+            <Button asChild>
+              <Link to={practicePath(base)}>Practise this unit</Link>
+            </Button>
+          )}
+          <Button asChild variant={Object.keys(state.cards).length === 0 && done === 0 ? "outline" : "default"}>
             <Link to={base}>Back to the unit</Link>
           </Button>
         </div>
@@ -128,19 +134,20 @@ export function Component() {
   const intervals = intervalLabels(current.card, nowRef.current);
   return (
     <div className="flex max-w-[720px] flex-col gap-5">
-      <div className="flex items-center justify-between text-small text-ink-2">
-        <span>
+      <div className="flex items-start justify-between gap-3 text-small text-ink-2">
+        <span className="min-w-0">
           {current.conceptTitle} · {at + 1} of {deck.length}
         </span>
-        <span className="flex items-center gap-3">
+        <span className="flex shrink-0 items-center gap-2 whitespace-nowrap">
+          <span>{mode === "anyway" ? "Reviewing early" : "Due now"}</span>
           <button
             type="button"
             onClick={() => void remove()}
+            aria-label={armed ? "Sure? Remove it" : "Remove card"}
             className={cn("rounded-control px-2 py-1 transition-colors hover:bg-surface-2", armed ? "text-danger" : "text-ink-2")}
           >
-            {armed ? "Sure? Remove it" : "Remove card"}
+            {armed ? "Sure? Remove it" : "Remove"}
           </button>
-          <span>{mode === "anyway" ? "Reviewing early" : "Due now"}</span>
         </span>
       </div>
       <div className="h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden="true">

@@ -457,7 +457,10 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
             </div>
           ) : null}
           {outcome && !written && (
-            <p className={cn("text-body font-medium", outcome === "correct" ? "text-success" : "text-danger")}>{outcome === "correct" ? "Correct." : "Not quite."}</p>
+            <p className={cn("text-body font-medium", outcome === "correct" ? "text-success" : "text-danger")}>
+              {outcome === "correct" ? "Correct." : "Not quite."}
+              {outcome !== "correct" && <span className="ml-2 text-small font-normal text-ink-2">Added to your cards.</span>}
+            </p>
           )}
           {outcome !== "correct" && why && (
             <details className="rounded-card border border-line bg-surface p-4">
