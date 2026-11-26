@@ -175,6 +175,11 @@ export function answerOf(text: string): string | null {
   return last ? last.replace(/\*\*/g, "").replace(/\$/g, "").trim() : null;
 }
 
+/** "x = 7" is the number 7 said with its variable: the leading "name =" is dropped. A second "=" is left in, so "x = 7 or x = -3" is still not one number. */
+export function withoutAssignment(answer: string): string {
+  return answer.replace(/^\s*[A-Za-z][A-Za-z0-9_']*(?:_\{?[A-Za-z0-9]+\}?)?\s*=\s*(?=[-−‒–]?\s*[\d.])/, "");
+}
+
 /** One number, optionally with a short unit ("7", "-2.5", "7 m/s", "3 x 10^8 m"): not "x = 7 or x = -3", not "2x + 3". */
 export function isSingleNumber(answer: string): boolean {
   const text = answer.replace(/[−‒–]/g, "-").trim();
@@ -225,7 +230,8 @@ export const unitsDisagree = (a: string | null | undefined, b: string | null | u
 /** Compare the worked answer with an independent run of the calculation. Never throws on a failed check. */
 export async function checkAnswer(kernel: Kernel, question: string, answer: string | null, signal?: AbortSignal): Promise<SolutionCheck> {
   if (answer && /unanswerable/i.test(answer)) return { status: "unchecked", reason: "unanswerable" };
-  const stated = answer === null || !isSingleNumber(answer) ? undefined : parseNumber(answer);
+  const bare = answer === null ? null : withoutAssignment(answer);
+  const stated = bare === null || !isSingleNumber(bare) ? undefined : parseNumber(bare);
   if (stated === undefined) return { status: "unchecked", reason: "no-number" };
   try {
     const verify = task("pack.verify", buildVerify(question), { needs: ["tools.code"], codeExecution: true, queueIfOffline: false, urgency: "interactive", signal });
@@ -243,7 +249,7 @@ export async function checkAnswer(kernel: Kernel, question: string, answer: stri
     if (computed === undefined) return { status: "unchecked", reason: "check-failed", trace: last.trace };
     // The same number in another unit ("19 cm" against "19 m") is a different answer.
     const computedUnit = result.value.unit ?? (typeof result.value.value === "string" ? unitOfAnswer(computedText) : null);
-    const sameNumber = numbersMatch(stated, computed, CHECK_TOLERANCE) && !unitsDisagree(unitOfAnswer(answer!), computedUnit);
+    const sameNumber = numbersMatch(stated, computed, CHECK_TOLERANCE) && !unitsDisagree(unitOfAnswer(bare!), computedUnit);
     const shown = result.value.unit && !computedText.includes(result.value.unit) ? `${computedText} ${result.value.unit}` : computedText;
     return sameNumber
       ? { status: "confirmed", computed: shown, trace: last.trace }
