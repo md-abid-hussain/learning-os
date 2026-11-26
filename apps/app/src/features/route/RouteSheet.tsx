@@ -147,7 +147,7 @@ function DeviceBlock({ runtime, firstWord }: { runtime: ReturnType<typeof useRou
       )}
       {runtime.deviceError && (
         <p className="text-small text-danger">
-          {runtime.deviceError === "space" ? "There is not enough free space for the model (about 3 GB)." : "The download stopped. You can try again."}
+          {runtime.deviceError === "space" ? "There is not enough free disk space for the model (20 GB is needed to install it)." : "The download stopped. You can try again."}
         </p>
       )}
       {firstWord && <p className="text-small text-ink-2">{firstWord}</p>}
