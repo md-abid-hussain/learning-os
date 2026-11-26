@@ -36,7 +36,7 @@ let unreadableTold = false;
 export function announceUnreadableSession(): void {
   if (unreadableTold) return;
   unreadableTold = true;
-  toast("Some study history from another device could not be read by this version of Learning OS. It is kept, and tried again after a day. Updating the app may fix it.");
+  notify("Some study history from another device could not be read by this version of Learning OS. It is kept, and tried again after a day. Updating the app may fix it.");
 }
 
 const told = new Set<string>();
