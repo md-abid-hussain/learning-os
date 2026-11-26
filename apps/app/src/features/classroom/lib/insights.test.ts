@@ -56,6 +56,18 @@ describe("computeInsights", () => {
     expect(result.learners).toBe(0);
   });
 
+  it("calls nothing weak when nobody has practised, whether there are no learners or learners who joined but never did", () => {
+    const joined = computeInsights({ concepts, learners: ["l1", "l2", "l3"].map(learner), summaries: [], now: NOW });
+    expect(joined).toMatchObject({ learners: 3, started: 0, activeThisWeek: 0, averageLevel: null });
+    expect(joined.concepts.map((c) => [c.belowCount, c.weak])).toEqual([[3, false], [3, false]]);
+    const empty = computeInsights({ concepts, learners: [], summaries: [], now: NOW });
+    expect(empty.concepts.map((c) => c.weak)).toEqual([false, false]);
+    // A summary with no attempts and no mastery counts as not opened too.
+    const blank = computeInsights({ concepts, learners: [learner("l1")], summaries: [summary("l1", {}, { lastActive: null, counts: { attempts: 0, correct: 0, conceptsStarted: 0, conceptsSecure: 0, activeDays: 0, aiOnDevice: 0, aiInCloud: 0 } })], now: NOW });
+    expect(blank.started).toBe(0);
+    expect(blank.concepts.every((c) => !c.weak)).toBe(true);
+  });
+
   it("ignores summaries of people who are not in the batch", () => {
     const result = computeInsights({ concepts, learners: [learner("l1")], summaries: [summary("stranger", { a: 4 })], now: NOW });
     expect(result.started).toBe(0);
@@ -70,7 +82,7 @@ describe("computeInsights", () => {
         const r = computeInsights({ concepts, learners, summaries, now: NOW });
         expect(r.started).toBeLessThanOrEqual(r.learners);
         expect(r.activeThisWeek + r.inactive.length).toBe(r.learners);
-        for (const c of r.concepts) expect(c.weak).toBe(r.learners > 0 && c.belowCount * 2 >= r.learners);
+        for (const c of r.concepts) expect(c.weak).toBe(r.started > 0 && c.belowCount * 2 >= r.learners);
       }),
     );
   });
