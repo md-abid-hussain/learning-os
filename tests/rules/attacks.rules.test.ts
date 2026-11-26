@@ -1047,11 +1047,11 @@ describe("private user data", () => {
     await assertFails(setDoc(usage("20261122"), usageData({ updatedAt: past() })));
   });
 
-  it("guests can keep their own data (it survives account linking) but nothing in a shared workspace", async () => {
+  it("guests have only their personal bootstrap: nothing under users/{uid} (the app keeps a guest on the device) and nothing in a shared workspace", async () => {
     const guest = dbFor("guest");
-    await assertSucceeds(setDoc(doc(guest, "users/gus"), profileData()));
-    await assertSucceeds(setDoc(doc(guest, "users/gus/events/guest-session-1"), eventsData()));
-    await assertSucceeds(setDoc(doc(guest, "users/gus/notes/n1"), noteData()));
+    await assertFails(setDoc(doc(guest, "users/gus"), profileData()));
+    await assertFails(setDoc(doc(guest, "users/gus/events/guest-session-1"), eventsData()));
+    await assertFails(setDoc(doc(guest, "users/gus/notes/n1"), noteData()));
     const batch = writeBatch(guest);
     batch.set(doc(guest, "workspaces", "p_gus"), wsData({ ownerUid: "gus", type: "personal", name: "Personal" }));
     batch.set(doc(guest, "workspaces", "p_gus", "members", "gus"), memberData("owner"));

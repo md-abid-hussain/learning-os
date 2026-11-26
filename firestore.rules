@@ -6,8 +6,8 @@ rules_version = '2';
 //
 // Roles live in membership documents (no custom claims, no server): owner > admin > teacher > learner.
 // "Staff" below means owner, admin or teacher. Owner and Admin can do everything a Teacher can.
-// "Guest" means an anonymous sign-in. Guests can only use the personal workspace bootstrap and
-// their own users/{uid} documents; they cannot create, join or share anything else.
+// "Guest" means an anonymous sign-in. Guests can only use the personal workspace bootstrap (and read or delete
+// their own users/{uid} documents); they cannot create, join, share or write anything else.
 // Every document's shape is also described by the Zod schemas in packages/schema/src/docs.ts.
 // Timestamps named createdAt / updatedAt / joinedAt / publishedAt / lastSeen are server time
 // (request.time); the client sends serverTimestamp().
@@ -81,9 +81,9 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // Anonymous sign-in (a guest). Account linking later keeps the same uid. Guests can still write
-    // their own users/{uid} documents without a volume limit (see the PR: App Check and a write cap are
-    // needed before any deploy).
+    // Anonymous sign-in (a guest). Account linking later keeps the same uid. A guest writes nothing under users/{uid}:
+    // the app never syncs a guest (the work stays on the device and is copied across when they sign in), and a free
+    // anonymous account could otherwise fill the project's storage and write quota with no limit.
     function isGuest() {
       return isAuthenticated() && request.auth.token.firebase.sign_in_provider == 'anonymous';
     }
@@ -627,11 +627,11 @@ service cloud.firestore {
 
     match /users/{uid} {
       allow read: if isOwner(uid);
-      allow create: if isOwner(uid) &&
+      allow create: if isOwner(uid) && isSignedInUser() &&
                        isValidUserProfile(request.resource.data) &&
                        isNow(request.resource.data.createdAt) &&
                        isNow(request.resource.data.updatedAt);
-      allow update: if isOwner(uid) &&
+      allow update: if isOwner(uid) && isSignedInUser() &&
                        isValidUserProfile(request.resource.data) &&
                        areImmutableFieldsUnchanged(['createdAt']) &&
                        isNow(request.resource.data.updatedAt);
@@ -639,12 +639,12 @@ service cloud.firestore {
 
       match /devices/{deviceId} {
         allow read: if isOwner(uid);
-        allow create: if isOwner(uid) &&
+        allow create: if isOwner(uid) && isSignedInUser() &&
                          deviceId.matches('^[A-Za-z0-9_-]{1,64}$') &&
                          isValidDevice(request.resource.data) &&
                          isNow(request.resource.data.createdAt) &&
                          isNow(request.resource.data.lastSeen);
-        allow update: if isOwner(uid) &&
+        allow update: if isOwner(uid) && isSignedInUser() &&
                          isValidDevice(request.resource.data) &&
                          areImmutableFieldsUnchanged(['createdAt']) &&
                          isNow(request.resource.data.lastSeen);
@@ -654,7 +654,7 @@ service cloud.firestore {
       // Append-only: a session batch can be created once and is never changed or removed.
       match /events/{sessionId} {
         allow read: if isOwner(uid);
-        allow create: if isOwner(uid) &&
+        allow create: if isOwner(uid) && isSignedInUser() &&
                          sessionId.matches('^[A-Za-z0-9_.-]{5,200}$') &&
                          isValidEventBatch(request.resource.data) &&
                          isNow(request.resource.data.createdAt);
@@ -664,11 +664,11 @@ service cloud.firestore {
       // Document id is workspaceId + '~' + packId: pack ids are only unique inside one workspace.
       match /state/{key} {
         allow read: if isOwner(uid);
-        allow create: if isOwner(uid) &&
+        allow create: if isOwner(uid) && isSignedInUser() &&
                          isValidState(request.resource.data) &&
                          key == request.resource.data.workspaceId + '~' + request.resource.data.packId &&
                          isNow(request.resource.data.updatedAt);
-        allow update: if isOwner(uid) &&
+        allow update: if isOwner(uid) && isSignedInUser() &&
                          isValidState(request.resource.data) &&
                          areImmutableFieldsUnchanged(['packId', 'workspaceId']) &&
                          isNow(request.resource.data.updatedAt);
@@ -678,12 +678,12 @@ service cloud.firestore {
       // Personal notes and highlights: visible only to their author.
       match /notes/{noteId} {
         allow read: if isOwner(uid);
-        allow create: if isOwner(uid) &&
+        allow create: if isOwner(uid) && isSignedInUser() &&
                          noteId.matches('^[A-Za-z0-9_-]{1,64}$') &&
                          isValidNote(request.resource.data) &&
                          isNow(request.resource.data.createdAt) &&
                          isNow(request.resource.data.updatedAt);
-        allow update: if isOwner(uid) &&
+        allow update: if isOwner(uid) && isSignedInUser() &&
                          isValidNote(request.resource.data) &&
                          areImmutableFieldsUnchanged(['createdAt']) &&
                          isNow(request.resource.data.updatedAt);
@@ -708,11 +708,11 @@ service cloud.firestore {
 
       match /usage/{day} {
         allow read: if isOwner(uid);
-        allow create: if isOwner(uid) &&
+        allow create: if isOwner(uid) && isSignedInUser() &&
                          day.matches('^[0-9]{8}$') &&
                          isValidUsage(request.resource.data) &&
                          isNow(request.resource.data.updatedAt);
-        allow update: if isOwner(uid) &&
+        allow update: if isOwner(uid) && isSignedInUser() &&
                          isValidUsage(request.resource.data) &&
                          isNow(request.resource.data.updatedAt);
         allow delete: if isOwner(uid);
@@ -1264,7 +1264,7 @@ service cloud.firestore {
       match /usageByUser/{key} {
         allow read: if isAdminUp(wid) ||
                        (isMember(wid) && (resource == null || resource.data.uid == request.auth.uid));
-        allow create: if isMember(wid) &&
+        allow create: if isSignedInUser() && isMember(wid) &&
                          hasRequiredFields(['uid', 'month', 'deviceCalls', 'cloudCalls', 'costEstMicros', 'updatedAt']) &&
                          hasOnlyAllowedFields(['uid', 'month', 'deviceCalls', 'cloudCalls', 'costEstMicros', 'updatedAt']) &&
                          request.resource.data.uid == request.auth.uid &&
@@ -1275,7 +1275,7 @@ service cloud.firestore {
                          isBoundedInt(request.resource.data.cloudCalls, 0, 1000000000) &&
                          isBoundedInt(request.resource.data.costEstMicros, 0, 1000000000) &&
                          isNow(request.resource.data.updatedAt);
-        allow update: if isMember(wid) &&
+        allow update: if isSignedInUser() && isMember(wid) &&
                          resource.data.uid == request.auth.uid &&
                          hasOnlyAllowedFields(['uid', 'month', 'deviceCalls', 'cloudCalls', 'costEstMicros', 'updatedAt']) &&
                          areImmutableFieldsUnchanged(['uid', 'month']) &&
