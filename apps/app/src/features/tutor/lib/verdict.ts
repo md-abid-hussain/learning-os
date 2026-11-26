@@ -134,6 +134,13 @@ export function verdictEvent(v: ResolvedVerdict, state: PackState, packKey: stri
   return { packId: packKey, conceptId: v.conceptId, type: "answered", outcome: "incorrect", confidence: 0.7, ...(questionId ? { questionId } : {}), ...(ranOn ? { ranOn } : {}) };
 }
 
+const NUMBER_WORD = "(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|half|[b-hj-z])";
+const OPERATOR_WORD = "(?:plus|minus|times|multiplied by|divided by|over|to the power of|squared|cubed|added to|subtract(?:ed)? from)";
+/** "five plus two", "x minus three": a number or variable, an operator word, and another number or variable. */
+const WORD_SUM = new RegExp(`\\b${NUMBER_WORD}\\s+${OPERATOR_WORD}(?:\\s+${NUMBER_WORD}\\b)?`, "i");
+/** "x equals six", "two plus two is equal to four". */
+const WORD_EQUALS = /\b(?:equals|is equal to|is the same as)\b/i;
+
 /** A message that asks something: ends in "?" or opens with a question word. */
 export function looksLikeQuestion(message: string): boolean {
   const m = message.trim();
@@ -148,10 +155,11 @@ export function looksLikeQuestion(message: string): boolean {
  */
 export function isAnswerTurn(mode: string, history: readonly { role: "user" | "tutor" }[], message: string): boolean {
   const asks = looksLikeQuestion(message);
-  const hasEquals = message.includes("=");
+  const hasEquals = message.includes("=") || WORD_EQUALS.test(message);
   const hasNumber = /\d/.test(message);
   // Working is an equation, or numbers with an operator or a variable ("3x + 5", "2 * 4"): a bare number in a sentence ("check problem 3") is not.
-  const hasWorking = hasEquals || /\d\s*[-+*/^×÷]\s*\d|\d\s*[a-z]\b|\b[a-z]\s*[-+*/^]\s*\d/i.test(message);
+  // Working written in words counts too: "five plus two is seven", "x equals six".
+  const hasWorking = hasEquals || WORD_EQUALS.test(message) || WORD_SUM.test(message) || /\d\s*[-+*/^×÷]\s*\d|\d\s*[a-z]\b|\b[a-z]\s*[-+*/^]\s*\d/i.test(message);
   // A question needs an equation; a statement needs working.
   if (mode === "check") return asks ? hasEquals : hasWorking;
   // "ok", "thanks", "next" answer nothing.

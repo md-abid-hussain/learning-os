@@ -63,6 +63,24 @@ describe("recording verdicts end to end (fake model, real store)", () => {
     expect(Object.keys((await loadStudyState(packKeyFor("u1", pack.id), deps)).cards)).toHaveLength(0);
   });
 
+  it("stops between events of one batch when the signal is aborted, keeping what was already written", async () => {
+    const deps = memoryStudyDeps();
+    const controller = new AbortController();
+    const append = deps.events.append.bind(deps.events);
+    // The learner leaves right after the first mark is stored.
+    deps.events.append = async (...args: Parameters<typeof append>) => {
+      const added = await append(...args);
+      controller.abort();
+      return added;
+    };
+    const second = pack.concepts[1]!.title;
+    const both = JSON.stringify({ verdicts: [{ concept: 1, correct: true, confidence: 0.95, answer: "a" }, { concept: 2, correct: true, confidence: 0.95, answer: "b" }] });
+    const noted = await recordVerdicts({ ...base, answer: `${title} and ${second}: both done`, kernel: kernelWith(() => both), deps, signal: controller.signal });
+    expect(noted).toHaveLength(1);
+    const state = await loadStudyState(packKeyFor("u1", pack.id), deps);
+    expect(Object.values(state.concepts).filter((c) => c.evidence.attempts > 0)).toHaveLength(1);
+  });
+
   it("writes nothing when the model fails, returns junk, or is unsure", async () => {
     const deps = memoryStudyDeps();
     expect(await recordVerdicts({ ...base, kernel: kernelWith(() => new Error("model down")), deps })).toEqual([]);

@@ -112,3 +112,17 @@ describe("the share meter after a restart", () => {
     expect(meterFromTraces([])).toEqual({});
   });
 });
+
+describe("a result from another tab", () => {
+  it("is delivered in the tab that ran it only; the tab that queued it sees the task leave its queue and never runs it", async () => {
+    const w = world();
+    const a = w.tab("a", offline);
+    await a.kernel.run(text("q"));
+    const b = w.tab("b", online);
+    expect(await b.kernel.drain()).toBe(1);
+    expect(w.delivered).toEqual(["a-1"]); // delivered once, by the tab that ran it
+    expect(await a.queue.all()).toEqual([]);
+    expect(await a.kernel.drain()).toBe(0);
+    expect(w.calls).toEqual(["q"]);
+  });
+});

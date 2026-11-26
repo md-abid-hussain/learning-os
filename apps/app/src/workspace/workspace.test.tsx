@@ -1,5 +1,5 @@
 import { renderHook } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { activeDbName, activeWorkspaceId, BASE_DB, dbNameFor, setActiveWorkspace, setDeviceOwner } from "@/data/device";
 import type { Membership } from "./groups";
 
@@ -51,6 +51,13 @@ describe("workspace scoping on the device", () => {
 });
 
 describe("useWorkspace", () => {
+  // Each test imports the hook fresh (module state is read at import). The first import also pays for transforming the module
+  // graph, which on a loaded machine (the whole suite runs in parallel workers) can outlast a test's 5 s limit. Doing it here, with
+  // a limit of its own, leaves the tests to run against a warm cache.
+  beforeAll(async () => {
+    await import("./useWorkspace");
+  }, 60_000);
+
   beforeEach(() => {
     localStorage.clear();
     vi.resetModules();
