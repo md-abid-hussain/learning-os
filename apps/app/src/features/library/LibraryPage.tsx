@@ -18,6 +18,7 @@ import { MicButton } from "@/features/voice/MicButton";
 import { AddSourceSheet } from "./AddSourceSheet";
 import { StoredSearchSuggestions } from "@/components/SearchSuggestions";
 import { deleteSource } from "./lib/sources";
+import { stripCitationMarks } from "./lib/ask";
 import { OfflineNotice } from "@/components/ui/offline-notice";
 import { useRuntime } from "@/kernel/runtime";
 import { useLibraryAsk } from "./lib/useLibraryAsk";
@@ -229,7 +230,7 @@ function AskBar() {
           {state.phase === "done" && (
             <>
               <div className="text-body leading-7">
-                <Markdown>{state.answered.text.replace(/\s*\[P(\d+)\]/g, "")}</Markdown>
+                <Markdown>{stripCitationMarks(state.answered.text)}</Markdown>
               </div>
               {state.answered.citations.length > 0 && (
                 <ul className="flex flex-wrap gap-2" aria-label="Citations">

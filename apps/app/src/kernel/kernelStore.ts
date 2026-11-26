@@ -114,6 +114,34 @@ export function openKernelStore(name = "learning-os-kernel", options?: DexieOpti
         () => undefined,
       );
     },
+    // One read-write transaction, so two tabs cannot both take the same job.
+    claim: async (id, at, leaseMs) => {
+      const take = (job: QueuedJob | undefined) => (!job || (job.claimedAt !== undefined && at - job.claimedAt < leaseMs) ? undefined : { ...job, claimedAt: at });
+      const claimed = await attempt(
+        (d) =>
+          d.transaction("rw", d.jobs, async () => {
+            const next = take(await d.jobs.get(id));
+            if (next) await d.jobs.put(next);
+            return next;
+          }),
+        () => take(memoryJobs.get(id)),
+      );
+      if (claimed) memoryJobs.set(id, claimed);
+      return claimed;
+    },
+    release: async (id, attempts) => {
+      const release = (job: QueuedJob) => ({ ...job, attempts, claimedAt: undefined });
+      const mem = memoryJobs.get(id);
+      if (mem) memoryJobs.set(id, release(mem));
+      await attempt(
+        (d) =>
+          d.transaction("rw", d.jobs, async () => {
+            const job = await d.jobs.get(id);
+            if (job) await d.jobs.put(release(job));
+          }),
+        () => undefined,
+      );
+    },
   };
 
   return {

@@ -100,7 +100,7 @@ export const clean = (text: string) =>
   text
     .trim()
     .replace(/^["“]|["”]$/g, "")
-    .replace(/^\s*(?:\*\*)?hint\s*\d+\s*(?:\*\*)?\s*[:.\-–]\s*/i, "")
+    .replace(/^\s*[*_#>\s]*hint\s*(?:#|no\.?|number)?\s*\d+(?:\s*(?:of|\/)\s*\d+)?\s*(?:[*_]{1,2})?\s*[:.\-–—)]\s*(?:[*_]{1,2})?\s*/i, "")
     .trim();
 
 /**

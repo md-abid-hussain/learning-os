@@ -41,7 +41,11 @@ export function retriedPhrase(retries: { count: number; waitedMs: number }): str
   return `Retried ${retries.count}×${wait}.`;
 }
 
+/** Reasons that plan a cloud run: if the call still ended on the device, the cloud could not be used, and the sentence must not say it ran there. */
+const PLANNED_CLOUD: readonly Trace["reason"][] = ["needs-cloud-capability", "too-large-for-device", "device-too-slow", "set-to-cloud", "local-model-not-ready", "no-local-model"];
+
 function baseReasonSentence(trace: Pick<Trace, "target" | "reason" | "needs">): string {
+  if (trace.target === "device" && PLANNED_CLOUD.includes(trace.reason)) return "Ran on this device because the cloud could not be used just then.";
   switch (trace.reason) {
     case "needs-cloud-capability": {
       const need = needsPhrase(trace.needs);

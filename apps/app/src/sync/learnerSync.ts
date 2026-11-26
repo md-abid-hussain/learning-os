@@ -9,6 +9,7 @@ import { setSyncState } from "@/kernel/runtime";
 import { createSyncController, type SyncController } from "./controller";
 import { createFirestoreTransport } from "./firestoreTransport";
 import { createRecordRemote } from "./recordRemote";
+import { announceRecordRound } from "./notices";
 import { syncRecords } from "./recordSync";
 
 /**
@@ -126,6 +127,7 @@ function startRounds(db: Firestore, uid: string, onController: (controller: Sync
         const samples = sampleIds();
         const records = await syncRecords(deviceDb, uid, createRecordRemote(db, uid), { skip: (kind, ref) => (kind === "course" || kind === "pack" ? (kind === "course" ? samples.courses : samples.packs).has(ref) : false) }).catch((error: unknown) => ({ error, failed: 1 }));
         recordsFailed = records.failed;
+        if ("replaced" in records && running?.uid === uid) announceRecordRound(records);
         if (records.failed > 0) result.downloadError ??= records.error;
       } else recordsFailed = 1; // not this person's Personal database open: its records were not sent, so they cannot be counted as uploaded
       if (running?.uid === uid) onRound({ result, recordsFailed });
