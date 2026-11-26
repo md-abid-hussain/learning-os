@@ -75,22 +75,30 @@ export function teachBackSchemaFor(count: number) {
 
 /**
  * A small device model sometimes grades more points than it was given (it invents a "point 5" of 4) or one point twice. Those
- * extra entries answer nothing the learner asked, so they are dropped before the check, the first of a repeated number wins;
- * what is still wrong (a key point left out, a bad status) still fails and is repaired or moved by the Kernel as before.
+ * extra entries answer nothing the learner asked, so they are dropped before the check, a repeat is dropped only when it agrees with the first;
+ * what is still wrong (a key point left out, a bad status, a repeat that disagrees) still fails and is repaired or moved by the Kernel as before.
  */
 function dropStrayPoints(count: number) {
   return (raw: unknown): unknown => {
     if (typeof raw !== "object" || raw === null || !Array.isArray((raw as { points?: unknown }).points)) return raw;
-    const seen = new Set<unknown>();
+    const first = new Map<number, unknown>();
     const points = (raw as { points: unknown[] }).points.filter((p) => {
-      const n = (p as { n?: unknown } | null)?.n;
-      if (typeof n !== "number" || !Number.isInteger(n) || n < 1 || n > count || seen.has(n)) return typeof n !== "number" || !Number.isInteger(n);
-      seen.add(n);
-      return true;
+      const entry = p as { n?: unknown; status?: unknown } | null;
+      const n = entry?.n;
+      // Not a whole number: left for the schema to refuse, as before.
+      if (typeof n !== "number" || !Number.isInteger(n)) return true;
+      if (n < 1 || n > count) return false;
+      if (!first.has(n)) {
+        first.set(n, entry?.status);
+        return true;
+      }
+      // A repeat that says the same thing adds nothing; one that disagrees is kept so the check fails and the answer is repaired.
+      return first.get(n) !== entry?.status;
     });
     return { ...(raw as object), points };
   };
 }
+
 export type RawTeachBack = z.infer<ReturnType<typeof teachBackSchemaFor>>;
 
 export function teachBackJsonSchema(): Record<string, unknown> {

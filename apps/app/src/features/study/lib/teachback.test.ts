@@ -394,9 +394,15 @@ describe("a model that grades more points than it was given", () => {
     expect(out.success).toBe(true);
     expect(out.success && out.data.points.map((x) => x.n)).toEqual([1, 2]);
   });
-  it("keeps the first of a repeated number", () => {
-    const out = schema.safeParse(raw([p(1), p(1, "missed"), p(2)]));
-    expect(out.success && out.data.points.map((x) => x.status)).toEqual(["covered", "covered"]);
+  it("drops a repeat that agrees with the first, and fails one that disagrees (a hidden wrong or missed must not pass)", () => {
+    const same = schema.safeParse(raw([p(1), p(1), p(2)]));
+    expect(same.success && same.data.points.map((x) => x.n)).toEqual([1, 2]);
+    expect(schema.safeParse(raw([p(1), p(1, "missed"), p(2)])).success).toBe(false);
+    expect(schema.safeParse(raw([p(1), p(2), p(2, "wrong")])).success).toBe(false);
+  });
+  it("handles numbering from 0 and queued results the same way", () => {
+    expect(schema.safeParse(raw([p(0), p(1)])).success).toBe(false);
+    expect(parseQueuedCheck(POINTS, JSON.stringify({ points: [1, 2, 3, 4].map((n) => p(n)), followUp: "What next?", confidence: 0.9 }), extractJson)).not.toBeNull();
   });
   it("still fails a key point that was left out, and a bad status", () => {
     expect(schema.safeParse(raw([p(1), p(3)])).success).toBe(false);
