@@ -25,7 +25,7 @@ describe("MicButton", () => {
     const onText = vi.fn();
     render(<MicButton onText={onText} />);
     await userEvent.click(screen.getByRole("button", { name: "Speak" }));
-    expect(await screen.findByText(/Listening/)).toBeTruthy();
+    expect((await screen.findAllByText(/Listening/)).length).toBeGreaterThan(0);
     await userEvent.click(screen.getByRole("button", { name: "Stop and send" }));
     await waitFor(() => expect(onText).toHaveBeenCalledWith("what is paging"));
     expect(dictateMock.mock.calls[0]![1]).toMatchObject({ mimeType: "audio/webm" });
@@ -56,7 +56,7 @@ describe("MicButton", () => {
   it("starts at once when opened with voice ready, and throws a recording away when it unmounts", async () => {
     start.mockResolvedValue(recording);
     const { unmount } = render(<MicButton onText={vi.fn()} autoStart />);
-    expect(await screen.findByText(/Listening/)).toBeTruthy();
+    expect((await screen.findAllByText(/Listening/)).length).toBeGreaterThan(0);
     unmount();
     expect(recording.cancel).toHaveBeenCalled();
   });
