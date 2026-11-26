@@ -45,6 +45,13 @@ describe("extractJson", () => {
     expect(extractJson('Example {"example":[1,2,3,4,5]} then {}', isAnswer)).toEqual({ example: [1, 2, 3, 4, 5] });
   });
 
+  it("never offers an inner object of a rejected outer one, and still sees an answer after a decoy full of inner objects", () => {
+    const inRange = (v: unknown) => typeof v === "object" && v !== null && "score" in v && typeof v.score === "number" && v.score >= 0 && v.score <= 1;
+    expect(extractJson('Grade: {"score":5,"detail":{"score":1}}', inRange)).toEqual({ score: 5, detail: { score: 1 } });
+    const decoy = JSON.stringify({ score: 7, x: Array.from({ length: 80 }, (_, i) => ({ i })) });
+    expect(extractJson(`Ex: ${decoy} final {"score":1}`, inRange)).toEqual({ score: 1 });
+  });
+
   it("detects an output cut off before it closed", () => {
     expect(looksTruncated('Grade: {"a": [1, 2')).toBe(true);
     expect(looksTruncated('{"a":1}')).toBe(false);

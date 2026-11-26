@@ -52,10 +52,7 @@ export function extractJson(text: string, accept?: (value: unknown) => boolean):
     const parsed = tryParse(m[1]!.trim());
     if (parsed.ok) candidates.push({ value: parsed.value, end: m.index! + m[0].length, size: m[1]!.length });
   }
-  for (const span of balancedSpans(trimmed, 64)) {
-    const parsed = tryParse(span.text);
-    if (parsed.ok) candidates.push({ value: parsed.value, end: span.start + span.text.length, size: span.text.length });
-  }
+  for (const span of balancedSpans(trimmed, 64)) candidates.push({ value: span.value, end: span.start + span.text.length, size: span.text.length });
   if (accept) {
     const valid = candidates.filter((c) => accept(c.value));
     // The last answer wins; of nested ones that end together, the outer.
@@ -131,16 +128,24 @@ function repairCommandsOutsideMath(text: string): string {
   });
 }
 
-function balancedSpans(text: string, limit: number): { text: string; start: number }[] {
-  const spans: { text: string; start: number }[] = [];
+/**
+ * The balanced spans of the text that parse as JSON, in order. A span that parses is taken whole and its inside is skipped, so an
+ * inner object of a rejected outer one is never offered as an answer; a balanced span that does not parse (prose braces, "{name}")
+ * is stepped into, since the JSON may sit inside it.
+ */
+function balancedSpans(text: string, limit: number): { text: string; start: number; value: unknown }[] {
+  const spans: { text: string; start: number; value: unknown }[] = [];
   let from = 0;
   for (let tries = 0; tries < limit * 4 && spans.length < limit && from < text.length; tries += 1) {
     const start = text.slice(from).search(/[{[]/);
     if (start < 0) break;
     const at = from + start;
     const span = firstBalanced(text, at);
-    if (span) spans.push({ text: span, start: at });
-    from = at + 1; // an inner span may be the JSON when the outer one is prose
+    const parsed = span ? tryParse(span) : undefined;
+    if (span && parsed?.ok) {
+      spans.push({ text: span, start: at, value: parsed.value });
+      from = at + span.length;
+    } else from = at + 1;
   }
   return spans;
 }
