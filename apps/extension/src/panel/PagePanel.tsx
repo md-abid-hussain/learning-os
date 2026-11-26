@@ -75,14 +75,15 @@ function CaptureCard({ tab, device, onClearFocus }: { tab: chrome.tabs.Tab | und
 
   return (
     <section className="card">
-      <strong>Ask about this page</strong>
-      <p className="small muted">{tab?.title ? `“${tab.title}”` : "Open a web page, then capture it."} The extension reads the page only when you press the button, and keeps the text on this device.</p>
-      {fresh && tab?.url && <p className="note">First time on {new URL(tab.url).hostname}: the page text is read here and stays in this browser unless you continue in the app.</p>}
+      <strong>{tab?.title || "Capture this page"}</strong>
+      <p className="small muted">{tab?.title ? "" : "Open a web page, then capture it. "}The extension reads the page only when you press the button, and keeps the text on this device.</p>
       <div className="row">
         <button className="primary" disabled={busy || !tab} onClick={() => void go()}>
           {busy ? "Reading…" : "Capture this page"}
         </button>
       </div>
+      {/* Below the button, so the note arriving a moment later never moves what the learner is about to press. */}
+      {fresh && tab?.url && <p className="note">First time on {new URL(tab.url).hostname}: the page text is read here and stays in this browser unless you continue in the app.</p>}
       {error && (
         <p role="alert" className="small error">
           {error}
@@ -291,8 +292,8 @@ function CapturedPage({ capture, tab, device, onDevice, onRecapture }: { capture
             {jump}
           </p>
         )}
+        <DeviceNote device={device} />
       </section>
-      <DeviceNote device={device} />
     </div>
   );
 }
