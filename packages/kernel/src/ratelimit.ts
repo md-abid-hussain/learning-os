@@ -139,7 +139,7 @@ const TRANSIENT_MESSAGE =
  * same answer next time, and an aborted request was cancelled on purpose.
  */
 export function isRetryable(err: unknown): boolean {
-  if (isAbortError(err)) return false;
+  if (isAbortError(err) || err instanceof CloudTimeout) return false;
   // A daily quota does not come back in a few seconds: retrying only burns attempts.
   if (DAILY_QUOTA.test(err instanceof Error ? err.message : String(err))) return false;
   const status = statusOf(err);

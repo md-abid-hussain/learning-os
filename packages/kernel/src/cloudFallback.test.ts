@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createKernel, memoryQueue, type Task } from "./kernel";
-import { classifyCloudError, RateLimitedError } from "./ratelimit";
+import { classifyCloudError, CloudTimeout, isRetryable, RateLimitedError } from "./ratelimit";
 import { createFakeAdapter, testEnv } from "./testing";
 import type { Env } from "./types";
 
@@ -204,4 +204,9 @@ describe("a cloud call that hangs, or keeps failing, does not hold the learner u
     await expect(kernel.run({ kind: "chat", parts: [{ type: "text", text: "hi" }] })).rejects.toThrow();
     expect(adapter.calls).toHaveLength(4);
   });
+});
+
+it("never retries a cloud timeout", () => {
+  expect(isRetryable(new CloudTimeout())).toBe(false);
+  expect(classifyCloudError(new CloudTimeout())).toBe("timeout");
 });
