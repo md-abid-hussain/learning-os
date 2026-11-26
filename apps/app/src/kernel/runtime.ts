@@ -13,7 +13,7 @@ import {
 } from "@learning-os/kernel";
 import { getCreditsAI, getServices, quotaRouteAll } from "@/auth/firebase";
 import { setProjectLookup } from "./routeProject";
-import { announce, notify } from "./live";
+import { announce, dismissNotice, notify } from "./live";
 import { isPhoneDevice } from "./platform";
 import { createFirebaseAdapter, type FirebaseAdapter } from "./firebaseAdapter";
 import { currentModels, currentPacing, loadRemoteSettings } from "./remoteSettings";
@@ -86,6 +86,8 @@ export interface RuntimeState {
   deviceSpeed: Env["deviceSpeed"];
   /** Typical time to first word of on-device answers, from warm runs; null before any. */
   firstWordMs: number | null;
+  /** The first on-device answer since the page loaded (the warm-up or a real one), kept apart from the warm median: it includes the model loading. */
+  coldStartMs: number | null;
   online: boolean;
   sync: SyncState;
   queued: number;
@@ -120,6 +122,7 @@ let state: RuntimeState = {
   downloadProgress: 0,
   deviceSpeed: speedOf(speedSamples),
   firstWordMs: typicalFirstWordMs(speedSamples),
+  coldStartMs: null,
   online: navigator.onLine,
   sync: "synced",
   queued: 0,
@@ -240,6 +243,9 @@ function syncQueue() {
   if (queue.length > before) announce(`${queue.length} ${queue.length === 1 ? "task" : "tasks"} waiting`);
 }
 
+/** One toast for the model download, updated as it goes. */
+const DEVICE_SETUP_TOAST = "device-setup";
+
 /** This tab's id. Each tab holds a Web Lock named after it for as long as it is open, which is how another tab sees it is still there. */
 const TAB_ID = crypto.randomUUID();
 const TAB_LOCK = "learning-os-tab-";
@@ -291,7 +297,7 @@ export async function cancelQueued(id: string): Promise<void> {
   const k = getKernel();
   if (k) await k.cancel(id);
   else await queue.remove(id);
-  if (item) announce(`Cancelled: ${item.title}`);
+  if (item) notify(`Cancelled: ${item.title}`, { duration: 4_000 });
 }
 
 // --- The Kernel ------------------------------------------------------------------------------
@@ -315,7 +321,8 @@ export function getKernel(): Kernel | null {
     claimant: TAB_ID,
     onJobFailed: (job) => {
       const { title } = describe(job.task);
-      announce(`Gave up on a waiting task after several tries: ${title}`);
+      // Work that was asked for and did not happen: said where it can be seen, and what that means.
+      notify(`Gave up on a waiting task after several tries: ${title}. It did not run, so there is no answer for it. Ask again to try once more.`);
     },
     onJobDone: (job, result) => {
       for (const listener of [...jobDoneListeners]) listener(job, result);
@@ -324,6 +331,7 @@ export function getKernel(): Kernel | null {
       if (trace.kind === "warmup") {
         // The warm-up is not an answer: it is not counted, listed, or timed. It only marks the model as loaded.
         if (trace.target === "device") {
+          if (!deviceWarm && state.coldStartMs === null) set({ coldStartMs: trace.firstChunkMs ?? trace.latencyMs });
           deviceWarm = true;
           set({ deviceWarm: true });
         }
@@ -343,6 +351,7 @@ export function getKernel(): Kernel | null {
         patch.firstWordMs = typicalFirstWordMs(speedSamples);
       }
       if (trace.target === "device") {
+        if (!deviceWarm && state.coldStartMs === null && trace.firstChunkMs !== null) patch.coldStartMs = trace.firstChunkMs;
         deviceWarm = true;
         patch.deviceWarm = true;
       }
@@ -481,13 +490,14 @@ export async function prepareDevice(): Promise<void> {
       set({ downloadProgress: fraction });
       // Announce at 25% steps, not on every percent.
       const step = Math.floor(fraction * 4);
-      if (step > lastStep && step < 4) announce(`Getting this device ready: ${step * 25}%`);
+      if (step > lastStep && step < 4) notify(`Getting this device ready: ${step * 25}%`, { id: DEVICE_SETUP_TOAST, duration: Infinity });
       lastStep = Math.max(lastStep, step);
     });
     set({ device: "ready", downloadProgress: 1 });
-    announce("Offline tutoring is ready");
+    notify("Offline tutoring is ready", { id: DEVICE_SETUP_TOAST, duration: 5_000 });
     scheduleWarmUp();
   } catch {
+    dismissNotice(DEVICE_SETUP_TOAST);
     set({ deviceError: (await lackedSpace()) ? "space" : "stopped" });
     await refreshDeviceStatus();
   }
@@ -595,7 +605,7 @@ async function drainQueueOnce(): Promise<void> {
 
 addEventListener("online", () => {
   set({ online: true });
-  announce("You're back online.");
+  notify("You're back online.", { duration: 4_000 });
   void drainQueue();
 });
 // A tab that comes back to the front, or whose connection returned, looks again: a claim left by a tab that has since closed is taken back.
@@ -620,7 +630,7 @@ export async function checkConnection(): Promise<boolean> {
     await fetch(`${location.origin}/icon.svg`, { cache: "no-store", method: "HEAD" });
     if (!state.online) {
       set({ online: true });
-      announce("You're back online.");
+      notify("You're back online.", { duration: 4_000 });
       void drainQueue();
     }
     return true;

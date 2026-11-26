@@ -1,7 +1,7 @@
 import { CheckCircle2, CircleAlert, CircleDashed } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { firstWordSentence } from "@/kernel/deviceSpeed";
+import { coldStartSentence, firstWordSentence } from "@/kernel/deviceSpeed";
 import { isPhoneDevice } from "@/kernel/platform";
 import { devPanelEnabled } from "@/kernel/startSwitches";
 import { prepareDevice, refreshDeviceStatus, useRuntime } from "@/kernel/runtime";
@@ -41,7 +41,7 @@ export function DeviceTab() {
       state: runtime.device === "ready" ? "ok" : runtime.device === "downloading" || runtime.device === "checking" ? "wait" : "no",
       detail: runtime.device === "ready" ? "Downloaded and ready." : runtime.device === "downloading" ? `Downloading, ${Math.round(runtime.downloadProgress * 100)}%.` : runtime.device === "downloadable" ? "Not downloaded yet." : runtime.device === "checking" ? "Checking…" : "Not available on this device.",
     },
-    { label: "Speed", state: runtime.deviceSpeed === "fast" ? "ok" : runtime.deviceSpeed === "slow" ? "no" : "wait", detail: firstWordSentence(runtime.firstWordMs) ?? "Measured after the first few answers on this device." },
+    { label: "Speed", state: runtime.deviceSpeed === "fast" ? "ok" : runtime.deviceSpeed === "slow" ? "no" : "wait", detail: [firstWordSentence(runtime.firstWordMs) ?? "Measured after the first few answers on this device.", coldStartSentence(runtime.coldStartMs)].filter(Boolean).join(". ").replace(/\.\.$/, ".") },
   ];
 
   return (

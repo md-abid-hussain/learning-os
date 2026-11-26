@@ -268,6 +268,24 @@ function questionsFor(state: PackState, pack: Pick<Pack, "questions">, conceptId
     .map((q) => q.id);
 }
 
+/** The concept's name for a sentence a learner reads, or a plain stand-in when the pack has no such concept. */
+const titleOf = (pack: Pick<Pack, "concepts">, conceptId: string): string => pack.concepts.find((c) => c.id === conceptId)?.title ?? "this concept";
+
+/**
+ * Why a concept being worked on is on the plan, in a sentence a learner can read. `level` is the concept's own mastery level (0 to
+ * 4, see LEVEL_NAMES), not a count of concepts: a weak concept is one that has been seen and is not yet Secure (level 1 or 2).
+ */
+export function weakText(title: string, level: MasteryLevel): string {
+  return level <= 1 ? `You've only just started ${title}, so it needs more work.` : `You're getting there with ${title}, but it isn't secure yet.`;
+}
+
+/** Why a secure concept is back on the plan: a plain count of days, not a score. */
+export function fadingText(title: string, daysSince: number): string {
+  const days = Math.max(0, Math.round(daysSince));
+  if (days === 0) return `${title} is starting to fade: it has not been practised recently.`;
+  return `You haven't practised ${title} for ${days} ${days === 1 ? "day" : "days"}, so it is starting to fade.`;
+}
+
 function kindForLevel(level: MasteryLevel): Exclude<PlanKind, "cards"> {
   return level <= 1 ? "learn" : level === 2 ? "practise" : "review";
 }
@@ -305,7 +323,7 @@ export function planInputs(state: PackState, pack: Pack, now: number, minutesAva
       priority: 60 + 30 * w.weakness,
       reason: {
         code: "weak_concept",
-        text: `Mastery is only ${w.level} of 4 (${Math.round(w.score * 100)}%), so this needs more work.`,
+        text: weakText(titleOf(pack, w.conceptId), w.level),
         params: { level: w.level, score: w.score, unlocks: unlocks(w.conceptId) },
       },
     });
@@ -322,7 +340,7 @@ export function planInputs(state: PackState, pack: Pack, now: number, minutesAva
         priority: 30 + 20 * (1 - v.retention),
         reason: {
           code: "fading",
-          text: `Not practised for ${daysSince} days, so it is starting to fade.`,
+          text: fadingText(titleOf(pack, v.conceptId), daysSince),
           params: { level: v.level, daysSince, retention: v.retention },
         },
       });
@@ -338,7 +356,7 @@ export function planInputs(state: PackState, pack: Pack, now: number, minutesAva
       priority: 40 - Math.min(index, 20) * 0.5,
       reason: {
         code: "next_new_concept",
-        text: "This is the next new concept; everything it builds on is in place.",
+        text: `${titleOf(pack, conceptId)} is next: everything it builds on is in place.`,
         params: { unlocks: unlocks(conceptId) },
       },
     });

@@ -296,7 +296,7 @@ function Run({ test, questions, language, uid, online, home, classId }: { test: 
     const how = !written ? "They are marked now." : onDevice ? "Multiple-choice answers are marked now. Written answers get a provisional mark here, and your teacher confirms them." : "Multiple-choice answers are marked now. Your teacher marks the written ones.";
     return (
       <Card>
-        <h1 className="flex items-center gap-2 font-serif text-h2"><CircleCheck aria-hidden className="size-6 text-success" /> Submitted</h1>
+        <h1 className="flex items-center gap-2 font-serif text-h3"><CircleCheck aria-hidden className="size-5 text-success" /> Submitted</h1>
         {marking ? <p role="status" className="text-small text-ink-2">Checking against the rubric on this device</p> : <p className="text-small">{sent} {how}</p>}
         {onDevice && written && !marking && <div><Chip tone="device">On this device</Chip></div>}
         <p className="text-caption text-ink-2">{submittedNote({ now, closesAt: test.closesAt, showResults: test.showResults }, score, when(test.closesAt))}</p>
@@ -331,16 +331,16 @@ function Run({ test, questions, language, uid, online, home, classId }: { test: 
             {online ? <Wifi aria-hidden className="size-4" /> : <WifiOff aria-hidden className="size-4" />}
             {online ? "Online" : "Offline"}
           </span>
-          <span role="timer" aria-label={clockName(left)} className="font-mono text-body font-semibold tabular-nums">{clock(left)}</span>
+          <span className="inline-flex items-baseline gap-1"><span role="timer" aria-label={clockName(left)} className="font-mono text-body font-semibold tabular-nums">{clock(left)}</span><span aria-hidden="true" className="text-caption text-ink-2">left</span></span>
           <Button variant="ghost" size="sm" onClick={() => setDialog("exit")}>Exit test</Button>
         </div>
       </header>
       {left > 0 && left <= FIVE_MINUTES && test.durationMinutes * 60_000 > FIVE_MINUTES && <p role="status" className="rounded-control bg-offline-soft p-3 text-small">5 minutes left. Answers save as you go. The test submits itself at 0:00.</p>}
-      <h1 ref={headingRef} tabIndex={-1} className="font-serif text-h2 outline-none">Question {index + 1} of {questions.length}</h1>
+      <h1 ref={headingRef} tabIndex={-1} className="font-serif text-h3 outline-none">Question {index + 1} of {questions.length}</h1>
       <nav aria-label="Questions">
-        <ol className="flex flex-wrap gap-2">
+        <ol className="flex gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible">
           {questions.map((x, i) => (
-            <li key={x.id}>
+            <li key={x.id} className="shrink-0">
               <button
                 type="button"
                 onClick={() => go(i)}
