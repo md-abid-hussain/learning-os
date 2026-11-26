@@ -9,7 +9,7 @@ import { storage } from "@/kernel/storage";
 /** Tables that carry the learner's own work. Jobs and build checkpoints belong to the session that made them and are not carried over. */
 const WORK_TABLES = ["kv", "courses", "packs", "sources", "passages", "sourceTexts", "threads", "messages"] as const;
 
-/** Tables whose rows say when they last changed: the newer copy of a row wins. The others are written once and never edited. */
+/** Tables whose rows say when they last changed: the newer copy of a row wins. The others have no change time; their ids are random, so the same id on both sides is the same row. */
 const DATED_TABLES = new Set<string>(["kv", "courses", "packs", "threads"]);
 
 /**
@@ -37,7 +37,9 @@ export async function copyWork(from: LearningOsDB, to: LearningOsDB): Promise<nu
     const target = to[name] as Dexie.Table;
     const all = await source.toArray();
     if (all.length === 0) continue;
-    const keys = (await source.toCollection().primaryKeys()) as IndexableType[];
+    // The keys are read from the rows themselves (every work table keeps its key inside the row), so they always line up.
+    const keyPath = source.schema.primKey.keyPath as string;
+    const keys = all.map((row) => (row as Record<string, unknown>)[keyPath] as IndexableType);
     const have = await target.bulkGet(keys);
     // The seed marker travels with the data: a signed-in account must not be re-seeded with the samples it already has.
     const chosen = all.filter((row, i) => keepRow(name, have[i] as { updatedAt?: unknown } | undefined, row as { updatedAt?: unknown }) === row);
@@ -151,8 +153,9 @@ export async function removeDeviceData(uid: string, openDb?: LearningOsDB): Prom
   openDb?.close();
   const { own, workspaces } = await databasesOf(uid);
   const names = new Set([...own, ...workspaces]);
-  for (const name of names) await Dexie.delete(name).catch(() => undefined);
+  // Close the cached handle first, so no open connection holds up the delete.
   forgetLearnerStorage(uid);
+  for (const name of names) await Dexie.delete(name).catch(() => undefined);
   await getExamStore().removeAttempts(uid).catch(() => undefined);
   try {
     for (const k of keysOf(uid)) localStorage.removeItem(k);

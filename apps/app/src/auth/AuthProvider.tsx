@@ -66,11 +66,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   // Linking keeps the same user object, so a counter tells React that it changed.
   const [version, setVersion] = useState(0);
-  // A guest's work being brought into the account they signed in to: the app waits for it (nothing may write to either
-  // database meanwhile), and a failure keeps the guest's work where it is and offers to try again.
+  // A guest's work being brought into the account they signed in to: the screens wait for it (so none of them writes to the
+  // guest's database while it is copied), and a failure keeps the guest's work where it is and offers to try again.
   const [move, setMove] = useState<"idle" | "moving" | "failed">("idle");
-  const reconcile = useCallback((next: User) => {
+  const reconcile = useCallback((next: User, retrying = false) => {
     const moving = willMoveGuestWork(next);
+    // Another tab finished the move meanwhile: this page still has the guest's database open, so it starts again.
+    if (retrying && !moving) return location.reload();
     if (moving) setMove("moving");
     void reconcileDevice(next, db).then(
       (r) => {
@@ -245,11 +247,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         <div className="flex max-w-[440px] flex-col gap-3">
           <h1 className="font-serif text-h3">{move === "moving" ? "Bringing your work into your account…" : "Your work could not be brought across"}</h1>
           <p className="text-body text-ink-2">
-            {move === "moving" ? "Your courses, sources and progress from this device are being added to your account. This takes a moment." : "Nothing was lost: your work is still on this device. Try again; if it keeps failing, check your connection and reload."}
+            {move === "moving" ? "Your courses, sources and progress from this device are being added to your account. This takes a moment." : "Nothing was lost: your work is still on this device. Try again. If it keeps failing, this device may be short of storage space: free some up, then reload."}
           </p>
           {move === "failed" && current && (
             <div>
-              <button type="button" onClick={() => reconcile(current)} className="h-10 rounded-full bg-ink px-5 text-small font-medium text-paper">
+              <button type="button" onClick={() => reconcile(current, true)} className="h-10 rounded-full bg-ink px-5 text-small font-medium text-paper">
                 Try again
               </button>
             </div>
