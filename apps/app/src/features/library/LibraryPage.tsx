@@ -38,6 +38,7 @@ export function Component() {
   const [params, setParams] = useSearchParams();
   const tab = params.get("tab") === "courses" ? "courses" : "sources";
   const [adding, setAdding] = useState(false);
+  const sourceCount = useLiveQuery(() => db.sources.count(), []);
 
   return (
     <div className="flex flex-col gap-8">
@@ -53,9 +54,12 @@ export function Component() {
             </Link>
           </Button>
         ) : (
-          <Button onClick={() => setAdding(true)}>
-            <Plus aria-hidden="true" className="size-4" /> Add source
-          </Button>
+          // With no sources the empty state below carries the one Add source button.
+          (sourceCount ?? 0) > 0 && (
+            <Button onClick={() => setAdding(true)}>
+              <Plus aria-hidden="true" className="size-4" /> Add source
+            </Button>
+          )
         )}
       </Reveal>
 
@@ -71,14 +75,14 @@ export function Component() {
             role="tab"
             aria-selected={tab === t}
             onClick={() => setParams(t === "sources" ? {} : { tab: t }, { replace: true })}
-            className={cn("h-10 rounded-full px-4 text-small font-medium capitalize transition-colors", tab === t ? "bg-ink text-paper" : "border border-line hover:bg-surface-2")}
+            className={cn("h-10 rounded-full px-4 text-small font-medium capitalize transition-colors pointer-coarse:h-11", tab === t ? "bg-ink text-paper" : "border border-line hover:bg-surface-2")}
           >
             {t}
           </button>
         ))}
       </div>
 
-      {tab === "sources" ? <Sources /> : <Courses />}
+      {tab === "sources" ? <Sources onAdd={() => setAdding(true)} /> : <Courses />}
       <AddSourceSheet open={adding} onOpenChange={setAdding} />
     </div>
   );
@@ -106,7 +110,7 @@ function Courses() {
   );
 }
 
-function Sources() {
+function Sources({ onAdd }: { onAdd: () => void }) {
   const sources = useLiveQuery(() => db.sources.orderBy("createdAt").reverse().toArray(), []);
   const active = useActiveJobs() ?? [];
   const recent = useRecentJobs() ?? [];
@@ -118,6 +122,9 @@ function Sources() {
       <div className="flex flex-col items-start gap-2 rounded-card border border-dashed border-line p-6">
         <h2 className="font-serif text-h3">No sources yet</h2>
         <p className="max-w-[520px] text-small text-ink-2">Notes, files, web pages and searches are indexed on this device. Ask across all of them, with citations.</p>
+        <Button size="sm" className="pointer-coarse:h-11" onClick={onAdd}>
+          <Plus aria-hidden="true" className="size-4" /> Add source
+        </Button>
       </div>
     );
   }
@@ -164,7 +171,7 @@ function SourceRow({ source, working, progress, failure, failedJob }: { source: 
           )}
           {source.kind === "search" && <StoredSearchSuggestions id={source.id} className="mt-2 h-14 w-full max-w-md border-0" />}
         </div>
-        <button type="button" aria-label={`Remove ${source.title}`} onClick={() => void deleteSource(source.id)} className="grid size-10 place-items-center rounded-full text-ink-2 hover:bg-surface-2 hover:text-danger">
+        <button type="button" aria-label={`Remove ${source.title}`} onClick={() => void deleteSource(source.id)} className="grid size-10 place-items-center rounded-full text-ink-2 hover:bg-surface-2 hover:text-danger pointer-coarse:size-11">
           <Trash2 aria-hidden="true" className="size-4" />
         </button>
       </div>
@@ -219,11 +226,11 @@ function AskBar() {
           <div className="flex items-start justify-between gap-3">
             <p className="text-small text-ink-2">{state.question}</p>
             {busy ? (
-              <Button variant="outline" size="sm" onClick={stop}>
+              <Button variant="outline" size="sm" className="pointer-coarse:h-11" onClick={stop}>
                 Stop
               </Button>
             ) : (
-              <Button variant="ghost" size="sm" onClick={clear}>
+              <Button variant="ghost" size="sm" className="pointer-coarse:h-11" onClick={clear}>
                 Clear
               </Button>
             )}
@@ -255,7 +262,7 @@ function AskBar() {
                   {state.answered.citations.map((c) => (
                     <li key={c.passageId}>
                       <Popover.Root>
-                        <Popover.Trigger className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-small hover:bg-surface-2" aria-label={`Open the passage from ${c.title}`}>
+                        <Popover.Trigger className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-small hover:bg-surface-2 pointer-coarse:h-11" aria-label={`Open the passage from ${c.title}`}>
                           <span className="font-mono text-mono">{c.label}</span> {c.title.slice(0, 28)}
                         </Popover.Trigger>
                         <Popover.Portal>

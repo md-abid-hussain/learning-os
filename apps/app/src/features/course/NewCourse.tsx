@@ -246,8 +246,8 @@ export function NewCourse() {
             ))}
           </div>
           {auto && <OfflineNotice doing="Building units" then="You can still add the course now and build a unit when you are back online." />}
-          <label className="flex items-start gap-3 text-body">
-            <input type="checkbox" checked={web} onChange={(e) => setWeb(e.target.checked)} className="mt-1.5 size-4" />
+          <label className="flex items-start gap-3 text-body pointer-coarse:min-h-11">
+            <input type="checkbox" checked={web} onChange={(e) => setWeb(e.target.checked)} className="mt-1.5 size-4 pointer-coarse:size-6" />
             <span>
               Look up each unit on the web
               <span className="block text-small text-ink-2">Google Search in the cloud adds sources. Only unit titles and topics are sent.</span>
@@ -295,7 +295,7 @@ function CourseReview({ course, onChange, onRemove }: { course: DraftCourse; onC
           <span className="sr-only">Course title</span>
           <input value={course.title} onChange={(e) => onChange({ ...course, title: e.target.value })} maxLength={120} className="h-12 w-full rounded-control border border-transparent bg-transparent px-1 font-serif text-[28px] hover:border-line focus:border-ink" />
         </label>
-        <Button variant="ghost" size="sm" onClick={onRemove}>
+        <Button variant="ghost" size="sm" className="pointer-coarse:h-11" onClick={onRemove}>
           Remove course
         </Button>
       </div>
@@ -306,19 +306,19 @@ function CourseReview({ course, onChange, onRemove }: { course: DraftCourse; onC
               <li key={u.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-control border border-line p-2 sm:flex-nowrap">
                 <span className="w-6 text-center font-mono text-mono text-ink-2">{i + 1}</span>
                 <div className="min-w-0 basis-[calc(100%-2rem)] sm:flex-1 sm:basis-0">
-                  <input aria-label={`Unit ${i + 1} title`} value={u.title} onChange={(e) => rename(i, e.target.value)} maxLength={120} className="h-9 w-full rounded border border-transparent bg-transparent px-1.5 text-body hover:border-line focus:border-ink" />
+                  <input aria-label={`Unit ${i + 1} title`} value={u.title} onChange={(e) => rename(i, e.target.value)} maxLength={120} className="h-9 w-full rounded border border-transparent bg-transparent px-1.5 text-body hover:border-line focus:border-ink pointer-coarse:h-11" />
                   <div className="px-1.5 text-caption text-ink-2">
                     {[u.weeks, u.topics.length ? `${u.topics.length} ${u.topics.length === 1 ? "topic" : "topics"}` : null, (course.deps[u.id] ?? []).length ? "builds on earlier units" : null].filter(Boolean).join(" · ") || "No topics listed"}
                   </div>
                 </div>
                 <div className="ml-auto flex items-center">
-                <button type="button" aria-label={`Move ${u.title} up`} disabled={i === 0} onClick={() => move(i, -1)} className="grid size-9 place-items-center rounded-full text-ink-2 hover:bg-surface-2 disabled:opacity-30">
+                <button type="button" aria-label={`Move ${u.title} up`} disabled={i === 0} onClick={() => move(i, -1)} className="grid size-9 place-items-center rounded-full text-ink-2 hover:bg-surface-2 disabled:opacity-30 pointer-coarse:size-11">
                   <ArrowUp aria-hidden="true" className="size-4" />
                 </button>
-                <button type="button" aria-label={`Move ${u.title} down`} disabled={i === course.units.length - 1} onClick={() => move(i, 1)} className="grid size-9 place-items-center rounded-full text-ink-2 hover:bg-surface-2 disabled:opacity-30">
+                <button type="button" aria-label={`Move ${u.title} down`} disabled={i === course.units.length - 1} onClick={() => move(i, 1)} className="grid size-9 place-items-center rounded-full text-ink-2 hover:bg-surface-2 disabled:opacity-30 pointer-coarse:size-11">
                   <ArrowDown aria-hidden="true" className="size-4" />
                 </button>
-                <button type="button" aria-label={`Delete ${u.title}`} onClick={() => drop(i)} className="grid size-9 place-items-center rounded-full text-ink-2 hover:bg-surface-2 hover:text-danger">
+                <button type="button" aria-label={`Delete ${u.title}`} onClick={() => drop(i)} className="grid size-9 place-items-center rounded-full text-ink-2 hover:bg-surface-2 hover:text-danger pointer-coarse:size-11">
                   <Trash2 aria-hidden="true" className="size-4" />
                 </button>
                 </div>
@@ -331,7 +331,7 @@ function CourseReview({ course, onChange, onRemove }: { course: DraftCourse; onC
               type="date"
               value={exam?.date ?? ""}
               onChange={(e) => onChange({ ...course, exams: e.target.value ? [{ unitIds: course.units.map((u) => u.id), date: e.target.value, label: exam?.label }, ...course.exams.slice(1)] : course.exams.slice(1) })}
-              className="h-10 rounded-control border border-line bg-paper px-3 text-ink"
+              className="h-10 rounded-control border border-line bg-paper px-3 text-ink pointer-coarse:h-11"
             />
             {!exam && <span className="text-warn">No exam date found</span>}
           </label>

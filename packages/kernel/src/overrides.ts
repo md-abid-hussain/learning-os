@@ -69,6 +69,17 @@ export interface ResolvedStart {
   source?: OverrideSource;
 }
 
+/**
+ * The kinds a switch pins to the device, whether or not that differs from the table. `resolveStarts` drops a switch equal to the
+ * table (it changes nothing about where the task starts), but a person who sets a device kind to "Device" is saying "do not move
+ * this one, even if the device is slow", so the router needs to know about it.
+ */
+export function pinnedToDevice(layers: { local?: unknown; remote?: unknown }): TaskKind[] {
+  const local = sanitizeStartOverrides(layers.local);
+  const remote = sanitizeStartOverrides(layers.remote);
+  return (Object.keys(TASK_PROFILES) as TaskKind[]).filter((kind) => (local[kind] ?? remote[kind]) === "device");
+}
+
 /** The resolved override for each kind that has one. What the router sees in `Env.starts`. */
 export type ResolvedStarts = Partial<Record<TaskKind, { start: StartSetting; source: OverrideSource }>>;
 

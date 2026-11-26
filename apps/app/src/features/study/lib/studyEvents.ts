@@ -16,5 +16,13 @@ export function announceStudyEvent(packId: string, source?: unknown): void {
  * or it keeps showing the old state until the page is reloaded.
  */
 export function announceRemoteStudyEvents(packIds: readonly string[]): void {
-  for (const id of packIds) announceStudyEvent(id, null);
+  for (const id of boundedPackIds(packIds)) announceStudyEvent(id, null);
+}
+
+/** At most this many packs are announced or relayed at once: a long list is cut, not turned into a storm of reloads. */
+export const MAX_ANNOUNCED_PACKS = 200;
+
+/** Each pack once, at most `MAX_ANNOUNCED_PACKS` of them, strings only. */
+export function boundedPackIds(ids: readonly unknown[]): string[] {
+  return [...new Set(ids.filter((id): id is string => typeof id === "string" && id.length > 0))].slice(0, MAX_ANNOUNCED_PACKS);
 }

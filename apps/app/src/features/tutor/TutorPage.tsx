@@ -24,6 +24,7 @@ import { VisualBlocks } from "@/visuals/VisualBlocks";
 import { useLiveQuery } from "dexie-react-hooks";
 import { dedupeCitations, stripCitationMarks } from "@/features/library/lib/ask";
 import { useAnnounceStream } from "@/kernel/live";
+import { showOfflineNotice } from "./lib/notice";
 import { useTutor, type StoredMessage } from "./lib/useTutor";
 import { MODE_INFO, VISUAL_KINDS, type VisualKind } from "./lib/turn";
 import { scopeSentence } from "./lib/scope";
@@ -76,7 +77,7 @@ export function Component() {
   };
 
   return (
-    <div className="mx-auto flex min-h-[calc(100dvh-10rem)] max-w-[820px] flex-col gap-5">
+    <div className="touch-44 mx-auto flex min-h-[calc(100dvh-10rem)] max-w-[820px] flex-col gap-5">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-serif text-h2">Tutor</h1>
@@ -184,7 +185,7 @@ export function Component() {
           submit();
         }}
       >
-        {device !== "ready" && <OfflineNotice doing="Answering from the cloud" then="Ask again when you are back online." />}
+        {showOfflineNotice(device, tutor.pending?.phase) && <OfflineNotice doing="Answering from the cloud" then="Ask again when you are back online." />}
         <label htmlFor="tutor-q" className="sr-only">
           Message the tutor
         </label>
@@ -245,6 +246,8 @@ function TutorMessage({ message, titles, tutor }: { message: StoredMessage; titl
   const [failed, setFailed] = useState(false);
   const [other, setOther] = useState<{ running: boolean; text: string; trace?: Trace; failed?: boolean } | null>(null);
   const flip = message.trace?.target === "device" ? "cloud" : "this device";
+  // The second answer streams in, so it is not a live region; its start and end are spoken once.
+  useAnnounceStream(other?.running === true, `Running it on ${flip}.`, "The second answer is ready.");
 
   const draw = async (kind: VisualKind) => {
     setMaking(kind);
@@ -316,7 +319,7 @@ function TutorMessage({ message, titles, tutor }: { message: StoredMessage; titl
             </Button>
           </DropdownMenu.Trigger>
           <DropdownMenu.Portal>
-            <DropdownMenu.Content align="start" sideOffset={6} className="z-50 w-56 rounded-card border border-line bg-surface p-1.5 shadow-float">
+            <DropdownMenu.Content align="start" sideOffset={6} className="touch-44 z-50 w-56 rounded-card border border-line bg-surface p-1.5 shadow-float">
               {MENU_ACTIONS.map((k) => (
                 <DropdownMenu.Item key={k} className={menuItem} onSelect={() => void draw(k)}>
                   {VISUAL_KINDS[k].label}
@@ -337,7 +340,7 @@ function TutorMessage({ message, titles, tutor }: { message: StoredMessage; titl
       </div>
       {failed && <p className="text-small text-ink-2">That could not be drawn. The written answer still stands. Try again, or a different kind.</p>}
       {other && (other.text || other.running || other.failed) && (
-        <div className="flex flex-col gap-2 rounded-card border border-dashed border-line p-4" aria-live="polite">
+        <div className="flex flex-col gap-2 rounded-card border border-dashed border-line p-4">
           <div className="text-small font-medium text-ink-2">The same question, on {flip}</div>
           {other.running && !other.text && <ShimmerLines lines={2} />}
           {other.text && <div className="text-small leading-6"><Markdown>{stripCitationMarks(other.text)}</Markdown></div>}

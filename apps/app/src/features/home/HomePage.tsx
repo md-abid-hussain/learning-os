@@ -12,6 +12,7 @@ import { useTitle } from "@/lib/useTitle";
 import { useSuggestions } from "./useSuggestions";
 import { useAllPacks } from "@/features/study/lib/usePacks";
 import { useUnitStart } from "@/features/study/lib/useUnitStart";
+import { packBase } from "@/features/study/lib/paths";
 import { openOmnibar } from "@/shell/omnibar";
 
 /**
@@ -57,7 +58,7 @@ export function Component() {
   const start = useUnitStart(nextPack?.pack);
 
   return (
-    <div className="relative flex flex-col gap-7 sm:gap-8">
+    <div className="touch-44 relative flex flex-col gap-7 sm:gap-8">
       <AuroraBackdrop className="absolute inset-x-0 -top-10 -z-10 h-80" />
       <Reveal as="header">
         <h1 className="max-w-[900px] font-serif text-h2 sm:text-h1">
@@ -120,7 +121,7 @@ export function Component() {
                   ) : null}
                   <div className="mt-2 flex flex-wrap gap-3">
                     <Button asChild>
-                      <Link to={start?.to ?? "/study"} aria-label={`${start?.label ?? "Continue"} ${next.course.unitTitle}`}>{start?.label ?? "Continue"}</Link>
+                      <Link to={start?.to ?? (nextPack ? packBase(nextPack.pack.id) : "/study")} aria-label={`${start?.label ?? "Open"} ${next.course.unitTitle}`}>{start?.label ?? "Open"}</Link>
                     </Button>
                     <Button variant="outline" asChild>
                       <Link to={`/course/${next.course.id}/tutor`}>Ask the tutor</Link>

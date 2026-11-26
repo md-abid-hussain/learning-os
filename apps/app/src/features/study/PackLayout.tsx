@@ -72,19 +72,19 @@ export function Component() {
   return (
     <Ctx.Provider value={value}>
       <div className="flex flex-col gap-6">
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-          <Link to="/study" className="inline-flex min-h-10 items-center gap-1.5 text-small text-ink-2 hover:text-ink">
+        <div className="touch-44 flex flex-wrap items-center gap-x-6 gap-y-3">
+          <Link to="/study" className="inline-flex min-h-10 items-center gap-1.5 text-small text-ink-2 hover:text-ink [@media(pointer:coarse)]:min-h-11">
             <ArrowLeft aria-hidden="true" className="size-4" /> Study
           </Link>
           <span className="text-small font-medium">{found.pack.title}</span>
-          <nav aria-label="Unit" className="flex flex-wrap gap-1 sm:ml-auto">
+          <nav aria-label="Unit" className="touch-44 flex flex-wrap gap-1 sm:ml-auto">
             {tabs.map((t) => (
               <NavLink
                 key={t.label}
                 to={t.to(base)}
                 end={"end" in t ? t.end : false}
                 className={({ isActive }) =>
-                  cn("inline-flex h-10 items-center rounded-full px-4 text-small font-medium transition-colors", isActive ? "bg-ink text-paper" : "text-ink-2 hover:bg-surface-2 hover:text-ink")
+                  cn("inline-flex h-10 items-center rounded-full px-4 [@media(pointer:coarse)]:h-11 text-small font-medium transition-colors", isActive ? "bg-ink text-paper" : "text-ink-2 hover:bg-surface-2 hover:text-ink")
                 }
               >
                 {t.label}

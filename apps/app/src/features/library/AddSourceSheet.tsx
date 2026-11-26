@@ -148,7 +148,7 @@ export function AddSourceSheet({ open, onOpenChange }: { open: boolean; onOpenCh
         {mode === "file" && (
           <label className="flex flex-col gap-1.5 text-small text-ink-2">
             Text file or PDF
-            <input ref={file} type="file" accept=".txt,.md,.markdown,.pdf,text/plain,text/markdown,application/pdf" className="rounded-control border border-dashed border-line p-3 text-small text-ink file:mr-3 file:h-9 file:cursor-pointer file:rounded-control file:border file:border-line file:bg-surface file:px-3 file:text-small file:text-ink hover:file:bg-surface-2" />
+            <input ref={file} type="file" accept=".txt,.md,.markdown,.pdf,text/plain,text/markdown,application/pdf" className="rounded-control border border-dashed border-line p-3 text-small text-ink file:mr-3 file:h-9 pointer-coarse:file:h-11 file:cursor-pointer file:rounded-control file:border file:border-line file:bg-surface file:px-3 file:text-small file:text-ink hover:file:bg-surface-2" />
           </label>
         )}
         {mode === "photo" && (

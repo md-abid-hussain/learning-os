@@ -200,3 +200,15 @@ html body[data-scroll-locked] {
     color: MarkText;
   }
 }
+
+/*
+ * Touch targets (WCAG 2.5.5 and the spec's 44 px rule). A screen opts in by putting `touch-44` on its root: under a coarse pointer
+ * its buttons, tabs, radios, disclosure summaries, fields and button-like links are at least 44 px. Desktop layout is unchanged.
+ * Not global on purpose: a screen another session is rebuilding is not touched until it opts in.
+ */
+@media (pointer: coarse) {
+  .touch-44 :is(button, [role="tab"], [role="radio"], [role="menuitem"], summary, select, input:not([type="checkbox"], [type="radio"], [type="file"], [type="hidden"]), textarea, a:where(.inline-flex, .flex)):not(.sr-only) {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}

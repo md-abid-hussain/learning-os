@@ -190,7 +190,7 @@ export function Component() {
   const busy = run.state.status === "preparing" || run.state.status === "streaming";
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="touch-44 flex flex-col gap-6">
       <div ref={readerRef} className="flex max-w-[720px] flex-col gap-6">
         <Reveal as="header" className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-2 text-small text-ink-2">
@@ -303,7 +303,7 @@ export function Component() {
 
       <nav aria-label="Concepts" className="flex max-w-[720px] flex-wrap items-center justify-between gap-3">
         {previous ? (
-          <Button variant="ghost" asChild>
+          <Button variant="ghost" asChild className="h-auto min-h-10 max-w-full whitespace-normal py-1.5 text-left">
             <Link to={learnPath(base, previous.id)}>
               <ArrowLeft aria-hidden="true" className="size-4" /> {previous.title}
             </Link>
@@ -311,7 +311,7 @@ export function Component() {
         ) : (
           <span />
         )}
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button variant="outline" asChild>
             <Link to={listenPath(base, concept.id)}>Listen</Link>
           </Button>
@@ -323,7 +323,7 @@ export function Component() {
           </Button>
         </div>
         {next ? (
-          <Button asChild>
+          <Button asChild className="h-auto min-h-10 max-w-full whitespace-normal py-1.5 text-left">
             <Link to={learnPath(base, next.id)}>
               {next.title} <ArrowRight aria-hidden="true" className="size-4" />
             </Link>

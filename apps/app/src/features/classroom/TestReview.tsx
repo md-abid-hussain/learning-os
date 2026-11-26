@@ -25,8 +25,9 @@ export function Component() {
   const [params] = useSearchParams();
   const classId = params.get("c") ?? "";
   const { db } = usePerson();
-  const { user } = useAuth();
-  const loaded = useTest(classId, testId, user?.uid ?? "");
+  const { user, status: authStatus } = useAuth();
+  // Not known yet after a reload: wait rather than say the test is not on this device (see `useTest`).
+  const loaded = useTest(classId, testId, user?.uid ?? "", authStatus === "ready");
   const subs = useLoad(() => (db ? listSubmissions(db, classId, testId) : Promise.resolve([] as SubmissionRow[])), `subs:${classId}:${testId}`);
   const members = useLoad(() => (db ? listMembers(db, classId) : Promise.resolve([] as MemberRow[])), `members:${classId}`);
   const questions = useMemo(() => (loaded.status === "ready" ? testQuestions(loaded.pack.questions, loaded.test.questionIds) : []), [loaded]);
@@ -80,7 +81,7 @@ export function Component() {
 
   const loading = loaded.status === "loading" || subs.load.status === "loading";
   return (
-    <div className="flex max-w-[980px] flex-col gap-5">
+    <div className="touch-44 flex max-w-[980px] flex-col gap-5">
       <header className="flex flex-col gap-2">
         <Link to={back} className="text-small text-ink-2 underline-offset-2 hover:underline">Back to the class</Link>
         <h1 className="font-serif text-h2">Marks to confirm</h1>
@@ -100,17 +101,8 @@ export function Component() {
       )}
       {queue && item && (
         <div className="grid gap-5 min-[880px]:grid-cols-[240px_1fr]">
-          <ul aria-label="Answers to confirm" className="flex flex-col gap-1 self-start">
-            {queue.map((x) => (
-              <li key={x.id}>
-                <button type="button" aria-current={x.id === item.id ? "true" : undefined} onClick={() => setCurrent(x.id)} className={cn("w-full rounded-control border p-3 text-left", x.id === item.id ? "border-cloud bg-cloud-soft" : "border-line bg-surface")}>
-                  <span className="block text-small font-medium">{nameOf(x.learnerUid)}</span>
-                  <span className="block text-caption text-ink-2">Q{x.number} · {x.max} {x.max === 1 ? "mark" : "marks"}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          <section className="flex flex-col gap-4 rounded-card border border-line bg-surface p-5" aria-labelledby="review-h">
+          {/* The answer comes first in the page (on a phone it would otherwise sit under the whole queue); on a wide screen the queue is placed on its left. */}
+          <section className="flex flex-col gap-4 rounded-card border border-line bg-surface p-5 min-[880px]:col-start-2 min-[880px]:row-start-1" aria-labelledby="review-h">
             <p className="text-caption uppercase tracking-wide text-ink-2">Q{item.number} · {item.max} {item.max === 1 ? "mark" : "marks"}</p>
             <h2 id="review-h" ref={headingRef} tabIndex={-1} className="sr-only outline-none">{nameOf(item.learnerUid)}, question {item.number}</h2>
             <div className="font-serif text-body"><Markdown>{item.question.stem}</Markdown></div>
@@ -156,6 +148,16 @@ export function Component() {
               <Button size="sm" onClick={() => void save()} disabled={busy}>Save and next</Button>
             </div>
           </section>
+          <ul aria-label="Answers to confirm" className="flex flex-col gap-1 self-start min-[880px]:col-start-1 min-[880px]:row-start-1">
+            {queue.map((x) => (
+              <li key={x.id}>
+                <button type="button" aria-current={x.id === item.id ? "true" : undefined} onClick={() => setCurrent(x.id)} className={cn("w-full rounded-control border p-3 text-left", x.id === item.id ? "border-cloud bg-cloud-soft" : "border-line bg-surface")}>
+                  <span className="block text-small font-medium">{nameOf(x.learnerUid)}</span>
+                  <span className="block text-caption text-ink-2">Q{x.number} · {x.max} {x.max === 1 ? "mark" : "marks"}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
     </div>

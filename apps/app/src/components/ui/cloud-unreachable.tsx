@@ -14,7 +14,7 @@ export function CloudUnreachable({ works, onRetry, busy, className }: { works: s
       <p className="font-medium text-ink">{online ? "The cloud isn't reachable right now." : "You are offline."}</p>
       <p className="text-ink-2">{works}</p>
       {onRetry && (
-        <Button type="button" variant="outline" size="sm" className="self-start" onClick={onRetry} disabled={busy}>
+        <Button type="button" variant="outline" size="sm" className="self-start pointer-coarse:h-11" onClick={onRetry} disabled={busy}>
           Retry
         </Button>
       )}
