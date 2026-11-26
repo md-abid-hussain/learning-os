@@ -47,3 +47,42 @@ F8, F3 (properly), N3, each with a test where it is logic (`stripCitationMarks`,
 ## Not verified (for the real cloud model on Nov 27)
 
 Any cloud path: unit build, web import and search, Tutor on the cloud, cloud grading. Dictation (needs a microphone), the image step, real handwriting, the learner half of the Classroom flow (emulators), offline mode, screen reader, a real phone.
+
+## Later in round 2 (Gemma 4, Auth and Firestore emulators with the real rules)
+
+| Flow | Result |
+|---|---|
+| Course review roadmap, 8 units | Fixed in #187: top to bottom at full size |
+| Omnibar ask (real typing and Enter) | Pass, device 23 s |
+| Tutor "Draw this" on the device | **Fails**: "That could not be drawn" after about 30 s and about 60 s, on two different answers. Cause not investigated (visuals and model output, not the screen); retry on the cloud model |
+| Snap & Solve typed `5x+7=3x+19` | Pass: three hints (1.6 to 3 s each), none gives the answer, no "Hint n:" prefix, equation read as an equation. "Show worked solution" is cloud and was not run |
+| Library: PDF import (small text PDF) | Pass: one passage, a short summary written on the device |
+| Audio overview | Screen renders; Make overview fails with a plain message with no cloud (403), as expected. Real run needs the cloud |
+| Dictation | Not run: needs a microphone |
+| Classroom: teacher creates a class, Assign units (real click on the chip), invite link | Pass: "1 unit assigned to the class", the chip shows "assigned" |
+| Classroom: learner opens the link as a guest | Fixed in #210 (was "invalid"); now Sign in to join, back on the invite after sign-in, joins |
+| Classroom: learner sees the progress notice | Pass on the join page and on "Assigned to you" |
+| Classroom: learner takes the test, answers by ink | Pass: Write mode, read back on the device, confirm, submit 10 of 10 |
+| Classroom: teacher Marks to confirm | Pass: 10 answers with the device's provisional mark, one confirmed with Save and next |
+| Classroom: release of results after the window closes; Insights after marks | **Not verified**: the shared Auth and Firestore emulators were shut down by something else (probably another session's rules run on the same ports) before the window closed |
+
+### Ink read-back (for MD-254)
+
+A deliberate squiggle in a written test answer was read back on the device as "A symbol resembling a 'w' shape" after 31 s. So the device model describes marks it cannot read instead of returning empty text, and takes about half a minute for a single line. Real handwriting was not tried. Recorded, not fixed.
+
+### Found while walking
+
+- A thrown screen or failed lazy chunk showed React Router's "Hey developer" page (no error boundary): fixed in #210.
+- The Auth emulator's guest user from an earlier emulator run makes sign-in fail with "That did not work" after the emulator is restarted (the old anonymous user no longer exists). Dev-only; fix by clearing `firebaseLocalStorageDb`.
+- The dev Chrome on 9224 was closed three times while scripts were running, and the emulators once; shared ports make long walks fragile.
+
+## Cloud test (credits day)
+
+- [ ] Tutor, "Draw this" on a plain explanation: a diagram appears (cloud model).
+- [ ] Snap & Solve: "Show worked solution" on `5x+7=3x+19` returns steps ending at x = 6.
+- [ ] Audio overview for a unit with a built pack: Make overview produces audio that plays (Two voices and Narrated).
+- [ ] Course roadmap review with a real 8-unit syllabus built on the cloud.
+- [ ] Classroom, teacher: after the test window closes and every written mark is confirmed, results release; Insights shows the class.
+- [ ] Classroom, learner: the result appears after release.
+- [ ] Ink: handwriting of a real sentence read on the cloud model; compare with the device (MD-254).
+- [ ] Dictation into the tutor with a microphone.
