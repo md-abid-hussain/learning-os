@@ -283,6 +283,9 @@ export function useTutor(courseId: string | null) {
       await db.threads.delete(threadId);
       await db.kv.delete(summaryKey(threadId));
     });
+    // A verdict still running for this thread must not write its marks back after the clear.
+    for (const controller of verdicts.current) controller.abort();
+    verdicts.current.clear();
     await clearMarks(threadId);
     setRecorded(null);
     setPending(null);
