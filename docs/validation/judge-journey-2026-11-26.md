@@ -27,3 +27,29 @@ Limit of the method: the driven tab reports `visibilityState: hidden`, which pau
 ## Not covered
 
 Classroom (step 6 of the tour), the Lab Compare and Benchmark runs themselves (they call the cloud), signing in, and the phone layout.
+
+## Round two: a phone-width walk and the sign-in journey
+
+Phone walk: production build, fresh context at 390 by 844 with touch (a narrow desktop window, so the app's width-based phone layout showed; a real phone has no on-device model and uses the cloud). Sign-in: the development server against the Auth and Firestore emulators (a production build refuses emulator mode), a guest with one answered practice question signs in with an email link. No cloud calls. Google sign-in was not run (its popup cannot be driven headlessly).
+
+### What worked
+
+- No horizontal scroll on Welcome, Home, Course, Learn, Practice, Tutor, Lab, Library or Classroom at 390 px; the bottom bar (Home, Library, a mic button, Study, Class) and the route chip fit the top bar.
+- Tutor, Lab, Library and Classroom read well and the chips wrap cleanly.
+- Sign-in as a guest with work: the "Keep your work" page explains that the work stays and follows the learner, offers Google or an email link, and says what happens if you leave without an account. After the emailed link the learner lands on Home, a toast says "Your work from this device is now in your account", and the guest's practice card is still there. (A new address upgrades the guest in place, so no move dialog appears; the dialog is for an address that already has an account, which hits the sign-in bug reported earlier.)
+
+### Findings, ranked
+
+1. **The Lab is hard to find on a phone, and on a desktop.** It is not in the rail or the bottom bar; it is reachable from the route control's sheet ("Open the Lab") and the signed-in account menu. A judge told to "open Lab, Compare" has no visible entry. JUDGES.md now says how (route control, then "Open the Lab"), but a Lab link in the rail's footer (and the phone's account menu) would remove the hunt. Screens: rail and phone bar, `shell/nav.ts`.
+2. **Phone: the Cards screen shows a "Space" key hint on "Show answer"** (no keyboard on a phone) and "Remove card" and "Due now" wrap to two lines each in the header row. Fix: hide the key hint on touch widths; keep the header labels on one line. Screen: Cards.
+3. **Phone: small tap targets.** The account button is 22 by 40 px; the course page's exam date field and the tutor's course link are under 40 px high. Fix: at least 44 by 44 px for the account button. Screens: top bar, Course, Tutor.
+4. **The guest's account button does not open a menu on a phone** in this walk (it went to sign-in); a guest has no visible place to sign out, see their data or find the Lab. Check whether this is intended. Screen: top bar.
+5. **Toast over the bottom bar.** "Your work from this device is now in your account" sits over the mic button and stays; it should clear after a few seconds. Screen: toast region on phone.
+
+### Changes made here (my area)
+
+`docs/JUDGES.md`: the Lab is reached through the route control's "Open the Lab".
+
+### Not covered
+
+Google sign-in, the sign-in link opened on a different device, sign-out, and a real phone (touch behaviour, the keyboard, the cloud-only tutor).
