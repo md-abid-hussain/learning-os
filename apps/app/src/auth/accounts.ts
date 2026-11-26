@@ -96,7 +96,7 @@ export async function whatWouldBeLost(uid: string): Promise<RemoveBlock | null> 
   for (const name of workspaces.filter((n) => !n.endsWith("-audio"))) {
     const db = new LearningOsDB(name);
     try {
-      const rows = (await Promise.all([db.courses.count(), db.packs.count(), db.sources.count(), db.threads.count()])).reduce((a, b) => a + b, 0);
+      const rows = (await Promise.all([db.courses.count(), db.packs.count(), db.sources.count(), db.threads.count(), db.notes.count()])).reduce((a, b) => a + b, 0);
       if (rows > 0) return "group-work";
     } catch {
       return "group-work";

@@ -193,6 +193,12 @@ describe("what removing would lose for good", () => {
     ws.close();
     expect(await whatWouldBeLost("u9")).toBe("group-work");
     await Dexie.delete(`${dbNameFor("u9")}-w-team`);
+    // A note made while in a group workspace stays on this device too.
+    const ws2 = new LearningOsDB(`${dbNameFor("u9")}-w-team`);
+    await ws2.notes.put({ id: "n", source: "typed", text: "mine", createdAt: 1, updatedAt: 1 });
+    ws2.close();
+    expect(await whatWouldBeLost("u9")).toBe("group-work");
+    await Dexie.delete(`${dbNameFor("u9")}-w-team`);
     setExamStore(null);
   });
 
