@@ -112,3 +112,27 @@ describe("notes made in a group workspace move to the personal database (MD-437)
     await personalDb.notes.delete(row.id);
   });
 });
+
+describe("every workspace's notes move, not only the open one (MD-437)", () => {
+  it("sweeps all of this person's workspace databases", async () => {
+    const { moveAllWorkspaceNotes } = await import("./notes");
+    const { LearningOsDB } = await import("./db");
+    const personal = new LearningOsDB("t437b");
+    const w1 = new LearningOsDB("t437b-w-one");
+    const w2 = new LearningOsDB("t437b-w-two");
+    const other = new LearningOsDB("t437c-w-someone-else");
+    const note = (id: string) => ({ id, source: "typed" as const, text: id, createdAt: 1, updatedAt: 1 });
+    await w1.notes.put(note("n1"));
+    await w2.notes.put(note("n2"));
+    await other.notes.put(note("n3"));
+    w1.close();
+    w2.close();
+    expect(await moveAllWorkspaceNotes(personal)).toBe(2);
+    expect((await personal.notes.toArray()).map((n) => n.id).sort()).toEqual(["n1", "n2"]);
+    expect(await other.notes.count()).toBe(1);
+    await personal.delete();
+    await other.delete();
+    await new LearningOsDB("t437b-w-one").delete();
+    await new LearningOsDB("t437b-w-two").delete();
+  });
+});

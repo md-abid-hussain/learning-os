@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 let timer: ReturnType<typeof setTimeout> | undefined;
 
 /**
@@ -20,4 +21,17 @@ export function announce(message: string) {
   timer = setTimeout(() => {
     region.textContent = message;
   }, 50);
+}
+
+/**
+ * Speak a streamed answer once at each end instead of word by word: `start` when it begins, `done` when it ends.
+ * Do not also put the streaming text in an `aria-live` region.
+ */
+export function useAnnounceStream(active: boolean, start: string, done = "The answer is ready.") {
+  const was = useRef(false);
+  useEffect(() => {
+    if (active && !was.current) announce(start);
+    else if (!active && was.current) announce(done);
+    was.current = active;
+  }, [active, start, done]);
 }

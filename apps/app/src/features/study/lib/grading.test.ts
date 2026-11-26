@@ -29,7 +29,7 @@ describe("gradeSchemaFor", () => {
   it.each([
     ["an unknown criterion", raw({ criteria: [{ id: "invented", marks: 1, reason: "x" }, ...raw().criteria.slice(1)] })],
     ["a missing criterion", raw({ criteria: raw().criteria.slice(0, 2) })],
-    ["a repeated criterion", raw({ criteria: [raw().criteria[0], raw().criteria[0], raw().criteria[2]] })],
+    ["a repeated criterion with other marks", raw({ criteria: [raw().criteria[0], { ...raw().criteria[0]!, marks: 0 }, raw().criteria[1], raw().criteria[2]] })],
     ["marks above the limit", raw({ criteria: [{ id: "both-sides", marks: 3, reason: "x" }, ...raw().criteria.slice(1)] })],
     ["negative marks", raw({ criteria: [{ id: "both-sides", marks: -1, reason: "x" }, ...raw().criteria.slice(1)] })],
     ["a confidence above 1", raw({ confidence: 1.2 })],

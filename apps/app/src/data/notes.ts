@@ -1,6 +1,6 @@
 import { RECORD_BODY_MAX, VisualEnvelopeSchema } from "@learning-os/schema";
 import { z } from "zod";
-import { db as deviceDb, personalDb, type LearningOsDB, type NoteRow } from "./db";
+import { db as deviceDb, LearningOsDB, personalDb, type NoteRow } from "./db";
 
 /*
  * Personal notes and highlights on this device. Private to the person: they sync only to the person's own account
@@ -104,6 +104,26 @@ export async function movePersonalNotes(from: LearningOsDB = deviceDb, to: Learn
   if (chosen.length > 0) await to.notes.bulkPut(chosen);
   await from.notes.bulkDelete(rows.map((r) => r.id));
   return rows.length;
+}
+
+/** Move the notes of every group workspace on this device (not only the open one) into the personal database. Returns how many moved. */
+export async function moveAllWorkspaceNotes(to: LearningOsDB = personalDb): Promise<number> {
+  let moved = await movePersonalNotes(deviceDb, to);
+  let names: string[] = [];
+  try {
+    names = ((await indexedDB.databases?.()) ?? []).map((d) => d.name ?? "").filter((n) => n.startsWith(`${to.name}-w-`) && !n.endsWith("-audio") && n !== deviceDb.name);
+  } catch {
+    // Not offered by this browser: only the open workspace is moved.
+  }
+  for (const name of names) {
+    const from = new LearningOsDB(name);
+    try {
+      moved += await movePersonalNotes(from, to);
+    } finally {
+      from.close();
+    }
+  }
+  return moved;
 }
 
 // ---------------------------------------------------------------- grouping and search (pure)

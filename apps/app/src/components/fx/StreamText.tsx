@@ -10,7 +10,8 @@ interface StreamTextProps {
 
 /**
  * Streamed answer text. Full: each new word blurs in softly. Otherwise: instant append.
- * Wrap the container in `aria-live="polite"` at the call site (see the ui-kit skill) so streaming is announced.
+ * Do not put it in an `aria-live` region: a screen reader would read every word as it lands. Announce the start and the end
+ * once with `useAnnounceStream` from `@/kernel/live` instead.
  */
 export function StreamText({ text, className }: StreamTextProps) {
   const { full } = useMotion();

@@ -5,7 +5,6 @@ import explain from "../../../../../prompts/tutor/explain.json";
 import grade from "../../../../../prompts/tutor/grade.json";
 import ask from "../../../../../prompts/tutor/ask.json";
 import hint from "../../../../../prompts/tutor/hint.json";
-import research from "../../../../../prompts/tutor/research.json";
 import coach from "../../../../../prompts/tutor/coach.json";
 
 /**
@@ -33,7 +32,6 @@ const ExplainFileSchema = PromptFileSchema.extend({
 export const COMMON = PromptFileSchema.parse(common);
 export const EXPLAIN = ExplainFileSchema.parse(explain);
 export const ASK = PromptFileSchema.extend({ template: z.string().min(1), threadNote: z.string().min(1) }).parse(ask);
-export const RESEARCH = PromptFileSchema.extend({ template: z.string().min(1) }).parse(research);
 export const COACH = PromptFileSchema.extend({ template: z.string().min(1) }).parse(coach);
 export const HINT = PromptFileSchema.extend({ template: z.string().min(1) }).parse(hint);
 export const GRADE = PromptFileSchema.extend({ template: z.string().min(1) }).parse(grade);
@@ -270,29 +268,6 @@ ${ASK.threadNote}` : text },
       dataPart("QUESTION", clip(input.question, ASK_LIMITS.question)),
     ],
     maxOutputTokens: ASK.maxOutputTokens ?? 320,
-  };
-}
-
-// ------------------------------------------------------------------ research
-
-export const RESEARCH_LIMITS = { question: 600, topic: 120, maxWords: 220 } as const;
-
-export interface ResearchInput {
-  question: string;
-  /** The pack concept the question comes from, when it comes from one. */
-  topic?: string;
-}
-
-export function buildResearch(input: ResearchInput): ExplainRequest {
-  const topic = input.topic ? cleanLine(input.topic, RESEARCH_LIMITS.topic) : "";
-  return {
-    system: RESEARCH.system,
-    parts: [
-      { type: "text", text: renderTemplate(RESEARCH.template, { maxWords: RESEARCH_LIMITS.maxWords }) },
-      dataPart("QUESTION", clip(input.question, RESEARCH_LIMITS.question)),
-      ...(topic ? [dataPart("TOPIC", topic)] : []),
-    ],
-    maxOutputTokens: RESEARCH.maxOutputTokens ?? 900,
   };
 }
 

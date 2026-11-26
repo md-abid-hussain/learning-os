@@ -226,3 +226,43 @@ describe("capping by match strength", () => {
     expect(matchStrength("para como velocidad", "para como algo", "en")).toBeGreaterThan(0);
   });
 });
+
+describe("a covered grade the explanation cannot back up (MD-395)", () => {
+  const STEPS = ["Take away 3 from both sides to get 2x = 8", "Divide both sides by 2, so x = 4"];
+  const graded = teachBackSchemaFor(2).parse(JSON.parse(reply(["covered", "covered"])));
+  it("fails a numeric key point the learner only touched with another number", () => {
+    const r = toTeachBack(STEPS, graded, "First I subtract 6 and then I keep going until it works out");
+    expect(r.points.map((p) => p.status)).toEqual(["missed", "missed"]);
+    expect(r.allCovered).toBe(false);
+    expect(r.outcome).toBe("incorrect");
+  });
+  it("keeps a numeric point covered when the explanation names its number or its words", () => {
+    expect(toTeachBack(STEPS, graded, "Take away 3 on both sides, then divide by 2 and get x = 4").allCovered).toBe(true);
+  });
+  it("leaves a paraphrase of a point with no numbers to the model", () => {
+    const r = toTeachBack(POINTS, teachBackSchemaFor(3).parse(JSON.parse(reply(["covered", "missed", "missed"]))), "It is the pushback the heart works against each beat");
+    expect(r.points[0]!.status).toBe("covered");
+  });
+});
+
+describe("a stalled device check (MD-395)", () => {
+  it("stops the first on-device attempt after the limit and retries once", async () => {
+    let calls = 0;
+    const adapter = createFakeAdapter((req) => {
+      calls += 1;
+      if (calls === 1) return new Promise<never>((_, reject) => req.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError"))));
+      return { text: reply(["covered", "covered", "missed"]), source: "device" };
+    });
+    const kernel = createKernel({ adapter, env: () => testEnv(), queue: memoryQueue(), limits: { buckets: false, retry: false } });
+    let retried = 0;
+    const out = await checkExplanation(kernel, base, { deviceAttemptMs: 20, onRetry: () => (retried += 1) });
+    expect(out.status).toBe("done");
+    expect(retried).toBe(1);
+    expect(calls).toBe(2);
+  });
+  it("gives up after the second stall", async () => {
+    const adapter = createFakeAdapter((req) => new Promise<never>((_, reject) => req.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")))));
+    const kernel = createKernel({ adapter, env: () => testEnv(), queue: memoryQueue(), limits: { buckets: false, retry: false } });
+    await expect(checkExplanation(kernel, base, { deviceAttemptMs: 20 })).rejects.toThrow(/too long/);
+  });
+});

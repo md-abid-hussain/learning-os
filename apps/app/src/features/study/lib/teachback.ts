@@ -231,6 +231,21 @@ export function matchStrength(point: string, explanation: string, language?: str
   return hit / need.size;
 }
 
+const numbersIn = (text: string): Set<string> => new Set(text.match(/\d+(?:[.,]\d+)?/g) ?? []);
+
+/**
+ * A "covered" grade the explanation cannot back up. A key point that carries numbers ("take away 3 from both sides, so
+ * x = 4") is not covered by an explanation that shares none of them and none of its words ("subtract 6"): whatever the model
+ * said, that is a different step. A paraphrase with no numbers in the point is left to the model.
+ */
+function unsupported(point: string, explanation: string, language?: string): boolean {
+  const nums = numbersIn(point);
+  if (nums.size === 0) return false;
+  const said = numbersIn(explanation);
+  for (const n of nums) if (said.has(n)) return false;
+  return matchStrength(point, explanation, language) === 0;
+}
+
 /**
  * The result for the model's grades. With the `explanation`, a few words cannot cover many points: each point covered needs
  * about three words to say it in, so a one-line explanation never scores "all covered" whatever the model said. When there are
@@ -240,7 +255,9 @@ export function matchStrength(point: string, explanation: string, language?: str
 export function toTeachBack(keyPoints: readonly string[], raw: RawTeachBack, explanation?: string, language?: string): TeachBackResult {
   const byN = new Map(raw.points.map((p) => [p.n, p]));
   const allowed = explanation === undefined ? Infinity : tooShort(explanation) ? 0 : Math.max(1, Math.floor(wordCount(explanation) / WORDS_PER_POINT));
-  const coveredIdx = keyPoints.map((_, i) => i).filter((i) => byN.get(i + 1)!.status === "covered");
+  const coveredIdx = keyPoints
+    .map((_, i) => i)
+    .filter((i) => byN.get(i + 1)!.status === "covered" && (explanation === undefined || !unsupported(keyPoints[i]!, explanation, language)));
   const keep = new Set(
     explanation === undefined
       ? coveredIdx
@@ -275,7 +292,21 @@ export type TeachBackOutcome =
   /** The cloud check was asked for but the policy keeps it on the device: offline, device-only, or the allowance is used up. */
   | { status: "stayed"; why: StayReason };
 
+/** A device check that has not finished by now is stopped and tried once more: a cold model session can stall for a minute, the retry is warm. */
+export const DEVICE_ATTEMPT_MS = 25_000;
+
+export class DeviceTimeout extends Error {
+  constructor() {
+    super("The on-device check took too long.");
+    this.name = "DeviceTimeout";
+  }
+}
+
 export interface CheckOptions {
+  /** How long one on-device attempt may take before it is stopped and retried once. Default `DEVICE_ATTEMPT_MS`. */
+  deviceAttemptMs?: number;
+  /** Told when the first on-device attempt timed out and the retry begins, so the screen can say so. */
+  onRetry?: () => void;
   /** Move to the cloud by itself when the device is unsure of its check. Default false. (Output still invalid after the repair, or no first word in time, move by the handoff policy whatever this says.) */
   autoEscalate?: boolean;
 }
@@ -291,7 +322,38 @@ export async function checkExplanation(kernel: Kernel, input: TeachBackInput, op
     if (!moved.escalate) return { status: "stayed", why: moved.why };
   }
   const schema = teachBackSchemaFor(input.keyPoints.length);
-  const first = await runStructured(kernel, task, schema);
+  const attemptMs = options.deviceAttemptMs ?? DEVICE_ATTEMPT_MS;
+  const decision = kernel.plan(task);
+  const onDevice = decision.action === "run" && decision.target === "device";
+  /** One run, stopped after `attemptMs` when it is on the device. A stop by the caller's own signal is not a timeout. */
+  const attempt = async (t: Task) => {
+    if (!onDevice || !(attemptMs > 0)) return runStructured(kernel, t, schema);
+    const own = new AbortController();
+    let timedOut = false;
+    const stop = () => own.abort();
+    input.signal?.addEventListener("abort", stop, { once: true });
+    const timer = setTimeout(() => {
+      timedOut = true;
+      own.abort();
+    }, attemptMs);
+    try {
+      return await runStructured(kernel, { ...t, signal: own.signal }, schema);
+    } catch (error) {
+      if (timedOut && !input.signal?.aborted) throw new DeviceTimeout();
+      throw error;
+    } finally {
+      clearTimeout(timer);
+      input.signal?.removeEventListener("abort", stop);
+    }
+  };
+  let first;
+  try {
+    first = await attempt(task);
+  } catch (error) {
+    if (!(error instanceof DeviceTimeout)) throw error;
+    options.onRetry?.();
+    first = await attempt(task);
+  }
   if (first.status === "queued") return { status: "queued", jobId: first.jobId };
   const trace = first.runs[first.runs.length - 1]!.trace;
   const device = { status: "done" as const, result: toTeachBack(input.keyPoints, first.value, input.explanation, input.language), trace, repaired: first.repaired, escalated: false };
