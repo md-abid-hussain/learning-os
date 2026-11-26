@@ -25,6 +25,8 @@ const h = vi.hoisted(() => {
     reconcileDevice: vi.fn(async () => ({ change: "none" })),
     removeDeviceData: vi.fn(async () => undefined),
     moving: { value: false },
+    consent: { value: false },
+    agree: vi.fn(),
     purgeLegacyPersonalKeys: vi.fn(),
     upload: { value: "ok" as string },
     onlyTab: { value: true as boolean | null },
@@ -60,7 +62,7 @@ vi.mock("firebase/auth", () => ({
 }));
 vi.mock("./firebase", () => ({ isConfigured: true, getServices: () => ({ auth: h.auth, db: h.firestore }) }));
 vi.mock("@/sync/learnerSync", () => ({ startLearnerSync: h.startLearnerSync, stopLearnerSync: h.stopLearnerSync, flushLearnerSync: h.flushLearnerSync, uploadEverythingNow: async () => h.upload.value }));
-vi.mock("./accounts", () => ({ reconcileDevice: h.reconcileDevice, removeDeviceData: h.removeDeviceData, purgeLegacyPersonalKeys: h.purgeLegacyPersonalKeys, whatWouldBeLost: async () => h.lost.value, willMoveGuestWork: () => h.moving.value }));
+vi.mock("./accounts", () => ({ reconcileDevice: h.reconcileDevice, removeDeviceData: h.removeDeviceData, purgeLegacyPersonalKeys: h.purgeLegacyPersonalKeys, whatWouldBeLost: async () => h.lost.value, willMoveGuestWork: () => h.moving.value, agreeToMoveGuestWork: h.agree, takeGuestMoveConsent: () => { const c = h.consent.value; h.consent.value = false; return c; } }));
 vi.mock("firebase/firestore", () => ({ terminate: h.terminate, clearIndexedDbPersistence: h.clearPersistence }));
 vi.mock("@/kernel/runtime", () => ({ clearSessionState: h.clearSessionState, onlyThisTab: async () => h.onlyTab.value, refreshDeviceStatus: vi.fn(async () => undefined), setSessionOwner: vi.fn() }));
 
@@ -82,6 +84,7 @@ beforeEach(() => {
   h.onlyTab.value = true;
   h.lost.value = null;
   h.moving.value = false;
+  h.consent.value = false;
   localStorage.clear();
 });
 
@@ -114,7 +117,7 @@ describe("AuthProvider sync wiring", () => {
   it("reconciles the device database for every sign-in before anything else is shown", async () => {
     mount();
     await act(async () => h.fire(account));
-    expect(h.reconcileDevice).toHaveBeenCalledWith(account, expect.anything());
+    expect(h.reconcileDevice).toHaveBeenCalledWith(account, expect.anything(), { moveGuestWork: true });
   });
 
   it("linking a guest to Google fires no auth event, so refresh starts the sync", async () => {
@@ -231,6 +234,8 @@ describe("email links", () => {
     h.linkWithCredential.mockRejectedValueOnce({ code: "auth/email-already-in-use" });
     await act(async () => api.completeEmailLink("https://x/finish", "a@b.c", { linkGuest: true }));
     expect(h.signInWithCredential).toHaveBeenCalledWith(h.auth, { email: "a@b.c", href: "https://x/finish" });
+    // They asked to keep their work: the move that follows is not asked about again.
+    expect(h.agree).toHaveBeenCalled();
   });
 
   it("without linking, signs in with the link; a refusal reaches the screen as a plain failure", async () => {
@@ -246,6 +251,7 @@ describe("email links", () => {
 describe("bringing a guest's work into an account", () => {
   it("holds the app while it runs, and on failure keeps the work and offers to try again", async () => {
     h.moving.value = true;
+    h.consent.value = true;
     let fail!: (e: unknown) => void;
     h.reconcileDevice.mockImplementationOnce(() => new Promise((_, reject) => (fail = reject)));
     render(<AuthProvider><p>the app</p></AuthProvider>);
@@ -265,5 +271,38 @@ describe("bringing a guest's work into an account", () => {
     render(<AuthProvider><p>the app</p></AuthProvider>);
     await act(async () => h.fire(account));
     expect(screen.getByText("the app")).toBeTruthy();
+  });
+});
+
+describe("asking before a guest's work is moved", () => {
+  it("asks, and Yes moves it", async () => {
+    h.moving.value = true;
+    render(<AuthProvider><p>the app</p></AuthProvider>);
+    await act(async () => h.fire(account));
+    expect(screen.getByRole("dialog").textContent).toMatch(/Bring this device's guest work into your account\?/);
+    expect(h.reconcileDevice).not.toHaveBeenCalled();
+    h.auth.currentUser = account;
+    h.reconcileDevice.mockImplementationOnce(() => new Promise(() => undefined));
+    await act(async () => screen.getByRole("button", { name: "Yes" }).click());
+    expect(h.reconcileDevice).toHaveBeenCalledWith(account, expect.anything(), { moveGuestWork: true });
+  });
+
+  it("No leaves the guest's work where it is", async () => {
+    h.moving.value = true;
+    render(<AuthProvider><p>the app</p></AuthProvider>);
+    await act(async () => h.fire(account));
+    h.auth.currentUser = account;
+    await act(async () => screen.getByRole("button", { name: "No" }).click());
+    expect(h.reconcileDevice).toHaveBeenCalledWith(account, expect.anything(), { moveGuestWork: false });
+  });
+
+  it("does not ask when they chose to keep their work for this sign-in", async () => {
+    h.moving.value = true;
+    h.consent.value = true;
+    h.reconcileDevice.mockImplementationOnce(() => new Promise(() => undefined));
+    render(<AuthProvider><p>the app</p></AuthProvider>);
+    await act(async () => h.fire(account));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(h.reconcileDevice).toHaveBeenCalledWith(account, expect.anything(), { moveGuestWork: true });
   });
 });

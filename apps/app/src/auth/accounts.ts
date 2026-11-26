@@ -10,7 +10,7 @@ import { storage } from "@/kernel/storage";
 const WORK_TABLES = ["kv", "courses", "packs", "sources", "passages", "sourceTexts", "threads", "messages", "notes"] as const;
 
 /** Tables whose rows say when they last changed: the newer copy of a row wins. The others have no change time; their ids are random, so the same id on both sides is the same row. */
-const DATED_TABLES = new Set<string>(["kv", "courses", "packs", "threads"]);
+const DATED_TABLES = new Set<string>(["kv", "courses", "packs", "threads", "notes"]);
 
 /**
  * The row to keep when both databases have it: for a dated table the newer one (`updatedAt`), and the account's own on a tie; for
@@ -150,6 +150,12 @@ export async function whatWouldBeLost(uid: string): Promise<RemoveBlock | null> 
  * back. Nobody else's data and nothing about the device itself (the speed measured, the theme) is removed.
  */
 export async function removeDeviceData(uid: string, openDb?: LearningOsDB): Promise<void> {
+  // Guest work they chose not to bring into the account is theirs to remove too.
+  const leftGuest = leftGuestOf(uid);
+  if (leftGuest && leftGuest !== uid) {
+    await removeDeviceData(leftGuest);
+    storage.remove(LEFT_GUEST_KEY(uid));
+  }
   openDb?.close();
   const { own, workspaces } = await databasesOf(uid);
   const names = new Set([...own, ...workspaces]);
@@ -195,7 +201,31 @@ export const takeJustCopied = (): boolean => {
  * guest who signed in to an account brings their work along (copied, then the guest's copy is deleted). The page then reloads
  * so everything reads the new database.
  */
-export async function reconcileDevice(user: { uid: string; isAnonymous: boolean }, currentDb: LearningOsDB): Promise<Reconciled> {
+/**
+ * Whether the person already said "keep my work" for this sign-in (the "Keep my work" path: Google or an email link asked for
+ * from a guest). Held in memory for the sign-in that follows, read once. Without it, the app asks before moving anything.
+ */
+let guestMoveConsent = false;
+export const agreeToMoveGuestWork = (): void => {
+  guestMoveConsent = true;
+};
+export const takeGuestMoveConsent = (): boolean => {
+  const said = guestMoveConsent;
+  guestMoveConsent = false;
+  return said;
+};
+
+/** A guest's work the person chose not to bring into their account: it stays on this device, under the account's name for removal. */
+const LEFT_GUEST_KEY = (uid: string) => `los.leftGuest.${uid}`;
+export const leftGuestOf = (uid: string): string | null => storage.get(LEFT_GUEST_KEY(uid));
+
+/**
+ * `moveGuestWork` (default yes) is the person's answer when a guest signs in to an account: yes copies the guest's work into the
+ * account and then removes the guest's copy; no leaves the guest's work exactly where it is (not merged, not deleted) and
+ * remembers it with the account, so "Remove my data" can remove it later.
+ */
+export async function reconcileDevice(user: { uid: string; isAnonymous: boolean }, currentDb: LearningOsDB, options: { moveGuestWork?: boolean } = {}): Promise<Reconciled> {
+  const moveGuestWork = options.moveGuestWork ?? true;
   const owner = deviceOwner();
   if (!owner) {
     setDeviceOwner({ uid: user.uid, guest: user.isAnonymous });
@@ -207,6 +237,12 @@ export async function reconcileDevice(user: { uid: string; isAnonymous: boolean 
   }
   const target = dbNameForUid(user.uid);
   let copied = false;
+  if (owner.guest && !user.isAnonymous && !moveGuestWork) {
+    // The person said no: the guest's work stays where it is. The account gets its own database; the guest's is left alone.
+    storage.set(LEFT_GUEST_KEY(user.uid), owner.uid);
+    setDeviceOwner({ uid: user.uid, guest: false }, target);
+    return { change: "switched", copied: false };
+  }
   if (owner.guest && !user.isAnonymous) {
     // The guest signed in to an account: bring their work across before anything is deleted.
     const to = new LearningOsDB(target);

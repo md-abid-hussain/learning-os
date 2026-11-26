@@ -285,3 +285,22 @@ describe("bringing a guest's work into an account that already has some (MD-416)
     await Dexie.delete(dbNameFor("acct"));
   });
 });
+
+describe("No to bringing a guest's work (MD-416)", () => {
+  it("leaves the guest's work untouched, gives the account its own database, and Remove my data removes the guest's work too", async () => {
+    const { reconcileDevice, removeDeviceData, leftGuestOf } = await import("./accounts");
+    setDeviceOwner({ uid: "gst", guest: true }, dbNameFor("gst"));
+    const guestDb = new LearningOsDB(dbNameFor("gst"));
+    await guestDb.courses.put({ id: "g", title: "Guest", tone: "device", unitIndex: 1, unitCount: 1, unitTitle: "U", cardsDue: 0, weakConcepts: [], updatedAt: 1 });
+    const r = await reconcileDevice({ uid: "acc", isAnonymous: false }, guestDb, { moveGuestWork: false });
+    expect(r).toEqual({ change: "switched", copied: false });
+    expect(deviceOwner()).toEqual({ uid: "acc", guest: false });
+    expect((await guestDb.courses.get("g"))?.title).toBe("Guest");
+    expect((await Dexie.getDatabaseNames())).not.toContain(dbNameFor("acc"));
+    expect(leftGuestOf("acc")).toBe("gst");
+    guestDb.close();
+    await removeDeviceData("acc");
+    expect(await Dexie.getDatabaseNames()).not.toContain(dbNameFor("gst"));
+    expect(leftGuestOf("acc")).toBeNull();
+  });
+});
