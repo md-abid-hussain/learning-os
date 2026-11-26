@@ -22,8 +22,8 @@ export function TopBar() {
         className="hidden h-10 w-[min(360px,40vw)] items-center gap-2.5 rounded-control border border-line bg-surface px-3.5 text-small text-ink-2 transition-colors hover:border-ink-2 sm:flex"
       >
         <Search aria-hidden="true" className="size-4" />
-        <span className="flex-1 text-left">Ask or add anything</span>
-        <kbd className="rounded-md border border-line px-1.5 font-mono text-caption">⌘K</kbd>
+        <span className="min-w-0 flex-1 truncate whitespace-nowrap text-left">Ask or add anything</span>
+        <kbd className="hidden rounded-md border border-line px-1.5 font-mono text-caption lg:inline">⌘K</kbd>
       </button>}
       <div className="flex-1" />
       <JobsTray />
