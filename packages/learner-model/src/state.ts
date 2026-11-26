@@ -1,4 +1,4 @@
-import type { StudyEvent } from "@learning-os/schema";
+import { isKnownEventType, type StudyEvent } from "@learning-os/schema";
 import { newCard, outcomeForRating, ratingFor, reviewCard } from "./cards";
 import { applyAttempt, attemptEffect, emptyConcept, retention } from "./mastery";
 import { compareKeys, keyOf, mergeEventLists } from "./order";
@@ -71,9 +71,9 @@ const NO_ASSIST = { hints: 0, solutionViewed: false } as const;
 
 /** Apply one event in place. The caller guarantees replay order and uniqueness. */
 function applyInPlace(state: PackState, event: StudyEvent): void {
-  if (event.type === "voided") {
-    // A void changes nothing when it is folded: `replay` leaves its target out. It is still an event of the log, so it counts and moves the watermark.
-    state.eventCount += 1;
+  if (event.type === "voided" || !isKnownEventType(event.type)) {
+    // A void changes nothing when it is folded: `replay` leaves its target out. An event type from a newer app is a no-op too.
+    // Neither is a learner interaction, so neither is counted; both stay in the log and move the watermark.
     state.eventWatermark = keyOf(event);
     state.recentIds.push(event.id);
     if (state.recentIds.length > RECENT_ID_WINDOW) state.recentIds.shift();
@@ -202,13 +202,20 @@ export function replay(events: readonly StudyEvent[], options: ReplayOptions = {
 }
 
 /**
- * The events a replay folds: everything except the events that a `voided` event points at. This looks at the whole log, not at
- * order, so a void takes effect wherever it sorts. A void whose target is another void, or is not in the log, does nothing.
+ * The events a replay folds: everything except the events that a `voided` event points at. A void whose target is another void,
+ * or is not in the log, does nothing. A void counts only if it sorts after its target (the app writes it so: `notBefore`): one
+ * that sorts at or before its target is rejected as a no-op. That is what keeps `restore` sound: a target that turns up late sorts
+ * before the snapshot's watermark, so it forces a rebuild, instead of being folded in as if it had never been voided.
  */
 export function withoutVoided(events: readonly StudyEvent[]): StudyEvent[] {
-  const voidIds = new Set(events.filter((e) => e.type === "voided").map((e) => e.id));
+  const byId = new Map(events.map((e) => [e.id, e]));
   const gone = new Set<string>();
-  for (const e of events) if (e.type === "voided" && e.voids !== undefined && !voidIds.has(e.voids)) gone.add(e.voids);
+  for (const e of events) {
+    if (e.type !== "voided" || e.voids === undefined) continue;
+    const target = byId.get(e.voids);
+    if (target === undefined || target.type === "voided") continue;
+    if (compareKeys(keyOf(target), keyOf(e)) < 0) gone.add(target.id);
+  }
   return gone.size === 0 ? [...events] : events.filter((e) => !gone.has(e.id));
 }
 

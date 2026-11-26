@@ -2,6 +2,10 @@ import { z } from "zod";
 
 export const EVENT_SCHEMA_VERSION = 1;
 
+export const KNOWN_EVENT_TYPES = ["explained", "answered", "hint_used", "card_reviewed", "solution_viewed", "voided"] as const;
+export type KnownEventType = (typeof KNOWN_EVENT_TYPES)[number];
+export const isKnownEventType = (type: string): type is KnownEventType => (KNOWN_EVENT_TYPES as readonly string[]).includes(type);
+
 /** One learner interaction. Events are append-only; mastery is derived by replaying them. */
 export const StudyEventSchema = z.object({
   v: z.literal(EVENT_SCHEMA_VERSION),
@@ -11,7 +15,11 @@ export const StudyEventSchema = z.object({
   packId: z.string().min(1),
   conceptId: z.string().min(1),
   questionId: z.string().optional(),
-  type: z.enum(["explained", "answered", "hint_used", "card_reviewed", "solution_viewed", "voided"]),
+  /**
+   * The kinds this version knows, plus any other lowercase word: an event type added by a newer app is kept in the log (and
+   * uploaded again) instead of dropped as invalid, and replay treats it as a no-op. An older app once dropped `voided` this way.
+   */
+  type: z.union([z.enum(KNOWN_EVENT_TYPES), z.string().regex(/^[a-z][a-z0-9_]{0,31}$/)]),
   outcome: z.enum(["correct", "partial", "incorrect", "none"]).default("none"),
   /** How sure the grader (on-device model or rules) is of its grade, 0 to 1. It is not the learner's own confidence. */
   confidence: z.number().min(0).max(1).optional(),
