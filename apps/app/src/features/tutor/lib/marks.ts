@@ -16,6 +16,10 @@ const keyOf = (threadId: string) => `tutor-marks:${threadId}`;
 export const saveMarks = (threadId: string, marks: Marks) => db.kv.put({ key: keyOf(threadId), value: marks, updatedAt: Date.now() });
 export const clearMarks = (threadId: string) => db.kv.delete(keyOf(threadId));
 
+/**
+ * Note: "undone" is found by reading each pack's log for `voided` events, because the event store has no lookup by the id a void
+ * points at. That is one read per thread open; a store index on `voids` would make it a point lookup.
+ */
 export async function loadMarks(threadId: string, deps: StudyDeps): Promise<Marks | null> {
   const stored = (await db.kv.get(keyOf(threadId)))?.value as Marks | undefined;
   if (!stored || !Array.isArray(stored.items) || stored.items.length === 0) return null;

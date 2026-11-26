@@ -161,7 +161,7 @@ export const labStore = {
 
 // --- Running ------------------------------------------------------------------------------------
 
-const questionOf = (item: LabCorpus["grading"][number]): Question => ({
+export const questionOf = (item: LabCorpus["grading"][number]): Question => ({
   id: item.id,
   conceptIds: ["lab"],
   type: "short",
