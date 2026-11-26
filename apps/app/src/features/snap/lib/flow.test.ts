@@ -176,7 +176,7 @@ const SOLUTION = "1. Take 4 from both sides: $3(x - 2) = 15$\n2. Divide by 3: $x
 const solveFake = (verifyValue: number | string, codeRuns = 1, solutionText = SOLUTION) =>
   fake((req) => {
     if (req.system?.includes("solve one numeric question independently")) {
-      return { text: JSON.stringify({ value: verifyValue }), codeExecutions: Array.from({ length: codeRuns }, () => ({ code: "print(7)", output: "7", outcome: "ok" as const })) };
+      return { text: JSON.stringify({ value: verifyValue }), codeExecutions: Array.from({ length: codeRuns }, () => ({ code: "print(7)", output: String(verifyValue), outcome: "ok" as const })) };
     }
     return { text: solutionText, codeExecutions: [{ code: "print(3*(7-2)+4)", output: "19", outcome: "ok" as const }] };
   });
@@ -200,6 +200,17 @@ describe("the worked solution", () => {
     const { adapter } = solveFake(8);
     const out = await solve(kernelFor(adapter), QUESTION);
     expect(out.status === "solution" && out.solution.check.status).toBe("mismatch");
+  });
+
+  it("does not confirm when the model's reported value differs from what its code printed", () => {
+    const conflicted = fake((req) =>
+      req.system?.includes("solve one numeric question independently")
+        ? { text: JSON.stringify({ value: 7 }), codeExecutions: [{ code: "print(8)", output: "8", outcome: "ok" as const }] }
+        : { text: SOLUTION },
+    );
+    return solve(kernelFor(conflicted.adapter), QUESTION).then((out) => {
+      expect(out.status === "solution" && out.solution.check.status).toBe("unchecked");
+    });
   });
 
   it("does not claim a check when no code ran or the answer is not a number", async () => {
