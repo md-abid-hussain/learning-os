@@ -12,6 +12,11 @@
       "title": "Testing Strategy Goal and Priorities",
       "summary": "With a constrained 11-day timeline and one builder, testing effort is focused on preventing bugs that would break the demo, corrupt study data, or leak data across workspaces. Logic is separated from non-deterministic model output by using fake models for logic tests and a separate evaluation track for model quality.",
       "prerequisites": [],
+      "keyPoints": [
+        "With an 11-day timeline and one builder, testing is focused on bugs that would break the demo, corrupt study data or leak data across workspaces.",
+        "Logic is kept apart from non-deterministic model output: fake models test the logic.",
+        "A separate evaluation track tests model quality."
+      ],
       "explanations": {
         "simple": "With only one builder and 11 days to work, there is not enough time to test everything. Instead, the testing strategy focuses on stopping the worst bugs: bugs that would break the demo, ruin a learner's study data, or accidentally show one workspace's data to another.\n\nBecause AI models can give slightly different answers each time (they are non-deterministic), testing is split into two parts. For normal code logic, tests use fake models that always return the exact same pre-recorded answer. To check if the real AI models are actually doing a good job, their quality is measured on a separate evaluation track.\n\nFor example, if you want to test what happens when a learner clicks 'Explain' while offline, you use a fake model so the test runs fast and reliably every time.",
         "standard": "The Learning OS testing strategy is shaped by strict constraints: a single builder working on an 11-day timeline. Because time and resources are limited, test effort is strictly prioritized toward preventing three high-impact failure modes:\n1. Bugs that would break the demo.\n2. Bugs that would corrupt study data.\n3. Bugs that would leak data across workspaces.\n\nA major challenge in testing this system is that model output is non-deterministic. If standard software tests relied on live AI models, tests could fail randomly due to slight changes in wording. To solve this, the strategy separates application logic from model quality:\n- **Logic testing:** Application logic is tested using fake models. This keeps tests fast, predictable, and deterministic.\n- **Model quality:** The actual quality of the AI's output is measured separately as evaluations.\n\nFor example, testing whether a user in Workspace A is blocked from reading a pack in Workspace B is a top-priority logic and security test, whereas checking how well the model grades a learner's answer is handled separately as an evaluation.",
@@ -29,6 +34,12 @@
       "summary": "The testing structure consists of three main layers—fast unit tests run on every save, integration tests using emulators and fake models, and slow end-to-end Playwright journeys run before each deploy—alongside a separate evaluation track called the Hybrid Lab.",
       "prerequisites": [
         "testing-strategy-goal-and-priorities"
+      ],
+      "keyPoints": [
+        "Fast unit tests run on every save.",
+        "Integration tests use emulators and fake models.",
+        "Slow end-to-end Playwright journeys run before each deploy.",
+        "A separate evaluation track, the Hybrid Lab, sits alongside these layers."
       ],
       "explanations": {
         "simple": "The Project Testing Pyramid organizes tests into three stacked layers plus a separate track underneath, so the team can catch critical bugs quickly. \n\n1. **Unit tests (bottom layer):** These are fast tests that run on every save. For example, checking that a pack schema is valid.\n2. **Integration tests (middle layer):** These test how parts work together using an emulator and fake models, such as checking sync or Firestore security rules.\n3. **End-to-End (E2E) tests (top layer):** These are slow Playwright tests covering 6 full user journeys, run before each deploy.\n\n**Separate track (Evaluations):** Because AI model outputs are non-deterministic (they can vary each time), real model quality—like grading and handwriting reading—is measured separately in the **Hybrid Lab** rather than in the main pyramid.",
@@ -48,6 +59,11 @@
       "prerequisites": [
         "testing-strategy-goal-and-priorities"
       ],
+      "keyPoints": [
+        "The Kernel talks to a ModelAdapter interface, so logic can be tested without a network or a live AI model.",
+        "A FakeModelAdapter returns recorded fixtures.",
+        "Tests assert structural contracts, such as valid JSON schemas, score ranges and hints that omit final answers, not exact wording."
+      ],
       "explanations": {
         "simple": "AI models do not always give the exact same answer twice, which makes testing app logic hard. To fix this, the app's Kernel talks to an interface called a `ModelAdapter`. During tests, it swaps in a `FakeModelAdapter` that returns pre-recorded responses (fixtures) without needing the internet or a real model. Also, tests never check the exact words of an output. Instead, they use contract checks to verify the structure—for example, checking that a score is within the right number range.",
         "standard": "Because AI model output is non-deterministic, the testing strategy separates logic testing from live model behavior using two techniques:\n\n1. **Ports and adapters:** The Kernel communicates with a `ModelAdapter` interface rather than calling an AI model directly. During testing, a `FakeModelAdapter` implements this interface and returns recorded fixtures. This makes logic tests completely deterministic and removes the need for a network connection or a live model.\n2. **Contract checks, not exact strings:** Tests never assert on exact wording. Instead, assertions verify structural contracts—for example, checking that an output is schema-valid JSON, that a grading score falls within the allowed range, or that a generated hint does not contain the final answer.",
@@ -65,6 +81,11 @@
       "summary": "Kernel routing is verified with table-driven unit tests covering 100% of routing rules across environment variables like connectivity, model readiness, and privacy. The queue and limiter are tested using fake timers for ≥ 90% line coverage on 429/503 backoff, reload resumption, idempotency, and single-runner locks.",
       "prerequisites": [
         "project-testing-pyramid"
+      ],
+      "keyPoints": [
+        "Kernel routing is checked with table-driven unit tests covering 100% of routing rules across connectivity, model readiness and privacy.",
+        "The queue and limiter are tested with fake timers, aiming for at least 90% line coverage.",
+        "They cover 429 and 503 backoff, reload resumption, idempotency and single-runner locks."
       ],
       "explanations": {
         "simple": "In Learning OS, the **Kernel** decides where AI tasks should run (on the device or in the cloud) and manages waiting tasks when the system is busy or offline. Because these decisions must be fast and reliable, we test them with **unit tests**.\n\nWe test the **Kernel router** using a table of inputs and expected outputs to check 100% of the routing rules. For example, if a task needs `tools.search` while the user is offline (`online: false`), the router test checks that it sends the task to the cloud and marks it as queued (`{ target: 'cloud', queued: true }`).\n\nWe test the **Kernel queue and limiter** using **fake timers** so we don't have to wait for real seconds or minutes to pass during tests. These tests cover at least 90% of the code lines, checking things like waiting before retrying on server errors (429/503) and resuming tasks after a page reload.",
@@ -84,6 +105,12 @@
       "prerequisites": [
         "project-testing-pyramid"
       ],
+      "keyPoints": [
+        "Pack schemas and version migrations are validated.",
+        "Chunks are split and reassembled within a 900 KB bound, with checksum detection.",
+        "Remote Config fallback defaults are tested.",
+        "SVG and Markdown sanitisation is tested against a known-attack corpus."
+      ],
       "explanations": {
         "simple": "In our testing strategy, fast unit tests run on every save to keep study data safe and secure. These tests check four main utilities and schemas:\n\n1. **Pack schema:** Making sure study packs have valid structures, upgrade cleanly to new versions, and keep the same IDs.\n2. **Chunking and checksums:** Splitting large data into pieces under a 900 KB limit, putting them back together, and catching any damaged pieces.\n3. **Remote Config handling:** Falling back to a safe bundled default value if an invalid configuration value is fetched.\n4. **SVG/Markdown sanitising:** Stripping out dangerous things like scripts from text and diagrams while keeping safe diagrams intact.\n\nFor example, if an SVG diagram contains a hidden script, the sanitising unit test checks that the script is stripped out before a learner ever sees the diagram.",
         "standard": "At the base of the project testing pyramid, fast unit tests run on every save (and at every commit gate) to protect against corrupted study data and security flaws across four areas:\n\n- **Pack schema (Target: $\\ge 95\\%$ lines):** Tests both valid and invalid packs, version migration, and that IDs remain stable across versions.\n- **Chunking and checksums (Target: $100\\%$ branches):** Tests the split and reassemble round-trip, enforces a 900 KB bound on chunks, and verifies that a corrupted chunk is detected.\n- **Remote Config handling (Target: $100\\%$ of keys validated):** Ensures that if an invalid fetched value arrives, the system falls back to a bundled default.\n- **SVG/Markdown sanitising (Target: Known-attack corpus passes):** Verifies that scripts, event handlers, and external references are stripped out, while valid diagrams are preserved.\n\nFor example, during a chunking and checksum unit test, a large pack is split into chunks that each stay within the 900 KB bound; if one byte is altered in a chunk before reassembly, the checksum test must detect the corrupted chunk.",
@@ -102,6 +129,11 @@
       "prerequisites": [
         "project-testing-pyramid"
       ],
+      "keyPoints": [
+        "The learner model is tested to at least 95% line coverage with unit and property-based tests.",
+        "The tests ensure reducer correctness and deterministic event replay.",
+        "Property tests check that merging event arrays from two devices in any arrival order gives exactly the same state."
+      ],
       "explanations": {
         "simple": "The learner model tracks a student's progress by recording study events. Because a student might study offline on two different devices, we need to make sure their data merges cleanly without corruption. We test the learner model to at least $95\\%$ line coverage using unit tests and property-based tests. For example, a property test generates two random lists of study events (`a` and `b`) and checks that merging `a` with `b` produces the exact same result as merging `b` with `a`.",
         "standard": "In the testing strategy, the learner model is verified at the base of the testing pyramid using both unit tests and property tests, with a target of $\\ge 95\\%$ line coverage. These tests check three core requirements: reducer correctness, deterministic event replay, and order-independent merging of events across devices.\n\nTo test order-independent merging, property-based testing generates arbitrary arrays of study events representing two different devices. For example, using a property check like `fc.assert(fc.property(fc.array(eventArb), fc.array(eventArb), (a, b) => deepEqual(replay(merge(a, b)), replay(merge(b, a)))))`, the test suite verifies that merging and replaying the two event arrays in any arrival order produces the exact same final state.",
@@ -119,6 +151,12 @@
       "summary": "Using the Firebase emulator and rules-unit-testing library, integration tests cover 100% of the role, collection, and operation matrix. They enforce cross-workspace denial, invite joins, and privacy boundaries where teachers can read progress summaries but cannot access a learner's private notes or raw events.",
       "prerequisites": [
         "project-testing-pyramid"
+      ],
+      "keyPoints": [
+        "Integration tests use the Firebase emulator and the rules-unit-testing library.",
+        "They cover 100% of the role, collection and operation matrix.",
+        "They enforce cross-workspace denial, invite joins and privacy boundaries.",
+        "Teachers can read progress summaries but cannot access a learner's private notes or raw events."
       ],
       "explanations": {
         "simple": "Firestore Security Rules integration tests make sure that database access rules keep study data safe and private. They run locally using the Firebase emulator so they do not touch a live database.\n\nThese tests check every possible combination of who the user is, what folder (collection) they are trying to open, and what action they are taking. For example, a test verifies that a teacher can view a learner's progress summary in their workspace, such as reading `workspaces/A/progress/u1_p1`, but is blocked if they try to read that learner's private notes at `users/u1/notes/n1`.",
@@ -139,6 +177,11 @@
         "project-testing-pyramid",
         "ports-adapters-and-contract-checks"
       ],
+      "keyPoints": [
+        "Sync is tested against the emulator and fake model adapters for offline write flushing, multi-device state convergence and pack version swapping.",
+        "The Pack Builder pipeline is tested for step checkpointing and resumption.",
+        "It is also tested for schema repair retries and for flagging failed sections."
+      ],
       "explanations": {
         "simple": "Integration tests check how different parts of the system work together. For Learning OS, we test two main areas without needing the real internet or a live AI model:\n\n1. **Sync:** We use a database emulator to check that work done offline is saved and sent once when back online, that a second device reaches the same state (converges), and that swapping to a new pack version works smoothly.\n2. **Pack Builder pipeline:** We use a fake model adapter with pre-recorded responses to check that building a learning pack saves its progress at each step (checkpointing), can resume if interrupted, retries fixing broken data layouts (schema repair retry), and flags any section that still fails.\n\n**Example:** If a learner completes flashcards on a tablet while offline and then reconnects, a sync integration test against the emulator verifies that those offline writes flush once and appear on their phone.",
         "standard": "In the middle layer of the project testing pyramid, integration tests verify **Sync** and the **Pack Builder pipeline** by targeting **key paths** rather than exhaustive line coverage. These tests run against a local emulator and fake model adapters so they remain deterministic.\n\n* **Sync integration tests** run against the emulator and verify three behaviours:\n  1. **Offline writes flush once** when the connection is restored.\n  2. **A second device converges** to the same state.\n  3. **Pack version swap** works cleanly when a pack is updated.\n\n* **Pack Builder pipeline integration tests** run with a fake model adapter returning recorded fixtures and verify four behaviours:\n  1. **Step checkpointing** as the pipeline progresses.\n  2. **Resume** capability from a checkpoint.\n  3. **Schema repair retry** when output fails validation.\n  4. **Failed section flagged** when a section cannot be repaired.\n\n**Example:** During a Pack Builder test, the `FakeModelAdapter` returns a recorded fixture containing invalid JSON for one section. The test verifies that the pipeline triggers a schema repair retry, and if the repair fixture also fails, flags that specific section as failed while keeping the checkpointed progress from earlier steps.",
@@ -156,6 +199,11 @@
       "summary": "Frontend verification covers AI component states (streaming, queued, fallback, error) and keyboard navigation via Vitest and Testing Library, automated axe scans and manual screen-reader checks for zero critical violations across the 8 main screens, and Lighthouse checks for offline PWA loading and a warm first on-device word within 3 seconds.",
       "prerequisites": [
         "project-testing-pyramid"
+      ],
+      "keyPoints": [
+        "Vitest and Testing Library cover AI component states (streaming, queued, fallback, error) and keyboard navigation.",
+        "Automated axe scans and manual screen-reader checks aim for zero critical violations across the 8 main screens.",
+        "Lighthouse checks cover offline PWA loading and a warm first on-device word within 3 seconds."
       ],
       "explanations": {
         "simple": "Frontend verification makes sure the parts of the app that users see and interact with work properly, are usable by everyone, and load quickly. It splits into three checks:\n\n1. **UI components:** Testing that AI screens show the right state (like when an answer is streaming in or hits an error) and work with a keyboard.\n2. **Accessibility:** Scanning the 8 main screens automatically and checking them with a screen reader so there are zero critical barriers.\n3. **Performance:** Checking that the app works offline and that the local AI gives its first word within 3 seconds.\n\nFor example, if a learner loses internet connection and requests a cloud tool, a component test verifies that the UI switches to a `queued` state instead of freezing.",
@@ -177,6 +225,11 @@
         "sync-and-pack-builder-pipeline-integration-testi",
         "firestore-security-rules-integration-testing"
       ],
+      "keyPoints": [
+        "Six automated Playwright journeys run against the emulator and fake model adapter before deployment.",
+        "They cover publishing a pack from a PDF, offline study with later sync, and the Snap & Solve photo-to-flashcard flow.",
+        "They also cover two-device offline convergence, workspace invite isolation, and cloud fallback when no local model is present."
+      ],
       "explanations": {
         "simple": "End-to-End (E2E) Playwright journeys are automated tests that check whole user paths from start to finish before the app is deployed. Because real AI models give slightly different answers each time, these tests run against a Firebase emulator and a fake model adapter that gives predictable, pre-recorded answers. There are six journeys in total. For example, in the \"Snap & Solve\" journey, Playwright tests that a user can take a photo, get hints, view a worked solution, and turn their mistake into a flashcard.",
         "standard": "At the top of the project testing pyramid sit six automated End-to-End (E2E) Playwright journeys. These tests are slower than unit and integration tests, so they run specifically before each deployment, and all six must pass (\"all green before deploy\"). They run against the emulator and a fake model adapter to keep test logic deterministic.\n\nThe six journeys cover critical user workflows:\n1. **Teacher builds and publishes a pack:** A teacher creates and publishes a pack from a sample PDF, and a learner in the batch receives it.\n2. **Learner studies offline:** A learner goes offline, uses explain, practices, gets graded, and reviews flashcards. When they go back online, events sync and the teacher dashboard updates.\n3. **Snap & Solve:** A learner goes from a photo to hints to a worked solution, and the mistake becomes a flashcard.\n4. **Two devices:** A learner studies on two devices while offline, reconnects both, and their states converge.\n5. **Join by invite:** A new user joins a workspace as a learner and is blocked from opening another workspace's pack by URL.\n6. **No local model:** The same study flow completes using the cloud path instead, displaying the correct UI badges.\n\nFor example, in Journey 2, the test verifies the complete cycle from offline browser activity all the way through to the teacher seeing updated progress after reconnection.",
@@ -195,6 +248,12 @@
       "prerequisites": [
         "project-testing-pyramid",
         "ports-adapters-and-contract-checks"
+      ],
+      "keyPoints": [
+        "Real models are evaluated in the browser as a separate track, against a fixed labelled corpus with pass thresholds.",
+        "Thresholds include at least 80% on-device versus cloud grading agreement, at least 85% handwriting reading and 0% final-answer leakage in hints.",
+        "Further thresholds: at least 90% schema-valid pack generation, at least 95% dictation meaning preservation and 100% routing accuracy.",
+        "Failing a threshold triggers product changes, not test changes."
       ],
       "explanations": {
         "simple": "Because real AI models give slightly different answers each time, we do not use them in regular automated tests. Instead, we test the real models on a separate track called the **Hybrid Lab**.\n\nIn the Hybrid Lab, we run a fixed set of labelled test examples through the real models inside the browser and measure how well they perform against strict pass scores. For example, hints generated by the model must reveal the final answer $0\\%$ of the time, and handwriting reading must get at least $85\\%$ of steps right. If a model fails to meet a target score, we change the product to fix the problem—we never lower the test target.",
@@ -216,6 +275,11 @@
         "hybrid-lab-model-evaluations",
         "ui-component-accessibility-and-performance-testi"
       ],
+      "keyPoints": [
+        "CI cannot run the local Nano model, so a manual checklist on real hardware is needed.",
+        "It checks model downloads, airplane-mode on-device badges, image input, offline PWA sync, responsive themes and keyboard navigation.",
+        "Four release gates enforce checks incrementally: every commit, before merge to main, before deploy, and before submission."
+      ],
       "explanations": {
         "simple": "Automated tests running on servers (CI) cannot run the local on-device AI model (Nano). Because of this, a human tester must follow a manual checklist on real hardware before each milestone. For example, they turn on airplane mode and check that asking for an explanation still works and shows an \"on-device\" badge.\n\nTo keep quality high without slowing down everyday coding, checks are divided into four release gates. Quick checks like unit tests run on every commit, while slower checks—like the manual hardware checklist—only happen at later stages, such as right before final submission.",
         "standard": "Because Continuous Integration (CI) environments cannot run the local Nano model, the testing strategy includes a manual checklist on real hardware before each milestone. This checklist covers six specific areas:\n\n1. Local model downloads with progress and survives a browser restart.\n2. Airplane mode: explain, grade, and hints all return with an \"on-device\" badge.\n3. Image input works for both a photo of a printed question and a handwritten page.\n4. An installed PWA opens offline and syncs on reconnect.\n5. Light and dark themes render properly across phone, tablet, and desktop widths.\n6. A keyboard-only pass succeeds through study and pack review.\n\nTo enforce both automated and manual checks at the right times, the project uses four incremental release gates:\n\n- **Every commit:** Typecheck, lint, unit tests.\n- **Before merge to main:** Rules tests, integration tests.\n- **Before deploy:** E2E journeys, axe scan, secret scan.\n- **Before submission:** Manual hardware checklist, Hybrid Lab run, fresh-clone setup from the README.\n\nFor example, when a developer makes a code commit, only typecheck, lint, and unit tests run immediately. The full manual hardware checklist and Hybrid Lab evaluations are held until the \"Before submission\" gate.",
@@ -235,6 +299,11 @@
         "ports-adapters-and-contract-checks",
         "hybrid-lab-model-evaluations",
         "real-hardware-manual-checklist-and-release-gates"
+      ],
+      "keyPoints": [
+        "The strategy deliberately excludes exact model wording, SDK internals, visual regression snapshots, load testing and Android UI automation.",
+        "Known risks are CI blind spots for the local Nano model, fake-model fixture drift when prompts change, and slow cloud evaluations on free-tier rate limits.",
+        "The slow-evaluation risk is mitigated by keeping the evaluation corpus small."
       ],
       "explanations": {
         "simple": "Because the project has a tight timeline, the testing strategy deliberately leaves out certain tests, such as checking the exact words a model outputs, visual regression snapshots, load testing, and Android UI automation. Leaving things out or relying on shortcuts creates known risks. For example, because cloud evaluations are slowed down by free-tier rate limits, the team mitigates this risk by keeping the test dataset small (around 40 answers, 15 handwritten pages, and 3 source documents).",

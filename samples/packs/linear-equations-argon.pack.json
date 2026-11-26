@@ -12,6 +12,12 @@
       "title": "Variables and Algebraic Expressions",
       "summary": "A variable is a letter representing an unknown or changing number, while an expression combines numbers, variables, and operations without an equals sign. Common conventions include omitting the multiplication sign (e.g., $3a$) and translating phrases like 'more than', 'less than', and 'twice' into operations.",
       "prerequisites": [],
+      "keyPoints": [
+        "A variable is a letter that stands for an unknown or changing number.",
+        "An expression combines numbers, variables and operations, and has no equals sign.",
+        "The multiplication sign is left out: 3a means 3 times a.",
+        "Words become operations: \"more than\" means add, \"less than\" means subtract, \"twice\" means multiply by 2."
+      ],
       "explanations": {
         "simple": "A **variable** is a letter, like $a$ or $x$, that stands for a number we do not know yet. An **expression** is a mix of numbers, variables, and maths signs, such as $3a - 4$. Notice there is no equals sign! When we write $3a$, it is a shortcut for $3 \\times a$. We can also turn words into expressions: 'more than' means add, 'less than' means subtract, and 'twice' means multiply by $2$.",
         "standard": "In algebra, we use a **variable** (a letter) to stand for an unknown number or a number that can change.\n\nAn **expression** is a group of numbers, variables, and operations, like $3a - 4$. An expression never has an equals sign. Because it has no equals sign, it is not a statement that can be true or false.\n\nKeep these important habits in mind:\n- **Leave out the multiplication sign:** $3a$ means $3 \\times a$.\n- **Translate words into operations:**\n  - 'More than' means add ($+$).\n  - 'Less than' means subtract ($-$).\n  - 'Twice' means multiply by $2$.",
@@ -29,6 +35,12 @@
       "summary": "Evaluating an expression means substituting a given number for each variable and calculating the result. You must follow the order of operations by performing multiplication before addition or subtraction.",
       "prerequisites": [
         "variables-and-algebraic-expressions"
+      ],
+      "keyPoints": [
+        "To evaluate an expression, replace each variable with the given number.",
+        "Then calculate the result.",
+        "A number next to a letter means multiply.",
+        "Follow the order of operations: multiply before you add or subtract."
       ],
       "explanations": {
         "simple": "To evaluate an expression, you swap the letter for a given number. Then you do the math to find the final value. Remember that a number next to a letter means you multiply them. Always multiply first, and add or subtract after.",
@@ -49,6 +61,11 @@
         "variables-and-algebraic-expressions",
         "evaluating-algebraic-expressions"
       ],
+      "keyPoints": [
+        "An equation is a statement that two expressions are equal, and it has an equals sign.",
+        "Solving an equation means finding the value of the variable that makes the statement true.",
+        "You can check an answer by putting the number back into the equation to see whether both sides match."
+      ],
       "explanations": {
         "simple": "An **equation** is a statement that two expressions are equal. It always has an equals sign ($=$). For example, $x + 7 = 12$ is an equation.\n\n**Solving** an equation means finding the number for the variable that makes the statement true. Here, if we put $5$ in place of $x$, we get $5 + 7 = 12$. Both sides equal $12$, so $x = 5$ is the solution.\n\nYou can always **check** an answer by putting the number back into the equation to see if both sides match.",
         "standard": "You already know that an expression, like $3a - 4$, has no equals sign. It cannot be true or false.\n\nAn **equation** puts an equals sign ($=$) between two expressions. It is a statement that the two expressions are equal. For example, $3a - 4 = 14$ is an equation.\n\n**Solving** an equation means finding the value of the variable that makes the statement true. This value is the solution.\n\nTo **check** whether a number is the solution, replace the variable in the original equation with that number and evaluate: \n- For $a = 6$ in $3a - 4 = 14$, the left side is $3 \times 6 - 4 = 18 - 4 = 14$.\n- The right side is $14$.\n- Since $14 = 14$, the statement is true, so $a = 6$ is the solution.",
@@ -66,6 +83,12 @@
       "summary": "To isolate the variable in a one-step equation, apply the inverse operation (addition vs. subtraction, multiplication vs. division) to both sides to keep the equation balanced.",
       "prerequisites": [
         "equations-and-solutions"
+      ],
+      "keyPoints": [
+        "An equation is like a balanced scale: both sides are equal.",
+        "To solve it, get the variable by itself using the inverse (opposite) operation.",
+        "Adding and subtracting undo each other, and multiplying and dividing undo each other.",
+        "Whatever you do to one side you must do to the other side, to keep the equation balanced."
       ],
       "explanations": {
         "simple": "An equation is like a balanced scale. Both sides are equal.\n\nTo solve a one-step equation, you need to get the letter (variable) all by itself. You do this by using the opposite operation (called the **inverse operation**).\n\n- Opposite of adding is subtracting.\n- Opposite of subtracting is adding.\n- Opposite of multiplying is dividing.\n- Opposite of dividing is multiplying.\n\n**Golden rule:** Whatever you do to one side, you must do to the other side too! This keeps the equation balanced.",
@@ -85,6 +108,12 @@
       "prerequisites": [
         "solving-one-step-equations"
       ],
+      "keyPoints": [
+        "A two-step equation has two operations on the variable, such as multiplying and then adding.",
+        "Undo the operations in reverse order.",
+        "First undo the addition or subtraction, then undo the multiplication or division.",
+        "Do the same thing to both sides each time to keep the equation balanced."
+      ],
       "explanations": {
         "simple": "A two-step equation has two operations on the variable, like $3x + 5 = 20$. Here, $x$ is multiplied by $3$, and then $5$ is added.\n\nTo find $x$, undo the steps in reverse order. Always do the same thing to both sides to keep the equation balanced:\n1. First, undo the addition or subtraction. Subtract $5$ from both sides to get $3x = 15$.\n2. Next, undo the multiplication or division. Divide both sides by $3$ to get $x = 5$.",
         "standard": "A **two-step equation** has the variable multiplied (or divided) and then a number added (or subtracted). Two examples are $3x + 5 = 20$ and $\\frac{x}{2} + 3 = 8$.\n\nThink of how the expression with $x$ was built. In $3x + 5 = 20$, $x$ was first multiplied by $3$, and then $5$ was added. To get $x$ alone, **undo the steps in reverse order** using inverse operations:\n\n1. **First, undo addition or subtraction.** In $3x + 5 = 20$, subtract $5$ from both sides (the balance rule): $3x + 5 - 5 = 20 - 5$, which gives $3x = 15$.\n2. **Second, undo multiplication or division.** Divide both sides by $3$: $\\frac{3x}{3} = \\frac{15}{3}$, which gives $x = 5$.\n\nAlways **check** your answer by putting it back into the original equation: $3 \\times 5 + 5 = 15 + 5 = 20$. It works!",
@@ -102,6 +131,11 @@
       "summary": "When a variable appears on both sides of an equation, first collect the variable terms on one side (ideally moving the smaller term to keep the coefficient positive) and then solve the resulting two-step equation.",
       "prerequisites": [
         "solving-two-step-equations"
+      ],
+      "keyPoints": [
+        "Sometimes the variable appears on both sides of the equals sign, and it cannot be alone while it is in two places.",
+        "First collect the variable terms on one side by subtracting the smaller one from both sides.",
+        "Once the variable is on only one side, it is an ordinary two-step equation to solve."
       ],
       "explanations": {
         "simple": "Sometimes an equation has the variable on both sides of the equals sign, like $5x - 4 = 2x + 5$. We cannot get $x$ alone while it is in two places. First, collect all the variable terms on one side by subtracting the smaller one from both sides. Once the variable is on only one side, you just have a normal two-step equation to solve!",
@@ -121,6 +155,12 @@
       "prerequisites": [
         "variables-and-algebraic-expressions",
         "solving-two-step-equations"
+      ],
+      "keyPoints": [
+        "Define a variable: pick a letter for the unknown number.",
+        "Write an equation, looking for words that mean equals such as is, total, altogether or costs.",
+        "Solve the equation.",
+        "Check the answer against the story and write it with its unit."
       ],
       "explanations": {
         "simple": "Word problems are just math stories. You can solve them by following four simple steps:\n\n1. **Define a variable:** Pick a letter for the number you do not know yet. For example: \"Let $k$ be the number of kilometres.\"\n2. **Write an equation:** Turn the words into math. Look for words that mean \"equals\" ($=$), such as *is*, *total*, *altogether*, or *costs*.\n3. **Solve the equation:** Find the value of your letter.\n4. **Check your answer:** Put your number back into the story to see if it makes sense. Always write your final answer with its unit (like km).",
