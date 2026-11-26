@@ -44,7 +44,7 @@ describe("grade parsing: prose around the JSON", () => {
       const result = parse(wrapped);
       expect(result?.success).toBe(true);
       if (result?.success) expect(result.data.criteria.map((c) => c.id)).toEqual(rubric.criteria.map((c) => c.id));
-    }), { numRuns: 400 });
+    }), { numRuns: 400, examples: [["![", "]", false], ["![", "]", true], ["Grade [", "] done", false]] });
     // 400 parses with schema validation each: quick alone, but it has run past the 5 s default in a loaded full parallel run.
   }, 30_000);
 });
