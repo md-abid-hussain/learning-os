@@ -39,6 +39,9 @@ async function tokenReadyInTime(check: () => Promise<boolean>): Promise<boolean>
   }
 }
 
+/** Switching windows back and forth is not a reason to read every time: a pull on focus at most this often. */
+const FOCUS_MIN_GAP_MS = 30_000;
+
 export const SYNC_INTERVAL_MS = 5 * 60_000;
 /** Sign-out waits at most this long for the last upload. Whatever is left stays on the device for the next sign-in. */
 const FLUSH_DEADLINE_MS = 6_000;
@@ -137,6 +140,9 @@ export function startLearnerSync(db: Firestore, uid: string, tokenReady?: () => 
       if (running?.uid === uid) setSyncState(state);
     },
     currentState: () => getRuntimeState().sync,
+    onPacks: (packs) => {
+      if (running?.uid === uid) announceRemoteStudyEvents(packs);
+    },
   });
   const stopLeading = whileLeader(uid, () => {
     const stopRounds = startRounds(
@@ -169,7 +175,12 @@ export function startLearnerSync(db: Firestore, uid: string, tokenReady?: () => 
   const onVisibility = () => forward(document.visibilityState === "hidden");
   const onPageHide = () => forward(true, true);
   const onOnline = () => forward(false);
-  const onFocus = () => forward(false);
+  let lastFocusForward = 0;
+  const onFocus = () => {
+    if (Date.now() - lastFocusForward < FOCUS_MIN_GAP_MS) return;
+    lastFocusForward = Date.now();
+    forward(false);
+  };
   document.addEventListener("visibilitychange", onVisibility);
   addEventListener("pagehide", onPageHide);
   addEventListener("online", onOnline);
@@ -249,7 +260,10 @@ function startRounds(db: Firestore, uid: string, tokenReady: (() => Promise<bool
       }
       const result = await syncOnce(deps, { force });
       // Events another device wrote are now in the local log: the screens that hold those packs must read them again.
-      if (result.downloadedEvents > 0 && running?.uid === uid) announceRemoteStudyEvents(result.packs);
+      if (result.downloadedEvents > 0 && running?.uid === uid) {
+        announceRemoteStudyEvents(result.packs);
+        running.link?.announcePacks(result.packs); // the person's other tabs show their own screens
+      }
       let recordsFailed = 0;
       // Courses, sources, threads and notes follow the learner events. Only the Personal database syncs (a group's data stays on the device).
       if (canSyncRecords(uid, personalDb.name)) {
@@ -285,7 +299,7 @@ function startRounds(db: Firestore, uid: string, tokenReady: (() => Promise<bool
   // Coming back to the window pulls too (a background tab's timers are slowed down by the browser).
   let lastFocusAsk = 0;
   const onFocus = () => {
-    if (Date.now() - lastFocusAsk < 30_000) return; // switching windows back and forth is not a reason to read every time
+    if (Date.now() - lastFocusAsk < FOCUS_MIN_GAP_MS) return; // switching windows back and forth is not a reason to read every time
     lastFocusAsk = Date.now();
     ask();
   };
