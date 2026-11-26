@@ -8,6 +8,7 @@ import { learnerStorage } from "@/features/study/lib/store";
 import { storage } from "@/kernel/storage";
 import { getRuntimeState, setSyncState } from "@/kernel/runtime";
 import { createSyncController, type SyncController, type SyncState } from "./controller";
+import { announceRemoteStudyEvents } from "@/features/study/lib/studyEvents";
 import { createFirestoreTransport } from "./firestoreTransport";
 import { createRecordRemote } from "./recordRemote";
 import { announceRecordRound, announceUnreadableSession } from "./notices";
@@ -154,13 +155,16 @@ export function startLearnerSync(db: Firestore, uid: string, tokenReady?: () => 
   const onVisibility = () => forward(document.visibilityState === "hidden");
   const onPageHide = () => forward(true, true);
   const onOnline = () => forward(false);
+  const onFocus = () => forward(false);
   document.addEventListener("visibilitychange", onVisibility);
   addEventListener("pagehide", onPageHide);
   addEventListener("online", onOnline);
+  addEventListener("focus", onFocus);
   entry.stop = () => {
     document.removeEventListener("visibilitychange", onVisibility);
     removeEventListener("pagehide", onPageHide);
     removeEventListener("online", onOnline);
+    removeEventListener("focus", onFocus);
     stopLeading();
     entry.link?.close();
     entry.link = null;
@@ -216,6 +220,8 @@ function startRounds(db: Firestore, uid: string, tokenReady: (() => Promise<bool
       // Writes with a token that still says anonymous are refused: fix it first, and fail the round (shown, retried) if it cannot be.
       if (tokenReady && !(await tokenReady())) throw new Error("The sign-in token is not ready yet");
       const result = await syncOnce(deps, { force });
+      // Events another device wrote are now in the local log: the screens that hold those packs must read them again.
+      if (result.downloadedEvents > 0 && running?.uid === uid) announceRemoteStudyEvents(result.packs);
       let recordsFailed = 0;
       // Courses, sources, threads and notes follow the learner events. Only the Personal database syncs (a group's data stays on the device).
       if (canSyncRecords(uid, personalDb.name)) {
@@ -248,17 +254,26 @@ function startRounds(db: Firestore, uid: string, tokenReady: (() => Promise<bool
   // Closing the page is the last chance to seal the session in progress: never held back by the gap.
   const onPageHide = () => ask(true, true);
   const onOnline = () => ask();
+  // Coming back to the window pulls too (a background tab's timers are slowed down by the browser).
+  let lastFocusAsk = 0;
+  const onFocus = () => {
+    if (Date.now() - lastFocusAsk < 30_000) return; // switching windows back and forth is not a reason to read every time
+    lastFocusAsk = Date.now();
+    ask();
+  };
   // The leader tab may be in the background while another tab is in front, so the interval does not wait for visibility.
   const timer = setInterval(() => ask(), SYNC_INTERVAL_MS);
   document.addEventListener("visibilitychange", onVisibility);
   addEventListener("pagehide", onPageHide);
   addEventListener("online", onOnline);
+  addEventListener("focus", onFocus);
   ask();
   return () => {
     clearInterval(timer);
     document.removeEventListener("visibilitychange", onVisibility);
     removeEventListener("pagehide", onPageHide);
     removeEventListener("online", onOnline);
+    removeEventListener("focus", onFocus);
   };
 }
 

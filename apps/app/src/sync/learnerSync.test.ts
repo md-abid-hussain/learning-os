@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 // learnerSync imports the whole app (Dexie, Firebase, the Kernel runtime): only the pieces under test are real.
+const announced = vi.hoisted(() => vi.fn());
 vi.mock("@/data/db", () => ({ personalDb: { name: "x" } }));
 vi.mock("@/data/device", () => ({ dbNameForUid: () => "x", deviceOwner: () => null }));
 vi.mock("@/data/seed", () => ({ sampleIds: () => ({ courses: new Set(), packs: new Set() }) }));
@@ -12,6 +13,7 @@ vi.mock("@/kernel/storage", () => ({ storage: { get: () => null, set: () => unde
 vi.mock("./firestoreTransport", () => ({ createFirestoreTransport: () => ({}) }));
 vi.mock("./recordRemote", () => ({ createRecordRemote: () => ({}) }));
 vi.mock("./recordSync", () => ({ syncRecords: async () => ({ pulled: 0, pushed: 0, failed: 0, skipped: 0, held: 0, replaced: [], heldReplaced: [], tooLarge: [] }) }));
+vi.mock("@/features/study/lib/studyEvents", () => ({ announceRemoteStudyEvents: (ids: string[]) => announced(ids) }));
 vi.mock("./notices", () => ({ announceRecordRound: () => undefined }));
 vi.mock("@learning-os/learner-model", () => ({ syncOnce: vi.fn(async () => ({})), systemClock: {} }));
 
@@ -168,5 +170,25 @@ describe("the sign-in token before a round", () => {
     expect(syncOnce).toHaveBeenCalled();
     stopLearnerSync();
     warn.mockRestore();
+  });
+});
+
+describe("events from another device reach the open screens", () => {
+  it("a round that downloaded events tells the screens which packs changed; one that did not, says nothing", async () => {
+    const { syncOnce } = await import("@learning-os/learner-model");
+    vi.stubGlobal("navigator", { onLine: true });
+    vi.stubGlobal("BroadcastChannel", undefined);
+    announced.mockClear();
+    vi.mocked(syncOnce).mockResolvedValueOnce({ downloadedEvents: 2, packs: ["w~p1"] } as never);
+    const { startLearnerSync, stopLearnerSync, requestSync } = await import("./learnerSync");
+    startLearnerSync({} as never, "ev1");
+    await settle();
+    expect(announced).toHaveBeenCalledWith(["w~p1"]);
+    announced.mockClear();
+    vi.mocked(syncOnce).mockResolvedValueOnce({ downloadedEvents: 0, packs: ["w~p1"] } as never);
+    await requestSync({ force: true });
+    await settle();
+    expect(announced).not.toHaveBeenCalled();
+    stopLearnerSync();
   });
 });
