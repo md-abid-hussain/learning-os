@@ -20,7 +20,7 @@ The on-device half needs a laptop or desktop with Chrome 158 or later, about 3 G
    | `decisions-api` | Default |
 
 2. Restart Chrome (the **Relaunch** button at the bottom of the flags page).
-3. Open the app, then the Lab: open the route control in the top bar (it says **On this device** or **Cloud**) and choose **Open the Lab**, then its **Device** tab. Choose **Set up offline tutoring**: the model downloads once (a few gigabytes; keep the tab open until it says ready).
+3. Open the app, then **Lab** (in the left rail; on a phone, in the account menu at the top right), then its **Device** tab. Choose **Set up offline tutoring**: the model downloads once (a few gigabytes; keep the tab open until it says ready).
 4. Optional, for speed: start Chrome with the switch `--disable-features=OnDeviceModelForceCpuBackend` so the model uses the GPU.
 
 When the top-bar control says the device is ready, step 3 and the offline step below run on your machine.

@@ -3561,11 +3561,10 @@ Chrome 158 is one constant (`MIN_CHROME`) used here and in Lab, Device. The size
 
 **Policy** (admin and owner): switches "Keep AI on devices" ("While someone works on this class (its page, its units, its course), nothing they ask goes to the cloud. AI runs on their own device or waits until one is ready."; below it "What stops working while this is on": long documents and photos need the cloud, short pasted notes still build on the device; the cloud's second look at an unsure answer and cloud-only visuals; devices without an on-device model cannot run AI for this class at all; it does not apply to anyone's own courses), "Limit cloud use per learner" (a whole number from 1 to the maximum; on-device help is never limited), "Allow sharing by link" (turning it off also stops links already shared) with "Who can create a link" ("Teachers and up" / "Admins and Owner"), "Save policy". Learners see, in the class: "This class keeps AI on your device. While you work on it, nothing you ask goes to the cloud." or "<n> cloud run(s) left today for this class. On-device help is not limited." or "You have used today's cloud runs for this class. On-device help still works."
 
-**Keyboard and screen reader:** the class tabs are a tab list but have no arrow-key handling and no tab panels.
+**Keyboard and screen reader:** the class tabs are a tab list with one tab stop, arrow keys, Home and End (a tab is selected as it is reached), and a tab panel for the chosen class.
 
 **Flags**
 - "Leave this class" and "Remove" (a person) each ask first in an alert dialog (focus on the safe choice, Escape cancels): "Leave <class>?" / "You will no longer be a member of this class. You can join again with an invite link." ("Stay in the class" / "Leave"), and "Remove <name>?" / "They will no longer be a member of this class and will lose access to its units and tests." ("Keep them" / "Remove").
-- The class tab row uses `role="tablist"` without panels or arrow keys; a toggle group or links would match what it does.
 
 ### S8.6 Tests: builder, taking, marks to confirm
 
@@ -3583,7 +3582,7 @@ A panel inside a class (teacher, admin, owner), not its own route. "Assign a uni
 
 ### S8.8 Lab
 
-Route `/lab`, four tabs (a tab list; no panels). The page line follows the tab.
+Route `/lab`, four tabs (a tab list with arrow keys and a tab panel). The page line follows the tab.
 
 | Tab | Purpose and states |
 |---|---|
