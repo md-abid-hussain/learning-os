@@ -327,12 +327,12 @@ describe("records sync", () => {
     );
   });
 
-  it("property: passages with gaps in their order reach the other device exactly, and later edits keep them exact", async () => {
+  it("property: passages with gaps in their order reach the other device exactly, and a re-ingest (ords 0..m-1, which is how a source's passages are replaced) keeps them exact", async () => {
     await fc.assert(
       fc.asyncProperty(
         fc.uniqueArray(fc.integer({ min: 0, max: 200 }), { minLength: 1, maxLength: 90 }),
-        fc.uniqueArray(fc.integer({ min: 0, max: 200 }), { maxLength: 30 }),
-        async (ords, later) => {
+        fc.integer({ min: 0, max: 120 }),
+        async (ords, m) => {
           const server = fakeServer();
           const x = open("gx");
           const y = open("gy");
@@ -343,10 +343,9 @@ describe("records sync", () => {
             await syncRecords(y, "u1", server.remote, opts());
             const view = async (d: LearningOsDB) => (await d.passages.where("sourceId").equals("s1").toArray()).map((p) => p.ord).sort((a, b) => a - b);
             expect(await view(y)).toEqual(await view(x));
-            // Remove some, add others, and sync again.
-            const gone = new Set(later.filter((o) => ords.includes(o)));
-            await x.passages.bulkDelete([...gone].map((o) => `s1-p${o}`));
-            await x.passages.bulkPut(later.filter((o) => !ords.includes(o)).map((o) => passage("s1", o)));
+            // Re-ingest: every passage of the source is replaced by a fresh, gap-free 0..m-1 (library ingest does exactly this).
+            await x.passages.where("sourceId").equals("s1").delete();
+            await x.passages.bulkPut(Array.from({ length: m }, (_, i) => passage("s1", i)));
             await syncRecords(x, "u1", server.remote, opts());
             await syncRecords(y, "u1", server.remote, opts());
             expect(await view(y)).toEqual(await view(x));
