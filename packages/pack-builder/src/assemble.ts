@@ -6,11 +6,29 @@ import {
   WorkedExampleSchema,
   type Pack,
 } from "@learning-os/schema";
-import { assignStableIds, normalizeText, shortHash, slug, uniqueId } from "./ids";
+import { assignStableIds, normalizeText, shortHash, similarity, slug, uniqueId } from "./ids";
 import type { SectionQuestion } from "./schemas";
 import type { BuildState, Flag } from "./types";
 
 type PackQuestion = Pack["questions"][number];
+
+/** A concept needs at least this many distinct key points to carry any; fewer and teach-back derives its own from the text. */
+export const MIN_KEY_POINTS = 3;
+const MAX_KEY_POINTS = 5;
+
+/** The model's key points, cleaned: trimmed, capped in length, no repeats or near-repeats (words), none that is just the summary. */
+export function cleanKeyPoints(points: readonly string[] | undefined, summary: string): string[] {
+  const out: string[] = [];
+  for (const raw of points ?? []) {
+    const point = raw.replace(/\s+/g, " ").trim().slice(0, 240);
+    if (!point || normalizeText(point).length < 4) continue;
+    if (similarity(point, summary) >= 0.8) continue;
+    if (out.some((kept) => similarity(kept, point) >= 0.7)) continue;
+    out.push(point);
+    if (out.length === MAX_KEY_POINTS) break;
+  }
+  return out;
+}
 
 /** Match "B", "b.", "(B)" or "B) text" to the option it points at, so a letter answer still counts as that option. */
 function matchOption(answer: string, options: string[]): string | undefined {
@@ -75,6 +93,7 @@ export function assemblePack(state: BuildState): AssembleResult {
       title: concept.title,
       summary: concept.summary,
       prerequisites,
+      ...(cleanKeyPoints(section.keyPoints, concept.summary).length >= MIN_KEY_POINTS ? { keyPoints: cleanKeyPoints(section.keyPoints, concept.summary) } : {}),
       explanations: section.explanations,
       sourceRefs: concept.sourceRefs,
     };
