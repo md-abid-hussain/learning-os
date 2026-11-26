@@ -76,6 +76,14 @@ export interface FirestoreTransportOptions {
    * again after `quarantineRetryMs`). Without it they are kept in memory only.
    */
   quarantineStore?: { load(): Record<string, { attempts: number; at: number }>; save(value: Record<string, { attempts: number; at: number }>): void };
+  /**
+   * Where session documents this app cannot read (a newer version wrote them, or the document is damaged) are remembered between
+   * page loads. Such a document is skipped so the sessions after it keep downloading, and it is read again, by id, after
+   * `quarantineRetryMs`.
+   */
+  unreadableStore?: { load(): Record<string, { at: number; reason: string }>; save(value: Record<string, { at: number; reason: string }>): void };
+  /** Told, once per document, when a session document is set aside as unreadable. */
+  onUnreadable?(info: { sessionId: string; reason: string }): void;
   /** How long a set-aside session waits before it is tried again. Default 24 hours. */
   quarantineRetryMs?: number;
   /** Clock for the stuck-write expiry; tests replace it. */
@@ -150,6 +158,20 @@ export function createFirestoreTransport(options: FirestoreTransportOptions): Sy
   } catch {
     // A damaged store is the same as none.
   }
+  /** Session documents set aside as unreadable, and when they were last looked at. */
+  const unreadable = new Map<string, { at: number; reason: string }>();
+  try {
+    for (const [id, v] of Object.entries(options.unreadableStore?.load() ?? {})) if (typeof v?.at === "number") unreadable.set(id, { at: v.at, reason: String(v.reason ?? "") });
+  } catch {
+    // A damaged store is the same as none.
+  }
+  const saveUnreadable = () => {
+    try {
+      options.unreadableStore?.save(Object.fromEntries(unreadable));
+    } catch {
+      // Kept in memory for this page load.
+    }
+  };
   const saveConflicts = () => {
     try {
       options.quarantineStore?.save(Object.fromEntries([...conflicts].map(([id, attempts]) => [id, { attempts, at: conflictAt.get(id) ?? 0 }])));
@@ -256,6 +278,25 @@ export function createFirestoreTransport(options: FirestoreTransportOptions): Sy
       const sessions: SessionBatch[] = [];
       let position = decodeCursor(cursor);
       let next = cursor;
+      // Set-aside documents that have waited long enough are read again, by id (a few reads at most, not a re-download): a newer
+      // version of this app may now read what an older one could not.
+      const due = [...unreadable].filter(([, v]) => now() - v.at >= retryMs).slice(0, 20);
+      for (const [id] of due) {
+        try {
+          const again = await withTimeout(getDocFromServer(sessionRef(id)), timeoutMs);
+          if (!again.exists()) unreadable.delete(id); // gone from the server: nothing to read
+          else {
+            const parsed = RemoteSessionSchema.safeParse(again.data());
+            if (parsed.success) {
+              sessions.push({ id, ...parsed.data } as SessionBatch);
+              unreadable.delete(id);
+            } else unreadable.set(id, { at: now(), reason: parsed.error.issues[0]?.message ?? "invalid" });
+          }
+        } catch {
+          // Offline or refused: tried again next round, the clock is not restarted.
+        }
+      }
+      if (due.length > 0) saveUnreadable();
       const events = collection(db, "users", uid, "events");
       for (let page = 0; page < maxPages; page++) {
         const base = [orderBy("createdAt"), orderBy(documentId())] as const;
@@ -266,8 +307,9 @@ export function createFirestoreTransport(options: FirestoreTransportOptions): Sy
         try {
           snap = await withTimeout(getDocsFromServer(q), timeoutMs);
         } catch (error) {
-          if (page === 0) throw error; // nothing delivered yet: an ordinary failed download
-          // Keep what the earlier pages delivered; the next round continues from the cursor.
+          if (page === 0 && sessions.length === 0) throw error; // nothing delivered yet: an ordinary failed download
+          // Keep what was already delivered (a set-aside document read again by id, or an earlier page): it is no longer in the
+          // set-aside list, so dropping it here would lose it. The next round continues from the cursor.
           return { sessions, cursor: next, error };
         }
         for (const d of snap.docs) {
@@ -275,10 +317,17 @@ export function createFirestoreTransport(options: FirestoreTransportOptions): Sy
           if (!(at instanceof Timestamp)) continue; // cannot be ordered; a server-written document always has it
           const parsed = RemoteSessionSchema.safeParse(d.data());
           if (!parsed.success) {
-            // Do not move past it: an unknown schema version may be readable by a newer app, and skipping it would lose it for good.
+            // Set it aside and go on: a document this app cannot read (a newer version wrote it, or it is damaged) must not hold up
+            // every session after it. It stays on the server untouched, is remembered here, and is read again after a day.
             const reason = parsed.error.issues[0]?.message ?? "invalid";
+            const first = !unreadable.has(d.id);
+            unreadable.set(d.id, { at: now(), reason });
+            saveUnreadable();
             options.onSkipped?.({ sessionId: d.id, reason });
-            return { sessions, cursor: next, error: new SyncError("invalid", `Session ${d.id} cannot be read: ${reason}`) };
+            if (first) options.onUnreadable?.({ sessionId: d.id, reason });
+            position = { at, id: d.id };
+            next = encodeCursor(at, d.id);
+            continue;
           }
           position = { at, id: d.id };
           next = encodeCursor(at, d.id);

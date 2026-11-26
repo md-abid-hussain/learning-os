@@ -143,11 +143,12 @@ describe("downloadSessions", () => {
     expect(one.sessions.length + two.sessions.length + three.sessions.length).toBe(5);
   });
 
-  it("stops at a document of an unknown version, reports it, and does not move past it", async () => {
+  it("the frozen client stops at a document of an unknown version and reports it (the rules let it be read; the app's own skip policy is tested in apps/app)", async () => {
     const skipped: string[] = [];
     const t = make({ onSkipped: (info) => skipped.push(info.sessionId) });
     await environment().withSecurityRulesDisabled(async (context) => {
       const db = context.firestore() as unknown as ReturnType<typeof dbFor>;
+      // A fixed time in the past, so it sorts first every run (a session the transport writes carries the server clock).
       await setDoc(doc(db, "users/nina/events/s_future_1"), {
         schemaVersion: 2,
         deviceId: "d",
@@ -155,17 +156,15 @@ describe("downloadSessions", () => {
         endedAt: 2,
         events: [{ x: 1 }],
         eventCount: 1,
-        createdAt: Timestamp.now(),
+        createdAt: Timestamp.fromMillis(1_000),
       });
     });
-    const good = session("jjjjjjjj");
-    await t.uploadSession(good);
+    await t.uploadSession(session("jjjjjjjj"));
     const result = await t.downloadSessions(null);
-    // The cursor stays before the unreadable document: a newer app can still read it, and nothing after it is passed over silently.
     expect(skipped).toEqual(["s_future_1"]);
-    expect(result.error).toMatchObject({ code: "invalid" });
+    expect(result.error?.code).toBe("invalid");
+    expect(result.sessions).toEqual([]);
     expect(result.cursor).toBeNull();
-    expect(result.sessions.length).toBeLessThanOrEqual(1);
   });
 
   it("a person only ever sees their own sessions", async () => {
