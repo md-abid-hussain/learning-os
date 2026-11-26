@@ -7,6 +7,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { Reveal, ShimmerLines, SpotlightCard } from "@/components/fx";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
+import { OfflineNotice } from "@/components/ui/offline-notice";
 import { db } from "@/data/db";
 import { friendlyError } from "@/jobs/labels";
 import { loadStudyState } from "@/features/study/lib/learner";
@@ -147,6 +148,7 @@ export function Component() {
                 )}
                 {job?.progress.label && <p className="text-small text-ink-2">{job.progress.label}</p>}
                 {item.unit?.error && status === "failed" && <p className="text-small text-danger">{friendlyError(item.unit.error)}</p>}
+                {item.unit && status !== "ready" && !pack && <OfflineNotice doing="Building a unit" then="It is queued and builds when you are back online." />}
                 <div className="mt-auto flex flex-wrap gap-3 pt-2">
                   {pack && (
                     <>
