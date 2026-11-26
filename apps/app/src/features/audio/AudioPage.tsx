@@ -1,3 +1,4 @@
+import { CloudUnreachable } from "@/components/ui/cloud-unreachable";
 import { Headphones, Square, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
@@ -124,7 +125,7 @@ export function Component() {
                     </Button>
                   )}
                 </div>
-                {error && <p role="alert" className="text-small text-danger">{error.message}</p>}
+                {error && (error.cloud ? <CloudUnreachable works="Overviews you already made still play on this device." onRetry={() => void overviews.make(u.pack)} busy={overviews.making !== null} /> : <p role="alert" className="text-small text-danger">{error.message}</p>)}
                 {isOpen && saved && (file?.id === u.pack.id ? <AudioPlayer file={file.bytes} title={saved.title} lines={saved.lines} durationMs={saved.durationMs} autoPlay={queue.length > 0 || undefined} onEnded={next} /> : <ShimmerLines lines={2} />)}
               </li>
             );

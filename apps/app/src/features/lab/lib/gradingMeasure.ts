@@ -1,4 +1,5 @@
 import { KernelError, StructuredOutputError, type Kernel } from "@learning-os/kernel";
+import { friendlyError } from "@/jobs/labels";
 import { gradeAnswer } from "@/features/study/lib/grading";
 import { corpus, questionOf, type Arm, type LabEnv, type LabProgress } from "./hybridLab";
 
@@ -60,7 +61,7 @@ function classify(error: unknown): NonNullable<MeasureRun["failure"]> {
     return { kind: error.code, duplicateIds: /appears twice/.test(error.issues), message: error.issues.split("\n")[0] ?? error.message };
   }
   if (error instanceof KernelError) return { kind: "KERNEL_REFUSED", duplicateIds: false, message: `The Kernel refused it (${error.code}).` };
-  return { kind: "OTHER", duplicateIds: false, message: error instanceof Error && error.message ? error.message : "It did not finish." };
+  return { kind: "OTHER", duplicateIds: false, message: error instanceof Error && error.message ? friendlyError(error.message) : "It did not finish." };
 }
 
 /** Grade the corpus answers `runs` times on one arm, cycling through the fixed set in order. */

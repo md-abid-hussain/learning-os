@@ -1,8 +1,9 @@
 import type { TutorMode } from "@learning-os/kernel";
 import type { Trace } from "@learning-os/kernel";
+import { CloudUnreachable } from "@/components/ui/cloud-unreachable";
 import { cloudDidNotAnswer } from "@/kernel/fallbackNote";
-import { ArrowUp, BookMarked, Check, Globe, Headphones, RotateCw, Square, Trash2 } from "lucide-react";
-import { Popover } from "radix-ui";
+import { ArrowUp, BookMarked, Check, ChevronDown, Globe, Headphones, RotateCw, Square, Trash2 } from "lucide-react";
+import { DropdownMenu, Popover } from "radix-ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import { ShimmerLines, StreamText } from "@/components/fx";
@@ -25,11 +26,15 @@ import { dedupeCitations, stripCitationMarks } from "@/features/library/lib/ask"
 import { useAnnounceStream } from "@/kernel/live";
 import { useTutor, type StoredMessage } from "./lib/useTutor";
 import { MODE_INFO, VISUAL_KINDS, type VisualKind } from "./lib/turn";
+import { scopeSentence } from "./lib/scope";
 
 const MODES = Object.keys(MODE_INFO) as TutorMode[];
-const ACTIONS: VisualKind[] = ["diagram", "cards", "quiz", "table", "steps"];
-/** Behind "More": the advanced visuals, collapsed so the row stays short. */
+/** The one action shown on every answer; everything else is in the "Make…" menu. */
+const PRIMARY: VisualKind = "diagram";
+const MENU_ACTIONS: VisualKind[] = ["cards", "quiz", "table", "steps"];
+/** The advanced visuals, in the same menu below a divider. */
 const MORE_ACTIONS: VisualKind[] = ["plot", "geometry", "code", "mermaid", "sim"];
+const menuItem = "flex h-9 cursor-pointer select-none items-center rounded-control px-3 text-small outline-none data-[disabled]:opacity-50 data-[highlighted]:bg-surface-2";
 
 /** Lite trace as a Trace-shaped chip input: enough for the route chip on a saved answer. */
 function chipTrace(m: StoredMessage): Trace | null {
@@ -78,12 +83,12 @@ export function Component() {
           <p className="text-small text-ink-2">
             {courseId ? (
               <>
-                Sees the units of <Link to={`/course/${courseId}`} className="-my-3 inline-block py-3 underline underline-offset-2">{course?.title ?? "this course"}</Link>
+                Reads <Link to={`/course/${courseId}`} className="-my-3 inline-block py-3 underline underline-offset-2">{course?.title ?? "this course"}</Link>
               </>
             ) : (
-              "Sees everything you have added"
+              "Reads everything you have added"
             )}
-            {tutor.titles.size > 0 ? ` (${tutor.titles.size} ${tutor.titles.size === 1 ? "source" : "sources"})` : ""}
+            {tutor.titles.size > 0 ? `: ${scopeSentence(tutor.titles.keys(), tutor.choices)}` : ""}
           </p>
         </div>
         <div className="flex items-center gap-1 max-sm:-ml-3">
@@ -167,8 +172,9 @@ export function Component() {
             )}
           </div>
         )}
-        {tutor.pending?.phase === "failed" && <p className="rounded-card border border-line p-4 text-danger">{tutor.pending.reason}</p>}
-        <div ref={end} />
+        {tutor.pending?.phase === "failed" && (tutor.pending.cloud ? <CloudUnreachable works="Your library and the on-device tutor still work. Ask again when you like." /> : <p className="rounded-card border border-line p-4 text-danger">{tutor.pending.reason}</p>)}
+        {/* The composer is sticky: stop scrolling above it, so the last answer and its actions are not hidden behind it. */}
+        <div ref={end} className="scroll-mb-56 sm:scroll-mb-44" />
       </section>
 
       <form
@@ -237,7 +243,6 @@ function TutorMessage({ message, titles, tutor }: { message: StoredMessage; titl
   const citations = dedupeCitations(message.citations);
   const [making, setMaking] = useState<VisualKind | null>(null);
   const [failed, setFailed] = useState(false);
-  const [more, setMore] = useState(false);
   const [other, setOther] = useState<{ running: boolean; text: string; trace?: Trace; failed?: boolean } | null>(null);
   const flip = message.trace?.target === "device" ? "cloud" : "this device";
 
@@ -301,16 +306,31 @@ function TutorMessage({ message, titles, tutor }: { message: StoredMessage; titl
         )}
       </div>
       <div className="flex flex-wrap gap-2">
-        {(more ? [...ACTIONS, ...MORE_ACTIONS] : ACTIONS).map((k) => (
-          <Button key={k} variant="outline" size="sm" disabled={making !== null} onClick={() => void draw(k)}>
-            {making === k ? "Drawing…" : VISUAL_KINDS[k].label}
-          </Button>
-        ))}
-        {!more && (
-          <Button variant="ghost" size="sm" aria-expanded={false} onClick={() => setMore(true)}>
-            More
-          </Button>
-        )}
+        <Button variant="outline" size="sm" disabled={making !== null} onClick={() => void draw(PRIMARY)}>
+          {making === PRIMARY ? "Drawing…" : VISUAL_KINDS[PRIMARY].label}
+        </Button>
+        <DropdownMenu.Root modal={false}>
+          <DropdownMenu.Trigger asChild>
+            <Button variant="outline" size="sm" disabled={making !== null} aria-label="Make something else from this answer">
+              {making !== null && making !== PRIMARY ? "Making…" : "Make…"} <ChevronDown aria-hidden="true" className="!size-4" />
+            </Button>
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Portal>
+            <DropdownMenu.Content align="start" sideOffset={6} className="z-50 w-56 rounded-card border border-line bg-surface p-1.5 shadow-float">
+              {MENU_ACTIONS.map((k) => (
+                <DropdownMenu.Item key={k} className={menuItem} onSelect={() => void draw(k)}>
+                  {VISUAL_KINDS[k].label}
+                </DropdownMenu.Item>
+              ))}
+              <DropdownMenu.Separator className="my-1 h-px bg-line" />
+              {MORE_ACTIONS.map((k) => (
+                <DropdownMenu.Item key={k} className={menuItem} onSelect={() => void draw(k)}>
+                  {VISUAL_KINDS[k].label}
+                </DropdownMenu.Item>
+              ))}
+            </DropdownMenu.Content>
+          </DropdownMenu.Portal>
+        </DropdownMenu.Root>
         <Button variant="ghost" size="sm" disabled={!message.taskId || other?.running} onClick={() => void rerun()} title={message.taskId ? undefined : "Only answers from this visit can be run again"}>
           <RotateCw aria-hidden="true" className={cn("size-3.5", other?.running && "animate-spin")} /> Run on {flip}
         </Button>

@@ -19,7 +19,7 @@ interface FlowNodeData extends Record<string, unknown> {
 }
 
 const LEVEL_STYLE = {
-  0: "bg-surface text-ink",
+  0: "border-ink-2 bg-surface text-ink",
   1: "bg-cloud-soft text-cloud",
   2: "bg-device-soft text-device",
   3: "bg-device text-paper",
@@ -77,7 +77,7 @@ export default function FlowView({ block, levels, onOpen, height, direction }: {
       type: "smoothstep",
       animated: full,
       markerEnd: { type: MarkerType.ArrowClosed, color: "var(--ink-2)" },
-      style: { stroke: "var(--ink-2)", strokeWidth: 1.5 },
+      style: { stroke: "var(--ink-2)", strokeWidth: 2 },
       labelStyle: { fill: "var(--ink-2)", fontSize: 12 },
       labelBgStyle: { fill: "var(--paper)" },
     }));

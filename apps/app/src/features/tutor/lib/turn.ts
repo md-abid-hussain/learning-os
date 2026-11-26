@@ -152,11 +152,52 @@ export function tidyFlows(value: unknown): unknown {
   if (typeof value !== "object" || value === null || !Array.isArray((value as { blocks?: unknown }).blocks)) return value;
   const env = value as { blocks: unknown[] };
   // A visual task asks for exactly one block; a device model sometimes adds a second or third. The first is the answer.
-  return { v: (env as { v?: unknown }).v, blocks: env.blocks.slice(0, 1).map(tidyFlowBlock) };
+  return { v: (env as { v?: unknown }).v, blocks: env.blocks.slice(0, 1).map(tidyBlock) };
 }
 
 const NODE_KINDS = ["step", "decision", "concept", "unit", "start", "end"];
 const only = (o: Record<string, unknown>, keys: string[]): Record<string, unknown> => Object.fromEntries(keys.filter((k) => k in o).map((k) => [k, o[k]]));
+
+/** One block of any kind: a flow, a chart or a geometry figure has its own safe fixes; every other kind is left to the schema. */
+function tidyBlock(b: unknown): unknown {
+  const type = typeof b === "object" && b !== null ? (b as { type?: unknown }).type : undefined;
+  return type === "chart" ? tidyChartBlock(b) : type === "geometry" ? tidyGeometryBlock(b) : tidyFlowBlock(b);
+}
+
+type Point = { x?: unknown; y?: unknown };
+type Series = { name?: unknown; points?: unknown };
+
+/**
+ * A chart the schema refuses for two reasons a device model often gets wrong. Categories (months, names) on the x axis of a
+ * line, area or scatter chart, which need numbers there: the same data is a bar chart. And a pie written as one series per slice,
+ * where the schema wants one series of slices: the slices are joined, each series name becoming the label of its one value.
+ */
+function tidyChartBlock(b: unknown): unknown {
+  const c = b as { kind?: unknown; series?: unknown };
+  if (!Array.isArray(c.series)) return b;
+  const series = c.series as Series[];
+  const points = (x: Series): Point[] => (Array.isArray(x?.points) ? (x.points as Point[]) : []);
+  if (c.kind === "pie" && series.length > 1 && series.every((x) => points(x).length === 1 && typeof x.name === "string")) {
+    return { ...c, series: [{ name: "Share", points: series.map((x) => ({ x: x.name, y: points(x)[0]?.y })) }] };
+  }
+  if ((c.kind === "line" || c.kind === "area" || c.kind === "scatter") && series.some((x) => points(x).some((p) => typeof p?.x !== "number"))) return { ...c, kind: "bar" };
+  return b;
+}
+
+/** Point ids written as "A" or "Step 1", folded to the allowed characters wherever a point is named. */
+function tidyGeometryBlock(b: unknown): unknown {
+  const g = b as { objects?: unknown };
+  if (!Array.isArray(g.objects)) return b;
+  const id = (v: unknown): unknown => (typeof v === "string" ? tidyId(v) : v);
+  const objects = g.objects.map((o) => {
+    if (typeof o !== "object" || o === null) return o;
+    const x = { ...(o as Record<string, unknown>) };
+    for (const k of ["id", "from", "to", "center", "a", "vertex", "b"]) if (k in x) x[k] = id(x[k]);
+    if (Array.isArray(x.points)) x.points = x.points.map(id);
+    return x;
+  });
+  return { ...g, objects };
+}
 
 function tidyFlowBlock(b: unknown): unknown {
   if (typeof b !== "object" || b === null) return b;
@@ -195,14 +236,29 @@ function tidyFlowBlock(b: unknown): unknown {
 /** What a visual task's answer is checked against: the envelope, with the flows of a device model tidied first (see tidyFlows). */
 export const VisualAnswerSchema = z.preprocess(tidyFlows, VisualEnvelopeSchema) as unknown as z.ZodType<z.infer<typeof VisualEnvelopeSchema>>;
 
+/**
+ * The simulation's `params` is a record of numbers, which JSON Schema writes with `propertyNames` and `additionalProperties`.
+ * Chrome's on-device model refuses a response constraint that has them ("NotSupportedError: The request is invalid"), so every
+ * "Simulate it" on the device failed before it started. The device is told the same thing the other way round: an object whose
+ * properties are the parameter names of the simulations, each a number. The schema the answer is checked against is unchanged.
+ */
+function deviceSafeSimParams(schema: Record<string, unknown>): void {
+  const names = [...new Set(Object.values(SIM_SPECS).flatMap((spec) => Object.keys(spec)))];
+  const params = { type: "object", properties: Object.fromEntries(names.map((n) => [n, { type: "number" }])) };
+  const items = ((schema.properties as Record<string, { items?: { properties?: Record<string, unknown> } }> | undefined)?.blocks)?.items;
+  if (items?.properties) items.properties.params = params;
+}
+
 /** One block, asked for by its kind and with a schema for that kind alone: a union of every block type is refused as too heavy. */
 export function visualTask(kind: VisualKind, answer: string, question: string): Task {
   const spec = VISUAL_KINDS[kind];
   const wrapper = z.object({ v: z.literal(1), blocks: z.array(spec.schema as unknown as z.ZodType).min(1).max(1) });
+  const schema = lightSchema(z.toJSONSchema(wrapper, { unrepresentable: "any", io: "input" })) as Record<string, unknown>;
+  if (kind === "sim") deviceSafeSimParams(schema);
   return {
     kind: "visual.block",
     urgency: "interactive",
-    schema: lightSchema(z.toJSONSchema(wrapper, { unrepresentable: "any", io: "input" })) as Record<string, unknown>,
+    schema,
     system: "You turn a tutor's answer into one visual for a student. Return JSON only: {\"v\":1,\"blocks\":[ONE block]}. Use only what the answer says. Plain text in every field, no HTML.",
     parts: [{ type: "text", text: `QUESTION\n${question.slice(0, 600)}\n\nANSWER\n${answer.slice(0, 4000)}\n\nMake ${spec.ask}.` }],
   };

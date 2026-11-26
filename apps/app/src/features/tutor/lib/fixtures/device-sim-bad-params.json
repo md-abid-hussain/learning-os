@@ -1,0 +1,16 @@
+{
+ "v": 1,
+ "blocks": [
+  {
+   "type": "sim",
+   "sim": "pendulum",
+   "title": "Spring Oscillation Simulation",
+   "params": {
+    "length": 5,
+    "angle':[1,80],": {
+     "gravity": 30
+    }
+   }
+  }
+ ]
+}

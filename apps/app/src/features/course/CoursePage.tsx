@@ -9,10 +9,12 @@ import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { OfflineNotice } from "@/components/ui/offline-notice";
 import { db } from "@/data/db";
-import { friendlyError } from "@/jobs/labels";
+import { CloudUnreachable } from "@/components/ui/cloud-unreachable";
+import { friendlyError, isCloudRefusal } from "@/jobs/labels";
 import { loadStudyState } from "@/features/study/lib/learner";
-import { conceptRows, continueTarget, packLevel, secureCount } from "@/features/study/lib/overview";
-import { conceptActionPath, packBase } from "@/features/study/lib/paths";
+import { UnitStartButton } from "@/features/study/ui/UnitStartButton";
+import { conceptRows, packLevel, secureCount } from "@/features/study/lib/overview";
+import { packBase } from "@/features/study/lib/paths";
 import { packKeyFor } from "@/features/study/lib/store";
 import { useStudyDeps, useUid } from "@/features/study/lib/useStudyDeps";
 import { useAllPacks } from "@/features/study/lib/usePacks";
@@ -123,7 +125,6 @@ export function Component() {
             const pack = units.find((u) => u.pack.id === item.packId)?.pack;
             const state = item.packId ? states[item.packId] : undefined;
             const rows = pack && state ? conceptRows(pack, state, now) : [];
-            const target = pack && state ? continueTarget(pack, state, now) : null;
             const job = jobs.find((j) => j.params.courseId === courseId && j.params.unitId === item.unit?.id);
             const status = item.unit?.status ?? "ready";
             return (
@@ -147,20 +148,18 @@ export function Component() {
                   </div>
                 )}
                 {job?.progress.label && <p className="text-small text-ink-2">{job.progress.label}</p>}
-                {item.unit?.error && status === "failed" && <p className="text-small text-danger">{friendlyError(item.unit.error)}</p>}
+                {item.unit?.error && status === "failed" && (isCloudRefusal(item.unit.error) ? <CloudUnreachable works="Your other units, cards and practice still work on this device." onRetry={() => void build(item.unit!)} /> : <p className="text-small text-danger">{friendlyError(item.unit.error)}</p>)}
                 {item.unit && status !== "ready" && !pack && <OfflineNotice doing="Building a unit" then="It is queued and builds when you are back online." />}
                 <div className="mt-auto flex flex-wrap gap-3 pt-2">
                   {pack && (
                     <>
-                      <Button asChild>
-                        <Link to={target ? conceptActionPath(packBase(pack.id), target.action, target.conceptId) : packBase(pack.id)}>{target?.fresh === false ? "Continue" : "Start"}</Link>
-                      </Button>
+                      <UnitStartButton pack={pack} />
                       <Button variant="outline" asChild>
                         <Link to={packBase(pack.id)}>Overview</Link>
                       </Button>
                     </>
                   )}
-                  {item.unit && !pack && status !== "building" && status !== "queued" && (
+                  {item.unit && !pack && status !== "building" && status !== "queued" && !(status === "failed" && isCloudRefusal(item.unit.error)) && (
                     <Button variant={status === "failed" ? "outline" : "default"} onClick={() => void build(item.unit!)}>
                       {status === "failed" ? "Try again" : "Build this unit"}
                     </Button>
