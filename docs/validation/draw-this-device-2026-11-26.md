@@ -40,3 +40,27 @@ Fixtures for each shape are in `apps/app/src/features/tutor/lib/fixtures/` and a
 - Only the flow kind was measured. Other kinds (`table`, `steps`, `cards`, `quiz`, `chart`, `plot`, `geometry`, `sim`) go through the same repair path and have not been measured on the device.
 - Device model timing on this machine is not QA's: re-measure on the target hardware.
 - The tidy step is not a sanitiser: it only normalises shape. The shared schema still refuses markup in any text, size over the caps, and anything else outside the flow block.
+
+## The other visual kinds (same method, 2026-11-26, later)
+
+Two topics each for table, steps, cards, quiz, chart, plot, geometry and sim (16 runs), the app's exact task per kind on `LanguageModel` in the shared dev Chrome, one run each, scored before and after the shared tidy step. Four runs hit device errors from the shared model being busy ("unable to create a session", "kErrorUnknown") and were re-run.
+
+| Kind | Valid as written | After tidying | What failed as written |
+|---|---|---|---|
+| table | 1 of 2 | 1 of 2 | a row with 1 cell instead of 3, and an extra key |
+| steps | 2 of 2 | 2 of 2 | none |
+| cards | 2 of 2 | 2 of 2 | none |
+| quiz | 2 of 2 | 2 of 2 | none |
+| chart | 0 of 2 | 2 of 2 | a line chart over month names (x must be numbers); a pie written as one series per slice (one series is required); junk keys on the envelope |
+| plot | 2 of 2 | 2 of 2 | none |
+| geometry | 0 of 2 | 2 of 2 | point ids written as `A`, `B`; extra blocks |
+| sim | 1 of 2 (0 of 2 before the schema fix) | 1 of 2 | see below |
+| **all** | **10 of 16** | **14 of 16** | |
+
+**Simulations never ran on the device.** The schema sent for `sim` has `params` as a record of numbers, which JSON Schema writes with `propertyNames` and `additionalProperties`; Chrome's on-device model refuses such a response constraint ("NotSupportedError: The request is invalid"), so the call failed before the model started (both topics, in 0.2 and 1.0 s). The device is now sent `params` as an object whose properties are the parameter names of the simulations, each a number (the schema the answer is checked against is unchanged). With that, both runs returned JSON: one valid, one with parameters that were not numbers (the model wrote ranges as objects).
+
+**Tidied now (safe):** a line, area or scatter chart whose x values are categories becomes a bar chart (same data); a pie with several one-point series becomes one series whose points are labelled by the series names; point ids in geometry are folded to the allowed characters in the objects and in every reference to them; only the first block is kept (also for flows).
+
+**Left refused (not safe to guess):** a table row with missing cells (the data is not there), a simulation whose parameters are not numbers, duplicate ids after folding. They go to the repair round and the cloud as before.
+
+Fixtures for each shape are in `apps/app/src/features/tutor/lib/fixtures/` (`device-chart-*`, `device-geometry-*`, `device-sim-bad-params`, `device-table-ragged-row`), with tests in `tutor.test.ts`. The model's output varies run to run and each cell is one run, so treat "14 of 16" as indicative.
