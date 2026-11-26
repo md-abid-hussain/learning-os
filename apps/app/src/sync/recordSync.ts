@@ -288,6 +288,12 @@ async function removeLocal(db: LearningOsDB, r: Pick<RemoteRecord, "kind" | "ref
   }
 }
 
+/** Which record: its kind and id (a chunk is named by its source). */
+export interface RecordRef {
+  kind: RecordKind;
+  ref: string;
+}
+
 export interface RecordSyncResult {
   pulled: number;
   pushed: number;
@@ -297,6 +303,10 @@ export interface RecordSyncResult {
   skipped: number;
   /** Local edits not sent because the server holds a newer version this app cannot read (see `Known.held`). */
   held: number;
+  /** Records changed on another device and also here: this device's version wins (last write) and the other one is replaced. */
+  replaced: RecordRef[];
+  /** Records too large to sync: they stay on this device only. */
+  tooLarge: RecordRef[];
   /** The first error of the round, for the caller's "attention" state. */
   error?: unknown;
 }
@@ -304,7 +314,7 @@ export interface RecordSyncResult {
 /** One round: pull what changed on the server, then push what changed here. Never throws for a single bad record. */
 export async function syncRecords(db: LearningOsDB, uid: string, remote: RecordRemote, options: SyncOptions = {}): Promise<RecordSyncResult> {
   const now = options.now ?? Date.now;
-  const result: RecordSyncResult = { pulled: 0, pushed: 0, failed: 0, skipped: 0, held: 0 };
+  const result: RecordSyncResult = { pulled: 0, pushed: 0, failed: 0, skipped: 0, held: 0, replaced: [], tooLarge: [] };
   let state = await getKv<State | null>(STATE_KEY, null, db);
   // Another person's memory of the server is never reused.
   if (!state || state.uid !== uid) state = { uid, cursor: 0, known: {} };
@@ -336,7 +346,8 @@ export async function syncRecords(db: LearningOsDB, uid: string, remote: RecordR
     // were made against an older copy and never sent), so it is applied.
     const changedHere = known?.held ? false : known ? (mine ? hashOf(mine.body) !== known.hash : !known.deleted) : mine !== undefined;
     if (changedHere) {
-      // Edited here too: this device's version is uploaded below with a clock above the server's.
+      // Edited here too: this device's version is uploaded below with a clock above the server's. The person is told.
+      result.replaced.push({ kind: r.kind, ref: r.ref });
       state.known[r.key] = { hash: known?.hash ?? "", rev: r.rev, deleted: known?.deleted };
       continue;
     }
@@ -380,7 +391,10 @@ export async function syncRecords(db: LearningOsDB, uid: string, remote: RecordR
     }
     if (known && !known.deleted && known.hash === hashOf(entry.body)) continue;
     // Bigger than the record limit (a very long course): kept on this device only.
-    if (entry.body.length > RECORD_BODY_MAX[entry.kind]) continue;
+    if (entry.body.length > RECORD_BODY_MAX[entry.kind]) {
+      result.tooLarge.push({ kind: entry.kind, ref: entry.parent ?? entry.ref });
+      continue;
+    }
     await send(key, entry, known);
   }
   for (const [key, known] of Object.entries(state.known)) {
