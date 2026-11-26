@@ -223,3 +223,41 @@ describe("a pack with only voids or unknown events has no activity", () => {
     expect(onlyFuture.eventCount).toBe(0);
   });
 });
+
+describe("card_removed (MD-433)", () => {
+  const log = () => {
+    const miss = answer("incorrect", { ts: T0, questionId: "q1" });
+    const review = ev({ type: "card_reviewed", rating: 3, ts: T0 + 10, conceptId: miss.conceptId, packId: miss.packId, questionId: "q1" });
+    const removed = ev({ type: "card_removed", ts: T0 + 20, conceptId: miss.conceptId, packId: miss.packId, questionId: "q1", id: "removed-1" });
+    return { miss, review, removed };
+  };
+
+  it("drops the card and nothing else, in any arrival order (property)", () => {
+    const { miss, review, removed } = log();
+    const base = replay([miss, review], { packId: miss.packId });
+    fc.assert(
+      fc.property(fc.array(fc.nat(100), { minLength: 3, maxLength: 3 }), (swaps) => {
+        const state = replay(shuffled([miss, review, removed], swaps), { packId: miss.packId });
+        expect(state.cards).toEqual({});
+        expect(state.concepts).toEqual(base.concepts);
+        expect(state.days).toEqual(base.days);
+        expect(state.eventCount).toBe(base.eventCount);
+      }),
+    );
+  });
+
+  it("a review or miss that sorts after the removal makes a new card, the same in replay and restore", () => {
+    const { miss, review, removed } = log();
+    const late = ev({ type: "answered", outcome: "incorrect", ts: T0 + 30, conceptId: miss.conceptId, packId: miss.packId, questionId: "q1", id: "late-miss" });
+    const full = replay([miss, review, removed, late], { packId: miss.packId });
+    expect(Object.keys(full.cards)).toEqual(["q1"]);
+    const snap = snapshot(replay([miss, review, removed], { packId: miss.packId }));
+    expect(derived(restore(snap, [late]))).toEqual(derived(full));
+  });
+
+  it("restore agrees with replay when the removal comes after the snapshot", () => {
+    const { miss, review, removed } = log();
+    const snap = snapshot(replay([miss, review], { packId: miss.packId }));
+    expect(derived(restore(snap, [removed]))).toEqual(derived(replay([miss, review, removed], { packId: miss.packId })));
+  });
+});

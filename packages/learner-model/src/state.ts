@@ -79,6 +79,19 @@ function applyInPlace(state: PackState, event: StudyEvent): void {
     if (state.recentIds.length > RECENT_ID_WINDOW) state.recentIds.shift();
     return;
   }
+  if (event.type === "card_removed") {
+    // The learner dropped this question's card. Only the card (its schedule) goes: the answers and reviews that made it, and the
+    // days they count for, stay. A later miss on the question makes a new card. Not a learner interaction, so not counted.
+    if (event.questionId !== undefined) {
+      delete state.cards[event.questionId];
+      const owner = state.concepts[event.conceptId];
+      if (owner) delete owner.pending[event.questionId];
+    }
+    state.eventWatermark = keyOf(event);
+    state.recentIds.push(event.id);
+    if (state.recentIds.length > RECENT_ID_WINDOW) state.recentIds.shift();
+    return;
+  }
   const concept = (state.concepts[event.conceptId] ??= emptyConcept());
   const ev = concept.evidence;
   const q = event.questionId;
