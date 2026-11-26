@@ -8,6 +8,8 @@ import { ShimmerLines, StreamText } from "@/components/fx";
 import { Markdown } from "@/components/content/Markdown";
 import { StoredSearchSuggestions } from "@/components/SearchSuggestions";
 import { Button } from "@/components/ui/button";
+import { OfflineNotice } from "@/components/ui/offline-notice";
+import { useRuntime } from "@/kernel/runtime";
 import { db } from "@/data/db";
 import { ResultChip } from "@/features/route";
 import { MicButton } from "@/features/voice/MicButton";
@@ -39,6 +41,7 @@ export function Component() {
   const { courseId = null } = useParams();
   const course = useLiveQuery(async () => (courseId ? ((await db.courses.get(courseId)) ?? null) : null), [courseId]);
   const tutor = useTutor(courseId);
+  const { device } = useRuntime();
   useTitle(course ? `Tutor · ${course.title}` : "Tutor");
   const [draft, setDraft] = useState("");
   const end = useRef<HTMLDivElement>(null);
@@ -172,6 +175,7 @@ export function Component() {
           submit();
         }}
       >
+        {device !== "ready" && <OfflineNotice doing="Answering from the cloud" then="Your question is saved and runs when you are back online." />}
         <label htmlFor="tutor-q" className="sr-only">
           Message the tutor
         </label>

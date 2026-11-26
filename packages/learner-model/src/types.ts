@@ -95,6 +95,7 @@ export interface PackState {
   cards: Record<string, CardState>;
   /** Activity by calendar day number (days since 1970-01-01 in the configured time zone). */
   days: Record<string, DayActivity>;
+  /** Learner interactions folded into this state. Voided events and event types this version does not know are not counted. */
   eventCount: number;
   /** Order key of the last applied event; null before any event. */
   eventWatermark: EventKey | null;

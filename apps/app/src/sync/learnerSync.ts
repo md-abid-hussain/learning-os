@@ -5,6 +5,7 @@ import { personalDb } from "@/data/db";
 import { dbNameForUid, deviceOwner } from "@/data/device";
 import { sampleIds } from "@/data/seed";
 import { learnerStorage } from "@/features/study/lib/store";
+import { storage } from "@/kernel/storage";
 import { getRuntimeState, setSyncState } from "@/kernel/runtime";
 import { createSyncController, type SyncController, type SyncState } from "./controller";
 import { createFirestoreTransport } from "./firestoreTransport";
@@ -49,10 +50,26 @@ interface Running {
 let running: Running | null = null;
 
 /**
+ * Whether a round asked for as `force` really is forced: hiding the page again within the gap runs an ordinary round (sealed
+ * sessions only). An exempt request (sign-out, a page being closed) is always forced and restarts the gap.
+ */
+export function createForceGate(now: () => number = Date.now, gapMs: number = FORCE_MIN_GAP_MS): (force: boolean, exempt: boolean) => boolean {
+  let lastForced = Number.NEGATIVE_INFINITY;
+  return (force, exempt) => {
+    if (force && !exempt) {
+      const at = now();
+      if (at - lastForced < gapMs) return false;
+      lastForced = at;
+    } else if (force) lastForced = now();
+    return force;
+  };
+}
+
+/**
  * Run `work` while this tab holds the person's sync lock; `work` returns what to call to stop. Browsers without Web
  * Locks run it at once (every tab syncs: wasteful, never wrong, since uploads are idempotent).
  */
-function whileLeader(uid: string, work: () => () => void): () => void {
+export function whileLeader(uid: string, work: () => () => void): () => void {
   if (typeof navigator === "undefined" || !navigator.locks) return work();
   const abort = new AbortController();
   let release: (() => void) | null = null;
@@ -159,8 +176,18 @@ function startRounds(db: Firestore, uid: string, onController: (controller: Sync
       // A class that refuses the summary again and again (the person was removed from it) is dropped, so it stops failing every round.
       onWorkspaceDenied: (workspaceId) => forgetClass(uid, workspaceId),
       onSkipped: ({ sessionId, reason }) => console.warn(`Sync stopped at session ${sessionId}: ${reason}`),
+      quarantineStore: {
+        load: () => {
+          try {
+            return JSON.parse(storage.get(`los.quarantine.${uid}`) ?? "{}") as Record<string, { attempts: number; at: number }>;
+          } catch {
+            return {};
+          }
+        },
+        save: (value) => storage.set(`los.quarantine.${uid}`, JSON.stringify(value)),
+      },
       onQuarantined: ({ sessionId, attempts }) =>
-        console.warn(`Session ${sessionId} was refused ${attempts} times; it stays on this device and is not retried until the app restarts.`),
+        console.warn(`Session ${sessionId} was refused ${attempts} times; it stays on this device and is tried again after a day.`),
     }),
   };
   const controller = createSyncController({
@@ -189,16 +216,7 @@ function startRounds(db: Firestore, uid: string, onController: (controller: Sync
   });
   onController(controller);
 
-  let lastForced = Number.NEGATIVE_INFINITY;
-  /** Whether a round asked for as `force` really is forced: hiding the page again within the gap runs an ordinary round (sealed sessions only). */
-  const gate = (force: boolean, exempt: boolean): boolean => {
-    if (force && !exempt) {
-      const at = Date.now();
-      if (at - lastForced < FORCE_MIN_GAP_MS) return false;
-      lastForced = at;
-    } else if (force) lastForced = Date.now();
-    return force;
-  };
+  const gate = createForceGate();
   onGate(gate);
   const ask = (force = false, exempt = false) => {
     void controller.request({ force: gate(force, exempt) });

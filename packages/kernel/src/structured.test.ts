@@ -21,6 +21,8 @@ describe("extractJson", () => {
     ["array", "[1,2,3]", [1, 2, 3]],
     ["prose with braces before the JSON", 'Use {name} like so. {"a":1}', { a: 1 }],
     ["prose with brackets before the object", 'See [1]. {"a":1}', { a: 1 }],
+    ["an empty object in prose before the JSON", 'Use {} for none. {"a":1}', { a: 1 }],
+    ["a small object in prose before and after the JSON", 'Note {x: 1}. {"a":{"b":2},"c":3} and {"d":1}', { a: { b: 2 }, c: 3 }],
     ["an unclosed brace in prose before the JSON", 'Oops { then {"a":1}', { a: 1 }],
   ])("%s", (_n, text, expected) => expect(extractJson(text)).toEqual(expected));
 
@@ -33,6 +35,21 @@ describe("extractJson", () => {
     expect(extractJson('{"value":12,"unit":"m","steps":[{"value":5},{"value":7,"re')).toBeUndefined();
     expect(extractJson('{"criteria":[{"id":"a","marks":1,"reason":"x"},]}')).toBeUndefined();
     expect(extractJson('```json\n{"a":[{"b":1},{"b"\n')).toBeUndefined();
+  });
+
+  it("with an accept check, returns the last candidate that passes it, and falls back to the largest object when none does", () => {
+    const isAnswer = (v: unknown) => typeof v === "object" && v !== null && "answer" in v;
+    expect(extractJson('Example {"example":[1,2,3,4,5],"note":"long decoy"} then {"answer":1}', isAnswer)).toEqual({ answer: 1 });
+    expect(extractJson('{"answer":0} was a draft. Final: {"answer":2}', isAnswer)).toEqual({ answer: 0 });
+    expect(extractJson('Draft {"answer":0}. Final: {"answer":2}', isAnswer)).toEqual({ answer: 2 });
+    expect(extractJson('Example {"example":[1,2,3,4,5]} then {}', isAnswer)).toEqual({ example: [1, 2, 3, 4, 5] });
+  });
+
+  it("never offers an inner object of a rejected outer one, and still sees an answer after a decoy full of inner objects", () => {
+    const inRange = (v: unknown) => typeof v === "object" && v !== null && "score" in v && typeof v.score === "number" && v.score >= 0 && v.score <= 1;
+    expect(extractJson('Grade: {"score":5,"detail":{"score":1}}', inRange)).toEqual({ score: 5, detail: { score: 1 } });
+    const decoy = JSON.stringify({ score: 7, x: Array.from({ length: 80 }, (_, i) => ({ i })) });
+    expect(extractJson(`Ex: ${decoy} final {"score":1}`, inRange)).toEqual({ score: 1 });
   });
 
   it("detects an output cut off before it closed", () => {

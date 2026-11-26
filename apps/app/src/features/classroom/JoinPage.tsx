@@ -33,7 +33,7 @@ export function Component() {
 
   const key = invite ? `${invite.workspaceId}.${invite.code}.${auth.user?.uid ?? ""}` : "none";
   const { load } = useLoad(async () => {
-    if (!invite || !db || auth.status !== "ready") return null;
+    if (!invite || !db || auth.status !== "ready" || guest) return null; // the rules let only a signed-in person read an invite
     const view = await readInvite(db, invite.workspaceId, invite.code);
     const already = view && !person.isAnonymous ? await isMemberOf(db, invite.workspaceId, person.uid) : false;
     return view ? { view, already } : null;
@@ -49,6 +49,20 @@ export function Component() {
   if (!invite) return shell(<p className="text-body text-ink-2">This doesn't look like an invite link. Ask your teacher to send it again.</p>);
   if (auth.status === "unconfigured") return shell(<p className="text-body text-ink-2">Accounts are not set up in this build, so classes are not available.</p>);
   if (auth.status !== "ready" || load.status === "loading") return shell(<div className="h-20 animate-pulse rounded-card bg-surface-2" aria-hidden />);
+  if (guest) {
+    return shell(
+      <>
+        <p className="text-body text-ink-2">You've been invited to join a class.</p>
+        <ProgressNotice />
+        <p className="text-small text-ink-2">Joining needs an account. Your work on this device stays when you sign in, and you come back to this invite.</p>
+        <div>
+          <Button asChild>
+            <Link to="/sign-in">Sign in to join</Link>
+          </Button>
+        </div>
+      </>,
+    );
+  }
   if (load.status === "error") return shell(<p className="text-body text-ink-2">The invite couldn't be read. Check your connection and reload.</p>);
   if (!load.value) return shell(<p className="text-body text-ink-2">{WHY.invalid}</p>);
 

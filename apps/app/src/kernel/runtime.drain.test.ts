@@ -71,7 +71,8 @@ describe("drainQueue through the real runtime", () => {
     expect(result.status).toBe("queued");
     dispatchEvent(new Event("online"));
     dispatchEvent(new Event("online")); // a reconnect event that fires twice
-    await tick(60);
+    await vi.waitFor(() => expect(done).toHaveLength(1));
+    await tick(60); // the second reconnect event must not run it again
     expect(hooks.calls).toEqual(["q1"]);
     expect(done).toHaveLength(1);
     expect(hooks.lockNames).toContain("learning-os-queue-alice");
@@ -88,8 +89,7 @@ describe("drainQueue through the real runtime", () => {
     let release: () => void = () => undefined;
     hooks.reply = () => new Promise<string>((r) => (release = () => r("late")));
     dispatchEvent(new Event("online"));
-    await tick();
-    expect(hooks.calls).toEqual(["alice's task"]); // in flight
+    await vi.waitFor(() => expect(hooks.calls).toEqual(["alice's task"])); // in flight
     rt.setSessionOwner("bob");
     release();
     await tick(60);
@@ -108,7 +108,7 @@ describe("drainQueue through the real runtime", () => {
     let release: () => void = () => undefined;
     hooks.reply = () => new Promise<string>((r) => (release = () => r("late")));
     dispatchEvent(new Event("online"));
-    await tick();
+    await vi.waitFor(() => expect(hooks.calls).toEqual(["alice's task"]));
     rt.clearSessionState("alice");
     release();
     await tick(60);
@@ -125,13 +125,11 @@ describe("drainQueue through the real runtime", () => {
     let free: () => void = () => undefined;
     const other = navigator.locks.request("learning-os-queue-alice", () => new Promise<void>((r) => (free = r)));
     dispatchEvent(new Event("online"));
-    await tick();
-    expect(rt.getRuntimeState().queue.map((i) => i.status)).toEqual(["waiting"]);
+    await vi.waitFor(() => expect(rt.getRuntimeState().queue.map((i) => i.status)).toEqual(["waiting"]));
     expect(hooks.calls).toEqual([]);
     free();
     await other;
-    await tick(60);
-    expect(hooks.calls).toEqual(["q"]);
+    await vi.waitFor(() => expect(hooks.calls).toEqual(["q"]));
   });
 
   it("a drain started for one person is not handed to the next: the next person's tasks run", async () => {
@@ -142,15 +140,14 @@ describe("drainQueue through the real runtime", () => {
     let release: () => void = () => undefined;
     hooks.reply = () => new Promise<string>((r) => (release = () => r("x")));
     dispatchEvent(new Event("online"));
-    await tick();
+    await vi.waitFor(() => expect(hooks.calls).toEqual(["a"]));
     rt.setSessionOwner("bob");
     dispatchEvent(new Event("offline"));
     await rt.getKernel()!.run(text("b"));
     hooks.reply = null;
     dispatchEvent(new Event("online"));
     release();
-    await tick(100);
-    expect(hooks.calls).toContain("b");
+    await vi.waitFor(() => expect(hooks.calls).toContain("b"));
   });
 });
 

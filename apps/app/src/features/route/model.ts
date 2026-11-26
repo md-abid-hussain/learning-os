@@ -75,6 +75,8 @@ function baseReasonSentence(trace: Pick<Trace, "target" | "reason" | "needs">): 
       return "Started on this device, then moved to the cloud because the device answer was not valid after one repair.";
     case "escalated-low-confidence":
       return "Started on this device, then moved to the cloud because the device was unsure of its answer.";
+    case "cloud-failed":
+      return "Started in the cloud, but the cloud did not answer, so this device answered instead.";
     case "escalated-no-first-word":
       return "Started on this device, then moved to the cloud because the device took too long to begin.";
   }

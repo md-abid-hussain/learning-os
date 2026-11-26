@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 import { autoCloudCheck } from "./lib/cloudCheckSetting";
 import { learnPath } from "./lib/paths";
 import { forgetQueuedCheck, queuedCheck, queuedCheckKey, rememberQueuedCheck, subscribeQueuedChecks } from "./lib/queuedChecks";
-import { checkExplanation, keyPointsOf, MIN_EXPLANATION_WORDS, teachBackTask, tooShort, VIA_LABEL, type TeachBackResult, type Via } from "./lib/teachback";
+import { checkExplanation, keyPointsOf, MIN_EXPLANATION_WORDS, teachBackTask, tooShort, VIA_LABEL, warmTeachBack, type TeachBackResult, type Via } from "./lib/teachback";
 import { usePack } from "./PackLayout";
 import { personalKey } from "@/data/device";
 import { InkAnswer } from "./ui/InkAnswer";
@@ -32,7 +32,7 @@ type Mode = (typeof MODES)[number]["value"];
 
 type Stage =
   | { name: "answering" }
-  | { name: "checking"; target: "device" | "cloud"; retrying?: boolean }
+  | { name: "checking"; target: "device" | "cloud"; retrying?: boolean; cloudFailed?: boolean }
   | { name: "checked"; result: TeachBackResult; trace: Trace; escalated: boolean; cloudAsk: "idle" | "checking" | "unavailable" }
   | { name: "queued"; jobId: string; explanation: string }
   | { name: "unavailable"; why: "allowance" | "device-only" | "offline" }
@@ -115,6 +115,11 @@ function TeachBackScreen({ conceptId }: { conceptId: string }) {
     [concept, keyPoints, pack.language],
   );
   const runtime = useRuntime();
+  // While the learner writes, load the model session the check will use, so the first check is not a cold start.
+  useEffect(() => {
+    const kernel = getKernel();
+    if (kernel && runtime.device === "ready") void warmTeachBack(kernel);
+  }, [runtime.device]);
   // Where "Check" would run right now, for the line beside the button.
   const planned = useMemo(() => {
     const decision = getKernel()?.plan(taskFor("x"));
@@ -150,7 +155,7 @@ function TeachBackScreen({ conceptId }: { conceptId: string }) {
     setStage({ name: "checking", target: plannedNow.action === "run" ? plannedNow.target : "cloud" });
     announce("Checking your explanation.");
     try {
-      const outcome = await checkExplanation(kernel, { conceptTitle: concept.title, summary: concept.summary, keyPoints, explanation, language: pack.language, signal: controller.signal }, { autoEscalate: autoCloudCheck.get(), onRetry: () => !controller.signal.aborted && setStage((s) => (s.name === "checking" ? { ...s, retrying: true } : s)) });
+      const outcome = await checkExplanation(kernel, { conceptTitle: concept.title, summary: concept.summary, keyPoints, explanation, language: pack.language, signal: controller.signal, onWait: (wait) => !controller.signal.aborted && setStage((s) => (s.name === "checking" ? { ...s, ...(wait?.reason === "fallback" ? { target: "device" as const, cloudFailed: true } : {}) } : s)) }, { autoEscalate: autoCloudCheck.get(), onRetry: () => !controller.signal.aborted && setStage((s) => (s.name === "checking" ? { ...s, retrying: true } : s)) });
       if (controller.signal.aborted) return;
       if (outcome.status === "queued") {
         rememberQueuedCheck(queuedKey, { jobId: outcome.jobId, explanation, keyPoints, language: pack.language });
@@ -325,7 +330,9 @@ function TeachBackScreen({ conceptId }: { conceptId: string }) {
 
       {busy && (
         <p role="status" aria-live="polite" className="text-small text-ink-2">
-          {stage.target === "cloud"
+          {stage.cloudFailed
+            ? "The cloud didn't answer. Checking on this device…"
+            : stage.target === "cloud"
             ? "Asking the cloud…"
             : stage.retrying
               ? "The model was slow to load. Trying again on this device…"

@@ -6,6 +6,7 @@ import {
   getDocFromServer,
   getDocsFromServer,
   query,
+  runTransaction,
   serverTimestamp,
   where,
   writeBatch,
@@ -27,6 +28,8 @@ import {
   type Pack,
 } from "@learning-os/schema";
 export interface PackRepository {
+  /** The newest version of every pack in a workspace. Optional: without it, packs are looked up one by one. */
+  list?(workspaceId: string): Promise<{ packId: string; version: number; origin: "sample" | "cloud" | "local" }[]>;
   get(workspaceId: string, packId: string, version?: number): Promise<{ pack: Pack; version: number; origin: "sample" | "cloud" | "local" } | null>;
   save(workspaceId: string, pack: unknown, options?: { version?: number; origin?: "sample" | "cloud" | "local" }): Promise<unknown>;
   delete(workspaceId: string, packId: string, version?: number): Promise<void>;
@@ -50,11 +53,13 @@ export class PackStoreError extends Error {
   constructor(
     readonly code: PackStoreErrorCode,
     message: string,
-    options?: { cause?: unknown },
+    options?: { cause?: unknown; /** The server did not answer in time: the write may still land later. */ timedOut?: boolean },
   ) {
     super(message, options);
     this.name = "PackStoreError";
+    this.timedOut = options?.timedOut === true;
   }
+  readonly timedOut: boolean;
 }
 
 export interface PackStoreDeps {
@@ -64,11 +69,15 @@ export interface PackStoreDeps {
   repo: PackRepository;
   /** Give up waiting for the server after this long. Default 30 s. */
   timeoutMs?: number;
+  /** The clock, for tests. */
+  now?: () => number;
   /** Called after a pack was saved into the local repository (publish and download both do). */
   onStored?(info: { workspaceId: string; packId: string; version: number }): void;
 }
 
 const DEFAULT_TIMEOUT_MS = 30_000;
+/** A draft version of another person younger than this is taken to be a publish in progress, not one that was left behind. */
+const OTHER_DRAFT_LIVE_MS = 10 * 60_000;
 /** One commit carries at most this much chunk data: a request is limited to 10 MiB. */
 const BATCH_BYTES = 4 * 1024 * 1024;
 const BATCH_OPS = 100;
@@ -85,7 +94,7 @@ function wrap(error: unknown): PackStoreError {
 
 function bounded<T>(promise: Promise<T>, ms: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new PackStoreError("offline", "The server did not answer in time.")), ms);
+    const timer = setTimeout(() => reject(new PackStoreError("offline", "The server did not answer in time.", { timedOut: true })), ms);
     promise.then(
       (value) => {
         clearTimeout(timer);
@@ -182,6 +191,9 @@ export async function publishPack(deps: PackStoreDeps, workspaceId: string, pack
       questionCount: pack.questions.length,
       chunkIds,
       conceptIndex,
+      title: pack.title,
+      level: pack.level,
+      language: pack.language,
       createdBy: uid,
       createdAt: serverTimestamp(),
     };
@@ -222,21 +234,42 @@ export async function publishPack(deps: PackStoreDeps, workspaceId: string, pack
     }
     await flush();
 
-    // Step 2: publish the version and move the pack to it, in one commit.
-    const publish = writeBatch(db);
-    publish.update(versionRef, { status: "published", checksum, publishedAt: serverTimestamp() });
+    // Between the draft writes and the publish, another publisher may have removed or replaced our draft: look again.
+    await verifyDraft(deps, versionRef, uid, built, timeoutMs);
+
+    // Step 2: publish the version and move the pack to it, in one transaction that re-reads the draft and the pack.
+    const publishVersion = { status: "published", checksum, publishedAt: serverTimestamp() };
     // A pack already assigned to batches stays assigned: publishing a version never widens who can see it. Publishing
     // to chosen batches makes the pack assigned to exactly those batches (an assigned pack may add batches, never lose them here).
     const audience = options.batchIds?.length ? options.batchIds.slice(0, 50) : undefined;
+    let packUpdate: Record<string, unknown>;
     if (audience) {
       const before = (existing.exists() ? (existing.get("assignedBatchIds") as string[] | undefined) : undefined) ?? [];
       const union = existingVisibility === "assigned" ? [...new Set([...before, ...audience])].slice(0, 50) : audience;
       if (existingVisibility === "published") throw new PackStoreError("stale", "That pack is already published to everyone.");
-      publish.update(packRef, { ...meta, ...clearSubject, currentVersion: version, visibility: "assigned", assignedBatchIds: union, updatedAt: serverTimestamp() });
+      packUpdate = { ...meta, ...clearSubject, currentVersion: version, visibility: "assigned", assignedBatchIds: union, updatedAt: serverTimestamp() };
     } else {
-      publish.update(packRef, { ...meta, ...clearSubject, currentVersion: version, visibility: existingVisibility === "assigned" ? "assigned" : "published", updatedAt: serverTimestamp() });
+      packUpdate = { ...meta, ...clearSubject, currentVersion: version, visibility: existingVisibility === "assigned" ? "assigned" : "published", updatedAt: serverTimestamp() };
     }
-    await bounded(publish.commit(), timeoutMs);
+    try {
+      await bounded(
+        runTransaction(db, async (tx) => {
+          const draft = await tx.get(versionRef);
+          if (!draft.exists() || draft.get("status") !== "draft" || draft.get("createdBy") !== uid) {
+            throw new PackStoreError("stale", "Someone else changed this version while it was being published. Try again.");
+          }
+          const current = await tx.get(packRef);
+          const now = current.exists() ? ((current.get("currentVersion") as number | undefined) ?? 0) : 0;
+          if (now !== version - 1) throw new PackStoreError("stale", "Another version was published first. Refresh and try again.");
+          tx.update(versionRef, publishVersion);
+          tx.update(packRef, packUpdate);
+        }),
+        timeoutMs,
+      );
+    } catch (error) {
+      // A commit that timed out may still land. If the server shows our version published with our checksum, it is ours.
+      if (!(error instanceof PackStoreError && error.timedOut && (await publishedAsOurs(versionRef, uid, checksum, timeoutMs)))) throw error;
+    }
 
     // From here the version is on the server. A failure to save it locally must not read as "not published".
     let localSaved = true;
@@ -260,6 +293,13 @@ async function discardDraft(deps: PackStoreDeps, packRef: ReturnType<typeof doc>
   const existing = await bounded(getDocFromServer(versionRef), timeoutMs);
   if (!existing.exists()) return;
   if (existing.get("status") !== "draft") throw new PackStoreError("stale", "That version was already published. Refresh and try again.");
+  // A draft of someone else who is publishing right now is theirs: deleting its chunks would corrupt their publish.
+  // One that has sat for a while was left behind and can go.
+  if (existing.get("createdBy") !== deps.uid) {
+    const created = existing.get("createdAt") as { toMillis?: () => number } | null | undefined;
+    const age = typeof created?.toMillis === "function" ? (deps.now ?? Date.now)() - created.toMillis() : 0;
+    if (age < OTHER_DRAFT_LIVE_MS) throw new PackStoreError("stale", "Someone else is publishing this pack right now. Try again in a few minutes.");
+  }
   const chunks = await bounded(getDocsFromServer(collection(versionRef, "chunks")), timeoutMs);
   const refs = chunks.docs.map((d) => d.ref);
   for (let i = 0; i < refs.length; i += 400) {
@@ -268,6 +308,35 @@ async function discardDraft(deps: PackStoreDeps, packRef: ReturnType<typeof doc>
     await bounded(batch.commit(), timeoutMs);
   }
   await bounded(deleteDoc(versionRef), timeoutMs);
+}
+
+/** Our draft is still there, still ours, and carries exactly the chunks we wrote. */
+async function verifyDraft(
+  deps: PackStoreDeps,
+  versionRef: ReturnType<typeof doc>,
+  uid: string,
+  built: readonly { id: string; checksum: string }[],
+  timeoutMs: number,
+): Promise<void> {
+  const draft = await bounded(getDocFromServer(versionRef), timeoutMs);
+  if (!draft.exists() || draft.get("status") !== "draft" || draft.get("createdBy") !== uid) {
+    throw new PackStoreError("stale", "Someone else changed this version while it was being published. Try again.");
+  }
+  const chunks = await bounded(getDocsFromServer(collection(versionRef, "chunks")), timeoutMs);
+  const have = new Map(chunks.docs.map((d) => [d.id, d.get("checksum") as string | undefined]));
+  if (!built.every((c) => have.get(c.id) === c.checksum)) {
+    throw new PackStoreError("stale", "Someone else changed this version while it was being published. Try again.");
+  }
+}
+
+/** After a commit timed out: is this version published, by us, with the checksum we sent? */
+async function publishedAsOurs(versionRef: ReturnType<typeof doc>, uid: string, checksum: string, timeoutMs: number): Promise<boolean> {
+  try {
+    const seen = await bounded(getDocFromServer(versionRef), timeoutMs);
+    return seen.exists() && seen.get("status") === "published" && seen.get("checksum") === checksum && seen.get("createdBy") === uid;
+  } catch {
+    return false;
+  }
 }
 
 // ---------------------------------------------------------------- download
@@ -312,9 +381,11 @@ export async function listRemotePacks(deps: PackStoreDeps, workspaceId: string):
       // The packs published to everyone are still listed when the assigned ones could not be read.
     }
     const result: RemotePack[] = [];
+    // One read of the device's packs, when the repository can list them, instead of one read per pack.
+    const listed = deps.repo.list ? new Map((await deps.repo.list(workspaceId)).map((p) => [p.packId, p])) : undefined;
     for (const d of docs) {
       const remoteVersion = d.get("currentVersion") as number;
-      const local = await deps.repo.get(workspaceId, d.id);
+      const local = listed ? (listed.get(d.id) ?? null) : await deps.repo.get(workspaceId, d.id);
       let status: RemotePack["status"];
       if (!local) status = "new";
       else if (local.origin !== "cloud") status = "conflict";
@@ -388,11 +459,12 @@ export async function downloadPack(deps: PackStoreDeps, workspaceId: string, pac
     const checked = PackSchema.safeParse({
       schemaVersion: 1,
       id: packId,
-      title: packSnap.get("title"),
+      // The title, level and language of the version itself; versions published before they were stored use the pack's.
+      title: manifest.data.title ?? packSnap.get("title"),
       subjectProfile: packSnap.get("subjectProfile"),
       subject: packSnap.get("subject") ?? undefined,
-      level: packSnap.get("level"),
-      language: packSnap.get("language"),
+      level: manifest.data.level ?? packSnap.get("level"),
+      language: manifest.data.language ?? packSnap.get("language"),
       concepts: sections.concepts,
       questions: sections.questions,
       workedExamples: sections.examples,

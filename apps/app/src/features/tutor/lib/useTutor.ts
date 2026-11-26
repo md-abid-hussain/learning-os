@@ -14,7 +14,7 @@ import { getEnv, runOtherWay, runTask, trackedKernel } from "@/kernel/runtime";
 import { indexMaterial, loadMaterial, pinChoices } from "./material";
 import { buildTurnTask, planTurn, recentHistory, visualTask, type VisualKind } from "./turn";
 import { contextFor, DEVICE_COULD_NOT, isBadReply, isEcho } from "./echo";
-import { deviceSizedTurn, ranWholeOnDevice } from "./replan";
+import { deviceSizedTurn, ranWholeOnDevice, retrievesPassages } from "./replan";
 import { cleanSummary, planSummary, summaryKey, summaryTask, uncovered } from "./summary";
 import { voidEvents } from "@/features/study/lib/learner";
 import { isAnswerTurn } from "./verdict";
@@ -138,7 +138,8 @@ export function useTutor(courseId: string | null) {
         });
         // Whole course for a cloud turn that can take it (no ranking, more accurate for broad questions); a few retrieved passages otherwise.
         let chosen = material.passages;
-        if (plan.shape === "retrieve" || web) {
+        const retrieved = retrievesPassages(plan.shape, mode, web);
+        if (retrieved) {
           const ids = [...material.titles.keys()];
           const hits = await rerankingRetriever(trackedKernel()).search(question, { k: Math.max(plan.passages, 1) || ASK_PASSAGES, scope: { sourceIds: ids }, signal: controller.signal });
           chosen = hits.map((h) => h.passage);
@@ -164,7 +165,7 @@ export function useTutor(courseId: string | null) {
           return;
         }
         // The whole course went to the cloud, which could not take it, and the device answered with it: if that answer is unusable, ask the device again with a prompt it can hold (no cloud retry: the cloud already failed).
-        if (ranWholeOnDevice(plan.shape, result.trace.target) && isBadReply(result.text, question, contextFor(result.text, sent))) {
+        if (ranWholeOnDevice(retrieved ? "retrieve" : "whole", result.trace.target) && isBadReply(result.text, question, contextFor(result.text, sent))) {
           const ids = [...material.titles.keys()];
           const smaller = await deviceSizedTurn({
             turn: { mode, question, courseTitle: course?.title ?? null, weak, web, summary },
