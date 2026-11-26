@@ -62,9 +62,49 @@ function keysOf(uid: string): string[] {
   const out: string[] = [];
   for (let i = 0; i < localStorage.length; i += 1) {
     const k = localStorage.key(i);
-    if (k && (k.startsWith("los.") || k.startsWith("learningOs.")) && (k.includes(`.${uid}.`) || k.endsWith(`.${uid}`))) out.push(k);
+    if (!k) continue;
+    const ours = k.startsWith("los.") || k.startsWith("learningOs.") || k.startsWith("learning-os:");
+    // `.uid.` and `.uid` (per-person keys), `~uid.` (a test attempt's drawings), `:uid` (workspace and group names).
+    if (ours && (k.includes(`.${uid}.`) || k.endsWith(`.${uid}`) || k.includes(`~${uid}.`) || k.endsWith(`:${uid}`))) out.push(k);
   }
   return out;
+}
+
+/** The databases of this person on this device: their own, its saved audio, and their group workspaces' (and those workspaces' audio). */
+async function databasesOf(uid: string): Promise<{ own: string[]; workspaces: string[] }> {
+  const base = dbNameForUid(uid);
+  let known: string[] = [];
+  try {
+    known = ((await indexedDB.databases?.()) ?? []).map((d) => d.name ?? "").filter(Boolean);
+  } catch {
+    // Not offered by this browser: the names this app uses are deleted below anyway.
+  }
+  // Only `<base>-w-…` is theirs: the plain first name (`learning-os-app`) is also the start of everyone else's (`learning-os-app-<uid>`).
+  const workspaces = known.filter((n) => n.startsWith(`${base}-w-`));
+  return { own: [base, `${base}-audio`, `learning-os-learner-${uid}`, `learning-os-kernel-${uid}`], workspaces };
+}
+
+export type RemoveBlock = "group-work" | "unsent-test";
+
+/**
+ * What would be lost for good: work made in a group workspace (it stays on this device, it never syncs to the account) and test
+ * answers the class has not received yet. Either one means nothing is removed.
+ */
+export async function whatWouldBeLost(uid: string): Promise<RemoveBlock | null> {
+  if (await getExamStore().hasUnsynced(uid).catch(() => true)) return "unsent-test";
+  const { workspaces } = await databasesOf(uid);
+  for (const name of workspaces.filter((n) => !n.endsWith("-audio"))) {
+    const db = new LearningOsDB(name);
+    try {
+      const rows = (await Promise.all([db.courses.count(), db.packs.count(), db.sources.count(), db.threads.count()])).reduce((a, b) => a + b, 0);
+      if (rows > 0) return "group-work";
+    } catch {
+      return "group-work";
+    } finally {
+      db.close();
+    }
+  }
+  return null;
 }
 
 /**
@@ -74,15 +114,9 @@ function keysOf(uid: string): string[] {
  * back. Nobody else's data and nothing about the device itself (the speed measured, the theme) is removed.
  */
 export async function removeDeviceData(uid: string, openDb?: LearningOsDB): Promise<void> {
-  const base = dbNameForUid(uid);
   openDb?.close();
-  let known: string[] = [];
-  try {
-    known = ((await indexedDB.databases?.()) ?? []).map((d) => d.name ?? "").filter(Boolean);
-  } catch {
-    // Not offered by this browser: the names this app uses are deleted below anyway.
-  }
-  const names = new Set([base, `${base}-audio`, `learning-os-learner-${uid}`, `learning-os-kernel-${uid}`, ...known.filter((n) => n === base || n.startsWith(`${base}-`))]);
+  const { own, workspaces } = await databasesOf(uid);
+  const names = new Set([...own, ...workspaces]);
   for (const name of names) await Dexie.delete(name).catch(() => undefined);
   await getExamStore().removeAttempts(uid).catch(() => undefined);
   try {

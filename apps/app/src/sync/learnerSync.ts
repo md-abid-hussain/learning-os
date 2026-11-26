@@ -1,6 +1,6 @@
 import { classesOfPack, classOfPack, forgetClass } from "@/features/classroom/lib/classPackRegistry";
 import type { Firestore } from "firebase/firestore";
-import { syncOnce, systemClock, type SyncDeps } from "@learning-os/learner-model";
+import { syncOnce, systemClock, type SyncDeps, type SyncResult } from "@learning-os/learner-model";
 import { db as deviceDb } from "@/data/db";
 import { activeWorkspaceId, dbNameForUid, deviceOwner } from "@/data/device";
 import { sampleIds } from "@/data/seed";
@@ -26,10 +26,18 @@ export const SYNC_INTERVAL_MS = 5 * 60_000;
 const FLUSH_DEADLINE_MS = 6_000;
 /** A page hide seals and uploads the session in progress. Without a gap, switching tabs all day would upload dozens of tiny sessions. */
 export const FORCE_MIN_GAP_MS = 2 * 60_000;
+/** What the last round in this tab left behind, read by `uploadEverythingNow`. */
+interface RoundOutcome {
+  result: SyncResult;
+  recordsFailed: number;
+}
+
 interface Running {
   uid: string;
   /** Null while another tab is the leader and this one is waiting for the lock. */
   controller: SyncController | null;
+  /** The last finished round of this tab (it is the leader then). */
+  last: RoundOutcome | null;
   stop(): void;
 }
 let running: Running | null = null;
@@ -73,11 +81,13 @@ export function startLearnerSync(db: Firestore, uid: string): void {
   if (running?.uid === uid) return;
   stopLearnerSync();
   setSyncState("synced"); // nothing of the previous person's chip state carries over
-  const entry: Running = { uid, controller: null, stop: () => undefined };
+  const entry: Running = { uid, controller: null, last: null, stop: () => undefined };
   running = entry;
   entry.stop = whileLeader(uid, () => {
     const stopRounds = startRounds(db, uid, (controller) => {
       entry.controller = controller;
+    }, (outcome) => {
+      entry.last = outcome;
     });
     return () => {
       entry.controller = null;
@@ -86,7 +96,7 @@ export function startLearnerSync(db: Firestore, uid: string): void {
   });
 }
 
-function startRounds(db: Firestore, uid: string, onController: (controller: SyncController) => void): () => void {
+function startRounds(db: Firestore, uid: string, onController: (controller: SyncController) => void, onRound: (outcome: RoundOutcome) => void = () => undefined): () => void {
   const { events, snapshots } = learnerStorage(uid);
   const deps: SyncDeps = {
     store: events,
@@ -110,12 +120,15 @@ function startRounds(db: Firestore, uid: string, onController: (controller: Sync
   const controller = createSyncController({
     run: async ({ force }) => {
       const result = await syncOnce(deps, { force });
+      let recordsFailed = 0;
       // Courses, sources and threads follow the learner events. Only the Personal workspace syncs (a group's data stays on the device).
       if (canSyncRecords(uid, deviceDb.name)) {
         const samples = sampleIds();
         const records = await syncRecords(deviceDb, uid, createRecordRemote(db, uid), { skip: (kind, ref) => (kind === "course" || kind === "pack" ? (kind === "course" ? samples.courses : samples.packs).has(ref) : false) }).catch((error: unknown) => ({ error, failed: 1 }));
+        recordsFailed = records.failed;
         if (records.failed > 0) result.downloadError ??= records.error;
-      }
+      } else recordsFailed = 1; // not this person's Personal database open: its records were not sent, so they cannot be counted as uploaded
+      onRound({ result, recordsFailed });
       return result;
     },
     isOnline: () => navigator.onLine,
@@ -155,6 +168,26 @@ function startRounds(db: Firestore, uid: string, onController: (controller: Sync
 export function stopLearnerSync(): void {
   running?.stop();
   running = null;
+}
+
+export type UploadCheck = "ok" | "offline" | "not-leader" | "left-behind";
+
+/**
+ * For "remove my data": upload everything now, in this tab, and say whether all of it is in the account. Strict on purpose:
+ * offline, a tab that is not the one syncing, or any session, record or download that did not go through (quiet ones such as a
+ * set-aside session included) means "not everything is there", so nothing may be removed. Summaries a class has nowhere to
+ * go to yet are not the person's work (they are made from it again), so they do not count.
+ */
+export async function uploadEverythingNow(): Promise<UploadCheck> {
+  if (!navigator.onLine) return "offline";
+  const entry = running;
+  if (!entry?.controller) return "not-leader";
+  entry.last = null;
+  await entry.controller.request({ force: true });
+  const last = entry.last as RoundOutcome | null;
+  if (!last) return "offline"; // the controller does not run a round offline
+  const summaryProblem = last.result.summaryFailures.some((f) => (f.error as { code?: string } | null)?.code !== "no-workspace");
+  return last.result.failedSessions.length === 0 && last.result.downloadError === undefined && !summaryProblem && last.recordsFailed === 0 ? "ok" : "left-behind";
 }
 
 /** "Sync now". */

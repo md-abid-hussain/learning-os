@@ -28,8 +28,8 @@ export function Component() {
     } catch (e) {
       const failure = e instanceof AuthError ? e.failure : "other";
       setError(AUTH_WORDS[failure]);
-      // A wrong address can be typed again with the same link; anything else ends this link, so what was remembered for it goes.
-      if (failure !== "wrong-address") auth.forgetEmailLink();
+      // A wrong address can be typed again with the same link, and an offline try can be repeated online; anything else ends this link, so what was remembered for it goes.
+      if (failure !== "wrong-address" && failure !== "offline") auth.forgetEmailLink();
       setView(failure === "wrong-address" ? "ask-email" : "failed");
     }
   };

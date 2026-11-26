@@ -15,12 +15,13 @@ import {
 } from "firebase/auth";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { db } from "@/data/db";
-import { clearSessionState, getRuntimeState, refreshDeviceStatus, setSessionOwner } from "@/kernel/runtime";
+import { clearSessionState, onlyThisTab, refreshDeviceStatus, setSessionOwner } from "@/kernel/runtime";
 import { storage } from "@/kernel/storage";
 import { forgetJoin } from "./pendingJoin";
-import { purgeLegacyPersonalKeys, reconcileDevice, removeDeviceData } from "./accounts";
+import { purgeLegacyPersonalKeys, reconcileDevice, removeDeviceData, whatWouldBeLost } from "./accounts";
 import { AuthError, classify } from "./errors";
-import { flushLearnerSync, startLearnerSync, stopLearnerSync } from "@/sync/learnerSync";
+import { clearIndexedDbPersistence, terminate } from "firebase/firestore";
+import { flushLearnerSync, startLearnerSync, stopLearnerSync, uploadEverythingNow } from "@/sync/learnerSync";
 import { getServices, isConfigured } from "./firebase";
 
 export { AuthError, type AuthFailure } from "./errors";
@@ -188,13 +189,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           forgetJoin();
           const leaving = auth.currentUser;
           // Upload the last of this person's progress first; a slow or failed upload stays on the device for the next sign-in.
-          await flushLearnerSync();
+          if (!options?.removeData) await flushLearnerSync();
           if (options?.removeData && leaving && !leaving.isAnonymous) {
-            // Removing is only safe once their work is in their account: a round that left something behind (offline, refused) keeps it here.
-            if (getRuntimeState().sync !== "synced") throw new AuthError("unsynced");
+            // One tab only: another could reopen what is being deleted, and Firestore's own cache can only be cleared from the last tab.
+            if ((await onlyThisTab()) !== true) throw new AuthError("other-tabs");
+            // Removing is only safe once everything is in their account, checked now by a fresh upload in this tab, not by the chip.
+            const uploaded = await uploadEverythingNow();
+            if (uploaded !== "ok") throw new AuthError(uploaded === "offline" ? "offline" : uploaded === "not-leader" ? "other-tabs" : "unsynced");
+            // Group-workspace work and unsent test answers exist only here: removing them would lose them for good.
+            const lost = await whatWouldBeLost(leaving.uid);
+            if (lost) throw new AuthError(lost);
             // Nothing may reopen their databases while they are deleted: sync stops, the Kernel lets go of its store (and deletes it).
             stopLearnerSync();
             clearSessionState(leaving.uid);
+            const firestore = getServices()?.db;
+            if (firestore) {
+              // Firestore keeps its own copy of their records in this browser: shut it and clear it (the page reloads after).
+              await terminate(firestore);
+              await clearIndexedDbPersistence(firestore).catch(() => undefined);
+            }
             await removeDeviceData(leaving.uid, db);
             await signOut(auth);
             // The page reads the databases it opened at load: start again from a clean one.

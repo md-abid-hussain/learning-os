@@ -25,7 +25,11 @@ const h = vi.hoisted(() => {
     reconcileDevice: vi.fn(async () => ({ change: "none" })),
     removeDeviceData: vi.fn(async () => undefined),
     purgeLegacyPersonalKeys: vi.fn(),
-    sync: { value: "synced" as string },
+    upload: { value: "ok" as string },
+    onlyTab: { value: true as boolean | null },
+    lost: { value: null as string | null },
+    terminate: vi.fn(async () => undefined),
+    clearPersistence: vi.fn(async () => undefined),
     clearSessionState: vi.fn(),
     linkWithCredential: vi.fn(async () => undefined),
     signInWithCredential: vi.fn(async () => undefined),
@@ -54,9 +58,10 @@ vi.mock("firebase/auth", () => ({
   signOut: vi.fn(),
 }));
 vi.mock("./firebase", () => ({ isConfigured: true, getServices: () => ({ auth: h.auth, db: h.firestore }) }));
-vi.mock("@/sync/learnerSync", () => ({ startLearnerSync: h.startLearnerSync, stopLearnerSync: h.stopLearnerSync, flushLearnerSync: h.flushLearnerSync }));
-vi.mock("./accounts", () => ({ reconcileDevice: h.reconcileDevice, removeDeviceData: h.removeDeviceData, purgeLegacyPersonalKeys: h.purgeLegacyPersonalKeys }));
-vi.mock("@/kernel/runtime", () => ({ clearSessionState: h.clearSessionState, getRuntimeState: () => ({ sync: h.sync.value }), refreshDeviceStatus: vi.fn(async () => undefined), setSessionOwner: vi.fn() }));
+vi.mock("@/sync/learnerSync", () => ({ startLearnerSync: h.startLearnerSync, stopLearnerSync: h.stopLearnerSync, flushLearnerSync: h.flushLearnerSync, uploadEverythingNow: async () => h.upload.value }));
+vi.mock("./accounts", () => ({ reconcileDevice: h.reconcileDevice, removeDeviceData: h.removeDeviceData, purgeLegacyPersonalKeys: h.purgeLegacyPersonalKeys, whatWouldBeLost: async () => h.lost.value }));
+vi.mock("firebase/firestore", () => ({ terminate: h.terminate, clearIndexedDbPersistence: h.clearPersistence }));
+vi.mock("@/kernel/runtime", () => ({ clearSessionState: h.clearSessionState, onlyThisTab: async () => h.onlyTab.value, refreshDeviceStatus: vi.fn(async () => undefined), setSessionOwner: vi.fn() }));
 
 import { AuthProvider, useAuth, type AuthApi } from "./AuthProvider";
 
@@ -72,7 +77,9 @@ const guest = { uid: "g1", isAnonymous: true, reload: vi.fn(async () => undefine
 beforeEach(() => {
   vi.clearAllMocks();
   h.auth.currentUser = null;
-  h.sync.value = "synced";
+  h.upload.value = "ok";
+  h.onlyTab.value = true;
+  h.lost.value = null;
   localStorage.clear();
 });
 
@@ -141,29 +148,39 @@ describe("removing this person's data at sign-out", () => {
     Object.defineProperty(window, "location", { configurable: true, value: { ...window.location, reload, origin: "http://localhost" } });
   });
 
-  it("uploads first, then removes everything of this person, signs out and starts again from a clean page", async () => {
+  it("checks everything is uploaded, clears Firestore's copy, removes everything of this person, signs out and reloads", async () => {
     mount();
     await act(async () => h.fire(account));
     h.auth.currentUser = account;
     const order: string[] = [];
-    h.flushLearnerSync.mockImplementationOnce(async () => void order.push("flush"));
+    h.clearPersistence.mockImplementationOnce(async () => void order.push("firestore"));
     h.removeDeviceData.mockImplementationOnce(async () => void order.push("remove"));
     const { signOut } = await import("firebase/auth");
     vi.mocked(signOut).mockImplementationOnce(async () => void order.push("signOut"));
     await act(async () => api.signOutUser({ removeData: true }));
-    expect(order).toEqual(["flush", "remove", "signOut"]);
+    expect(order).toEqual(["firestore", "remove", "signOut"]);
+    expect(h.terminate).toHaveBeenCalledWith(h.firestore);
     expect(h.removeDeviceData).toHaveBeenCalledWith("u1", expect.anything());
     expect(h.clearSessionState).toHaveBeenCalledWith("u1");
     expect(reload).toHaveBeenCalled();
   });
 
-  it("removes nothing while some work has not reached the account, and says so", async () => {
+  it.each([
+    ["some work did not reach the account", (): void => void (h.upload.value = "left-behind"), "unsynced"],
+    ["offline", (): void => void (h.upload.value = "offline"), "offline"],
+    ["another tab is the one syncing", (): void => void (h.upload.value = "not-leader"), "other-tabs"],
+    ["another tab is open", (): void => void (h.onlyTab.value = false), "other-tabs"],
+    ["the browser cannot say which tabs are open", (): void => void (h.onlyTab.value = null), "other-tabs"],
+    ["there is group-workspace work only here", (): void => void (h.lost.value = "group-work"), "group-work"],
+    ["a test answer has not been sent", (): void => void (h.lost.value = "unsent-test"), "unsent-test"],
+  ] as const)("removes nothing and signs nobody out when %s", async (_what, arrange, failure) => {
     mount();
     await act(async () => h.fire(account));
     h.auth.currentUser = account;
-    h.sync.value = "attention";
-    await expect(act(async () => api.signOutUser({ removeData: true }))).rejects.toMatchObject({ failure: "unsynced" });
+    arrange();
+    await expect(act(async () => api.signOutUser({ removeData: true }))).rejects.toMatchObject({ failure });
     expect(h.removeDeviceData).not.toHaveBeenCalled();
+    expect(h.terminate).not.toHaveBeenCalled();
     const { signOut } = await import("firebase/auth");
     expect(signOut).not.toHaveBeenCalled();
   });

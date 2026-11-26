@@ -154,7 +154,7 @@ export function AccountMenu() {
               <>
                 <AlertDialog.Title className="font-serif text-h3">Sign out?</AlertDialog.Title>
                 <AlertDialog.Description className="mt-2 text-body text-ink-2">
-                  Your work is in your account. A copy stays on this device so it opens fast next time. On a shared or public computer, remove it: it is kept in this browser unencrypted.
+                  Your Personal work is in your account. A copy stays on this device so it opens fast next time. On a shared or public computer, remove it: it is kept in this browser unencrypted. Close any other Learning OS tabs first.
                 </AlertDialog.Description>
                 {problem && <p role="alert" className="mt-3 text-small text-danger">{problem}</p>}
                 <div className="mt-5 flex flex-wrap gap-3">
