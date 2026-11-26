@@ -421,4 +421,18 @@ describe("records sync", () => {
     expect(docs.get("chunk~s1~1")?.deleted).toBeFalsy();
     expect(docs.has("chunk~s1~2")).toBe(true);
   });
+
+  it("reports a change from another device that an edit here replaced, and work too large to sync", async () => {
+    const { remote } = fakeServer();
+    await a.courses.put(course("c1", { title: "First" }));
+    await syncRecords(a, "u1", remote, opts());
+    await syncRecords(b, "u1", remote, opts());
+    await b.courses.put(course("c1", { title: "Edited on b" }));
+    await syncRecords(b, "u1", remote, opts());
+    await a.courses.put(course("c1", { title: "Edited on a" }));
+    const round = await syncRecords(a, "u1", remote, opts());
+    expect(round.replaced).toEqual([{ kind: "course", ref: "c1" }]);
+    await a.courses.put(course("huge", { title: "x", unitTitle: "u".repeat(RECORD_BODY_MAX.course) }));
+    expect((await syncRecords(a, "u1", remote, opts())).tooLarge).toEqual([{ kind: "course", ref: "huge" }]);
+  });
 });
