@@ -97,6 +97,11 @@ describe("tutor verdicts", () => {
     expect(isAnswerTurn("check", [], "1/2 + 1/2 gives 1")).toBe(true);
     expect(isAnswerTurn("check", [], "Is x = 5 right?")).toBe(true);
   });
+  it("counts working written in words in Check my work (MD-434)", () => {
+    for (const m of ["five plus two is seven", "x equals six", "I did ten minus three then divided by two", "x squared plus two x", "two plus two is equal to four"]) expect(isAnswerTurn("check", [], m)).toBe(true);
+    for (const m of ["I added them up", "one moment please", "a plus point is that I tried", "what is five plus two?", "Does x equal six?"]) expect(isAnswerTurn("check", [], m)).toBe(false);
+    expect(isAnswerTurn("check", [], "Is it true that x equals six?")).toBe(true);
+  });
   it("counts a Quiz me reply only after the tutor has asked, and not in other modes", () => {
     expect(isAnswerTurn("quiz", [], "To isolate the variable")).toBe(false);
     expect(isAnswerTurn("quiz", [{ role: "user" }, { role: "tutor" }], "To isolate the variable")).toBe(true);

@@ -36,3 +36,14 @@ export function isBadReply(reply: string, question: string, context: string): bo
   const known = new Set([...content(question), ...content(context)]);
   return mine.filter((w) => known.has(w)).length === 0;
 }
+
+/**
+ * The text a reply is checked against: the passages it cites ("[P3]"), since a reply that rests on a passage must share words
+ * with that passage. With no citation (or a label that was not sent) it is every passage sent, which is what a general-knowledge
+ * answer can still share words with. Checking against all 32 passages of a whole course would let nearly any reply through.
+ */
+export function contextFor(reply: string, sent: readonly { label: string; passage: { text: string } }[]): string {
+  const cited = new Set([...reply.matchAll(/\[(P\d+)\]/gi)].map((m) => m[1]!.toUpperCase()));
+  const chosen = sent.filter((s) => cited.has(s.label.toUpperCase()));
+  return (chosen.length > 0 ? chosen : sent).map((s) => s.passage.text).join(" ");
+}

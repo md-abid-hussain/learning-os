@@ -160,10 +160,29 @@ export function setAudioStore(next: AudioStore | null): void {
   current = next;
 }
 
-/** A unit that is gone from this device takes its saved audio (lessons and overviews) with it. Never throws: a failure here must not hold up what deleted the unit. */
-export async function removePackAudio(packId: string): Promise<void> {
+const otherStores = new Map<string, AudioStore>();
+
+/**
+ * The audio cache that belongs to one database (a person's own, or a group workspace's: `<database name>-audio`). The open one
+ * is `getAudioStore()`; another workspace's is opened on its own, so a pack's audio is looked for where it was saved.
+ */
+export function audioStoreFor(dbName: string): AudioStore {
+  if (dbName === activeDbName()) return getAudioStore();
+  let store = otherStores.get(dbName);
+  if (!store) {
+    store = typeof indexedDB === "undefined" ? new MemoryAudioStore() : new DexieAudioStore(new AudioDb(`${dbName}-audio`));
+    otherStores.set(dbName, store);
+  }
+  return store;
+}
+
+/**
+ * A unit that is gone from this device takes its saved audio (lessons and overviews) with it, from the cache of the database the
+ * unit lived in (`dbName`, the open one when left out). Never throws: a failure here must not hold up what deleted the unit.
+ */
+export async function removePackAudio(packId: string, dbName?: string): Promise<void> {
   try {
-    await getAudioStore().removePack("device", packId);
+    await (dbName === undefined ? getAudioStore() : audioStoreFor(dbName)).removePack("device", packId);
   } catch {
     /* the audio stays until the next clean-up; nothing else depends on it */
   }
