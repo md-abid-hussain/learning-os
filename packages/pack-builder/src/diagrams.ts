@@ -186,8 +186,11 @@ export function validateMermaid(input: string): DiagramCheck {
   if (!MERMAID_HEADERS.test(first)) return fail("The diagram must start with a supported type such as flowchart TD, sequenceDiagram or mindmap.");
   const lower = text.toLowerCase();
   if (text.includes("%%{")) return fail("Mermaid directives (%%{ ... }) are not allowed.");
-  // Statements can follow a ";" on the same line, so these are matched anywhere, not only at the start of a line.
-  if (/\bclick\b|\bcallback\b|(?:^|;)\s*links?\b/im.test(text)) return fail("click handlers, callbacks and links are not allowed.");
+  // Statements can follow a ";" on the same line, so they are matched there too. Only statements count: the words "click" or "link" inside a label are fine.
+  if (/(?:^|[;\t])\s*(?:click|callback|links?)\b/im.test(text)) return fail("click handlers, callbacks and links are not allowed.");
+  // `@{ ... }` is shape metadata that can carry URLs and icons; url() in classDef or style loads a resource.
+  if (text.includes("@{")) return fail("Shape metadata (@{ ... }) is not allowed.");
+  if (/url\s*\(/.test(lower)) return fail("url() is not allowed.");
   if (/\/\/|javascript:|data:|vbscript:/.test(lower)) return fail("Links and URLs are not allowed.");
   if (/\bhref\b|<script|securitylevel/.test(lower)) return fail("The diagram contains a link, script or security setting.");
   if (/<(?!br\s*\/?>)[a-zA-Z/!]/.test(text)) return fail("HTML tags are not allowed (only <br>).");
