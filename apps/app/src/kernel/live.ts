@@ -28,8 +28,13 @@ export function announce(message: string) {
  * A notice about the person's own work that they must be able to read: shown as a toast that stays long enough to read and can be
  * closed, and spoken by the toast's own polite region (so it is not also sent to `announce`). For what is lost or not sent, not for chatter.
  */
-export function notify(message: string) {
-  toast(message, { duration: 15_000 });
+export function notify(message: string, options: { duration?: number; id?: string } = {}) {
+  toast(message, { duration: options.duration ?? 15_000, ...(options.id ? { id: options.id } : {}) });
+}
+
+/** Take a notice back (the download toast, when the download stops). */
+export function dismissNotice(id: string) {
+  toast.dismiss(id);
 }
 
 /**

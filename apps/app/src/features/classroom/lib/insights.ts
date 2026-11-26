@@ -42,7 +42,7 @@ export async function loadProgress(db: Firestore, workspaceId: string, packId: s
 }
 
 export const LEVEL_NAME = ["Not started", "Introduced", "Practising", "Secure", "Mastered"] as const;
-/** A concept is weak when at least half of the batch is below this level (Practising). */
+/** A concept is weak when at least half of the batch is below this level (Practising), and only once someone has practised: with no activity nothing is weak. */
 export const WEAK_BELOW_LEVEL = 2;
 export const ACTIVE_WINDOW_MS = 7 * 86_400_000;
 
@@ -102,7 +102,7 @@ export function computeInsights(args: { concepts: { id: string; title: string }[
     averageLevel: levels.length > 0 ? levels.reduce((a, b) => a + b, 0) / levels.length : null,
     concepts: concepts.map((c, i) => {
       const belowCount = rows.filter((r) => (r.cells[i] ?? 0) < WEAK_BELOW_LEVEL).length;
-      return { id: c.id, title: c.title, belowCount, weak: total > 0 && belowCount * 2 >= total };
+      return { id: c.id, title: c.title, belowCount, weak: started > 0 && belowCount * 2 >= total };
     }),
     rows: rows.map(({ uid, name, cells, attempts, correct }) => ({ uid, name, cells, attempts, correct })),
   };
