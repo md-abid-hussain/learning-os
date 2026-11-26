@@ -29,6 +29,7 @@ export const MODE_INFO: Record<TutorMode, { label: string; hint: string; instruc
     hint: "Marks your working step by step",
     instruction:
       "The learner gives you their working. Mark it step by step against the passages: say what is right, and point at the FIRST wrong step. " +
+      "Quote their steps exactly as they wrote them; never restate a step they did not write. " +
       "Do not rewrite the whole solution. Ask them to try that step again.",
   },
 };

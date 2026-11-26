@@ -1878,7 +1878,7 @@ Shared rules for every screen in this wave:
 | shadcn/ui | `pnpm dlx shadcn@latest add card input field label toggle-group button empty dialog drawer select textarea input-group badge tooltip`. Hand-built: citation chip (link), DictationField mic, RunBadge variants (on saved AI text). |
 
 **Layout regions**
-- Desktop: page head "Notes" with the privacy line and primary "New note" (plus icon). Toolbar row: search field (320 px) and "Group by" segmented control. Then one section per concept (h2 concept title) with note cards: highlighted text in the reading face with the mark background (when the note has a highlight), the learner's note text, and a row with the citation chip and the date.
+- Desktop: page head "Notes" with the privacy line and primary "New note" (plus icon). Toolbar row: search field (320 px). Then one collapsible section per course (h2 course title, with the count), units inside it, with note cards: highlighted text in the reading face with the mark background (when the note has a highlight), the learner's note text, and a row with the citation chip and the date.
 - Phone: reached from More in the bottom dock (More is current). Title "Notes", then the list or the empty state. "New note" sits under the title (not drawn).
 
 **Components**: Card, TextField (search), Segmented control, Button, citation chip (Link), EmptyState, Dialog, Sheet, RunBadge (only on saved AI text), Dock.
@@ -1887,31 +1887,30 @@ Shared rules for every screen in this wave:
 
 | State | Trigger | What shows (exact copy in quotes) |
 |---|---|---|
-| By concept | Default | Sections per concept. |
-| Newest | "Newest" chosen | One list, newest first, each card shows its concept name (new). |
-| Empty | No notes | EmptyState: heading "No notes yet", text "Highlight text while you learn, or add a note to any concept. Teachers don't see your notes.", primary "Open Learn". |
+| By course | Default (and the only grouping: a "Group by" control was dropped, search covers finding) | One collapsed section per course; opening it lists its units and their notes, newest first. |
+| Empty | No notes | EmptyState: heading "No notes yet", text "Highlight text while you learn, or add a note to any concept. Teachers don't see your notes.", primary "Open Study". |
 | No search results | Search with no match | "No notes match “<query>”." (new, not on a board). |
 | Saved AI text | Note saved from an explanation ("Save to notes") | The saved text keeps a small RunBadge with where it originally ran (new, follows the "every AI result" rule). |
-| New note | "New note" | Dialog (Sheet on phone) with a concept Select and the "New note" TextArea with mic, "Save note" (new, reusing the Learn panel copy). |
+| New note | "New note" | An inline form under the page head (no Dialog: it is one field) with the "New note" TextArea, an optional Unit select and "Save note". Escape or Cancel closes it and returns focus to "New note". |
 
 **Copy**
-- Subtitle "Your highlights and notes. Teachers in this workspace don't see them."; button "New note"; search placeholder and label "Search notes"; "Group by" options "By concept", "Newest".
+- Subtitle "Your highlights and notes. Teachers in this workspace don't see them."; button "New note"; search placeholder and label "Search notes".
 - Sample: section "Stroke volume", highlight "end-diastolic volume minus end-systolic volume", note "Jug analogy: what's in the glass is the stroke volume.", chip "Slide 12", "Yesterday". Section "Preload and the Frank–Starling law", note "Preload = stretch before contraction. Ask Dr Ali about the link to venous return.", chip "Slide 13", "Monday".
 
 **Keyboard**
-- Tab order: New note, search, Group by, then each card's citation chip.
+- Tab order: New note, search, then each course section and each card's actions.
 - Search filters as you type; Escape clears the search.
 - Citation chip opens the Learn route for that concept scrolled to the cited paragraph, with the source panel (S5.6) open.
-- New note dialog: focus moves to the concept Select; Escape closes it and returns focus to "New note".
+- New note form: focus moves to the text area; Escape closes it and returns focus to "New note".
 
 **Acceptance criteria**
-- [ ] Notes are read from and written to local storage first and sync to `users/{uid}/notes`; the screen works fully offline.
+- [ ] Notes are read from and written to local storage first and sync to the person's own account as `note` records (`users/{uid}/records`); the screen works fully offline.
 - [ ] Notes are never written to any workspace document; a teacher account cannot read them (rules test).
 - [ ] The privacy line ("Teachers in this workspace don't see them." / "Teachers don't see your notes.") is always visible on desktop and in the empty state on phone, and never promises more than that.
-- [ ] "Open Learn" opens the last concept the learner read, or the first concept of their first pack.
+- [ ] "Open Study" opens Study (Today's queue and units). Each note's "Open" goes to its concept in Learn, scrolled to the highlight.
 - [ ] Live region: search results update as the learner types and the result count is announced politely.
 - [ ] Highlights keep the mark background and are not colour alone (the card also says it is a highlight to screen readers: "Highlight: …").
-- [ ] The New note dialog is a shadcn `dialog` (Radix) on desktop and tablet and a Sheet on phone. In both, focus stays inside it and the app behind it can't be reached by Tab or a screen reader. Focus returns to "New note" on close.
+- [ ] The New note form is inline (not modal), so the page stays reachable. Focus returns to "New note" on close.
 - [ ] Under `pointer: coarse` cards' actions, buttons and segmented options are at least 44 px, and citation chips have a 44 px hit area from a pseudo-element.
 - [ ] Phone: Notes is reached from More. Reflow: at 320 px wide there is no horizontal page scroll and the search field shrinks to the column.
 

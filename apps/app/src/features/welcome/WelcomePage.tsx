@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { FAQ, FEATURES, STEPS } from "./content";
 import { markEntered } from "./entered";
 import { HeroOmnibar } from "./HeroOmnibar";
+import { DeviceCheck } from "./DeviceCheck";
 import { RouteDemo } from "./RouteDemo";
 
 /** The front door: outside the shell. Choosing guest or sign in records `los.entered` so `/` opens Home from then on. */
@@ -115,6 +116,9 @@ export function Component() {
               </article>
             </InView>
           </div>
+          <InView className="mt-4 rounded-card border border-line bg-surface p-6">
+            <DeviceCheck />
+          </InView>
           <InView className="mt-4 rounded-card border border-line bg-surface p-6">
             <div className="grid items-center gap-6 md:grid-cols-2">
               <p className="text-body text-ink-2">Every AI call goes through one Kernel built on Firebase AI Logic, and the route chip tells you where each answer ran.</p>

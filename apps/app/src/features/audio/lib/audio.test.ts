@@ -207,7 +207,8 @@ describe("audio chunks", () => {
       }),
       { numRuns: 40 },
     );
-  });
+    // Each run compresses and hashes through async browser streams; a full parallel run on a loaded machine has taken past the 5 s default.
+  }, 60_000);
 
   it("finds a missing, swapped or damaged piece before anything plays", async () => {
     const file = new Uint8Array(1_800_000).fill(9);
