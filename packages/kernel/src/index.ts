@@ -12,3 +12,4 @@ export * from "./codeChecks";
 export * from "./search";
 export * from "./rerank";
 export * from "./context";
+export * from "./deviceSession";
