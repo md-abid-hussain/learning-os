@@ -5,12 +5,13 @@ import { cn } from "@/lib/utils";
 import { Benchmark } from "./ui/Benchmark";
 import { Compare } from "./ui/Compare";
 import { DeviceTab } from "./ui/DeviceTab";
+import { RouteLegend } from "./ui/RouteLegend";
 import { UsageTab } from "./ui/UsageTab";
 
 const TABS = [
-  { id: "usage", label: "Usage", blurb: "Where your AI ran, how fast, and what the device kept off the cloud." },
-  { id: "compare", label: "Compare", blurb: "One prompt, on the device and in the cloud, side by side." },
-  { id: "benchmark", label: "Benchmark", blurb: "The same tasks on both paths: marking, explaining, hints and search." },
+  { id: "usage", label: "Usage", blurb: "Where your AI ran, and how fast." },
+  { id: "compare", label: "Compare", blurb: "One prompt, both ways, side by side." },
+  { id: "benchmark", label: "Benchmark", blurb: "Marking, explaining, hints and search on both." },
   { id: "device", label: "Device", blurb: "Is this device ready to tutor offline?" },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
@@ -26,6 +27,7 @@ export function Component() {
       <Reveal as="header" className="flex flex-col gap-2">
         <h1 className="font-serif text-h2 sm:text-h1">Lab</h1>
         <p className="text-body text-ink-2">{current.blurb}</p>
+        <RouteLegend />
       </Reveal>
       <div role="tablist" aria-label="Lab" className="flex flex-wrap gap-1.5">
         {TABS.map((t) => (
