@@ -27,7 +27,9 @@ export function cleanMermaidSvg(svg: string): string | null {
   if (!out) return null;
   const css = [...out.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)].map((m) => m[1]).join("\n");
   // CSS escapes and entities can spell url( or @import without writing it, so any is refused along with the loaders themselves.
-  if (/\\|&#|&[a-z]+;/i.test(css)) return null;
+  // DOMPurify writes ">" in a stylesheet as &gt; (Mermaid uses child selectors), so those three are read back first.
+  const plainCss = css.replace(/&(?:gt|lt|amp|quot);/g, " ");
+  if (/\\|&/.test(plainCss)) return null;
   if (/@import|@font-face|image-set\(|src\s*\(|cross-fade\(|-webkit-image-set|url\(\s*['"]?(?!#)|expression\(|behavior\s*:|-moz-binding|javascript:|<script/i.test(css + out.replace(/<style[\s\S]*?<\/style>/gi, ""))) return null;
   return out;
 }

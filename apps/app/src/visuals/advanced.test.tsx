@@ -247,6 +247,10 @@ describe("mermaid output cleaning", () => {
     }
     expect(cleanMermaidSvg(SVG('<g><rect width="1" height="1"/><text>ok</text></g>'))).toContain("<text>ok</text>");
   });
+  it("keeps Mermaid's own child-selector CSS", () => {
+    const out = cleanMermaidSvg(SVG("<style>.labelText > tspan{fill:#000}</style><g><rect width=\"1\" height=\"1\"/></g>"));
+    expect(out).toContain("<rect");
+  });
   it("refuses CSS that hides a loader behind an escape or an entity", () => {
     for (const css of ["@import url(//evil.test/x.css)", ".a{background:u\\72l(https://evil.test/p.png)}", ".a{background:image-set('https://evil.test/p.png' 1x)}", "@font-face{font-family:x;src:url(https://evil.test/f.woff)}", ".a{fill:&#117;rl(https://evil.test)}", ".a{behavior:url(x.htc)}"])
       expect(cleanMermaidSvg(SVG(`<style>${css}</style><rect/>`)), css).toBeNull();
