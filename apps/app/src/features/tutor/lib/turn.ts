@@ -2,6 +2,8 @@ import { planContext, type ContextPlan, type Env, type Task, type TutorMode } fr
 import { findCycle, VisualEnvelopeSchema, CardsBlockSchema, CodeBlockSchema, FlowBlockSchema, GeometryBlockSchema, MermaidBlockSchema, PlotBlockSchema, SIM_SPECS, SimBlockSchema, QuizBlockSchema, StepsBlockSchema, TableBlockSchema, ChartBlockSchema, type Passage } from "@learning-os/schema";
 import { z } from "zod";
 import { lightSchema } from "@/features/course/lib/syllabus";
+import { isEnglish } from "@/kernel/tutor/tutorTasks";
+import { languageName } from "@/lib/language";
 import type { Sent } from "@/features/library/lib/ask";
 
 export const MODE_INFO: Record<TutorMode, { label: string; hint: string; instruction: string }> = {
@@ -51,6 +53,8 @@ export interface TurnInput {
   web: boolean;
   /** The rolling summary of what came before `history`, when the thread has one. */
   summary?: string;
+  /** The language to answer in (a base code). Absent or English: nothing changes. Another language needs the cloud. */
+  language?: string;
 }
 
 export function buildTurnTask(input: TurnInput): Task {
@@ -64,8 +68,10 @@ export function buildTurnTask(input: TurnInput): Task {
     urgency: "interactive",
     // A turn that cannot run is refused at once with a plain message (see `cannotRunReason`), never held in the queue.
     queueIfOffline: false,
+    // On-device answers are in English: another language goes to the cloud (the Kernel's `non-english` need).
+    ...(input.language && !isEnglish(input.language) ? { needs: ["non-english" as const] } : {}),
     ...(input.web ? { searchGrounding: true } : {}),
-    system: `${BASE}\n${MODE_INFO[input.mode].instruction}${input.web ? "\nThe web switch is on: you may use Google Search, and say when a claim comes from the web." : ""}\nCourse: ${input.courseTitle ?? "everything the student has added"}.${weak}`,
+    system: `${BASE}${input.language && !isEnglish(input.language) ? `\nWrite your whole answer in ${languageName(input.language)}, the language of the course.` : ""}\n${MODE_INFO[input.mode].instruction}${input.web ? "\nThe web switch is on: you may use Google Search, and say when a claim comes from the web." : ""}\nCourse: ${input.courseTitle ?? "everything the student has added"}.${weak}`,
     scope: { tokens, kind: input.sent.length > 24 ? "whole" : "passages" },
     scopeTrace: { passageIds: input.sent.map((s) => s.passage.id), sourceIds: [...new Set(input.sent.map((s) => s.source.id))], tokens, kind: input.sent.length > 24 ? "whole" : "passages" },
     parts: [{ type: "text", text: `PASSAGES\n${passages || "(none matched)"}\n\n${input.summary ? `EARLIER IN THIS CONVERSATION (summary)\n${input.summary.slice(0, 1200)}\n\n` : ""}${history ? `CONVERSATION SO FAR\n${history}\n\n` : ""}STUDENT\n${input.question}${input.sent.length > 0 ? "\n\n(Cite the passages you use as [P1], [P2], right after each claim.)" : ""}` }],
@@ -82,6 +88,8 @@ export interface PlanInput {
   threadTokens: number;
   /** Tokens of the rolling summary, when the thread has one: with it the thread no longer has to move to the cloud for being long. */
   summaryTokens?: number;
+  /** The language of the answer: another language than English needs the cloud, which changes whether the turn can run. */
+  language?: string;
 }
 
 /**
@@ -89,8 +97,10 @@ export interface PlanInput {
  * the allowance used up, or a workspace that keeps answers on the device). The tutor does not queue a turn: nothing would show
  * its answer when it ran, so promising "it will wait" would be false. Null when the plan can run.
  */
-export function cannotRunReason(plan: Pick<ContextPlan, "target" | "decision">, env: Pick<Env, "online" | "device">): string | null {
+export function cannotRunReason(plan: Pick<ContextPlan, "target" | "decision">, env: Pick<Env, "online" | "device">, language?: string): string | null {
   if (plan.target !== null) return null;
+  // Another language than English needs the cloud, so the device model is not the reason: say what is.
+  if (language && !isEnglish(language) && !env.online) return `You are offline, and answers in ${languageName(language)} need the cloud. Ask again when you are back online.`;
   const device = env.device === "downloading" ? "the on-device model is still downloading" : env.device === "unavailable" ? "this browser has no on-device model" : "the on-device model is not ready";
   const d = plan.decision;
   if (d.action === "reject" && d.code === "CLOUD_LIMIT_REACHED") return `Cloud answers are paused for now and ${device}, so the tutor cannot answer yet.`;
@@ -103,7 +113,7 @@ export function cannotRunReason(plan: Pick<ContextPlan, "target" | "decision">, 
 /** The one place the shape of a turn is decided: retrieve a few passages (device) or give the whole course (cloud). It only reads numbers. */
 export function planTurn(input: PlanInput): ContextPlan {
   return planContext(
-    { kind: "tutor.turn", mode: input.mode, scope: { tokens: input.scopeTokens, kind: "passages" } },
+    { kind: "tutor.turn", mode: input.mode, scope: { tokens: input.scopeTokens, kind: "passages" }, ...(input.language && !isEnglish(input.language) ? { needs: ["non-english" as const] } : {}) },
     input.env,
     {
       scopeTokens: input.scopeTokens,

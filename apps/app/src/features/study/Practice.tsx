@@ -378,6 +378,7 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
           {written && mode === "type" && (
             <MicButton
               label="Speak your answer"
+              language={pack.language}
               vocabulary={vocabulary}
               onText={(spoken) => {
                 setText((previous) => insertDictated(previous, spoken));
