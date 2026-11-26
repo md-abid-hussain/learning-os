@@ -1,13 +1,13 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { numbersMatch, parseNumber } from "./numeric";
+import { lastCodeNumber, numbersMatch, parseNumber, reconcileWithSandbox } from "./numeric";
 
 describe("parseNumber: the forms people write", () => {
   it.each([
     // signs
-    ["-4", -4], ["−4", -4], ["+4", 4], ["x = -7", -7], ["(−2.5) m", -2.5], ["x-5", 5], ["10-5", 10], ["3 - 4", 3],
+    ["-4", -4], ["−4", -4], ["+4", 4], ["x = -7", -7], ["(−2.5) m", -2.5], 
     // thousands and decimal separators
-    ["1,234", 1234], ["1,234,567", 1234567], ["1,234.5", 1234.5], ["1.234,5", 1234.5], ["1.234.567", 1234567], ["1 234 567", 1234567],
+    ["1,234", 1234], ["1,50,000", 150000], ["12,34,567.5", 1234567.5], ["₹1,00,000", 100000], ["1,234,567", 1234567], ["1,234.5", 1234.5], ["1.234,5", 1234.5], ["1.234.567", 1234567], ["1 234 567", 1234567],
     ["1 234", 1234], ["1'234", 1234], ["3,5", 3.5], ["0,25", 0.25], ["1.234", 1.234], ["1,2345", 1.2345], [".5", 0.5], ["-.5", -0.5], ["5.", 5],
     // units
     ["9.8 m/s^2", 9.8], ["9.8 m/s²", 9.8], ["120 km/h", 120], ["3.5 m/s", 3.5], ["about 7 apples", 7], ["$1,200", 1200],
@@ -24,7 +24,7 @@ describe("parseNumber: the forms people write", () => {
     expect(parseNumber(text)).toBeCloseTo(expected, 9);
   });
 
-  it.each(["", "none", "x = y", "1/0", "1.5/0", "1e999", "1 1/0", ".."])("finds no number in %j", (text) => {
+  it.each(["2x + 3", "x - 3", "x-5", "10-5", "3 - 4", "3 + 4", "2x", "3 x 4", "5 * 2", "", "none", "x = y", "1/0", "1.5/0", "1e999", "1 1/0", ".."])("finds no number in %j", (text) => {
     expect(parseNumber(text)).toBeUndefined();
   });
 });
@@ -97,7 +97,26 @@ describe("numbersMatch", () => {
       expect(numbersMatch(a, b, tol)).toBe(numbersMatch(b, a, tol));
       expect(numbersMatch(a, a, tol)).toBe(true);
     }), { numRuns: 300 });
+    expect(numbersMatch(6.67e-11, 1e-12, 1e-3)).toBe(false);
+    expect(numbersMatch(1.6e-19, 9.1e-31, 1e-3)).toBe(false);
+    expect(numbersMatch(6.67e-11, 6.67e-11 * 1.0001, 1e-3)).toBe(true);
     expect(numbersMatch(NaN, NaN, 0.1)).toBe(false);
     expect(numbersMatch(Infinity, Infinity, 0.1)).toBe(false);
+  });
+});
+
+describe("the code sandbox's number", () => {
+  const ok = (output: string) => ({ output, outcome: "ok" });
+  it("reads the last printed number of the last successful run", () => {
+    expect(lastCodeNumber([ok("12\n"), ok("steps...\n3.5\n")])).toBe(3.5);
+    expect(lastCodeNumber([ok("7"), { output: "Traceback", outcome: "error" }])).toBe(7);
+    expect(lastCodeNumber([ok("done")])).toBeUndefined();
+    expect(lastCodeNumber([])).toBeUndefined();
+  });
+  it("prefers the sandbox over the model's report and flags a disagreement", () => {
+    expect(reconcileWithSandbox(5, 5.0000001)).toEqual({ value: 5.0000001, conflict: false });
+    expect(reconcileWithSandbox(5, 6)).toEqual({ value: 6, conflict: true });
+    expect(reconcileWithSandbox(undefined, 6)).toEqual({ value: undefined, conflict: false });
+    expect(reconcileWithSandbox(5, undefined)).toEqual({ value: 5, conflict: false });
   });
 });

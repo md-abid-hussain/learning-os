@@ -122,7 +122,7 @@ export function fixtureReply(options: FixtureOptions = {}) {
         const runs = options.codeRuns ?? 1;
         return {
           text: JSON.stringify({ value, unit: "units" }),
-          codeExecutions: Array.from({ length: runs }, () => ({ code: "print(4*3)", output: "12", outcome: "ok" as const })),
+          codeExecutions: Array.from({ length: runs }, () => ({ code: "print(4*3)", output: typeof value === "number" ? String(value) : "12", outcome: "ok" as const })),
         };
       }
       return new Error("The fixture model got a prompt it does not know.");
