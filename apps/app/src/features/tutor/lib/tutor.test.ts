@@ -6,6 +6,10 @@ import { passagesOfPack, restrictToPinned } from "./material";
 import { buildTurnTask, tidyFlows, MODE_INFO, planTurn, recentHistory, visualTask, VisualAnswerSchema, VISUAL_KINDS, type VisualKind } from "./turn";
 import deviceWaterCycle from "./fixtures/device-water-cycle-flow.json";
 import devicePaging from "./fixtures/device-paging-flow-capital-ids.json";
+import deviceHierarchyExtra from "./fixtures/device-hierarchy-extra-key.json";
+import deviceHierarchyDangling from "./fixtures/device-hierarchy-dangling-edge.json";
+import deviceBigCycle from "./fixtures/device-bigcycle-duplicate-ids.json";
+import deviceComparisonGarbled from "./fixtures/device-comparison-garbled.txt?raw";
 
 const pack = PackSchema.parse(linear);
 const env = { platform: "web" as const, online: true, device: "ready" as const, deviceSpeed: "fast" as const, policyDeviceOnly: false, cloudBudgetExhausted: false };
@@ -87,10 +91,8 @@ describe("a loop drawn by the device model", () => {
   it("changes only a flow whose fault is a loop", () => {
     const line = { type: "flow", layout: "dag", nodes: [{ id: "a", label: "A", kind: "step" }, { id: "b", label: "B", kind: "step" }], edges: [{ from: "a", to: "b" }] };
     expect(tidyFlows({ v: 1, blocks: [line] })).toEqual({ v: 1, blocks: [line] });
-    const bad = { ...line, edges: [{ from: "a", to: "zzz" }] };
-    expect(VisualAnswerSchema.safeParse({ v: 1, blocks: [bad] }).success).toBe(false); // an unknown node is still refused
     expect(tidyFlows("text")).toBe("text");
-    expect(tidyFlows({ v: 1, blocks: [null, 3] })).toEqual({ v: 1, blocks: [null, 3] });
+    expect(tidyFlows({ v: 1, blocks: [null, 3] })).toEqual({ v: 1, blocks: [null] }); // one block is asked for, so only the first is kept
   });
   it("reads ids written as A or 'Step 1' and drops made-up links, as the device model wrote them", () => {
     const flow = { type: "flow", layout: "dag", nodes: [{ id: "A", label: "Start", link: { unitId: "x y" } }, { id: "Step 1", label: "Next", kind: "end" }], edges: [{ from: "A", to: "Step 1" }] };
@@ -107,10 +109,32 @@ describe("a loop drawn by the device model", () => {
     expect(VisualEnvelopeSchema.safeParse(devicePaging).success).toBe(false);
     expect(VisualAnswerSchema.safeParse(devicePaging).success).toBe(true);
   });
-  it("still refuses what it cannot tidy: markup in a label, or an edge to a node that is not there", () => {
+  it("reads what else the device writes: extra keys, an unknown kind or layout, extra blocks, an arrow to a node that was never drawn", () => {
+    expect(VisualEnvelopeSchema.safeParse(deviceHierarchyExtra).success).toBe(false);
+    expect(VisualAnswerSchema.safeParse(deviceHierarchyExtra).success).toBe(true);
+    expect(VisualEnvelopeSchema.safeParse(deviceHierarchyDangling).success).toBe(false);
+    expect(VisualAnswerSchema.safeParse(deviceHierarchyDangling).success).toBe(true);
+    const odd = { type: "flow", layout: "spiral", color: "red", nodes: [{ id: "a", label: "A", kind: "process", x: 1 }, { id: "b", label: "B" }], edges: [{ from: "a", to: "b", weight: 2 }, { from: "b", to: "ghost" }] };
+    const r = VisualAnswerSchema.safeParse({ v: 1, blocks: [odd, odd] });
+    expect(r.success).toBe(true);
+    if (r.success) {
+      expect(r.data.blocks).toHaveLength(1);
+      expect(r.data.blocks[0]).toMatchObject({ type: "flow", layout: "dag", nodes: [{ id: "a", kind: "step" }, { id: "b" }], edges: [{ from: "a", to: "b" }] });
+    }
+  });
+  it("still refuses what it cannot tidy: markup in a label, or ids that collapse into one", () => {
     const base = { type: "flow", layout: "dag", nodes: [{ id: "a", label: "<script>x</script>" }], edges: [] };
     expect(VisualAnswerSchema.safeParse({ v: 1, blocks: [base] }).success).toBe(false);
-    expect(VisualAnswerSchema.safeParse({ v: 1, blocks: [{ ...base, nodes: [{ id: "a", label: "A" }], edges: [{ from: "a", to: "b" }] }] }).success).toBe(false);
+    expect(VisualAnswerSchema.safeParse(deviceBigCycle).success).toBe(false); // "A" and "a" collapse to one id: which one an arrow means is unknown
+  });
+  it("draws what is left of a garbled answer (a node whose id swallowed a fragment of JSON): only arrows between drawn nodes remain", () => {
+    const r = VisualAnswerSchema.safeParse(JSON.parse(deviceComparisonGarbled));
+    expect(r.success).toBe(true);
+    if (r.success) {
+      const b = r.data.blocks[0] as unknown as { nodes: { id: string }[]; edges: { from: string; to: string }[] };
+      const ids = new Set(b.nodes.map((n) => n.id));
+      expect(b.edges.every((e) => ids.has(e.from) && ids.has(e.to))).toBe(true);
+    }
   });
   it("asks the model to use a radial layout for a loop and to leave out links", () => {
     const ask = visualTask("diagram", "The water cycle.", "water cycle?").parts[0];

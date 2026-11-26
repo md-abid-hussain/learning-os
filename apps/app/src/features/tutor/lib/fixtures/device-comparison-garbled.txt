@@ -1,0 +1,10 @@
+{"v":1,"blocks":[
+{"type":"flow","nodes":[{"id":"N1","label":"Start","kind":"start"},{"id":"N2","label":"TCP Features","kind":"concept"},{"id":"N3","label":"TCP: Connection-Oriented","kind":"unit","detail":"Handshake, reliable delivery, congestion control"},{"id":"N4","label":"TCP Use Case","kind":"unit","detail":"Web pages, email"},{"id":"id \"N5\",\"label\":\"UDP Features\",\"kind\":\"concept\"},{"
+  ,"label":"UDP: Connectionless","kind":"unit","detail":"Sends datagrams, no handshake, no ordering, no retransmission"},{"id":"N6","label":"UDP Use Case","kind":"unit","detail":"Live video, games, DNS"},{"id":"N7","label":"Comparison","kind":"decision"},{"id":"N8","label":"Main Takeaway","kind":"end","detail":"TCP (Reliable) vs. UDP (Fast/Light)"}],"edges":[{"from":"N1","to":"N2"},{"from":"N2","to":"N3"},{"from":"N3","to":"N4"},{"from":"N2","to":"N5"},{"from":"N5","to":"N6"},{"from":"N4","to":"N7"},{"from":"N6","to":"N7"},{"from":"N7","to":"N8"}]
+},
+{"type":"flow","nodes":[{"id":"C1","label":"TCP Course","kind":"unit","detail":"Connection-oriented"},{"id":"C2","label":"UDP Course","kind":"unit","detail":"Connectionless"},{"id":"C3","label":"TCP Benefits","kind":"concept","detail":"Ordered, reliable delivery"},{"id":"C4","label":"UDP Benefits","kind":"concept","detail":"Faster, lighter"}]
+,"edges":[{"from":"C1","to":"C3"},{"from":"C2","to":"C4"},{"from":"C3","to":"C6"},{"from":"C4","to":"C6"}]
+},
+{"type":"flow","nodes":[{"id":"E1","label":"TCP Usage","kind":"unit","detail":"Web pages"},{"id":"E2","label":"UDP Usage","kind":"unit","detail":"Live video, games, DNS"}]
+,"edges":[{"from":"E1","to":"E8"},{"from":"E2","to":"E8"}]
+}]}
