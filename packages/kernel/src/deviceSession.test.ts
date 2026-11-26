@@ -49,3 +49,38 @@ describe("a device session that will not start", () => {
     expect(sleeps).toEqual([]);
   });
 });
+
+describe("a device that will not start, where the task may move", () => {
+  const movable: Task = { kind: "explain", parts: [{ type: "text", text: "hi" }] };
+
+  function setupMovable(env: Parameters<typeof testEnv>[0] = {}) {
+    const modes: string[] = [];
+    const adapter = createFakeAdapter((req) => {
+      modes.push(req.mode);
+      return req.mode === "ONLY_ON_DEVICE" || req.mode === "PREFER_ON_DEVICE" ? sessionError() : { text: "cloud answer", source: "cloud" };
+    });
+    const kernel = createKernel({ adapter, env: () => testEnv(env), queue: memoryQueue(), limits: { buckets: false, retry: false }, sleep: async () => undefined });
+    return { kernel, modes };
+  }
+
+  it("is answered once in the cloud after the retry, and the trace says why", async () => {
+    const { kernel, modes } = setupMovable();
+    const result = await kernel.run(movable);
+    if (result.status !== "done") throw new Error("expected done");
+    expect(result.text).toBe("cloud answer");
+    expect(modes.filter((m) => m !== "ONLY_IN_CLOUD")).toHaveLength(2); // the device, tried twice
+    expect(modes.filter((m) => m === "ONLY_IN_CLOUD")).toHaveLength(1);
+    expect(result.trace).toMatchObject({ target: "cloud", plannedTarget: "device", fellBack: true, reason: "escalated-device-start" });
+  });
+
+  it.each([
+    ["a device-only workspace", { policyDeviceOnly: true }],
+    ["being offline", { online: false }],
+    ["the cloud allowance used up", { cloudBudgetExhausted: true }],
+  ])("keeps the plain sentence with %s, and never calls the cloud", async (_name, env) => {
+    const { kernel, modes } = setupMovable(env);
+    const failure = await kernel.run(movable).catch((e: unknown) => e);
+    expect(failure).toBeInstanceOf(DeviceSessionError);
+    expect(modes.every((m) => m !== "ONLY_IN_CLOUD")).toBe(true);
+  });
+});

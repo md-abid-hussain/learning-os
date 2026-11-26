@@ -79,6 +79,8 @@ function baseReasonSentence(trace: Pick<Trace, "target" | "reason" | "needs">): 
       return "Started in the cloud, but the cloud did not answer, so this device answered instead.";
     case "escalated-no-first-word":
       return "Started on this device, then moved to the cloud because the device took too long to begin.";
+    case "escalated-device-start":
+      return "The model on this device could not start, so the cloud answered.";
   }
 }
 
