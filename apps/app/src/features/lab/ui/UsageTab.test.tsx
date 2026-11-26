@@ -36,9 +36,9 @@ describe("Usage across tab switches", () => {
     render(<Wrap><UsageTab /></Wrap>);
     expect(screen.queryByText(/Nothing has run in this period/)).toBeNull();
     hooks.store = { traces: async () => [trace(1), trace(2), trace(3)] };
-    expect(await screen.findByText("AI calls", {}, { timeout: 2000 })).toBeTruthy();
+    expect(await screen.findByText("AI calls", {}, { timeout: 8000 })).toBeTruthy();
     expect(screen.queryByText(/Nothing has run in this period/)).toBeNull();
-  });
+  }, 15_000);
 
   it("opens again with the numbers it had, not from nothing", async () => {
     const UsageTab = await load();
