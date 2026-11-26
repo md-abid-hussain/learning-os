@@ -50,4 +50,8 @@ describe("long paths", () => {
     expect(long.width).toBeLessThanOrEqual(MAX_LR_WIDTH);
     expect(long.nodes[7]!.y).toBeGreaterThan(long.nodes[0]!.y);
   });
+  it("runs top to bottom when asked to, even for a short chain", async () => {
+    const { layoutFlow } = await import("./flowLayout");
+    expect(layoutFlow(chain(3), "TB").direction).toBe("TB");
+  });
 });
