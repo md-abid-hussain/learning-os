@@ -440,7 +440,8 @@ export function createKernel(options: KernelOptions): Kernel {
         try {
           return await paced();
         } catch (again) {
-          throw isDeviceSessionError(again) ? new DeviceSessionError({ cause: again }) : again;
+          // Text that reached the person on the second try is theirs to keep: the error then stays what it was and nothing is moved.
+          throw isDeviceSessionError(again) && firstChunkMs === null ? new DeviceSessionError({ cause: again }) : again;
         }
       }
     };
@@ -463,6 +464,13 @@ export function createKernel(options: KernelOptions): Kernel {
           })
         : { value: decision.target === "device" ? await pacedWithSessionRetry() : await paced(), attempts: 1 };
     } catch (error) {
+      if (error instanceof DeviceSessionError && decision.target === "device" && movedFrom === undefined) {
+        // The device could not start, even after the retry. Where the task may move (online, within the allowance, not device-only)
+        // it runs once in the cloud and the trace says why; otherwise the person gets the plain sentence.
+        const moved = cloudError !== undefined ? { escalate: false as const } : canEscalate(task, "device-start-failed");
+        if (!moved.escalate || task.signal?.aborted) throw error;
+        return execute(task, moved.decision, onChunk, decision, reportable);
+      }
       if (!(error instanceof NoFirstWord)) {
         // The cloud call failed for good (retries, if any, are used up): a device-capable task answers once on the device.
         const home = movedFrom === undefined && (task.escalation === undefined || decision.reason === "device-too-slow") && firstChunkMs === null && !task.signal?.aborted && !isAbortError(error) ? deviceInstead(task, decision) : null;

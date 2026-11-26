@@ -612,13 +612,14 @@ addEventListener("online", () => {
 addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && state.online) void drainQueue();
 });
+/** What is said when the connection drops: only claim on-device tutoring when the model is there to do it. */
+export function offlineAnnouncement(phone: boolean, device: DeviceStatus): string {
+  return phone || device !== "ready" ? "You're offline. Reading, cards and multiple-choice practice still work." : "You're offline. On-device tutoring still works.";
+}
+
 addEventListener("offline", () => {
   set({ online: false });
-  announce(
-    isPhoneDevice
-      ? "You're offline. Reading, cards and multiple-choice practice still work."
-      : "You're offline. On-device tutoring still works.",
-  );
+  announce(offlineAnnouncement(isPhoneDevice, state.device));
 });
 
 /**

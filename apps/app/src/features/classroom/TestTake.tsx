@@ -15,7 +15,7 @@ import { InkAnswer } from "@/features/study/ui/InkAnswer";
 import { getKernel, useRuntime } from "@/kernel/runtime";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
-import { finishAttempt, lockAttempt, rememberReview, saveAnswer, setFlag, startAttempt, syncAttempt, testQuestions } from "./exam/attempt";
+import { ANSWER_MAX, finishAttempt, lockAttempt, rememberReview, saveAnswer, setFlag, startAttempt, syncAttempt, testQuestions } from "./exam/attempt";
 import { markWrittenOnDevice } from "./exam/deviceMarking";
 import { getExamStore, type Attempt, type StoredTest } from "./exam/local";
 import { resultsReleased, scoreTest, submittedNote, weakestConcept } from "./exam/scoring";
@@ -76,10 +76,17 @@ ${answer}` : answer);
           }}
         />
       ) : (
-        <label className="flex flex-col gap-1 text-small font-medium">
-          Your answer
-          <textarea rows={rows} value={value} onChange={(e) => onChange(e.target.value)} className={className} />
-        </label>
+        <div className="flex flex-col gap-1">
+          <label className="flex flex-col gap-1 text-small font-medium">
+            Your answer
+            <textarea rows={rows} value={value} maxLength={ANSWER_MAX} onChange={(e) => onChange(e.target.value)} className={className} />
+          </label>
+          {value.length >= ANSWER_MAX * 0.9 && (
+            <span role="status" className="text-caption text-ink-2">
+              {value.length >= ANSWER_MAX ? "That is the longest answer that can be kept." : `${ANSWER_MAX - value.length} characters left.`}
+            </span>
+          )}
+        </div>
       )}
     </div>
   );
@@ -119,9 +126,9 @@ export function Component() {
   const { testId = "" } = useParams();
   const [params] = useSearchParams();
   const classId = params.get("c") ?? "";
-  const { user } = useAuth();
+  const { user, status: authStatus } = useAuth();
   const uid = user?.uid ?? "";
-  const load = useTest(classId, testId, uid);
+  const load = useTest(classId, testId, uid, authStatus === "ready");
   const { online } = useRuntime();
   useTitle(load.status === "ready" ? load.test.title : "Test");
   const home = `/classroom?c=${classId}`;
@@ -271,7 +278,7 @@ function Run({ test, questions, language, uid, online, home, classId }: { test: 
       const weakest = weakestConcept(questions, score);
       return (
         <Card>
-          <h1 className="font-serif text-h2">Your result</h1>
+          <h1 className="font-serif text-h3">Your result</h1>
           <p className="font-serif text-h1 tabular-nums" aria-label={`${score.earned} out of ${score.available}`}>{score.earned} <span className="text-body text-ink-2">out of {score.available}</span></p>
           <div><Chip tone="outline">{Object.keys(attempt.review).length > 0 ? "Reviewed by your teacher" : "Marked exactly"}</Chip></div>
           {weakest && <p className="text-small">Weakest: {weakest.replace(/-/g, " ")}.</p>}
@@ -293,12 +300,12 @@ function Run({ test, questions, language, uid, online, home, classId }: { test: 
     const onDevice = attempt.hadLocalModel === true;
     const written = questions.some((q) => kindOf(q) === "written");
     const sent = attempt.synced ? "Your answers are sent to your teacher." : "Your answers are saved on this device. Your teacher gets everything when you are back online.";
-    const how = !written ? "They are marked now." : onDevice ? "Multiple-choice answers are marked now. Written answers get a provisional mark here, and your teacher confirms them." : "Multiple-choice answers are marked now. Your teacher marks the written ones.";
+    const how = !written ? "They are marked now." : onDevice ? "Multiple-choice answers are marked now. Written ones get a provisional mark here, which your teacher confirms." : "Multiple-choice answers are marked now. Your teacher marks the written ones.";
     return (
       <Card>
         <h1 className="flex items-center gap-2 font-serif text-h3"><CircleCheck aria-hidden className="size-5 text-success" /> Submitted</h1>
         {marking ? <p role="status" className="text-small text-ink-2">Checking against the rubric on this device</p> : <p className="text-small">{sent} {how}</p>}
-        {onDevice && written && !marking && <div><Chip tone="device">On this device</Chip></div>}
+        {onDevice && written && !marking && <div><Chip tone="device">Marked on this device</Chip></div>}
         <p className="text-caption text-ink-2">{submittedNote({ now, closesAt: test.closesAt, showResults: test.showResults }, score, when(test.closesAt))}</p>
         <div><Button asChild size="sm" variant="outline"><Link to={home}>Back to the class</Link></Button></div>
       </Card>

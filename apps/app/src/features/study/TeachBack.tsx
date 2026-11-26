@@ -489,7 +489,7 @@ function TeachBackScreen({ conceptId }: { conceptId: string }) {
       )}
 
       <footer className="border-t border-line pt-4">
-        <Button asChild variant="ghost" size="sm">
+        <Button asChild variant="ghost" size="sm" className="h-auto min-h-8 max-w-full whitespace-normal py-1 text-left">
           <Link to={back}>
             <ArrowLeft aria-hidden="true" className="size-4" /> Back to {concept.title}
           </Link>
