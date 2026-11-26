@@ -55,8 +55,13 @@ describe("extractJson", () => {
   it("finds the answer inside an array the prose opened, but not inside a rejected object", () => {
     const hasScore = (v: unknown) => typeof v === "object" && v !== null && "score" in v;
     expect(extractJson('![ {"score":1} ]', hasScore)).toEqual({ score: 1 });
-    expect(extractJson('Grade [ {"score":1}, {"other":2} ] done', hasScore)).toEqual({ score: 1 });
     expect(extractJson('Grade: {"x":1,"detail":{"score":1}}', hasScore)).toEqual({ x: 1, detail: { score: 1 } });
+    // Only a wrapper around one object is searched: no element of a longer or nested array is offered as the answer.
+    expect(extractJson('Per item: [ {"score":0.2}, {"score":0.9} ]', hasScore)).toEqual([{ score: 0.2 }, { score: 0.9 }]);
+    const single = (v: unknown) => Array.isArray(v) && v.length === 1;
+    expect(extractJson("Order: [[2,1],[3]] done", single)).toEqual([[2, 1], [3]]);
+    const big = JSON.stringify(Array.from({ length: 70 }, (_, k) => ({ k })));
+    expect(extractJson(`Ex ${big} final {"score":1}`, hasScore)).toEqual({ score: 1 });
   });
 
   it("detects an output cut off before it closed", () => {
