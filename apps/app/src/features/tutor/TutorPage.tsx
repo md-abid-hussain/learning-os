@@ -24,6 +24,7 @@ import { VisualBlocks } from "@/visuals/VisualBlocks";
 import { useLiveQuery } from "dexie-react-hooks";
 import { dedupeCitations, stripCitationMarks } from "@/features/library/lib/ask";
 import { useAnnounceStream } from "@/kernel/live";
+import { showOfflineNotice } from "./lib/notice";
 import { useTutor, type StoredMessage } from "./lib/useTutor";
 import { MODE_INFO, VISUAL_KINDS, type VisualKind } from "./lib/turn";
 import { scopeSentence } from "./lib/scope";
@@ -184,7 +185,7 @@ export function Component() {
           submit();
         }}
       >
-        {device !== "ready" && <OfflineNotice doing="Answering from the cloud" then="Ask again when you are back online." />}
+        {showOfflineNotice(device, tutor.pending?.phase) && <OfflineNotice doing="Answering from the cloud" then="Ask again when you are back online." />}
         <label htmlFor="tutor-q" className="sr-only">
           Message the tutor
         </label>
