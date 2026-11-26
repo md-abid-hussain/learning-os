@@ -6,6 +6,7 @@ import { db } from "@/data/db";
 import { loadProfiles, loadPromptSet } from "@/kernel/packBuilderData";
 import { getKernel, getModelRoutes, runTask } from "@/kernel/runtime";
 import { publishJobWait } from "@/jobs/waits";
+import { languageName } from "@/lib/language";
 import { updateUnit } from "./store";
 
 /** Pack Builder checkpoints in the device database: a reload or a pause resumes at the last finished section, nothing is redone. */
@@ -31,7 +32,8 @@ export async function writeBrief(course: Course, unit: Unit, enrich: boolean, si
     `Course: ${course.title}${course.term ? ` (${course.term})` : ""}\nUnit: ${unit.title}${unit.weeks ? ` (${unit.weeks})` : ""}\n` +
     `${topics.length ? `Topics the syllabus lists: ${topics.join("; ")}\n` : ""}` +
     `\nCover each topic: what it is, how it works, the key terms, one or two worked examples with numbers where the subject has them, and the common mistakes. ` +
-    `Plain paragraphs and short lists, about 1200 to 1800 words. Be accurate; if you are unsure of something, leave it out.`;
+    `Plain paragraphs and short lists, about 1200 to 1800 words. Be accurate; if you are unsure of something, leave it out.` +
+    (course.language && course.language !== "en" ? `\n\nWrite the whole brief in ${languageName(course.language)}.` : "");
   const result = await runTask({
     kind: enrich ? "web.search" : "pack.outline",
     ...(enrich ? { searchGrounding: true } : { needs: ["long-output" as const] }),
@@ -116,7 +118,7 @@ export function createUnitBuildHandler(deps: UnitBuildDeps = defaultUnitBuildDep
       const outcome: BuildOutcome =
         existing && existing.status !== "complete" && existing.status !== "complete-with-flags"
           ? await builder.resume(packId, sources, { signal: ctx.signal, retry: "failed" })
-          : await builder.start({ sources, buildId: packId, signal: ctx.signal, options: { title: unit.title, packId, profile, subject: course.title, level: "University", language: "en", tier: "standard", steps: { diagrams: true, verify: false } } });
+          : await builder.start({ sources, buildId: packId, signal: ctx.signal, options: { title: unit.title, packId, profile, subject: course.title, level: "University", language: course.language ?? "en", tier: "standard", steps: { diagrams: true, verify: false } } });
       publishJobWait(ctx.job.id, undefined);
       if (ctx.signal.aborted) return "stopped";
       if (outcome.status === "paused") throw new Error(pausedWhy(outcome.state.pauseReason));

@@ -11,6 +11,7 @@ import { Chip } from "@/components/ui/chip";
 import { ResultChip } from "@/features/route";
 import { announce } from "@/kernel/live";
 import { trackedKernel } from "@/kernel/runtime";
+import { langAttrs } from "@/lib/language";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
 import { hintHasWrongSum, hintTask, tidyHint, type CriterionStatus } from "./lib/grading";
@@ -259,7 +260,7 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
   const grading = grader.ui;
   return (
     <section aria-label="Question" className="flex flex-col gap-5">
-      <div className="rounded-sheet border border-line bg-surface p-6 shadow-card sm:p-8">
+      <div {...langAttrs(pack.language)} className="rounded-sheet border border-line bg-surface p-6 shadow-card sm:p-8">
         <div className="mb-3 flex items-center gap-2">
           <Chip tone="outline">{question.type === "mcq" ? "Choose one" : question.type === "numeric" ? "Number" : "Written"}</Chip>
         </div>

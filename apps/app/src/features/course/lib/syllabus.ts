@@ -1,6 +1,8 @@
 import { CourseSchema, type Course, type FlowBlock, type Unit } from "@learning-os/schema";
 import type { Task } from "@learning-os/kernel";
 import { z } from "zod";
+import { isEnglish } from "@/kernel/tutor/tutorTasks";
+import { baseLanguage, detectLanguage } from "@/lib/language";
 import { detectExams, isExamTitle } from "./exams";
 
 /**
@@ -59,6 +61,8 @@ export function syllabusTask(text: string, today: string): Task {
   return {
     kind: "syllabus.parse",
     urgency: "interactive",
+    // The on-device model reads English only: a syllabus in another language is read in the cloud.
+    ...(isEnglish(detectLanguage(text)) ? {} : { needs: ["non-english" as const] }),
     schema: syllabusJsonSchema(),
     system:
       "You read a student's course syllabus or semester plan and return its structure as JSON only. " +
@@ -103,6 +107,8 @@ export interface DraftCourse {
   exams: Course["exams"];
   /** Unit id to the ids it builds on (kept apart from `Unit`, which the schema does not give prerequisites). */
   deps: Record<string, string[]>;
+  /** The language the course is taught in: found from the pasted text, and changed on the review screen. */
+  language: string;
 }
 
 /**
@@ -118,6 +124,8 @@ export function toDraftCourses(raw: SyllabusDraft, source?: { text: string; toda
     }),
   };
   const found = source ? detectExams(source.text, source.today) : [];
+  // The course is taught in the language the syllabus is written in, until the learner says otherwise on the review screen.
+  const language = source ? detectLanguage(source.text) : "en";
   const ids = uniqueIds(draft.courses.map((c) => c.title), "c-");
   return draft.courses.map((c, ci) => {
     const unitIds = uniqueIds(c.units.map((u) => u.title), "u-");
@@ -147,7 +155,7 @@ export function toDraftCourses(raw: SyllabusDraft, source?: { text: string; toda
     // With several courses a date in the text cannot be told apart by course, so detection fills in only for one.
     const extra = draft.courses.length === 1 ? found.filter((f) => !fromModel.some((e) => e.date === f.date)).map((f) => ({ unitIds: unitIds.slice(), date: f.date, label: f.label })) : [];
     const exams = [...fromModel, ...extra].sort((a, b) => a.date.localeCompare(b.date));
-    return { id: ids[ci]!, title: c.title, ...(draft.term && !sameText(draft.term, c.title) ? { term: draft.term } : {}), units, exams, deps };
+    return { id: ids[ci]!, title: c.title, ...(draft.term && !sameText(draft.term, c.title) ? { term: draft.term } : {}), units, exams, deps, language };
   });
 }
 
@@ -176,6 +184,8 @@ export function toCourse(d: DraftCourse, now: number, buildPrefs: Course["buildP
     id: d.id,
     title: d.title,
     ...(d.term ? { term: d.term } : {}),
+    // English is the absence of a language, so an English course is stored exactly as before.
+    ...(baseLanguage(d.language) !== "en" ? { language: baseLanguage(d.language) } : {}),
     units: d.units.map((u, i) => ({ ...u, order: i })),
     exams: d.exams,
     roadmap: buildRoadmap(d),

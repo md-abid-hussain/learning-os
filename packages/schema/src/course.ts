@@ -61,6 +61,8 @@ export const CourseSchema = z
     id: EntityId,
     title: Title,
     term: z.string().max(60).optional(),
+    /** The language the course is taught in (a BCP-47 base code, "hi"). Absent means English. Units are built, and the tutor answers, in it. */
+    language: z.string().regex(/^[a-z]{2,3}$/).optional(),
     units: z.array(UnitSchema).max(COURSE_LIMITS.units),
     exams: z.array(z.strictObject({ unitIds: z.array(EntityId).min(1).max(COURSE_LIMITS.units), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), label: z.string().max(80).optional() })).max(COURSE_LIMITS.exams).default([]),
     /** A `flow` visual block of units and prerequisites. */

@@ -123,3 +123,31 @@ describe("when the cloud does not answer", () => {
     await screen.findByText(/Found 2 courses/);
   });
 });
+
+describe("the course language", () => {
+  const HINDI = "ऑपरेटिंग सिस्टम। सप्ताह 1 से 2: प्रक्रियाएँ और थ्रेड। शेड्यूलर वह हिस्सा है।";
+
+  it("is found from the text, offered on the review screen, and saved on the course; English leaves nothing stored", async () => {
+    renderIt();
+    const box = screen.getByRole("textbox");
+    await userEvent.type(box, "Operating Systems weeks 1-4 processes scheduling"+String.fromCharCode(10)+"Databases SQL");
+    await userEvent.click(screen.getByRole("button", { name: "Read it" }));
+    await screen.findByText(/Found 2 courses/);
+    const first = screen.getByRole("region", { name: "Operating Systems" });
+    expect((within(first).getByLabelText("Language") as HTMLSelectElement).value).toBe("en");
+    await userEvent.selectOptions(within(first).getByLabelText("Language"), "de");
+    expect(within(first).getByText("Uses the cloud")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Looks right" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add and build" }));
+    await waitFor(async () => expect(await db.courses.count()).toBe(2));
+    const rows = await db.courses.toArray();
+    expect(rows.find((r) => r.id === "c-operating-systems")!.course!.language).toBe("de");
+    expect(rows.find((r) => r.id === "c-databases")!.course!.language).toBeUndefined();
+  });
+
+  it("says a syllabus in another language is read in the cloud, before it is read", async () => {
+    renderIt();
+    await userEvent.type(screen.getByRole("textbox"), HINDI);
+    expect(screen.getByText(/Written in Hindi: read in the cloud/)).toBeTruthy();
+  });
+});

@@ -18,6 +18,7 @@ import { explainTask } from "@/kernel/tutor/tutorTasks";
 import { useAnnounceStream } from "@/kernel/live";
 import { useKernelRun } from "@/kernel/useKernelRun";
 import { storage } from "@/kernel/storage";
+import { langAttrs } from "@/lib/language";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
 import { AskSheet } from "./AskSheet";
@@ -191,7 +192,7 @@ export function Component() {
 
   return (
     <div className="touch-44 flex flex-col gap-6">
-      <div ref={readerRef} className="flex max-w-[720px] flex-col gap-6">
+      <div ref={readerRef} {...langAttrs(pack.language)} className="flex max-w-[720px] flex-col gap-6">
         <Reveal as="header" className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-2 text-small text-ink-2">
             <span>
