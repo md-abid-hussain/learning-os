@@ -4,7 +4,7 @@ This tour shows the one thing the product is built around: hybrid inference. Eve
 
 ## Before you start (three minutes, once)
 
-**Open the hosted app:** https://learning-os-ai.web.app in desktop Chrome 158 or later. No account is needed: choose **Continue as guest**. A guest workspace opens with three real, built study units (Linear equations, the Gettysburg Address, Software testing strategy), so there is something to study at once.
+**Open the hosted app:** https://learning-os-ai.web.app in desktop Chrome 158 or later. No account is needed: choose **Continue as guest**. A guest workspace opens with three real, built study units (Linear equations, the Gettysburg Address, Software testing strategy), so there is something to study at once. A guest's work stays on this device and is not uploaded.
 
 ### Turn on the on-device model (Gemma 4 in Chrome)
 
@@ -37,7 +37,7 @@ When the top-bar control says the device is ready, step 3 and the offline step b
 
 **4. Run the other way (30 s).** On an answer, use **Run on the cloud** (or **Run on this device**, whichever is the other path); the same task runs there and you can compare the two answers. The same action is on each row of **Recent calls** in the route sheet. Running it the other way does not change your saved preference.
 
-**5. Go offline (60 s).** Open DevTools, Network, set **Offline** (or turn on airplane mode). The route control changes to its offline state. Ask the tutor again: with the model ready, the answer still arrives, from the device. Work that needs the cloud, such as building a course, waits in a queue and resumes when you go back online. The app shell itself also opens offline once installed.
+**5. Go offline (60 s).** Open DevTools, Network, set **Offline** (or turn on airplane mode). The route control changes to its offline state. Ask the tutor again: with the model ready, the answer still arrives, from the device. Work that needs the cloud, such as building a course, says you are offline and waits in a queue, resuming when you go back online. The app shell itself also opens offline once installed.
 
 **6. A device-only class (60 s).** Open **Classroom**, create or open a class you own, and expand **Policy**. Turn on **Keep AI on devices**, save, then open that class's course and ask the tutor something. The chip says it ran on the device because the workspace keeps learner input on the device; if the device is not ready, the task waits instead of going to the cloud. The same panel sets a daily cloud limit per learner and who may share by link.
 
@@ -50,6 +50,7 @@ When the top-bar control says the device is ready, step 3 and the offline step b
 ## If something does not work
 
 - Cloud arm shows an error: the cloud call needs App Check to accept your browser. Reload and retry; if it keeps failing, tell the team (the app says it could not reach the cloud, and the on-device arm still works).
+- The cloud does not answer in the tutor, Learn, Practice marking or hints, or Teach-back (blocked, or no first word within about 20 seconds): with the device model ready, the screen says the cloud did not answer and the device answers instead, with a Device chip. Work only the cloud can do shows its error.
 - Sign-in: guests need nothing. To keep work across devices, sign in with Google or an email link from **Account**.
 - The device arm says it was skipped: the model is not ready; see Lab, Device.
 - On-device answers are in English only; other languages go to the cloud and the app says so.
