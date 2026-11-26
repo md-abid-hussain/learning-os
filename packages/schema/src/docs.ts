@@ -457,6 +457,10 @@ export const PackVersionDocSchema = z
     questionCount: boundedInt(0, 20000),
     chunkIds: z.array(z.string().regex(/^[a-z0-9][a-z0-9_-]{0,63}$/)).max(LIMITS.chunkIds),
     conceptIndex: z.array(z.unknown()).max(LIMITS.conceptIndex),
+    /** What this version was called when it was published, so an older version downloads with its own title, level and language. */
+    title: z.string().min(1).max(LIMITS.title).optional(),
+    level: z.string().min(1).max(LIMITS.profileField).optional(),
+    language: z.string().min(2).max(16).optional(),
     checksum: sha256Hex().optional(),
     publishedAt: TimestampValueSchema.optional(),
     retiredAt: TimestampValueSchema.optional(),
