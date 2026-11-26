@@ -37,6 +37,14 @@ describe("extractJson", () => {
     expect(extractJson('```json\n{"a":[{"b":1},{"b"\n')).toBeUndefined();
   });
 
+  it("with an accept check, returns the last candidate that passes it, and falls back to the largest object when none does", () => {
+    const isAnswer = (v: unknown) => typeof v === "object" && v !== null && "answer" in v;
+    expect(extractJson('Example {"example":[1,2,3,4,5],"note":"long decoy"} then {"answer":1}', isAnswer)).toEqual({ answer: 1 });
+    expect(extractJson('{"answer":0} was a draft. Final: {"answer":2}', isAnswer)).toEqual({ answer: 0 });
+    expect(extractJson('Draft {"answer":0}. Final: {"answer":2}', isAnswer)).toEqual({ answer: 2 });
+    expect(extractJson('Example {"example":[1,2,3,4,5]} then {}', isAnswer)).toEqual({ example: [1, 2, 3, 4, 5] });
+  });
+
   it("detects an output cut off before it closed", () => {
     expect(looksTruncated('Grade: {"a": [1, 2')).toBe(true);
     expect(looksTruncated('{"a":1}')).toBe(false);
