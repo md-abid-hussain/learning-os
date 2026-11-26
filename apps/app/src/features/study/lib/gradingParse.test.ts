@@ -45,7 +45,8 @@ describe("grade parsing: prose around the JSON", () => {
       expect(result?.success).toBe(true);
       if (result?.success) expect(result.data.criteria.map((c) => c.id)).toEqual(rubric.criteria.map((c) => c.id));
     }), { numRuns: 400 });
-  });
+    // 400 parses with schema validation each: quick alone, but it has run past the 5 s default in a loaded full parallel run.
+  }, 30_000);
 });
 
 describe("grade parsing: duplicate and missing ids", () => {
