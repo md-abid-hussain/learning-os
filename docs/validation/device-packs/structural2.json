@@ -1,0 +1,871 @@
+{
+ "ms": 196306,
+ "pack": {
+  "schemaVersion": 1,
+  "id": "structural-analysis-i-3bg9vie9",
+  "title": "Structural Analysis I",
+  "subjectProfile": "science",
+  "subject": "Structural Analysis I",
+  "level": "University",
+  "language": "en",
+  "concepts": [
+   {
+    "id": "equilibrium-principles",
+    "title": "Equilibrium Principles",
+    "summary": "This unit covers free-body diagrams and the application of the three equations of equilibrium to determine reactions for statically determinate beams.",
+    "prerequisites": [],
+    "explanations": {
+     "simple": "Equilibrium principles help you find the forces and moments acting on a beam by using three main equations. These equations are: the sum of all horizontal forces is zero, the sum of all vertical forces is zero, and the sum of all moments about any point is zero.",
+     "standard": "This unit covers free-body diagrams and the application of the three equations of equilibrium to determine reactions for statically determinate beams. The three equations of equilibrium are: the sum of horizontal forces equals zero ($\\text{ \net} F_x = 0$), the sum of vertical forces equals zero ($\\text{ \net} F_y = 0$), and the sum of moments equal to zero ($\\text{ \net} M = 0$). These principles are used to calculate the support reactions for statically determinate beams.",
+     "deep": "This unit covers free-body diagrams and the application of the three equations of equilibrium to determine reactions for statically determinate beams. The three equations of equilibrium are: the sum of horizontal forces equals zero ($\\text{ \net} F_x = 0$), the sum of vertical forces equals zero ($\\text{ \net} F_y = 0$), and the sum of moments equal to zero ($\\text{ \net} M = 0$). These principles are used to calculate the support reactions for statically determinate beams."
+    },
+    "sourceRefs": []
+   },
+   {
+    "id": "beam-supports",
+    "title": "Beam Supports",
+    "summary": "This involves understanding different support types such as pin, roller, and fixed supports.",
+    "prerequisites": [],
+    "explanations": {
+     "simple": "Beam supports are how a beam is held up. There are three main types: pin supports, roller supports, and fixed supports.",
+     "standard": "Understanding beam supports involves identifying different types such as pin, roller, and fixed supports. These supports are fundamental when analyzing beams, as they influence the internal forces and moments within the beam. The analysis often begins by applying the three equations of equilibrium (sum of horizontal forces, sum of vertical forces, and sum of moments equal zero) to determine the reactions at the supports, which are crucial for understanding how the beam's vertical loads are distributed and how bending moments occur. Different support types restrict the movement of the beam in specific ways, leading to different reaction forces and moment distributions along the beam's length.",
+     "deep": "Understanding beam supports involves identifying different types such as pin, roller, and fixed supports. These supports are fundamental when analyzing beams, as they influence the internal forces and moments within the beam. The analysis often begins by applying the three equations of equilibrium (sum of horizontal forces, sum of vertical forces, and sum of moments equal zero) to determine the reactions at the supports, which are crucial for understanding how the beam's vertical loads are distributed and how bending moments occur. Different support types restrict the movement of the beam in specific ways, leading to different reaction forces and moment distributions along the beam's length."
+    },
+    "sourceRefs": []
+   },
+   {
+    "id": "shear-force-diagrams",
+    "title": "Shear Force Diagrams",
+    "summary": "This concept deals with drawing shear force diagrams, including applying sign conventions and handling point loads and distributed loads.",
+    "prerequisites": [],
+    "explanations": {
+     "simple": "Shear force diagrams show how the internal shear force changes along a beam. This diagram includes applying sign conventions and considering point loads and distributed loads.",
+     "standard": "Shear force diagrams are used to visualize the shear force acting along a beam. This involves applying the sign convention, where sagging is positive, and correctly handling point loads, uniformly distributed loads, and applied moments. The shear force, $V$, relates to the moment $M$ through the relation $\\frac{dV}{dx} = -w$ and $\\frac{dM}{dx} = V$. Locating the maximum bending moment is found where the shear force crosses zero.",
+     "deep": "Shear force diagrams are used to visualize the shear force acting along a beam. This involves applying the sign convention, where sagging is positive, and correctly handling point loads, uniformly distributed loads, and applied moments. The shear force, $V$, relates to the moment $M$ through the relation $\\frac{dV}{dx} = -w$ and $\\frac{dM}{dx} = V$. Locating the maximum bending moment is found where the shear force crosses zero."
+    },
+    "sourceRefs": []
+   },
+   {
+    "id": "bending-moment-diagrams",
+    "title": "Bending Moment Diagrams",
+    "summary": "These diagrams show the bending moment distribution and rely on the relationship $dM/dx = V$ to derive them, and locate maximum moment where shear crosses zero.",
+    "prerequisites": [],
+    "explanations": {
+     "simple": "Bending moment diagrams show how the bending moment changes along a beam. You can find the maximum bending moment where the shear force is equal to zero.",
+     "standard": "Bending moment diagrams illustrate the distribution of bending moment along a beam. These diagrams are derived using the relationship $dM/dx = V$, where $V$ is the shear force. The maximum bending moment in a beam is located at the point where the shear force crosses zero. The relationship is $dM/dx = V$, which means that the slope of the bending moment diagram is equal to the shear force. By locating where the shear force equals zero, you can determine the location of the maximum bending moment.",
+     "deep": "Bending moment diagrams illustrate the distribution of bending moment along a beam. These diagrams are derived using the relationship $dM/dx = V$, where $V$ is the shear force. The maximum bending moment in a beam is located at the point where the shear force crosses zero. The relationship is $dM/dx = V$, which means that the slope of the bending moment diagram is equal to the shear force. By locating where the shear force equals zero, you can determine the location of the maximum bending moment."
+    },
+    "sourceRefs": []
+   },
+   {
+    "id": "beam-stress",
+    "title": "Beam Stress",
+    "summary": "This unit examines calculating bending stress using the formula $\\forall \\text{ stress} = M y / I$ for various sections.",
+    "prerequisites": [],
+    "explanations": {
+     "simple": "To find the stress in a beam, you use the formula $\\text{stress} = \\frac{M y}{I}$. This formula helps determine how much the beam is stressed based on the bending moment ($M$), the distance from the neutral axis ($y$), and the moment of inertia ($I$).",
+     "standard": "Bending stress ($\\text{sigma}$) in a beam is calculated using the formula $\\sigma = \\frac{My}{I}$. This relationship applies to various sections of the beam. The key components in this formula are the bending moment ($M$), the distance ($y$) from the neutral axis, and the moment of inertia ($I$). Determining the moment of inertia ($I$) depends on the beam's cross-section, and the stress is checked against an allowable stress in MPa.",
+     "deep": "Bending stress ($\\text{sigma}$) in a beam is calculated using the formula $\\sigma = \\frac{My}{I}$. This relationship applies to various sections of the beam. The key components in this formula are the bending moment ($M$), the distance ($y$) from the neutral axis, and the moment of inertia ($I$). Determining the moment of inertia ($I$) depends on the beam's cross-section, and the stress is checked against an allowable stress in MPa."
+    },
+    "sourceRefs": []
+   },
+   {
+    "id": "deflection-theory",
+    "title": "Deflection Theory",
+    "summary": "This covers the moment-curvature relation and double integration methods used to find the deflection of beams.",
+    "prerequisites": [],
+    "explanations": {
+     "simple": "Deflection theory is a way to find how much a beam bends. It uses the moment-curvature relation and double integration methods to figure out the deflection.",
+     "standard": "Deflection theory covers the moment-curvature relation and double integration methods used to find the deflection of beams. The fundamental relation is $EI \\frac{d^2y}{dx^2} = M$. Deflection is determined by applying double integration to this moment-curvature relation. Standard results for deflection are provided, such as $\\frac{5wL^4}{384EI}$ for a simply supported beam under a uniform load, along with limits on deflection as a fraction of the span.",
+     "deep": "Deflection theory covers the moment-curvature relation and double integration methods used to find the deflection of beams. The fundamental relation is $EI \\frac{d^2y}{dx^2} = M$. Deflection is determined by applying double integration to this moment-curvature relation. Standard results for deflection are provided, such as $\\frac{5wL^4}{384EI}$ for a simply supported beam under a uniform load, along with limits on deflection as a fraction of the span."
+    },
+    "sourceRefs": []
+   },
+   {
+    "id": "standard-deflection-results",
+    "title": "Standard Deflection Results",
+    "summary": "Specific standard results are mentioned, such as $\\frac{5wL^4}{384 EI}$ for a simply supported beam under uniform load.",
+    "prerequisites": [],
+    "explanations": {
+     "simple": "A simple beam is when a beam is supported at its ends, allowing it to carry a load. For example, a beam supported at both ends is called simply supported.",
+     "standard": "Specific standard results are provided for different loading conditions on a simply supported beam. For instance, the deflection equation for a simply supported beam under a uniform load ($w$) is given by $\\frac{5wL^4}{384EI}$. This formula is derived from the moment-curvature relation $EI \\frac{d^2y}{dx^2} = M$ and the boundary conditions of a simply supported beam under the specified loading, which involves double integration of the governing differential equation. This standard result helps in predicting the deflection of the beam under these conditions.",
+     "deep": "Specific standard results are provided for different loading conditions on a simply supported beam. For instance, the deflection equation for a simply supported beam under a uniform load ($w$) is given by $\\frac{5wL^4}{384EI}$. This formula is derived from the moment-curvature relation $EI \\frac{d^2y}{dx^2} = M$ and the boundary conditions of a simply supported beam under the specified loading, which involves double integration of the governing differential equation. This standard result helps in predicting the deflection of the beam under these conditions."
+    },
+    "sourceRefs": []
+   },
+   {
+    "id": "trusses-analysis",
+    "title": "Trusses Analysis",
+    "summary": "This section covers idealisation, methods of joints and sections, and the identification of zero-force members in trusses.",
+    "prerequisites": [],
+    "explanations": {
+     "simple": "Trusses in structural engineering involve making simplifying assumptions about how the structure is put together, focusing on how these idealized members behave. The study covers how to break down complex truss structures into simpler parts using joint and section methods to find members that carry no internal force, known as zero-force members.",
+     "standard": "The study of trusses involves idealisation, the application of methods of joints and sections, and the identification of zero-force members. These methods allow engineers to analyze the behavior of truss structures by simplifying the complex system into manageable components. The analysis process focuses on determining the internal forces in the truss members and specifically locating the members that experience zero internal force, which are crucial for simplifying subsequent analysis.",
+     "deep": "The study of trusses involves idealisation, the application of methods of joints and sections, and the identification of zero-force members. These methods allow engineers to analyze the behavior of truss structures by simplifying the complex system into manageable components. The analysis process focuses on determining the internal forces in the truss members and specifically locating the members that experience zero internal force, which are crucial for simplifying subsequent analysis."
+    },
+    "sourceRefs": []
+   }
+  ],
+  "questions": [
+   {
+    "id": "equilibrium-principles-q-uokj9bns",
+    "conceptIds": [
+     "equilibrium-principles"
+    ],
+    "type": "mcq",
+    "stem": "Which of the following equations is used to determine the reactions for statically determinate beams?",
+    "options": [
+     "Sum of horizontal forces",
+     "Sum of vertical forces",
+     "Sum of moments equal zero",
+     "Moment equilibrium at any point"
+    ],
+    "answer": "Sum of moments equal zero",
+    "hintLadder": [
+     "Think about the condition that must be met at any equilibrium.",
+     "Start by considering the horizontal components of forces.",
+     "Examine the vertical components of forces."
+    ]
+   },
+   {
+    "id": "equilibrium-principles-q-dwxsuyvh",
+    "conceptIds": [
+     "equilibrium-principles"
+    ],
+    "type": "short",
+    "stem": "What is the purpose of a free-body diagram in the context of structural analysis?",
+    "answer": "A free-body diagram is used to represent the external forces acting on a body to solve for reactions using the three equations of equilibrium.",
+    "hintLadder": [
+     "Focus on what a free-body diagram shows regarding external forces.",
+     "Identify the forces you need to account for.",
+     "Determine how these forces relate to the overall balance."
+    ],
+    "rubric": {
+     "criteria": [
+      {
+       "id": "c1",
+       "description": "Identifies the purpose of a free-body diagram as representing external forces.",
+       "marks": 1
+      }
+     ]
+    }
+   },
+   {
+    "id": "equilibrium-principles-q-px8m2105",
+    "conceptIds": [
+     "equilibrium-principles"
+    ],
+    "type": "short",
+    "stem": "State the three equations of equilibrium used to determine reactions for a beam.",
+    "answer": "The three equations of equilibrium are the sum of horizontal forces equal to zero, the sum of vertical forces equal to zero, and the sum of moments equal to zero.",
+    "hintLadder": [
+     "Recall the three fundamental conditions for static equilibrium.",
+     "List the three types of sums that must be zero.",
+     "Relate these sums to different directions or components."
+    ],
+    "rubric": {
+     "criteria": [
+      {
+       "id": "c1",
+       "description": "States the sum of horizontal forces is equal to zero.",
+       "marks": 1
+      },
+      {
+       "id": "c2",
+       "description": "States the sum of vertical forces is equal to zero.",
+       "marks": 1
+      },
+      {
+       "id": "c3",
+       "description": "States the sum of moments is equal to zero.",
+       "marks": 1
+      }
+     ]
+    }
+   },
+   {
+    "id": "beam-supports-q-9d396x18",
+    "conceptIds": [
+     "beam-supports"
+    ],
+    "type": "mcq",
+    "stem": "Which of the following is listed as a type of support mentioned in the notes?",
+    "options": [
+     "Cantilever support",
+     "Pin support",
+     "Roller support",
+     "Simple cantilever"
+    ],
+    "answer": "Roller support",
+    "hintLadder": [
+     "Look for listings of supports in the notes.",
+     "Identify what is explicitly mentioned as a type of support.",
+     "Check the provided list against the concepts discussed."
+    ]
+   },
+   {
+    "id": "beam-supports-q-ld094tch",
+    "conceptIds": [
+     "beam-supports"
+    ],
+    "type": "short",
+    "stem": "When determining the reactions for statically determinate beams, which set of equations must be used?",
+    "answer": "The reactions are determined using the three equations of equilibrium: sum of horizontal forces, sum of vertical forces, and sum of moments equal zero.",
+    "hintLadder": [
+     "Focus on determining reactions for statically determinate beams.",
+     "Recall the set of equations required for this determination.",
+     "These equations relate to equilibrium."
+    ],
+    "rubric": {
+     "criteria": [
+      {
+       "id": "c1",
+       "description": "States that the three equations of equilibrium must be used to find the reactions.",
+       "marks": 1
+      }
+     ]
+    }
+   },
+   {
+    "id": "beam-supports-q-oeyqvnvc",
+    "conceptIds": [
+     "beam-supports"
+    ],
+    "type": "short",
+    "stem": "What is the relation between the shear force ($V$) and the bending moment ($M$) in the context of shear force and bending moment diagrams?",
+    "answer": "The relation is $dV/dx = -w$ and $dM/dx = V$.",
+    "hintLadder": [
+     "Examine the relationship between the shear force ($V$) and the bending moment ($M$).",
+     "Consider the differential relationships between them on their respective diagrams.",
+     "Identify the connection between the rate of change of shear force and the load, and the rate of change of bending moment and shear force."
+    ],
+    "rubric": {
+     "criteria": [
+      {
+       "id": "c1",
+       "description": "Correctly states the relation for the shear force derivative ($dV/dx = -w$), where $w$ is the load.",
+       "marks": 1
+      },
+      {
+       "id": "c2",
+       "description": "Correctly states the relation for the bending moment derivative ($dM/dx = V$).",
+       "marks": 1
+      }
+     ]
+    }
+   },
+   {
+    "id": "shear-force-diagrams-q-83g4ex3s",
+    "conceptIds": [
+     "shear-force-diagrams"
+    ],
+    "type": "mcq",
+    "stem": "What is the relationship between the shear force $V$ and the bending moment $M$ in the context of shear force diagrams?",
+    "options": [
+     "The shear force is zero where the bending moment is maximum.",
+     "The shear force is proportional to the rate of change of the bending moment ($dV/dx = -w$ and $dM/dx = V$).",
+     "The shear force is directly proportional to the applied load.",
+     "The shear force is constant along the beam length."
+    ],
+    "answer": "The shear force is proportional to the rate of change of the bending moment ($dV/dx = -w$ and $dM/dx = V$).",
+    "hintLadder": [
+     "Consider the relationship between the shear force $V$ and the bending moment $M$.",
+     "Examine how the shear force relates to the rate of change of the bending moment.",
+     "Focus on the relationship $dV/dx = -w$ and $dM/dx = V$."
+    ]
+   },
+   {
+    "id": "bending-moment-diagrams-q-0gnx2jbd",
+    "conceptIds": [
+     "bending-moment-diagrams"
+    ],
+    "type": "short",
+    "stem": "Where does the maximum bending moment occur?",
+    "answer": "The maximum bending moment occurs where the shear force crosses zero.",
+    "hintLadder": [
+     "Think about the relationship between shear force and bending moment.",
+     "The maximum bending moment is found where the shear force is zero.",
+     "Trace how the shear force changes along the beam to locate this point."
+    ],
+    "rubric": {
+     "criteria": [
+      {
+       "id": "c1",
+       "description": "The answer correctly identifies the location of maximum bending moment.",
+       "marks": 1
+      }
+     ]
+    }
+   },
+   {
+    "id": "beam-stress-q-yzvkgpwr",
+    "conceptIds": [
+     "beam-stress"
+    ],
+    "type": "mcq",
+    "stem": "The formula used to calculate bending stress ($\\forall \\text{ stress}$) in a beam is:",
+    "options": [
+     "$\\frac{VQ}{It}$",
+     "$\\frac{M y}{I}$",
+     "$\\frac{V Q}{I}$"
+    ],
+    "answer": "$\\frac{M y}{I}$",
+    "hintLadder": [
+     "Consider what physical quantities are involved in the formula for bending stress.",
+     "Identify the relationship between the moment, the distance, and the section modulus in the stress equation.",
+     "Think about what part of the beam's geometry is represented by the term $I$."
+    ]
+   },
+   {
+    "id": "beam-stress-q-wlcu791f",
+    "conceptIds": [
+     "beam-stress"
+    ],
+    "type": "short",
+    "stem": "State the formula for calculating bending stress ($\\forall \\text{ stress}$) using the moment ($M$), distance ($y$), and section modulus ($I$).",
+    "answer": "The bending stress is calculated using the formula $\\forall \\text{ stress} = M y / I$.",
+    "hintLadder": [
+     "Write down the expression that relates the stress to the bending moment ($M$), the distance ($y$), and the section modulus ($I$).",
+     "Focus on the components of the formula you need to substitute into the general concept.",
+     "Determine which three terms are necessary based on the problem description."
+    ],
+    "rubric": {
+     "criteria": [
+      {
+       "id": "c1",
+       "description": "Correctly states the formula for bending stress.",
+       "marks": 1
+      }
+     ]
+    }
+   },
+   {
+    "id": "beam-stress-q-frwk54ry",
+    "conceptIds": [
+     "beam-stress"
+    ],
+    "type": "short",
+    "stem": "If you are analyzing a beam section, what is the term representing the second moment of area used in the stress calculation?",
+    "answer": "The second moment of area ($I$) is used in the stress calculation $\\forall \\text{ stress} = M y / I$.",
+    "hintLadder": [
+     "In the stress formula, what specific geometric property of the beam's cross-section is represented by the denominator $I$.",
+     "Relate the term $I$ back to the concept of the section modulus.",
+     "How does this specific value facilitate the stress calculation?"
+    ],
+    "rubric": {
+     "criteria": [
+      {
+       "id": "c1",
+       "description": "Correctly identifies the term representing the second moment of area.",
+       "marks": 1
+      }
+     ]
+    }
+   },
+   {
+    "id": "deflection-theory-q-v7us47r8",
+    "conceptIds": [
+     "deflection-theory"
+    ],
+    "type": "short",
+    "stem": "What is the moment-curvature relation mentioned in the notes?",
+    "answer": "The moment-curvature relation is $EI \\frac{d^2y}{dx^2} = M$.",
+    "hintLadder": [
+     "Consider the mathematical relationship that connects moment and curvature.",
+     "Examine how the moment-curvature relation is expressed.",
+     "Identify the specific formula given for this relation."
+    ],
+    "rubric": {
+     "criteria": [
+      {
+       "id": "c1",
+       "description": "Accurately states the moment-curvature relation.",
+       "marks": 1
+      }
+     ]
+    }
+   },
+   {
+    "id": "deflection-theory-q-zp3rbhrq",
+    "conceptIds": [
+     "deflection-theory"
+    ],
+    "type": "mcq",
+    "stem": "For a simply supported beam under a uniformly distributed load $w$ over a span $L$, what is a standard result for the deflection?",
+    "options": [
+     "$y = \\frac{wL^4}{384EI}$",
+     "$y = \\frac{wL^3}{12EI}$",
+     "$y = \\frac{wL^2}{8EI}$"
+    ],
+    "answer": "$y = \\frac{wL^4}{384EI}$",
+    "hintLadder": [
+     "Think about the loading conditions specified for the beam (simply supported beam with a uniformly distributed load).",
+     "Start by looking for standard results related to deflection under these conditions.",
+     "Focus on the expression that relates deflection to load, span, and beam properties."
+    ]
+   },
+   {
+    "id": "deflection-theory-q-s6nkqwau",
+    "conceptIds": [
+     "deflection-theory"
+    ],
+    "type": "short",
+    "stem": "What are the main methods mentioned for finding the deflection of beams?",
+    "answer": "The main methods mentioned for finding the deflection of beams are the moment-curvature relation and double integration.",
+    "hintLadder": [
+     "Review the notes for the distinct techniques discussed for determining beam deflection.",
+     "Compare the methods mentioned and consider which ones are used for beams.",
+     "Focus on the two primary methods for deflection calculation."
+    ],
+    "rubric": {
+     "criteria": [
+      {
+       "id": "c1",
+       "description": "Identifies both the moment-curvature relation and double integration as methods.",
+       "marks": 1
+      }
+     ]
+    }
+   },
+   {
+    "id": "standard-deflection-results-q-r029r3x4",
+    "conceptIds": [
+     "standard-deflection-results"
+    ],
+    "type": "mcq",
+    "stem": "What is one of the standard results mentioned for the deflection of a simply supported beam under a uniform load?",
+    "options": [
+     "$\\frac{5wL^4}{384EI}$",
+     "$wL^2/8$",
+     "$EI\\frac{d^2y}{dx^2} = M$",
+     "$V = w$"
+    ],
+    "answer": "$\\frac{5wL^4}{384EI}$",
+    "hintLadder": [
+     "Think about the type of structure and loading described in the question.",
+     "Recall the standard results for deflection under a uniform load.",
+     "Focus on the specific deflection result mentioned for this case."
+    ]
+   },
+   {
+    "id": "standard-deflection-results-q-uufsp5cn",
+    "conceptIds": [
+     "standard-deflection-results"
+    ],
+    "type": "short",
+    "stem": "State the moment-curvature relation for a beam.",
+    "answer": "The moment-curvature relation is $EI \\frac{d^2y}{dx^2} = M$.",
+    "hintLadder": [
+     "Consider the relationship between the moment and the curvature of a beam.",
+     "Identify the governing equation that relates moment, curvature, and flexural rigidity.",
+     "Examine the expression involving $E$, $I$, $d^2y/dx^2$, and $M$."
+    ],
+    "rubric": {
+     "criteria": [
+      {
+       "id": "c1",
+       "description": "The answer must state the moment-curvature relation correctly.",
+       "marks": 1
+      }
+     ]
+    }
+   },
+   {
+    "id": "standard-deflection-results-q-hmnqmfex",
+    "conceptIds": [
+     "standard-deflection-results"
+    ],
+    "type": "short",
+    "stem": "What standard expression is given for the deflection of a simply supported beam under a uniform load, and what does it depend on?",
+    "answer": "The standard result is $\\frac{5wL^4}{384EI}$, which depends on $w$ (uniform load), $L$ (span length), $E$ (flexural rigidity), and $I$ (moment of inertia).",
+    "hintLadder": [
+     "What specific formula is cited as a standard result for deflection of a simply supported beam under a uniform load?",
+     "Identify the parameters that define this standard result.",
+     "Determine which factors within the formula represent the given load, span, material properties, and geometric properties."
+    ],
+    "rubric": {
+     "criteria": [
+      {
+       "id": "c1",
+       "description": "The answer must state the given standard result for deflection.",
+       "marks": 1
+      },
+      {
+       "id": "c2",
+       "description": "The answer must list the variables included in the standard result.",
+       "marks": 1
+      }
+     ]
+    }
+   },
+   {
+    "id": "trusses-analysis-q-sqgt6aq8",
+    "conceptIds": [
+     "trusses-analysis"
+    ],
+    "type": "mcq",
+    "stem": "Which of the following concepts is covered in Unit 5 of the course?",
+    "options": [
+     "Equilibrium and supports",
+     "Stress in beams",
+     "Deflection of beams",
+     "Trusses analysis"
+    ],
+    "answer": "Trusses analysis",
+    "hintLadder": [
+     "Consider the topic that is covered in Unit 5.",
+     "Focus on the specific analysis method mentioned in relation to this topic.",
+     "Think about the core subject matter of the unit."
+    ]
+   },
+   {
+    "id": "trusses-analysis-q-6mignqr1",
+    "conceptIds": [
+     "trusses-analysis"
+    ],
+    "type": "short",
+    "stem": "What elements are identified in the context of truss analysis?",
+    "answer": "Idealisation, method of joints, method of sections, and zero-force members.",
+    "hintLadder": [
+     "Identify the key components or approaches used when performing a truss analysis.",
+     "What specific modeling or cutting approaches are involved?",
+     "What is a critical concept related to the force distribution in a truss?"
+    ],
+    "rubric": {
+     "criteria": [
+      {
+       "id": "c1",
+       "description": "Identifies the idealisation, method of joints, and method of sections.",
+       "marks": 1
+      },
+      {
+       "id": "c2",
+       "description": "Identifies the identification of zero-force members.",
+       "marks": 1
+      }
+     ]
+    }
+   },
+   {
+    "id": "trusses-analysis-q-qs13c2af",
+    "conceptIds": [
+     "trusses-analysis"
+    ],
+    "type": "short",
+    "stem": "In the context of truss analysis, what is the difference between tension and compression members?",
+    "answer": "Tension members are under tensile force, and compression members are under compressive force.",
+    "hintLadder": [
+     "Distinguish between members acting in tension and those acting in compression.",
+     "Describe the type of internal force acting on a tension member versus a compression member.",
+     "Relate the force direction to the type of member."
+    ],
+    "rubric": {
+     "criteria": [
+      {
+       "id": "c1",
+       "description": "States that tension members are under tensile force.",
+       "marks": 1
+      },
+      {
+       "id": "c2",
+       "description": "States that compression members are under compressive force.",
+       "marks": 1
+      }
+     ]
+    }
+   }
+  ],
+  "workedExamples": [],
+  "diagrams": [],
+  "builtOn": "device"
+ },
+ "flags": [
+  {
+   "code": "question-dropped",
+   "message": "A written question in \"Shear Force Diagrams\" was left out: it had no marking guide."
+  },
+  {
+   "code": "question-dropped",
+   "message": "A written question in \"Shear Force Diagrams\" was left out: it had no marking guide."
+  },
+  {
+   "code": "question-dropped",
+   "message": "A written question in \"Shear Force Diagrams\" was left out: it had no marking guide."
+  },
+  {
+   "code": "question-dropped",
+   "message": "A written question in \"Shear Force Diagrams\" was left out: it had no marking guide."
+  },
+  {
+   "code": "question-dropped",
+   "message": "A multiple-choice question in \"Bending Moment Diagrams\" was left out: its answer was not one of its options."
+  },
+  {
+   "code": "question-dropped",
+   "message": "A multiple-choice question in \"Deflection Theory\" was left out: its answer was not one of its options."
+  }
+ ],
+ "runs": 25,
+ "steps": [
+  [
+   0,
+   "outline",
+   "Reading part 1 of 1"
+  ],
+  [
+   14,
+   "outline",
+   "Read part 1 of 1"
+  ],
+  [
+   14,
+   "explain",
+   "Writing: Equilibrium Principles"
+  ],
+  [
+   17,
+   "explain",
+   "Wrote: Equilibrium Principles"
+  ],
+  [
+   17,
+   "questions",
+   "Questions: Equilibrium Principles"
+  ],
+  [
+   22,
+   "questions",
+   "Questions: Equilibrium Principles"
+  ],
+  [
+   22,
+   "hints",
+   "Hints: Equilibrium Principles"
+  ],
+  [
+   26,
+   "hints",
+   "Hints: Equilibrium Principles"
+  ],
+  [
+   26,
+   "explain",
+   "Writing: Beam Supports"
+  ],
+  [
+   32,
+   "explain",
+   "Wrote: Beam Supports"
+  ],
+  [
+   32,
+   "questions",
+   "Questions: Beam Supports"
+  ],
+  [
+   43,
+   "questions",
+   "Questions: Beam Supports"
+  ],
+  [
+   43,
+   "hints",
+   "Hints: Beam Supports"
+  ],
+  [
+   79,
+   "hints",
+   "Hints: Beam Supports"
+  ],
+  [
+   79,
+   "explain",
+   "Writing: Shear Force Diagrams"
+  ],
+  [
+   84,
+   "explain",
+   "Wrote: Shear Force Diagrams"
+  ],
+  [
+   84,
+   "questions",
+   "Questions: Shear Force Diagrams"
+  ],
+  [
+   93,
+   "questions",
+   "Questions: Shear Force Diagrams"
+  ],
+  [
+   93,
+   "hints",
+   "Hints: Shear Force Diagrams"
+  ],
+  [
+   95,
+   "hints",
+   "Hints: Shear Force Diagrams"
+  ],
+  [
+   95,
+   "explain",
+   "Writing: Bending Moment Diagrams"
+  ],
+  [
+   99,
+   "explain",
+   "Wrote: Bending Moment Diagrams"
+  ],
+  [
+   99,
+   "questions",
+   "Questions: Bending Moment Diagrams"
+  ],
+  [
+   102,
+   "questions",
+   "Questions: Bending Moment Diagrams"
+  ],
+  [
+   102,
+   "hints",
+   "Hints: Bending Moment Diagrams"
+  ],
+  [
+   104,
+   "hints",
+   "Hints: Bending Moment Diagrams"
+  ],
+  [
+   104,
+   "explain",
+   "Writing: Beam Stress"
+  ],
+  [
+   108,
+   "explain",
+   "Wrote: Beam Stress"
+  ],
+  [
+   108,
+   "questions",
+   "Questions: Beam Stress"
+  ],
+  [
+   113,
+   "questions",
+   "Questions: Beam Stress"
+  ],
+  [
+   113,
+   "hints",
+   "Hints: Beam Stress"
+  ],
+  [
+   117,
+   "hints",
+   "Hints: Beam Stress"
+  ],
+  [
+   117,
+   "explain",
+   "Writing: Deflection Theory"
+  ],
+  [
+   120,
+   "explain",
+   "Wrote: Deflection Theory"
+  ],
+  [
+   120,
+   "questions",
+   "Questions: Deflection Theory"
+  ],
+  [
+   128,
+   "questions",
+   "Questions: Deflection Theory"
+  ],
+  [
+   128,
+   "hints",
+   "Hints: Deflection Theory"
+  ],
+  [
+   135,
+   "hints",
+   "Hints: Deflection Theory"
+  ],
+  [
+   135,
+   "explain",
+   "Writing: Standard Deflection Results"
+  ],
+  [
+   142,
+   "explain",
+   "Wrote: Standard Deflection Results"
+  ],
+  [
+   142,
+   "questions",
+   "Questions: Standard Deflection Results"
+  ],
+  [
+   173,
+   "questions",
+   "Questions: Standard Deflection Results"
+  ],
+  [
+   173,
+   "hints",
+   "Hints: Standard Deflection Results"
+  ],
+  [
+   183,
+   "hints",
+   "Hints: Standard Deflection Results"
+  ],
+  [
+   183,
+   "explain",
+   "Writing: Trusses Analysis"
+  ],
+  [
+   188,
+   "explain",
+   "Wrote: Trusses Analysis"
+  ],
+  [
+   188,
+   "questions",
+   "Questions: Trusses Analysis"
+  ],
+  [
+   193,
+   "questions",
+   "Questions: Trusses Analysis"
+  ],
+  [
+   193,
+   "hints",
+   "Hints: Trusses Analysis"
+  ],
+  [
+   196,
+   "hints",
+   "Hints: Trusses Analysis"
+  ],
+  [
+   196,
+   "assemble",
+   "Putting the pack together"
+  ],
+  [
+   196,
+   "assemble",
+   "Pack ready"
+  ]
+ ]
+}
