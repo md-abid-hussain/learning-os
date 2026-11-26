@@ -1,3 +1,4 @@
+import { ChevronDown } from "lucide-react";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { formatMs } from "@/features/route/model";
@@ -57,7 +58,7 @@ export function Benchmark() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex max-w-[720px] flex-col gap-3">
-        <p className="text-body text-ink-2">Runs a fixed set of tasks on both paths with the same inputs. Where the device cannot run something, it says why instead of leaving a blank. It takes a few minutes and uses the cloud.</p>
+        <p className="text-body text-ink-2">The same tasks on the device and in the cloud. Where the device cannot run one, it says why. Takes a few minutes and uses the cloud.</p>
         <div className="flex flex-wrap items-center gap-3">
           <Button onClick={() => void run()} disabled={running}>
             {running ? "Running…" : result ? "Run again" : "Run the benchmark"}
@@ -131,7 +132,15 @@ export function Benchmark() {
           )}
         </>
       )}
-      <GradingMeasure />
+      <details className="group max-w-[720px] rounded-card border border-line bg-surface">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-4 text-small font-medium [&::-webkit-details-marker]:hidden">
+          Grading measurement
+          <ChevronDown aria-hidden className="size-4 text-ink-2 transition-transform group-open:rotate-180" />
+        </summary>
+        <div className="border-t border-line p-4">
+          <GradingMeasure />
+        </div>
+      </details>
     </div>
   );
 }

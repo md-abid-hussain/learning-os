@@ -89,7 +89,7 @@ describe("syllabus to course", () => {
     await screen.findByText(/Found 2 courses/);
     await userEvent.click(screen.getByRole("button", { name: "Looks right" }));
     expect(screen.getByText(/You have 190 left today/)).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: "Add the courses and start building" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add and build" }));
     await waitFor(() => expect(enqueue).toHaveBeenCalledTimes(3));
     expect((await db.courses.toArray()).map((c) => c.id).sort()).toEqual(["c-databases", "c-operating-systems"]);
     expect(enqueue.mock.calls.map((c) => (c[0] as { kind: string }).kind)).toEqual(["unit.build", "unit.build", "unit.build"]);
@@ -101,8 +101,8 @@ describe("syllabus to course", () => {
     await userEvent.click(screen.getByRole("button", { name: "Read it" }));
     await screen.findByText(/Found 2 courses/);
     await userEvent.click(screen.getByRole("button", { name: "Looks right" }));
-    await userEvent.click(screen.getByRole("radio", { name: /build unit by unit/ }));
-    await userEvent.click(screen.getByRole("button", { name: "Add the courses" }));
+    await userEvent.click(screen.getByRole("radio", { name: /Add the courses only/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Add courses" }));
     await waitFor(async () => expect(await db.courses.count()).toBe(2));
     expect(enqueue).not.toHaveBeenCalled();
   });

@@ -198,8 +198,8 @@ export function Component() {
               Concept {index + 1} of {pack.concepts.length}
             </span>
             {prerequisites.length > 0 && (
-              <span className="inline-flex flex-wrap items-center gap-1.5">
-                · builds on
+              <span className="inline-flex w-full flex-wrap items-center gap-1.5 sm:w-auto">
+                <span aria-hidden="true" className="max-sm:hidden">·</span> Builds on
                 {prerequisites.map((p) => (
                   <Link key={p.id} to={learnPath(base, p.id)} className="rounded-full bg-surface-2 px-2.5 py-0.5 hover:bg-line">
                     {p.title}
