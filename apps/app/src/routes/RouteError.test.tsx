@@ -17,4 +17,14 @@ describe("a screen that throws", () => {
     expect(screen.getByRole("link", { name: "Go to Home" })).toBeTruthy();
     expect(screen.queryByText(/Hey developer/)).toBeNull();
   });
+
+  it("puts focus on the heading, so it is read and the buttons come next", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const Boom = () => {
+      throw new Error("chunk failed");
+    };
+    render(<RouterProvider router={createMemoryRouter([{ errorElement: <RouteError />, children: [{ path: "/", Component: Boom }] }])} />);
+    const heading = await screen.findByRole("heading", { name: "That screen didn't load" });
+    expect(document.activeElement).toBe(heading);
+  });
 });

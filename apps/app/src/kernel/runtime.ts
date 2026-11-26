@@ -13,7 +13,7 @@ import {
 } from "@learning-os/kernel";
 import { getCreditsAI, getServices, quotaRouteAll } from "@/auth/firebase";
 import { setProjectLookup } from "./routeProject";
-import { announce } from "./live";
+import { announce, notify } from "./live";
 import { isPhoneDevice } from "./platform";
 import { createFirebaseAdapter, type FirebaseAdapter } from "./firebaseAdapter";
 import { currentModels, currentPacing, loadRemoteSettings } from "./remoteSettings";
@@ -363,7 +363,7 @@ async function restoreFromDevice(): Promise<void> {
   const { adopt, drop } = partitionRestored(waiting, TAB_ID, (origin) => open?.has(origin) ?? true);
   for (const job of adopt) if (!jobs.has(job.id)) jobs.set(job.id, job);
   for (const job of drop) await store.jobs.remove(job.id);
-  if (drop.length > 0) announce(`${drop.length} Snap & Solve ${drop.length === 1 ? "question" : "questions"} from before the restart ${drop.length === 1 ? "was" : "were"} dropped. Ask again to get the answer.`);
+  if (drop.length > 0) notify(`${drop.length} Snap & Solve ${drop.length === 1 ? "question" : "questions"} from before the restart ${drop.length === 1 ? "was" : "were"} dropped. Ask again to get the answer.`);
   const seen = new Set(state.traces.map((trace) => trace.taskId));
   const restored = past.filter((trace) => !seen.has(trace.taskId));
   set({ traces: [...state.traces, ...restored].sort((a, b) => b.startedAt - a.startedAt).slice(0, 50) });
@@ -501,7 +501,7 @@ export function setSessionOwner(uid: string | null): void {
   // A queued photo that waited over a day is removed (it is the person's own material): say so, never silently.
   const expiredFor = epoch;
   kernelStore.onExpired((count) => {
-    if (expiredFor === epoch) announce(count === 1 ? "A photo waiting over a day was removed. Snap it again." : `${count} photos waiting over a day were removed. Snap them again.`);
+    if (expiredFor === epoch) notify(count === 1 ? "A photo waiting over a day was removed. Snap it again." : `${count} photos waiting over a day were removed. Snap them again.`);
   });
   void restoreFromDevice();
 }

@@ -245,6 +245,22 @@ function TeachBackScreen({ conceptId }: { conceptId: string }) {
   const busy = stage.name === "checking";
   // The first check on a device can spend a long time loading the model: say so once it has run for a while, instead of a bare wait.
   const slow = useAfter(busy, 8_000);
+  const progress =
+    stage.name !== "checking"
+      ? ""
+      : stage.cloudFailed
+        ? "The cloud didn't answer. Checking on this device…"
+        : stage.target === "cloud"
+          ? "Asking the cloud…"
+          : stage.retrying
+            ? "The model was slow to load. Trying again on this device…"
+            : slow
+              ? "Still checking on this device. The first check loads the model, so it takes longer…"
+              : "Comparing with the key points on this device…";
+  // Spoken once per change through the shell's polite region; the text itself is not a live region that mounts and unmounts.
+  useEffect(() => {
+    if (progress) announce(progress);
+  }, [progress]);
 
   return (
     <div className="flex max-w-[720px] flex-col gap-5">
@@ -328,19 +344,7 @@ function TeachBackScreen({ conceptId }: { conceptId: string }) {
         </section>
       )}
 
-      {busy && (
-        <p role="status" aria-live="polite" className="text-small text-ink-2">
-          {stage.cloudFailed
-            ? "The cloud didn't answer. Checking on this device…"
-            : stage.target === "cloud"
-            ? "Asking the cloud…"
-            : stage.retrying
-              ? "The model was slow to load. Trying again on this device…"
-              : slow
-                ? "Still checking on this device. The first check loads the model, so it takes longer…"
-                : "Comparing with the key points on this device…"}
-        </p>
-      )}
+      {busy && <p className="text-small text-ink-2">{progress}</p>}
 
       {stage.name === "queued" && (
         <section className={cn(card, "flex flex-col gap-2")} aria-live="polite">
