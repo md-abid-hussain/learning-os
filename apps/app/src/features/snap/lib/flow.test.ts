@@ -2,7 +2,7 @@ import { createKernel, type Env, type GenerateRequest, type GenerateResult, type
 import { testEnv } from "@learning-os/kernel/testing";
 import { describe, expect, it } from "vitest";
 import { MAX_HINTS, buildRead, buildSnapHint, buildSolve, buildVerify } from "./prompts";
-import { answerOf, clean, isSingleNumber, normalizeUnit, parseRead, readPhoto, solve, unitsDisagree, writeHint } from "./flow";
+import { answerOf, clean, isSingleNumber, withoutAssignment, normalizeUnit, parseRead, readPhoto, solve, unitsDisagree, writeHint } from "./flow";
 import { stateFinalAnswer } from "./leak";
 
 const QUESTION = "Solve for x: $3(x - 2) + 4 = 19$";
@@ -211,6 +211,18 @@ describe("the worked solution", () => {
     expect(words.calls).toHaveLength(1);
   });
 
+  it("checks an answer written as 'x = 7' like the bare number", async () => {
+    const { adapter } = fake((req) =>
+      req.system?.includes("solve one numeric question independently")
+        ? { text: JSON.stringify({ value: 7 }), codeExecutions: [{ code: "print(7)", output: "7", outcome: "ok" as const }] }
+        : { text: `1. Solve.
+
+Answer: x = 7`, codeExecutions: [{ code: "print(7)", output: "7", outcome: "ok" as const }] },
+    );
+    const out = await solve(kernelFor(adapter), QUESTION);
+    expect(out.status === "solution" && out.solution.check.status).toBe("confirmed");
+  });
+
   it("accepts rounding in the last digit", async () => {
     const out = await solve(kernelFor(solveFake(7.0000000001).adapter), QUESTION);
     expect(out.status === "solution" && out.solution.check.status).toBe("confirmed");
@@ -289,5 +301,17 @@ describe("units", () => {
     ["Hz", "hertz"], ["kJ", "kilojoules"], ["Pa", "pascals"], ["K", "kelvin"], ["km/h", "kph"], ["mph", "miles per hour"], ["feet", "ft"], ["unit", "units"], ["Ω", "ohms"], ["$", "dollars"], ["%", "percent"], ["m s^-1", "m/s"],
   ])("never calls %s against %s a disagreement (unknown or equal units)", (a, b) => {
     expect(unitsDisagree(a, b)).toBe(false);
+  });
+});
+
+describe("withoutAssignment", () => {
+  it("drops one leading variable so 'x = 7' counts as a number", () => {
+    for (const [given, bare] of [["x = 7", "7"], ["v=-2.5 m/s", "-2.5 m/s"], ["t_1 = 3 s", "3 s"]] as const) {
+      expect(withoutAssignment(given)).toBe(bare);
+      expect(isSingleNumber(withoutAssignment(given))).toBe(true);
+    }
+  });
+  it("leaves several answers and expressions alone", () => {
+    for (const no of ["x = 7 or x = -3", "y = 2x + 3", "x = a"]) expect(isSingleNumber(withoutAssignment(no))).toBe(false);
   });
 });

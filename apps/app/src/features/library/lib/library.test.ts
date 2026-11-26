@@ -134,4 +134,18 @@ describe("web import", () => {
     runTask.mockResolvedValue({ status: "done", text: "", groundingSources: [{ uri: "https://example.org/x" }], trace: {} });
     await expect(webSearch(ctx({ sourceId: "q1", query: "b-trees" }))).rejects.toThrow(/no answer/);
   });
+  it("fails the search with the model's own message when the call errors, and marks the source failed", async () => {
+    await addSource("q1", "search");
+    runTask.mockRejectedValue(new Error("The model returned no answer (MAX_TOKENS)."));
+    await expect(webSearch(ctx({ sourceId: "q1", query: "b-trees" }))).rejects.toThrow(/no answer \(MAX_TOKENS\)/);
+    expect((await db.sources.get("q1"))!.status).toBe("failed");
+    runTask.mockReset();
+  });
+  it("does not save a long answer that has no grounding metadata at all (MD-392)", async () => {
+    await addSource("q1", "search");
+    runTask.mockResolvedValue({ status: "done", text: words(60), trace: {} });
+    await expect(webSearch(ctx({ sourceId: "q1", query: "b-trees" }))).rejects.toThrow(/no sources/);
+    expect((await db.sourceTexts.get("q1"))?.text).toBeUndefined();
+    expect((await db.sources.get("q1"))!.status).toBe("failed");
+  });
 });

@@ -40,13 +40,45 @@ export function extractJson(text: string): unknown {
   const balanced = firstBalanced(trimmed);
   if (balanced) candidates.push(balanced);
   for (const candidate of candidates) {
-    try {
-      return JSON.parse(candidate);
-    } catch {
-      // try the next candidate
+    // The repaired text first: `JSON.parse` reads "\text" as a tab, so a plain parse can succeed and still be wrong.
+    for (const attempt of [repairLatexEscapes(candidate), candidate]) {
+      try {
+        return JSON.parse(attempt);
+      } catch {
+        // try the next one
+      }
     }
   }
   return undefined;
+}
+
+/**
+ * LaTeX commands that start with a letter JSON reads as an escape (t, f, b, n, r): "\text" would parse as a tab and "text",
+ * "\frac" as a form feed and "rac". A small device model writes the single backslash a person would; this list tells those
+ * from a real escape such as "\n" before a word.
+ */
+const LATEX_COMMANDS = new Set([
+  "text", "textbf", "textit", "textrm", "textsf", "texttt", "textstyle", "tfrac", "tbinom", "tau", "theta", "times", "to", "tan", "tanh", "top", "triangle", "therefore", "tilde", "tag",
+  "frac", "forall", "flat", "fbox", "frown",
+  "beta", "bar", "begin", "big", "Big", "bigg", "Bigg", "bigcup", "bigcap", "bigoplus", "bigotimes", "bigvee", "bigwedge", "binom", "boldsymbol", "bf", "bm", "bot", "bowtie", "bullet", "backslash", "because", "between", "beth", "breve",
+  "nabla", "neq", "ne", "ni", "notin", "not", "nu", "newline", "nolimits", "norm", "ngeq", "nleq", "nmid", "nsubseteq", "nparallel", "nexists", "nless", "ngtr", "natural", "nearrow", "nwarrow", "nrightarrow", "nleftarrow",
+  "right", "rightarrow", "Rightarrow", "rho", "rangle", "rbrace", "rbrack", "rceil", "rfloor", "rm", "rVert", "rvert", "rightleftharpoons", "rightharpoonup", "Re",
+]);
+
+/**
+ * Double the single backslash of a LaTeX command, and of any other escape JSON does not have ("\l", "\(", "\,"), so the text
+ * parses as the model meant it. Real escapes (`\`, `\"`, `\/`, `\uXXXX`, a lone `\n`) stay.
+ */
+export function repairLatexEscapes(text: string): string {
+  return text.replace(/\\(?:(\\|"|\/|u[0-9a-fA-F]{4})|([A-Za-z]+)|([\s\S]))/g, (whole, keep: string | undefined, word: string | undefined) => {
+    if (keep !== undefined) return whole;
+    if (word !== undefined) {
+      if (LATEX_COMMANDS.has(word)) return "\\" + whole;
+      // A real escape followed by text ("\nNext") stays; a word that starts with any other letter is no escape at all.
+      return /^[bfnrt]/.test(word) ? whole : "\\" + whole;
+    }
+    return "\\" + whole;
+  });
 }
 
 function firstBalanced(text: string): string | undefined {
