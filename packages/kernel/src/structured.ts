@@ -236,8 +236,8 @@ export async function runStructured<T>(kernel: Kernel, task: Task, schema: ZodTy
   const secondCheck = check(second.text, schema);
   if (secondCheck.ok) return done(secondCheck.value, true, [first, second]);
 
-  // Only a device answer is worth moving: a cloud answer that failed twice has nowhere better to go.
-  const moved = options.escalate === false || second.trace.target !== "device" ? { escalate: false as const } : kernel.canEscalate(task, "invalid-output");
+  // Only a device answer is worth moving (not one that is itself the answer after the cloud failed): a cloud answer that failed twice has nowhere better to go.
+  const moved = options.escalate === false || second.trace.target !== "device" || second.trace.reason === "cloud-failed" ? { escalate: false as const } : kernel.canEscalate(task, "invalid-output");
   if (moved.escalate) {
     const third = await runAfter(kernel, { ...task, escalation: "invalid-output" }, [first, second]);
     if (third.status === "queued") return third;
