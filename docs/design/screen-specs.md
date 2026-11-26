@@ -1549,7 +1549,7 @@ Shared rules for every screen in this wave:
 - [ ] Check is never disabled; pressing it with no answer shows "Choose an answer first." linked to the radiogroup and announced.
 - [ ] Pack hints show no RunBadge; they are pack text, not AI output.
 - [ ] Hints reveal one at a time, at most 3, and never contain the final answer (verified against pack fixtures).
-- [ ] Each hint reveal is written as a local study event and lowers that question's mastery credit.
+- [ ] Each hint revealed before the question is settled is written as a local study event and lowers that question's mastery credit. A hint asked for after the answer is graded ("Hint for my answer" under the marks) is a study aid: the answer is already written, so it is not an event.
 - [ ] A wrong answer creates a flashcard locally and shows "Added to your cards".
 - [ ] Live region: the result is announced once in a polite live region, including the correct option letter and text.
 - [ ] Status is shown with icon and word, never colour alone.
