@@ -102,7 +102,7 @@ export function Component() {
           {view.packs.map((p) => (
             <article key={p.packId} className="flex flex-col gap-3 rounded-card border border-line bg-surface p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <Link to={p.base} className="font-serif text-[24px] leading-7">
+                <Link to={p.base} className="inline-flex font-serif text-[24px] leading-7 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:items-center">
                   {p.title}
                 </Link>
                 <MasteryMeter level={p.level} />
@@ -112,7 +112,7 @@ export function Component() {
               </p>
               {p.weak.length > 0 && (
                 <details className="group">
-                  <summary className="flex w-fit cursor-pointer items-center gap-2 rounded-sm py-1 text-small font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+                  <summary className="w-fit cursor-pointer rounded-sm py-1 text-small font-medium [@media(pointer:coarse)]:py-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
                     Needs work · {Math.min(p.weak.length, 3)}
                   </summary>
                   <ul className="mt-2 flex flex-col gap-2">
