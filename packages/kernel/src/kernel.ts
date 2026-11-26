@@ -440,7 +440,8 @@ export function createKernel(options: KernelOptions): Kernel {
         try {
           return await paced();
         } catch (again) {
-          throw isDeviceSessionError(again) ? new DeviceSessionError({ cause: again }) : again;
+          // Text that reached the person on the second try is theirs to keep: the error then stays what it was and nothing is moved.
+          throw isDeviceSessionError(again) && firstChunkMs === null ? new DeviceSessionError({ cause: again }) : again;
         }
       }
     };
