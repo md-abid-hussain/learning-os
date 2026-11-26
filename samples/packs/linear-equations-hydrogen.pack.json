@@ -12,6 +12,12 @@
       "title": "Variables and algebraic expressions",
       "summary": "A variable is a letter standing for an unknown or changing number, and an expression combines numbers, variables, and operations without an equals sign. Standard notation omits the multiplication sign, such as writing $3a$ for $3 \\times a$, and translates phrases like \"more than\", \"less than\", and \"twice\" into operations.",
       "prerequisites": [],
+      "keyPoints": [
+        "A variable is a letter that stands for a number that is unknown or can change.",
+        "An expression puts numbers, variables and math signs together and has no equals sign.",
+        "The times sign is left out: 3a means 3 times a.",
+        "Words tell which sign to use: \"more than\" means add, \"less than\" means subtract, \"twice\" means multiply by 2."
+      ],
       "explanations": {
         "simple": "Sometimes we do not know a number yet. Or the number can change. We use a letter, like $a$ or $x$, to stand for that number. That letter is called a **variable**.\n\nWhen we put numbers, variables, and math signs like $+$ or $-$ together, we make an **expression**. For example, $3a - 4$ is an expression. An expression has no equals sign.\n\nHere are two handy rules:\n- We leave out the $\\times$ sign. So $3a$ means $3 \\times a$.\n- Words tell us which sign to use. \"More than\" means add. \"Less than\" means subtract. \"Twice\" means multiply by 2.",
         "standard": "A **variable** is a letter that stands for a number. We use a variable when a number is unknown or when it can change.\n\nAn **expression** is a group of numbers, variables, and operations, such as $3a - 4$. Notice that an expression has no equals sign ($=$). Because there is no equals sign, an expression is not a statement that can be true or false.\n\nKeep these standard writing habits in mind:\n- **Omit the multiplication sign:** Write $3a$ instead of $3 \\times a$. The number always goes in front of the variable.\n- **Translate words into operations:** \"More than\" means add ($+$), \"less than\" means subtract ($-$), and \"twice\" means multiply by 2.\n\nFor example, \"4 less than twice $a$\" becomes $2a - 4$.",
@@ -29,6 +35,12 @@
       "summary": "Evaluating an expression means replacing each variable with a given number and calculating the value. You follow the order of operations by doing multiplication before addition or subtraction.",
       "prerequisites": [
         "variables-and-algebraic-expressions"
+      ],
+      "keyPoints": [
+        "To evaluate an expression means to find its value when you know the number for each letter.",
+        "Put the given number in place of each variable.",
+        "A number right next to a letter means multiply.",
+        "Follow the order of operations: multiply before you add or subtract."
       ],
       "explanations": {
         "simple": "To **evaluate** an expression means to find its value when you know the number for each letter. First, put the given number in place of each variable. Remember that a number right next to a letter, like $3a$, means multiply ($3 \\times a$). Next, follow the order of operations: always multiply before you add or subtract. Take it one step at a time, and you will get the right number!",
@@ -48,6 +60,12 @@
       "prerequisites": [
         "evaluating-expressions"
       ],
+      "keyPoints": [
+        "An equation is a statement that two expressions are equal, and it always has an equals sign.",
+        "Solving means finding the number for the variable that makes the statement true.",
+        "To check a value, put it back in place of the variable.",
+        "If both sides give the same number it is a solution; if they do not match it is not."
+      ],
       "explanations": {
         "simple": "An **equation** is a math statement that says two expressions are equal. It always has an equals sign ($=$), like $x + 7 = 12$.\n\n**Solving** an equation means finding the number for the variable that makes the statement true. For $x + 7 = 12$, the value $x = 5$ makes it true because $5 + 7 = 12$.\n\nYou can **check** any value by putting it back in place of the variable. If both sides give the same number, the value is a solution. If they do not match, it is not a solution.",
         "standard": "An **expression** like $3a - 4$ has numbers, variables, and operations, but no equals sign. Because it has no equals sign, it cannot be true or false.\n\nAn **equation** is a statement that two expressions are equal, such as $3x + 5 = 20$. **Solving** an equation means finding the value of the variable that makes the statement true.\n\nTo **check** if a number is a solution, use what you already know about evaluating expressions:\n\n1. Replace the variable in the original equation with the number you are testing.\n2. Evaluate the left side using the order of operations (multiplication before addition or subtraction).\n3. Evaluate the right side in the same way.\n4. Compare the two sides. If they match, the number is a solution.\n\nFor example, check $x = 5$ in $3x + 5 = 20$. The left side is $3 \\times 5 + 5 = 15 + 5 = 20$. The right side is $20$. Both sides match, so $x = 5$ is a solution.",
@@ -65,6 +83,12 @@
       "summary": "A one-step equation is solved by applying the same operation to both sides to keep the balance and using the inverse operation to isolate the variable. Addition and subtraction undo each other, and multiplication and division undo each other.",
       "prerequisites": [
         "equations-and-checking-solutions"
+      ],
+      "keyPoints": [
+        "Think of a balance scale: whatever you do to one side, you must do to the other.",
+        "To get the variable alone, use the inverse (opposite) operation.",
+        "Addition and subtraction undo each other, and multiplication and division undo each other.",
+        "Check the answer by putting it back into the equation."
       ],
       "explanations": {
         "simple": "An equation says two things are equal. Solving it means finding the number the variable stands for.\n\nThink of a balance scale. Whatever you do to one side, you must do to the other side.\n\nTo get the variable alone, use the opposite (**inverse**) operation:\n- Addition and subtraction undo each other.\n- Multiplication and division undo each other.\n\nFor example, in $x + 7 = 12$, $7$ is added to $x$. Subtract $7$ from both sides:\n$x + 7 - 7 = 12 - 7$\n$x = 5$\n\nAlways check your answer by putting it back in: $5 + 7 = 12$. It works!",
@@ -84,6 +108,12 @@
       "prerequisites": [
         "solving-one-step-equations"
       ],
+      "keyPoints": [
+        "A two-step equation has a variable multiplied or divided, plus a number added or subtracted.",
+        "Undo the steps in reverse order.",
+        "Undo the addition or subtraction first, then the multiplication or division.",
+        "Do the same thing to both sides to keep the equation balanced, and check the answer at the end."
+      ],
       "explanations": {
         "simple": "A **two-step equation** has a variable multiplied or divided, plus a number added or subtracted. For example, $3x + 5 = 20$.\n\nThink about how $x$ was built: first it was multiplied by 3, then 5 was added. To find $x$, you **undo those steps in reverse order**.\n\n1. Undo the addition or subtraction first. Subtract 5 from both sides: $3x = 15$.\n2. Undo the multiplication or division next. Divide both sides by 3: $x = 5$.\n\nAlways do the same thing to both sides to keep the equation balanced. Check your answer at the end: $3 \\times 5 + 5 = 20$. It works!",
         "standard": "A **two-step equation** combines multiplication or division with addition or subtraction on the variable, such as $3x + 5 = 20$ or $\\frac{x}{2} + 3 = 8$.\n\nYou already know how to keep an equation balanced: *whatever you do to one side, do to the other* using inverse operations. With two operations, the key is **undoing them in reverse order**:\n\n1. **First**, undo the addition or subtraction.\n2. **Second**, undo the multiplication or division.\n\nLet us solve $3x + 5 = 20$:\n- **Step 1 (Inverse of addition):** Subtract 5 from both sides to get $3x + 5 - 5 = 20 - 5$, which gives $3x = 15$.\n- **Step 2 (Inverse of multiplication):** Divide both sides by 3 to get $\\frac{3x}{3} = \\frac{15}{3}$, which gives $x = 5$.\n- **Check:** Put $x = 5$ back into the equation: $3 \\times 5 + 5 = 15 + 5 = 20$. It works!\n\nThe same rule works with division. For $\\frac{x}{2} + 3 = 8$:\n- **Step 1 (Inverse of addition):** Subtract 3 from both sides to get $\\frac{x}{2} = 5$.\n- **Step 2 (Inverse of division):** Multiply both sides by 2 to get $x = 10$.\n- **Check:** $\\frac{10}{2} + 3 = 5 + 3 = 8$. You have got it!",
@@ -101,6 +131,12 @@
       "summary": "When a variable appears on both sides of an equation, you first collect the variable terms on one side and then solve the remaining two-step equation. Moving the smaller variable term keeps the coefficient positive, and the solution is checked in the original equation.",
       "prerequisites": [
         "solving-two-step-equations"
+      ],
+      "keyPoints": [
+        "When the same variable is on both sides, turn it into a two-step equation you already know how to solve.",
+        "Collect the variable terms on one side, choosing the smaller one so the number in front of the variable stays positive.",
+        "Use the balance rule: do the same thing to both sides.",
+        "Then solve the two-step equation, undoing the operations in reverse order, and check the solution in the original equation."
       ],
       "explanations": {
         "simple": "Sometimes the same variable appears on both sides of an equation. Do not worry! You can turn it into a two-step equation you already know how to solve.\n\nHere is how to solve $5x - 4 = 2x + 5$:\n1. **Collect the variable terms on one side.** Pick the smaller variable term ($2x$) so the number in front of $x$ stays positive. Use the **balance rule** and subtract $2x$ from both sides: $3x - 4 = 5$.\n2. **Solve the two-step equation.** Undo the operations in **reverse order**. Add $4$ to both sides (**inverse operation** of subtracting $4$): $3x = 9$.\n3. **Finish solving.** Divide both sides by $3$ (**inverse operation** of multiplying by $3$): $x = 3$.\n4. **Check your answer.** Put $3$ back into the original equation. Left side: $5 \\times 3 - 4 = 11$. Right side: $2 \\times 3 + 5 = 11$. Both sides match, so $x = 3$ is right!",
@@ -120,6 +156,12 @@
       "prerequisites": [
         "variables-and-algebraic-expressions",
         "solving-two-step-equations"
+      ],
+      "keyPoints": [
+        "Define a variable: pick a letter to stand for the unknown number.",
+        "Write an equation, looking for words that mean equals such as is, total, altogether or costs.",
+        "Solve the equation.",
+        "Check the result in the story and write the final answer as a sentence with its unit."
       ],
       "explanations": {
         "simple": "Word problems can look tricky at first, but you can solve them with one clear plan. Follow these four steps every time:\n\n1. **Define a variable.** Pick a letter to stand for the unknown number. For example: *Let $k$ be the number of kilometres.*\n2. **Write an equation.** Turn the story into math. Look for words that mean equals, such as *is*, *total*, *altogether*, or *costs*. A fixed fee of 30 plus 12 per kilometre gives $30 + 12k$. If the ride costs 126, write $30 + 12k = 126$.\n3. **Solve the equation.** Subtract 30 from both sides (undo addition): $12k = 96$. Divide both sides by 12 (undo multiplication): $k = 8$.\n4. **Check in the story.** Does 8 km work? Yes: $12 \\times 8 = 96$, plus 30 makes 126.\n\nFinally, write your answer as a sentence with its unit: \"The ride was 8 km.\"",
