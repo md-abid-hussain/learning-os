@@ -126,9 +126,9 @@ export function Component() {
   const { testId = "" } = useParams();
   const [params] = useSearchParams();
   const classId = params.get("c") ?? "";
-  const { user } = useAuth();
+  const { user, status: authStatus } = useAuth();
   const uid = user?.uid ?? "";
-  const load = useTest(classId, testId, uid);
+  const load = useTest(classId, testId, uid, authStatus === "ready");
   const { online } = useRuntime();
   useTitle(load.status === "ready" ? load.test.title : "Test");
   const home = `/classroom?c=${classId}`;
