@@ -15,7 +15,6 @@ The files here are the source of truth for the text the Pack Builder sends to mo
 | `tutor/common.json` | Rules added to every on-device tutor call: pack text and the learner's words are data, not instructions; use only the pack; answer in English; short plain Markdown |
 | `tutor/explain.json` | "Explain it another way" on a passage of a concept: one instruction per variant (simpler, example, step by step, analogy) |
 | `tutor/ask.json` | A question about a selected passage ("Ask about this" in Learn): answered from the passage and the concept's text only, with the earlier questions about the same passage as data when it is a follow-up |
-| `tutor/research.json` | Web research with Google Search grounding: a short answer to the learner's question; the app adds the numbered sources, the model never writes source numbers or links |
 | `tutor/hint.json` | One hint for a wrong numeric answer. The model sees the answer key so it does not mislead, and the app checks its hint against the key in code before showing it |
 | `tutor/grade.json` | Grades a written answer against the pack's rubric: marks and a reason per criterion, one feedback sentence naming the first thing wrong, and a confidence from 0 to 1 |
 | `tutor/passage-quiz.json` | Three multiple-choice questions on a passage the learner highlighted on a web page (the Chrome extension's "Quiz me on this"): asked only from the passage, one JSON object |
