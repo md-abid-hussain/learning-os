@@ -129,7 +129,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     await getServices()?.auth.currentUser?.reload().catch(() => undefined);
     const current = getServices()?.auth.currentUser ?? user;
-    if (current) await reconcileDevice(current, db);
+    // Linking keeps the uid, so this never moves anyone's work; if it ever met a different person, it must not move guest work unasked.
+    if (current) await reconcileDevice(current, db, { moveGuestWork: false });
     // Linking keeps the uid and fires no auth event: start uploading progress now that this is an account.
     if (current && !current.isAnonymous) startLearnerSync(getServices()!.db, current.uid);
     setVersion((v) => v + 1);

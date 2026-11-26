@@ -151,8 +151,10 @@ export async function whatWouldBeLost(uid: string): Promise<RemoveBlock | null> 
  */
 export async function removeDeviceData(uid: string, openDb?: LearningOsDB): Promise<void> {
   // Guest work they chose not to bring into the account is theirs to remove too.
-  for (const leftGuest of leftGuestsOf(uid)) if (leftGuest !== uid) await removeDeviceData(leftGuest);
+  // The list is taken and cleared first, so a list that points back at this person cannot make this run without end.
+  const left = leftGuestsOf(uid);
   storage.remove(LEFT_GUEST_KEY(uid));
+  for (const leftGuest of left) if (leftGuest !== uid) await removeDeviceData(leftGuest);
   openDb?.close();
   const { own, workspaces } = await databasesOf(uid);
   const names = new Set([...own, ...workspaces]);

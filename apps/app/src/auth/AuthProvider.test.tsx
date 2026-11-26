@@ -132,7 +132,7 @@ describe("AuthProvider sync wiring", () => {
     });
     await act(async () => api.upgradeWithGoogle());
     expect(h.startLearnerSync).toHaveBeenCalledWith(h.firestore, "g1");
-    expect(h.reconcileDevice).toHaveBeenCalledWith(linked, expect.anything());
+    expect(h.reconcileDevice).toHaveBeenCalledWith(linked, expect.anything(), { moveGuestWork: false });
   });
 
   it("signing out uploads the last progress first", async () => {
