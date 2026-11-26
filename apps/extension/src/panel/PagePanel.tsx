@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { plainError } from "./plainError";
 import Markdown from "react-markdown";
 import { KernelError, type DoneResult } from "@learning-os/kernel";
 import { INBOX_KEY, loadInbox } from "../capture/inbox";
@@ -165,7 +166,7 @@ function CapturedPage({ capture, tab, device, onDevice, onRecapture }: { capture
       if (controller.signal.aborted) return;
       const code = error instanceof KernelError ? error.code : "";
       if (code === "NEEDS_CLOUD_BUT_DEVICE_ONLY" || code === "NEEDS_LOCAL_MODEL") return setRun({ state: "needs-app" });
-      setRun({ state: "error", message: error instanceof Error ? error.message : String(error) });
+      setRun({ state: "error", message: plainError(error) });
     }
   }, [question, index, capture.title, onDevice]);
 

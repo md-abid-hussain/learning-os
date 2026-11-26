@@ -1,0 +1,46 @@
+{
+ "v": 1,
+ "blocks": [
+  {
+   "type": "chart",
+   "kind": "line",
+   "title": "Shop Sales Over the Year",
+   "xLabel": "Month",
+   "yLabel": "Sales Units",
+   "series": [
+    {
+     "name": "Sales",
+     "points": [
+      {
+       "x": "January",
+       "y": 120
+      },
+      {
+       "x": "February",
+       "y": 135
+      },
+      {
+       "x": "March",
+       "y": 150
+      },
+      {
+       "x": "April",
+       "y": 90
+      },
+      {
+       "x": "May",
+       "y": 110
+      },
+      {
+       "x": "June",
+       "y": 180
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "additionalProperties": [],
+ "required": "v",
+ "blocks_values": []
+}

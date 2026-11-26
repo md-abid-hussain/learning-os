@@ -111,7 +111,7 @@ export function UsageTab() {
             </SpotlightCard>
             <SpotlightCard className="flex flex-col gap-1">
               <span className="text-small text-ink-2">Kept off the cloud</span>
-              <span className="font-serif text-[40px] leading-10">{formatMicros(stats.avoidedMicros)}</span>
+              <span className="whitespace-nowrap font-serif text-[40px] leading-10">{formatMicros(stats.avoidedMicros).replace("less than ", "under ")}</span>
               <span className="text-small text-ink-2">{stats.deviceTokens.toLocaleString()} tokens</span>
             </SpotlightCard>
           </div>
