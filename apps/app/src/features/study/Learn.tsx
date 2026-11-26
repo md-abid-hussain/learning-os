@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { ResultChip } from "@/features/route";
 import { findTextRange, paintRanges } from "@/features/notes/lib/highlight";
+import { fitExplanation } from "@/features/notes/lib/fit";
 import { saveWithUndo, useConceptNotes, useUnitLinks } from "@/features/notes/lib/useNotes";
 import { EXPLAIN_VARIANTS, VARIANT_LABEL, VARIANT_ANOTHER, type ExplainVariant } from "@/kernel/tutor/tutorPrompts";
 import { explainTask } from "@/kernel/tutor/tutorTasks";
@@ -138,7 +139,11 @@ export function Component() {
   }, [notes, loadedNotes, level, conceptId, jumpTo, setParams]);
 
   const links = () => ({ ...unitLinks, packId, conceptId, conceptTitle: concept?.title, level });
-  const saveText = (text: string, ranOn?: "device" | "cloud") => void saveWithUndo({ ...links(), source: "explanation", text, ...(ranOn ? { ranOn } : {}) }, "Saved to notes");
+  const saveText = (text: string, ranOn?: "device" | "cloud") => {
+    // A very long explanation is saved as a trimmed copy (the note's Open link goes back to the whole of it) rather than refused.
+    const fit = fitExplanation(text);
+    void saveWithUndo({ ...links(), source: "explanation", text: fit.text, ...(ranOn ? { ranOn } : {}) }, fit.trimmed ? "Saved a trimmed copy to notes" : "Saved to notes");
+  };
   const saveDrawing = (visual: VisualEnvelope) => void saveWithUndo({ ...links(), source: "explanation", text: "", visual }, "Drawing saved to notes");
   const highlight = () => {
     if (!selected) return;
