@@ -3483,18 +3483,16 @@ Shared behaviours that every screen below relies on:
 | Checking | Availability not known yet | "Checking this browser…" / "Looking for Chrome's built-in model." |
 | Ready | Model on this device | "Gemma 4 is ready on this device" / "The tutor can answer here, with no connection." |
 | Downloading | Model downloading | "Gemma 4 is downloading" / "Open Lab, Device to follow the download." |
-| Can run it | Model downloadable | "This browser can run Gemma 4" / "The model is not on this device yet. Continue, then open Lab, Device and choose Set up offline tutoring (about 3 GB, once)." |
+| Can run it | Model downloadable | "This browser can run Gemma 4" / "The model is not on this device yet. Continue, then open Lab, Device and choose Set up offline tutoring (20 GB of free disk is needed to install it)." |
 | Not Chrome | Other browser | "Gemma 4 needs Chrome" / "This is not Chrome. The app works here through the cloud; for the on-device half, open it in desktop Chrome 158 or later." with the steps below |
 | Chrome too old | Chrome older than 158 | "Chrome <n> is too old for Gemma 4" / "Update to Chrome 158 or later. Until then the app works through the cloud." with the steps |
 | Flags off | Chrome 158 or later, model not available | "Gemma 4 is not switched on in this Chrome" / "The on-device flags are off. The app works through the cloud until they are set." (or, when the API exists: "Chrome has the model API, but the model is not available yet. Check the flags below, restart Chrome, and try again.") with the steps |
 
-"How to switch it on" (a disclosure shown for the last three): 1 "Use desktop Chrome 158 or later." 2 "Open chrome://flags and set the flags listed below." 3 "Restart Chrome and open this page again." 4 "Open Lab, Device in the app and choose Set up offline tutoring: the model (about 3 GB) downloads once." then the flag list `gemma4-for-built-in-ai: Enabled`, `prompt-api-multimodal-input: Enabled`, `prompt-api-sampling-mode: Enabled`, `decisions-api: Default`.
+"How to switch it on" (a disclosure shown for the last three): 1 "Use desktop Chrome 158 or later." 2 "Open chrome://flags and set the flags listed below." 3 "Restart Chrome and open this page again." 4 "Open Lab, Device in the app and choose Set up offline tutoring. It needs 20 GB of free disk to install the model." then the flag list `gemma4-for-built-in-ai: Enabled`, `prompt-api-multimodal-input: Enabled`, `prompt-api-sampling-mode: Enabled`, `decisions-api: Default`.
 
 **Keyboard and screen reader:** skip link; the check is one status region whose text changes in place, so a change is announced once; the disclosure is a native details element. No reflow problem at 320 px.
 
-**Flags**
-- Lab, Device (S8.8) accepts Chrome 138 or later as "OK"; this screen requires 158. A Chrome between 138 and 157 passes there and fails here.
-- The step says the model download is "about 3 GB" and Lab needs 3 GB free; the FAQ on this page says 20 GB of free disk and about 3 GB of GPU memory. Three different numbers for one requirement.
+Chrome 158 is one constant (`MIN_CHROME`) used here and in Lab, Device. The size wording follows the tracked claim: 20 GB of free disk to install the model, about 3 GB of GPU memory recommended.
 
 ### S8.2 Route error ("That screen didn't load")
 
@@ -3595,7 +3593,7 @@ Route `/lab`, four tabs (a tab list; no panels). The page line follows the tab.
 | Benchmark | "The same tasks on both paths: marking, explaining, hints and search." Explains that it runs a fixed set on both paths, says why where the device cannot, takes a few minutes and uses the cloud. "Run the benchmark" / "Run again" / "Running…", Stop, a progress bar, error "The run stopped before it finished.", a results table (marks within one of a person's, agreement, hints that gave the answer away, search right passage first, search without any model), and "What did not run". |
 | Device | "Is this device ready to tutor offline?" Checks for Browser, On-device model API, Free space, Model and Speed, each OK / Needs attention / waiting; "Set up offline tutoring" when downloadable or after an error ("There is not enough free space for the model." / "The download stopped. You can try again."); "Everything still works without the model: the cloud does the work. With it, hints, grading, flashcards and short answers run here, offline and private." |
 
-**Flag:** the Browser check disagrees with /welcome (S8.1): Chrome 138 here, 158 there. The free-space check (3 GB) disagrees with the FAQ (20 GB free disk).
+The Device checks use the same Chrome 158 and size wording as /welcome (S8.1): Browser is OK from Chrome 158; Free space is OK from 20 GB, with "Installing the model needs 20 GB of free disk; about 3 GB of GPU memory is recommended."
 
 ### S8.9 Snap & Solve
 
