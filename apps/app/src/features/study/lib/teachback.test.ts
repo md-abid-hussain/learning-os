@@ -384,3 +384,28 @@ describe("a clear explanation of the argon pack's variables concept (MD-440 prob
     expect(r.points.map((p) => p.status)).toEqual(Array(6).fill("covered"));
   });
 });
+
+describe("a model that grades more points than it was given", () => {
+  const schema = teachBackSchemaFor(2);
+  const raw = (points: object[]) => ({ points, followUp: "What next?", confidence: 0.8 });
+  const p = (n: number, status = "covered") => ({ n, status, reason: `reason ${n}` });
+  it("drops points beyond the key points and keeps the rest", () => {
+    const out = schema.safeParse(raw([p(1), p(2, "missed"), p(3), p(4)]));
+    expect(out.success).toBe(true);
+    expect(out.success && out.data.points.map((x) => x.n)).toEqual([1, 2]);
+  });
+  it("drops a repeat that agrees with the first, and fails one that disagrees (a hidden wrong or missed must not pass)", () => {
+    const same = schema.safeParse(raw([p(1), p(1), p(2)]));
+    expect(same.success && same.data.points.map((x) => x.n)).toEqual([1, 2]);
+    expect(schema.safeParse(raw([p(1), p(1, "missed"), p(2)])).success).toBe(false);
+    expect(schema.safeParse(raw([p(1), p(2), p(2, "wrong")])).success).toBe(false);
+  });
+  it("handles numbering from 0 and queued results the same way", () => {
+    expect(schema.safeParse(raw([p(0), p(1)])).success).toBe(false);
+    expect(parseQueuedCheck(POINTS, JSON.stringify({ points: [1, 2, 3, 4].map((n) => p(n)), followUp: "What next?", confidence: 0.9 }), extractJson)).not.toBeNull();
+  });
+  it("still fails a key point that was left out, and a bad status", () => {
+    expect(schema.safeParse(raw([p(1), p(3)])).success).toBe(false);
+    expect(schema.safeParse(raw([p(1), p(2, "great")])).success).toBe(false);
+  });
+});

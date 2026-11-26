@@ -60,12 +60,9 @@ export type PointStatus = "covered" | "missed" | "wrong";
 
 /** The shape the model must return for `count` key points: every point once, in any order. */
 export function teachBackSchemaFor(count: number) {
+  const point = z.object({ n: z.number().int().min(1).max(count), status: z.enum(["covered", "missed", "wrong"]), reason: z.string().trim().min(1).max(400) });
   return z
-    .object({
-      points: z.array(z.object({ n: z.number().int().min(1).max(count), status: z.enum(["covered", "missed", "wrong"]), reason: z.string().trim().min(1).max(400) })).min(1),
-      followUp: z.string().trim().min(3).max(300),
-      confidence: z.number().min(0).max(1),
-    })
+    .preprocess(dropStrayPoints(count), z.object({ points: z.array(point).min(1), followUp: z.string().trim().min(3).max(300), confidence: z.number().min(0).max(1) }))
     .superRefine((value, ctx) => {
       const seen = new Set<number>();
       value.points.forEach((p, i) => {
@@ -75,6 +72,33 @@ export function teachBackSchemaFor(count: number) {
       for (let n = 1; n <= count; n += 1) if (!seen.has(n)) ctx.addIssue({ code: "custom", path: ["points"], message: `key point ${n} is missing` });
     });
 }
+
+/**
+ * A small device model sometimes grades more points than it was given (it invents a "point 5" of 4) or one point twice. Those
+ * extra entries answer nothing the learner asked, so they are dropped before the check, a repeat is dropped only when it agrees with the first;
+ * what is still wrong (a key point left out, a bad status, a repeat that disagrees) still fails and is repaired or moved by the Kernel as before.
+ */
+function dropStrayPoints(count: number) {
+  return (raw: unknown): unknown => {
+    if (typeof raw !== "object" || raw === null || !Array.isArray((raw as { points?: unknown }).points)) return raw;
+    const first = new Map<number, unknown>();
+    const points = (raw as { points: unknown[] }).points.filter((p) => {
+      const entry = p as { n?: unknown; status?: unknown } | null;
+      const n = entry?.n;
+      // Not a whole number: left for the schema to refuse, as before.
+      if (typeof n !== "number" || !Number.isInteger(n)) return true;
+      if (n < 1 || n > count) return false;
+      if (!first.has(n)) {
+        first.set(n, entry?.status);
+        return true;
+      }
+      // A repeat that says the same thing adds nothing; one that disagrees is kept so the check fails and the answer is repaired.
+      return first.get(n) !== entry?.status;
+    });
+    return { ...(raw as object), points };
+  };
+}
+
 export type RawTeachBack = z.infer<ReturnType<typeof teachBackSchemaFor>>;
 
 export function teachBackJsonSchema(): Record<string, unknown> {
