@@ -69,6 +69,8 @@ export interface Task extends Omit<TaskSpec, "inputTokensEst"> {
    */
   codeChecks?: CodeChecksSpec;
   maxOutputTokens?: number;
+  /** A higher limit for a run in the cloud, where the model spends part of the limit on thinking before the answer (a JSON answer cut off midway fails as INVALID_JSON). The device keeps `maxOutputTokens`. */
+  cloudMaxOutputTokens?: number;
   /**
    * Told when this task's cloud call is waiting for the cloud: queued behind the pacing limiter, or backing off after a
    * busy answer. Called again with `undefined` when the wait is over. Runtime only: it is not kept with a queued task.
@@ -233,7 +235,7 @@ export function createKernel(options: KernelOptions): Kernel {
   function outputLimit(task: Task, decision: Extract<Decision, { action: "run" }>): number | undefined {
     const profile = effectiveProfile(task.kind, options.env());
     const ceiling = decision.target === "device" && profile.start === "device" ? profile.deviceOutputTokens : undefined;
-    const asked = task.maxOutputTokens ?? ceiling;
+    const asked = (decision.target === "cloud" ? task.cloudMaxOutputTokens : undefined) ?? task.maxOutputTokens ?? ceiling;
     return asked !== undefined && ceiling !== undefined ? Math.min(asked, ceiling) : asked;
   }
 

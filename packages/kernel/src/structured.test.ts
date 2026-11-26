@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { StructuredOutputError, createKernel, extractJson, runStructured } from "./index";
+import { StructuredOutputError, createKernel, extractJson, looksTruncated, runStructured } from "./index";
 import { createFakeAdapter, testEnv } from "./testing";
 
 const Shape = z.object({ name: z.string(), score: z.number().int().min(0) });
@@ -18,11 +18,26 @@ describe("extractJson", () => {
     ["fenced without a language", '```\n[1,2]\n```', [1, 2]],
     ["surrounded by prose", 'Sure! {"a":{"b":"}"}} Hope that helps.', { a: { b: "}" } }],
     ["array", "[1,2,3]", [1, 2, 3]],
+    ["prose with braces before the JSON", 'Use {name} like so. {"a":1}', { a: 1 }],
+    ["prose with brackets before the object", 'See [1]. {"a":1}', { a: 1 }],
+    ["an unclosed brace before the JSON", '{ oops {"a":1}', { a: 1 }],
   ])("%s", (_n, text, expected) => expect(extractJson(text)).toEqual(expected));
 
   it("returns undefined when there is no JSON", () => {
     expect(extractJson("no json here")).toBeUndefined();
     expect(extractJson('{"a":')).toBeUndefined();
+  });
+
+  it("detects an output cut off before it closed", () => {
+    expect(looksTruncated('Grade: {"a": [1, 2')).toBe(true);
+    expect(looksTruncated('{"a":1}')).toBe(false);
+    expect(looksTruncated("no json")).toBe(false);
+  });
+
+  it("stays fast on text that is mostly unclosed braces", () => {
+    const start = Date.now();
+    extractJson("{".repeat(50_000));
+    expect(Date.now() - start).toBeLessThan(2000);
   });
 });
 

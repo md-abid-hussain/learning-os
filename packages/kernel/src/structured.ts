@@ -29,32 +29,61 @@ export type StructuredResult<T> =
   | { status: "queued"; jobId: string; reason: string };
 
 /**
- * Pull one JSON value out of model text: the whole text, a fenced block, or the first balanced object or array.
- * Returns undefined when there is none.
+ * Pull one JSON value out of model text: the whole text, a fenced block, or a balanced object or array inside prose.
+ * Prose around the JSON may hold braces or brackets of its own ("use {name}", "see [1]"), so every balanced span is tried
+ * and a span that parses to an object is preferred over one that parses to something else. Returns undefined when there is none.
  */
 export function extractJson(text: string): unknown {
   const trimmed = text.trim();
-  const candidates: string[] = [trimmed];
+  const whole = tryParse(trimmed);
+  if (whole.ok) return whole.value;
   const fence = /```(?:json)?\s*([\s\S]*?)```/i.exec(trimmed);
-  if (fence?.[1]) candidates.push(fence[1].trim());
-  const balanced = firstBalanced(trimmed);
-  if (balanced) candidates.push(balanced);
-  for (const candidate of candidates) {
-    try {
-      return JSON.parse(candidate);
-    } catch {
-      // try the next candidate
-    }
+  const fenced = fence?.[1] ? tryParse(fence[1].trim()) : undefined;
+  if (fenced?.ok) return fenced.value;
+  let firstOther: { value: unknown } | undefined;
+  for (const span of balancedSpans(trimmed, 16)) {
+    const parsed = tryParse(span);
+    if (!parsed.ok) continue;
+    if (typeof parsed.value === "object" && parsed.value !== null && !Array.isArray(parsed.value)) return parsed.value;
+    firstOther ??= { value: parsed.value };
   }
-  return undefined;
+  return firstOther?.value;
 }
 
-function firstBalanced(text: string): string | undefined {
+function tryParse(text: string): { ok: true; value: unknown } | { ok: false } {
+  try {
+    return { ok: true, value: JSON.parse(text) };
+  } catch {
+    return { ok: false };
+  }
+}
+
+/** Whether the text opens a JSON object or array that is never closed: the signature of an output cut off at its limit. */
+export function looksTruncated(text: string): boolean {
   const start = text.search(/[{[]/);
-  if (start < 0) return undefined;
+  return start >= 0 && firstBalanced(text, start) === undefined;
+}
+
+function balancedSpans(text: string, limit: number): string[] {
+  const spans: string[] = [];
+  let from = 0;
+  for (let tries = 0; tries < limit * 4 && spans.length < limit && from < text.length; tries += 1) {
+    const start = text.slice(from).search(/[{[]/);
+    if (start < 0) break;
+    const at = from + start;
+    const span = firstBalanced(text, at);
+    if (span) {
+      spans.push(span);
+      from = at + 1; // an inner span may be the JSON when the outer one is prose
+    } else from = at + 1;
+  }
+  return spans;
+}
+
+function firstBalanced(text: string, begin: number): string | undefined {
   let depth = 0;
   let inString = false;
-  for (let i = start; i < text.length; i += 1) {
+  for (let i = begin; i < text.length; i += 1) {
     const ch = text[i];
     if (inString) {
       if (ch === "\\") i += 1;
@@ -63,7 +92,7 @@ function firstBalanced(text: string): string | undefined {
     else if (ch === "{" || ch === "[") depth += 1;
     else if (ch === "}" || ch === "]") {
       depth -= 1;
-      if (depth === 0) return text.slice(start, i + 1);
+      if (depth === 0) return text.slice(begin, i + 1);
     }
   }
   return undefined;
@@ -104,7 +133,9 @@ export async function runStructured<T>(kernel: Kernel, task: Task, schema: ZodTy
 
   const repairNote =
     `Your previous answer could not be used.\n\nPrevious answer:\n${first.text.slice(0, 6000)}\n\n` +
-    `Problems:\n${firstCheck.issues}\n\nReturn the complete corrected JSON now, and nothing else.`;
+    `Problems:\n${firstCheck.issues}\n\n` +
+    (looksTruncated(first.text) ? "The previous answer was cut off before it ended: keep every reason to one short sentence so the whole JSON fits. " : "") +
+    "Return the complete corrected JSON now, and nothing else.";
   const second = await kernel.run({ ...task, parts: [...task.parts, { type: "text", text: repairNote }] });
   if (second.status === "queued") return second;
   const secondCheck = check(second.text, schema);
