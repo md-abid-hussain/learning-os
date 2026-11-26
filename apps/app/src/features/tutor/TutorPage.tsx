@@ -1,5 +1,6 @@
 import type { TutorMode } from "@learning-os/kernel";
 import type { Trace } from "@learning-os/kernel";
+import { cloudDidNotAnswer } from "@/kernel/fallbackNote";
 import { ArrowUp, BookMarked, Check, Globe, Headphones, RotateCw, Square, Trash2 } from "lucide-react";
 import { Popover } from "radix-ui";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -153,7 +154,7 @@ export function Component() {
         {tutor.pending?.phase === "answering" && (
           <div className="flex flex-col gap-2">
             <p className="text-small text-ink-2">
-              {tutor.pending.target === "device" ? "Thinking on this device…" : "Asking the cloud…"} Read {tutor.pending.sources} passages.
+              {tutor.pending.fellBack ? cloudDidNotAnswer("Thinking") : tutor.pending.target === "device" ? "Thinking on this device…" : "Asking the cloud…"} Read {tutor.pending.sources} passages.
             </p>
             {tutor.pending.text ? (
               <div className="whitespace-pre-wrap text-body leading-7">

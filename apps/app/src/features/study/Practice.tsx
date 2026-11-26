@@ -1,5 +1,6 @@
 import type { Trace } from "@learning-os/kernel";
 import type { Question } from "@learning-os/schema";
+import { cloudDidNotAnswer, isFallback } from "@/kernel/fallbackNote";
 import { CircleCheck, CircleDashed, CircleX, Keyboard, Lightbulb, PenLine } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
@@ -127,6 +128,7 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
   const [revealed, setRevealed] = useState(0);
   const [deviceHint, setDeviceHint] = useState<{ text: string; trace: Trace | null } | "none" | null>(null);
   const [askingHint, setAskingHint] = useState(false);
+  const [hintFellBack, setHintFellBack] = useState(false);
   const [shown, setShown] = useState(false);
   const lastWrong = useRef<string | null>(null);
   const written = question.type === "short" || question.type === "long";
@@ -217,12 +219,13 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
   /** A hint written for this wrong answer by the device. It is shown only if it does not contain the answer. */
   const askHint = async (settled = false) => {
     setAskingHint(true);
+    setHintFellBack(false);
     let candidate: string | null = null;
     let trace: Trace | null = null;
     const kernel = trackedKernel();
     if (kernel) {
       try {
-        const result = await kernel.run(hintTask({ question, attempt: text, earlierHints: ladder.slice(0, revealed), language: pack.language, passages }));
+        const result = await kernel.run(hintTask({ question, attempt: text, earlierHints: ladder.slice(0, revealed), language: pack.language, passages, onWait: (wait) => isFallback(wait) && setHintFellBack(true) }));
         if (result.status === "done") {
           candidate = hintHasWrongSum(result.codeChecks) ? null : tidyHint(result.text);
           trace = result.trace;
@@ -362,7 +365,7 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
           )}
           {(wrongNumber || (written && grading.status === "graded" && outcome !== "correct")) && (
             <Button variant="outline" disabled={askingHint} onClick={() => void askHint()}>
-              {askingHint ? "Writing a hint…" : "Hint for my answer"}
+              {askingHint ? (hintFellBack ? cloudDidNotAnswer("Writing a hint") : "Writing a hint…") : "Hint for my answer"}
             </Button>
           )}
           <Button variant="ghost" onClick={showAnswer}>
@@ -373,7 +376,7 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
 
       {grading.status === "checking" && (
         <div>
-          <p className="mb-2 text-small text-ink-2">{grading.target === "device" ? "Marking on this device…" : "Marking in the cloud…"}</p>
+          <p className="mb-2 text-small text-ink-2">{grading.fellBack ? cloudDidNotAnswer("Marking") : grading.target === "device" ? "Marking on this device…" : "Marking in the cloud…"}</p>
           <ShimmerLines lines={3} />
         </div>
       )}
@@ -437,7 +440,7 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
           )}
           {written && outcome !== "correct" && !shown && deviceHint === null && (
             <Button variant="outline" size="sm" className="self-start" disabled={askingHint} onClick={() => void askHint(true)}>
-              {askingHint ? "Writing a hint…" : "Hint for my answer"}
+              {askingHint ? (hintFellBack ? cloudDidNotAnswer("Writing a hint") : "Writing a hint…") : "Hint for my answer"}
             </Button>
           )}
           {grading.cloud === "unavailable" && <p className="text-small text-ink-2">The cloud is not reachable right now. The device's marks stand.</p>}

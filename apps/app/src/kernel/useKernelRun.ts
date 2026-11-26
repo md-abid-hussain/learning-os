@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { KernelError, type GroundingSource, type GroundingSupport, type RejectCode, type RunTarget, type Task, type Trace } from "@learning-os/kernel";
+import { isFallback } from "./fallbackNote";
 import { getKernel, runTask } from "./runtime";
 
 export type StreamStatus = "idle" | "preparing" | "streaming" | "done" | "interrupted" | "failed" | "queued";
@@ -9,6 +10,8 @@ export interface KernelRunState {
   text: string;
   /** Where the Kernel plans to run the task: used for the "Thinking on this device…" or "Asking the cloud…" label. */
   plannedTarget: RunTarget;
+  /** True when the cloud did not answer and the device is answering instead. */
+  fellBack?: boolean;
   trace: Trace | null;
   /** Why a run was refused, when it was. */
   rejected: RejectCode | null;
@@ -52,7 +55,14 @@ export function useKernelRun() {
     // Only the latest run may touch state: an aborted earlier run finishing late must not overwrite a newer one.
     const current = () => controller.current === abort;
     try {
-      const withSignal = { ...task, signal: abort.signal };
+      const withSignal: Task = {
+        ...task,
+        signal: abort.signal,
+        onWait: (wait) => {
+          if (current() && isFallback(wait)) setState((previous) => ({ ...previous, plannedTarget: "device", fellBack: true }));
+          task.onWait?.(wait);
+        },
+      };
       const result = await runTask(withSignal, (chunk) => {
         if (current()) setState((previous) => ({ ...previous, status: "streaming", text: previous.text + chunk }));
       });

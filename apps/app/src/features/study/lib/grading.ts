@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { LOW_CONFIDENCE_THRESHOLD, runStructured, wrongChecks, type CodeCheck, type CodePassage, type Kernel, type StayReason, type StructuredResult, type Task, type Trace } from "@learning-os/kernel";
+import { LOW_CONFIDENCE_THRESHOLD, runStructured, wrongChecks, type CodeCheck, type CodePassage, type Kernel, type StayReason, type StructuredResult, type Task, type TaskWait, type Trace } from "@learning-os/kernel";
 import type { Question } from "@learning-os/schema";
 import { buildGrade, buildHint, HINT_LIMITS } from "@/kernel/tutor/tutorPrompts";
 import { isEnglish } from "@/kernel/tutor/tutorTasks";
@@ -154,6 +154,8 @@ export interface GradeOptions {
   /** Keep the answer on the device whatever happens (the Hybrid Lab measures the device on its own). */
   privacy?: "device-only";
   signal?: AbortSignal;
+  /** Told when the cloud did not answer and the device is grading instead, so the screen can say so. */
+  onWait?: (wait: TaskWait | undefined) => void;
   language: string;
   /** The pack passages the Kernel may search for the one that bears on the question (checked in code, before the model runs). */
   passages?: CodePassage[];
@@ -184,6 +186,7 @@ export function gradeTask(question: Question, answer: string, options: GradeOpti
     // A grade has no screen to come back to if it waits in the queue, so offline it stops and the answer is kept instead.
     queueIfOffline: false,
     signal: options.signal,
+    ...(options.onWait ? { onWait: options.onWait } : {}),
     ...(options.privacy ? { privacy: options.privacy } : {}),
     ...(needs.length > 0 ? { needs } : {}),
     // Asked for the cloud (or the setting did): the device was unsure, so the policy moves it, and says why in the trace.
@@ -215,6 +218,7 @@ export interface HintTaskInput {
   earlierHints: string[];
   language: string;
   signal?: AbortSignal;
+  onWait?: (wait: TaskWait | undefined) => void;
   passages?: CodePassage[];
 }
 
@@ -234,6 +238,7 @@ export function hintTask(input: HintTaskInput): Task {
     maxOutputTokens: request.maxOutputTokens,
     queueIfOffline: false,
     signal: input.signal,
+    ...(input.onWait ? { onWait: input.onWait } : {}),
     // Checked in code: the sums in the attempt before the model runs, the passage that bears on the question, and the sums in the hint after.
     codeChecks: { learnerText: input.attempt, ...(input.passages?.length ? { lookup: { query: input.question.stem, passages: input.passages } } : {}) },
     ...(isEnglish(input.language) ? {} : { needs: ["non-english" as const] }),

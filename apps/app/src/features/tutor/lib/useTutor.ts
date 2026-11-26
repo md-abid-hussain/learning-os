@@ -1,3 +1,4 @@
+import { isFallback } from "@/kernel/fallbackNote";
 import { runStructured, type Trace, type TutorMode } from "@learning-os/kernel";
 import { weakConcepts } from "@learning-os/learner-model";
 import { PackSchema, parseVisualEnvelope, VisualEnvelopeSchema, type Message, type Thread } from "@learning-os/schema";
@@ -25,7 +26,7 @@ export type StoredMessage = Message & { threadId: string; taskId?: string };
 
 export type Pending =
   | { phase: "searching" }
-  | { phase: "answering"; target: "device" | "cloud"; text: string; sources: number }
+  | { phase: "answering"; target: "device" | "cloud"; text: string; sources: number; fellBack?: boolean }
   | { phase: "failed"; reason: string };
 
 const newId = (p: string) => `${p}-${crypto.randomUUID().slice(0, 12)}`;
@@ -166,7 +167,8 @@ export function useTutor(courseId: string | null) {
         });
         setPending({ phase: "answering", target: plan.target ?? "cloud", text: "", sources: sent.length });
         const onChunk = (chunk: string) => setPending((p) => (p?.phase === "answering" ? { ...p, text: p.text + chunk } : p));
-        let result = await runTask({ ...task, signal: controller.signal }, onChunk);
+        const onWait = (wait: Parameters<typeof isFallback>[0]) => !controller.signal.aborted && isFallback(wait) && setPending((p) => (p?.phase === "answering" ? { ...p, target: "device", fellBack: true } : p));
+        let result = await runTask({ ...task, signal: controller.signal, onWait }, onChunk);
         if (result.status !== "done") {
           setPending({ phase: "failed", reason: "You are offline and this needs the cloud. Ask again when you are back online." });
           return;
