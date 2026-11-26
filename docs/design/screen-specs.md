@@ -3525,10 +3525,7 @@ Chrome 158 is one constant (`MIN_CHROME`) used here and in Lab, Device. The size
 | Sync: not sent | A held edit was replaced by the newer version after the update | "Your edit to <thing> was not sent: the newer version from another device replaced it here after the update." (several: "<n> of your edits were not sent: the newer versions from another device replaced them here after the update.") |
 | Sync: too large | A record is too large to sync | "<Thing> is too large to sync. It stays on this device only." (several: "<n> items are too large to sync. They stay on this device only."), once per record per page load. |
 | Fallback: cloud failed | Teach-back's cloud check fails for good and the device can do it | Status line "The cloud didn't answer. Checking on this device…", spoken once. Other progress lines: "Asking the cloud…", "The model was slow to load. Trying again on this device…", "Still checking on this device. The first check loads the model, so it takes longer…", "Comparing with the key points on this device…". |
-| Tray and queue | Connection returns, queue changes | Spoken only: "You're back online.", "<n> task(s) waiting", "Cancelled: <title>", "Gave up on a waiting task after several tries: <title>", "Getting this device ready: <25/50/75>%", "Offline tutoring is ready". |
-
-**Flags**
-- "Back online", "Gave up on a waiting task", "Cancelled" and the model-download progress are spoken only; a sighted person gets no message (the Jobs tray and the status bar show some, not all). Decide whether "Gave up on a waiting task after several tries" (work lost) should be a visible toast like the photo notice.
+| Tray and queue | Connection returns, queue changes, work cancelled or given up, model download | Toasts: "You're back online." and "Cancelled: <title>" (4 s); "Gave up on a waiting task after several tries: <title>. It did not run, so there is no answer for it. Ask again to try once more." (15 s, closable); one toast for the download, "Getting this device ready: <25/50/75>%" updated in place, then "Offline tutoring is ready". Spoken only: "<n> task(s) waiting", and the offline line. |
 
 ### S8.5 Classroom
 
@@ -3561,11 +3558,10 @@ Chrome 158 is one constant (`MIN_CHROME`) used here and in Lab, Device. The size
 
 **Policy** (admin and owner): switches "Keep AI on devices" ("While someone works on this class (its page, its units, its course), nothing they ask goes to the cloud. AI runs on their own device or waits until one is ready."; below it "What stops working while this is on": long documents and photos need the cloud, short pasted notes still build on the device; the cloud's second look at an unsure answer and cloud-only visuals; devices without an on-device model cannot run AI for this class at all; it does not apply to anyone's own courses), "Limit cloud use per learner" (a whole number from 1 to the maximum; on-device help is never limited), "Allow sharing by link" (turning it off also stops links already shared) with "Who can create a link" ("Teachers and up" / "Admins and Owner"), "Save policy". Learners see, in the class: "This class keeps AI on your device. While you work on it, nothing you ask goes to the cloud." or "<n> cloud run(s) left today for this class. On-device help is not limited." or "You have used today's cloud runs for this class. On-device help still works."
 
-**Keyboard and screen reader:** the class tabs are a tab list but have no arrow-key handling and no tab panels.
+**Keyboard and screen reader:** the class tabs are a tab list with one tab stop, arrow keys, Home and End (a tab is selected as it is reached), and a tab panel for the chosen class.
 
 **Flags**
 - "Leave this class" and "Remove" (a person) each ask first in an alert dialog (focus on the safe choice, Escape cancels): "Leave <class>?" / "You will no longer be a member of this class. You can join again with an invite link." ("Stay in the class" / "Leave"), and "Remove <name>?" / "They will no longer be a member of this class and will lose access to its units and tests." ("Keep them" / "Remove").
-- The class tab row uses `role="tablist"` without panels or arrow keys; a toggle group or links would match what it does.
 
 ### S8.6 Tests: builder, taking, marks to confirm
 
@@ -3583,7 +3579,7 @@ A panel inside a class (teacher, admin, owner), not its own route. "Assign a uni
 
 ### S8.8 Lab
 
-Route `/lab`, four tabs (a tab list; no panels). The page line follows the tab.
+Route `/lab`, four tabs (a tab list with arrow keys and a tab panel). The page line follows the tab.
 
 | Tab | Purpose and states |
 |---|---|

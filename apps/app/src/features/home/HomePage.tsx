@@ -74,7 +74,13 @@ export function Component() {
 
       <CapturesWaiting />
 
-      {model === undefined ? null : (
+      {model === undefined ? (
+        <div aria-busy="true" aria-label="Loading your courses" role="status" className="mt-2 grid gap-4 sm:grid-cols-2 sm:gap-6 min-[1100px]:grid-cols-[1.2fr_1fr_1fr]">
+          <div className="h-[220px] motion-safe:animate-pulse rounded-card border border-line bg-surface-2 sm:col-span-2 min-[1100px]:col-span-1" />
+          <div className="h-[136px] motion-safe:animate-pulse rounded-card border border-line bg-surface-2" />
+          <div className="h-[136px] motion-safe:animate-pulse rounded-card border border-line bg-surface-2" />
+        </div>
+      ) : (
         <div className="mt-2 grid gap-4 sm:grid-cols-2 sm:gap-6 min-[1100px]:grid-cols-[1.2fr_1fr_1fr]">
           <Reveal index={3} className="sm:col-span-2 min-[1100px]:col-span-1">
             <SpotlightCard className="flex h-full flex-col gap-3">

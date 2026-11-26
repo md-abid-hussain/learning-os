@@ -86,10 +86,10 @@ function Body({ cls }: { cls: ClassView }) {
             <Stat label="Active this week" value={`${insights.activeThisWeek}/${insights.learners}`} note={`Last ${ACTIVE_WINDOW_MS / 86_400_000} days`} />
             <Stat label="Average mastery" value={insights.averageLevel === null ? "–" : insights.averageLevel.toFixed(1)} note={insights.averageLevel === null ? "Nobody has started" : (LEVEL_NAME[Math.round(insights.averageLevel)] ?? "")} />
             <Stat label="AI on devices" value={insights.ai.share === null ? "–" : `${Math.round(insights.ai.share * 100)}%`} note={insights.ai.share === null ? "Not enough activity yet" : `${insights.ai.onDevice} of ${insights.ai.onDevice + insights.ai.inCloud} steps`} />
-            <Stat label="Weak concepts" value={String(weak.length)} note="Half below Practising" />
+            <Stat label="Weak concepts" value={insights.started === 0 ? "–" : String(weak.length)} note={insights.started === 0 ? "Nobody has practised yet" : "Half below Practising"} />
           </dl>
           {insights.started === 0 ? (
-            <p className="text-small text-ink-2">No practice yet. Mastery appears here after learners start this unit.</p>
+            <p className="text-small text-ink-2">Nobody has practised yet. Mastery appears here after learners start this unit.</p>
           ) : (
             <>
               {weak.length > 0 && (

@@ -93,7 +93,7 @@ export function Component() {
                 const [y, m, d] = e.target.value.split("-").map(Number);
                 void db.courses.update(courseId, { examAt: e.target.value ? new Date(y!, m! - 1, d!, 9).getTime() : undefined, updatedAt: Date.now() });
               }}
-              className="bg-transparent text-ink outline-none"
+              className="h-11 bg-transparent text-ink outline-none"
             />
           </label>
           <Button variant="outline" asChild>
