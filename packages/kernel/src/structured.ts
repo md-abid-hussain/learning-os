@@ -30,16 +30,15 @@ export type StructuredResult<T> =
 
 /**
  * Pull one JSON value out of model text: the whole text, a fenced block, or a balanced object or array inside prose.
- * Prose around the JSON may hold braces or brackets of its own ("use {name}", "see [1]"), so every balanced span is tried
- * and a span that parses to an object is preferred over one that parses to something else. Returns undefined when there is none.
+ * Prose around the JSON may hold braces or brackets of its own ("use {name}", "see [1]") or even a quoted example object, so
+ * every balanced span is a candidate. With `accept` (the caller's schema check), the answer is the last candidate that passes it,
+ * since a model puts its answer after its examples; when none passes, the largest object is returned so the caller's own error
+ * reports what was wrong and the repair run happens. Returns undefined when there is nothing that parses.
  */
-export function extractJson(text: string): unknown {
+export function extractJson(text: string, accept?: (value: unknown) => boolean): unknown {
   const trimmed = text.trim();
   const whole = tryParse(trimmed);
   if (whole.ok) return whole.value;
-  const fence = /```(?:json)?\s*([\s\S]*?)```/i.exec(trimmed);
-  const fenced = fence?.[1] ? tryParse(fence[1].trim()) : undefined;
-  if (fenced?.ok) return fenced.value;
   // Output that opens with a brace or bracket is the JSON itself, perhaps followed by prose. If that first value is cut off or
   // does not parse, an inner object would only be a fragment of it: return nothing so the caller repairs.
   const lead = trimmed.replace(/^```(?:json)?\s*/i, "");
@@ -48,14 +47,22 @@ export function extractJson(text: string): unknown {
     const parsed = first ? tryParse(first) : undefined;
     return parsed?.ok ? parsed.value : undefined;
   }
-  let firstOther: { value: unknown } | undefined;
-  for (const span of balancedSpans(trimmed, 16)) {
-    const parsed = tryParse(span);
-    if (!parsed.ok) continue;
-    if (typeof parsed.value === "object" && parsed.value !== null && !Array.isArray(parsed.value)) return parsed.value;
-    firstOther ??= { value: parsed.value };
+  const candidates: { value: unknown; end: number; size: number }[] = [];
+  for (const m of trimmed.matchAll(/```(?:json)?\s*([\s\S]*?)```/gi)) {
+    const parsed = tryParse(m[1]!.trim());
+    if (parsed.ok) candidates.push({ value: parsed.value, end: m.index! + m[0].length, size: m[1]!.length });
   }
-  return firstOther?.value;
+  for (const span of balancedSpans(trimmed, 64)) candidates.push({ value: span.value, end: span.start + span.text.length, size: span.text.length });
+  if (accept) {
+    const valid = candidates.filter((c) => accept(c.value));
+    // The last answer wins; of nested ones that end together, the outer.
+    valid.sort((a, b) => b.end - a.end || b.size - a.size);
+    if (valid[0]) return valid[0].value;
+  }
+  const isObject = (v: unknown) => typeof v === "object" && v !== null && !Array.isArray(v);
+  let best: (typeof candidates)[number] | undefined;
+  for (const c of candidates) if (isObject(c.value) && (!best || c.size > best.size)) best = c;
+  return best ? best.value : candidates.find((c) => !isObject(c.value))?.value;
 }
 
 function tryParse(text: string): { ok: true; value: unknown } | { ok: false } {
@@ -121,17 +128,23 @@ function repairCommandsOutsideMath(text: string): string {
   });
 }
 
-function balancedSpans(text: string, limit: number): string[] {
-  const spans: string[] = [];
+/**
+ * The balanced spans of the text that parse as JSON, in order. A span that parses is taken whole and its inside is skipped, so an
+ * inner object of a rejected outer one is never offered as an answer; a balanced span that does not parse (prose braces, "{name}")
+ * is stepped into, since the JSON may sit inside it.
+ */
+function balancedSpans(text: string, limit: number): { text: string; start: number; value: unknown }[] {
+  const spans: { text: string; start: number; value: unknown }[] = [];
   let from = 0;
   for (let tries = 0; tries < limit * 4 && spans.length < limit && from < text.length; tries += 1) {
     const start = text.slice(from).search(/[{[]/);
     if (start < 0) break;
     const at = from + start;
     const span = firstBalanced(text, at);
-    if (span) {
-      spans.push(span);
-      from = at + 1; // an inner span may be the JSON when the outer one is prose
+    const parsed = span ? tryParse(span) : undefined;
+    if (span && parsed?.ok) {
+      spans.push({ text: span, start: at, value: parsed.value });
+      from = at + span.length;
     } else from = at + 1;
   }
   return spans;
@@ -188,7 +201,7 @@ function describeIssues(issues: { path: PropertyKey[]; message: string }[]): str
 type Check<T> = { ok: true; value: T } | { ok: false; code: "INVALID_JSON" | "SCHEMA_MISMATCH"; issues: string };
 
 function check<T>(text: string, schema: ZodType<T>): Check<T> {
-  const json = extractJson(text);
+  const json = extractJson(text, (value) => schema.safeParse(value).success);
   if (json === undefined) return { ok: false, code: "INVALID_JSON", issues: "The output was not valid JSON." };
   const parsed = schema.safeParse(json);
   if (parsed.success) return { ok: true, value: parsed.data };

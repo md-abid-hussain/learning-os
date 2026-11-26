@@ -17,7 +17,7 @@ const body = (criteria: Entry[] = entries) => ({ criteria, feedback: "Say what x
 
 /** What the grader does with model text: pull the JSON out, then check it against this rubric. */
 const parse = (text: string) => {
-  const json = extractJson(text);
+  const json = extractJson(text, (v) => schema.safeParse(v).success);
   return json === undefined ? undefined : schema.safeParse(json);
 };
 
@@ -38,13 +38,34 @@ describe("grade parsing: prose around the JSON", () => {
   it("reads the same grade whatever text surrounds it, even text with braces and brackets", () => {
     const text = JSON.stringify(body());
     // Text that opens with a brace or bracket and does not parse is read as a cut-off reply, so prose before the JSON does not start with one.
-    const noise = fc.oneof(prose.filter((t) => !/^s*[{[]/.test(t)), fc.constantFrom("Use {name} here. ", "See [1] and {x: 1}. ", "Not { json ", "Sure! ", "Grade ready ]"));
+    const noise = fc.oneof(prose.filter((t) => !/^(?:```(?:json)?\s*)?[{[]/.test(t.trim())), fc.constantFrom("Use {name} here. ", "See [1] and {x: 1}. ", "Not { json ", "Sure! ", "Grade ready ]"));
     fc.assert(fc.property(noise, noise, fc.boolean(), (before, after, fenced) => {
       const wrapped = fenced ? `${before}\n\`\`\`json\n${text}\n\`\`\`\n${after}` : `${before} ${text} ${after}`;
       const result = parse(wrapped);
       expect(result?.success).toBe(true);
       if (result?.success) expect(result.data.criteria.map((c) => c.id)).toEqual(rubric.criteria.map((c) => c.id));
     }), { numRuns: 400 });
+  });
+});
+
+describe("grade parsing: a quoted example before the answer", () => {
+  it("returns the real grade, the last one that fits the rubric, whatever larger object came before it", () => {
+    const real = JSON.stringify(body());
+    const decoy = fc.record({ example: fc.array(fc.record({ id: fc.string({ maxLength: 8 }), marks: fc.integer(), note: fc.string({ maxLength: 30 }) }), { minLength: 1, maxLength: 12 }), tip: fc.string({ maxLength: 60 }) });
+    const otherGrade = fc.constant(JSON.stringify({ ...body(), criteria: entries.map((e) => ({ ...e, marks: 0 })), confidence: 0.1 }));
+    fc.assert(fc.property(fc.oneof(decoy.map((d) => JSON.stringify(d)), otherGrade), fc.string({ maxLength: 20 }).filter((t) => !/[{["`]/.test(t)), (quoted, glue) => {
+      const text = `For example: ${quoted}\n${glue} Now the grade:\n${real}`;
+      const result = parse(text);
+      expect(result?.success).toBe(true);
+      if (result?.success) expect(result.data).toEqual(JSON.parse(real));
+    }), { numRuns: 400 });
+  });
+
+  it("with nothing that fits the rubric, still returns the largest object so the error names what was wrong", () => {
+    const text = `Example {"x":1,"y":[1,2,3]} and then {"criteria":[]}`;
+    const json = extractJson(text, (v) => schema.safeParse(v).success);
+    expect(json).toEqual({ x: 1, y: [1, 2, 3] });
+    expect(parse(text)?.success).toBe(false);
   });
 });
 
