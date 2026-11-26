@@ -1,4 +1,6 @@
+import { useState } from "react";
 import { toast } from "sonner";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { ROLE_WORD } from "../lib/classes";
@@ -12,6 +14,7 @@ export function PeoplePanel({ cls }: { cls: ClassView }) {
   const { load, reload } = useLoad(() => (db ? listMembers(db, membership.id) : Promise.resolve([] as MemberRow[])), `members:${membership.id}`);
   const canRemove = membership.role === "owner" || membership.role === "admin";
 
+  const [removing, setRemoving] = useState<MemberRow | null>(null);
   async function remove(m: MemberRow) {
     if (!db) return;
     try {
@@ -27,11 +30,12 @@ export function PeoplePanel({ cls }: { cls: ClassView }) {
   if (load.status === "error") return <p className="text-small text-ink-2">The people couldn't be read. Try again when you're online.</p>;
   const learners = load.value.filter((m) => m.role === "learner").length;
   return (
-    <details className="rounded-card border border-line bg-surface">
-      <summary className="flex min-h-11 cursor-pointer items-center justify-between px-4 text-small font-medium">
-        People <Chip tone="neutral">{load.value.length} · {learners} {learners === 1 ? "learner" : "learners"}</Chip>
-      </summary>
-      <ul className="divide-y divide-line border-t border-line">
+    <section aria-labelledby="people-h" className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 id="people-h" className="font-serif text-h3">People</h2>
+        <Chip tone="neutral">{load.value.length} · {learners} {learners === 1 ? "learner" : "learners"}</Chip>
+      </div>
+      <ul className="divide-y divide-line rounded-card border border-line bg-surface">
         {load.value.map((m) => (
           <li key={m.uid} className="flex items-center justify-between gap-2 px-4 py-2.5">
             <div className="min-w-0">
@@ -42,13 +46,22 @@ export function PeoplePanel({ cls }: { cls: ClassView }) {
               <p className="text-caption text-ink-2">{ROLE_WORD[m.role]}</p>
             </div>
             {canRemove && m.role !== "owner" && m.uid !== person.uid && (
-              <Button size="sm" variant="ghost" onClick={() => void remove(m)}>
+              <Button size="sm" variant="ghost" onClick={() => setRemoving(m)}>
                 Remove
               </Button>
             )}
           </li>
         ))}
       </ul>
-    </details>
+      <ConfirmDialog
+        open={removing !== null}
+        onOpenChange={(o) => !o && setRemoving(null)}
+        title={`Remove ${memberLabel(removing?.displayName)}?`}
+        body="They will no longer be a member of this class and will lose access to its units and tests."
+        keep="Keep them"
+        confirm="Remove"
+        onConfirm={() => removing && void remove(removing)}
+      />
+    </section>
   );
 }

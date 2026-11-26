@@ -229,3 +229,58 @@ describe("the jobs runtime", () => {
     expect(done.progress).toMatchObject({ done: 8, total: 8 });
   });
 });
+
+describe("jobs that fail only for lack of a connection", () => {
+  it("are held without spending attempts, and run once when the connection returns", async () => {
+    let online = false;
+    let calls = 0;
+    const { rt } = make({ isOffline: () => !online, maxAttempts: 3 });
+    rt.register("source.ingest", async () => {
+      calls += 1;
+      if (!online) throw new Error("TypeError: Failed to fetch");
+      return "ok";
+    });
+    rt.start();
+    const job = await rt.enqueue({ kind: "source.ingest" });
+    await rt.idle();
+    // More passes than the attempt limit while offline: nothing runs again, nothing is spent.
+    for (let i = 0; i < 10; i++) await rt.tick();
+    await rt.idle();
+    expect(calls).toBe(1);
+    expect(await rt.get(job.id)).toMatchObject({ state: "queued", attempts: 0 });
+    online = true;
+    await Promise.all([rt.resumeOffline(), rt.resumeOffline()]); // an event that fires twice
+    await rt.idle();
+    expect(calls).toBe(2);
+    expect(await rt.get(job.id)).toMatchObject({ state: "done", result: "ok" });
+  });
+
+  it("a failure that is not about the connection still counts, even while the browser is offline for another reason", async () => {
+    const { rt } = make({ isOffline: () => false, maxAttempts: 2 });
+    rt.register("source.ingest", async () => {
+      throw new Error("bad input");
+    });
+    rt.start();
+    const job = await rt.enqueue({ kind: "source.ingest" });
+    await rt.idle();
+    expect(await rt.get(job.id)).toMatchObject({ state: "failed", attempts: 2 });
+  });
+
+  it("a held job can be retried by hand at once", async () => {
+    let online = false;
+    let calls = 0;
+    const { rt } = make({ isOffline: () => !online });
+    rt.register("source.ingest", async () => {
+      calls += 1;
+      if (!online) throw new Error("Failed to fetch");
+    });
+    rt.start();
+    const job = await rt.enqueue({ kind: "source.ingest" });
+    await rt.idle();
+    online = true;
+    await rt.retry(job.id);
+    await rt.idle();
+    expect(calls).toBe(2);
+    expect((await rt.get(job.id))!.state).toBe("done");
+  });
+});

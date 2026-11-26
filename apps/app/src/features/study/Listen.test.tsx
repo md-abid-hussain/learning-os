@@ -73,6 +73,11 @@ describe("Listen", () => {
     await waitFor(() => expect(screen.getByTestId("player").textContent).toBe("Newer"));
     expect(screen.getByText("Audio in this unit")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Remove Newer" }));
+    // Asked first, and Keep it leaves the lesson where it is.
+    fireEvent.click(await screen.findByRole("button", { name: "Keep it" }));
+    expect((await store.list("device", "p1")).length).toBe(2);
+    fireEvent.click(screen.getByRole("button", { name: "Remove Newer" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
     await waitFor(() => expect(screen.getByTestId("player").textContent).toBe("Older"));
     expect((await store.list("device", "p1")).map((m) => m.lessonId)).toEqual(["l1"]);
   });

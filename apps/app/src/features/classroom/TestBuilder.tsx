@@ -107,7 +107,7 @@ export function Component() {
     <div className="flex max-w-[860px] flex-col gap-6">
       <Reveal as="header" className="flex flex-col gap-2">
         <Link to={`/classroom?c=${classId}`} className="text-small text-ink-2 underline-offset-2 hover:underline">Back to the class</Link>
-        <h1 className="font-serif text-h2">{effectiveTitle}</h1>
+        <h1 className="font-serif text-h3 sm:text-h2">{effectiveTitle}</h1>
       </Reveal>
       {assignable && assignable.length === 0 && <p className="text-body text-ink-2">A test is built from a unit of one of your courses. <Link to="/course/new" className="underline">Make a course</Link> first.</p>}
       {unit && (
@@ -125,7 +125,7 @@ export function Component() {
             </label>
             <label className="flex flex-col gap-1 text-caption text-ink-2">
               Title
-              <input value={title} maxLength={120} placeholder={`${unit.title} test`} onChange={(e) => setTitle(e.target.value)} className={cn(input, "w-64 max-w-full")} />
+              <input value={title} maxLength={120} placeholder="Title (optional)" onChange={(e) => setTitle(e.target.value)} className={cn(input, "w-64 max-w-full")} />
             </label>
           </div>
           <section className="flex flex-col gap-3" aria-labelledby="q-h">

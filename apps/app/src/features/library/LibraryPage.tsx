@@ -42,9 +42,17 @@ export function Component() {
           <h1 className="font-serif text-h2 sm:text-h1">Library</h1>
           <p className="text-body text-ink-2">Everything you have brought in, searchable together.</p>
         </div>
-        <Button onClick={() => setAdding(true)}>
-          <Plus aria-hidden="true" className="size-4" /> Add source
-        </Button>
+        {tab === "courses" ? (
+          <Button asChild>
+            <Link to="/course/new">
+              <Plus aria-hidden="true" className="size-4" /> New course
+            </Link>
+          </Button>
+        ) : (
+          <Button onClick={() => setAdding(true)}>
+            <Plus aria-hidden="true" className="size-4" /> Add source
+          </Button>
+        )}
       </Reveal>
 
       <Reveal index={1}>
@@ -66,7 +74,7 @@ export function Component() {
         ))}
       </div>
 
-      {tab === "sources" ? <Sources onAdd={() => setAdding(true)} /> : <Courses />}
+      {tab === "sources" ? <Sources /> : <Courses />}
       <AddSourceSheet open={adding} onOpenChange={setAdding} />
     </div>
   );
@@ -75,7 +83,7 @@ export function Component() {
 function Courses() {
   const courses = useLiveQuery(() => db.courses.orderBy("updatedAt").reverse().toArray(), []);
   if (!courses) return null;
-  if (courses.length === 0) return <p className="rounded-card border border-dashed border-line p-6 text-ink-2">No courses yet. Paste a syllabus on Home to build one.</p>;
+  if (courses.length === 0) return <p className="rounded-card border border-dashed border-line p-5 text-small text-ink-2">No courses yet. Paste a syllabus with New course.</p>;
   return (
     <ul className="grid gap-4 sm:grid-cols-2 min-[1100px]:grid-cols-3">
       {courses.map((c) => (
@@ -94,19 +102,16 @@ function Courses() {
   );
 }
 
-function Sources({ onAdd }: { onAdd: () => void }) {
+function Sources() {
   const sources = useLiveQuery(() => db.sources.orderBy("createdAt").reverse().toArray(), []);
   const active = useActiveJobs() ?? [];
   const failures = failuresBySource(useRecentJobs() ?? []);
   if (!sources) return null;
   if (sources.length === 0) {
     return (
-      <div className="flex flex-col items-start gap-3 rounded-card border border-dashed border-line p-8">
-        <h2 className="font-serif text-h3">Nothing here yet</h2>
-        <p className="max-w-[560px] text-body text-ink-2">Add a note, a text file, a web page or a web search. Each is split into passages and indexed on this device so you can ask across all of it and get answers with citations.</p>
-        <Button onClick={onAdd}>
-          <Plus aria-hidden="true" className="size-4" /> Add source
-        </Button>
+      <div className="flex flex-col items-start gap-2 rounded-card border border-dashed border-line p-6">
+        <h2 className="font-serif text-h3">No sources yet</h2>
+        <p className="max-w-[520px] text-small text-ink-2">Notes, files, web pages and searches are indexed on this device. Ask across all of them, with citations.</p>
       </div>
     );
   }

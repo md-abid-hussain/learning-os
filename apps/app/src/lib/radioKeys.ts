@@ -1,5 +1,5 @@
 /**
- * Arrow keys inside `role="radiogroup"` (the ARIA pattern): Right/Down selects the next enabled radio, Left/Up the previous,
+ * Arrow keys inside `role="radiogroup"` and `role="tablist"` (the ARIA patterns; a tab is selected as it is reached): Right/Down selects the next enabled radio, Left/Up the previous,
  * Home and End the first and last, wrapping at the ends. The radios here are buttons, so selecting is a click and
  * the radio that was just chosen takes focus. One listener serves every group in the app.
  */
@@ -17,10 +17,11 @@ export function radioKeyTarget(radios: readonly HTMLElement[], from: HTMLElement
 export function handleRadioKeys(e: KeyboardEvent) {
   if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
   const el = e.target instanceof HTMLElement ? e.target : null;
-  if (!el || el.getAttribute("role") !== "radio") return;
-  const group = el.closest('[role="radiogroup"]');
+  const role = el?.getAttribute("role");
+  if (!el || (role !== "radio" && role !== "tab")) return;
+  const group = el.closest(role === "radio" ? '[role="radiogroup"]' : '[role="tablist"]');
   if (!group) return;
-  const next = radioKeyTarget([...group.querySelectorAll<HTMLElement>('[role="radio"]')], el, e.key);
+  const next = radioKeyTarget([...group.querySelectorAll<HTMLElement>(`[role="${role}"]`)], el, e.key);
   if (!next) return;
   e.preventDefault();
   next.focus();

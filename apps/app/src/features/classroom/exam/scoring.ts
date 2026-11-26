@@ -108,6 +108,16 @@ export function resultsReleased(release: Release, score: Score): boolean {
   return release.showResults && release.now >= release.closesAt && score.toConfirm.length === 0;
 }
 
+/**
+ * What a learner who has submitted is told while no result is shown. After the window has closed the only thing left to wait
+ * for is the teacher's check of the written marks, so say that instead of promising a result "after the test closes".
+ */
+export function submittedNote(release: Release, score: Score, closesWhen: string): string {
+  if (!release.showResults) return "Your teacher will share results with you.";
+  if (release.now >= release.closesAt && score.toConfirm.length > 0) return "Marks pending your teacher's check. Your result appears here once every written mark is confirmed.";
+  return `You will see your result after the test closes on ${closesWhen} and your teacher has confirmed the written marks.`;
+}
+
 /** A whole number of marks from 0 to the maximum. */
 export function validMark(mark: number, max: number): boolean {
   return Number.isInteger(mark) && mark >= 0 && mark <= max;

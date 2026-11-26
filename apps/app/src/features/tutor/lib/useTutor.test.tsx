@@ -176,4 +176,35 @@ describe("useTutor verdicts (hook level)", () => {
     expect(await db.kv.get("tutor-marks:tutor-all")).toBeUndefined();
     hook.unmount();
   });
+
+  it("is not mode-ready until the saved thread has loaded, so the pills never flash the default", async () => {
+    await db.threads.put({ id: "tutor-all", courseId: null, mode: "check", scope: { course: true, sourceIds: [], web: false }, summary: "", messageCount: 0, updatedAt: 1 });
+    const hook = renderHook(() => useTutor(null));
+    expect(hook.result.current.modeReady).toBe(false);
+    await waitFor(() => expect(hook.result.current.modeReady).toBe(true));
+    await waitFor(() => expect(hook.result.current.mode).toBe("check"));
+    hook.unmount();
+    // A thread that was never saved is also "ready": the default mode stays.
+    await db.threads.clear();
+    const fresh = renderHook(() => useTutor(null));
+    await waitFor(() => expect(fresh.result.current.modeReady).toBe(true));
+    expect(fresh.result.current.mode).toBe("guide");
+    fresh.unmount();
+  });
+
+  it("says at once, before any reading or model call, when it is offline with no on-device model", async () => {
+    env = { ...env, online: false, device: "unavailable" };
+    const hook = renderHook(() => useTutor(null));
+    await waitFor(() => expect(hook.result.current.modeReady).toBe(true));
+    const started = Date.now();
+    await act(async () => hook.result.current.send("Why do we subtract?"));
+    await waitFor(() => expect(hook.result.current.pending?.phase).toBe("failed"));
+    expect(Date.now() - started).toBeLessThan(2000);
+    const pending = hook.result.current.pending;
+    expect(pending?.phase === "failed" && pending.reason).toMatch(/offline and this browser has no on-device model/);
+    expect(runTask).not.toHaveBeenCalled();
+    expect(search).not.toHaveBeenCalled();
+    expect(recordVerdicts).not.toHaveBeenCalled();
+    hook.unmount();
+  });
 });

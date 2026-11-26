@@ -31,6 +31,21 @@ describe("reconcileDevice", () => {
     await db.delete();
   });
 
+  it("a guest who opens an email link for an address with no account yet (a brand-new uid) keeps their work, and no uid is linked", async () => {
+    const guestName = "t-guest-db-new";
+    const guest = new LearningOsDB(guestName);
+    setDeviceOwner({ uid: "g9", guest: true }, guestName);
+    await guest.notes.put({ id: "n9", source: "highlight", text: "", quote: "kept", createdAt: 1, updatedAt: 1 });
+    // What the email-link sign-in ends in: a different, non-anonymous uid, with the keep-my-work answer already given.
+    const result = await reconcileDevice({ uid: "fresh-acct", isAnonymous: false }, guest, { moveGuestWork: true });
+    expect(result).toEqual({ change: "switched", copied: true });
+    const account = new LearningOsDB(dbNameFor("fresh-acct"));
+    expect((await account.notes.get("n9"))?.quote).toBe("kept");
+    expect(await Dexie.exists(guestName)).toBe(false);
+    await account.delete();
+    await learnerStorage("fresh-acct").db.delete();
+  });
+
   it("brings a guest's work into the account they sign in to, then deletes the guest's copy", async () => {
     const guestName = "t-guest-db";
     const guest = new LearningOsDB(guestName);
@@ -371,7 +386,20 @@ describe("ensureAccountToken", () => {
   });
   it("does not throw when the token cannot be read", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    await expect(ensureAccountToken(user(false, "anonymous", true))).resolves.toBeUndefined();
+    await expect(ensureAccountToken(user(false, "anonymous", true))).resolves.toBe(false); // not ready: the caller asks again
+    warn.mockRestore();
+  });
+  it("says the token is ready when it matches, after a refresh, and for a guest", async () => {
+    expect(await ensureAccountToken(user(false, "google.com"))).toBe(true);
+    expect(await ensureAccountToken(user(false, "anonymous"))).toBe(true);
+    expect(await ensureAccountToken(user(true, "anonymous"))).toBe(true);
+  });
+  it("is still not ready when the refresh itself fails, and ready on the next try", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const u = user(false, "anonymous");
+    u.getIdToken.mockRejectedValueOnce(new Error("offline"));
+    expect(await ensureAccountToken(u)).toBe(false);
+    expect(await ensureAccountToken(u)).toBe(true);
     warn.mockRestore();
   });
 });
