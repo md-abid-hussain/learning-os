@@ -1,7 +1,7 @@
 import { personalWorkspaceId, splitStateDocId, stateDocId } from "@learning-os/schema";
 import Dexie, { type IndexableType } from "dexie";
 import { LearningOsDB } from "@/data/db";
-import { dbNameForUid, deviceOwner, forgetDb, setDeviceOwner, type DeviceOwner } from "@/data/device";
+import { dbNameForUid, deviceOwner, forgetDb, setDeviceOwner, uidOfDb, type DeviceOwner } from "@/data/device";
 import { getExamStore } from "@/features/classroom/exam/local";
 import { forgetLearnerStorage, learnerStorage } from "@/features/study/lib/store";
 import { storage } from "@/kernel/storage";
@@ -151,11 +151,8 @@ export async function whatWouldBeLost(uid: string): Promise<RemoveBlock | null> 
  */
 export async function removeDeviceData(uid: string, openDb?: LearningOsDB): Promise<void> {
   // Guest work they chose not to bring into the account is theirs to remove too.
-  const leftGuest = leftGuestOf(uid);
-  if (leftGuest && leftGuest !== uid) {
-    await removeDeviceData(leftGuest);
-    storage.remove(LEFT_GUEST_KEY(uid));
-  }
+  for (const leftGuest of leftGuestsOf(uid)) if (leftGuest !== uid) await removeDeviceData(leftGuest);
+  storage.remove(LEFT_GUEST_KEY(uid));
   openDb?.close();
   const { own, workspaces } = await databasesOf(uid);
   const names = new Set([...own, ...workspaces]);
@@ -217,7 +214,15 @@ export const takeGuestMoveConsent = (): boolean => {
 
 /** A guest's work the person chose not to bring into their account: it stays on this device, under the account's name for removal. */
 const LEFT_GUEST_KEY = (uid: string) => `los.leftGuest.${uid}`;
-export const leftGuestOf = (uid: string): string | null => storage.get(LEFT_GUEST_KEY(uid));
+/** Every guest whose work this account chose to leave on the device (a list: each No adds one). */
+export function leftGuestsOf(uid: string): string[] {
+  try {
+    const v = JSON.parse(storage.get(LEFT_GUEST_KEY(uid)) ?? "[]") as unknown;
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
 
 /**
  * `moveGuestWork` (default yes) is the person's answer when a guest signs in to an account: yes copies the guest's work into the
@@ -228,6 +233,14 @@ export async function reconcileDevice(user: { uid: string; isAnonymous: boolean 
   const moveGuestWork = options.moveGuestWork ?? true;
   const owner = deviceOwner();
   if (!owner) {
+    // The database this page opened may still belong to someone else (a guest's work left on the device after a No): never
+    // claim it. This person gets their own, and the page reloads onto it.
+    const holder = uidOfDb(currentDb.name);
+    if (holder && holder !== user.uid) {
+      const own = dbNameForUid(user.uid);
+      setDeviceOwner({ uid: user.uid, guest: user.isAnonymous }, own === currentDb.name ? `${currentDb.name}-${user.uid}` : own);
+      return { change: "switched", copied: false };
+    }
     setDeviceOwner({ uid: user.uid, guest: user.isAnonymous });
     return { change: "none" };
   }
@@ -239,7 +252,7 @@ export async function reconcileDevice(user: { uid: string; isAnonymous: boolean 
   let copied = false;
   if (owner.guest && !user.isAnonymous && !moveGuestWork) {
     // The person said no: the guest's work stays where it is. The account gets its own database; the guest's is left alone.
-    storage.set(LEFT_GUEST_KEY(user.uid), owner.uid);
+    storage.set(LEFT_GUEST_KEY(user.uid), JSON.stringify([...new Set([...leftGuestsOf(user.uid), owner.uid])]));
     setDeviceOwner({ uid: user.uid, guest: false }, target);
     return { change: "switched", copied: false };
   }

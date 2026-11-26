@@ -27,6 +27,7 @@ const h = vi.hoisted(() => {
     moving: { value: false },
     consent: { value: false },
     agree: vi.fn(),
+    take: vi.fn(),
     purgeLegacyPersonalKeys: vi.fn(),
     upload: { value: "ok" as string },
     onlyTab: { value: true as boolean | null },
@@ -62,7 +63,7 @@ vi.mock("firebase/auth", () => ({
 }));
 vi.mock("./firebase", () => ({ isConfigured: true, getServices: () => ({ auth: h.auth, db: h.firestore }) }));
 vi.mock("@/sync/learnerSync", () => ({ startLearnerSync: h.startLearnerSync, stopLearnerSync: h.stopLearnerSync, flushLearnerSync: h.flushLearnerSync, uploadEverythingNow: async () => h.upload.value }));
-vi.mock("./accounts", () => ({ reconcileDevice: h.reconcileDevice, removeDeviceData: h.removeDeviceData, purgeLegacyPersonalKeys: h.purgeLegacyPersonalKeys, whatWouldBeLost: async () => h.lost.value, willMoveGuestWork: () => h.moving.value, agreeToMoveGuestWork: h.agree, takeGuestMoveConsent: () => { const c = h.consent.value; h.consent.value = false; return c; } }));
+vi.mock("./accounts", () => ({ reconcileDevice: h.reconcileDevice, removeDeviceData: h.removeDeviceData, purgeLegacyPersonalKeys: h.purgeLegacyPersonalKeys, whatWouldBeLost: async () => h.lost.value, willMoveGuestWork: () => h.moving.value, agreeToMoveGuestWork: h.agree, takeGuestMoveConsent: () => { h.take(); const c = h.consent.value; h.consent.value = false; return c; } }));
 vi.mock("firebase/firestore", () => ({ terminate: h.terminate, clearIndexedDbPersistence: h.clearPersistence }));
 vi.mock("@/kernel/runtime", () => ({ clearSessionState: h.clearSessionState, onlyThisTab: async () => h.onlyTab.value, refreshDeviceStatus: vi.fn(async () => undefined), setSessionOwner: vi.fn() }));
 
@@ -304,5 +305,18 @@ describe("asking before a guest's work is moved", () => {
     await act(async () => h.fire(account));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(h.reconcileDevice).toHaveBeenCalledWith(account, expect.anything(), { moveGuestWork: true });
+  });
+
+  it("a keep-my-work choice whose sign-in failed does not apply to a later sign-in", async () => {
+    h.moving.value = true;
+    mount();
+    await act(async () => h.fire(guest));
+    h.auth.currentUser = guest;
+    h.linkWithCredential.mockRejectedValueOnce({ code: "auth/email-already-in-use" });
+    h.signInWithCredential.mockRejectedValueOnce({ code: "auth/network-request-failed" });
+    await expect(act(async () => api.completeEmailLink("https://x/finish", "a@b.c", { linkGuest: true }))).rejects.toBeDefined();
+    expect(h.agree).toHaveBeenCalled();
+    // The choice was given back when the sign-in failed: a later plain sign-in asks.
+    expect(h.take).toHaveBeenCalled();
   });
 });

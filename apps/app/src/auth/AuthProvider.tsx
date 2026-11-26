@@ -97,8 +97,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return onAuthStateChanged(auth, (next) => {
       if (next) {
         signingIn = false;
-        // Ask first, unless they chose "keep my work" for this sign-in.
-        if (willMoveGuestWork(next) && !takeGuestMoveConsent()) setMove("asking");
+        // Ask first, unless they chose "keep my work" for this sign-in. The choice is used up by this event either way, so it
+        // never carries over to a later sign-in.
+        const consent = takeGuestMoveConsent();
+        if (willMoveGuestWork(next) && !consent) setMove("asking");
         else reconcile(next);
         setSessionOwner(next.uid);
         purgeLegacyPersonalKeys();
@@ -158,7 +160,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             const credential = classify(e).detail?.credential;
             if (!credential) throw e;
             agreeToMoveGuestWork();
-            await signInWithCredential(auth, credential);
+            try {
+              await signInWithCredential(auth, credential);
+            } catch (failed) {
+              takeGuestMoveConsent(); // the sign-in did not happen: the choice must not apply to a later one
+              throw failed;
+            }
             return;
           }
           await refresh();
@@ -191,7 +198,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               // This address already has an account: sign in to it; the guest's work is copied across.
               if (classify(e).failure !== "exists") throw e;
               agreeToMoveGuestWork();
-              await signInWithCredential(auth, credential);
+              try {
+                await signInWithCredential(auth, credential);
+              } catch (failed) {
+                takeGuestMoveConsent();
+                throw failed;
+              }
               storage.remove(EMAIL_KEY);
               storage.remove(EMAIL_KEEP_KEY);
               return;
@@ -248,17 +260,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   if (move === "asking") {
     const current = getServices()?.auth.currentUser ?? user;
-    const answer = (yes: boolean) => current && reconcile(current, false, yes);
+    // Another tab may have answered already: then this page has the wrong database open, and starts again.
+    const answer = (yes: boolean) => current && (willMoveGuestWork(current) ? reconcile(current, false, yes) : location.reload());
     return (
-      <div role="dialog" aria-modal="true" aria-labelledby="guest-move-h" className="grid min-h-dvh place-items-center bg-paper p-6 text-ink">
+      <div role="dialog" aria-modal="true" aria-labelledby="guest-move-h" aria-describedby="guest-move-d" className="grid min-h-dvh place-items-center bg-paper p-6 text-ink">
         <div className="flex max-w-[440px] flex-col gap-3">
           <h1 id="guest-move-h" className="font-serif text-h3">Bring this device&apos;s guest work into your account?</h1>
-          <p className="text-body text-ink-2">Courses, sources and progress made here as a guest. If you say no, they stay on this device, apart from your account.</p>
+          <p id="guest-move-d" className="text-body text-ink-2">Courses, sources and progress made here as a guest. If you say no, they stay on this device, apart from your account.</p>
           <div className="flex gap-3">
-            <button type="button" autoFocus onClick={() => answer(true)} className="h-10 rounded-full bg-ink px-5 text-small font-medium text-paper">
+            <button type="button" onClick={() => answer(true)} className="h-10 rounded-full bg-ink px-5 text-small font-medium text-paper">
               Yes
             </button>
-            <button type="button" onClick={() => answer(false)} className="h-10 rounded-full border border-line px-5 text-small font-medium">
+            <button type="button" autoFocus onClick={() => answer(false)} className="h-10 rounded-full border border-line px-5 text-small font-medium">
               No
             </button>
           </div>
