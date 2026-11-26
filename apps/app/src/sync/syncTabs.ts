@@ -6,7 +6,8 @@ import type { SyncState } from "./controller";
  *  - a tab that is not the leader sends "sync now", "flush" and "upload everything" to the leader and waits for its answer;
  *  - the leader announces its sync state, and the other tabs show it (so the chip is not "synced" while the leader is failing);
  *  - a tab that has just opened says hello, and the leader answers with its state.
- * Nothing here talks to the server, and a message carries no data of the person's, only commands and a state word.
+ *  - the leader tells every tab which packs a download changed (their opaque ids), so each tab's open screens read them again.
+ * Nothing here talks to the server, and a message carries no study data of the person's: commands, a state word, pack ids.
  */
 
 export type UploadCheck = "ok" | "offline" | "not-leader" | "left-behind";
@@ -22,6 +23,7 @@ type Message =
   | { t: "req"; id: string; kind: "sync" | "flush" | "upload"; force: boolean; exempt: boolean }
   | { t: "done"; id: string; check?: UploadCheck }
   | { t: "state"; state: SyncState }
+  | { t: "packs"; packs: string[] }
   | { t: "hello" };
 
 export interface LeaderApi {
@@ -39,6 +41,8 @@ export interface TabLinkDeps {
   mirror(state: SyncState): void;
   /** The leader's current state, to answer a hello. */
   currentState(): SyncState;
+  /** The leader's tab downloaded events for these packs: refresh what this tab shows. */
+  onPacks?(packs: string[]): void;
   newId?(): string;
 }
 
@@ -51,6 +55,8 @@ export interface TabLink {
   upload(waitMs: number): Promise<UploadCheck>;
   /** The leader tells the other tabs its state. */
   announce(state: SyncState): void;
+  /** The leader tells the other tabs which packs a download changed. */
+  announcePacks(packs: readonly string[]): void;
   close(): void;
 }
 
@@ -72,6 +78,7 @@ export function createTabLink(deps: TabLinkDeps): TabLink {
       else void leader.request({ force: m.force, exempt: m.exempt ?? m.kind === "flush" }).then(() => reply(), () => reply());
     } else if (m.t === "done") waiting.get(m.id)?.(m.check);
     else if (m.t === "state" && !leader) deps.mirror(m.state);
+    else if (m.t === "packs" && Array.isArray(m.packs)) deps.onPacks?.(m.packs.filter((p): p is string => typeof p === "string"));
     else if (m.t === "hello" && leader) channel?.postMessage({ t: "state", state: deps.currentState() } satisfies Message);
   };
   channel?.addEventListener("message", onMessage);
@@ -118,6 +125,9 @@ export function createTabLink(deps: TabLinkDeps): TabLink {
     },
     announce(state) {
       channel?.postMessage({ t: "state", state } satisfies Message);
+    },
+    announcePacks(packs) {
+      if (packs.length > 0) channel?.postMessage({ t: "packs", packs: [...packs] } satisfies Message);
     },
     close() {
       channel?.removeEventListener("message", onMessage);
