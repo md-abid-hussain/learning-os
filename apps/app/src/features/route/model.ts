@@ -48,6 +48,8 @@ function baseReasonSentence(trace: Pick<Trace, "target" | "reason" | "needs">): 
   if (trace.target === "device" && PLANNED_CLOUD.includes(trace.reason)) return "Ran on this device because the cloud could not be used just then.";
   switch (trace.reason) {
     case "needs-cloud-capability": {
+      // Only the language needed the cloud: say the spec's line (the on-device model writes English).
+      if (trace.needs?.length && trace.needs.every((n) => n === "non-english")) return "On-device answers are in English, so the cloud answered this one.";
       const need = needsPhrase(trace.needs);
       return need ? `Ran in the cloud because it needed to ${need}, which this device cannot do.` : "Ran in the cloud because it needed something only the cloud can do.";
     }

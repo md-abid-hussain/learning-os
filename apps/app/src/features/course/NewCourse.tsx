@@ -16,6 +16,8 @@ import { CloudUnreachable } from "@/components/ui/cloud-unreachable";
 import { OfflineNotice } from "@/components/ui/offline-notice";
 import { isCloudRefusal } from "@/jobs/labels";
 import { getRuntimeState, trackedKernel } from "@/kernel/runtime";
+import { isEnglish } from "@/kernel/tutor/tutorTasks";
+import { detectLanguage, LANGUAGES, languageName } from "@/lib/language";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
 import { estimateTokens, SyllabusDraftSchema, buildRoadmap, syllabusTask, toCourse, toDraftCourses, type DraftCourse } from "./lib/syllabus";
@@ -182,7 +184,7 @@ export function NewCourse() {
               <input type="file" accept=".txt,.md,.pdf,text/plain,application/pdf,image/*" className="sr-only" onChange={(e) => void loadFile(e.target.files?.[0], e.target)} />
             </label>
             <span className="text-small text-ink-2">
-              {getRuntimeState().device === "ready" && estimateTokens(text) <= 3000 ? "Short enough to read on this device." : "Longer text is read in the cloud."}
+              {!isEnglish(detectLanguage(text)) ? `Written in ${languageName(detectLanguage(text))}: read in the cloud, because on-device reading is in English.` : getRuntimeState().device === "ready" && estimateTokens(text) <= 3000 ? "Short enough to read on this device." : "Longer text is read in the cloud."}
             </span>
           </div>
           {error && (
@@ -201,7 +203,7 @@ export function NewCourse() {
             <span className="font-mono text-mono text-ink-2" aria-hidden="true">
               {seconds} s
             </span>
-            <span className="text-small text-ink-2">{getRuntimeState().device === "ready" && estimateTokens(text) <= 3000 ? "On this device" : "In the cloud"}</span>
+            <span className="text-small text-ink-2">{getRuntimeState().device === "ready" && estimateTokens(text) <= 3000 && isEnglish(detectLanguage(text)) ? "On this device" : "In the cloud"}</span>
           </p>
           <ShimmerLines lines={4} />
           <Button variant="outline" className="self-start" onClick={() => abort.current?.abort()}>
@@ -325,6 +327,22 @@ function CourseReview({ course, onChange, onRemove }: { course: DraftCourse; onC
               </li>
             ))}
           </ol>
+          <label className="flex items-center gap-3 text-small text-ink-2">
+            Language
+            <select
+              value={course.language}
+              onChange={(e) => onChange({ ...course, language: e.target.value })}
+              className="h-10 rounded-control border border-line bg-paper px-3 text-ink pointer-coarse:h-11"
+            >
+              {LANGUAGES.some((l) => l.code === course.language) ? null : <option value={course.language}>{languageName(course.language)}</option>}
+              {LANGUAGES.map((l) => (
+                <option key={l.code} value={l.code}>
+                  {l.name}
+                </option>
+              ))}
+            </select>
+            {!isEnglish(course.language) && <span className="text-caption">Uses the cloud</span>}
+          </label>
           <label className="flex items-center gap-3 text-small text-ink-2">
             Exam date
             <input

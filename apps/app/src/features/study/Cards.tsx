@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router";
 import { CountUp, Reveal } from "@/components/fx";
 import { Markdown } from "@/components/content/Markdown";
 import { Button } from "@/components/ui/button";
+import { langAttrs } from "@/lib/language";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
 import { announce } from "@/kernel/live";
@@ -153,7 +154,7 @@ export function Component() {
       <div className="h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
         <div className="h-full rounded-full bg-ink transition-[width]" style={{ width: `${(at / deck.length) * 100}%` }} />
       </div>
-      <section aria-label="Card" className="flex min-h-[300px] flex-col justify-center gap-5 rounded-sheet border border-line bg-surface p-7 shadow-card sm:p-10">
+      <section aria-label="Card" {...langAttrs(pack.language)} className="flex min-h-[300px] flex-col justify-center gap-5 rounded-sheet border border-line bg-surface p-7 shadow-card sm:p-10">
         <div className="font-serif text-[26px] leading-9">
           <Markdown>{face.front}</Markdown>
         </div>
