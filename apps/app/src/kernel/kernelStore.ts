@@ -77,7 +77,7 @@ export function openKernelStore(name = "learning-os-kernel", options?: DexieOpti
     await attempt(
       async (d) => {
         await d.jobs.where("queuedAt").below(now() - JOB_MAX_AGE_MS).delete();
-        await d.jobs.filter((job) => job.queuedAt < now() - MEDIA_JOB_MAX_AGE_MS && Array.isArray(job.task?.parts) && hasMedia(job)).delete();
+        await d.jobs.filter((job) => job.queuedAt < now() - MEDIA_JOB_MAX_AGE_MS && !(job.claimedAt !== undefined && now() - job.claimedAt < 5 * 60_000) && Array.isArray(job.task?.parts) && hasMedia(job)).delete();
         const extra = (await d.jobs.count()) - JOB_MAX_COUNT;
         if (extra > 0) await d.jobs.orderBy("queuedAt").limit(extra).delete();
       },
@@ -138,8 +138,8 @@ export function openKernelStore(name = "learning-os-kernel", options?: DexieOpti
       if (claimed) memoryJobs.set(id, claimed);
       return claimed;
     },
-    release: async (id, attempts) => {
-      const release = (job: QueuedJob) => ({ ...job, attempts, claimedAt: undefined, claimedBy: undefined });
+    release: async (id, attempts, transientFailures) => {
+      const release = (job: QueuedJob) => ({ ...job, attempts, ...(transientFailures !== undefined ? { transientFailures } : {}), claimedAt: undefined, claimedBy: undefined });
       const mem = memoryJobs.get(id);
       if (mem) memoryJobs.set(id, release(mem));
       await attempt(

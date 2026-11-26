@@ -132,10 +132,10 @@ export function createTabQueue(options: {
       jobs.set(id, claimed);
       return claimed;
     },
-    release: async (id, attempts) => {
+    release: async (id, attempts, transientFailures) => {
       const mine = jobs.get(id);
-      if (mine) jobs.set(id, { ...mine, attempts, claimedAt: undefined, claimedBy: undefined });
-      await options.store()?.jobs.release?.(id, attempts);
+      if (mine) jobs.set(id, { ...mine, attempts, ...(transientFailures !== undefined ? { transientFailures } : {}), claimedAt: undefined, claimedBy: undefined });
+      await options.store()?.jobs.release?.(id, attempts, transientFailures);
     },
   };
 }

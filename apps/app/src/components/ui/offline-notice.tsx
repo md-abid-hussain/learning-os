@@ -13,6 +13,7 @@ export function OfflineNotice({ doing, then, className }: { doing: string; then:
   return (
     <p role="status" className={cn("rounded-control bg-offline-soft px-3 py-2 text-small text-offline", className)}>
       You are offline. {doing} needs a connection. {then}
+      {(queue ?? []).some((item) => !item.kept) && " A waiting task is not kept on this device, so it is lost if you close this tab."}
     </p>
   );
 }

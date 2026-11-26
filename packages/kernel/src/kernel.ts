@@ -151,7 +151,12 @@ export interface QueuedJob {
   claimedAt?: number;
   /** Who holds the claim (the app passes its tab id), so a claim whose holder is gone can be taken back before the lease runs out. */
   claimedBy?: string;
+  /** Failures that said nothing about the job (offline, a busy server). Capped, so a job that always fails the same way is not retried for ever. */
+  transientFailures?: number;
 }
+
+/** After this many failures that blame the connection or the server, the next one counts as an attempt. */
+export const MAX_TRANSIENT_FAILURES = 20;
 
 /** Storage for work waiting for a connection. */
 export interface JobQueue {
@@ -166,7 +171,7 @@ export interface JobQueue {
    */
   claim?(id: string, now: number, leaseMs: number, by?: string): Promise<QueuedJob | undefined>;
   /** Give a claimed job back with a new failure count. Does nothing when the job is gone (cancelled meanwhile). */
-  release?(id: string, attempts: number): Promise<void>;
+  release?(id: string, attempts: number, transientFailures?: number): Promise<void>;
 }
 
 /** How long a claim holds a job before another drain may take it (a drain that died mid-run). */
@@ -189,9 +194,9 @@ export function memoryQueue(): JobQueue {
       jobs.set(id, claimed);
       return claimed;
     },
-    release: async (id, attempts) => {
+    release: async (id, attempts, transientFailures) => {
       const job = jobs.get(id);
-      if (job) jobs.set(id, { ...job, attempts, claimedAt: undefined, claimedBy: undefined });
+      if (job) jobs.set(id, { ...job, attempts, ...(transientFailures !== undefined ? { transientFailures } : {}), claimedAt: undefined, claimedBy: undefined });
     },
   };
 }
@@ -492,9 +497,9 @@ export function createKernel(options: KernelOptions): Kernel {
     return claimed;
   }
 
-  async function releaseJob(job: QueuedJob, attempts: number): Promise<void> {
-    if (queue.release) return queue.release(job.id, attempts);
-    if ((await queue.all()).some((j) => j.id === job.id)) await queue.add({ ...job, attempts, claimedAt: undefined, claimedBy: undefined });
+  async function releaseJob(job: QueuedJob, attempts: number, transientFailures = job.transientFailures): Promise<void> {
+    if (queue.release) return queue.release(job.id, attempts, transientFailures);
+    if ((await queue.all()).some((j) => j.id === job.id)) await queue.add({ ...job, attempts, transientFailures, claimedAt: undefined, claimedBy: undefined });
   }
 
   /** Run one waiting job with a deadline: the call is aborted on a cancel or on the deadline, so a hung call cannot hold the drain. */
@@ -509,7 +514,6 @@ export function createKernel(options: KernelOptions): Kernel {
     if (error instanceof DrainTimeout) return false;
     if (!options.env().online) return true;
     if (error instanceof RateLimitedError) return true;
-    if (isAbortError(error)) return true;
     return isRetryable(error) || DAILY_QUOTA.test(error instanceof Error ? error.message : String(error)) || (error instanceof KernelError && error.code === "OFFLINE");
   }
 
@@ -566,7 +570,9 @@ export function createKernel(options: KernelOptions): Kernel {
         // Cancelled while it ran: it is already gone from the queue.
         if (!(await stillQueued(job.id))) continue;
         // Transient: back off, keep the job, keep its count. Deterministic (a refusal, a bad request): it counts.
-        const attempts = (job.attempts ?? 0) + (isTransientFailure(error) ? 0 : 1);
+        const transient = isTransientFailure(error) && (job.transientFailures ?? 0) < MAX_TRANSIENT_FAILURES;
+        const attempts = (job.attempts ?? 0) + (transient ? 0 : 1);
+        const transientFailures = (job.transientFailures ?? 0) + (transient ? 1 : 0);
         if (!current()) return completed;
         if (attempts >= maxDrainAttempts) {
           await queue.remove(job.id);
@@ -578,7 +584,7 @@ export function createKernel(options: KernelOptions): Kernel {
             // A screen's listener failing must not stop the rest of the queue.
           }
         } else {
-          await releaseJob(job, attempts);
+          await releaseJob(job, attempts, transientFailures);
         }
         continue; // one failing job never stops the others
       }

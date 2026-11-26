@@ -187,7 +187,14 @@ export function meterFromTraces(traces: readonly (Pick<Trace, "target" | "kind" 
 /** After a restart: this person's counts come from this person's stored traces, so the meter never shows what another person ran on this device. A person with no stored traces keeps what is there. */
 export function rebuildMeter(traces: Parameters<typeof meterFromTraces>[0]): void {
   if (traces.length === 0) return;
-  data = meterFromTraces(traces);
+  // Never below what is counted already: a run made in this page load may not be in the store yet, or its write may have failed.
+  const rebuilt = meterFromTraces(traces);
+  const merged: MeterData = { ...rebuilt };
+  for (const [key, day] of Object.entries(current())) {
+    const other = merged[key];
+    if (!other || day.device + day.cloud > other.device + other.cloud) merged[key] = day;
+  }
+  data = merged;
   storage.set(METER_KEY, JSON.stringify(data));
   changed();
 }

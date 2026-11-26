@@ -343,3 +343,15 @@ describe("transient failures do not spend attempts", () => {
     expect(() => setup(() => "ok", { claimLeaseMs: 10, jobTimeoutMs: 100 })).toThrow(RangeError);
   });
 });
+
+describe("transient failures are capped", () => {
+  it("after the cap the failure counts, so a job that always fails the same way is eventually dropped", async () => {
+    const { kernel, state } = setup(() => Object.assign(new Error("busy"), { status: 503 }), { maxDrainAttempts: 2 });
+    await kernel.run(task("a"));
+    state.online = true;
+    for (let i = 0; i < 20; i++) await kernel.drain();
+    expect(await kernel.queued()).toBe(1);
+    for (let i = 0; i < 3; i++) await kernel.drain();
+    expect(await kernel.queued()).toBe(0);
+  });
+});
