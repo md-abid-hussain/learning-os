@@ -269,7 +269,7 @@ async function removeLocal(db: LearningOsDB, r: Pick<RemoteRecord, "kind" | "ref
     case "pack":
       await db.packs.delete(r.ref);
       // The unit's saved audio goes with it, so deleted material is not left playable on a shared device.
-      return removePackAudio(r.ref);
+      return removePackAudio(r.ref, db.name);
     case "source":
       await db.sources.delete(r.ref);
       return removeSearchEntry(r.ref, db);
