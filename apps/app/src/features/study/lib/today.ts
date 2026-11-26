@@ -29,6 +29,8 @@ export interface PackProgress {
   packId: string;
   title: string;
   level: 0 | 1 | 2 | 3 | 4;
+  /** Something has been studied in this unit (the meter then says "Just started" rather than "Not started"). */
+  started: boolean;
   secure: number;
   total: number;
   base: string;
@@ -66,7 +68,8 @@ function rowFor(input: TodayInput, item: PlanItem, many: boolean): TodayRow {
   const title = concept?.title ?? "";
   const chip = concept ? { title, weak } : undefined;
   if (item.kind === "learn") {
-    const reason = item.reason.code === "next_new_concept" ? "new concept" : "keep going";
+    // Nothing done in this unit yet: say where to start; once something has been, "keep going" is true.
+    const reason = state.eventCount === 0 ? "start here" : item.reason.code === "next_new_concept" ? "new concept" : "keep going";
     return { key, kind: "learn", packId: pack.id, title: `Learn: ${title}`, meta: `${where}${minutes(item.minutes)} · ${reason}`, to: learnPath(base, conceptId!), minutes: item.minutes, concept: chip, ...(concept ? { listenTo: listenPath(base, concept.id) } : {}) };
   }
   const n = item.questionIds.length;
@@ -120,7 +123,7 @@ export function buildToday(inputs: readonly TodayInput[], now: number, minutesAv
     studiedToday: info.activeToday,
     packs: inputs.map(({ pack, state }) => {
       const rows = conceptRows(pack, state, now);
-      return { packId: pack.id, title: pack.title, level: packLevel(rows), secure: secureCount(rows), total: rows.length, base: `/study/${pack.id}` };
+      return { packId: pack.id, title: pack.title, level: packLevel(rows), started: state.eventCount > 0, secure: secureCount(rows), total: rows.length, base: `/study/${pack.id}` };
     }),
   };
 }

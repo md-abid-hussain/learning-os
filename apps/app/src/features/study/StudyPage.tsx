@@ -98,7 +98,7 @@ export function Component() {
               <Link to={p.base} className="font-serif text-[24px] leading-7 after:absolute after:inset-0">
                 {p.title}
               </Link>
-              <MasteryMeter level={p.level} />
+              <MasteryMeter level={p.level} started={p.started} />
               <span className="text-small text-ink-2">
                 {p.secure} of {p.total} concepts secure
               </span>
