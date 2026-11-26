@@ -2,7 +2,9 @@ import { Camera, FileText, Globe, Link2, NotebookPen } from "lucide-react";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { CloudUnreachable } from "@/components/ui/cloud-unreachable";
 import { OfflineNotice } from "@/components/ui/offline-notice";
+import { isCloudRefusal } from "@/jobs/labels";
 import { useRuntime } from "@/kernel/runtime";
 import { cn } from "@/lib/utils";
 import { addFile, addNote, addPdf, addPhoto, addSearch, addUrl } from "./lib/sources";
@@ -159,11 +161,14 @@ export function AddSourceSheet({ open, onOpenChange }: { open: boolean; onOpenCh
         {note && <p role="status" className="rounded-control bg-surface-2 px-3 py-2 text-small text-ink-2">Added. {note}</p>}
 
         {cloud && <OfflineNotice doing="Importing from the web" then="It will not run until you are back online; try again then (a failed one is in the Jobs tray)." />}
-        {error && (
-          <p role="alert" className="text-small text-danger">
-            {error}
-          </p>
-        )}
+        {error &&
+          (cloud && isCloudRefusal(error) ? (
+            <CloudUnreachable works="Notes and files are added on this device without it." onRetry={() => void submit()} busy={busy} />
+          ) : (
+            <p role="alert" className="text-small text-danger">
+              {error}
+            </p>
+          ))}
         <div className="flex gap-2 self-start">
           <Button onClick={() => void submit()} disabled={busy || !!note}>
             {busy ? "Adding…" : "Add"}

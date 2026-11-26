@@ -107,3 +107,19 @@ describe("syllabus to course", () => {
     expect(enqueue).not.toHaveBeenCalled();
   });
 });
+
+describe("when the cloud does not answer", () => {
+  it("shows the shared unreachable state with Retry, keeps the text, and never the raw error", async () => {
+    const kernel = await import("@learning-os/kernel");
+    vi.mocked(kernel.runStructured).mockRejectedValueOnce(new Error("FirebaseError: AI/api-not-enabled 403 permission denied https://firebasevertexai.googleapis.com/x"));
+    renderIt();
+    await userEvent.type(screen.getByRole("textbox"), "Operating Systems weeks 1-4 processes scheduling");
+    await userEvent.click(screen.getByRole("button", { name: "Read it" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("The cloud isn't reachable right now.");
+    expect(alert.textContent).not.toMatch(/403|permission|firebase/i);
+    expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toContain("Operating Systems");
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await screen.findByText(/Found 2 courses/);
+  });
+});

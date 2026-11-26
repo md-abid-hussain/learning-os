@@ -12,7 +12,9 @@ import { ResultChip } from "@/features/route";
 import { getJobs } from "@/jobs/runtime";
 import { useRoute } from "@/features/route/useRoute";
 import { SYLLABUS_DRAFT_KEY } from "@/features/omnibar/useOmnibar";
+import { CloudUnreachable } from "@/components/ui/cloud-unreachable";
 import { OfflineNotice } from "@/components/ui/offline-notice";
+import { isCloudRefusal } from "@/jobs/labels";
 import { getRuntimeState, trackedKernel } from "@/kernel/runtime";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
@@ -45,6 +47,8 @@ export function NewCourse() {
   const [step, setStep] = useState<Step>("paste");
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
+  /** The last read failed because the cloud did not do it (not because of the text): shown as the shared unreachable state. */
+  const [cloudDown, setCloudDown] = useState(false);
   const [trace, setTrace] = useState<Trace | null>(null);
   const [courses, setCourses] = useState<DraftCourse[]>([]);
   const [auto, setAuto] = useState(true);
@@ -100,6 +104,7 @@ export function NewCourse() {
     if (!kernel) return setError("AI is not set up in this build, so a syllabus cannot be read yet.");
     if (text.trim().length < 20) return setError("Paste a bit more: a syllabus, a semester plan or a list of units.");
     setError(null);
+    setCloudDown(false);
     setStep("reading");
     const controller = new AbortController();
     abort.current = controller;
@@ -115,7 +120,9 @@ export function NewCourse() {
     } catch (e) {
       if (controller.signal.aborted) return setStep("paste");
       console.warn("syllabus.parse failed", e, (e as { issues?: unknown; text?: unknown })?.issues ?? "", String((e as { rawText?: unknown })?.rawText ?? "").slice(0, 400));
-      setError(e instanceof Error && /OFFLINE|CLOUD_LIMIT|NEEDS/.test(e.message) ? "The model that can read this is not available right now. Check Device and cloud in the top bar." : "The text could not be turned into a course. Try pasting just the part with the units, or in a plainer layout.");
+      const down = e instanceof Error && (/OFFLINE|CLOUD_LIMIT|NEEDS/.test(e.message) || isCloudRefusal(e.message));
+      setCloudDown(down);
+      setError(down ? null : "The text could not be turned into a course. Try pasting just the part with the units, or in a plainer layout.");
       setStep("paste");
     }
   };
@@ -183,6 +190,7 @@ export function NewCourse() {
               {error}
             </p>
           )}
+          {cloudDown && <CloudUnreachable works="Your text is kept here. Come back to it when the cloud is reachable." onRetry={() => void read()} />}
         </Reveal>
       )}
 

@@ -21,3 +21,13 @@ export function failuresBySource(jobs: readonly Job[]): Map<string, string> {
   }
   return out;
 }
+
+/** The newest failed job of each source, so a screen can offer Retry on it. */
+export function failedJobBySource(jobs: readonly Job[]): Map<string, Job> {
+  const out = new Map<string, Job>();
+  for (const job of [...jobs].sort((a, b) => b.updatedAt - a.updatedAt)) {
+    const id = job.params.sourceId;
+    if (job.state === "failed" && typeof id === "string" && !out.has(id)) out.set(id, job);
+  }
+  return out;
+}
