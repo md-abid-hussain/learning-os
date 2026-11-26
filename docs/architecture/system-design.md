@@ -193,7 +193,8 @@ users/{uid}                              profile, settings, defaultWorkspaceId
 users/{uid}/devices/{deviceId}           capabilities (local model state), lastSeen
 users/{uid}/events/{sessionId}           append-only batch of study events for one session (≤ 300 events)
 users/{uid}/state/{packId}               derived snapshot: mastery per concept, card schedules, eventWatermark
-users/{uid}/notes/{noteId}               personal notes and highlights
+users/{uid}/notes/{noteId}               personal notes and highlights (first app; the rebuilt app keeps them as `note` records below)
+users/{uid}/records/{kind~ref}           rebuilt app's own work, one JSON envelope each, last write wins: courses, packs, sources, passage chunks, tutor threads and messages, personal notes and highlights. Owner only; never written for a guest
 users/{uid}/usage/{yyyymmdd}             trace counters: device calls, cloud calls, token and cost estimates
 
 workspaces/{wid}                         name, type: personal|group|org, plan, policy, ownerUid

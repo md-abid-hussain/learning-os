@@ -1,4 +1,4 @@
-import { Camera, FlaskConical, LogIn, LogOut, Moon, Settings, Sun, UserRound } from "lucide-react";
+import { Camera, FlaskConical, LogIn, LogOut, Moon, NotebookPen, Settings, Sun, UserRound } from "lucide-react";
 import { AlertDialog, DropdownMenu } from "radix-ui";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -106,6 +106,12 @@ export function AccountMenu() {
               Sign out
             </DropdownMenu.Item>
           ) : null}
+          <DropdownMenu.Item asChild className={itemClass}>
+            <Link to="/notes">
+              <NotebookPen aria-hidden="true" className="size-4" />
+              Notes
+            </Link>
+          </DropdownMenu.Item>
           <DropdownMenu.Item asChild className={itemClass}>
             <Link to="/snap">
               <Camera aria-hidden="true" className="size-4" />

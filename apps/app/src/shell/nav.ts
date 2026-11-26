@@ -1,4 +1,4 @@
-import { BookOpen, Clock3, GraduationCap, House, type LucideIcon } from "lucide-react";
+import { BookOpen, Clock3, GraduationCap, House, NotebookPen, type LucideIcon } from "lucide-react";
 
 export interface NavItem {
   to: string;
@@ -15,5 +15,7 @@ export const primaryNav: readonly NavItem[] = [
   { to: "/library", label: "Library", icon: BookOpen },
   { to: "/study", label: "Study", icon: Clock3 },
   { to: "/classroom", label: "Classroom", short: "Class", icon: GraduationCap },
+  // In the rail; on a phone (four slots) it is in the account menu.
+  { to: "/notes", label: "Notes", icon: NotebookPen },
 ];
 

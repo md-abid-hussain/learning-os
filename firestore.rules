@@ -582,17 +582,19 @@ service cloud.firestore {
              data.updatedAt is timestamp;
     }
 
-    // The rebuilt app's own records (courses, unit packs, sources, passage chunks, threads, messages), one envelope each.
+    // The rebuilt app's own records (courses, unit packs, sources, passage chunks, threads, messages, personal notes and
+    // highlights), one envelope each.
     // `key` is the document id: kind~ref, or kind~parent~ref for a chunk or message. Body limits mirror RECORD_BODY_MAX.
     function recordBodyMax(kind) {
       return kind == 'course' || kind == 'pack' ? 300000 :
-             kind == 'chunk' || kind == 'message' ? 250000 : 20000;
+             kind == 'chunk' || kind == 'message' ? 250000 :
+             kind == 'note' ? 40000 : 20000;
     }
 
     function isValidRecord(key, data) {
       return hasRequiredFields(['kind', 'ref', 'body', 'rev', 'updatedAt']) &&
              hasOnlyAllowedFields(['kind', 'ref', 'parent', 'body', 'rev', 'deleted', 'updatedAt']) &&
-             data.kind in ['course', 'pack', 'source', 'chunk', 'thread', 'message'] &&
+             data.kind in ['course', 'pack', 'source', 'chunk', 'thread', 'message', 'note'] &&
              data.ref is string && data.ref.matches('^[A-Za-z0-9_-]{1,64}$') &&
              (data.kind in ['chunk', 'message']
                ? ('parent' in data) && data.parent is string && data.parent.matches('^[A-Za-z0-9_-]{1,64}$') &&
@@ -685,7 +687,7 @@ service cloud.firestore {
         allow delete: if isOwner(uid);
       }
 
-      // The rebuilt app's courses, packs, sources, passages, threads and messages. Signed-in accounts only (a guest stays on the
+      // The rebuilt app's courses, packs, sources, passages, threads, messages and personal notes. Signed-in accounts only (a guest stays on the
       // device), private to the owner. A write with an older clock than the stored one is refused, so a stale device cannot
       // overwrite a newer edit. Deleting leaves a marker (`deleted`) so other devices drop the record too.
       match /records/{key} {

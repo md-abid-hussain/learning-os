@@ -38,6 +38,7 @@ describe("reconcileDevice", () => {
     await guest.courses.put({ id: "c", title: "Mine", tone: "device", unitIndex: 1, unitCount: 1, unitTitle: "U", cardsDue: 0, weakConcepts: [], updatedAt: 1 });
     await guest.packs.put({ id: "pk", courseId: "c", unitIndex: 1, title: "P", pack: {}, updatedAt: 1 });
     await guest.sources.put({ id: "s", kind: "note", title: "N", keyTerms: [], passageCount: 0, status: "ready", createdAt: 1 });
+    await guest.notes.put({ id: "n", source: "highlight", text: "", quote: "my highlight", createdAt: 1, updatedAt: 1 });
     await learnerStorage("g2").events.append([event(stateDocId(personalWorkspaceId("g2"), "pk"), "e1")]);
 
     const result = await reconcileDevice({ uid: "acct", isAnonymous: false }, guest);
@@ -49,6 +50,7 @@ describe("reconcileDevice", () => {
     expect((await account.courses.get("c"))?.title).toBe("Mine");
     expect(await account.packs.count()).toBe(1);
     expect(await account.sources.count()).toBe(1);
+    expect((await account.notes.get("n"))?.quote).toBe("my highlight");
     const moved = await learnerStorage("acct").events.readAll(stateDocId(personalWorkspaceId("acct"), "pk"));
     expect(moved).toHaveLength(1);
     expect(moved[0]!.packId).toBe(stateDocId(personalWorkspaceId("acct"), "pk"));
@@ -189,6 +191,12 @@ describe("what removing would lose for good", () => {
     const ws = new LearningOsDB(`${dbNameFor("u9")}-w-team`);
     await ws.courses.put({ id: "w", title: "W", tone: "device", unitIndex: 1, unitCount: 1, unitTitle: "U", cardsDue: 0, weakConcepts: [], updatedAt: 1 });
     ws.close();
+    expect(await whatWouldBeLost("u9")).toBe("group-work");
+    await Dexie.delete(`${dbNameFor("u9")}-w-team`);
+    // A note made while in a group workspace stays on this device too.
+    const ws2 = new LearningOsDB(`${dbNameFor("u9")}-w-team`);
+    await ws2.notes.put({ id: "n", source: "typed", text: "mine", createdAt: 1, updatedAt: 1 });
+    ws2.close();
     expect(await whatWouldBeLost("u9")).toBe("group-work");
     await Dexie.delete(`${dbNameFor("u9")}-w-team`);
     setExamStore(null);

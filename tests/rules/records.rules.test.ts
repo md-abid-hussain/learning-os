@@ -3,7 +3,8 @@ import { Timestamp, deleteDoc, doc, getDoc, getDocs, collection, query, serverTi
 import { assertFails, assertSucceeds, dbFor, dbOf, useRulesEnvironment } from "./harness";
 
 /**
- * users/{uid}/records: the rebuilt app's courses, packs, sources, passage chunks, threads and messages, one envelope each.
+ * users/{uid}/records: the rebuilt app's courses, packs, sources, passage chunks, threads, messages and personal notes, one
+ * envelope each.
  * `lena` is a signed-in learner, `gus` a guest (anonymous), `otto` another signed-in person. Only the owner may touch their
  * records, never a guest, and every limit the schema states is enforced here.
  */
@@ -62,7 +63,7 @@ describe("what a record may hold", () => {
     await assertFails(put("course~c1", rec({ parent: "t1" })));
   });
 
-  it("only the six kinds, only the known fields, and a safe id", async () => {
+  it("only the seven kinds, only the known fields, and a safe id", async () => {
     await assertFails(put("job~j1", rec({ kind: "job", ref: "j1" })));
     await assertFails(put("course~c1", rec({ admin: true })));
     await assertFails(put("course~a.b", rec({ ref: "a.b" })));
@@ -125,5 +126,38 @@ describe("updates", () => {
   it("a person's records do not appear under another person's id", async () => {
     await put("course~c1", rec());
     expect((await getDocs(collection(dbOf("otto"), "users", "otto", "records"))).size).toBe(0);
+  });
+});
+
+describe("personal notes and highlights (claim notes-private)", () => {
+  const note = (over: Record<string, unknown> = {}) =>
+    rec({ kind: "note", ref: "n1", body: JSON.stringify({ id: "n1", source: "highlight", text: "", quote: "stroke volume" }), ...over });
+
+  it("the learner can save, read, list and delete their own note", async () => {
+    await assertSucceeds(put("note~n1", note()));
+    expect((await getDoc(doc(lena(), ...path("lena", "note~n1")))).get("kind")).toBe("note");
+    await assertSucceeds(deleteDoc(doc(lena(), ...path("lena", "note~n1"))));
+  });
+
+  it("the owner, an admin and a teacher of the learner's own workspace cannot read, list, write or delete it", async () => {
+    await put("note~n1", note());
+    for (const actor of ["owner", "admin", "teacher", "learner2"] as const) {
+      const staff = dbFor(actor);
+      await assertFails(getDoc(doc(staff, ...path("lena", "note~n1"))));
+      await assertFails(getDocs(collection(staff, "users", "lena", "records")));
+      await assertFails(put("note~n2", note({ ref: "n2" }), staff, "lena"));
+      await assertFails(updateDoc(doc(staff, ...path("lena", "note~n1")), { rev: 200, updatedAt: serverTimestamp() }));
+      await assertFails(deleteDoc(doc(staff, ...path("lena", "note~n1"))));
+    }
+  });
+
+  it("a guest's notes never reach the server", async () => {
+    await assertFails(put("note~n1", note(), dbFor("guest"), "gus"));
+  });
+
+  it("a note has no parent and its own body limit", async () => {
+    await assertSucceeds(put("note~n1", note({ body: "x".repeat(40_000) })));
+    await assertFails(put("note~n1", note({ body: "x".repeat(40_001) })));
+    await assertFails(put("note~c1~n1", note({ parent: "c1" })));
   });
 });

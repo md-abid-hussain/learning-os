@@ -1,6 +1,7 @@
 import { runStructured } from "@learning-os/kernel";
-import { parseVisualEnvelope, VisualEnvelopeSchema, type VisualBlock } from "@learning-os/schema";
+import { parseVisualEnvelope, VisualEnvelopeSchema, type VisualBlock, type VisualEnvelope } from "@learning-os/schema";
 import { useEffect, useState } from "react";
+import { BookmarkPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { trackedKernel } from "@/kernel/runtime";
 import { VISUAL_KINDS, visualTask, type VisualKind } from "@/features/tutor/lib/turn";
@@ -11,9 +12,10 @@ const MORE: VisualKind[] = ["geometry", "code", "mermaid", "table", "steps", "ch
 
 /**
  * One-tap "draw this" under a concept's explanation: the same schema-constrained Kernel call as the tutor, one block of
- * one kind, validated before it is drawn. The drawings belong to this visit; they are not saved to the pack.
+ * one kind, validated before it is drawn. The drawings belong to this visit; they are not saved to the pack. With `onSave`,
+ * the latest drawing can be kept in the learner's notes.
  */
-export function DrawThis({ text, topic, resetKey }: { text: string; topic: string; resetKey: string }) {
+export function DrawThis({ text, topic, resetKey, onSave }: { text: string; topic: string; resetKey: string; onSave?: (visual: VisualEnvelope) => void }) {
   const [blocks, setBlocks] = useState<VisualBlock[]>([]);
   const [making, setMaking] = useState<VisualKind | null>(null);
   const [failed, setFailed] = useState(false);
@@ -57,6 +59,11 @@ export function DrawThis({ text, topic, resetKey }: { text: string; topic: strin
       </div>
       {failed && <p className="text-small text-ink-2">That could not be drawn. The explanation still stands. Try again, or a different kind.</p>}
       {blocks.length > 0 && <VisualBlocks input={{ v: 1, blocks }} />}
+      {blocks.length > 0 && onSave && (
+        <Button variant="ghost" size="sm" className="self-start" onClick={() => onSave({ v: 1, blocks: blocks.slice(-1) })}>
+          <BookmarkPlus aria-hidden="true" className="size-4" /> Save drawing
+        </Button>
+      )}
     </div>
   );
 }

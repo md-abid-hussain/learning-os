@@ -1,6 +1,7 @@
-import { ArrowLeft, ArrowRight, MessageCircleQuestion } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useParams } from "react-router";
+import { ArrowLeft, ArrowRight, BookmarkPlus, Highlighter, MessageCircleQuestion } from "lucide-react";
+import type { VisualEnvelope } from "@learning-os/schema";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useParams, useSearchParams } from "react-router";
 import { Reveal, ShimmerLines, StreamText } from "@/components/fx";
 import { personalKey } from "@/data/device";
 import { Diagram } from "@/components/content/Diagram";
@@ -8,6 +9,8 @@ import { Markdown } from "@/components/content/Markdown";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { ResultChip } from "@/features/route";
+import { findTextRange, paintRanges } from "@/features/notes/lib/highlight";
+import { saveWithUndo, useConceptNotes, useUnitLinks } from "@/features/notes/lib/useNotes";
 import { EXPLAIN_VARIANTS, VARIANT_LABEL, VARIANT_ANOTHER, type ExplainVariant } from "@/kernel/tutor/tutorPrompts";
 import { explainTask } from "@/kernel/tutor/tutorTasks";
 import { useKernelRun } from "@/kernel/useKernelRun";
@@ -47,18 +50,46 @@ function useReaderSelection(ref: React.RefObject<HTMLElement | null>): string {
   return text;
 }
 
+/** Where the current selection sits on screen while it is inside `ref` and non-empty, for the floating Highlight button. */
+function useSelectionRect(ref: React.RefObject<HTMLElement | null>, active: boolean): DOMRect | null {
+  const [rect, setRect] = useState<DOMRect | null>(null);
+  useEffect(() => {
+    if (!active) return setRect(null);
+    const measure = () => {
+      const sel = document.getSelection();
+      if (!sel || sel.rangeCount === 0 || sel.isCollapsed || !ref.current?.contains(sel.anchorNode)) return setRect(null);
+      setRect(sel.getRangeAt(0).getBoundingClientRect());
+    };
+    measure();
+    document.addEventListener("selectionchange", measure);
+    window.addEventListener("scroll", measure, true);
+    window.addEventListener("resize", measure);
+    return () => {
+      document.removeEventListener("selectionchange", measure);
+      window.removeEventListener("scroll", measure, true);
+      window.removeEventListener("resize", measure);
+    };
+  }, [ref, active]);
+  return rect;
+}
+
 /**
  * Learn: a concept at the learner's level straight from the pack (no AI), its diagrams and worked examples, "explain it
  * another way" on the selected words, and "ask about this". AI answers stream through the Kernel with their route chip.
  */
 export function Component() {
-  const { conceptId = "" } = useParams();
+  const { conceptId = "", packId = "" } = useParams();
   const { pack, base, record } = usePack();
+  const [params, setParams] = useSearchParams();
   const concept = pack.concepts.find((c) => c.id === conceptId);
   useTitle(concept ? `${concept.title} · ${pack.title}` : pack.title);
   const [level, setLevel] = useState<Level>(savedLevel);
   const readerRef = useRef<HTMLDivElement>(null);
   const selected = useReaderSelection(readerRef);
+  const selectionRect = useSelectionRect(readerRef, selected !== "");
+  const unitLinks = useUnitLinks(packId, pack.title);
+  const loadedNotes = useConceptNotes(packId, conceptId);
+  const notes = useMemo(() => loadedNotes ?? [], [loadedNotes]);
   const run = useKernelRun();
   const [variant, setVariant] = useState<ExplainVariant | null>(null);
   const [askOpen, setAskOpen] = useState(false);
@@ -75,6 +106,43 @@ export function Component() {
     reset();
     setVariant(null);
   }, [conceptId, level, reset]);
+
+  // Saved highlights on this concept and level are painted over the reader's words. `?hl=<note>` opens the note's level and scrolls to it.
+  const jumpTo = params.get("hl");
+  useEffect(() => {
+    if (!jumpTo) return;
+    const target = notes.find((n) => n.id === jumpTo);
+    if (target?.level && target.level !== level) setLevel(target.level);
+  }, [jumpTo, notes, level]);
+  useEffect(() => {
+    const root = readerRef.current;
+    if (!root) return;
+    const found = notes.filter((n) => n.quote && (!n.level || n.level === level)).map((n) => ({ id: n.id, range: findTextRange(root, n.quote!) }));
+    const clear = paintRanges("learn-highlight", found.flatMap((f) => (f.range ? [f.range] : [])));
+    const target = jumpTo ? notes.find((n) => n.id === jumpTo) : undefined;
+    const jump = jumpTo ? found.find((f) => f.id === jumpTo)?.range : null;
+    // Done once the passage is shown, or when it cannot be (the note is gone, or the words changed): the level is free again.
+    if (jumpTo && loadedNotes && (jump || !target || !target.level || target.level === level)) {
+      jump?.startContainer.parentElement?.scrollIntoView({ block: "center" });
+      setParams(
+        (p) => {
+          p.delete("hl");
+          return p;
+        },
+        { replace: true },
+      );
+    }
+    return clear;
+  }, [notes, loadedNotes, level, conceptId, jumpTo, setParams]);
+
+  const links = () => ({ ...unitLinks, packId, conceptId, conceptTitle: concept?.title, level });
+  const saveText = (text: string, ranOn?: "device" | "cloud") => void saveWithUndo({ ...links(), source: "explanation", text, ...(ranOn ? { ranOn } : {}) }, "Saved to notes");
+  const saveDrawing = (visual: VisualEnvelope) => void saveWithUndo({ ...links(), source: "explanation", text: "", visual }, "Drawing saved to notes");
+  const highlight = () => {
+    if (!selected) return;
+    document.getSelection()?.removeAllRanges();
+    void saveWithUndo({ ...links(), source: "highlight", text: "", quote: selected }, "Highlighted and saved to notes");
+  };
 
   const explain = useCallback(
     (v: ExplainVariant) => {
@@ -133,6 +201,7 @@ export function Component() {
             )}
           </div>
           <h1 className="font-serif text-h2 sm:text-h1">{concept.title}</h1>
+          <div className="flex flex-wrap items-center gap-1.5">
           <div role="radiogroup" aria-label="Reading level" className="flex gap-1.5">
             {LEVELS.map((l) => (
               <button
@@ -150,13 +219,17 @@ export function Component() {
               </button>
             ))}
           </div>
+          <Button variant="ghost" size="sm" className="ml-auto" disabled={!unitLinks} onClick={() => saveText(concept.explanations[level])}>
+            <BookmarkPlus aria-hidden="true" className="size-4" /> Save to notes
+          </Button>
+          </div>
         </Reveal>
 
         <Reveal index={1} className="text-[17px] leading-8">
           <Markdown>{concept.explanations[level]}</Markdown>
         </Reveal>
 
-        <DrawThis text={concept.explanations[level]} topic={concept.title} resetKey={`${conceptId}:${level}`} />
+        <DrawThis text={concept.explanations[level]} topic={concept.title} resetKey={`${conceptId}:${level}`} onSave={unitLinks ? saveDrawing : undefined} />
 
         {diagrams.map((d) => (
           <Diagram key={d.id} diagram={d} />
@@ -171,6 +244,14 @@ export function Component() {
           </section>
         )}
       </div>
+
+      {selected && selectionRect && (
+        <div className="fixed z-40 -translate-x-1/2" style={{ top: Math.max(8, selectionRect.top - 48), left: selectionRect.left + selectionRect.width / 2 }}>
+          <Button size="sm" className="shadow-float" disabled={!unitLinks} onMouseDown={(e) => e.preventDefault()} onClick={highlight}>
+            <Highlighter aria-hidden="true" className="size-4" /> Highlight
+          </Button>
+        </div>
+      )}
 
       <section aria-label="Explain it another way" className="flex max-w-[720px] flex-col gap-3 rounded-card border border-line bg-surface p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -200,7 +281,16 @@ export function Component() {
         )}
         {run.state.status === "failed" && <p className="text-danger">That did not work. Check Device and cloud in the top bar, then try again.</p>}
         {run.state.status === "queued" && <p className="text-ink-2">Saved for when you are online. It runs by itself.</p>}
-        {run.state.trace && <ResultChip trace={run.state.trace} className="self-start" />}
+        {(run.state.trace || run.state.status === "done") && (
+          <div className="flex flex-wrap items-center gap-2">
+            {run.state.trace && <ResultChip trace={run.state.trace} />}
+            {run.state.status === "done" && run.state.text && (
+              <Button variant="ghost" size="sm" disabled={!unitLinks} onClick={() => saveText(run.state.text, run.state.trace?.target)}>
+                <BookmarkPlus aria-hidden="true" className="size-4" /> Save to notes
+              </Button>
+            )}
+          </div>
+        )}
       </section>
 
       <nav aria-label="Concepts" className="flex max-w-[720px] flex-wrap items-center justify-between gap-3">
