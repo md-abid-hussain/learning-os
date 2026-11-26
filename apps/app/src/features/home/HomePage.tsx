@@ -123,7 +123,7 @@ export function Component() {
           </Reveal>
 
           <Reveal index={4}>
-            <SpotlightCard className="flex h-full min-h-[220px] flex-col gap-5">
+            <SpotlightCard className={"flex h-full flex-col gap-5" + (model.running.length > 0 ? " min-h-[220px]" : "")}>
               <div className="text-small tracking-[0.04em] text-ink-2">RUNNING</div>
               {model.running.length === 0 ? (
                 <p className="text-ink-2">Nothing running.</p>
@@ -135,7 +135,7 @@ export function Component() {
           </Reveal>
 
           <Reveal index={5}>
-            <SpotlightCard className="flex h-full min-h-[220px] flex-col gap-3">
+            <SpotlightCard className={"flex h-full flex-col gap-3" + (suggestions.length > 0 ? " min-h-[220px]" : "")}>
               <div className="text-small tracking-[0.04em] text-ink-2">SUGGESTED FOR YOU</div>
               {suggestions.length === 0 ? (
                 <p className="text-ink-2">Nothing yet. Set an exam date on a course to get suggestions.</p>
