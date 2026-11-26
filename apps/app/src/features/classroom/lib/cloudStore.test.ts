@@ -1,7 +1,7 @@
 // @vitest-environment node
 import fc from "fast-check";
 import { PackSchema, type Pack } from "@learning-os/schema";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import sample from "../../study/lib/fixtures/sample-math-8.json";
 
 /*
@@ -147,7 +147,28 @@ function memoryRepo(initial: Pack[] = []) {
 const depsFor = (uid: string, repo: PackRepository, extra: Partial<PackStoreDeps> = {}): PackStoreDeps => ({ db: {} as never, uid, repo, timeoutMs: 200, adoptWaitMs: 10, now: () => fake.state.clock, ...extra });
 const path = (pack: Pack, ...rest: string[]) => ["workspaces", W, "packs", pack.id, ...rest].join("/");
 
+/*
+ * Time is the test's, not the machine's. These tests race a publish against timeouts of 60 and 200 ms and delays of a few ms;
+ * with real timers a loaded machine (every package's tests starting at once) could run the publish past its own timeout and
+ * fail on timing alone. Timers are faked and `drive` advances them one millisecond at a time until the call settles, so the
+ * order of events is the same on every run.
+ */
+async function drive<T>(promise: Promise<T>): Promise<T> {
+  let settled = false;
+  promise.then(
+    () => void (settled = true),
+    () => void (settled = true),
+  );
+  while (!settled) await vi.advanceTimersByTimeAsync(1);
+  return promise;
+}
+const publish = (...args: Parameters<typeof publishPack>) => drive(publishPack(...args));
+const listRemote = (...args: Parameters<typeof listRemotePacks>) => drive(listRemotePacks(...args));
+
+afterEach(() => vi.useRealTimers());
+
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   freshWorkspace();
   fake.docs.clear();
   fake.state.clock = 1_000_000;
@@ -162,18 +183,18 @@ describe("publishing the same pack from two accounts", () => {
     const a = memoryRepo([pack]);
     const b = memoryRepo([pack]);
     // A's publish has written its draft and chunks but not committed yet.
-    const first = publishPack(depsFor("ann", a.repo), W, pack.id);
+    const first = publish(depsFor("ann", a.repo), W, pack.id);
     // Let A write the draft, then run B before A finishes: stop A's final commit by making it slow.
     await first;
     // A is done; now simulate a draft left by A at version 2 that B meets.
     const created = fake.state.clock;
     fake.docs.set(path(pack, "versions", "2"), { data: { version: 2, status: "draft", createdBy: "ann", createdAt: { toMillis: () => created }, chunkIds: [] }, rev: 1 });
     fake.docs.set(path(pack, "versions", "2", "chunks", "ann-0"), { data: { checksum: "x" }, rev: 1 });
-    await expect(publishPack(depsFor("bob", b.repo), W, pack.id)).rejects.toMatchObject({ code: "stale" });
+    await expect(publish(depsFor("bob", b.repo), W, pack.id)).rejects.toMatchObject({ code: "stale" });
     expect(fake.docs.has(path(pack, "versions", "2", "chunks", "ann-0"))).toBe(true);
     // Left behind for ten minutes: it is abandoned, and B may clear it.
     fake.state.clock += 11 * 60_000;
-    await expect(publishPack(depsFor("bob", b.repo), W, pack.id)).resolves.toMatchObject({ version: 2 });
+    await expect(publish(depsFor("bob", b.repo), W, pack.id)).resolves.toMatchObject({ version: 2 });
     expect(fake.docs.has(path(pack, "versions", "2", "chunks", "ann-0"))).toBe(false);
   });
 
@@ -188,16 +209,16 @@ describe("publishing the same pack from two accounts", () => {
         const packB = differentContent ? packOf({ title: "Another title for the same pack" }) : packA;
         const a = memoryRepo([packA]);
         const b = memoryRepo([packB]);
-        const results = await Promise.allSettled([
+        const results = await drive(Promise.allSettled([
           (async () => {
             await fake.sleep(delayA);
-            return publishPack(depsFor("ann", a.repo, { timeoutMs: 2000 }), W, packA.id);
+            return publish(depsFor("ann", a.repo, { timeoutMs: 2000 }), W, packA.id);
           })(),
           (async () => {
             await fake.sleep(delayB);
-            return publishPack(depsFor(sameAccount ? "ann" : "bob", b.repo, { timeoutMs: 2000 }), W, packB.id);
+            return publish(depsFor(sameAccount ? "ann" : "bob", b.repo, { timeoutMs: 2000 }), W, packB.id);
           })(),
-        ]);
+        ]));
         for (const r of results) if (r.status === "rejected") expect(r.reason).toBeInstanceOf(PackStoreError);
         const published = [...fake.docs].filter(([p, d]) => /\/versions\/\d+$/.test(p) && d.data.status === "published");
         const numbers = published.map(([p]) => p.split("/").pop());
@@ -222,15 +243,12 @@ describe("the same account publishing from two devices", () => {
   it("does not publish a draft that another run removed and made again", async () => {
     const pack = packOf();
     const a = memoryRepo([pack]);
-    // Device A is slow to publish; device B starts in between, clears A's draft (same account) and makes its own.
-    fake.state.txApplyDelay = 0;
-    const slowA = publishPack(depsFor("ann", a.repo, { timeoutMs: 2000 }), W, pack.id);
-    let sawStale = false;
     const original = fake.docs.set.bind(fake.docs);
+    let swapped = false;
     fake.docs.set = (k, v) => {
       // The moment A's draft exists, B replaces it with a draft of its own.
-      if (!sawStale && k === path(pack, "versions", "1") && v.data.status === "draft") {
-        sawStale = true;
+      if (!swapped && k === path(pack, "versions", "1") && v.data.status === "draft") {
+        swapped = true;
         const out = original(k, v);
         setTimeout(() => original(k, { data: { ...v.data, createdAt: { toMillis: () => 9_999_999 } }, rev: v.rev + 1 }), 4);
         return out;
@@ -238,7 +256,7 @@ describe("the same account publishing from two devices", () => {
       return original(k, v);
     };
     fake.state.yieldMs = 2;
-    await expect(slowA).rejects.toMatchObject({ code: "stale" });
+    await expect(publish(depsFor("ann", a.repo, { timeoutMs: 2000 }), W, pack.id)).rejects.toMatchObject({ code: "stale" });
     fake.docs.set = original;
     expect(fake.docs.get(path(pack, "versions", "1"))?.data.status).toBe("draft");
   });
@@ -262,7 +280,7 @@ describe("a draft whose chunks were cleared by another run", () => {
       return out;
     };
     fake.state.yieldMs = 2;
-    await expect(publishPack(depsFor("ann", repo.repo, { timeoutMs: 2000 }), W, pack.id)).rejects.toMatchObject({ code: "stale" });
+    await expect(publish(depsFor("ann", repo.repo, { timeoutMs: 2000 }), W, pack.id)).rejects.toMatchObject({ code: "stale" });
     fake.docs.set = original;
     expect(fake.docs.get(path(pack, "versions", "1"))?.data.status).toBe("draft");
   });
@@ -273,7 +291,7 @@ describe("a publish commit that times out", () => {
     const pack = packOf();
     const repo = memoryRepo([pack]);
     fake.state.txAckDelay = 150;
-    const result = await publishPack(depsFor("ann", repo.repo, { timeoutMs: 60 }), W, pack.id);
+    const result = await publish(depsFor("ann", repo.repo, { timeoutMs: 60 }), W, pack.id);
     expect(result).toMatchObject({ version: 1, localSaved: true });
     expect(fake.docs.get(path(pack, "versions", "1"))?.data.status).toBe("published");
     expect(repo.rows.get(pack.id)).toMatchObject({ version: 1, origin: "cloud" });
@@ -283,12 +301,12 @@ describe("a publish commit that times out", () => {
     const pack = packOf();
     const repo = memoryRepo([pack]);
     fake.state.txApplyDelay = 400;
-    await expect(publishPack(depsFor("ann", repo.repo, { timeoutMs: 60, adoptWaitMs: 5 }), W, pack.id)).rejects.toMatchObject({ code: "offline", timedOut: true });
+    await expect(publish(depsFor("ann", repo.repo, { timeoutMs: 60, adoptWaitMs: 5 }), W, pack.id)).rejects.toMatchObject({ code: "offline", timedOut: true });
     expect(fake.docs.get(path(pack, "versions", "1"))?.data.status).toBe("draft");
     fake.state.txApplyDelay = 0;
-    await expect(publishPack(depsFor("ann", repo.repo), W, pack.id)).resolves.toMatchObject({ version: 1 });
+    await expect(publish(depsFor("ann", repo.repo), W, pack.id)).resolves.toMatchObject({ version: 1 });
     // The first commit lands late: it finds its draft gone or already published, and changes nothing.
-    await fake.sleep(450);
+    await drive(fake.sleep(450));
     expect(fake.docs.get(path(pack, "versions", "1"))?.data.status).toBe("published");
     expect(fake.docs.get(path(pack))?.data.currentVersion).toBe(1);
   });
@@ -298,7 +316,7 @@ describe("a publish commit that times out", () => {
     const repo = memoryRepo([pack]);
     // Lands at 100 ms; the timeout is 60 ms and the looks come at 0, +60 and +180 ms after it.
     fake.state.txApplyDelay = 100;
-    const result = await publishPack(depsFor("ann", repo.repo, { timeoutMs: 60, adoptWaitMs: 60 }), W, pack.id);
+    const result = await publish(depsFor("ann", repo.repo, { timeoutMs: 60, adoptWaitMs: 60 }), W, pack.id);
     expect(result).toMatchObject({ version: 1 });
     const versions = [...fake.docs.keys()].filter((k) => /\/versions\/\d+$/.test(k));
     expect(versions).toHaveLength(1);
@@ -311,7 +329,7 @@ describe("a publish commit that times out", () => {
     setTimeout(() => {
       fake.docs.set(path(pack, "versions", "1"), { data: { version: 1, status: "published", createdBy: "bob", checksum: "f".repeat(64) }, rev: 99 });
     }, 20);
-    await expect(publishPack(depsFor("ann", repo.repo, { timeoutMs: 60 }), W, pack.id)).rejects.toBeInstanceOf(PackStoreError);
+    await expect(publish(depsFor("ann", repo.repo, { timeoutMs: 60 }), W, pack.id)).rejects.toBeInstanceOf(PackStoreError);
   });
 });
 
@@ -319,7 +337,7 @@ describe("the version keeps what the pack was called", () => {
   it("stores title, level and language in the version", async () => {
     const pack = packOf();
     const repo = memoryRepo([pack]);
-    await publishPack(depsFor("ann", repo.repo), W, pack.id);
+    await publish(depsFor("ann", repo.repo), W, pack.id);
     expect(fake.docs.get(path(pack, "versions", "1"))?.data).toMatchObject({ title: pack.title, level: pack.level, language: pack.language });
   });
 });
@@ -332,7 +350,7 @@ describe("listRemotePacks", () => {
     }
     const repo = memoryRepo([packs[0]!]);
     repo.rows.set("p1", { pack: packs[0]!, version: 2, origin: "cloud" });
-    const list = await listRemotePacks(depsFor("lena", repo.repo), W);
+    const list = await listRemote(depsFor("lena", repo.repo), W);
     expect(list.map((r) => [r.packId, r.status])).toEqual([
       ["p1", "current"],
       ["p2", "new"],

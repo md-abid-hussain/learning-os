@@ -34,7 +34,8 @@ function setup(cloudError: Error | ((call: number) => Error | string), env: Part
 
 describe("a cloud call that fails for good, for a kind the device can do", () => {
   it("is planned for the cloud because the device is slow (the case being guarded)", () => {
-    expect(setup(new Error("x")).kernel.plan(interactive())).toMatchObject({ action: "run", target: "cloud", reason: "device-too-slow" });
+    // ONLY_IN_CLOUD, so a cloud failure reaches the Kernel's own fallback instead of the SDK's silent one.
+    expect(setup(new Error("x")).kernel.plan(interactive())).toMatchObject({ action: "run", target: "cloud", mode: "ONLY_IN_CLOUD", reason: "device-too-slow" });
   });
 
   it.each(ERRORS)("%s runs once on the device and says so in the trace", async (_name, error, cls) => {
@@ -144,5 +145,16 @@ describe("the device answering after a cloud failure is final", () => {
     await expect(runStructured(kernel, interactive(), z.object({ a: z.number() }))).rejects.toMatchObject({ name: "StructuredOutputError" });
     // first answer and the repair each try the cloud once and fall back once; no third, cloud-bound call.
     expect(adapter.calls.filter((c) => c.mode === "ONLY_IN_CLOUD" || c.mode === "PREFER_IN_CLOUD")).toHaveLength(2);
+  });
+});
+
+describe("a task that carries an escalation but was only sent to the cloud because the device is slow", () => {
+  it("still falls back to the device when the cloud fails", async () => {
+    // "invalid-output" is not in this kind's escalation list, so the router ignores it and the slow-device rule decides.
+    const { kernel, adapter } = setup(withStatus(403, "Forbidden"));
+    const task = interactive({ kind: "cleanup", escalation: "low-confidence" });
+    expect(kernel.plan(task)).toMatchObject({ reason: "device-too-slow" });
+    await expect(kernel.run(task)).resolves.toMatchObject({ status: "done", trace: { target: "device", reason: "cloud-failed" } });
+    expect(adapter.calls).toHaveLength(2);
   });
 });

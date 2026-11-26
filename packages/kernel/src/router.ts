@@ -108,9 +108,11 @@ export function route(task: TaskSpec, rawEnv: Env): Decision {
 
   // 6. Local model ready.
   if (deviceReady) {
-    // A device measured as slow sends interactive work to the cloud, and falls back to itself.
+    // A device measured as slow sends interactive work to the cloud. It is ONLY_IN_CLOUD, not PREFER_IN_CLOUD: the SDK's own
+    // fallback to the device is silent and can take most of a minute, while a failed cloud call here is the Kernel's, which
+    // runs the task once on the device at once and says so (reason "cloud-failed", `onWait` "fallback").
     if (env.deviceSpeed === "slow" && urgency === "interactive" && env.routePref !== "device") {
-      return run("cloud", "PREFER_IN_CLOUD", "cloudFast", "device-too-slow");
+      return run("cloud", "ONLY_IN_CLOUD", "cloudFast", "device-too-slow");
     }
     // The SDK falls back to the cloud by itself if the local run fails.
     return run("device", "PREFER_ON_DEVICE", "device", "local-model-ready");

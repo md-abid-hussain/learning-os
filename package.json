@@ -7,7 +7,7 @@
     "dev": "pnpm --filter @learning-os/app dev",
     "build": "pnpm --filter @learning-os/app build",
     "preview": "pnpm --filter @learning-os/app preview",
-    "test": "pnpm -r --if-present test",
+    "test": "pnpm -r --workspace-concurrency=1 --if-present test",
     "typecheck": "pnpm -r --if-present typecheck",
     "test:rules": "npx -y firebase-tools@latest emulators:exec --only firestore --project demo-learning-os \"pnpm --filter @learning-os/rules-tests test:rules\"",
     "firebase": "npx -y firebase-tools@latest",
