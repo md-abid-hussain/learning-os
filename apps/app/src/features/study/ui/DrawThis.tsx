@@ -1,10 +1,10 @@
 import { runStructured } from "@learning-os/kernel";
-import { parseVisualEnvelope, VisualEnvelopeSchema, type VisualBlock, type VisualEnvelope } from "@learning-os/schema";
+import { parseVisualEnvelope, type VisualBlock, type VisualEnvelope } from "@learning-os/schema";
 import { useEffect, useState } from "react";
 import { BookmarkPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { trackedKernel } from "@/kernel/runtime";
-import { VISUAL_KINDS, visualTask, type VisualKind } from "@/features/tutor/lib/turn";
+import { VISUAL_KINDS, visualTask, VisualAnswerSchema, type VisualKind } from "@/features/tutor/lib/turn";
 import { VisualBlocks } from "@/visuals/VisualBlocks";
 
 const PRIMARY: VisualKind[] = ["diagram", "plot", "sim"];
@@ -32,7 +32,7 @@ export function DrawThis({ text, topic, resetKey, onSave }: { text: string; topi
     setMaking(kind);
     setFailed(false);
     try {
-      const result = await runStructured(kernel, visualTask(kind, text, `Explain: ${topic}`), VisualEnvelopeSchema, { escalate: true });
+      const result = await runStructured(kernel, visualTask(kind, text, `Explain: ${topic}`), VisualAnswerSchema, { escalate: true });
       const parsed = result.status === "done" ? parseVisualEnvelope(result.value) : null;
       if (!parsed || parsed.envelope.blocks.length === 0) setFailed(true);
       else setBlocks((b) => [...b, ...parsed.envelope.blocks].slice(-6));
