@@ -85,6 +85,10 @@ vi.mock("firebase/firestore", () => {
       const all = children(q.path).map(snap);
       return { docs: all.filter((d) => (q.filters ?? []).every((f) => d.get(f.field) === f.value)) };
     },
+    updateDoc: async (r: Ref, data: Record<string, unknown>) => {
+      await tick();
+      write(r.path, data, true);
+    },
     deleteDoc: async (r: Ref) => {
       await tick();
       remove(r.path);
@@ -156,7 +160,7 @@ function memoryRepo(initial: Pack[] = []) {
   return { repo, rows, calls };
 }
 
-const depsFor = (uid: string, repo: PackRepository, extra: Partial<PackStoreDeps> = {}): PackStoreDeps => ({ db: {} as never, uid, repo, timeoutMs: 200, adoptWaitMs: 10, now: () => fake.state.clock, ...extra });
+const depsFor = (uid: string, repo: PackRepository, extra: Partial<PackStoreDeps> = {}): PackStoreDeps => ({ db: {} as never, uid, repo, timeoutMs: 200, adoptWaitMs: 10, ...extra });
 const path = (pack: Pack, ...rest: string[]) => ["workspaces", W, "packs", pack.id, ...rest].join("/");
 
 /*
@@ -272,6 +276,45 @@ describe("the same account publishing from two devices", () => {
     await expect(publish(depsFor("ann", a.repo, { timeoutMs: 2000 }), W, pack.id)).rejects.toMatchObject({ code: "stale" });
     fake.docs.set = original;
     expect(fake.docs.get(path(pack, "versions", "1"))?.data.status).toBe("draft");
+  });
+});
+
+describe("the other publisher's draft window runs on the server's clock", () => {
+  const seedOtherDraft = (pack: Pack, ageMs: number) => {
+    fake.docs.set(path(pack), { data: { title: "t", visibility: "draft", currentVersion: 0, updatedAt: { toMillis: () => 0 } }, rev: 1 });
+    const created = fake.state.clock - ageMs;
+    fake.docs.set(path(pack, "versions", "1"), { data: { version: 1, status: "draft", createdBy: "bob", createdAt: { toMillis: () => created }, chunkIds: [] }, rev: 1 });
+    fake.docs.set(path(pack, "versions", "1", "chunks", "bob-0"), { data: { checksum: "x" }, rev: 1 });
+  };
+
+  it("keeps a fresh draft although this device's clock is an hour ahead, and clears an old one although it is an hour behind", async () => {
+    const hour = 3_600_000;
+    const real = Date.now;
+    try {
+      Date.now = () => real() + 2 * hour;
+      const fresh = packOf();
+      seedOtherDraft(fresh, 60_000);
+      await expect(publish(depsFor("ann", memoryRepo([fresh]).repo), W, fresh.id)).rejects.toMatchObject({ code: "stale" });
+      expect(fake.docs.has(path(fresh, "versions", "1", "chunks", "bob-0"))).toBe(true);
+
+      fake.docs.clear();
+      Date.now = () => real() - 2 * hour;
+      const old = packOf();
+      seedOtherDraft(old, 30 * 60_000);
+      await expect(publish(depsFor("ann", memoryRepo([old]).repo), W, old.id)).resolves.toMatchObject({ version: 1 });
+      expect(fake.docs.has(path(old, "versions", "1", "chunks", "bob-0"))).toBe(false);
+    } finally {
+      Date.now = real;
+    }
+  });
+
+  it("keeps the draft when the server's time cannot be had", async () => {
+    const pack = packOf();
+    seedOtherDraft(pack, 60 * 60_000);
+    // No way to read the server clock: the pack document is not writable.
+    fake.docs.delete(path(pack));
+    await expect(publish(depsFor("ann", memoryRepo([pack]).repo), W, pack.id)).rejects.toMatchObject({ code: "stale" });
+    expect(fake.docs.has(path(pack, "versions", "1", "chunks", "bob-0"))).toBe(true);
   });
 });
 

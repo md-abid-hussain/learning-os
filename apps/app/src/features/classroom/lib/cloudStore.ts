@@ -8,6 +8,7 @@ import {
   query,
   runTransaction,
   serverTimestamp,
+  updateDoc,
   where,
   writeBatch,
   type Firestore,
@@ -69,8 +70,6 @@ export interface PackStoreDeps {
   repo: PackRepository;
   /** Give up waiting for the server after this long. Default 30 s. */
   timeoutMs?: number;
-  /** The clock, for tests. */
-  now?: () => number;
   /** The most chunks and bytes a publish re-reads inside its transaction; above it the chunks are checked just before. For tests. */
   txLimits?: { chunks: number; bytes: number };
   /** First wait between looks at the server after a commit timed out (then twice, then four times as long). Default 1 s. */
@@ -323,8 +322,11 @@ async function discardDraft(deps: PackStoreDeps, packRef: ReturnType<typeof doc>
   // One that has sat for a while was left behind and can go.
   if (existing.get("createdBy") !== deps.uid) {
     const created = existing.get("createdAt") as { toMillis?: () => number } | null | undefined;
-    const age = typeof created?.toMillis === "function" ? (deps.now ?? Date.now)() - created.toMillis() : 0;
-    if (age < OTHER_DRAFT_LIVE_MS) throw new PackStoreError("stale", "Someone else is publishing this pack right now. Try again in a few minutes.");
+    const busy = new PackStoreError("stale", "Someone else is publishing this pack right now. Try again in a few minutes.");
+    if (typeof created?.toMillis !== "function") throw busy;
+    // Both times are the server's: this device's clock may be hours off. If the server time cannot be had, keep the draft.
+    const now = await serverNow(packRef, timeoutMs).catch(() => undefined);
+    if (now === undefined || now - created.toMillis() < OTHER_DRAFT_LIVE_MS) throw busy;
   }
   const chunks = await bounded(getDocsFromServer(collection(versionRef, "chunks")), timeoutMs);
   const refs = chunks.docs.map((d) => d.ref);
@@ -334,6 +336,17 @@ async function discardDraft(deps: PackStoreDeps, packRef: ReturnType<typeof doc>
     await bounded(batch.commit(), timeoutMs);
   }
   await bounded(deleteDoc(versionRef), timeoutMs);
+}
+
+/**
+ * What time it is on the server, in ms: the pack's `updatedAt` is set to the server's clock and read back. Only used when
+ * another person's draft is in the way, so an ordinary publish pays nothing for it.
+ */
+async function serverNow(packRef: ReturnType<typeof doc>, timeoutMs: number): Promise<number | undefined> {
+  await bounded(updateDoc(packRef, { updatedAt: serverTimestamp() }), timeoutMs);
+  const seen = await bounded(getDocFromServer(packRef), timeoutMs);
+  const at = seen.get("updatedAt") as { toMillis?: () => number } | null | undefined;
+  return typeof at?.toMillis === "function" ? at.toMillis() : undefined;
 }
 
 /** The server's creation stamp of our draft, in ms; -1 when the draft is not ours. */
