@@ -58,7 +58,7 @@ export function Component() {
   const start = useUnitStart(nextPack?.pack);
 
   return (
-    <div className="relative flex flex-col gap-7 sm:gap-8">
+    <div className="touch-44 relative flex flex-col gap-7 sm:gap-8">
       <AuroraBackdrop className="absolute inset-x-0 -top-10 -z-10 h-80" />
       <Reveal as="header">
         <h1 className="max-w-[900px] font-serif text-h2 sm:text-h1">

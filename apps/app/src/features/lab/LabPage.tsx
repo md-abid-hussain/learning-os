@@ -23,7 +23,7 @@ export function Component() {
   const tab: TabId = TABS.find((t) => t.id === params.get("tab"))?.id ?? "usage";
   const current = TABS.find((t) => t.id === tab)!;
   return (
-    <div className="flex flex-col gap-6">
+    <div className="touch-44 flex flex-col gap-6">
       <Reveal as="header" className="flex flex-col gap-2">
         <h1 className="font-serif text-h2 sm:text-h1">Lab</h1>
         <p className="text-body text-ink-2">{current.blurb}</p>

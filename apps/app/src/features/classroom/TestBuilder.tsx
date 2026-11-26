@@ -104,7 +104,7 @@ export function Component() {
 
   if (!classId) return <div className="pt-6"><h1 className="sr-only">New test</h1><p className="text-body text-ink-2">Open a class first. <Link to="/classroom" className="underline">Classroom</Link></p></div>;
   return (
-    <div className="flex max-w-[860px] flex-col gap-6">
+    <div className="touch-44 flex max-w-[860px] flex-col gap-6">
       <Reveal as="header" className="flex flex-col gap-2">
         <Link to={`/classroom?c=${classId}`} className="text-small text-ink-2 underline-offset-2 hover:underline">Back to the class</Link>
         <h1 className="font-serif text-h3 sm:text-h2">{effectiveTitle}</h1>

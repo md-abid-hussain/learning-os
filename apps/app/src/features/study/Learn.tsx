@@ -190,7 +190,7 @@ export function Component() {
   const busy = run.state.status === "preparing" || run.state.status === "streaming";
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="touch-44 flex flex-col gap-6">
       <div ref={readerRef} className="flex max-w-[720px] flex-col gap-6">
         <Reveal as="header" className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-2 text-small text-ink-2">

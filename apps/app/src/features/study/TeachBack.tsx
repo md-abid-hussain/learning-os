@@ -264,7 +264,7 @@ function TeachBackScreen({ conceptId }: { conceptId: string }) {
   }, [progress]);
 
   return (
-    <div className="flex max-w-[720px] flex-col gap-5">
+    <div className="touch-44 flex max-w-[720px] flex-col gap-5">
       <Reveal as="header" className="flex flex-col gap-1.5">
         <Link to={back} className="inline-flex items-center gap-1.5 text-small text-ink-2 hover:text-ink">
           <ArrowLeft aria-hidden="true" className="size-4" /> {concept.title}

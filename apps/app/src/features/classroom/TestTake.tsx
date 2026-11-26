@@ -115,7 +115,7 @@ function Confirm({ open, onOpenChange, title, body, keep, confirm, onConfirm }: 
 }
 
 function Card({ children }: { children: ReactNode }) {
-  return <div className="flex flex-col gap-3 rounded-card border border-line bg-surface p-5">{children}</div>;
+  return <div className="touch-44 flex flex-col gap-3 rounded-card border border-line bg-surface p-5">{children}</div>;
 }
 
 /** Where one written answer's handwriting is kept on this device while the test is open. */
@@ -330,7 +330,7 @@ function Run({ test, questions, language, uid, online, home, classId }: { test: 
   const field = "w-full rounded-control border border-line bg-surface p-3 text-small text-ink";
 
   return (
-    <div className="flex max-w-[820px] flex-col gap-5">
+    <div className="touch-44 flex max-w-[820px] flex-col gap-5">
       <header className="flex items-center justify-between gap-3">
         <p className="min-w-0 truncate font-serif text-h3">{test.title}</p>
         <div className="flex shrink-0 items-center gap-3">
