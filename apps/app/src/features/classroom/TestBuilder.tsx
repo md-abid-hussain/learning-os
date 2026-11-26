@@ -102,7 +102,7 @@ export function Component() {
     }
   }
 
-  if (!classId) return <p className="pt-6 text-body text-ink-2">Open a class first. <Link to="/classroom" className="underline">Classroom</Link></p>;
+  if (!classId) return <div className="pt-6"><h1 className="sr-only">New test</h1><p className="text-body text-ink-2">Open a class first. <Link to="/classroom" className="underline">Classroom</Link></p></div>;
   return (
     <div className="flex max-w-[860px] flex-col gap-6">
       <Reveal as="header" className="flex flex-col gap-2">

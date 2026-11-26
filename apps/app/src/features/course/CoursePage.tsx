@@ -81,7 +81,7 @@ export function Component() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <label className="flex h-11 items-center gap-2.5 rounded-control border border-line bg-surface px-3.5 text-small text-ink-2">
+          <label className="flex h-11 items-center gap-2.5 rounded-control border border-line bg-surface px-3.5 text-small text-ink-2 focus-within:outline-2 focus-within:outline-offset-2 focus-within:[outline-color:var(--cloud)]">
             Exam
             <input
               type="date"

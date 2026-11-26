@@ -182,7 +182,7 @@ export function PlaceholdersAndVanishInput({
   return (
     <form
       className={cn(
-        "w-full relative h-14 sm:h-16 rounded-full border border-line bg-surface text-ink shadow-card transition duration-200",
+        "w-full relative h-14 sm:h-16 rounded-full border border-line bg-surface text-ink shadow-card transition duration-200 focus-within:outline-2 focus-within:outline-offset-2 focus-within:[outline-color:var(--cloud)]",
         value && "bg-surface-2"
       )}
       onSubmit={handleSubmit}
@@ -204,6 +204,7 @@ export function PlaceholdersAndVanishInput({
           }
         }}
         onKeyDown={handleKeyDown}
+        aria-label="Ask or add anything"
         ref={inputRef}
         value={value}
         type="text"

@@ -13,11 +13,13 @@ import { ResultChip } from "@/features/route";
 import { MicButton } from "@/features/voice/MicButton";
 import { insertDictated } from "@/features/voice/lib/dictation";
 import { reasonSentence } from "@/features/route/model";
+import { useMotion } from "@/lib/motion";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
 import { VisualBlocks } from "@/visuals/VisualBlocks";
 import { useLiveQuery } from "dexie-react-hooks";
 import { dedupeCitations, stripCitationMarks } from "@/features/library/lib/ask";
+import { useAnnounceStream } from "@/kernel/live";
 import { useTutor, type StoredMessage } from "./lib/useTutor";
 import { MODE_INFO, VISUAL_KINDS, type VisualKind } from "./lib/turn";
 
@@ -40,12 +42,16 @@ export function Component() {
   useTitle(course ? `Tutor · ${course.title}` : "Tutor");
   const [draft, setDraft] = useState("");
   const end = useRef<HTMLDivElement>(null);
+  const { full } = useMotion();
   const busy = tutor.pending?.phase === "searching" || tutor.pending?.phase === "answering";
 
   useEffect(() => {
     // A block body: an effect must return nothing or a cleanup, and newer browsers return a promise from scrollIntoView.
-    end.current?.scrollIntoView({ block: "end", behavior: "smooth" });
+    end.current?.scrollIntoView({ block: "end", behavior: full ? "smooth" : "auto" });
   }, [tutor.messages.length, tutor.pending]);
+
+  // The answer streams in word by word, so the conversation is not a live region (a screen reader would read every word).
+  useAnnounceStream(busy, "The tutor is working on it.", tutor.pending?.phase === "failed" ? "The tutor could not answer." : "The tutor has answered.");
 
   const starters = useMemo(() => {
     const titles = [...tutor.titles.values()];
@@ -98,7 +104,7 @@ export function Component() {
       </div>
       <p className="-mt-2 text-small text-ink-2">{MODE_INFO[tutor.mode].hint}.</p>
 
-      <section aria-label="Conversation" aria-live="polite" className="flex flex-1 flex-col gap-5 pb-4">
+      <section aria-label="Conversation" className="flex flex-1 flex-col gap-5 pb-4">
         {tutor.loaded && tutor.messages.length === 0 && !tutor.pending && (
           <div className="flex flex-col gap-3 rounded-card border border-dashed border-line p-6">
             <p className="text-body text-ink-2">
@@ -160,7 +166,7 @@ export function Component() {
       </section>
 
       <form
-        className="sticky bottom-3 flex flex-col gap-2 rounded-sheet border border-line bg-surface p-3 shadow-float"
+        className="sticky bottom-[calc(76px+env(safe-area-inset-bottom)+0.75rem)] flex flex-col gap-2 rounded-sheet border border-line bg-surface p-3 shadow-float sm:bottom-3 focus-within:outline-2 focus-within:outline-offset-2 focus-within:[outline-color:var(--cloud)]"
         onSubmit={(e) => {
           e.preventDefault();
           submit();
@@ -184,8 +190,8 @@ export function Component() {
           placeholder={tutor.mode === "check" ? "Paste or type your working…" : tutor.mode === "quiz" ? "Say what to be quizzed on, or just say go…" : "Ask the tutor…"}
           className="resize-none bg-transparent px-2 py-1 text-body outline-none"
         />
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             aria-pressed={tutor.web}
@@ -262,8 +268,9 @@ function TutorMessage({ message, titles, tutor }: { message: StoredMessage; titl
                 </a>
               ) : (
                 <Popover.Root>
-                  <Popover.Trigger className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line px-3 text-small hover:bg-surface-2" aria-label={`Open the passage from ${titles.get(c.sourceId) ?? "the course"}`}>
+                  <Popover.Trigger className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line px-3 text-small hover:bg-surface-2">
                     <span className="font-mono text-mono">{i + 1}</span> {(titles.get(c.sourceId) ?? "Course").slice(0, 28)}
+                    <span className="sr-only">, open the passage</span>
                   </Popover.Trigger>
                   <Popover.Portal>
                     <Popover.Content sideOffset={8} className="z-50 max-w-[420px] rounded-card border border-line bg-surface p-4 text-small shadow-float">
