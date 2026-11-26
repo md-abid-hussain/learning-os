@@ -8,7 +8,7 @@ import { ProductMark, Wordmark } from "./ProductMark";
 /** Top bar. Route control, jobs tray and account menu are always on screen. */
 export function TopBar() {
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-line bg-paper/90 px-4 backdrop-blur sm:h-16 sm:gap-4 sm:px-8">
+    <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-line bg-paper/90 px-4 backdrop-blur sm:h-16 sm:gap-4 sm:px-8">
       <span className="flex items-center gap-2 sm:hidden" aria-label="Learning OS">
         <ProductMark className="size-7" />
         <Wordmark className="[&>span:first-child]:text-[21px]" />
@@ -25,9 +25,7 @@ export function TopBar() {
       <div className="flex-1" />
       <JobsTray />
       <RouteControl />
-      <div className="hidden sm:block">
-        <AccountMenu />
-      </div>
+      <AccountMenu />
     </header>
   );
 }
