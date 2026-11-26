@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router";
 import { CountUp, SpotlightCard } from "@/components/fx";
 import { Button } from "@/components/ui/button";
 import { formatMs } from "@/features/route/model";
@@ -54,7 +55,12 @@ export function UsageTab() {
       </div>
 
       {stats.total === 0 ? (
-        <p className="rounded-card border border-dashed border-line p-6 text-ink-2">Nothing has run in this period. Ask something on Home and it shows up here, with where it ran.</p>
+        <div className="flex flex-col items-start gap-3 rounded-card border border-dashed border-line p-6">
+          <p className="text-ink-2">Nothing has run in this period. Ask something on Home and it shows up here, marked Device or Cloud.</p>
+          <Button asChild variant="outline" size="sm">
+            <Link to="/lab?tab=compare" replace>Try Compare</Link>
+          </Button>
+        </div>
       ) : (
         <>
           <div className="grid grid-cols-2 gap-4 min-[900px]:grid-cols-4">
