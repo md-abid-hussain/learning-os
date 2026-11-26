@@ -21,12 +21,11 @@ function download(name: string, text: string) {
 
 /** Insights: for a unit the class was given, who has started, mastery by concept (heatmap), who has not been active. Reads only the progress summaries learners' devices write: levels and counts, never answers or notes. Collapsed until opened. */
 export function InsightsPanel({ cls }: { cls: ClassView }) {
-  const [open, setOpen] = useState(false);
   return (
-    <details className="rounded-card border border-line bg-surface" onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary className="flex min-h-11 cursor-pointer items-center px-4 font-serif text-h3">Insights</summary>
-      <div className="border-t border-line p-4">{open && <Body cls={cls} />}</div>
-    </details>
+    <section aria-labelledby="insights-h" className="flex flex-col gap-4">
+      <h2 id="insights-h" className="font-serif text-h3">Insights</h2>
+      <Body cls={cls} />
+    </section>
   );
 }
 

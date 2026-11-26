@@ -176,4 +176,19 @@ describe("useTutor verdicts (hook level)", () => {
     expect(await db.kv.get("tutor-marks:tutor-all")).toBeUndefined();
     hook.unmount();
   });
+
+  it("is not mode-ready until the saved thread has loaded, so the pills never flash the default", async () => {
+    await db.threads.put({ id: "tutor-all", courseId: null, mode: "check", scope: { course: true, sourceIds: [], web: false }, summary: "", messageCount: 0, updatedAt: 1 });
+    const hook = renderHook(() => useTutor(null));
+    expect(hook.result.current.modeReady).toBe(false);
+    await waitFor(() => expect(hook.result.current.modeReady).toBe(true));
+    await waitFor(() => expect(hook.result.current.mode).toBe("check"));
+    hook.unmount();
+    // A thread that was never saved is also "ready": the default mode stays.
+    await db.threads.clear();
+    const fresh = renderHook(() => useTutor(null));
+    await waitFor(() => expect(fresh.result.current.modeReady).toBe(true));
+    expect(fresh.result.current.mode).toBe("guide");
+    fresh.unmount();
+  });
 });
