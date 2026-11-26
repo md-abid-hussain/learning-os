@@ -137,6 +137,44 @@ describe("publishPack", () => {
     expect(chunks.docs.some((d) => d.id === "stale-0")).toBe(false);
   });
 
+  it("keeps another teacher's fresh draft, and clears one that was left behind", async () => {
+    const { deps, pack } = await published();
+    const seed = async (createdAt: Date) =>
+      environment().withSecurityRulesDisabled(async (context) => {
+        const db = context.firestore();
+        await setDoc(doc(db, `workspaces/${W}/packs/${pack.id}`), { title: "t", subjectProfile: "school", level: "x", language: "en", currentVersion: 0, visibility: "draft", assignedBatchIds: [], createdBy: "tessa", createdAt: new Date(), updatedAt: new Date() });
+        await setDoc(doc(db, `workspaces/${W}/packs/${pack.id}/versions/1`), { version: 1, status: "draft", schemaVersion: 1, conceptCount: 1, questionCount: 0, chunkIds: ["concepts-0"], conceptIndex: [], createdBy: "tessa", createdAt });
+        await setDoc(doc(db, `workspaces/${W}/packs/${pack.id}/versions/1/chunks/tessa-0`), { type: "concepts", index: 0, payload: Bytes.fromUint8Array(new Uint8Array([1])), bytes: 1, checksum: "a".repeat(64), createdAt });
+      });
+    await seed(new Date());
+    await expect(publishPack(deps, W, pack.id)).rejects.toMatchObject({ code: "stale" });
+    const kept = await getDocs(collection(dbFor("owner"), `workspaces/${W}/packs/${pack.id}/versions/1/chunks`));
+    expect(kept.docs.some((d) => d.id === "tessa-0")).toBe(true);
+
+    await seed(new Date(Date.now() - 20 * 60_000));
+    await expect(publishPack(deps, W, pack.id)).resolves.toMatchObject({ version: 1 });
+    const after = await getDocs(collection(dbFor("owner"), `workspaces/${W}/packs/${pack.id}/versions/1/chunks`));
+    expect(after.docs.some((d) => d.id === "tessa-0")).toBe(false);
+  }, 120_000);
+
+  it("stores the title, level and language in the version, and a version downloads with its own", async () => {
+    const { deps, pack } = await published();
+    await publishPack(deps, W, pack.id);
+    const version = await getDoc(doc(dbFor("owner"), `workspaces/${W}/packs/${pack.id}/versions/1`));
+    expect(version.data()).toMatchObject({ title: pack.title, level: pack.level, language: pack.language });
+    // The pack was renamed afterwards: version 1 still comes down under the name it was published with.
+    await environment().withSecurityRulesDisabled(async (context) => {
+      await updateDoc(doc(context.firestore(), `workspaces/${W}/packs/${pack.id}`), { title: "Renamed later" });
+    });
+    const learnerDeps = learner();
+    await downloadPack(learnerDeps, W, pack.id, 1);
+    expect((await learnerDeps.repo.get(W, pack.id, 1))?.pack.title).toBe(pack.title);
+  }, 120_000);
+
+  it("refuses a version title over the limit at the rules", async () => {
+    await assertFails(setDoc(doc(dbFor("owner"), `workspaces/${W}/packs/zz/versions/1`), { version: 1, status: "draft", schemaVersion: 1, conceptCount: 0, questionCount: 0, chunkIds: [], conceptIndex: [], title: "t".repeat(121), createdBy: "olive", createdAt: serverTimestamp() }));
+  });
+
   it("publishes the local version it is told to, not the newest cloud copy on the device", async () => {
     const { deps, pack } = await published();
     await publishPack(deps, W, pack.id); // version 1 (cloud) is now the newest local copy
