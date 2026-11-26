@@ -306,6 +306,12 @@ describe("synced records", () => {
     bad(RecordDocSchema, { ...rec, deleted: true });
     bad(RecordDocSchema, { ...rec, rev: -1 });
   });
+  it("a personal note is a top-level record with its own body limit", () => {
+    ok(RecordDocSchema, { ...rec, kind: "note", body: "x".repeat(RECORD_BODY_MAX.note) });
+    bad(RecordDocSchema, { ...rec, kind: "note", body: "x".repeat(RECORD_BODY_MAX.note + 1) });
+    bad(RecordDocSchema, { ...rec, kind: "note", parent: "c1" });
+    expect(recordKey("note", "n1")).toBe("note~n1");
+  });
   it("the document id names the kind and the parent", () => {
     expect(recordKey("course", "c1")).toBe("course~c1");
     expect(recordKey("chunk", "0", "s1")).toBe("chunk~s1~0");

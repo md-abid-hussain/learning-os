@@ -186,3 +186,17 @@ html body[data-scroll-locked] {
   padding-right: 0 !important;
   margin-right: 0 !important;
 }
+
+/* A highlight saved from Learn, painted by the CSS Custom Highlight API so the reader's markup is untouched. */
+::highlight(learn-highlight) {
+  background-color: var(--device-soft);
+  color: var(--ink);
+  text-decoration: underline 2px var(--device);
+  text-underline-offset: 3px;
+}
+@media (forced-colors: active) {
+  ::highlight(learn-highlight) {
+    background-color: Mark;
+    color: MarkText;
+  }
+}

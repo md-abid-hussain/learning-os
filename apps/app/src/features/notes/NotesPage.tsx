@@ -1,0 +1,290 @@
+import { ChevronRight, Cloud, Cpu, ExternalLink, Lock, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { Link } from "react-router";
+import { Reveal } from "@/components/fx";
+import { Markdown } from "@/components/content/Markdown";
+import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/ui/chip";
+import type { NoteRow } from "@/data/db";
+import { editNote, groupNotes, NOTE_TEXT_MAX, NoteTooLongError, type NoteCourseGroup } from "@/data/notes";
+import { learnPath, packBase } from "@/features/study/lib/paths";
+import { useAllPacks } from "@/features/study/lib/usePacks";
+import { useTitle } from "@/lib/useTitle";
+import { cn } from "@/lib/utils";
+import { VisualBlocks } from "@/visuals/VisualBlocks";
+import { toast } from "sonner";
+import { deleteWithUndo, saveWithUndo, useAllNotes, useCourseTitles } from "./lib/useNotes";
+
+const dateFmt = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" });
+
+/** Where "Open" takes a note: its concept in Learn, scrolled to the highlight; or the unit when there is no concept. */
+function sourcePath(note: NoteRow): string | null {
+  if (!note.packId) return null;
+  const base = packBase(note.packId);
+  if (!note.conceptId) return base;
+  return note.quote ? `${learnPath(base, note.conceptId)}?hl=${note.id}` : learnPath(base, note.conceptId);
+}
+
+/**
+ * Notes: every highlight and note this person saved, by course and unit (collapsed until opened), rendered as Markdown
+ * with maths. Read from this device; private to the person (screen spec S3.11).
+ */
+export function Component() {
+  useTitle("Notes");
+  const notes = useAllNotes();
+  const titles = useCourseTitles();
+  const [query, setQuery] = useState("");
+  const [composing, setComposing] = useState(false);
+  const groups = useMemo(() => (notes ? groupNotes(notes, titles, query) : []), [notes, titles, query]);
+  const shown = groups.reduce((n, g) => n + g.count, 0);
+  const searching = query.trim() !== "";
+
+  return (
+    <div className="flex max-w-[820px] flex-col gap-6">
+      <Reveal as="header" className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-col gap-1.5">
+          <h1 className="font-serif text-h2 sm:text-h1">Notes</h1>
+          <p className="inline-flex items-center gap-1.5 text-small text-ink-2">
+            <Lock aria-hidden="true" className="size-3.5" />
+            Only you can see these, not teachers or admins.
+          </p>
+        </div>
+        <Button size="sm" onClick={() => setComposing(true)} aria-expanded={composing}>
+          <Plus aria-hidden="true" className="size-4" /> New note
+        </Button>
+      </Reveal>
+
+      {composing && <Composer onDone={() => setComposing(false)} />}
+
+      {notes === undefined ? null : notes.length === 0 ? (
+        <Empty />
+      ) : (
+        <>
+          <SearchField value={query} onChange={setQuery} />
+          <p aria-live="polite" className="sr-only">
+            {searching ? `${shown} ${shown === 1 ? "note matches" : "notes match"}` : ""}
+          </p>
+          {groups.length === 0 ? (
+            <p className="text-small text-ink-2">No notes match “{query.trim()}”.</p>
+          ) : (
+            <div className="flex flex-col gap-2">
+              {groups.map((g) => (
+                <CourseSection key={g.key} group={g} forceOpen={searching} />
+              ))}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function SearchField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <label className="relative flex w-full max-w-[320px] items-center">
+      <span className="sr-only">Search notes</span>
+      <Search aria-hidden="true" className="pointer-events-none absolute left-3 size-4 text-ink-2" />
+      <input
+        type="search"
+        value={value}
+        placeholder="Search notes"
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") onChange("");
+        }}
+        className="h-10 w-full rounded-control border border-line bg-surface pl-9 pr-3 text-small placeholder:text-ink-2"
+      />
+    </label>
+  );
+}
+
+function Empty() {
+  return (
+    <div className="flex flex-col items-start gap-3 rounded-card border border-dashed border-line p-6">
+      <h2 className="text-body font-medium">No notes yet</h2>
+      <p className="text-small text-ink-2">Select words while you learn and press Highlight, or save an explanation. Only you can see your notes.</p>
+      <Button asChild variant="outline" size="sm">
+        <Link to="/study">Open Study</Link>
+      </Button>
+    </div>
+  );
+}
+
+function CourseSection({ group, forceOpen }: { group: NoteCourseGroup; forceOpen: boolean }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const expanded = open || forceOpen;
+  return (
+    <section className="rounded-card border border-line bg-surface">
+      <h2>
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-controls={id}
+          onClick={() => setOpen((o) => !o)}
+          className="flex min-h-12 w-full items-center gap-2 rounded-card px-4 text-left hover:bg-surface-2"
+        >
+          <ChevronRight aria-hidden="true" className={cn("size-4 shrink-0 text-ink-2 transition-transform", expanded && "rotate-90")} />
+          <span className="min-w-0 flex-1 truncate text-body font-medium">{group.title}</span>
+          <span className="text-small text-ink-2">{group.count}</span>
+        </button>
+      </h2>
+      {expanded && (
+        <div id={id} className="flex flex-col gap-5 border-t border-line px-4 py-4">
+          {group.units.map((u) => (
+            <div key={u.key} className="flex flex-col gap-2.5">
+              {(group.units.length > 1 || u.title !== group.title) && <h3 className="text-caption font-medium uppercase tracking-wide text-ink-2">{u.title}</h3>}
+              <ul className="flex flex-col gap-2.5">
+                {u.notes.map((n) => (
+                  <li key={n.id}>
+                    <NoteCard note={n} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function NoteCard({ note }: { note: NoteRow }) {
+  const [editing, setEditing] = useState(false);
+  const to = sourcePath(note);
+  return (
+    <article className="flex flex-col gap-2 rounded-control bg-surface-2/60 p-3.5">
+      {note.quote && (
+        <blockquote className="rounded-control border-l-2 border-device bg-device-soft px-3 py-2 font-serif text-body text-ink">
+          <span className="sr-only">Highlight: </span>
+          {note.quote}
+        </blockquote>
+      )}
+      {editing ? (
+        <Editor note={note} onDone={() => setEditing(false)} />
+      ) : (
+        note.text && (
+          <div className="text-small leading-6 [&_p]:my-1">
+            <Markdown>{note.text}</Markdown>
+          </div>
+        )
+      )}
+      {note.visual != null && <VisualBlocks input={note.visual} />}
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-ink-2">
+        {note.conceptTitle && <span className="font-medium text-ink">{note.conceptTitle}</span>}
+        <span>{dateFmt.format(note.createdAt)}</span>
+        {note.ranOn && (
+          <Chip tone={note.ranOn} className="px-2 py-0.5 text-caption">
+            {note.ranOn === "device" ? <Cpu aria-hidden="true" className="size-3" /> : <Cloud aria-hidden="true" className="size-3" />}
+            {note.ranOn === "device" ? "Device" : "Cloud"}
+          </Chip>
+        )}
+        <span className="ml-auto flex items-center gap-0.5">
+          {to && (
+            <Button asChild variant="ghost" size="sm" className="h-8 px-2">
+              <Link to={to} aria-label={`Open ${note.conceptTitle ?? "the source"}`}>
+                <ExternalLink aria-hidden="true" className="size-3.5" /> Open
+              </Link>
+            </Button>
+          )}
+          {!editing && (
+            <Button variant="ghost" size="sm" className="h-8 px-2" aria-label="Edit note" onClick={() => setEditing(true)}>
+              <Pencil aria-hidden="true" className="size-3.5" />
+            </Button>
+          )}
+          <Button variant="ghost" size="sm" className="h-8 px-2" aria-label="Delete note" onClick={() => void deleteWithUndo(note.id)}>
+            <Trash2 aria-hidden="true" className="size-3.5" />
+          </Button>
+        </span>
+      </div>
+    </article>
+  );
+}
+
+function NoteText({ value, onChange, onSave, onCancel, label }: { value: string; onChange: (v: string) => void; onSave: () => void; onCancel: () => void; label: string }) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => ref.current?.focus(), []);
+  return (
+    <textarea
+      ref={ref}
+      aria-label={label}
+      value={value}
+      maxLength={NOTE_TEXT_MAX}
+      rows={4}
+      placeholder="Write in Markdown. Maths in $…$"
+      onChange={(e) => onChange(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") onCancel();
+        if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) onSave();
+      }}
+      className="w-full resize-y rounded-control border border-line bg-surface p-3 text-small leading-6"
+    />
+  );
+}
+
+function Editor({ note, onDone }: { note: NoteRow; onDone: () => void }) {
+  const [text, setText] = useState(note.text);
+  const save = async () => {
+    try {
+      await editNote(note.id, text);
+      onDone();
+    } catch (error) {
+      toast(error instanceof NoteTooLongError ? error.message : "That could not be saved on this device.");
+    }
+  };
+  return (
+    <div className="flex flex-col gap-2">
+      <NoteText label="Edit note" value={text} onChange={setText} onSave={() => void save()} onCancel={onDone} />
+      <div className="flex gap-2">
+        <Button size="sm" onClick={() => void save()}>
+          Save
+        </Button>
+        <Button size="sm" variant="ghost" onClick={onDone}>
+          Cancel
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** A typed note, optionally filed under a unit on this device. */
+function Composer({ onDone }: { onDone: () => void }) {
+  const packs = useAllPacks();
+  const titles = useCourseTitles();
+  const [text, setText] = useState("");
+  const [packId, setPackId] = useState("");
+  const save = async () => {
+    if (!text.trim()) return onDone();
+    const found = packs?.find((p) => p.row.id === packId);
+    const links = found
+      ? { packId: found.row.id, courseId: found.row.courseId, courseTitle: titles.get(found.row.courseId), unitIndex: found.row.unitIndex, unitTitle: found.pack.title }
+      : {};
+    if (await saveWithUndo({ ...links, source: "typed", text }, "Note saved")) onDone();
+  };
+  return (
+    <div className="flex flex-col gap-2.5 rounded-card border border-line bg-surface p-4">
+      <NoteText label="New note" value={text} onChange={setText} onSave={() => void save()} onCancel={onDone} />
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="flex items-center gap-2 text-small text-ink-2">
+          Unit
+          <select value={packId} onChange={(e) => setPackId(e.target.value)} className="h-10 max-w-[240px] rounded-control border border-line bg-surface px-2 text-small text-ink">
+            <option value="">None</option>
+            {(packs ?? []).map((p) => (
+              <option key={p.row.id} value={p.row.id}>
+                {p.pack.title}
+              </option>
+            ))}
+          </select>
+        </label>
+        <span className="ml-auto flex gap-2">
+          <Button size="sm" variant="ghost" onClick={onDone}>
+            Cancel
+          </Button>
+          <Button size="sm" onClick={() => void save()}>
+            Save note
+          </Button>
+        </span>
+      </div>
+    </div>
+  );
+}

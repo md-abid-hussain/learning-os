@@ -2,6 +2,7 @@ import { RECORD_BODY_MAX, recordKey, type Passage } from "@learning-os/schema";
 import fc from "fast-check";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { LearningOsDB, type CourseRow } from "@/data/db";
+import { editNote, removeNote, saveNote } from "@/data/notes";
 import { readSearchEntry, saveSearchEntry } from "@/data/searchEntry";
 import { collectLocal, PASSAGES_PER_CHUNK, syncRecords, type RecordRemote, type RemoteRecord } from "./recordSync";
 import linear from "../../../../samples/packs/linear-equations-argon.pack.json";
@@ -71,6 +72,30 @@ describe("records sync", () => {
     // Nothing changed: the next round sends and applies nothing.
     expect(await syncRecords(b, "u1", remote, opts())).toMatchObject({ pulled: 0, pushed: 0 });
     expect(await syncRecords(a, "u1", remote, opts())).toMatchObject({ pulled: 0, pushed: 0 });
+  });
+
+  it("carries a personal note to the person's other device, an edit, and its removal; a bad note is skipped", async () => {
+    const { docs, remote } = fakeServer();
+    const note = await saveNote({ source: "highlight", text: "", quote: "stroke volume", packId: "pk1", conceptId: "c-1", conceptTitle: "Stroke volume" }, a, 5);
+    await syncRecords(a, "u1", remote, opts());
+    expect(docs.has(`note~${note.id}`)).toBe(true);
+    await syncRecords(b, "u1", remote, opts());
+    expect(await b.notes.get(note.id)).toEqual(note);
+    expect(await syncRecords(b, "u1", remote, opts())).toMatchObject({ pulled: 0, pushed: 0 });
+
+    await editNote(note.id, "Jug analogy: $V = EDV - ESV$", b);
+    await syncRecords(b, "u1", remote, opts());
+    await syncRecords(a, "u1", remote, opts());
+    expect((await a.notes.get(note.id))?.text).toBe("Jug analogy: $V = EDV - ESV$");
+
+    await removeNote(note.id, a);
+    await syncRecords(a, "u1", remote, opts());
+    await syncRecords(b, "u1", remote, opts());
+    expect(await b.notes.get(note.id)).toBeUndefined();
+
+    await remote.push({ key: "note~bad", kind: "note", ref: "bad", body: JSON.stringify({ id: "bad", source: "shared-with-teacher", text: "x", createdAt: 1, updatedAt: 1 }), rev: 1 });
+    expect((await syncRecords(b, "u1", remote, opts())).skipped).toBe(1);
+    expect(await b.notes.get("bad")).toBeUndefined();
   });
 
   it("carries Google's Search suggestions of a source and of a message, and settles (no upload loop between devices)", async () => {

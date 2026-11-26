@@ -259,11 +259,12 @@ export type Usage = z.infer<typeof UsageSchema>;
 
 // ---------------------------------------------------------------- users/{uid}/records/{key}
 
-export const RECORD_KINDS = ["course", "pack", "source", "chunk", "thread", "message"] as const;
+export const RECORD_KINDS = ["course", "pack", "source", "chunk", "thread", "message", "note"] as const;
 export type RecordKind = (typeof RECORD_KINDS)[number];
 
 /**
- * The rebuilt app's own work (courses, unit packs, sources and their passages, tutor threads and messages) is stored as
+ * The rebuilt app's own work (courses, unit packs, sources and their passages, tutor threads and messages, personal notes and
+ * highlights) is stored as
  * one envelope per record under `users/{uid}/records`, private to the person and never written for a guest. The record
  * itself is a JSON string in `body`: Firestore refuses nested arrays and `undefined`, and the rules cannot look inside, so
  * readers parse the body with the record's own schema and drop what does not validate. `body` limits are in characters
@@ -276,9 +277,10 @@ export const RECORD_BODY_MAX: Record<RecordKind, number> = {
   chunk: 250_000,
   thread: 20_000,
   message: 250_000,
+  note: 40_000,
 };
 /** Records that belong to a parent (a source's passage chunk, a thread's message) carry its id. */
-export const RECORD_HAS_PARENT: Record<RecordKind, boolean> = { course: false, pack: false, source: false, chunk: true, thread: false, message: true };
+export const RECORD_HAS_PARENT: Record<RecordKind, boolean> = { course: false, pack: false, source: false, chunk: true, thread: false, message: true, note: false };
 
 const recordId = () => z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 

@@ -2,10 +2,12 @@ import { CourseSchema, MessageSchema, PackSchema, PassageSchema, RECORD_BODY_MAX
 import { z } from "zod";
 import { getKv, setKv, type LearningOsDB } from "@/data/db";
 import { removePackAudio } from "@/features/audio/lib/store";
+import { NoteRowSchema } from "@/data/notes";
 import { readSearchEntry, removeSearchEntry, saveSearchEntry, SEARCH_ENTRY_MAX } from "@/data/searchEntry";
 
 /*
- * Sync of the rebuilt app's own work (courses, unit packs, sources and their passages, tutor threads and messages) to the
+ * Sync of the rebuilt app's own work (courses, unit packs, sources and their passages, tutor threads and messages, personal
+ * notes and highlights) to the
  * signed-in person's account: `users/{uid}/records`, one envelope per record (see `RecordDocSchema`). Guests never run this.
  *
  * Last write wins per record. Each device remembers, per record, what the server held when it last looked (a hash of the body
@@ -137,6 +139,7 @@ export async function collectLocal(db: LearningOsDB, skip: SyncOptions["skip"] =
   for (const row of await db.sources.toArray()) if (row.status !== "pending") add("source", row.id, await withSearchEntry(db, "source", row));
   for (const row of await db.threads.toArray()) add("thread", row.id, JSON.stringify(row));
   for (const row of await db.messages.toArray()) add("message", row.id, await withSearchEntry(db, "message", row), row.threadId);
+  for (const row of await db.notes.toArray()) add("note", row.id, JSON.stringify(row));
   const bySource = new Map<string, Passage[]>();
   for (const p of await db.passages.toArray()) (bySource.get(p.sourceId) ?? bySource.set(p.sourceId, []).get(p.sourceId)!).push(p);
   for (const [sourceId, passages] of bySource) {
@@ -191,6 +194,12 @@ async function applyRemote(db: LearningOsDB, r: RemoteRecord): Promise<{ body: s
       await db.messages.put(kept.rest);
       return { body: kept.body };
     }
+    case "note": {
+      const row = NoteRowSchema.safeParse(json);
+      if (!row.success || row.data.id !== r.ref) return null;
+      await db.notes.put(row.data);
+      return { body: JSON.stringify(row.data) };
+    }
     case "chunk": {
       const rows = ChunkSchema.safeParse(json);
       const n = Number(r.ref);
@@ -224,6 +233,8 @@ async function removeLocal(db: LearningOsDB, r: Pick<RemoteRecord, "kind" | "ref
     case "message":
       await db.messages.delete(r.ref);
       return removeSearchEntry(r.ref, db);
+    case "note":
+      return db.notes.delete(r.ref);
     case "chunk": {
       const lo = Number(r.ref) * PASSAGES_PER_CHUNK;
       if (!r.parent || !Number.isInteger(lo)) return;

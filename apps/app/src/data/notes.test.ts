@@ -1,0 +1,85 @@
+import fc from "fast-check";
+import { afterEach, describe, expect, it } from "vitest";
+import { LearningOsDB, type NoteRow } from "./db";
+import { editNote, groupNotes, noteMatches, NOTE_TEXT_MAX, NoteTooLongError, removeNote, restoreNote, saveNote } from "./notes";
+
+let names: string[] = [];
+const open = () => {
+  const name = `notes-${Math.random().toString(36).slice(2)}`;
+  names.push(name);
+  return new LearningOsDB(name);
+};
+afterEach(async () => {
+  await Promise.all(names.map((n) => new LearningOsDB(n).delete()));
+  names = [];
+});
+
+const row = (over: Partial<NoteRow>): NoteRow => ({ id: "n1", source: "typed", text: "t", createdAt: 1, updatedAt: 1, ...over });
+
+describe("notes on this device", () => {
+  it("saves, edits, removes and puts back a note", async () => {
+    const db = open();
+    const note = await saveNote({ source: "explanation", text: "**Preload** is stretch", ranOn: "device", courseTitle: "" }, db, 10);
+    expect(note).toMatchObject({ source: "explanation", ranOn: "device", createdAt: 10, updatedAt: 10 });
+    expect(note).not.toHaveProperty("courseTitle");
+    expect(note.id).toMatch(/^[A-Za-z0-9_-]{1,64}$/);
+    const edited = await editNote(note.id, "changed", db, 5);
+    expect(edited).toMatchObject({ text: "changed", updatedAt: 11 });
+    const removed = await removeNote(note.id, db);
+    expect(await db.notes.count()).toBe(0);
+    await restoreNote(removed!, db);
+    expect((await db.notes.get(note.id))?.text).toBe("changed");
+    expect(await editNote("missing", "x", db)).toBeNull();
+  });
+
+  it("refuses a note too long to sync, and keeps nothing", async () => {
+    const db = open();
+    await expect(saveNote({ source: "typed", text: "x".repeat(NOTE_TEXT_MAX + 1) }, db)).rejects.toBeInstanceOf(NoteTooLongError);
+    expect(await db.notes.count()).toBe(0);
+  });
+});
+
+describe("grouping and search", () => {
+  it("groups by course then unit, in unit order, newest note first; a course's current title wins", () => {
+    const notes = [
+      row({ id: "a", courseId: "c1", courseTitle: "Old", packId: "p2", unitIndex: 2, unitTitle: "Unit 2", createdAt: 3, updatedAt: 3 }),
+      row({ id: "b", courseId: "c1", packId: "p1", unitIndex: 1, unitTitle: "Unit 1", createdAt: 1, updatedAt: 1 }),
+      row({ id: "c", courseId: "c1", packId: "p1", unitIndex: 1, unitTitle: "Unit 1", createdAt: 2, updatedAt: 2 }),
+      row({ id: "d", createdAt: 9, updatedAt: 9 }),
+      row({ id: "e", courseId: "c2", courseTitle: "Biology", packId: "p9", unitIndex: 1, unitTitle: "Cells", createdAt: 4, updatedAt: 4 }),
+    ];
+    const groups = groupNotes(notes, new Map([["c1", "Physics"]]));
+    expect(groups.map((g) => g.title)).toEqual(["Biology", "Physics", "Other notes"]);
+    expect(groups[1]!.units.map((u) => u.title)).toEqual(["Unit 1", "Unit 2"]);
+    expect(groups[1]!.units[0]!.notes.map((n) => n.id)).toEqual(["c", "b"]);
+    expect(groups[1]!.count).toBe(3);
+  });
+
+  it("search matches every word in text, passage or titles, ignoring case and accents", () => {
+    const n = row({ text: "Frank–Starling law", quote: "end-diastolic volume", conceptTitle: "Préload" });
+    expect(noteMatches(n, "starling VOLUME")).toBe(true);
+    expect(noteMatches(n, "preload")).toBe(true);
+    expect(noteMatches(n, "starling heart")).toBe(false);
+    expect(noteMatches(n, "  ")).toBe(true);
+  });
+
+  it("every note lands in exactly one group, whatever its links", () => {
+    const arb = fc.array(
+      fc.record({
+        id: fc.uuid(),
+        courseId: fc.option(fc.constantFrom("c1", "c2"), { nil: undefined }),
+        packId: fc.option(fc.constantFrom("p1", "p2", "p3"), { nil: undefined }),
+        unitIndex: fc.option(fc.nat(5), { nil: undefined }),
+        createdAt: fc.nat(1000),
+      }),
+      { maxLength: 30 },
+    );
+    fc.assert(
+      fc.property(arb, (rows) => {
+        const notes = rows.map((r) => row({ ...r, updatedAt: r.createdAt }));
+        const ids = groupNotes(notes).flatMap((g) => g.units.flatMap((u) => u.notes.map((x) => x.id)));
+        expect(ids.sort()).toEqual(notes.map((x) => x.id).sort());
+      }),
+    );
+  });
+});

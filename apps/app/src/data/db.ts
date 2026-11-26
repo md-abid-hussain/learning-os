@@ -47,6 +47,37 @@ export interface PackRow {
   updatedAt: number;
 }
 
+export type NoteSource = "explanation" | "highlight" | "typed";
+
+/**
+ * A personal note or highlight. Private to this person: it syncs only to their own account (`users/{uid}/records`, kind
+ * `note`), never to a workspace, and a guest's notes stay on this device. Titles are copied in when the note is made, so
+ * a note still reads well after its unit is removed.
+ */
+export interface NoteRow {
+  id: string;
+  source: NoteSource;
+  /** Markdown (with KaTeX maths). For a highlight, the learner's own words about it ("" until they add some). */
+  text: string;
+  /** The highlighted passage, as selected. */
+  quote?: string;
+  courseId?: string;
+  courseTitle?: string;
+  packId?: string;
+  unitIndex?: number;
+  unitTitle?: string;
+  conceptId?: string;
+  conceptTitle?: string;
+  /** The reading level the passage was on, so "Open" shows the same words. */
+  level?: "simple" | "standard" | "deep";
+  /** Where a saved AI explanation ran. */
+  ranOn?: "device" | "cloud";
+  /** A "Draw this" drawing saved with the note: a validated visual envelope. */
+  visual?: unknown;
+  createdAt: number;
+  updatedAt: number;
+}
+
 /**
  * The device database (IndexedDB through Dexie). Local first: this is where learner data lives before it syncs.
  *
@@ -69,6 +100,8 @@ export class LearningOsDB extends Dexie {
   threads!: EntityTable<Thread, "id">;
   messages!: EntityTable<Message & { threadId: string; /** The Kernel task id of a tutor answer, so it can be run the other way. */ taskId?: string }, "id">;
   packs!: EntityTable<PackRow, "id">;
+  /** Personal notes and highlights. Private to this person (see `NoteRow`). */
+  notes!: EntityTable<NoteRow, "id">;
 
   constructor(name = BASE_DB) {
     super(name);
@@ -109,6 +142,19 @@ export class LearningOsDB extends Dexie {
       builds: "buildId",
       threads: "id, courseId, updatedAt",
       messages: "id, threadId, createdAt",
+    });
+    this.version(8).stores({
+      kv: "key",
+      courses: "id, examAt, updatedAt",
+      jobs: "id, state, kind, parentId, updatedAt",
+      packs: "id, courseId",
+      sources: "id, kind, courseId, status, createdAt",
+      passages: "id, sourceId, [sourceId+ord]",
+      sourceTexts: "sourceId",
+      builds: "buildId",
+      threads: "id, courseId, updatedAt",
+      messages: "id, threadId, createdAt",
+      notes: "id, packId, conceptId, updatedAt",
     });
   }
 }
