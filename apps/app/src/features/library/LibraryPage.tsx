@@ -19,6 +19,7 @@ import { AddSourceSheet } from "./AddSourceSheet";
 import { StoredSearchSuggestions } from "@/components/SearchSuggestions";
 import { deleteSource } from "./lib/sources";
 import { OfflineNotice } from "@/components/ui/offline-notice";
+import { useAnnounceStream } from "@/kernel/live";
 import { useRuntime } from "@/kernel/runtime";
 import { useLibraryAsk } from "./lib/useLibraryAsk";
 
@@ -161,6 +162,7 @@ function AskBar() {
   const [scope, setScope] = useState<string>("all");
   const { device } = useRuntime();
   const busy = state.phase === "searching" || (state.phase === "answering" && (run.status === "preparing" || run.status === "streaming"));
+  useAnnounceStream(busy, "Looking through your library.");
 
   return (
     <div className="flex flex-col gap-4">
@@ -218,7 +220,7 @@ function AskBar() {
               </p>
               {run.status === "preparing" && <ShimmerLines lines={3} />}
               {(run.status === "streaming" || run.status === "interrupted") && (
-                <div aria-live="polite" className="whitespace-pre-wrap text-body leading-7">
+                <div className="whitespace-pre-wrap text-body leading-7">
                   <StreamText text={run.text} />
                 </div>
               )}

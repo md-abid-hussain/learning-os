@@ -64,9 +64,9 @@ function PracticeSession({ setId }: { setId: string | undefined }) {
   return (
     <div className="flex max-w-[720px] flex-col gap-5">
       <div className="flex items-center justify-between text-small text-ink-2">
-        <span>
+        <h1 className="font-sans text-small font-normal">
           {set.title} · question {at + 1} of {set.questions.length}
-        </span>
+        </h1>
       </div>
       <div className="h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
         <div className="h-full rounded-full bg-ink transition-[width]" style={{ width: `${(at / set.questions.length) * 100}%` }} />
@@ -269,7 +269,7 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
                     wrong && "border-danger",
                   )}
                 >
-                  <span className="grid size-6 shrink-0 place-items-center rounded-full bg-surface-2 font-mono text-mono">{optionLetter(i)}</span>
+                  <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-full bg-surface-2 font-mono text-mono">{optionLetter(i)}</span>
                   <span className="min-w-0 flex-1">
                     <Markdown inline>{o}</Markdown>
                   </span>
