@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loadStudyState, onStudyEvent, recordStudyEvent } from "./learner";
+import { StudyWriteRefused, loadStudyState, onStudyEvent, recordStudyEvent } from "./learner";
 import { memoryStudyDeps } from "./testing";
 
 describe("recordStudyEvent", () => {
@@ -53,5 +53,22 @@ describe("recordStudyEvent", () => {
     await recordStudyEvent({ packId: "sample-math-8", conceptId: "variables-expressions", type: "explained" }, state, { deps, source: me });
     off();
     expect(heard).toEqual([["sample-math-8", me]]);
+  });
+});
+
+describe("a write before sign-in has finished", () => {
+  it("is refused and leaves the log and the listeners alone", async () => {
+    const deps = { ...memoryStudyDeps(), settled: false };
+    const state = await loadStudyState("p-loading", deps);
+    let heard = 0;
+    const off = onStudyEvent(() => (heard += 1));
+    await expect(recordStudyEvent({ packId: "p-loading", conceptId: "c", type: "explained" }, state, { deps })).rejects.toBeInstanceOf(StudyWriteRefused);
+    off();
+    expect(await deps.events.readAll("p-loading")).toEqual([]);
+    expect(heard).toBe(0);
+    // Reading still works, and once settled the same write goes through.
+    expect((await loadStudyState("p-loading", deps)).concepts).toEqual({});
+    await recordStudyEvent({ packId: "p-loading", conceptId: "c", type: "explained" }, state, { deps: { ...deps, settled: true } });
+    expect(await deps.events.readAll("p-loading")).toHaveLength(1);
   });
 });
