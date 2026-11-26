@@ -12,6 +12,7 @@ Learning OS is one small operating layer under many study tools, not a chatbot w
 
 - **One Kernel.** Every AI call, from every screen, goes through one Kernel built on the Firebase AI Logic SDK (`packages/kernel`). Screens never call a model themselves.
 - **Four inference modes.** The Kernel uses all four Firebase AI Logic modes: prefer on-device, only on-device, prefer cloud, and only cloud. It picks one per task from the task, the device, the connection and the workspace policy, and falls back when it must.
+- **When the cloud does not answer.** If a cloud call fails, or gives no first word within about 20 seconds, a task the device can do runs once on the device instead, and the screen says so. Work that only the cloud can do (building a course, web research) shows its error instead.
 - **The route chip.** Every AI result shows where it ran (this device or the cloud) and why. The top-bar control opens a sheet with the last calls, the speed and the daily cloud allowance, and any call can be run the other way.
 - **Workspaces and roles.** One account can belong to many workspaces (Personal, Group, Organisation) with four roles: Owner, Admin, Teacher, Learner. A class can be set to keep AI on devices and to cap each learner's cloud use; the Kernel enforces both.
 - **No server.** The app runs on Firebase's free Spark plan with no application server. App Check is enforced for AI calls.
@@ -20,12 +21,12 @@ Learning OS is one small operating layer under many study tools, not a chatbot w
 
 - **Paste a syllabus, get a course.** Outline and roadmap, built in the cloud once, then studied from the learner's own material.
 - **Ask the course tutor.** Four modes, answers that cite your sources, and drawn answers (diagrams, flows, charts, worked steps).
-- **Study.** Lessons with other ways to explain, flashcards with spaced review, graded practice with hints that do not give the answer away, teach-back, a concept map, progress and a today queue.
+- **Study.** Lessons with other ways to explain, flashcards with spaced review (a card can be removed without losing your review history, and a tutor mark can be undone), graded practice with hints that do not give the answer away, teach-back, a concept map, progress and a today queue.
 - **Library.** Add files, links and notes, search across them, import web pages, with citations.
 - **Snap and Solve, handwriting, voice.** Read a photo or handwriting, dictate a question, listen to an audio lesson.
 - **Classroom.** Share a course as a class, join by link or QR, assign, tests with marks to confirm, a dashboard, and a class policy.
 - **Lab.** Usage, a side-by-side run on the device and in the cloud, a benchmark of marking, explaining, hints and search, and a check of whether this device is ready.
-- **Installable and offline.** A Chrome-installable app whose shell works offline.
+- **Installable and offline.** A Chrome-installable app whose shell works offline. Actions that need the cloud say so when you are offline, and some wait until you are back online. The welcome page checks whether this browser can run the on-device model.
 - **Chrome extension** (`apps/extension`): capture a page or a selection and continue in the app.
 
 ## Run it
@@ -83,7 +84,7 @@ Full method, date and machine: [docs/validation/measured-2026-11-25.md](docs/val
 
 - On-device answers are produced in English only; requests in other languages are answered by the cloud, and the app says so plainly.
 - On-device input is limited to about 9K tokens on the web.
-- Study material is not treated as private. Progress is saved on the device first, synced to the learner's account, and visible to the teachers of the workspace; on-device-only handling is a workspace policy option, not the default. Original source files stay on the uploader's device.
+- Study material is not treated as private. Progress is saved on the device first, synced to the learner's account, and visible to the teachers of the workspace; on-device-only handling is a workspace policy option, not the default. Original source files stay on the uploader's device. A guest's work stays on that device and is not uploaded; sign in to keep it across devices. Personal notes and highlights sync to the signed-in learner's own account, including notes made while a class workspace is open.
 - On-device tutoring needs a capable desktop Chrome; the numbers above come from one machine.
 - Cloud budget limits are advisory and applied by the app, because there is no server.
 
