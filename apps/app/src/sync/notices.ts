@@ -8,13 +8,21 @@ import type { RecordRef, RecordSyncResult } from "./recordSync";
  */
 const WHAT: Record<RecordRef["kind"], string> = { course: "a course", pack: "a unit", source: "a source", chunk: "a source", thread: "a tutor chat", message: "a tutor message", note: "a note" };
 
-export function noticesFor(result: Pick<RecordSyncResult, "replaced" | "held" | "tooLarge">, alreadyTold: Set<string>): string[] {
+export function noticesFor(result: Pick<RecordSyncResult, "replaced" | "held" | "tooLarge"> & Partial<Pick<RecordSyncResult, "heldReplaced">>, alreadyTold: Set<string>): string[] {
   const out: string[] = [];
   if (result.replaced.length > 0) {
     const n = result.replaced.length;
     out.push(n === 1 ? `Your edit to ${WHAT[result.replaced[0]!.kind]} here replaced a change made on another device.` : `Your edits here replaced ${n} changes made on another device.`);
   }
-  if (result.held > 0) out.push("Some edits were kept on this device: a newer version of Learning OS changed them elsewhere. Update the app to sync them.");
+  // Said once per page load: the held edits stay held every round until the app is updated.
+  if (result.held > 0 && !alreadyTold.has("held")) {
+    alreadyTold.add("held");
+    out.push("Some edits were kept on this device: a newer version of Learning OS changed them elsewhere. Update the app to sync them.");
+  }
+  const dropped = result.heldReplaced ?? [];
+  if (dropped.length > 0) {
+    out.push(dropped.length === 1 ? `Your edit to ${WHAT[dropped[0]!.kind]} was not sent: the newer version from another device replaced it here after the update.` : `${dropped.length} of your edits were not sent: the newer versions from another device replaced them here after the update.`);
+  }
   const fresh = result.tooLarge.filter((r) => !alreadyTold.has(`${r.kind}~${r.ref}`));
   if (fresh.length > 0) {
     for (const r of fresh) alreadyTold.add(`${r.kind}~${r.ref}`);
@@ -26,6 +34,6 @@ export function noticesFor(result: Pick<RecordSyncResult, "replaced" | "held" | 
 const told = new Set<string>();
 
 /** Show what a round should say, as toasts. */
-export function announceRecordRound(result: Pick<RecordSyncResult, "replaced" | "held" | "tooLarge">): void {
+export function announceRecordRound(result: Pick<RecordSyncResult, "replaced" | "held" | "tooLarge"> & Partial<Pick<RecordSyncResult, "heldReplaced">>): void {
   for (const message of noticesFor(result, told)) toast(message);
 }

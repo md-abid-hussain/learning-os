@@ -3,7 +3,8 @@ import { createKernel, type Env, type ModelAdapter, type QueuedJob, type Task } 
 import { describe, expect, it } from "vitest";
 import { MEDIA_JOB_MAX_AGE_MS, openKernelStore } from "./kernelStore";
 import { createTabQueue } from "./queueOwnership";
-import { meterFromTraces } from "./shareMeter";
+import { cloudRunsToday, clearMeter, meterFromTraces, rebuildMeter, recordTrace } from "./shareMeter";
+import type { Trace } from "@learning-os/kernel";
 
 const NOW = Date.UTC(2026, 10, 21, 12);
 const offline: Env = { platform: "web", online: false, device: "unavailable", deviceSpeed: "unknown", policyDeviceOnly: false, cloudBudgetExhausted: false };
@@ -93,10 +94,15 @@ describe("photos and files are kept for a day", () => {
     const w = world();
     const store = w.open();
     const image: Task = { kind: "solve", parts: [{ type: "image", mimeType: "image/png", base64: "AAAA" }] };
+    const expired: number[] = [];
+    store.onExpired((n) => void expired.push(n));
     await store.jobs.add({ id: "pic", queuedAt: NOW - MEDIA_JOB_MAX_AGE_MS - 1, task: image });
     await store.jobs.add({ id: "txt", queuedAt: NOW - MEDIA_JOB_MAX_AGE_MS - 1, task: text("q") });
     await store.jobs.add({ id: "fresh", queuedAt: NOW - 1000, task: image });
     expect((await store.jobs.all()).map((j) => j.id).sort()).toEqual(["fresh", "txt"]);
+    expect(expired).toEqual([1]); // the person is told, once, that one photo was removed
+    await store.jobs.all();
+    expect(expired).toEqual([1]);
   });
 });
 
@@ -124,5 +130,26 @@ describe("a result from another tab", () => {
     expect(await a.queue.all()).toEqual([]);
     expect(await a.kernel.drain()).toBe(0);
     expect(w.calls).toEqual(["q"]);
+  });
+});
+
+describe("rebuildMeter", () => {
+  const stored = (startedAt: number, target: "device" | "cloud") => ({ startedAt, target, kind: "explain" as const, fellBack: false, reason: "local-model-ready" as const, metered: true });
+  const live = (startedAt: number): Trace => ({ ...stored(startedAt, "cloud"), taskId: "t", plannedTarget: "cloud", mode: "ONLY_IN_CLOUD", modelClass: "cloudFast", chunked: false, firstChunkMs: 1, latencyMs: 1, inTokensEst: 1, outTokensEst: 1 }) as Trace;
+
+  it("never counts below a run made before the restore read the store", () => {
+    clearMeter();
+    recordTrace(live(NOW)); // this page load, its trace write not in the store yet
+    rebuildMeter([stored(NOW - 1000, "cloud")]);
+    expect(cloudRunsToday(NOW)).toBe(1);
+    rebuildMeter([stored(NOW - 1000, "cloud"), stored(NOW - 500, "cloud"), stored(NOW - 100, "cloud")]);
+    expect(cloudRunsToday(NOW)).toBe(3);
+  });
+
+  it("keeps what is counted when the person has no stored traces", () => {
+    clearMeter();
+    recordTrace(live(NOW));
+    rebuildMeter([]);
+    expect(cloudRunsToday(NOW)).toBe(1);
   });
 });
