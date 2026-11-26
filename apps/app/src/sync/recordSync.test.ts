@@ -390,8 +390,10 @@ describe("records sync", () => {
     expect(docs.get("course~c1")!.deleted).toBeFalsy();
     // Once the server holds a version this app can read again (here: written by a device that reads it), sync carries on.
     await remote.push({ key: "course~c1", kind: "course", ref: "c1", body: JSON.stringify(course("c1", { title: "Readable" })), rev: docs.get("course~c1")!.rev + 1 });
-    await syncRecords(a, "u1", remote, opts());
+    const readable = await syncRecords(a, "u1", remote, opts());
     expect((await a.courses.get("c1"))?.title).toBe("Readable");
+    // The edit made here while it was held was never sent, and the person is told it was replaced.
+    expect(readable.heldReplaced).toEqual([{ kind: "course", ref: "c1" }]);
   });
 
   it("moving from old position-cut chunks loses no passages (old chunk0 = 0..29 and 40..49, old chunk1 = 50..69)", async () => {
