@@ -22,10 +22,11 @@ import { canonicalJson, sha256Hex } from "./ids";
 import { buildMaterial, type Material } from "./ingest";
 import { numbersMatch, parseNumber } from "./numeric";
 import { mergeOutline } from "./outline";
-import { runPool } from "./pool";
+import { runPool as runPoolBase } from "./pool";
 import { describeAnswerChecking, describeMix } from "./profiles";
 import { cleanSetting, dataReference, delimitData, renderTemplate, systemFor, type PromptKey, type PromptSet } from "./prompts";
 import { buildReport } from "./report";
+import { selectUnits } from "./select";
 import {
   DiagramReplySchema,
   OutlineSchema,
@@ -35,6 +36,7 @@ import {
   type OutlineOutput,
   type SectionOutput,
 } from "./schemas";
+import type { OutlineConcept } from "./types";
 import type { CheckpointStore } from "./store";
 import { memoryCheckpointStore } from "./store";
 import {
@@ -56,6 +58,22 @@ export class SourcesChangedError extends Error {
   constructor(message = "The sources are not the ones this build started with.") {
     super(message);
     this.name = "SourcesChangedError";
+  }
+}
+
+/** Another call (here or in another tab) is already running this build. */
+export class BuildBusyError extends Error {
+  constructor(buildId: string) {
+    super(`The build ${buildId} is already running.`);
+    this.name = "BuildBusyError";
+  }
+}
+
+/** A build with this id is saved and unfinished: resume it instead of starting over it. */
+export class BuildExistsError extends Error {
+  constructor(buildId: string) {
+    super(`The build ${buildId} is saved and unfinished; resume it instead of starting it again.`);
+    this.name = "BuildExistsError";
   }
 }
 
@@ -119,6 +137,8 @@ export interface PackBuilderDeps {
   onEvent?: (event: BuildEvent) => void;
   /** Told when a cloud call of this build waits for the cloud (pacing or a retry backoff), and again when the wait ends. */
   onWait?: (wait: TaskWait | undefined) => void;
+  /** Runs `fn` while holding the build's lock, or throws BuildBusyError when someone else holds it. Defaults to a Web Lock. */
+  lock?: <T>(buildId: string, fn: () => Promise<T>) => Promise<T>;
   /** Model names to show in the report, by class (from Remote Config). */
   modelNames?: Partial<Record<ModelClass, string>>;
 }
@@ -171,12 +191,52 @@ function newState(buildId: string, now: number, options: BuildOptions, material:
   };
 }
 
+const heldHere = new Set<string>();
+
+/** One run per build id: a Web Lock across tabs where the browser has them, and a plain set in this page as well. */
+export async function withBuildLock<T>(buildId: string, fn: () => Promise<T>): Promise<T> {
+  if (heldHere.has(buildId)) throw new BuildBusyError(buildId);
+  heldHere.add(buildId);
+  try {
+    const locks = (globalThis as { navigator?: { locks?: { request: (name: string, options: { ifAvailable: boolean }, cb: (lock: unknown) => Promise<T>) => Promise<T> } } }).navigator?.locks;
+    if (!locks) return await fn();
+    return await locks.request(`pack-build:${buildId}`, { ifAvailable: true }, async (lock) => {
+      if (!lock) throw new BuildBusyError(buildId);
+      return fn();
+    });
+  } finally {
+    heldHere.delete(buildId);
+  }
+}
+
 export function createPackBuilder(deps: PackBuilderDeps): PackBuilder {
+  const lock = deps.lock ?? withBuildLock;
   const store = deps.store ?? memoryCheckpointStore();
   const now = deps.now ?? (() => Date.now());
   const newId = deps.newId ?? (() => crypto.randomUUID());
 
-  async function run(state: BuildState, material: Material, signal: AbortSignal | undefined, retry: ResumeRequest["retry"]): Promise<BuildOutcome> {
+  async function run(state: BuildState, material: Material, outerSignal: AbortSignal | undefined, retry: ResumeRequest["retry"]): Promise<BuildOutcome> {
+    // One failure or pause stops the calls the other lanes of a pool already have in flight, not only the ones not yet started.
+    const stop = new AbortController();
+    const abortAll = () => stop.abort();
+    if (outerSignal?.aborted) abortAll();
+    else outerSignal?.addEventListener("abort", abortAll, { once: true });
+    const signal = stop.signal;
+    const runPool = <T>(items: T[], limit: number, worker: (item: T) => Promise<void>) => runPoolBase(items, limit, worker, abortAll);
+    try {
+      return await runSteps(state, material, signal, retry, runPool);
+    } finally {
+      outerSignal?.removeEventListener("abort", abortAll);
+    }
+  }
+
+  async function runSteps(
+    state: BuildState,
+    material: Material,
+    signal: AbortSignal,
+    retry: ResumeRequest["retry"],
+    runPool: <T>(items: T[], limit: number, worker: (item: T) => Promise<void>) => Promise<void>,
+  ): Promise<BuildOutcome> {
     const runStart = now();
     const baseElapsed = state.elapsedMs;
     let saving: Promise<void> = Promise.resolve();
@@ -312,16 +372,15 @@ export function createPackBuilder(deps: PackBuilderDeps): PackBuilder {
     }
 
     /** The source for a section: the pages or text of its concept, within the size budget. */
-    function sectionMaterial(unitIds: string[]): Part[] {
-      const byId = new Map(state.units.map((u) => [u.id, u]));
-      let size = 0;
-      const chosen: string[] = [];
-      for (const id of unitIds) {
-        const bytes = byId.get(id)?.bytes ?? 0;
-        if (chosen.length > 0 && size + bytes > state.options.limits.sectionContextBytes) break;
-        chosen.push(id);
-        size += bytes;
-      }
+    function sectionMaterial(concept: OutlineConcept): Part[] {
+      const chosen = selectUnits({
+        concept,
+        index: Math.max(0, state.outline.findIndex((c) => c.id === concept.id)),
+        total: state.outline.length,
+        units: state.units,
+        budget: state.options.limits.sectionContextBytes,
+        textOf: material.textFor,
+      });
       return material.partsFor(chosen);
     }
 
@@ -356,7 +415,7 @@ export function createPackBuilder(deps: PackBuilderDeps): PackBuilder {
                   prerequisites: concept.prerequisiteIds.map((id) => conceptById.get(id)?.title ?? id).join("; ") || "nothing in particular",
                   otherConcepts: others,
                 },
-                material: sectionMaterial(concept.unitIds),
+                material: sectionMaterial(concept),
                 schema: SectionSchema,
                 needs: ["long-output"],
                 tier,
@@ -591,22 +650,31 @@ export function createPackBuilder(deps: PackBuilderDeps): PackBuilder {
   async function start(request: StartRequest): Promise<BuildOutcome> {
     const options = resolveOptions(request.options);
     const material = await buildMaterial(request.sources, options.limits);
-    const state = newState(request.buildId ?? newId(), now(), options, material);
-    state.steps.ingest = { status: "done", startedAt: now(), endedAt: now(), detail: `${state.sources.length} sources, ${state.units.length} parts, ${state.batches.length} requests` };
-    await store.save(state);
-    return run(state, material, request.signal, undefined);
+    const buildId = request.buildId ?? newId();
+    return lock(buildId, async () => {
+      // Work that can still be resumed is not overwritten; a finished build may be built again under its id.
+      const existing = await store.load(buildId);
+      if (existing && existing.status !== "complete" && existing.status !== "complete-with-flags") throw new BuildExistsError(buildId);
+      const state = newState(buildId, now(), options, material);
+      state.steps.ingest = { status: "done", startedAt: now(), endedAt: now(), detail: `${state.sources.length} sources, ${state.units.length} parts, ${state.batches.length} requests` };
+      await store.save(state);
+      return run(state, material, request.signal, undefined);
+    });
   }
 
   async function resume(buildId: string, sources: SourceInput[], request: ResumeRequest = {}): Promise<BuildOutcome> {
-    const state = await store.load(buildId);
-    if (!state) throw new BuildNotFoundError(buildId);
-    const material = await buildMaterial(sources, state.options.limits);
-    const same =
-      material.descriptors.length === state.sources.length &&
-      material.descriptors.every((d, i) => d.id === state.sources[i]?.id && d.fingerprint === state.sources[i]?.fingerprint) &&
-      canonicalJson(material.batches) === canonicalJson(state.batches);
-    if (!same) throw new SourcesChangedError();
-    return run(state, material, request.signal, request.retry);
+    // Load inside the lock, so a run that just finished has saved its last state before this one reads it.
+    return lock(buildId, async () => {
+      const state = await store.load(buildId);
+      if (!state) throw new BuildNotFoundError(buildId);
+      const material = await buildMaterial(sources, state.options.limits);
+      const same =
+        material.descriptors.length === state.sources.length &&
+        material.descriptors.every((d, i) => d.id === state.sources[i]?.id && d.fingerprint === state.sources[i]?.fingerprint) &&
+        canonicalJson(material.batches) === canonicalJson(state.batches);
+      if (!same) throw new SourcesChangedError();
+      return run(state, material, request.signal, request.retry);
+    });
   }
 
   return { start, resume, load: (id) => store.load(id), store };
