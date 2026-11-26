@@ -41,6 +41,12 @@ export interface RuntimeOptions {
   /** Progress writes are at most this often per job. */
   reportEveryMs?: number;
   setTimer?: (fn: () => void, ms: number) => () => void;
+  /**
+   * True when a handler's failure is only because there is no connection (the app passes "the browser says it is offline").
+   * Such a job is held in the queue without spending an attempt, and runs again when `resumeOffline()` is called (on the
+   * browser's `online` event) instead of burning its attempts in a few seconds and stopping for good.
+   */
+  isOffline?: (error: unknown) => boolean;
 }
 
 export interface JobRuntime extends Jobs, JobRunner {
@@ -48,6 +54,8 @@ export interface JobRuntime extends Jobs, JobRunner {
   tick(): Promise<void>;
   /** Resolves when no job is running (and nothing queued can start). For tests and for shutting down cleanly. */
   idle(): Promise<void>;
+  /** Run again the jobs held for lack of a connection. Call when the connection returns; only the leader tab runs them, and each runs once. */
+  resumeOffline(): Promise<void>;
   /** Whether this tab is the leader right now. */
   readonly leader: boolean;
 }
@@ -74,6 +82,8 @@ export function createJobRuntime(options: RuntimeOptions): JobRuntime {
   const running = new Map<string, { abort: AbortController; pool: keyof Pools }>();
   /** Failed jobs wait here before they run again (in memory: after a restart they run at once). */
   const notBefore = new Map<string, number>();
+  /** Jobs held because the failure was a missing connection: they wait here until `resumeOffline`, whatever the clock says. */
+  const heldOffline = new Set<string>();
   let leader = false;
   let stopped = true;
   let stopPoll: (() => void) | null = null;
@@ -155,7 +165,11 @@ export function createJobRuntime(options: RuntimeOptions): JobRuntime {
       await serial(job.id, async () => {
         const current = await store.get(job.id);
         if (current?.state !== "running") return;
-        if (current.attempts < maxAttempts) {
+        if (options.isOffline?.(error)) {
+          // The attempt was not the job's fault: give it back and wait for the connection.
+          heldOffline.add(job.id);
+          await save({ ...current, state: "queued", attempts: Math.max(0, current.attempts - 1), error: message });
+        } else if (current.attempts < maxAttempts) {
           notBefore.set(job.id, now() + backoff(current.attempts));
           await save({ ...current, state: "queued", error: message });
         } else {
@@ -173,6 +187,7 @@ export function createJobRuntime(options: RuntimeOptions): JobRuntime {
     for (const job of queued) {
       if ((notBefore.get(job.id) ?? 0) > now()) continue;
       if (running.has(job.id)) continue;
+      if (heldOffline.has(job.id)) continue;
       const pool = poolOf(job);
       if (free(pool) <= 0) continue;
       notBefore.delete(job.id);
@@ -215,9 +230,15 @@ export function createJobRuntime(options: RuntimeOptions): JobRuntime {
       return job;
     },
     async resume(id) {
+      heldOffline.delete(id);
       const job = await move(id, "queued");
       if (leader) void jobs.tick();
       return job;
+    },
+    async resumeOffline() {
+      if (heldOffline.size === 0) return;
+      heldOffline.clear();
+      if (leader) await jobs.tick();
     },
     async cancel(id) {
       const job = await move(id, "cancelled");
@@ -229,6 +250,7 @@ export function createJobRuntime(options: RuntimeOptions): JobRuntime {
     },
     async retry(id) {
       notBefore.delete(id);
+      heldOffline.delete(id);
       const job = await move(id, "queued", { attempts: 0, error: undefined });
       if (leader) void jobs.tick();
       return job;

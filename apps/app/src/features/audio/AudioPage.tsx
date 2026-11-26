@@ -5,6 +5,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import type { AudioMode } from "@learning-os/schema";
 import { Reveal, ShimmerLines } from "@/components/fx";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { db } from "@/data/db";
 import { useAllPacks } from "@/features/study/lib/usePacks";
 import { useTitle } from "@/lib/useTitle";
@@ -30,6 +31,7 @@ export function Component() {
   const overviews = useOverviews(units.map((u) => u.pack), mode, length);
   const [openId, setOpenId] = useState<string | null>(null);
   const [queue, setQueue] = useState<string[]>([]);
+  const [deleting, setDeleting] = useState<{ id: string; title: string } | null>(null);
   const [file, setFile] = useState<{ id: string; bytes: Uint8Array } | null>(null);
 
   // The audio of the open chapter is read when it is opened, never all at once.
@@ -112,7 +114,7 @@ export function Component() {
                       <Button size="sm" variant={isOpen ? "outline" : "default"} onClick={() => { setQueue([]); setOpenId(isOpen ? null : u.pack.id); }}>
                         {isOpen ? "Close" : "Listen"}
                       </Button>
-                      <Button size="icon" variant="ghost" aria-label={`Delete the overview of ${u.pack.title}`} onClick={() => { if (isOpen) setOpenId(null); void overviews.remove(u.pack.id); }}>
+                      <Button size="icon" variant="ghost" aria-label={`Delete the overview of ${u.pack.title}`} onClick={() => setDeleting({ id: u.pack.id, title: u.pack.title })}>
                         <Trash2 aria-hidden className="size-4" />
                       </Button>
                     </>
@@ -129,6 +131,19 @@ export function Component() {
           })}
         </ol>
       )}
+      <ConfirmDialog
+        open={deleting !== null}
+        onOpenChange={(o) => !o && setDeleting(null)}
+        title={`Delete the overview of ${deleting?.title ?? "this unit"}?`}
+        body="The audio is deleted from this device. You can make it again, which uses the cloud."
+        keep="Keep it"
+        confirm="Delete"
+        onConfirm={() => {
+          if (!deleting) return;
+          if (openId === deleting.id) setOpenId(null);
+          void overviews.remove(deleting.id);
+        }}
+      />
     </div>
   );
 }
