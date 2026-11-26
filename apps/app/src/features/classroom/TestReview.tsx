@@ -101,17 +101,8 @@ export function Component() {
       )}
       {queue && item && (
         <div className="grid gap-5 min-[880px]:grid-cols-[240px_1fr]">
-          <ul aria-label="Answers to confirm" className="flex flex-col gap-1 self-start">
-            {queue.map((x) => (
-              <li key={x.id}>
-                <button type="button" aria-current={x.id === item.id ? "true" : undefined} onClick={() => setCurrent(x.id)} className={cn("w-full rounded-control border p-3 text-left", x.id === item.id ? "border-cloud bg-cloud-soft" : "border-line bg-surface")}>
-                  <span className="block text-small font-medium">{nameOf(x.learnerUid)}</span>
-                  <span className="block text-caption text-ink-2">Q{x.number} · {x.max} {x.max === 1 ? "mark" : "marks"}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          <section className="flex flex-col gap-4 rounded-card border border-line bg-surface p-5" aria-labelledby="review-h">
+          {/* The answer comes first in the page (on a phone it would otherwise sit under the whole queue); on a wide screen the queue is placed on its left. */}
+          <section className="flex flex-col gap-4 rounded-card border border-line bg-surface p-5 min-[880px]:col-start-2 min-[880px]:row-start-1" aria-labelledby="review-h">
             <p className="text-caption uppercase tracking-wide text-ink-2">Q{item.number} · {item.max} {item.max === 1 ? "mark" : "marks"}</p>
             <h2 id="review-h" ref={headingRef} tabIndex={-1} className="sr-only outline-none">{nameOf(item.learnerUid)}, question {item.number}</h2>
             <div className="font-serif text-body"><Markdown>{item.question.stem}</Markdown></div>
@@ -157,6 +148,16 @@ export function Component() {
               <Button size="sm" onClick={() => void save()} disabled={busy}>Save and next</Button>
             </div>
           </section>
+          <ul aria-label="Answers to confirm" className="flex flex-col gap-1 self-start min-[880px]:col-start-1 min-[880px]:row-start-1">
+            {queue.map((x) => (
+              <li key={x.id}>
+                <button type="button" aria-current={x.id === item.id ? "true" : undefined} onClick={() => setCurrent(x.id)} className={cn("w-full rounded-control border p-3 text-left", x.id === item.id ? "border-cloud bg-cloud-soft" : "border-line bg-surface")}>
+                  <span className="block text-small font-medium">{nameOf(x.learnerUid)}</span>
+                  <span className="block text-caption text-ink-2">Q{x.number} · {x.max} {x.max === 1 ? "mark" : "marks"}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
     </div>
