@@ -95,6 +95,10 @@ export interface RuntimeState {
   traces: Trace[];
   routePref: RoutePref;
   inflight: InflightCall[];
+  /** The start-up warm-up of the on-device model is running. */
+  warmingUp: boolean;
+  /** The model has answered in this page load, so a call is no longer a cold start. */
+  deviceWarm: boolean;
 }
 
 /** While a run is unmetered (the Hybrid Lab), its traces are listed but not counted in the share meter. */
@@ -126,6 +130,8 @@ let state: RuntimeState = {
   traces: [],
   routePref: readPref(),
   inflight: [],
+  warmingUp: false,
+  deviceWarm: false,
 };
 const listeners = new Set<() => void>();
 function set(patch: Partial<RuntimeState>) {
@@ -327,6 +333,7 @@ export function getKernel(): Kernel | null {
         if (trace.target === "device") {
           if (!deviceWarm && state.coldStartMs === null) set({ coldStartMs: trace.firstChunkMs ?? trace.latencyMs });
           deviceWarm = true;
+          set({ deviceWarm: true });
         }
         return;
       }
@@ -346,6 +353,7 @@ export function getKernel(): Kernel | null {
       if (trace.target === "device") {
         if (!deviceWarm && state.coldStartMs === null && trace.firstChunkMs !== null) patch.coldStartMs = trace.firstChunkMs;
         deviceWarm = true;
+        patch.deviceWarm = true;
       }
       set(patch);
     },
@@ -444,6 +452,7 @@ async function warmUp(): Promise<void> {
     warmUpScheduled = false;
     return;
   }
+  set({ warmingUp: true });
   try {
     await k.run({
       kind: "warmup",
@@ -453,6 +462,8 @@ async function warmUp(): Promise<void> {
   } catch {
     // Not ready after all, or the run failed: nothing to warm, and the next status check may try again.
     warmUpScheduled = false;
+  } finally {
+    set({ warmingUp: false });
   }
 }
 
