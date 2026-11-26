@@ -23,6 +23,7 @@ import {
 } from "./ratelimit";
 import { DEVICE_FIRST_WORD_LIMIT_MS, escalationDecision, profileOf, type EscalationDecision, type EscalationReason } from "./policy";
 import { effectiveProfile, startFor } from "./overrides";
+import { DEVICE_SESSION_RETRY_MS, DeviceSessionError, isDeviceSessionError } from "./deviceSession";
 import { route } from "./router";
 import type {
   CloudNeed,
@@ -429,6 +430,20 @@ export function createKernel(options: KernelOptions): Kernel {
         task.signal?.removeEventListener("abort", stopWith);
       }
     };
+    // The device may fail to start a session when it is busy; one short wait and one more try, and only before any text has reached the user.
+    const pacedWithSessionRetry = async () => {
+      try {
+        return await paced();
+      } catch (error) {
+        if (!isDeviceSessionError(error) || firstChunkMs !== null || task.signal?.aborted) throw error;
+        await sleep(DEVICE_SESSION_RETRY_MS, task.signal);
+        try {
+          return await paced();
+        } catch (again) {
+          throw isDeviceSessionError(again) ? new DeviceSessionError({ cause: again }) : again;
+        }
+      }
+    };
     // A retry after text has reached the user would show that text twice, so none is attempted then.
     let outcome: { value: GenerateResult; attempts: number };
     try {
@@ -446,7 +461,7 @@ export function createKernel(options: KernelOptions): Kernel {
               task.onWait?.({ reason: "retry", delayMs });
             },
           })
-        : { value: await paced(), attempts: 1 };
+        : { value: decision.target === "device" ? await pacedWithSessionRetry() : await paced(), attempts: 1 };
     } catch (error) {
       if (!(error instanceof NoFirstWord)) {
         // The cloud call failed for good (retries, if any, are used up): a device-capable task answers once on the device.
