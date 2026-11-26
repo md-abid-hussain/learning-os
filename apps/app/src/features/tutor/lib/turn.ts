@@ -106,7 +106,7 @@ export function recentHistory<T extends { role: "user" | "tutor" }>(messages: re
 // ------------------------------------------------------------------------------------------------ visuals
 
 export const VISUAL_KINDS = {
-  diagram: { label: "Draw this", schema: FlowBlockSchema, ask: "a flow diagram (nodes and arrows) of the key idea: at most 10 nodes, short labels, edges only between node ids you define. If the process loops back to where it started (a cycle), set layout to radial; otherwise arrows only go forward. Leave out link on every node" },
+  diagram: { label: "Draw this", schema: FlowBlockSchema, ask: "a flow diagram (nodes and arrows) of the key idea: at most 10 nodes, short labels, ids in lowercase letters, digits and hyphens, edges only between node ids you define. Layout: dag for steps or stages with arrows only going forward, tree for a hierarchy, radial only when the last step leads back to the first (a cycle). Leave out link on every node" },
   table: { label: "Make a table", schema: TableBlockSchema, ask: "a comparison table of the key terms or options" },
   steps: { label: "Show the steps", schema: StepsBlockSchema, ask: "the worked steps, one short step each, with a math expression where the subject has one" },
   cards: { label: "Make flashcards", schema: CardsBlockSchema, ask: "up to 6 flashcards (front: a question; back: a short answer) on the key points" },
@@ -133,28 +133,45 @@ const tidyId = (id: string): string => id.toLowerCase().replace(/[^a-z0-9_-]+/g,
 export function tidyFlows(value: unknown): unknown {
   if (typeof value !== "object" || value === null || !Array.isArray((value as { blocks?: unknown }).blocks)) return value;
   const env = value as { blocks: unknown[] };
-  return {
-    ...env,
-    blocks: env.blocks.map((b) => {
-      if (typeof b !== "object" || b === null) return b;
-      const f = b as { type?: unknown; layout?: unknown; nodes?: unknown; edges?: unknown };
-      if (f.type !== "flow" || !Array.isArray(f.nodes) || !Array.isArray(f.edges)) return b;
-      const idOf = (v: unknown): unknown => (typeof v === "string" ? tidyId(v) : v);
-      const nodes = f.nodes.map((n) => {
-        if (typeof n !== "object" || n === null) return n;
-        const { link: _link, ...rest } = n as Record<string, unknown>;
-        return { ...rest, id: idOf(rest.id) };
-      });
-      const edges = f.edges.map((e) => (typeof e === "object" && e !== null ? { ...(e as Record<string, unknown>), from: idOf((e as { from?: unknown }).from), to: idOf((e as { to?: unknown }).to) } : e));
-      const ids = nodes.flatMap((n) => (typeof (n as { id?: unknown } | null)?.id === "string" ? [(n as { id: string }).id] : []));
-      const pairs = edges.flatMap((e) => {
-        const { from, to } = (e ?? {}) as { from?: unknown; to?: unknown };
-        return typeof from === "string" && typeof to === "string" ? [{ from, to }] : [];
-      });
-      const layout = f.layout !== "radial" && findCycle(ids, pairs) ? "radial" : f.layout;
-      return { ...f, ...(layout === undefined ? {} : { layout }), nodes, edges };
-    }),
-  };
+  // A visual task asks for exactly one block; a device model sometimes adds a second or third. The first is the answer.
+  return { v: (env as { v?: unknown }).v, blocks: env.blocks.slice(0, 1).map(tidyFlowBlock) };
+}
+
+const NODE_KINDS = ["step", "decision", "concept", "unit", "start", "end"];
+const only = (o: Record<string, unknown>, keys: string[]): Record<string, unknown> => Object.fromEntries(keys.filter((k) => k in o).map((k) => [k, o[k]]));
+
+function tidyFlowBlock(b: unknown): unknown {
+  if (typeof b !== "object" || b === null) return b;
+  const f = b as { type?: unknown; layout?: unknown; nodes?: unknown; edges?: unknown };
+  if (f.type !== "flow" || !Array.isArray(f.nodes) || !Array.isArray(f.edges)) return b;
+  const idOf = (v: unknown): unknown => (typeof v === "string" ? tidyId(v) : v);
+  // Only the fields the schema knows are kept (an extra key such as "extra" or "color" says nothing the screen could draw),
+  // `link` is not among them, and a node kind the schema does not list is a plain step.
+  const nodes = f.nodes.map((n) => {
+    if (typeof n !== "object" || n === null) return n;
+    const kept = only(n as Record<string, unknown>, ["id", "label", "kind", "detail"]);
+    if ("kind" in kept && !NODE_KINDS.includes(kept.kind as string)) kept.kind = "step";
+    return { ...kept, id: idOf(kept.id) };
+  });
+  const edges = f.edges.map((e) => {
+    if (typeof e !== "object" || e === null) return e;
+    const kept = only(e as Record<string, unknown>, ["from", "to", "label"]);
+    return { ...kept, from: idOf(kept.from), to: idOf(kept.to) };
+  });
+  const ids = nodes.flatMap((n) => (typeof (n as { id?: unknown } | null)?.id === "string" ? [(n as { id: string }).id] : []));
+  // An arrow to or from a node that was never drawn cannot be drawn either, so it is left out rather than failing the diagram.
+  const idSet = new Set(ids);
+  const drawable = edges.filter((e) => {
+    const { from, to } = (e ?? {}) as { from?: unknown; to?: unknown };
+    return typeof from !== "string" || typeof to !== "string" || (idSet.has(from) && idSet.has(to));
+  });
+  const pairs = drawable.flatMap((e) => {
+    const { from, to } = (e ?? {}) as { from?: unknown; to?: unknown };
+    return typeof from === "string" && typeof to === "string" ? [{ from, to }] : [];
+  });
+  const known = f.layout === "tree" || f.layout === "radial" || f.layout === "dag";
+  const layout = f.layout !== "radial" && findCycle(ids, pairs) ? "radial" : known ? f.layout : undefined;
+  return { ...only(f as Record<string, unknown>, ["type", "title"]), ...(layout === undefined ? {} : { layout }), nodes, edges: drawable };
 }
 
 /** What a visual task's answer is checked against: the envelope, with the flows of a device model tidied first (see tidyFlows). */

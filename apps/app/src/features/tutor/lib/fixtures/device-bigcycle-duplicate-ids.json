@@ -1,0 +1,314 @@
+{
+ "v": 1,
+ "blocks": [
+  {
+   "type": "flow",
+   "layout": "radial",
+   "title": "Krebs Cycle Flowdog",
+   "nodes": [
+    {
+     "id": "A",
+     "label": "Acetyl-CoA + Oxaloacetate",
+     "kind": "start",
+     "detail": "Acetyl-CoA combines with oxaloacetate to form citrate."
+    },
+    {
+     "id": "B",
+     "label": "Citrate Formation",
+     "kind": "step",
+     "detail": "Citrate becomes isocitrate."
+    },
+    {
+     "id": "C",
+     "label": "Isocitrate Oxidation (to A-KG)",
+     "kind": "step",
+     "detail": "Isocitrate is oxidised to alpha-ketoglutarate, releasing CO2 and NADH."
+    },
+    {
+     "id": "D",
+     "label": "Alpha-ketoglutarate Oxidation",
+     "kind": "step",
+     "detail": "Alpha-ketoglutarate becomes succinyl-CoA, releasing CO2 and NADH."
+    },
+    {
+     "id": "E",
+     "label": "Succinyl-CoA to Succinate",
+     "kind": "step",
+     "detail": "Succinyl-CoA becomes succinate, making ATP."
+    },
+    {
+     "id": "F",
+     "label": "Succinate Oxidation",
+     "kind": "step",
+     "detail": "Succinate is oxidised to fumarate, producing FADH2."
+    },
+    {
+     "id": "G",
+     "label": "Fumarate to Malate",
+     "kind": "step",
+     "detail": "Fumarate becomes malate."
+    },
+    {
+     "id": "H",
+     "label": "Malate to Oxaloacetate",
+     "kind": "step",
+     "detail": "Malate is oxidised back to oxaloacetate, producing NADH."
+    },
+    {
+     "id": "A",
+     "label": "Cycle Restart",
+     "kind": "decision",
+     "detail": "Cycle continues from Oxaloacetate."
+    }
+   ],
+   "edges": [
+    {
+     "from": "A",
+     "to": "B",
+     "label": "Formation of Citrate"
+    },
+    {
+     "from": "B",
+     "to": "C",
+     "label": "Oxidation 1 (CO2, NADH)"
+    },
+    {
+     "from": "C",
+     "to": "D",
+     "label": "Oxidation 2 (CO2, NADH)"
+    },
+    {
+     "from": "D",
+     "to": "E",
+     "label": "Decarboxylation"
+    },
+    {
+     "from": "E",
+     "to": "F",
+     "label": "ATP Production"
+    },
+    {
+     "from": "F",
+     "to": "G",
+     "label": "FADH2 Production"
+    },
+    {
+     "from": "G",
+     "to": "H",
+     "label": "Oxidation 3 (NADH)"
+    },
+    {
+     "from": "H",
+     "to": "A",
+     "label": "Cycle Completion"
+    }
+   ]
+  },
+  {
+   "type": "flow",
+   "layout": "radial",
+   "title": "Krebs Cycle Flowdog (Alternative View)",
+   "nodes": [
+    {
+     "id": "Start",
+     "label": "Start: Acetyl-CoA + Oxaloacetate",
+     "kind": "start",
+     "detail": "Acetyl-CoA combines with oxaloacetate to form citrate."
+    },
+    {
+     "id": "Citrate",
+     "label": "Citrate",
+     "kind": "step",
+     "detail": "Citrate becomes isocitrate."
+    },
+    {
+     "id": "Isocitrate_Ox",
+     "label": "Isocitrate Oxidation",
+     "kind": "step",
+     "detail": "Isocitrate is oxidised to alpha-ketoglutarate (releases CO2 & NADH)."
+    },
+    {
+     "id": "A_KG_Ox",
+     "label": "Alpha-ketoglutarate Oxidation",
+     "kind": "step",
+     "detail": "Alpha-ketoglutarate becomes succinyl-CoA (releases CO2 & NADH)."
+    },
+    {
+     "id": "Succinyl_Synth",
+     "label": "Succinyl-CoA to Succinate",
+     "kind": "step",
+     "detail": "Succinyl-CoA becomes succinate (produces ATP)."
+    },
+    {
+     "id": "Succinate_Ox",
+     "label": "Succinate Oxidation",
+     "kind": "step",
+     "detail": "Succinate is oxidised to fumarate (produces FADH2)."
+    },
+    {
+     "id": "Fumarate_Malate",
+     "label": "Fumarate to Malate",
+     "kind": "step",
+     "detail": "Fumarate becomes malate."
+    },
+    {
+     "id": "Malate_Red",
+     "label": "Malate Oxidation",
+     "kind": "step",
+     "detail": "Malate is oxidised back to oxaloacetate (produces NADH)."
+    },
+    {
+     "id": "End",
+     "label": "Return to Oxaloacetate",
+     "kind": "start",
+     "detail": "The cycle continues."
+    }
+   ],
+   "edges": [
+    {
+     "from": "Start",
+     "to": "Citrate",
+     "label": "Combination"
+    },
+    {
+     "from": "Citrate",
+     "to": "Isocitrate_Ox",
+     "label": "Isocitrate"
+    },
+    {
+     "from": "Isocitrate_Ox",
+     "to": "A_KG_Ox",
+     "label": "Oxidation 1"
+    },
+    {
+     "from": "A_KG_Ox",
+     "to": "Succinyl_Synth",
+     "label": "Decarboxylation"
+    },
+    {
+     "from": "Succinyl_Synth",
+     "to": "Succinate_Ox",
+     "label": "ATP/Succinate"
+    },
+    {
+     "from": "Succinate_Ox",
+     "to": "Fumarate_Malate",
+     "label": "FADH2"
+    },
+    {
+     "from": "Fumarate_Malate",
+     "to": "Malate_Red",
+     "label": "Isomerization"
+    },
+    {
+     "from": "Malate_Red",
+     "to": "End",
+     "label": "NADH & Regeneration"
+    }
+   ]
+  },
+  {
+   "type": "flow",
+   "layout": "radial",
+   "title": "Simplified Krebs Cycle Diagram",
+   "nodes": [
+    {
+     "id": "1",
+     "label": "Acetyl-CoA + Oxaloacetate",
+     "kind": "start",
+     "detail": "Acetyl-CoA combines with oxaloacetate to form citrate."
+    },
+    {
+     "id": "2",
+     "label": "Citrate",
+     "kind": "step",
+     "detail": "Citrate becomes isocitrate."
+    },
+    {
+     "id": "3",
+     "label": "Isocitrate Oxidation",
+     "kind": "step",
+     "detail": "Oxidised to alpha-ketoglutarate (releases CO2, NADH)."
+    },
+    {
+     "id": "4",
+     "label": "Alpha-ketoglutarate Oxidation",
+     "kind": "step",
+     "detail": "Becomes succinyl-CoA (releases CO2, NADH)."
+    },
+    {
+     "id": "5",
+     "label": "Succinyl-CoA to Succinate",
+     "kind": "step",
+     "detail": "Produces ATP."
+    },
+    {
+     "id": "6",
+     "label": "Succinate Oxidation",
+     "kind": "step",
+     "detail": "Oxidised to fumarate (produces FADH2)."
+    },
+    {
+     "id": "7",
+     "label": "Fumarate to Malate",
+     "kind": "step",
+     "detail": "Becomes malate."
+    },
+    {
+     "id": "8",
+     "label": "Malate Oxidation",
+     "kind": "step",
+     "detail": "Oxidised back to Oxaloacetate (produces NADH)."
+    },
+    {
+     "id": "1",
+     "label": "Cycle Restart",
+     "kind": "start",
+     "detail": "Cycle continues."
+    }
+   ],
+   "edges": [
+    {
+     "from": "1",
+     "to": "2",
+     "label": "Form Citrate"
+    },
+    {
+     "from": "2",
+     "to": "3",
+     "label": "Isocitrate"
+    },
+    {
+     "from": "3",
+     "to": "4",
+     "label": "Oxidation 1"
+    },
+    {
+     "from": "4",
+     "to": "5",
+     "label": "Decarboxylation"
+    },
+    {
+     "from": "5",
+     "to": "6",
+     "label": "ATP/ Succinate"
+    },
+    {
+     "from": "6",
+     "to": "7",
+     "label": "FADH2"
+    },
+    {
+     "from": "7",
+     "to": "8",
+     "label": "Isomerization"
+    },
+    {
+     "from": "8",
+     "to": "1",
+     "label": "NADH & Restart"
+    }
+   ]
+  }
+ ]
+}

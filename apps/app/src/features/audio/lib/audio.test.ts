@@ -207,8 +207,7 @@ describe("audio chunks", () => {
       }),
       { numRuns: 40 },
     );
-    // Each run compresses and hashes through async browser streams; a full parallel run on a loaded machine has taken past the 5 s default.
-  }, 60_000);
+  });
 
   it("finds a missing, swapped or damaged piece before anything plays", async () => {
     const file = new Uint8Array(1_800_000).fill(9);
@@ -467,13 +466,13 @@ describe("making a lesson", () => {
   });
 
   it("refuses a lesson that comes out longer than a lesson can be", async () => {
-    const { deps, input } = setup({ speak: () => ({ mimeType: "audio/wav", base64: bytesToBase64(wav(20 * 60_000)) }) });
-    // Two stretches of 20 minutes of speech would pass the limit; one script stretch is enough to show the check.
+    // Duration is samples over rate, so a very low rate says "20 minutes per call" in a few hundred KB. At the real 24 kHz this test
+    // built about 57 MB of audio and base64 for every call (over 9 s alone, past its limit when the whole suite runs in parallel).
+    const twentyMinutes = () => ({ mimeType: "audio/wav", base64: bytesToBase64(wav(20 * 60_000, 100)) });
+    // Several script stretches of 20 minutes each pass the limit; the check fires on the total.
     const long = Array.from({ length: 14 }, (_, i) => `${NARRATION.split("\n\n")[i % 3]} Part ${i}.`).join("\n\n");
-    const big = setup({ scriptText: long, speak: () => ({ mimeType: "audio/wav", base64: bytesToBase64(wav(20 * 60_000)) }) });
+    const big = setup({ scriptText: long, speak: twentyMinutes });
     await expect(generateLesson(big.deps, big.input())).rejects.toMatchObject({ code: "too-long" });
-    void deps;
-    void input;
   }, 30_000);
 
   it("a lesson file that is too big for the chunks is 'too-long' as well", async () => {
