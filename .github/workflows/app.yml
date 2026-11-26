@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "apps/app/**"
+      - "apps/extension/**"
       - "packages/**"
       - "pnpm-lock.yaml"
       - ".github/workflows/app.yml"
@@ -34,4 +35,10 @@ jobs:
         run: |
           if grep -rIl --include='*.js' -e 'dev/kit' -e 'FIREBASE_APPCHECK_DEBUG_TOKEN' apps/app/dist/assets; then
             echo "A development-only route or App Check debug code is in the production bundle"; exit 1
+          fi
+      - name: Extension production manifest has no local address
+        run: |
+          pnpm --filter @learning-os/extension build
+          if grep -q localhost apps/extension/dist/manifest.json; then
+            echo "The production extension manifest lists a local address in externally_connectable"; exit 1
           fi

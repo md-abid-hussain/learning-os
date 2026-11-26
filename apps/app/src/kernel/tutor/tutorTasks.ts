@@ -5,13 +5,11 @@ import {
   COMMON,
   buildAsk,
   buildExplain,
-  buildResearch,
   dataPart,
   newestThatFit,
   threadFitsDevice,
   type AskInput,
   type ExplainInput,
-  type ResearchInput,
 } from "./tutorPrompts";
 
 /** On-device answers are in English only at launch; text in any other language goes to the cloud. */
@@ -94,12 +92,4 @@ export function planAsk(kernel: Pick<Kernel, "plan">, input: AskTaskInput, optio
   }
   const thread = fits ? input.thread : newestThatFit(input.thread);
   return { task: askSingleTask({ ...input, thread }, { cloud: options.cloud && input.thread.length === 0 }), route: "single-turn" };
-}
-
-// ------------------------------------------------------------------ research (MD-301)
-
-/** Research with Google Search grounding: a cloud-only task by the handoff policy, so offline it waits and a device-only workspace refuses it. */
-export function researchTask(input: ResearchInput): Task {
-  const request = buildResearch(input);
-  return { kind: "research", system: request.system, parts: request.parts, maxOutputTokens: request.maxOutputTokens, searchGrounding: true };
 }
