@@ -1,5 +1,6 @@
 import type { Task, Trace } from "@learning-os/kernel";
 import { useRef, useState } from "react";
+import { friendlyError } from "@/jobs/labels";
 import { ShimmerLines } from "@/components/fx";
 import { Button } from "@/components/ui/button";
 import { ResultChip } from "@/features/route";
@@ -57,7 +58,7 @@ export function Compare() {
         if (result.status === "done") set(arm, { status: "done", text: result.text, trace: result.trace });
         else set(arm, { status: "failed", note: "Waiting for a connection." });
       } catch (e) {
-        set(arm, { status: controller.signal.aborted ? "skipped" : "failed", note: controller.signal.aborted ? "Stopped." : e instanceof Error ? e.message.slice(0, 160) : "That did not run." });
+        set(arm, { status: controller.signal.aborted ? "skipped" : "failed", note: controller.signal.aborted ? "Stopped." : e instanceof Error ? friendlyError(e.message) : "That did not run." });
       }
     }
   };
@@ -87,7 +88,7 @@ export function Compare() {
           const s = arms[arm];
           return (
             <section key={arm} aria-label={arm === "device" ? "On this device" : "In the cloud"} className={cn("flex flex-col gap-3 rounded-card border p-5", arm === "device" ? "border-device/40" : "border-cloud/40")}>
-              <h3 className={cn("text-small font-medium uppercase tracking-wide", arm === "device" ? "text-device" : "text-cloud")}>{arm === "device" ? "On this device" : "In the cloud"}</h3>
+              <h2 className={cn("text-small font-medium uppercase tracking-wide", arm === "device" ? "text-device" : "text-cloud")}>{arm === "device" ? "On this device" : "In the cloud"}</h2>
               {s.status === "idle" && <p className="text-ink-2">Nothing run yet.</p>}
               {s.status === "running" && !s.text && <ShimmerLines lines={3} />}
               {s.text && <p className="whitespace-pre-wrap text-body leading-7">{s.text}</p>}

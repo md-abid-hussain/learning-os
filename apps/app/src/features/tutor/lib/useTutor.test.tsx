@@ -192,6 +192,19 @@ describe("useTutor verdicts (hook level)", () => {
     fresh.unmount();
   });
 
+  it("words a refused cloud call plainly and marks it, never with the service's own text", async () => {
+    env = { ...env, online: true, device: "unavailable" };
+    runTask.mockRejectedValueOnce(new Error("AI: Error fetching from https://firebasevertexai.googleapis.com/v1beta/x: [403 ] permission denied"));
+    const hook = renderHook(() => useTutor(null));
+    await waitFor(() => expect(hook.result.current.modeReady).toBe(true));
+    await act(async () => hook.result.current.send("Why do we subtract?"));
+    await waitFor(() => expect(hook.result.current.pending?.phase).toBe("failed"));
+    const pending = hook.result.current.pending;
+    expect(pending?.phase === "failed" && pending.cloud).toBe(true);
+    expect(pending?.phase === "failed" && pending.reason).not.toMatch(/403|https?:|firebase/i);
+    hook.unmount();
+  });
+
   it("says at once, before any reading or model call, when it is offline with no on-device model", async () => {
     env = { ...env, online: false, device: "unavailable" };
     const hook = renderHook(() => useTutor(null));

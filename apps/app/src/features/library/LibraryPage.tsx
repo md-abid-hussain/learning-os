@@ -17,9 +17,13 @@ import { cn } from "@/lib/utils";
 import { MicButton } from "@/features/voice/MicButton";
 import { AddSourceSheet } from "./AddSourceSheet";
 import { StoredSearchSuggestions } from "@/components/SearchSuggestions";
-import { failuresBySource } from "./lib/failure";
+import { failedJobBySource, failuresBySource } from "./lib/failure";
+import { getJobs } from "@/jobs/runtime";
+import { isCloudRefusal } from "@/jobs/labels";
+import type { Job } from "@learning-os/schema";
 import { deleteSource } from "./lib/sources";
 import { stripCitationMarks } from "./lib/ask";
+import { CloudUnreachable } from "@/components/ui/cloud-unreachable";
 import { OfflineNotice } from "@/components/ui/offline-notice";
 import { useAnnounceStream } from "@/kernel/live";
 import { useRuntime } from "@/kernel/runtime";
@@ -34,6 +38,7 @@ export function Component() {
   const [params, setParams] = useSearchParams();
   const tab = params.get("tab") === "courses" ? "courses" : "sources";
   const [adding, setAdding] = useState(false);
+  const sourceCount = useLiveQuery(() => db.sources.count(), []);
 
   return (
     <div className="flex flex-col gap-8">
@@ -49,9 +54,12 @@ export function Component() {
             </Link>
           </Button>
         ) : (
-          <Button onClick={() => setAdding(true)}>
-            <Plus aria-hidden="true" className="size-4" /> Add source
-          </Button>
+          // With no sources the empty state below carries the one Add source button.
+          (sourceCount ?? 0) > 0 && (
+            <Button onClick={() => setAdding(true)}>
+              <Plus aria-hidden="true" className="size-4" /> Add source
+            </Button>
+          )
         )}
       </Reveal>
 
@@ -74,7 +82,7 @@ export function Component() {
         ))}
       </div>
 
-      {tab === "sources" ? <Sources /> : <Courses />}
+      {tab === "sources" ? <Sources onAdd={() => setAdding(true)} /> : <Courses />}
       <AddSourceSheet open={adding} onOpenChange={setAdding} />
     </div>
   );
@@ -102,30 +110,37 @@ function Courses() {
   );
 }
 
-function Sources() {
+function Sources({ onAdd }: { onAdd: () => void }) {
   const sources = useLiveQuery(() => db.sources.orderBy("createdAt").reverse().toArray(), []);
   const active = useActiveJobs() ?? [];
-  const failures = failuresBySource(useRecentJobs() ?? []);
+  const recent = useRecentJobs() ?? [];
+  const failures = failuresBySource(recent);
+  const failedJobs = failedJobBySource(recent);
   if (!sources) return null;
   if (sources.length === 0) {
     return (
       <div className="flex flex-col items-start gap-2 rounded-card border border-dashed border-line p-6">
         <h2 className="font-serif text-h3">No sources yet</h2>
         <p className="max-w-[520px] text-small text-ink-2">Notes, files, web pages and searches are indexed on this device. Ask across all of them, with citations.</p>
+        <Button size="sm" onClick={onAdd}>
+          <Plus aria-hidden="true" className="size-4" /> Add source
+        </Button>
       </div>
     );
   }
   return (
     <ul className="flex flex-col gap-3">
       {sources.map((s) => (
-        <SourceRow key={s.id} source={s} progress={active.filter((j) => j.params.sourceId === s.id).map((j) => jobFraction(j))[0]} working={active.some((j) => j.params.sourceId === s.id)} failure={failures.get(s.id)} />
+        <SourceRow key={s.id} source={s} progress={active.filter((j) => j.params.sourceId === s.id).map((j) => jobFraction(j))[0]} working={active.some((j) => j.params.sourceId === s.id)} failure={failures.get(s.id)} failedJob={failedJobs.get(s.id)} />
       ))}
     </ul>
   );
 }
 
-function SourceRow({ source, working, progress, failure }: { source: Source; working: boolean; progress?: number; failure?: string }) {
+function SourceRow({ source, working, progress, failure, failedJob }: { source: Source; working: boolean; progress?: number; failure?: string; failedJob?: Job }) {
   const Icon = KIND_ICON[source.kind];
+  // The cloud did not do it: say so once, plainly, with Retry, instead of a bare "Failed: see Jobs".
+  const cloudDown = !working && source.status === "failed" && failedJob !== undefined && isCloudRefusal(failedJob.error);
   return (
     <li className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4">
       <div className="flex items-start gap-3">
@@ -134,8 +149,9 @@ function SourceRow({ source, working, progress, failure }: { source: Source; wor
           <div className="flex flex-wrap items-center gap-2">
             <span className="truncate text-body font-medium">{source.title}</span>
             <Chip tone="outline">{KIND_LABEL[source.kind]}</Chip>
-            {working ? <Chip tone="cloud">Working{progress ? ` ${Math.round(progress * 100)}%` : "…"}</Chip> : source.status === "failed" ? <Chip tone="outline">Failed: {failure ?? "see Jobs"}</Chip> : source.status === "pending" ? <Chip tone="outline">Waiting</Chip> : <Chip tone="device">{source.passageCount} passages</Chip>}
+            {working ? <Chip tone="cloud">Working{progress ? ` ${Math.round(progress * 100)}%` : "…"}</Chip> : source.status === "failed" ? <Chip tone="outline">{cloudDown ? "Not added" : `Failed: ${failure ?? "see Jobs"}`}</Chip> : source.status === "pending" ? <Chip tone="outline">Waiting</Chip> : <Chip tone="device">{source.passageCount} passages</Chip>}
           </div>
+          {cloudDown && <CloudUnreachable className="mt-2" works="Your notes and files still work on this device." onRetry={() => void getJobs().retry(failedJob!.id)} />}
           {source.digest && <p className="mt-1 text-small text-ink-2">{source.digest}</p>}
           {source.url && (
             <a href={source.url} target="_blank" rel="noreferrer noopener" className="mt-1 block truncate text-small text-cloud underline-offset-2 hover:underline">
@@ -232,7 +248,7 @@ function AskBar() {
                   <StreamText text={run.text} />
                 </div>
               )}
-              {run.status === "failed" && <p className="text-danger">That did not work. Check Device and cloud in the top bar, then try again.</p>}
+              {run.status === "failed" && <CloudUnreachable works="Your sources stay on this device and can still be searched." onRetry={() => void ask(state.question, scope === "all" ? undefined : [scope])} />}
               {run.status === "queued" && <p className="text-ink-2">Saved for when you are online.</p>}
             </>
           )}

@@ -8,6 +8,7 @@ import { learnerStorage } from "@/features/study/lib/store";
 import { storage } from "@/kernel/storage";
 import { getRuntimeState, setSyncState } from "@/kernel/runtime";
 import { createSyncController, type SyncController, type SyncState } from "./controller";
+import { announceRemoteStudyEvents } from "@/features/study/lib/studyEvents";
 import { createFirestoreTransport } from "./firestoreTransport";
 import { createRecordRemote } from "./recordRemote";
 import { announceRecordRound, announceUnreadableSession } from "./notices";
@@ -24,6 +25,23 @@ import { createTabLink, type TabLink, type UploadCheck } from "./syncTabs";
  */
 
 /** Calm on purpose: the free plan allows 50,000 reads a day across everyone. */
+/** Waits before asking again after a round stopped on a token that was not ready (then the ordinary rounds take over). */
+export const TOKEN_RETRY_MS = [3_000, 10_000, 30_000];
+const TOKEN_CHECK_TIMEOUT_MS = 10_000;
+
+/** A token check that hangs (a stuck network call) counts as not ready instead of holding the round, and the sync chip, forever. */
+async function tokenReadyInTime(check: () => Promise<boolean>): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([check().catch(() => false), new Promise<boolean>((resolve) => void (timer = setTimeout(() => resolve(false), TOKEN_CHECK_TIMEOUT_MS)))]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Switching windows back and forth is not a reason to read every time: a pull on focus at most this often. */
+const FOCUS_MIN_GAP_MS = 30_000;
+
 export const SYNC_INTERVAL_MS = 5 * 60_000;
 /** Sign-out waits at most this long for the last upload. Whatever is left stays on the device for the next sign-in. */
 const FLUSH_DEADLINE_MS = 6_000;
@@ -122,6 +140,9 @@ export function startLearnerSync(db: Firestore, uid: string, tokenReady?: () => 
       if (running?.uid === uid) setSyncState(state);
     },
     currentState: () => getRuntimeState().sync,
+    onPacks: (packs) => {
+      if (running?.uid === uid) announceRemoteStudyEvents(packs);
+    },
   });
   const stopLeading = whileLeader(uid, () => {
     const stopRounds = startRounds(
@@ -154,13 +175,21 @@ export function startLearnerSync(db: Firestore, uid: string, tokenReady?: () => 
   const onVisibility = () => forward(document.visibilityState === "hidden");
   const onPageHide = () => forward(true, true);
   const onOnline = () => forward(false);
+  let lastFocusForward = 0;
+  const onFocus = () => {
+    if (Date.now() - lastFocusForward < FOCUS_MIN_GAP_MS) return;
+    lastFocusForward = Date.now();
+    forward(false);
+  };
   document.addEventListener("visibilitychange", onVisibility);
   addEventListener("pagehide", onPageHide);
   addEventListener("online", onOnline);
+  addEventListener("focus", onFocus);
   entry.stop = () => {
     document.removeEventListener("visibilitychange", onVisibility);
     removeEventListener("pagehide", onPageHide);
     removeEventListener("online", onOnline);
+    removeEventListener("focus", onFocus);
     stopLeading();
     entry.link?.close();
     entry.link = null;
@@ -211,11 +240,30 @@ function startRounds(db: Firestore, uid: string, tokenReady: (() => Promise<bool
         console.warn(`Session ${sessionId} was refused ${attempts} times; it stays on this device and is tried again after a day.`),
     }),
   };
+  let tokenRetries = 0;
+  let stoppedRounds = false;
+  let tokenRetryTimer: ReturnType<typeof setTimeout> | undefined;
   const controller = createSyncController({
     run: async ({ force }) => {
       // Writes with a token that still says anonymous are refused: fix it first, and fail the round (shown, retried) if it cannot be.
-      if (tokenReady && !(await tokenReady())) throw new Error("The sign-in token is not ready yet");
+      if (tokenReady) {
+        if (await tokenReadyInTime(tokenReady)) tokenRetries = 0;
+        else {
+          // Try again in seconds, not at the next five-minute round: an upgraded account should not sit on refused writes.
+          const wait = TOKEN_RETRY_MS[tokenRetries++];
+          if (wait !== undefined && !stoppedRounds) {
+            clearTimeout(tokenRetryTimer);
+            tokenRetryTimer = setTimeout(() => ask(), wait);
+          }
+          throw new Error("The sign-in token is not ready yet");
+        }
+      }
       const result = await syncOnce(deps, { force });
+      // Events another device wrote are now in the local log: the screens that hold those packs must read them again.
+      if (result.downloadedEvents > 0 && running?.uid === uid) {
+        announceRemoteStudyEvents(result.packs);
+        running.link?.announcePacks(result.packs); // the person's other tabs show their own screens
+      }
       let recordsFailed = 0;
       // Courses, sources, threads and notes follow the learner events. Only the Personal database syncs (a group's data stays on the device).
       if (canSyncRecords(uid, personalDb.name)) {
@@ -248,17 +296,28 @@ function startRounds(db: Firestore, uid: string, tokenReady: (() => Promise<bool
   // Closing the page is the last chance to seal the session in progress: never held back by the gap.
   const onPageHide = () => ask(true, true);
   const onOnline = () => ask();
+  // Coming back to the window pulls too (a background tab's timers are slowed down by the browser).
+  let lastFocusAsk = 0;
+  const onFocus = () => {
+    if (Date.now() - lastFocusAsk < FOCUS_MIN_GAP_MS) return; // switching windows back and forth is not a reason to read every time
+    lastFocusAsk = Date.now();
+    ask();
+  };
   // The leader tab may be in the background while another tab is in front, so the interval does not wait for visibility.
   const timer = setInterval(() => ask(), SYNC_INTERVAL_MS);
   document.addEventListener("visibilitychange", onVisibility);
   addEventListener("pagehide", onPageHide);
   addEventListener("online", onOnline);
+  addEventListener("focus", onFocus);
   ask();
   return () => {
+    stoppedRounds = true;
     clearInterval(timer);
+    clearTimeout(tokenRetryTimer);
     document.removeEventListener("visibilitychange", onVisibility);
     removeEventListener("pagehide", onPageHide);
     removeEventListener("online", onOnline);
+    removeEventListener("focus", onFocus);
   };
 }
 

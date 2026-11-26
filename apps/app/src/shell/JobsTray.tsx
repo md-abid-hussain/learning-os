@@ -9,7 +9,7 @@ import { useJobWait, useNow, waitLine } from "@/jobs/waits";
 
 function IconButton({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button type="button" aria-label={label} title={label} onClick={onClick} className="grid size-10 place-items-center rounded-full text-ink-2 hover:bg-surface-2 hover:text-ink">
+    <button type="button" aria-label={label} title={label} onClick={onClick} className="grid size-10 shrink-0 place-items-center rounded-full text-ink-2 hover:bg-surface-2 hover:text-ink">
       {children}
     </button>
   );
@@ -84,7 +84,7 @@ export function JobsTray() {
   const finished = recent.filter((j) => j.state !== "failed");
   return (
     <Sheet>
-      <SheetTrigger aria-label={count > 0 ? `Jobs, ${count} running` : "Jobs"} className="relative flex size-10 items-center justify-center gap-2.5 rounded-card border border-line bg-surface text-small transition-colors hover:bg-surface-2 sm:w-auto sm:px-3.5">
+      <SheetTrigger aria-label={count > 0 ? `Jobs, ${count} running` : "Jobs"} className="relative flex size-11 shrink-0 items-center justify-center gap-2.5 sm:h-10 rounded-card border border-line bg-surface text-small transition-colors hover:bg-surface-2 sm:w-auto sm:px-3.5">
         <ListChecks aria-hidden="true" className="size-4 sm:hidden" />
         <span className="hidden sm:inline">Jobs</span>
         {count > 0 && (

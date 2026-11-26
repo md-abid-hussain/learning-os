@@ -21,7 +21,7 @@ function bus() {
 }
 
 function tab(open: (n: string) => ChannelLike, opts: { leader: boolean; upload?: UploadCheck; slow?: number }) {
-  const log = { requests: [] as boolean[], exempts: [] as boolean[], mirrored: [] as SyncState[], uploads: 0 };
+  const log = { requests: [] as boolean[], exempts: [] as boolean[], mirrored: [] as SyncState[], uploads: 0, packs: [] as string[][] };
   let state: SyncState = "synced";
   let n = 0;
   const leaderApi: LeaderApi = {
@@ -35,7 +35,7 @@ function tab(open: (n: string) => ChannelLike, opts: { leader: boolean; upload?:
       return opts.upload ?? "ok";
     },
   };
-  const link = createTabLink({ uid: "u1", open, leader: () => (opts.leader ? leaderApi : null), mirror: (s) => void log.mirrored.push(s), currentState: () => state, newId: () => `id${(n += 1)}` });
+  const link = createTabLink({ uid: "u1", open, onPacks: (p) => void log.packs.push(p), leader: () => (opts.leader ? leaderApi : null), mirror: (s) => void log.mirrored.push(s), currentState: () => state, newId: () => `id${(n += 1)}` });
   return { link, log, setState: (s: SyncState) => ((state = s), link.announce(s)) };
 }
 
@@ -179,3 +179,18 @@ describe("tabs of one person", () => {
   });
 });
 
+
+describe("events downloaded by the leader tab", () => {
+  it("every other tab hears which packs changed; the sender does not, and an empty list says nothing", async () => {
+    const open = bus();
+    const leader = tab(open, { leader: true });
+    const a = tab(open, { leader: false });
+    const b = tab(open, { leader: false });
+    leader.link.announcePacks(["w~p1", "w~p2"]);
+    leader.link.announcePacks([]);
+    await settle();
+    expect(a.log.packs).toEqual([["w~p1", "w~p2"]]);
+    expect(b.log.packs).toEqual([["w~p1", "w~p2"]]);
+    expect(leader.log.packs).toEqual([]);
+  });
+});

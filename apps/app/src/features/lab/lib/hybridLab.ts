@@ -2,6 +2,7 @@ import { z } from "zod";
 import { Bm25Index, KernelError, rerankCandidates, type Kernel, type Task, type Trace } from "@learning-os/kernel";
 import type { Question } from "@learning-os/schema";
 import corpusFile from "../../../../../../prompts/lab/corpus.json";
+import { friendlyError } from "@/jobs/labels";
 import { explainTask } from "@/kernel/tutor/tutorTasks";
 import { EXPLAIN_VARIANTS } from "@/kernel/tutor/tutorPrompts";
 import { storage } from "@/kernel/storage";
@@ -186,7 +187,7 @@ const hintQuestionOf = (item: LabCorpus["hints"][number]): Question =>
 const wordCount = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;
 
 const messageOf = (error: unknown): string =>
-  error instanceof KernelError ? `The Kernel refused it (${error.code}).` : error instanceof Error && error.message ? error.message : "It did not finish.";
+  error instanceof KernelError ? `The Kernel refused it (${error.code}).` : error instanceof Error && error.message ? friendlyError(error.message) : "It did not finish.";
 
 /** Run one arm. The on-device arm only counts when the trace says it ran on the device; anything else is a failure, not a result. */
 async function arm<T extends object>(

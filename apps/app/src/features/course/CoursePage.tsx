@@ -9,10 +9,12 @@ import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { OfflineNotice } from "@/components/ui/offline-notice";
 import { db } from "@/data/db";
-import { friendlyError } from "@/jobs/labels";
+import { CloudUnreachable } from "@/components/ui/cloud-unreachable";
+import { friendlyError, isCloudRefusal } from "@/jobs/labels";
 import { loadStudyState } from "@/features/study/lib/learner";
-import { conceptRows, continueTarget, packLevel, secureCount } from "@/features/study/lib/overview";
-import { conceptActionPath, packBase } from "@/features/study/lib/paths";
+import { UnitStartButton } from "@/features/study/ui/UnitStartButton";
+import { conceptRows, packLevel, secureCount } from "@/features/study/lib/overview";
+import { packBase } from "@/features/study/lib/paths";
 import { packKeyFor } from "@/features/study/lib/store";
 import { useStudyDeps, useUid } from "@/features/study/lib/useStudyDeps";
 import { useAllPacks } from "@/features/study/lib/usePacks";
@@ -20,6 +22,7 @@ import { MasteryMeter } from "@/features/study/ui/MasteryMeter";
 import { getJobs } from "@/jobs/runtime";
 import { useActiveJobs } from "@/jobs/hooks";
 import { jobFraction } from "@/jobs/labels";
+import { buildSteps } from "./lib/steps";
 import { useTitle } from "@/lib/useTitle";
 
 const FlowView = lazy(() => import("@/visuals/blocks/FlowView"));
@@ -123,7 +126,6 @@ export function Component() {
             const pack = units.find((u) => u.pack.id === item.packId)?.pack;
             const state = item.packId ? states[item.packId] : undefined;
             const rows = pack && state ? conceptRows(pack, state, now) : [];
-            const target = pack && state ? continueTarget(pack, state, now) : null;
             const job = jobs.find((j) => j.params.courseId === courseId && j.params.unitId === item.unit?.id);
             const status = item.unit?.status ?? "ready";
             return (
@@ -146,21 +148,19 @@ export function Component() {
                     <div className="h-1.5 rounded-full bg-ink transition-[width]" style={{ width: `${jobFraction(job) * 100}%` }} />
                   </div>
                 )}
-                {job?.progress.label && <p className="text-small text-ink-2">{job.progress.label}</p>}
-                {item.unit?.error && status === "failed" && <p className="text-small text-danger">{friendlyError(item.unit.error)}</p>}
+                {job && <BuildSteps label={job.progress.label} paused={job.state === "paused"} />}
+                {item.unit?.error && status === "failed" && (isCloudRefusal(item.unit.error) ? <CloudUnreachable works="Your other units, cards and practice still work on this device." onRetry={() => void build(item.unit!)} /> : <p className="text-small text-danger">{friendlyError(item.unit.error)}</p>)}
                 {item.unit && status !== "ready" && !pack && <OfflineNotice doing="Building a unit" then="It is queued and builds when you are back online." />}
                 <div className="mt-auto flex flex-wrap gap-3 pt-2">
                   {pack && (
                     <>
-                      <Button asChild>
-                        <Link to={target ? conceptActionPath(packBase(pack.id), target.action, target.conceptId) : packBase(pack.id)}>{target?.fresh === false ? "Continue" : "Start"}</Link>
-                      </Button>
+                      <UnitStartButton pack={pack} />
                       <Button variant="outline" asChild>
                         <Link to={packBase(pack.id)}>Overview</Link>
                       </Button>
                     </>
                   )}
-                  {item.unit && !pack && status !== "building" && status !== "queued" && (
+                  {item.unit && !pack && status !== "building" && status !== "queued" && !(status === "failed" && isCloudRefusal(item.unit.error)) && (
                     <Button variant={status === "failed" ? "outline" : "default"} onClick={() => void build(item.unit!)}>
                       {status === "failed" ? "Try again" : "Build this unit"}
                     </Button>
@@ -175,6 +175,27 @@ export function Component() {
             );
           })}
       </div>
+    </div>
+  );
+}
+
+/** The named steps of a build with what is done, what is going on and what is left (design system 5.4), and that it is safe to leave. */
+function BuildSteps({ label, paused }: { label: string; paused: boolean }) {
+  const steps = buildSteps(label);
+  if (steps.length === 0) return label ? <p className="text-small text-ink-2">{label}</p> : null;
+  return (
+    <div className="flex flex-col gap-2">
+      <ol aria-label="Build steps" className="flex flex-wrap gap-x-4 gap-y-1 text-caption">
+        {steps.map((s) => (
+          <li key={s.id} aria-current={s.state === "current" ? "step" : undefined} className={s.state === "current" ? "font-medium text-ink" : s.state === "done" ? "text-ink-2" : "text-ink-2 opacity-60"}>
+            <span aria-hidden="true">{s.state === "done" ? "✓ " : s.state === "current" ? "● " : "○ "}</span>
+            {s.label}
+            {s.detail ? ` · ${s.detail}` : ""}
+            <span className="sr-only">{s.state === "done" ? ", done" : s.state === "current" ? (paused ? ", paused" : ", in progress") : ", waiting"}</span>
+          </li>
+        ))}
+      </ol>
+      <p className="text-caption text-ink-2">You can keep working. If you close the app, it carries on from here next time.</p>
     </div>
   );
 }

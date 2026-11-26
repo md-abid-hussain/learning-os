@@ -22,6 +22,15 @@ describe("deriveRouteState", () => {
   it("shows a running call with a live timer on its target", () => {
     expect(deriveRouteState({ ...base, inflight: [{ target: "cloud", startedAt: 1000 }] }, 3400)).toEqual({ kind: "cloud", running: true, detail: "Gemini · 2.4 s" });
   });
+  it("never shows a live counter for a device call: Warming up while the model starts, a usual time after, else Working", () => {
+    const running = { ...base, inflight: [{ target: "device" as const, startedAt: 1000 }] };
+    expect(deriveRouteState({ ...running, warming: true }, 12_000)).toEqual({ kind: "device", running: true, detail: "Gemma 4 · Warming up" });
+    expect(deriveRouteState({ ...running, typicalMs: 1300 }, 40_000)).toEqual({ kind: "device", running: true, detail: "Gemma 4 · usually 1.3 s" });
+    expect(deriveRouteState({ ...running, typicalMs: null }, 40_000)).toEqual({ kind: "device", running: true, detail: "Gemma 4 · working" });
+  });
+  it("says Warming up while the start-up warm-up runs and nothing else does", () => {
+    expect(deriveRouteState({ ...base, warming: true }, 0)).toEqual({ kind: "device", detail: "Gemma 4 · Warming up" });
+  });
   it("has a label for every state", () => {
     for (const s of [deriveRouteState(base, 0), deriveRouteState({ ...base, online: false }, 0), deriveRouteState({ ...base, device: "downloading" }, 0)]) {
       expect(routeAriaLabel(s)).toMatch(/\./);

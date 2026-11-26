@@ -2,13 +2,16 @@ import { Link } from "react-router";
 import { AuroraBackdrop, CountUp, GradientText, Reveal, ShinyText, SpotlightCard } from "@/components/fx";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
-import { useHomeModel } from "@/data/hooks";
+import { useState } from "react";
+import { useCourses, useHomeModel } from "@/data/hooks";
 import type { Job } from "@learning-os/schema";
 import { jobFraction, jobTitle } from "@/jobs/labels";
 import { CapturesWaiting } from "@/features/capture/CapturesWaiting";
 import { Omnibar } from "@/features/omnibar";
 import { useTitle } from "@/lib/useTitle";
 import { useSuggestions } from "./useSuggestions";
+import { useAllPacks } from "@/features/study/lib/usePacks";
+import { useUnitStart } from "@/features/study/lib/useUnitStart";
 import { openOmnibar } from "@/shell/omnibar";
 
 /**
@@ -46,6 +49,12 @@ export function Component() {
   const model = useHomeModel();
   const suggestions = useSuggestions(model?.suggestions ?? []);
   const next = model?.next ?? null;
+  const courses = useCourses();
+  const [showAll, setShowAll] = useState(false);
+  // The same target as the course page's button: the unit's next step, not Today's queue.
+  const packs = useAllPacks();
+  const nextPack = next ? (packs ?? []).find((p) => p.row.courseId === next.course.id && p.row.unitIndex === next.course.unitIndex) ?? (packs ?? []).find((p) => p.row.courseId === next.course.id) : undefined;
+  const start = useUnitStart(nextPack?.pack);
 
   return (
     <div className="relative flex flex-col gap-7 sm:gap-8">
@@ -57,7 +66,7 @@ export function Component() {
       </Reveal>
 
       <Reveal index={1} className="max-w-[960px]">
-        <Omnibar />
+        <Omnibar micOnPhone={false} />
       </Reveal>
 
       <Reveal index={2} className="flex flex-wrap gap-2.5">
@@ -111,7 +120,7 @@ export function Component() {
                   ) : null}
                   <div className="mt-2 flex flex-wrap gap-3">
                     <Button asChild>
-                      <Link to="/study" aria-label={`Continue ${next.course.unitTitle}`}>Continue</Link>
+                      <Link to={start?.to ?? "/study"} aria-label={`${start?.label ?? "Continue"} ${next.course.unitTitle}`}>{start?.label ?? "Continue"}</Link>
                     </Button>
                     <Button variant="outline" asChild>
                       <Link to={`/course/${next.course.id}/tutor`}>Ask the tutor</Link>
@@ -160,6 +169,29 @@ export function Component() {
             </SpotlightCard>
           </Reveal>
         </div>
+      )}
+      {courses && courses.length > 0 && (
+        <Reveal index={6} as="section" className="flex flex-col gap-3" aria-labelledby="courses-h">
+          <h2 id="courses-h" className="text-small tracking-[0.04em] text-ink-2">YOUR COURSES</h2>
+          <ul className="grid gap-3 sm:grid-cols-3">
+            {(showAll ? courses : courses.slice(0, 3)).map((c) => (
+              <li key={c.id}>
+                <Link to={`/course/${c.id}`} className="flex h-full flex-col gap-1 rounded-card border border-line bg-surface p-4 transition-colors hover:bg-surface-2">
+                  <span className="font-serif text-[22px] leading-7">{c.title}</span>
+                  <span className="text-small text-ink-2">
+                    {c.unitCount} {c.unitCount === 1 ? "unit" : "units"}
+                    {c.cardsDue > 0 ? ` · ${c.cardsDue} cards due` : ""}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          {courses.length > 3 && (
+            <Button variant="ghost" className="w-fit" onClick={() => setShowAll((v) => !v)}>
+              {showAll ? "Show fewer" : `Show all ${courses.length}`}
+            </Button>
+          )}
+        </Reveal>
       )}
     </div>
   );

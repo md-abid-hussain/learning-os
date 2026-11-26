@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 // learnerSync imports the whole app (Dexie, Firebase, the Kernel runtime): only the pieces under test are real.
+const announced = vi.hoisted(() => vi.fn());
 vi.mock("@/data/db", () => ({ personalDb: { name: "x" } }));
 vi.mock("@/data/device", () => ({ dbNameForUid: () => "x", deviceOwner: () => null }));
 vi.mock("@/data/seed", () => ({ sampleIds: () => ({ courses: new Set(), packs: new Set() }) }));
@@ -12,6 +13,7 @@ vi.mock("@/kernel/storage", () => ({ storage: { get: () => null, set: () => unde
 vi.mock("./firestoreTransport", () => ({ createFirestoreTransport: () => ({}) }));
 vi.mock("./recordRemote", () => ({ createRecordRemote: () => ({}) }));
 vi.mock("./recordSync", () => ({ syncRecords: async () => ({ pulled: 0, pushed: 0, failed: 0, skipped: 0, held: 0, replaced: [], heldReplaced: [], tooLarge: [] }) }));
+vi.mock("@/features/study/lib/studyEvents", () => ({ announceRemoteStudyEvents: (ids: string[]) => announced(ids) }));
 vi.mock("./notices", () => ({ announceRecordRound: () => undefined }));
 vi.mock("@learning-os/learner-model", () => ({ syncOnce: vi.fn(async () => ({})), systemClock: {} }));
 
@@ -166,6 +168,106 @@ describe("the sign-in token before a round", () => {
     await requestSync({ force: true });
     await settle();
     expect(syncOnce).toHaveBeenCalled();
+    stopLearnerSync();
+    warn.mockRestore();
+  });
+});
+
+describe("events from another device reach the open screens", () => {
+  it("a round that downloaded events tells the screens which packs changed; one that did not, says nothing", async () => {
+    const { syncOnce } = await import("@learning-os/learner-model");
+    vi.stubGlobal("navigator", { onLine: true });
+    vi.stubGlobal("BroadcastChannel", undefined);
+    announced.mockClear();
+    vi.mocked(syncOnce).mockResolvedValueOnce({ downloadedEvents: 2, packs: ["w~p1"] } as never);
+    const { startLearnerSync, stopLearnerSync, requestSync } = await import("./learnerSync");
+    startLearnerSync({} as never, "ev1");
+    await settle();
+    expect(announced).toHaveBeenCalledWith(["w~p1"]);
+    announced.mockClear();
+    vi.mocked(syncOnce).mockResolvedValueOnce({ downloadedEvents: 0, packs: ["w~p1"] } as never);
+    await requestSync({ force: true });
+    await settle();
+    expect(announced).not.toHaveBeenCalled();
+    stopLearnerSync();
+  });
+});
+
+describe("a token that is not ready", () => {
+  it("is asked again within seconds (a short backoff), then the ordinary rounds take over", async () => {
+    vi.useFakeTimers();
+    try {
+      const { syncOnce } = await import("@learning-os/learner-model");
+      vi.mocked(syncOnce).mockClear();
+      vi.stubGlobal("navigator", { onLine: true });
+      vi.stubGlobal("BroadcastChannel", undefined);
+      let ready = false;
+      const tokenReady = vi.fn(async () => ready);
+      const { startLearnerSync, stopLearnerSync, TOKEN_RETRY_MS } = await import("./learnerSync");
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      startLearnerSync({} as never, "bo1", tokenReady);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(tokenReady).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(TOKEN_RETRY_MS[0]! + 1);
+      expect(tokenReady).toHaveBeenCalledTimes(2);
+      ready = true;
+      await vi.advanceTimersByTimeAsync(TOKEN_RETRY_MS[1]! + 1);
+      expect(tokenReady).toHaveBeenCalledTimes(3);
+      expect(syncOnce).toHaveBeenCalledTimes(1); // the round that finally had a token
+      stopLearnerSync();
+      warn.mockRestore();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("stops retrying after the backoff list, leaving the ordinary five-minute rounds", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal("navigator", { onLine: true });
+      vi.stubGlobal("BroadcastChannel", undefined);
+      const tokenReady = vi.fn(async () => false);
+      const { startLearnerSync, stopLearnerSync, TOKEN_RETRY_MS } = await import("./learnerSync");
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      startLearnerSync({} as never, "bo2", tokenReady);
+      await vi.advanceTimersByTimeAsync(TOKEN_RETRY_MS.reduce((a, b) => a + b, 0) + 5_000);
+      expect(tokenReady).toHaveBeenCalledTimes(1 + TOKEN_RETRY_MS.length);
+      stopLearnerSync();
+      warn.mockRestore();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a check that never answers counts as not ready instead of holding the round", async () => {
+    vi.useFakeTimers();
+    try {
+      const { syncOnce } = await import("@learning-os/learner-model");
+      vi.mocked(syncOnce).mockClear();
+      vi.stubGlobal("navigator", { onLine: true });
+      vi.stubGlobal("BroadcastChannel", undefined);
+      const hung = vi.fn(() => new Promise<boolean>(() => undefined));
+      const { startLearnerSync, stopLearnerSync } = await import("./learnerSync");
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      startLearnerSync({} as never, "bo3", hung);
+      await vi.advanceTimersByTimeAsync(10_500);
+      expect(syncOnce).not.toHaveBeenCalled();
+      expect(setState).toHaveBeenLastCalledWith("attention");
+      stopLearnerSync();
+      warn.mockRestore();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("the strict upload for remove-my-data reports left-behind, so nothing is deleted", async () => {
+    vi.stubGlobal("navigator", { onLine: true });
+    vi.stubGlobal("BroadcastChannel", undefined);
+    const { startLearnerSync, stopLearnerSync, uploadEverythingNow } = await import("./learnerSync");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    startLearnerSync({} as never, "bo4", async () => false);
+    await settle();
+    await expect(uploadEverythingNow("bo4")).resolves.toBe("left-behind");
     stopLearnerSync();
     warn.mockRestore();
   });

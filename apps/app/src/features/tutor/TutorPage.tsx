@@ -1,5 +1,6 @@
 import type { TutorMode } from "@learning-os/kernel";
 import type { Trace } from "@learning-os/kernel";
+import { CloudUnreachable } from "@/components/ui/cloud-unreachable";
 import { cloudDidNotAnswer } from "@/kernel/fallbackNote";
 import { ArrowUp, BookMarked, Check, ChevronDown, Globe, Headphones, RotateCw, Square, Trash2 } from "lucide-react";
 import { DropdownMenu, Popover } from "radix-ui";
@@ -171,7 +172,7 @@ export function Component() {
             )}
           </div>
         )}
-        {tutor.pending?.phase === "failed" && <p className="rounded-card border border-line p-4 text-danger">{tutor.pending.reason}</p>}
+        {tutor.pending?.phase === "failed" && (tutor.pending.cloud ? <CloudUnreachable works="Your library and the on-device tutor still work. Ask again when you like." /> : <p className="rounded-card border border-line p-4 text-danger">{tutor.pending.reason}</p>)}
         {/* The composer is sticky: stop scrolling above it, so the last answer and its actions are not hidden behind it. */}
         <div ref={end} className="scroll-mb-56 sm:scroll-mb-44" />
       </section>
@@ -244,6 +245,8 @@ function TutorMessage({ message, titles, tutor }: { message: StoredMessage; titl
   const [failed, setFailed] = useState(false);
   const [other, setOther] = useState<{ running: boolean; text: string; trace?: Trace; failed?: boolean } | null>(null);
   const flip = message.trace?.target === "device" ? "cloud" : "this device";
+  // The second answer streams in, so it is not a live region; its start and end are spoken once.
+  useAnnounceStream(other?.running === true, `Running it on ${flip}.`, "The second answer is ready.");
 
   const draw = async (kind: VisualKind) => {
     setMaking(kind);
@@ -336,7 +339,7 @@ function TutorMessage({ message, titles, tutor }: { message: StoredMessage; titl
       </div>
       {failed && <p className="text-small text-ink-2">That could not be drawn. The written answer still stands. Try again, or a different kind.</p>}
       {other && (other.text || other.running || other.failed) && (
-        <div className="flex flex-col gap-2 rounded-card border border-dashed border-line p-4" aria-live="polite">
+        <div className="flex flex-col gap-2 rounded-card border border-dashed border-line p-4">
           <div className="text-small font-medium text-ink-2">The same question, on {flip}</div>
           {other.running && !other.text && <ShimmerLines lines={2} />}
           {other.text && <div className="text-small leading-6"><Markdown>{stripCitationMarks(other.text)}</Markdown></div>}

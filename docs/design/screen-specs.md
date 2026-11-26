@@ -2122,7 +2122,7 @@ Shared rules for every screen in this wave:
 
 **Data and rules**
 - Mastery comes from each learner's `progress/{uid_pid}` summary. No AI runs to draw this screen.
-- **Weak rule:** a concept is weak when half or more of the batch is below level 2 (Practising). Learners who haven't opened the pack count as below level 2 (spec decision, not stated on a board; see gaps).
+- **Weak rule:** a concept is weak when half or more of the learners who opened the pack are below level 2 (Practising). Learners who haven't opened the pack are not counted as weak (not started is not the same as struggling); they are shown as their own figure, "<n> haven't started", beside the weak count. With nobody started, nothing is weak and the stat shows "–" with "Nobody has practised yet".
 - The desktop heatmap keeps pack order and flags weak columns ("Weak concepts are flagged"). The phone list is sorted weakest first ("Weakest concepts first.").
 - **Remedial pack:** a cloud Pack Builder job (Kernel rule 1: long output, `ONLY_IN_CLOUD`; queued if offline) that targets only the weak concepts, using the questions learners got wrong. Result is a draft pack; nothing reaches learners until the teacher reviews and assigns it.
 - **RunHint and RunBadge.** "Make a remedial pack" carries the RunHint "Uses the cloud" before it runs. RunBadge appears only on the result (the finished draft) or on a queued job ("Will run when online").
@@ -2176,7 +2176,7 @@ Shared rules for every screen in this wave:
 **Acceptance criteria**
 - [ ] The heatmap is `<table role="grid">` with exactly one cell button at `tabindex="0"`; arrow keys move it (roving tabindex).
 - [ ] Each cell button's accessible name is "<Learner>, <Concept>, <n> <level name>" ("Arjun Singh, Two-step equations, 1 Introduced"); not-opened cells read "<Learner>, <Concept>, not opened". Every cell shows its number or "–", so colour is never needed.
-- [ ] A concept column shows the weak icon and hidden ", weak" exactly when half or more of the batch (counting not-opened learners) is below level 2; the Weak concepts stat and the banner use the same count. The card note reads "Weak concepts are flagged".
+- [ ] A concept column shows the weak icon and hidden ", weak" exactly when half or more of the learners who opened the pack (not-opened learners are left out) are below level 2; the Weak concepts stat and the banner use the same count. The card note reads "Weak concepts are flagged".
 - [ ] Desktop columns follow pack order; the phone list is sorted weakest first.
 - [ ] The heatmap meets the keyboard behaviour above, including Ctrl+Home and Ctrl+End, and Enter opening the drawer.
 - [ ] Data shown is limited to progress summaries and submissions; the drawer never shows notes.
@@ -3575,7 +3575,7 @@ On a closed test the learner's list says "View" (not "Result"). While any writte
 
 ### S8.7 Insights
 
-A panel inside a class (teacher, admin, owner), not its own route. "Assign a unit first. Insights show how the class is doing on the units you assign." A unit picker; if the unit is not on this device: "This unit is not on this device, so its concepts cannot be listed. Open the course it came from on this device." No learners: "No learners have joined yet. Share the invite link." Tiles: "Started <n>/<m>" ("<k> have not opened it" or "Everyone has opened it"), "Active this week" ("Last 7 days"), "Average mastery" ("–" and "Nobody has started" when empty), "AI on devices" (a percentage, "Not enough activity yet"), "Weak concepts" ("Half below Practising"). Before any practice: "No practice yet. Mastery appears here after learners start this unit." A heat grid of learners by concept (cells have names such as "Asha, Preload, 3 Secure"; "– not opened"), "Export" to CSV, a disclosure "Not active this week (<n>)" ("Last active <date>" / "Has not opened the unit"), and "You see mastery levels and activity. Answers and learners' notes are never shown to teachers."
+A panel inside a class (teacher, admin, owner), not its own route. "Assign a unit first. Insights show how the class is doing on the units you assign." A unit picker; if the unit is not on this device: "This unit is not on this device, so its concepts cannot be listed. Open the course it came from on this device." No learners: "No learners have joined yet. Share the invite link." Tiles: "Started <n>/<m>" ("<k> have not opened it" or "Everyone has opened it"), "Active this week" ("Last 7 days"), "Average mastery" ("–" and "Nobody has started" when empty), "AI on devices" (a percentage, "Not enough activity yet"), "Weak concepts" ("Half of those who started are below Practising", with " · <n> haven't started" when some have not; "–" and "Nobody has practised yet" when nobody has). Before any practice: "Nobody has practised yet. Mastery appears here after learners start this unit." A heat grid of learners by concept (cells have names such as "Asha, Preload, 3 Secure"; "– not opened"), "Export" to CSV, a disclosure "Not active this week (<n>)" ("Last active <date>" / "Has not opened the unit"), and "You see mastery levels and activity. Answers and learners' notes are never shown to teachers."
 
 ### S8.8 Lab
 
@@ -3630,7 +3630,7 @@ Route `/study/:unit/learn/:concept/teach-back`. Overline "Teach it back"; the pr
 
 ### S8.12 Jobs tray and Settings
 
-**Jobs tray** (top bar): a button with a running count; a sheet "Running and waiting" (each job: title, chip Cloud / Device / Auto, a progress bar named by the job, "Retry <job>" when failed); "Last 24 hours"; empty: "Nothing running right now. Building a course or importing a source shows up here." Opened from a button; closing returns focus to it.
+**Jobs tray** (top bar): a button with a running count; a sheet "Running and waiting" (each job: title, chip Cloud / Device / Auto, a progress bar named by the job, "Retry <job>" when failed); "Stopped" (failed jobs, in view, with Retry) and "Finished, last 24 h (n)" (done and cancelled, collapsed by default); one short intro line ("Runs while the app is open. If you close it, it carries on from where it stopped."); empty: "Nothing running. Builds and imports show up here." On a phone the button is an icon with the running count. Opened from a button; closing returns focus to it. A unit being built shows the named steps (Study brief, Outline, Sections n of m, Diagrams, Saving) on its course card (design system 5.4).
 
 **Settings** (`/settings`): Motion (Full: "Springs, reveals, the route beam and streamed text."; Reduced: "Short fades only. No movement, blur or loops."; Off: "Everything appears at once."; "Your system asks for reduced motion, so Learning OS is using <level> motion."), Theme (light, dark), Account ("You are using a guest session. Your work stays on this device." with a "Sign in to keep it" link for a guest / "Signed in." / "Firebase is not configured for this build, so everything stays on this device."), About ("See the welcome page again").
 

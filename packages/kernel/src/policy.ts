@@ -18,7 +18,9 @@ export type EscalationReason =
   /** A grade whose confidence was below the threshold. */
   | "low-confidence"
   /** The device run passed its time limit with no first word. */
-  | "no-first-word";
+  | "no-first-word"
+  /** The device could not start a model session, twice. A kind that may move on a slow device may move on one that will not start. */
+  | "device-start-failed";
 
 export interface TaskProfile {
   kind: TaskKind;
@@ -208,7 +210,9 @@ export function escalationDecision(task: Pick<TaskSpec, "kind" | "privacy">, env
   if (task.privacy === "device-only" || env.policyDeviceOnly) return { escalate: false, why: "device-only" };
   if (!env.online) return { escalate: false, why: "offline" };
   if (env.cloudBudgetExhausted) return { escalate: false, why: "cloud-limit" };
-  if (!profileOf(task.kind).escalatesOn.includes(reason)) return { escalate: false, why: "not-for-this-kind" };
+  // A device that will not start is a device that gave no first word: the kinds that may move for the one may move for the other.
+  const listed: EscalationReason = reason === "device-start-failed" ? "no-first-word" : reason;
+  if (!profileOf(task.kind).escalatesOn.includes(listed)) return { escalate: false, why: "not-for-this-kind" };
   const modelClass: ModelClass = "cloudSmart";
   return {
     escalate: true,
@@ -220,4 +224,5 @@ export const ESCALATED = {
   "invalid-output": "escalated-invalid-output",
   "low-confidence": "escalated-low-confidence",
   "no-first-word": "escalated-no-first-word",
+  "device-start-failed": "escalated-device-start",
 } as const satisfies Record<EscalationReason, string>;

@@ -40,7 +40,7 @@ const intentHint = {
  * The "Ask or add anything" bar and everything under it: intent preview, the streamed answer with its route chip. One
  * component for Home and for the ⌘K overlay. All routing is real: rules, then the device model, then the Kernel.
  */
-export function Omnibar({ autoFocus = false, autoSubmit, voice = false, className }: { autoFocus?: boolean; autoSubmit?: string; voice?: boolean; className?: string }) {
+export function Omnibar({ autoFocus = false, autoSubmit, voice = false, className, micOnPhone = true }: { autoFocus?: boolean; autoSubmit?: string; voice?: boolean; className?: string; /** False on a screen that already has the phone bar's centre mic (Home), so a phone shows one mic, not two. */ micOnPhone?: boolean }) {
   const { state, answer, submit, choose, confirm, reset, stop } = useOmnibar();
   useEffect(() => {
     if (autoSubmit) void submit(autoSubmit);
@@ -68,7 +68,7 @@ export function Omnibar({ autoFocus = false, autoSubmit, voice = false, classNam
                 label="Speak your question"
                 autoStart={voice}
                 onText={(t) => void submit(t)}
-                className="size-10 border-0 [&:not([aria-pressed=true])]:bg-transparent"
+                className={cn("size-10 border-0 [&:not([aria-pressed=true])]:bg-transparent", !micOnPhone && "max-sm:hidden")}
                 onStatus={setMicNote}
               />
             </>

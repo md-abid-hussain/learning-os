@@ -86,7 +86,7 @@ function Body({ cls }: { cls: ClassView }) {
             <Stat label="Active this week" value={`${insights.activeThisWeek}/${insights.learners}`} note={`Last ${ACTIVE_WINDOW_MS / 86_400_000} days`} />
             <Stat label="Average mastery" value={insights.averageLevel === null ? "–" : insights.averageLevel.toFixed(1)} note={insights.averageLevel === null ? "Nobody has started" : (LEVEL_NAME[Math.round(insights.averageLevel)] ?? "")} />
             <Stat label="AI on devices" value={insights.ai.share === null ? "–" : `${Math.round(insights.ai.share * 100)}%`} note={insights.ai.share === null ? "Not enough activity yet" : `${insights.ai.onDevice} of ${insights.ai.onDevice + insights.ai.inCloud} steps`} />
-            <Stat label="Weak concepts" value={insights.started === 0 ? "–" : String(weak.length)} note={insights.started === 0 ? "Nobody has practised yet" : "Half below Practising"} />
+            <Stat label="Weak concepts" value={insights.started === 0 ? "–" : String(weak.length)} note={insights.started === 0 ? "Nobody has practised yet" : `Half of those who started are below Practising${insights.notStarted > 0 ? ` · ${insights.notStarted} ${insights.notStarted === 1 ? "hasn't" : "haven't"} started` : ""}`} />
           </dl>
           {insights.started === 0 ? (
             <p className="text-small text-ink-2">Nobody has practised yet. Mastery appears here after learners start this unit.</p>
@@ -95,7 +95,7 @@ function Body({ cls }: { cls: ClassView }) {
               {weak.length > 0 && (
                 <p role="status" className="flex items-start gap-2 rounded-control bg-offline-soft p-3 text-small">
                   <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-                  {weak.map((c) => c.title).join(" and ")} {weak.length === 1 ? "is" : "are"} weak: at least half of the class is below Practising, counting those who have not opened it.
+                  {weak.map((c) => c.title).join(" and ")} {weak.length === 1 ? "is" : "are"} weak: at least half of the learners who have started are below Practising.
                 </p>
               )}
               <div className="flex items-center justify-between gap-2">
