@@ -28,9 +28,11 @@ let runtime: JobRuntime | null = null;
  */
 export function getJobs(): JobRuntime {
   if (!runtime) {
-    runtime = stampJobs(createJobRuntime({ store: dexieJobStore(), lock: webLocksLeader(), channel: broadcastJobChannel() }));
+    runtime = stampJobs(createJobRuntime({ store: dexieJobStore(), lock: webLocksLeader(), channel: broadcastJobChannel(), isOffline: () => typeof navigator !== "undefined" && !navigator.onLine }));
     registerLibraryJobs(runtime);
     runtime.register("unit.build", createUnitBuildHandler());
+    // The connection is back: jobs held for lack of it run again (once; the leader tab runs them).
+    addEventListener("online", () => void runtime?.resumeOffline());
   }
   return runtime;
 }
