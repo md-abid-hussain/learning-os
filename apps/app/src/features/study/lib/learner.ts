@@ -19,6 +19,19 @@ export interface StudyDeps {
   deviceId: () => string;
   /** Source of event ids. Defaults to crypto.randomUUID(). */
   newId?: () => string;
+  /**
+   * False while sign-in has not finished (the uid these deps were built for is only a guess, `local`): reading is fine, writing is
+   * refused, since an event would be filed under the wrong person. Absent means settled.
+   */
+  settled?: boolean;
+}
+
+/** A study event was recorded before sign-in finished, so it was not saved (the screens do not offer writes in that window). */
+export class StudyWriteRefused extends Error {
+  constructor() {
+    super("Sign-in has not finished, so this study event was not saved.");
+    this.name = "StudyWriteRefused";
+  }
 }
 
 /**
@@ -44,6 +57,7 @@ export async function recordStudyEvent(
   options: { deps: StudyDeps; source?: unknown },
 ): Promise<Recorded> {
   const use = options.deps;
+  if (use.settled === false) throw new StudyWriteRefused();
   const event = await recordEvent(
     { store: use.events, clock: use.clock, deviceId: use.deviceId(), newId: use.newId },
     input,

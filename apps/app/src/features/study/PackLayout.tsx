@@ -47,8 +47,10 @@ export function Component() {
   const uid = useUid();
   const key = packKeyFor(uid, packId);
   const study = usePackState(key, deps);
+  // Until sign-in has resolved the person, this screen could only record under a guess: show it once it has.
+  const settled = deps.settled !== false;
 
-  if (found === undefined || study.status === "loading") {
+  if (found === undefined || study.status === "loading" || !settled) {
     return (
       <div className="max-w-[720px] pt-6">
         <ShimmerLines lines={4} />
