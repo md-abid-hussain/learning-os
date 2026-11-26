@@ -75,7 +75,7 @@ const cases: [string, Partial<TaskSpec>, Partial<Env>, Expected][] = [
   ["over the limit with no local model is refused", {}, { cloudBudgetExhausted: true, device: "unavailable" }, { action: "reject", code: "CLOUD_LIMIT_REACHED" }],
   // Rule 6: local model ready
   ["a ready device is preferred", {}, {}, { action: "run", target: "device", mode: "PREFER_ON_DEVICE", reason: "local-model-ready" }],
-  ["a slow device sends interactive work to the cloud", {}, { deviceSpeed: "slow" }, { action: "run", target: "cloud", mode: "PREFER_IN_CLOUD", reason: "device-too-slow" }],
+  ["a slow device sends interactive work to the cloud", {}, { deviceSpeed: "slow" }, { action: "run", target: "cloud", mode: "ONLY_IN_CLOUD", reason: "device-too-slow" }],
   ["a slow device still does background work itself", { urgency: "background" }, { deviceSpeed: "slow" }, { action: "run", target: "device", mode: "PREFER_ON_DEVICE" }],
   // Rule 7: no local model
   ["while the model downloads, the cloud is preferred", {}, { device: "downloading" }, { action: "run", target: "cloud", mode: "PREFER_IN_CLOUD", reason: "local-model-not-ready" }],
