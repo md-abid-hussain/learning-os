@@ -78,7 +78,7 @@ export function Component() {
           <p className="text-small text-ink-2">
             {courseId ? (
               <>
-                Sees the units of <Link to={`/course/${courseId}`} className="underline underline-offset-2">{course?.title ?? "this course"}</Link>
+                Sees the units of <Link to={`/course/${courseId}`} className="-my-3 inline-block py-3 underline underline-offset-2">{course?.title ?? "this course"}</Link>
               </>
             ) : (
               "Sees everything you have added"
