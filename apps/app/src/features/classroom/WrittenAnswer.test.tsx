@@ -60,4 +60,15 @@ describe("WrittenAnswer keyboard", () => {
     fireEvent.keyDown(write, { key: "ArrowLeft" });
     expect(type.getAttribute("aria-checked")).toBe("true");
   });
+  it("says how much room is left near the limit, and when it is reached", () => {
+    render(<Harness start={"a".repeat(7300)} />);
+    expect(screen.getByRole("status").textContent).toBe("700 characters left.");
+    fireEvent.change(screen.getByLabelText("Your answer"), { target: { value: "a".repeat(8000) } });
+    expect(screen.getByRole("status").textContent).toBe("That is the longest answer that can be kept.");
+    expect((screen.getByLabelText("Your answer") as HTMLTextAreaElement).maxLength).toBe(8000);
+  });
+  it("shows no notice for a short answer", () => {
+    render(<Harness start="short" />);
+    expect(screen.queryByRole("status")).toBeNull();
+  });
 });

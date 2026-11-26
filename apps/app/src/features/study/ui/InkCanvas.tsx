@@ -168,30 +168,30 @@ export function InkCanvas({ initial, onChange, disabled = false, onTypeInstead, 
   return (
     <div className={cn("space-y-2", className)} onKeyDown={toolbarKeys}>
       <div role="toolbar" aria-label="Ink tools" className="flex flex-wrap items-center gap-1.5">
-        <Button type="button" size="sm" variant={tool === "pen" ? "default" : "outline"} aria-pressed={tool === "pen"} disabled={disabled} onClick={() => setTool("pen")} className="pointer-coarse:h-11 pointer-coarse:min-w-11">
+        <Button type="button" size="sm" variant={tool === "pen" ? "default" : "outline"} aria-pressed={tool === "pen"} disabled={disabled} onClick={() => setTool("pen")} className="pointer-coarse:h-11 pointer-coarse:min-w-11 max-sm:px-2">
           <PenLine aria-hidden />
-          Pen (P)
+          <span className="max-sm:sr-only">Pen (P)</span>
         </Button>
-        <Button type="button" size="sm" variant={tool === "eraser" ? "default" : "outline"} aria-pressed={tool === "eraser"} disabled={disabled} onClick={() => setTool("eraser")} className="pointer-coarse:h-11 pointer-coarse:min-w-11">
+        <Button type="button" size="sm" variant={tool === "eraser" ? "default" : "outline"} aria-pressed={tool === "eraser"} disabled={disabled} onClick={() => setTool("eraser")} className="pointer-coarse:h-11 pointer-coarse:min-w-11 max-sm:px-2">
           <Eraser aria-hidden />
-          Eraser (E)
+          <span className="max-sm:sr-only">Eraser (E)</span>
         </Button>
-        <Button type="button" size="sm" variant="outline" disabled={!canUndo} onClick={() => dispatch({ type: "undo" })} className="pointer-coarse:h-11 pointer-coarse:min-w-11">
+        <Button type="button" size="sm" variant="outline" disabled={!canUndo} onClick={() => dispatch({ type: "undo" })} className="pointer-coarse:h-11 pointer-coarse:min-w-11 max-sm:px-2">
           <Undo2 aria-hidden />
-          Undo
+          <span className="max-sm:sr-only">Undo</span>
         </Button>
-        <Button type="button" size="sm" variant="outline" disabled={!canRedo} onClick={() => dispatch({ type: "redo" })} className="pointer-coarse:h-11 pointer-coarse:min-w-11">
+        <Button type="button" size="sm" variant="outline" disabled={!canRedo} onClick={() => dispatch({ type: "redo" })} className="pointer-coarse:h-11 pointer-coarse:min-w-11 max-sm:px-2">
           <Redo2 aria-hidden />
-          Redo
+          <span className="max-sm:sr-only">Redo</span>
         </Button>
-        <Button type="button" size="sm" variant="outline" disabled={disabled || !written} onClick={() => dispatch({ type: "clear" })} className="pointer-coarse:h-11 pointer-coarse:min-w-11">
+        <Button type="button" size="sm" variant="outline" disabled={disabled || !written} onClick={() => dispatch({ type: "clear" })} className="pointer-coarse:h-11 pointer-coarse:min-w-11 max-sm:px-2">
           <Trash2 aria-hidden />
-          Clear
+          <span className="max-sm:sr-only">Clear</span>
         </Button>
         {onTypeInstead && (
-          <Button type="button" size="sm" variant="ghost" onClick={onTypeInstead} className="ml-auto">
+          <Button type="button" size="sm" variant="ghost" onClick={onTypeInstead} className="ml-auto max-sm:px-2">
             <Keyboard aria-hidden />
-            Type instead
+            <span className="max-sm:sr-only">Type instead</span>
           </Button>
         )}
       </div>

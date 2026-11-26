@@ -38,6 +38,7 @@ export function Component() {
   const [params, setParams] = useSearchParams();
   const tab = params.get("tab") === "courses" ? "courses" : "sources";
   const [adding, setAdding] = useState(false);
+  const sourceCount = useLiveQuery(() => db.sources.count(), []);
 
   return (
     <div className="flex flex-col gap-8">
@@ -53,9 +54,12 @@ export function Component() {
             </Link>
           </Button>
         ) : (
-          <Button onClick={() => setAdding(true)}>
-            <Plus aria-hidden="true" className="size-4" /> Add source
-          </Button>
+          // With no sources the empty state below carries the one Add source button.
+          (sourceCount ?? 0) > 0 && (
+            <Button onClick={() => setAdding(true)}>
+              <Plus aria-hidden="true" className="size-4" /> Add source
+            </Button>
+          )
         )}
       </Reveal>
 
@@ -78,7 +82,7 @@ export function Component() {
         ))}
       </div>
 
-      {tab === "sources" ? <Sources /> : <Courses />}
+      {tab === "sources" ? <Sources onAdd={() => setAdding(true)} /> : <Courses />}
       <AddSourceSheet open={adding} onOpenChange={setAdding} />
     </div>
   );
@@ -106,7 +110,7 @@ function Courses() {
   );
 }
 
-function Sources() {
+function Sources({ onAdd }: { onAdd: () => void }) {
   const sources = useLiveQuery(() => db.sources.orderBy("createdAt").reverse().toArray(), []);
   const active = useActiveJobs() ?? [];
   const recent = useRecentJobs() ?? [];
@@ -118,6 +122,9 @@ function Sources() {
       <div className="flex flex-col items-start gap-2 rounded-card border border-dashed border-line p-6">
         <h2 className="font-serif text-h3">No sources yet</h2>
         <p className="max-w-[520px] text-small text-ink-2">Notes, files, web pages and searches are indexed on this device. Ask across all of them, with citations.</p>
+        <Button size="sm" onClick={onAdd}>
+          <Plus aria-hidden="true" className="size-4" /> Add source
+        </Button>
       </div>
     );
   }

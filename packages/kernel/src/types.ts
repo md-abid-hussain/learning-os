@@ -187,6 +187,8 @@ export type RouteReason =
   | "escalated-low-confidence"
   /** Moved to the cloud: the device had not produced a first word within its time limit. */
   | "escalated-no-first-word"
+  /** Moved to the cloud: the device could not start a model session, twice. */
+  | "escalated-device-start"
   /** Moved to the device: the cloud call failed (sign-in or App Check, quota, a server error, the network) and the device could answer. */
   | "cloud-failed";
 

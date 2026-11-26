@@ -3630,7 +3630,7 @@ Route `/study/:unit/learn/:concept/teach-back`. Overline "Teach it back"; the pr
 
 ### S8.12 Jobs tray and Settings
 
-**Jobs tray** (top bar): a button with a running count; a sheet "Running and waiting" (each job: title, chip Cloud / Device / Auto, a progress bar named by the job, "Retry <job>" when failed); "Last 24 hours"; empty: "Nothing running right now. Building a course or importing a source shows up here." Opened from a button; closing returns focus to it.
+**Jobs tray** (top bar): a button with a running count; a sheet "Running and waiting" (each job: title, chip Cloud / Device / Auto, a progress bar named by the job, "Retry <job>" when failed); "Stopped" (failed jobs, in view, with Retry) and "Finished, last 24 h (n)" (done and cancelled, collapsed by default); one short intro line ("Runs while the app is open. If you close it, it carries on from where it stopped."); empty: "Nothing running. Builds and imports show up here." On a phone the button is an icon with the running count. Opened from a button; closing returns focus to it. A unit being built shows the named steps (Study brief, Outline, Sections n of m, Diagrams, Saving) on its course card (design system 5.4).
 
 **Settings** (`/settings`): Motion (Full: "Springs, reveals, the route beam and streamed text."; Reduced: "Short fades only. No movement, blur or loops."; Off: "Everything appears at once."; "Your system asks for reduced motion, so Learning OS is using <level> motion."), Theme (light, dark), Account ("You are using a guest session. Your work stays on this device." with a "Sign in to keep it" link for a guest / "Signed in." / "Firebase is not configured for this build, so everything stays on this device."), About ("See the welcome page again").
 
