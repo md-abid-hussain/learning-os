@@ -50,7 +50,7 @@ export function AccountMenu() {
     <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger
         aria-label={`Account menu, ${who}`}
-        className="grid size-10 place-items-center rounded-full bg-surface-2 text-ink-2 transition-colors hover:text-ink"
+        className="grid size-11 shrink-0 place-items-center rounded-full bg-surface-2 text-ink-2 transition-colors hover:text-ink"
       >
         <UserRound aria-hidden="true" className="size-5" />
       </DropdownMenu.Trigger>
