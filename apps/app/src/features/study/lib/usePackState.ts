@@ -23,20 +23,23 @@ export function usePackState(packId: string, deps: StudyDeps) {
   const outside = useRef(0);
   /** Counts events this screen wrote. A reload that began before one may have read the log without it, so its result is dropped. */
   const localWrites = useRef(0);
+  /** Numbers the reloads in the order they start; only the newest may show its result (an older read can finish last). */
+  const reloadSeq = useRef(0);
 
   useEffect(() => {
     let live = true;
     const reload = async (): Promise<void> => {
       const writes = localWrites.current;
+      const seq = ++reloadSeq.current;
       try {
         const state = await loadStudyState(packId, deps);
-        if (!live) return;
+        if (!live || seq !== reloadSeq.current) return; // a newer reload has started: its read is the later one
         // An event was written here while this was reading: the read may be older than it. Read again rather than show less.
         if (localWrites.current !== writes) return reload();
         latest.current = state;
         setLoad({ packId, load: { status: "ready", state } });
       } catch {
-        if (live) setLoad({ packId, load: { status: "error", state: null } });
+        if (live && seq === reloadSeq.current) setLoad({ packId, load: { status: "error", state: null } });
       }
     };
     latest.current = null;
