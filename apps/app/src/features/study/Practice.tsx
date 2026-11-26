@@ -267,7 +267,29 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
         </div>
 
         {question.type === "mcq" && question.options && (
-          <div role="radiogroup" aria-label="Answers" className="mt-5 flex flex-col gap-2">
+          <div
+            role="radiogroup"
+            aria-label="Answers"
+            className="mt-5 flex flex-col gap-2"
+            onKeyDown={(e) => {
+              // The radio-group pattern (S3.5): one tab stop, arrows move and choose, A to D choose directly, Enter checks.
+              if (locked || e.ctrlKey || e.metaKey || e.altKey) return;
+              const options = question.options!;
+              const at = Math.max(0, options.findIndex((x) => x === choice));
+              const move = (to: number) => {
+                e.preventDefault();
+                setChoice(options[to]!);
+                e.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[to]?.focus();
+              };
+              if (e.key === "ArrowDown" || e.key === "ArrowRight") move((at + 1) % options.length);
+              else if (e.key === "ArrowUp" || e.key === "ArrowLeft") move((at - 1 + options.length) % options.length);
+              else if (/^[a-d]$/i.test(e.key) && e.key.toLowerCase().charCodeAt(0) - 97 < options.length) move(e.key.toLowerCase().charCodeAt(0) - 97);
+              else if (e.key === "Enter" && choice !== null) {
+                e.preventDefault();
+                void check();
+              }
+            }}
+          >
             {question.options.map((o, i) => {
               const right = locked && o === question.answer;
               const wrong = locked && choice === o && o !== question.answer;
@@ -277,6 +299,7 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
                   type="button"
                   role="radio"
                   aria-checked={choice === o}
+                  tabIndex={choice === o || (choice === null && i === 0) ? 0 : -1}
                   disabled={locked}
                   onClick={() => setChoice(o)}
                   className={cn(

@@ -31,10 +31,10 @@ export function Component() {
       <Reveal as="header" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="font-serif text-h2 sm:text-h1">Today</h1>
-          <Link to="/study/progress" className="ml-auto inline-flex h-10 items-center rounded-full border border-line px-4 text-small font-medium hover:bg-surface-2">
+          <Link to="/study/progress" className="ml-auto inline-flex h-10 items-center [@media(pointer:coarse)]:h-11 rounded-full border border-line px-4 text-small font-medium hover:bg-surface-2">
             Progress
           </Link>
-          <Link to="/notes" className="inline-flex h-10 items-center rounded-full border border-line px-4 text-small font-medium hover:bg-surface-2">
+          <Link to="/notes" className="inline-flex h-10 items-center [@media(pointer:coarse)]:h-11 rounded-full border border-line px-4 text-small font-medium hover:bg-surface-2">
             Notes
           </Link>
           {plan.streak.current > 0 && (
@@ -52,7 +52,7 @@ export function Component() {
         </p>
         {plan.rows.length > 0 && plan.reasons.length > 0 && (
           <details className="group text-small text-ink-2">
-            <summary className="w-fit cursor-pointer rounded-sm py-1 font-medium text-ink hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Why this plan?</summary>
+            <summary className="w-fit cursor-pointer rounded-sm py-1 font-medium text-ink hover:underline [@media(pointer:coarse)]:py-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Why this plan?</summary>
             <ul className="mt-1 flex list-disc flex-col gap-1 pl-5">
               {plan.reasons.map((reason) => (
                 <li key={reason}>{reason}</li>
@@ -80,7 +80,7 @@ export function Component() {
                   </span>
                 </Link>
                 {row.listenTo && (
-                  <Link to={row.listenTo} aria-label={`Listen to ${row.concept?.title ?? "this concept"}`} title="Listen" className="mr-3 mt-3 grid size-10 shrink-0 place-items-center rounded-full border sm:mt-0 border-line text-ink-2 transition-colors hover:bg-surface hover:text-ink">
+                  <Link to={row.listenTo} aria-label={`Listen to ${row.concept?.title ?? "this concept"}`} title="Listen" className="mr-3 mt-3 grid size-10 [@media(pointer:coarse)]:size-11 shrink-0 place-items-center rounded-full border sm:mt-0 border-line text-ink-2 transition-colors hover:bg-surface hover:text-ink">
                     <Headphones aria-hidden="true" className="size-4" />
                   </Link>
                 )}
