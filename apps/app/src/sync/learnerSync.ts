@@ -128,11 +128,14 @@ function startRounds(db: Firestore, uid: string, onController: (controller: Sync
         recordsFailed = records.failed;
         if (records.failed > 0) result.downloadError ??= records.error;
       } else recordsFailed = 1; // not this person's Personal database open: its records were not sent, so they cannot be counted as uploaded
-      onRound({ result, recordsFailed });
+      if (running?.uid === uid) onRound({ result, recordsFailed });
       return result;
     },
     isOnline: () => navigator.onLine,
-    setState: setSyncState,
+    // A round still running for a person who has since signed out (or been replaced) must not speak for the new one.
+    setState: (state) => {
+      if (running?.uid === uid) setSyncState(state);
+    },
   });
   onController(controller);
 

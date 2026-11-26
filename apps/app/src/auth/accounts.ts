@@ -1,21 +1,49 @@
 import { personalWorkspaceId, splitStateDocId, stateDocId } from "@learning-os/schema";
-import Dexie from "dexie";
+import Dexie, { type IndexableType } from "dexie";
 import { LearningOsDB } from "@/data/db";
 import { dbNameForUid, deviceOwner, forgetDb, setDeviceOwner, type DeviceOwner } from "@/data/device";
 import { getExamStore } from "@/features/classroom/exam/local";
-import { learnerStorage } from "@/features/study/lib/store";
+import { forgetLearnerStorage, learnerStorage } from "@/features/study/lib/store";
 import { storage } from "@/kernel/storage";
 
 /** Tables that carry the learner's own work. Jobs and build checkpoints belong to the session that made them and are not carried over. */
 const WORK_TABLES = ["kv", "courses", "packs", "sources", "passages", "sourceTexts", "threads", "messages", "notes"] as const;
 
-/** Copy a person's work from one device database to another. Putting a row twice changes nothing, so a retry is safe. */
+/** Tables whose rows say when they last changed: the newer copy of a row wins. The others have no change time; their ids are random, so the same id on both sides is the same row. */
+const DATED_TABLES = new Set<string>(["kv", "courses", "packs", "threads"]);
+
+/**
+ * The row to keep when both databases have it: for a dated table the newer one (`updatedAt`), and the account's own on a tie; for
+ * an undated table (sources, passages, a source's text, messages: written once, same id means same thing) the account's own.
+ * Pure, so it can be checked on its own.
+ */
+export function keepRow<T extends { updatedAt?: unknown }>(table: string, existing: T | undefined, incoming: T): T {
+  if (existing === undefined) return incoming;
+  if (!DATED_TABLES.has(table)) return existing;
+  const a = typeof existing.updatedAt === "number" ? existing.updatedAt : -Infinity;
+  const b = typeof incoming.updatedAt === "number" ? incoming.updatedAt : -Infinity;
+  return b > a ? incoming : existing;
+}
+
+/**
+ * Bring a person's work from one device database into another. When the target already has a row (an account that has been
+ * used on this device), the rows are merged (`keepRow`), so the account's newer work is never overwritten by an older guest
+ * copy. Writing the same rows twice changes nothing, so a retry is safe.
+ */
 export async function copyWork(from: LearningOsDB, to: LearningOsDB): Promise<number> {
   let rows = 0;
   for (const name of WORK_TABLES) {
-    const all = await (from[name] as Dexie.Table).toArray();
+    const source = from[name] as Dexie.Table;
+    const target = to[name] as Dexie.Table;
+    const all = await source.toArray();
+    if (all.length === 0) continue;
+    // The keys are read from the rows themselves (every work table keeps its key inside the row), so they always line up.
+    const keyPath = source.schema.primKey.keyPath as string;
+    const keys = all.map((row) => (row as Record<string, unknown>)[keyPath] as IndexableType);
+    const have = await target.bulkGet(keys);
     // The seed marker travels with the data: a signed-in account must not be re-seeded with the samples it already has.
-    if (all.length > 0) await (to[name] as Dexie.Table).bulkPut(all);
+    const chosen = all.filter((row, i) => keepRow(name, have[i] as { updatedAt?: unknown } | undefined, row as { updatedAt?: unknown }) === row);
+    if (chosen.length > 0) await target.bulkPut(chosen);
     rows += all.length;
   }
   return rows;
@@ -41,6 +69,14 @@ export async function copyStudyEvents(guestUid: string, uid: string, packIds: re
 export async function deleteDeviceData(owner: DeviceOwner, dbName: string): Promise<void> {
   await Dexie.delete(dbName).catch(() => undefined);
   await learnerStorage(owner.uid).db.delete().catch(() => undefined);
+  // The open handle belonged to a database that is gone: the next use opens a fresh one instead of reusing it.
+  forgetLearnerStorage(owner.uid);
+}
+
+/** Whether signing in `user` will bring a guest's work into an account (a copy that takes a moment and can fail). */
+export function willMoveGuestWork(user: { uid: string; isAnonymous: boolean }): boolean {
+  const owner = deviceOwner();
+  return Boolean(owner && owner.guest && owner.uid !== user.uid && !user.isAnonymous);
 }
 
 /** Drawings, drafts and levels written before they were kept per person: their keys name no one, so they belong to no one. Removed. */
@@ -117,6 +153,8 @@ export async function removeDeviceData(uid: string, openDb?: LearningOsDB): Prom
   openDb?.close();
   const { own, workspaces } = await databasesOf(uid);
   const names = new Set([...own, ...workspaces]);
+  // Close the cached handle first, so no open connection holds up the delete.
+  forgetLearnerStorage(uid);
   for (const name of names) await Dexie.delete(name).catch(() => undefined);
   await getExamStore().removeAttempts(uid).catch(() => undefined);
   try {

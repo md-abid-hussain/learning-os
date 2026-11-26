@@ -1,5 +1,5 @@
 import Dexie from "dexie";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { LearningOsDB } from "@/data/db";
 import { BASE_DB, activeDbName, dbNameFor, deviceOwner, setDeviceOwner } from "@/data/device";
 import { learnerStorage } from "@/features/study/lib/store";
@@ -212,5 +212,76 @@ describe("what removing would lose for good", () => {
     expect(localStorage.getItem("learningOs.ink.v1.test.w~t~u7.q")).toBeNull();
     expect(localStorage.getItem("learning-os:workspace:u7")).toBeNull();
     expect(localStorage.getItem("learning-os:workspace:u8")).toBe("{}");
+  });
+});
+
+describe("bringing a guest's work into an account that already has some (MD-416)", () => {
+  it("keepRow: always one of the two; a dated row keeps the newer (the account's on a tie); an undated one keeps the account's", async () => {
+    const fc = (await import("fast-check")).default;
+    const { keepRow } = await import("./accounts");
+    const row = fc.record({ updatedAt: fc.option(fc.integer({ min: 0, max: 1e9 }), { nil: undefined }), v: fc.string() });
+    fc.assert(
+      fc.property(fc.constantFrom("kv", "courses", "packs", "threads", "sources", "passages", "sourceTexts", "messages"), fc.option(row, { nil: undefined }), row, (table, existing, incoming) => {
+        const kept = keepRow(table, existing, incoming);
+        if (existing === undefined) return kept === incoming;
+        expect([existing, incoming]).toContain(kept);
+        if (!["kv", "courses", "packs", "threads"].includes(table)) return kept === existing;
+        const a = existing.updatedAt ?? -Infinity;
+        const b = incoming.updatedAt ?? -Infinity;
+        // Never keeps the older one; a tie keeps what the account had.
+        return b > a ? kept === incoming : kept === existing;
+      }),
+    );
+  });
+
+  it("merging is idempotent: bringing the same work in twice gives the same database", async () => {
+    const fc = (await import("fast-check")).default;
+    const { keepRow } = await import("./accounts");
+    fc.assert(
+      fc.property(fc.integer(), fc.integer(), (x, y) => {
+        const a = { updatedAt: x };
+        const b = { updatedAt: y };
+        const once = keepRow("courses", a, b);
+        return keepRow("courses", once, b) === once;
+      }),
+    );
+  });
+
+  it("does not overwrite the account's newer rows, adds what it lacks, and keeps its own undated rows", async () => {
+    const { copyWork } = await import("./accounts");
+    const guest = new LearningOsDB("t-merge-guest");
+    const acct = new LearningOsDB("t-merge-acct");
+    const course = (id: string, title: string, updatedAt: number) => ({ id, title, tone: "device" as const, unitIndex: 1, unitCount: 1, unitTitle: "U", cardsDue: 0, weakConcepts: [], updatedAt });
+    await acct.courses.bulkPut([course("same-newer-in-account", "account", 20), course("same-newer-in-guest", "account", 10)]);
+    await guest.courses.bulkPut([course("same-newer-in-account", "guest", 10), course("same-newer-in-guest", "guest", 20), course("guest-only", "guest", 5)]);
+    await acct.sources.put({ id: "s1", kind: "note", title: "account's", keyTerms: [], passageCount: 0, status: "ready", createdAt: 1 });
+    await guest.sources.bulkPut([{ id: "s1", kind: "note", title: "guest's", keyTerms: [], passageCount: 0, status: "ready", createdAt: 2 }, { id: "s2", kind: "note", title: "guest only", keyTerms: [], passageCount: 0, status: "ready", createdAt: 2 }]);
+    await guest.kv.put({ key: "seed.sample.v1", value: true, updatedAt: 1 });
+    await copyWork(guest, acct);
+    expect((await acct.courses.get("same-newer-in-account"))?.title).toBe("account");
+    expect((await acct.courses.get("same-newer-in-guest"))?.title).toBe("guest");
+    expect((await acct.courses.get("guest-only"))?.title).toBe("guest");
+    expect((await acct.sources.get("s1"))?.title).toBe("account's");
+    expect((await acct.sources.get("s2"))?.title).toBe("guest only");
+    expect(await acct.kv.get("seed.sample.v1")).toBeTruthy();
+    // A retry changes nothing.
+    await copyWork(guest, acct);
+    expect((await acct.courses.get("same-newer-in-account"))?.title).toBe("account");
+    await guest.delete();
+    await acct.delete();
+  });
+
+  it("a failed copy leaves the guest's database, its owner record and its work as they were", async () => {
+    const { reconcileDevice } = await import("./accounts");
+    setDeviceOwner({ uid: "guestx", guest: true });
+    const db = new LearningOsDB("t-fail-guest");
+    await db.courses.put({ id: "c", title: "Guest work", tone: "device", unitIndex: 1, unitCount: 1, unitTitle: "U", cardsDue: 0, weakConcepts: [], updatedAt: 1 });
+    // The database fails while the work is being read (a full disk, a closed connection).
+    const failing = new Proxy(db, { get: (t, k) => (k === "packs" ? { toCollection: () => ({ primaryKeys: async () => Promise.reject(new Error("disk full")) }) } : Reflect.get(t, k)) });
+    await expect(reconcileDevice({ uid: "acct", isAnonymous: false }, failing)).rejects.toThrow("disk full");
+    expect(deviceOwner()).toEqual({ uid: "guestx", guest: true });
+    expect((await db.courses.get("c"))?.title).toBe("Guest work");
+    await db.delete();
+    await Dexie.delete(dbNameFor("acct"));
   });
 });

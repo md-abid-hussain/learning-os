@@ -1,4 +1,4 @@
-import { act, render } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
@@ -24,6 +24,7 @@ const h = vi.hoisted(() => {
     linkWithPopup: vi.fn(async () => undefined),
     reconcileDevice: vi.fn(async () => ({ change: "none" })),
     removeDeviceData: vi.fn(async () => undefined),
+    moving: { value: false },
     purgeLegacyPersonalKeys: vi.fn(),
     upload: { value: "ok" as string },
     onlyTab: { value: true as boolean | null },
@@ -59,7 +60,7 @@ vi.mock("firebase/auth", () => ({
 }));
 vi.mock("./firebase", () => ({ isConfigured: true, getServices: () => ({ auth: h.auth, db: h.firestore }) }));
 vi.mock("@/sync/learnerSync", () => ({ startLearnerSync: h.startLearnerSync, stopLearnerSync: h.stopLearnerSync, flushLearnerSync: h.flushLearnerSync, uploadEverythingNow: async () => h.upload.value }));
-vi.mock("./accounts", () => ({ reconcileDevice: h.reconcileDevice, removeDeviceData: h.removeDeviceData, purgeLegacyPersonalKeys: h.purgeLegacyPersonalKeys, whatWouldBeLost: async () => h.lost.value }));
+vi.mock("./accounts", () => ({ reconcileDevice: h.reconcileDevice, removeDeviceData: h.removeDeviceData, purgeLegacyPersonalKeys: h.purgeLegacyPersonalKeys, whatWouldBeLost: async () => h.lost.value, willMoveGuestWork: () => h.moving.value }));
 vi.mock("firebase/firestore", () => ({ terminate: h.terminate, clearIndexedDbPersistence: h.clearPersistence }));
 vi.mock("@/kernel/runtime", () => ({ clearSessionState: h.clearSessionState, onlyThisTab: async () => h.onlyTab.value, refreshDeviceStatus: vi.fn(async () => undefined), setSessionOwner: vi.fn() }));
 
@@ -80,6 +81,7 @@ beforeEach(() => {
   h.upload.value = "ok";
   h.onlyTab.value = true;
   h.lost.value = null;
+  h.moving.value = false;
   localStorage.clear();
 });
 
@@ -238,5 +240,30 @@ describe("email links", () => {
     expect(h.signInWithEmailLink).toHaveBeenCalledWith(h.auth, "a@b.c", "https://x/finish");
     h.signInWithEmailLink.mockRejectedValueOnce({ code: "auth/expired-action-code" });
     await expect(act(async () => api.completeEmailLink("https://x/finish", "a@b.c"))).rejects.toMatchObject({ failure: "expired" });
+  });
+});
+
+describe("bringing a guest's work into an account", () => {
+  it("holds the app while it runs, and on failure keeps the work and offers to try again", async () => {
+    h.moving.value = true;
+    let fail!: (e: unknown) => void;
+    h.reconcileDevice.mockImplementationOnce(() => new Promise((_, reject) => (fail = reject)));
+    render(<AuthProvider><p>the app</p></AuthProvider>);
+    await act(async () => h.fire(account));
+    expect(screen.queryByText("the app")).toBeNull();
+    expect(screen.getByRole("status").textContent).toMatch(/Bringing your work into your account/);
+    await act(async () => fail(new Error("disk full")));
+    expect(screen.getByRole("alert").textContent).toMatch(/still on this device/);
+    h.auth.currentUser = account;
+    h.reconcileDevice.mockResolvedValueOnce({ change: "none" });
+    await act(async () => screen.getByRole("button", { name: "Try again" }).click());
+    expect(h.reconcileDevice).toHaveBeenCalledTimes(2);
+    expect(screen.getByText("the app")).toBeTruthy();
+  });
+
+  it("does not hold the app when nothing is being moved", async () => {
+    render(<AuthProvider><p>the app</p></AuthProvider>);
+    await act(async () => h.fire(account));
+    expect(screen.getByText("the app")).toBeTruthy();
   });
 });
