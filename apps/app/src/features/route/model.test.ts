@@ -34,6 +34,7 @@ describe("wording", () => {
     expect(needsPhrase(["pdf", "tools.search"])).toBe("read a PDF and search the web");
     expect(needsPhrase(undefined)).toBeNull();
     expect(reasonSentence({ target: "cloud", reason: "needs-cloud-capability", needs: ["pdf"] })).toContain("read a PDF");
+    expect(reasonSentence({ target: "device", reason: "device-too-slow" })).toBe("Ran on this device because the cloud could not be used just then.");
   });
   it("says when the cloud call was retried", () => {
     const trace = { target: "cloud" as const, reason: "no-local-model" as const, retries: { count: 2, waitedMs: 9000 } };

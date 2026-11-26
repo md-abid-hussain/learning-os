@@ -281,6 +281,9 @@ describe("hint text", () => {
     expect(clean("Hint 2: Subtract 4 from both sides.")).toBe("Subtract 4 from both sides.");
     expect(clean("**Hint 1** - Think about inverse operations.")).toBe("Think about inverse operations.");
     expect(clean("\"Which operation undoes the + 4?\"")).toBe("Which operation undoes the + 4?");
+    expect(clean("**Hint 1:** Think about inverse operations.")).toBe("Think about inverse operations.");
+    expect(clean("Hint 3 of 3: Check by substituting.")).toBe("Check by substituting.");
+    expect(clean("## Hint 1 — Undo the addition first.")).toBe("Undo the addition first.");
     expect(clean("Hinting at the idea of balance")).toBe("Hinting at the idea of balance");
   });
 });

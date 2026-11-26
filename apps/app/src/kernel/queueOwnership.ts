@@ -104,5 +104,30 @@ export function createTabQueue(options: {
         removing.delete(id);
       }
     },
+    claim: async (id, now, leaseMs) => {
+      const store = options.store();
+      const mine = jobs.get(id);
+      if (!store?.jobs.claim) {
+        if (!mine || (mine.claimedAt !== undefined && now - mine.claimedAt < leaseMs)) return undefined;
+        const claimed = { ...mine, claimedAt: now };
+        jobs.set(id, claimed);
+        return claimed;
+      }
+      const claimed = await store.jobs.claim(id, now, leaseMs);
+      // The person changed while the claim was written: their job must not appear in the next person's list.
+      if (options.store() !== store) return undefined;
+      if (!claimed) {
+        // Gone from the device (another tab ran or cancelled it) or held by another tab.
+        if (!(await store.jobs.all()).some((row) => row.id === id) && !writing.has(id)) jobs.delete(id);
+        return undefined;
+      }
+      jobs.set(id, claimed);
+      return claimed;
+    },
+    release: async (id, attempts) => {
+      const mine = jobs.get(id);
+      if (mine) jobs.set(id, { ...mine, attempts, claimedAt: undefined });
+      await options.store()?.jobs.release?.(id, attempts);
+    },
   };
 }
