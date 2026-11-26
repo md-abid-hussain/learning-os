@@ -191,20 +191,20 @@ Model instances are created once per configuration (the SDK requires a separate 
 ```
 users/{uid}                              profile, settings, defaultWorkspaceId
 users/{uid}/devices/{deviceId}           capabilities (local model state), lastSeen
-users/{uid}/events/{sessionId}           append-only batch of study events for one session (≤ 300 events)
-users/{uid}/state/{packId}               derived snapshot: mastery per concept, card schedules, eventWatermark
+users/{uid}/events/{sessionId}           append-only batch of study events for one session (≤ 300 events); startedAt and endedAt (epoch ms); the id is the session id, 5–200 characters of letters, digits, `_` `.` `-`; created once, never rewritten
+users/{uid}/state/{workspaceId~packId}   the learner model's Snapshot (format 1): mastery per concept, card schedules, eventWatermark; rebuildable from the events, last writer wins
 users/{uid}/notes/{noteId}               personal notes and highlights (first app; the rebuilt app keeps them as `note` records below)
 users/{uid}/records/{kind~ref}           rebuilt app's own work, one JSON envelope each, last write wins: courses, packs, sources, passage chunks, tutor threads and messages, personal notes and highlights. Owner only; never written for a guest
 users/{uid}/usage/{yyyymmdd}             trace counters: device calls, cloud calls, token and cost estimates
 
-workspaces/{wid}                         name, type: personal|group|org, plan, policy, ownerUid
+workspaces/{wid}                         name, type: personal|group|org, plan, policy, ownerUid, closedAt? (a group or organisation workspace is closed, never deleted)
 workspaces/{wid}/members/{uid}           role: owner|admin|teacher|learner, batchIds[], inviteCode
-workspaces/{wid}/invites/{code}          role, batchIds[], expiresAt, maxUses, uses, disabled
+workspaces/{wid}/invites/{code}          role, batchIds[], expiresAt, maxUses, uses, disabled (Admin and Teacher invites are single-use)
 workspaces/{wid}/batches/{bid}           name, courseIds[]
 workspaces/{wid}/sources/{sid}           metadata + extracted outline (original file stays on the uploader's device)
 workspaces/{wid}/packs/{pid}             title, subjectProfile, level, language, currentVersion, visibility
-workspaces/{wid}/packs/{pid}/versions/{v}            manifest: concept index, counts, chunk list, checksum, publishedAt
-workspaces/{wid}/packs/{pid}/versions/{v}/chunks/{c} type: concepts|questions|examples|diagrams; payload (map or Bytes ≤ 900 KB)
+workspaces/{wid}/packs/{pid}/versions/{v}            manifest: concept index, counts, chunk list, checksum, status draft|published|retired, publishedAt, retiredAt?
+workspaces/{wid}/packs/{pid}/versions/{v}/chunks/{c} type: concepts|questions|examples|diagrams; payload as Bytes only (1 byte to 900 KB, UTF-8 JSON), bytes, checksum
 workspaces/{wid}/packs/{pid}/audio/{aid}              audio lesson: concept, mode, transcript lines, duration, checksum (made after publishing; see ADR-002 amendment)
 workspaces/{wid}/packs/{pid}/audio/{aid}/chunks/{c}   Opus-in-Ogg piece, Bytes ≤ 900 KB, at most 8
 workspaces/{wid}/assignments/{aid}       packId, version, batchIds[], dueAt
@@ -222,14 +222,20 @@ Design notes:
 - **Invites without a server.** The invite code is the document ID (128-bit random), so knowing it is the capability. A user may create their own member document only if it copies role and batches from a valid, unexpired invite; `getAfter()` checks that `uses` was incremented in the same batch.
 - **Packs are immutable per version.** Editing creates `versions/{v+1}`. Concept and question IDs are stable across versions so progress carries over.
 - **Chunks ≤ 900 KB** leave headroom under the 1 MiB document limit. Audio is stored as Firestore `Bytes` (no base64 overhead).
-- **Teacher-visible progress is a separate document** written by the learner's client, so rules can grant teachers read access to summaries without exposing the learner's private notes or raw event log.
+- **Teacher-visible progress is a separate document** written by the learner's client, so rules can grant teachers read access to summaries without exposing the learner's private notes or raw event log. It is the learner model's `ProgressSummary` plus the owner's `uid` and the write time `updatedAt`.
+- **Chunk payloads are Bytes only.** Only Bytes can have its size bounded in the security rules, so text chunks are UTF-8 JSON bytes (1 byte to 900 KB) with their real size and a SHA-256 checksum next to them.
+- **Versions are retired, not deleted.** An Owner or Admin can mark a published version `retired` so its chunks can be removed; the version document stays. A workspace is likewise closed (`closedAt`, set once by the Owner) and never deleted: after that nobody counts as a member.
+- **Staff invites are single-use.** An Admin or Teacher invite has `maxUses` 1; only Learner invites can be used more than once.
+- **Notes always live in the personal database.** A note or highlight made while a group workspace is open is written to the person's own `users/{uid}/records`, never to the group; notes made earlier in a group workspace move once.
+- **Writes under `users/{uid}` and sign-in (planned, MD-345).** Today only `records` requires a signed-in, non-guest account (a guest's work stays on the device). The plan is the same rule for every write under `users/{uid}`; until it is in the rules, treat the other paths as owner-only.
 
 ### 3.2 Learner state: event-sourced, local-first ([ADR-004](adr/ADR-004-event-sourced-learner-state.md))
 
 - Every interaction appends an event: `{id, ts, deviceId, packId, conceptId, questionId?, type, outcome, confidence, durationMs}`.
 - Events are written to an IndexedDB outbox first, then flushed in one document per session.
 - Mastery and flashcard schedules (FSRS) are **derived** by replaying events in `(ts, deviceId, id)` order. Replaying is deterministic, so two devices that studied offline converge to the same state after sync.
-- `users/{uid}/state/{packId}` is a cached snapshot with an `eventWatermark`; a device loads the snapshot and replays only newer sessions.
+- `users/{uid}/state/{workspaceId~packId}` is a cached snapshot with an `eventWatermark`; a device loads the snapshot and replays only newer sessions. Pack ids are only unique inside one workspace, so the document id carries both.
+- **Sync from any tab.** One tab at a time (the leader, by a Web Lock) talks to Firestore. A tab that is not the leader hands its sync, flush and upload to the leader and mirrors the leader's state, so work done in any open tab reaches the account.
 
 ### 3.3 Local storage and caching
 
@@ -246,9 +252,15 @@ Pack sync: on assignment or save, the client reads the version manifest, downloa
 
 ### 3.4 Job queue and rate limiting
 
-- Persistent queue in IndexedDB with states `queued → running → done | failed | cancelled`, idempotency key per job, and a Web Lock so only one tab runs jobs.
-- Token-bucket limiter per model class. On `429` or `503`: exponential backoff with jitter (2 s base, 60 s cap, 5 attempts), then the job is parked and surfaced to the user.
-- Pack builds are multi-step jobs with checkpointing after every step, so a closed tab resumes where it stopped.
+There are two queues. Background work (pack builds, source reads) is the **jobs runtime**: a persistent queue in IndexedDB with states `queued → running → done | failed | cancelled`, a caller-chosen id as the idempotency key, and a Web Lock so only one tab runs jobs. Pack builds are multi-step jobs with checkpointing after every step, so a closed tab resumes where it stopped. The rest of this section is the **Kernel's offline queue**: AI tasks that need the cloud and were asked for while offline.
+
+- **Pacing.** Token-bucket limiter per model class (its config is validated: a bucket that could never refill falls back to the default) plus a concurrency and per-minute pacer. On `429` or `503`: exponential backoff with jitter (2 s base, 60 s cap, 4 calls including the first), then the task is parked and surfaced to the user. A daily quota is not retried.
+- **Durable and per person.** Waiting tasks are rows in a database of the signed-in person's own (`learning-os-kernel-<uid>`), so they survive a restart and nobody else on the device can read or run them. Sign-out deletes that database, and so does a direct switch to another person. If the device cannot store the row (a private window, blocked site data) the task waits in memory and is shown as **not kept on this device**: it is lost if the tab closes.
+- **One run per task.** A drain claims a task before it runs it (a single IndexedDB transaction) with a 5-minute lease and the claimant's tab id. A claim whose tab no longer holds its tab lock is taken back at once; otherwise the lease runs out. The answer is handed to a screen only after the task has left the queue, so it is delivered at most once. A crash after the call but before the removal can repeat the cloud call, never the delivery. Tabs take turns under a per-person Web Lock; "running" is shown only while the tab holds it, and a tab gives up waiting for it after 10 minutes.
+- **Failure isolation.** One failing task never stops the others. A call that hangs is cut off after 3 minutes and releases the lock. A failure that says nothing about the task (offline, a dropped connection, a busy or failing server, a quota) keeps the task and its attempts; after 20 of those the next counts. A deterministic failure (a refusal, a bad request) or a timeout counts as an attempt, and after 3 the task is dropped with a notice.
+- **Cancel and person switch.** Cancelling a running task aborts its call and its answer is never delivered. A drain belongs to the person who started it: if they sign out or someone else signs in, it stops before every step and writes nothing, delivers nothing, records no trace and says nothing to the next person.
+- **Retention.** A waiting task is dropped after 14 days. One that holds a photo or a file is dropped after 1 day, with the notice "A photo waiting over a day was removed. Snap it again."
+- **Share meter.** The on-device counts of device and cloud runs are rebuilt from the person's stored traces after a restart, never below what is already counted.
 
 ### 3.5 Pack Builder pipeline
 
