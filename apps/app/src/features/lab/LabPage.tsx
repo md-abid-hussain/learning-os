@@ -29,12 +29,12 @@ export function Component() {
       </Reveal>
       <div role="tablist" aria-label="Lab" className="flex flex-wrap gap-1.5">
         {TABS.map((t) => (
-          <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setParams({ tab: t.id }, { replace: true })} className={cn("h-10 rounded-full px-4 text-small font-medium transition-colors", tab === t.id ? "bg-ink text-paper" : "border border-line hover:bg-surface-2")}>
+          <button key={t.id} id={`lab-tab-${t.id}`} type="button" role="tab" aria-selected={tab === t.id} aria-controls="lab-panel" tabIndex={tab === t.id ? 0 : -1} onClick={() => setParams({ tab: t.id }, { replace: true })} className={cn("h-10 rounded-full px-4 text-small font-medium transition-colors", tab === t.id ? "bg-ink text-paper" : "border border-line hover:bg-surface-2")}>
             {t.label}
           </button>
         ))}
       </div>
-      <div role="tabpanel">
+      <div role="tabpanel" id="lab-panel" aria-labelledby={`lab-tab-${tab}`}>
         {tab === "usage" && <UsageTab />}
         {tab === "compare" && <Compare />}
         {tab === "benchmark" && <Benchmark />}

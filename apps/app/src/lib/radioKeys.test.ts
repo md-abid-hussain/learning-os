@@ -49,4 +49,18 @@ describe("radio group arrow keys", () => {
     outside.dispatchEvent(e);
     expect(e.defaultPrevented).toBe(false);
   });
+
+  it("moves between tabs of a tab list the same way", () => {
+    off = installRadioKeys();
+    document.body.innerHTML = `<div role="tablist">${[0, 1, 2].map((i) => `<button type="button" role="tab" id="t${i}"></button>`).join("")}</div>`;
+    const tabs = [0, 1, 2].map((i) => document.getElementById(`t${i}`)!);
+    const clicked = vi.fn();
+    tabs.forEach((t) => t.addEventListener("click", () => clicked(t.id)));
+    tabs[0]!.focus();
+    press(tabs[0]!, "ArrowRight");
+    expect(document.activeElement).toBe(tabs[1]);
+    press(tabs[1]!, "End");
+    expect(document.activeElement).toBe(tabs[2]);
+    expect(clicked.mock.calls).toEqual([["t1"], ["t2"]]);
+  });
 });

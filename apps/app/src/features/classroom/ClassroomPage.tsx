@@ -178,7 +178,7 @@ export function Component() {
       {classes.length > 0 && (
         <div role="tablist" aria-label="Your classes" className="flex flex-wrap gap-1.5">
           {classes.map((c) => (
-            <button key={c.id} type="button" role="tab" aria-selected={current?.id === c.id} onClick={() => select(c.id)} className={cn("h-10 rounded-full px-4 text-small font-medium transition-colors", current?.id === c.id ? "bg-ink text-paper" : "border border-line hover:bg-surface-2")}>
+            <button key={c.id} id={`class-tab-${c.id}`} type="button" role="tab" aria-selected={current?.id === c.id} aria-controls="class-panel" tabIndex={current?.id === c.id ? 0 : -1} onClick={() => select(c.id)} className={cn("h-10 rounded-full px-4 text-small font-medium transition-colors", current?.id === c.id ? "bg-ink text-paper" : "border border-line hover:bg-surface-2")}>
               {c.name}
             </button>
           ))}
@@ -191,7 +191,11 @@ export function Component() {
           <p className="text-small text-ink-2">Start one below, or join with a link your teacher sent.</p>
         </div>
       )}
-      {current && <ClassBody key={current.id} cls={{ db, person, membership: current }} onLeft={reload} />}
+      {current && (
+        <div role="tabpanel" id="class-panel" aria-labelledby={`class-tab-${current.id}`}>
+          <ClassBody key={current.id} cls={{ db, person, membership: current }} onLeft={reload} />
+        </div>
+      )}
       <div className="grid max-w-[560px] gap-4">
         <NewClass onCreated={(id) => (reload(), select(id))} />
         <JoinByLink />
