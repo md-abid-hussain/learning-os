@@ -15,11 +15,11 @@ import {
 } from "firebase/auth";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { db } from "@/data/db";
-import { clearSessionState, refreshDeviceStatus, setSessionOwner } from "@/kernel/runtime";
+import { clearSessionState, getRuntimeState, refreshDeviceStatus, setSessionOwner } from "@/kernel/runtime";
 import { storage } from "@/kernel/storage";
 import { forgetJoin } from "./pendingJoin";
-import { reconcileDevice } from "./accounts";
-import { classify } from "./errors";
+import { purgeLegacyPersonalKeys, reconcileDevice, removeDeviceData } from "./accounts";
+import { AuthError, classify } from "./errors";
 import { flushLearnerSync, startLearnerSync, stopLearnerSync } from "@/sync/learnerSync";
 import { getServices, isConfigured } from "./firebase";
 
@@ -40,11 +40,17 @@ export interface AuthApi {
   sendEmailLink(email: string, options?: { keepGuestWork?: boolean }): Promise<void>;
   isEmailLink(href: string): boolean;
   storedEmail(): string | null;
+  /** Whether the link being opened was asked for from a guest who wants to keep their work. Remembered on this device when the link was sent: the link itself is never trusted for it. */
+  storedKeepGuestWork(): boolean;
+  /** Forget the address (and the keep-my-work choice) remembered for a link that cannot be finished. */
+  forgetEmailLink(): void;
   completeEmailLink(href: string, email: string, options?: { linkGuest?: boolean }): Promise<void>;
-  signOutUser(): Promise<void>;
+  /** With `removeData`, everything this person has on this device is removed after the last upload (it stays in their account). */
+  signOutUser(options?: { removeData?: boolean }): Promise<void>;
 }
 
 const EMAIL_KEY = "los.emailForSignIn";
+const EMAIL_KEEP_KEY = "los.emailKeepWork";
 const AuthContext = createContext<AuthApi | null>(null);
 
 /**
@@ -73,6 +79,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (r.change === "switched") location.reload();
         });
         setSessionOwner(next.uid);
+        purgeLegacyPersonalKeys();
         // Progress uploads for an account only. A guest stays on this device (it is copied across if they sign in).
         if (next.isAnonymous) stopLearnerSync();
         else startLearnerSync(services.db, next.uid);
@@ -137,12 +144,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         run(async () => {
           if (!auth) return;
           const url = new URL("/sign-in/finish", location.origin);
-          if (options?.keepGuestWork) url.searchParams.set("keep", "1");
           await sendSignInLinkToEmail(auth, email, { url: url.toString(), handleCodeInApp: true });
           storage.set(EMAIL_KEY, email);
+          // Kept here, not in the link: whoever opens a link cannot decide that a guest's work is merged into an account.
+          if (options?.keepGuestWork) storage.set(EMAIL_KEEP_KEY, "1");
+          else storage.remove(EMAIL_KEEP_KEY);
         }),
       isEmailLink: (href) => (auth ? isSignInWithEmailLink(auth, href) : false),
       storedEmail: () => storage.get(EMAIL_KEY),
+      storedKeepGuestWork: () => storage.get(EMAIL_KEEP_KEY) === "1",
+      forgetEmailLink: () => {
+        storage.remove(EMAIL_KEY);
+        storage.remove(EMAIL_KEEP_KEY);
+      },
       completeEmailLink: (href, email, options) =>
         run(async () => {
           if (!auth) return;
@@ -155,6 +169,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               if (classify(e).failure !== "exists") throw e;
               await signInWithCredential(auth, credential);
               storage.remove(EMAIL_KEY);
+              storage.remove(EMAIL_KEEP_KEY);
               return;
             }
             await refresh();
@@ -162,15 +177,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             await signInWithEmailLink(auth, email, href);
           }
           storage.remove(EMAIL_KEY);
+          storage.remove(EMAIL_KEEP_KEY);
         }),
-      signOutUser: () =>
+      signOutUser: (options) =>
         run(async () => {
           if (!auth) return;
           // The next person on this device gets their own database; a guest's is deleted when they are replaced.
           storage.remove(EMAIL_KEY);
+          storage.remove(EMAIL_KEEP_KEY);
           forgetJoin();
+          const leaving = auth.currentUser;
           // Upload the last of this person's progress first; a slow or failed upload stays on the device for the next sign-in.
           await flushLearnerSync();
+          if (options?.removeData && leaving && !leaving.isAnonymous) {
+            // Removing is only safe once their work is in their account: a round that left something behind (offline, refused) keeps it here.
+            if (getRuntimeState().sync !== "synced") throw new AuthError("unsynced");
+            // Nothing may reopen their databases while they are deleted: sync stops, the Kernel lets go of its store (and deletes it).
+            stopLearnerSync();
+            clearSessionState(leaving.uid);
+            await removeDeviceData(leaving.uid, db);
+            await signOut(auth);
+            // The page reads the databases it opened at load: start again from a clean one.
+            location.reload();
+            return;
+          }
           await signOut(auth);
         }),
     };

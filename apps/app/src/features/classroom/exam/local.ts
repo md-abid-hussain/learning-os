@@ -41,6 +41,8 @@ export interface ExamStore {
   getAttempt(workspaceId: string, testId: string, uid: string): Promise<Attempt | null>;
   putAttempt(attempt: Attempt): Promise<void>;
   listAttempts(workspaceId: string, uid: string): Promise<Attempt[]>;
+  /** Everything one person answered on this device (their attempts; the downloaded tests are the class's, not theirs). */
+  removeAttempts(uid: string): Promise<void>;
 }
 
 export const testKey = (workspaceId: string, testId: string) => `${workspaceId}~${testId}`;
@@ -72,6 +74,9 @@ export class MemoryExamStore implements ExamStore {
   }
   async listAttempts(workspaceId: string, uid: string) {
     return [...this.attempts.values()].filter((a) => a.workspaceId === workspaceId && a.uid === uid).map((a) => structuredClone(a));
+  }
+  async removeAttempts(uid: string) {
+    for (const [key, a] of this.attempts) if (a.uid === uid) this.attempts.delete(key);
   }
 }
 
@@ -106,6 +111,9 @@ export class DexieExamStore implements ExamStore {
   }
   listAttempts(workspaceId: string, uid: string) {
     return this.db.attempts.where("[workspaceId+uid]").equals([workspaceId, uid]).toArray();
+  }
+  async removeAttempts(uid: string) {
+    await this.db.attempts.filter((a) => a.uid === uid).delete();
   }
 }
 

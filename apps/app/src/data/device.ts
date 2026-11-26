@@ -86,6 +86,13 @@ export function setDeviceOwner(owner: DeviceOwner | null, dbName?: string): void
   if (dbName) storage.set(NAME_KEY, dbName);
 }
 
+/**
+ * A browser-storage key for something one person wrote (an unsent drawing, a draft explanation, a reading level): the signed-in
+ * person's uid is part of it, so two people on one browser never see each other's. Read when it is used (the owner is in
+ * storage, so this works before sign-in has finished); with nobody known yet it is the placeholder "-".
+ */
+export const personalKey = (prefix: string, ...parts: string[]): string => `${prefix}.${deviceOwner()?.uid ?? "-"}.${parts.join(".")}`;
+
 export const dbNameFor = (uid: string): string => `${BASE_DB}-${uid}`;
 
 /** The database a person already has on this device, or the one they will get. */

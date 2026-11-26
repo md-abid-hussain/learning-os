@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router";
 import { Reveal } from "@/components/fx";
 import { Button } from "@/components/ui/button";
 import { AuthError, useAuth } from "@/auth/AuthProvider";
+import { AUTH_WORDS } from "@/auth/errors";
 import { takeAfterSignIn } from "@/auth/pendingJoin";
 import { useRuntime } from "@/kernel/runtime";
 import { useTitle } from "@/lib/useTitle";
@@ -11,14 +12,6 @@ import { GoogleMark } from "./GoogleMark";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-const WORDS: Record<AuthError["failure"], string> = {
-  cancelled: "Sign-in was closed before it finished.",
-  expired: "That link has expired. Ask for a new one.",
-  "wrong-address": "That is not the address the link was sent to.",
-  exists: "That account already exists. Sign in with it instead.",
-  offline: "You are offline. Signing in needs the internet.",
-  other: "That did not work. Try again.",
-};
 
 /**
  * Sign in or make an account. A guest keeps their work either way: "Keep my work" upgrades the same account, and signing in
@@ -64,7 +57,7 @@ export function Component() {
     try {
       await work();
     } catch (e) {
-      if (!(e instanceof AuthError && e.failure === "cancelled")) setError(WORDS[e instanceof AuthError ? e.failure : "other"]);
+      if (!(e instanceof AuthError && e.failure === "cancelled")) setError(AUTH_WORDS[e instanceof AuthError ? e.failure : "other"]);
     } finally {
       setBusy(false);
     }
