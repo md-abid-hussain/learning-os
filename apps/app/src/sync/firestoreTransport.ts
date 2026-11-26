@@ -71,6 +71,13 @@ export interface FirestoreTransportOptions {
   onWorkspaceDenied?(workspaceId: string): void;
   /** Refusals in a row, with the pack present in the class, before `onWorkspaceDenied`. Default 3. */
   dropAfterDenials?: number;
+  /**
+   * Where refused-session counts are kept between page loads (a set-aside session stays set aside after a restart, and is tried
+   * again after `quarantineRetryMs`). Without it they are kept in memory only.
+   */
+  quarantineStore?: { load(): Record<string, { attempts: number; at: number }>; save(value: Record<string, { attempts: number; at: number }>): void };
+  /** How long a set-aside session waits before it is tried again. Default 24 hours. */
+  quarantineRetryMs?: number;
   /** Clock for the stuck-write expiry; tests replace it. */
   now?(): number;
 }
@@ -129,7 +136,27 @@ export function createFirestoreTransport(options: FirestoreTransportOptions): Sy
   // A write is dropped from these when it settles, or when it has been pending for `stuckAfterMs` (then it is issued again).
   const uploads = new Map<string, { promise: Promise<void>; since: number }>();
   const summaryWrites = new Map<string, { since: number }>();
+  /** Refusals per session with no identical copy on the server, and when the last one was (kept between page loads when a store is given). */
   const conflicts = new Map<string, number>();
+  const conflictAt = new Map<string, number>();
+  const retryMs = options.quarantineRetryMs ?? 24 * 3_600_000;
+  try {
+    for (const [id, v] of Object.entries(options.quarantineStore?.load() ?? {})) {
+      if (typeof v?.attempts === "number" && typeof v?.at === "number") {
+        conflicts.set(id, v.attempts);
+        conflictAt.set(id, v.at);
+      }
+    }
+  } catch {
+    // A damaged store is the same as none.
+  }
+  const saveConflicts = () => {
+    try {
+      options.quarantineStore?.save(Object.fromEntries([...conflicts].map(([id, attempts]) => [id, { attempts, at: conflictAt.get(id) ?? 0 }])));
+    } catch {
+      // Kept in memory for this page load.
+    }
+  };
 
   /** The rules refuse a second create of a session document. If it exists with the same events, an earlier try succeeded. */
   async function alreadyUploaded(session: SessionBatch): Promise<boolean> {
@@ -166,6 +193,8 @@ export function createFirestoreTransport(options: FirestoreTransportOptions): Sy
       if (!same) {
         const attempts = (conflicts.get(session.id) ?? 0) + 1;
         conflicts.set(session.id, attempts);
+        conflictAt.set(session.id, now());
+        saveConflicts();
         if (attempts >= maxConflicts) options.onQuarantined?.({ sessionId: session.id, attempts });
         throw new SyncError("conflict", `Session ${session.id} was refused and no identical copy exists.`, { cause: error });
       }
@@ -173,14 +202,26 @@ export function createFirestoreTransport(options: FirestoreTransportOptions): Sy
   }
 
   /**
-   * True when the server says the pack has no document in the workspace, or refuses to let this learner read it (the rules
-   * refuse a read of a document that does not exist); any other failure of the check (offline, timeout) counts as "not missing".
+   * True when this learner is a member of the workspace and the server says the pack has no document there, or refuses the read
+   * (the rules refuse a read of a document that does not exist). Anything else (not a member, membership unreadable, offline,
+   * timeout, an App Check failure) counts as "not missing": the refusal is a real fault.
    */
   async function packMissing(workspaceId: string, packId: string): Promise<boolean> {
+    let absent: boolean;
     try {
-      return !(await withTimeout(getDocFromServer(doc(db, "workspaces", workspaceId, "packs", packId)), timeoutMs)).exists();
+      absent = !(await withTimeout(getDocFromServer(doc(db, "workspaces", workspaceId, "packs", packId)), timeoutMs)).exists();
     } catch (error) {
-      return codeOf(error) === "permission-denied";
+      if (codeOf(error) !== "permission-denied") return false;
+      absent = true;
+    }
+    if (!absent) return false;
+    // The rules refuse the read of a pack that is not there, but they refuse it for a non-member too, and an App Check or sign-in
+    // failure looks the same. Only a person who is a member of the workspace has "no such pack there yet"; for anyone else, or
+    // when membership cannot be read, the refusal is a real fault and is reported (not hidden as "nothing to report to").
+    try {
+      return (await withTimeout(getDocFromServer(doc(db, "workspaces", workspaceId, "members", uid)), timeoutMs)).exists();
+    } catch {
+      return false;
     }
   }
 
@@ -188,6 +229,12 @@ export function createFirestoreTransport(options: FirestoreTransportOptions): Sy
     uploadSession(session) {
       // Retried while the first try is still queued: wait for that one instead of queueing the same write again.
       // A refused session that keeps being refused stays sealed on this device but is no longer tried every round.
+      if ((conflicts.get(session.id) ?? 0) >= maxConflicts && now() - (conflictAt.get(session.id) ?? 0) >= retryMs) {
+        // Set aside long enough: one more try (a fresh count, so a session still refused is set aside again after three more).
+        conflicts.delete(session.id);
+        conflictAt.delete(session.id);
+        saveConflicts();
+      }
       if ((conflicts.get(session.id) ?? 0) >= maxConflicts) {
         return Promise.reject(new SyncError("quarantined", `Session ${session.id} was refused ${maxConflicts} times and is set aside.`));
       }
