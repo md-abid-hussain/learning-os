@@ -12,8 +12,9 @@ import { db } from "@/data/db";
 import { CloudUnreachable } from "@/components/ui/cloud-unreachable";
 import { friendlyError, isCloudRefusal } from "@/jobs/labels";
 import { loadStudyState } from "@/features/study/lib/learner";
-import { conceptRows, continueTarget, packLevel, secureCount } from "@/features/study/lib/overview";
-import { conceptActionPath, packBase } from "@/features/study/lib/paths";
+import { UnitStartButton } from "@/features/study/ui/UnitStartButton";
+import { conceptRows, packLevel, secureCount } from "@/features/study/lib/overview";
+import { packBase } from "@/features/study/lib/paths";
 import { packKeyFor } from "@/features/study/lib/store";
 import { useStudyDeps, useUid } from "@/features/study/lib/useStudyDeps";
 import { useAllPacks } from "@/features/study/lib/usePacks";
@@ -124,7 +125,6 @@ export function Component() {
             const pack = units.find((u) => u.pack.id === item.packId)?.pack;
             const state = item.packId ? states[item.packId] : undefined;
             const rows = pack && state ? conceptRows(pack, state, now) : [];
-            const target = pack && state ? continueTarget(pack, state, now) : null;
             const job = jobs.find((j) => j.params.courseId === courseId && j.params.unitId === item.unit?.id);
             const status = item.unit?.status ?? "ready";
             return (
@@ -153,9 +153,7 @@ export function Component() {
                 <div className="mt-auto flex flex-wrap gap-3 pt-2">
                   {pack && (
                     <>
-                      <Button asChild>
-                        <Link to={target ? conceptActionPath(packBase(pack.id), target.action, target.conceptId) : packBase(pack.id)}>{target?.fresh === false ? "Continue" : "Start"}</Link>
-                      </Button>
+                      <UnitStartButton pack={pack} />
                       <Button variant="outline" asChild>
                         <Link to={packBase(pack.id)}>Overview</Link>
                       </Button>

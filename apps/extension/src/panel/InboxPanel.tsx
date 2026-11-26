@@ -8,6 +8,8 @@ const when = (at: number) => new Date(at).toLocaleString([], { month: "short", d
 /** The captures kept on this device. The app pulls them from here; the panel can still search and ask about any of them. */
 export function InboxPanel({ onOpen }: { onOpen: (id: string) => void }) {
   const [list, setList] = useState<Capture[] | null>(null);
+  /** The capture whose Remove was pressed once: the second press removes it, so a stray tap does not drop a page. */
+  const [armed, setArmed] = useState<string | null>(null);
 
   useEffect(() => {
     const refresh = () => void loadInbox().then(setList);
@@ -41,8 +43,13 @@ export function InboxPanel({ onOpen }: { onOpen: (id: string) => void }) {
             <a className="linkbutton" href={continueUrl(c.id)} target="_blank" rel="noreferrer">
               {c.handedOffAt ? "Open in the app" : "Continue in the app"}
             </a>
-            <button onClick={() => void updateInbox((l) => removeCapture(l, c.id))} aria-label={`Remove ${c.title}`}>
-              Remove
+            <button
+              className={armed === c.id ? "danger" : undefined}
+              onClick={() => (armed === c.id ? void updateInbox((l) => removeCapture(l, c.id)).then(() => setArmed(null)) : setArmed(c.id))}
+              onBlur={() => setArmed((now) => (now === c.id ? null : now))}
+              aria-label={armed === c.id ? `Sure? Remove ${c.title}` : `Remove ${c.title}`}
+            >
+              {armed === c.id ? "Sure? Remove" : "Remove"}
             </button>
           </div>
         </li>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { plainError } from "./plainError";
 import Markdown from "react-markdown";
 import { KernelError, runStructured, type DoneResult } from "@learning-os/kernel";
 import { PENDING_KEY, type PendingRequest } from "../request";
@@ -134,7 +135,7 @@ function Ask({ pending, device }: { pending: PendingRequest; device: DeviceStatu
       } catch (error) {
         const code = error instanceof KernelError ? error.code : "";
         if (!cloud && (code === "NEEDS_CLOUD_BUT_DEVICE_ONLY" || code === "NEEDS_LOCAL_MODEL")) return setRun({ state: "needs-cloud" });
-        setRun({ state: "error", message: error instanceof Error ? error.message : String(error) });
+        setRun({ state: "error", message: plainError(error) });
       }
     },
     [pending],

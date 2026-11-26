@@ -1,5 +1,6 @@
 import type { TutorMode } from "@learning-os/kernel";
 import type { Trace } from "@learning-os/kernel";
+import { CloudUnreachable } from "@/components/ui/cloud-unreachable";
 import { cloudDidNotAnswer } from "@/kernel/fallbackNote";
 import { ArrowUp, BookMarked, Check, ChevronDown, Globe, Headphones, RotateCw, Square, Trash2 } from "lucide-react";
 import { DropdownMenu, Popover } from "radix-ui";
@@ -171,7 +172,7 @@ export function Component() {
             )}
           </div>
         )}
-        {tutor.pending?.phase === "failed" && <p className="rounded-card border border-line p-4 text-danger">{tutor.pending.reason}</p>}
+        {tutor.pending?.phase === "failed" && (tutor.pending.cloud ? <CloudUnreachable works="Your library and the on-device tutor still work. Ask again when you like." /> : <p className="rounded-card border border-line p-4 text-danger">{tutor.pending.reason}</p>)}
         {/* The composer is sticky: stop scrolling above it, so the last answer and its actions are not hidden behind it. */}
         <div ref={end} className="scroll-mb-56 sm:scroll-mb-44" />
       </section>

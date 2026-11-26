@@ -9,6 +9,8 @@ import { CapturesWaiting } from "@/features/capture/CapturesWaiting";
 import { Omnibar } from "@/features/omnibar";
 import { useTitle } from "@/lib/useTitle";
 import { useSuggestions } from "./useSuggestions";
+import { useAllPacks } from "@/features/study/lib/usePacks";
+import { useUnitStart } from "@/features/study/lib/useUnitStart";
 import { openOmnibar } from "@/shell/omnibar";
 
 /**
@@ -46,6 +48,10 @@ export function Component() {
   const model = useHomeModel();
   const suggestions = useSuggestions(model?.suggestions ?? []);
   const next = model?.next ?? null;
+  // The same target as the course page's button: the unit's next step, not Today's queue.
+  const packs = useAllPacks();
+  const nextPack = next ? (packs ?? []).find((p) => p.row.courseId === next.course.id && p.row.unitIndex === next.course.unitIndex) ?? (packs ?? []).find((p) => p.row.courseId === next.course.id) : undefined;
+  const start = useUnitStart(nextPack?.pack);
 
   return (
     <div className="relative flex flex-col gap-7 sm:gap-8">
@@ -111,7 +117,7 @@ export function Component() {
                   ) : null}
                   <div className="mt-2 flex flex-wrap gap-3">
                     <Button asChild>
-                      <Link to="/study" aria-label={`Continue ${next.course.unitTitle}`}>Continue</Link>
+                      <Link to={start?.to ?? "/study"} aria-label={`${start?.label ?? "Continue"} ${next.course.unitTitle}`}>{start?.label ?? "Continue"}</Link>
                     </Button>
                     <Button variant="outline" asChild>
                       <Link to={`/course/${next.course.id}/tutor`}>Ask the tutor</Link>
