@@ -230,6 +230,7 @@ function startRounds(db: Firestore, uid: string, tokenReady: (() => Promise<bool
     }),
   };
   let tokenRetries = 0;
+  let stoppedRounds = false;
   let tokenRetryTimer: ReturnType<typeof setTimeout> | undefined;
   const controller = createSyncController({
     run: async ({ force }) => {
@@ -239,7 +240,7 @@ function startRounds(db: Firestore, uid: string, tokenReady: (() => Promise<bool
         else {
           // Try again in seconds, not at the next five-minute round: an upgraded account should not sit on refused writes.
           const wait = TOKEN_RETRY_MS[tokenRetries++];
-          if (wait !== undefined) {
+          if (wait !== undefined && !stoppedRounds) {
             clearTimeout(tokenRetryTimer);
             tokenRetryTimer = setTimeout(() => ask(), wait);
           }
@@ -296,6 +297,7 @@ function startRounds(db: Firestore, uid: string, tokenReady: (() => Promise<bool
   addEventListener("focus", onFocus);
   ask();
   return () => {
+    stoppedRounds = true;
     clearInterval(timer);
     clearTimeout(tokenRetryTimer);
     document.removeEventListener("visibilitychange", onVisibility);
