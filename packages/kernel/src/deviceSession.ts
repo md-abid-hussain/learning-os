@@ -13,7 +13,10 @@ export const DEVICE_SESSION_MESSAGE = "The model on this device could not start.
 export function isDeviceSessionError(error: unknown): boolean {
   if (typeof error !== "object" || error === null) return false;
   const { name, message } = error as { name?: unknown; message?: unknown };
-  return /unable to create a session/i.test(typeof message === "string" ? message : "") || (name === "InvalidStateError" && /session|model/i.test(typeof message === "string" ? message : ""));
+  const text = typeof message === "string" ? message : "";
+  // What Chrome throws when the model is busy: a refused session, or (seen on a model shared by several windows) an UnknownError whose
+  // message carries the model service's own code, "kErrorUnknown". Any other unknown error is not a busy model and is not matched.
+  return /unable to create a session/i.test(text) || (name === "InvalidStateError" && /session|model/i.test(text)) || (name === "UnknownError" && /kErrorUnknown/.test(text));
 }
 
 /** Thrown when the device could not start a session twice in a row. `message` is safe to show. */
