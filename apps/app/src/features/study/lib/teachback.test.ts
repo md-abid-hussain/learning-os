@@ -371,8 +371,12 @@ describe("a clear explanation of the argon pack's variables concept (MD-440 prob
   it("keeps every point covered that the model graded covered; the matcher does not demote them", async () => {
     const pack = (await import("../../../../../../samples/packs/linear-equations-argon.pack.json")).default as { concepts: { id: string; summary: string; explanations: { simple: string } }[] };
     const concept = pack.concepts.find((c) => c.id === "variables-and-algebraic-expressions")!;
-    const points = keyPointsOf(concept as never);
+    // The sample pack now ships authored key points; strip them to keep testing the derived ones an older pack gets.
+    const points = keyPointsOf({ ...concept, keyPoints: undefined } as never);
     expect(points).toHaveLength(6);
+    const authored = keyPointsOf(concept as never);
+    expect(authored.length).toBeGreaterThanOrEqual(3);
+    expect(authored.length).toBeLessThanOrEqual(5);
     const explanation = "A variable is a letter that stands for a number we do not know yet, and an algebraic expression combines variables, numbers and operations like 3x plus 2 without an equals sign.";
     const allCovered = teachBackSchemaFor(6).parse(JSON.parse(reply(Array(6).fill("covered") as Status[])));
     // Rubric of the check: the cap and the numeric rule never demote these, so "1 of 6" seen on Gemma was the device model's own judgement.
