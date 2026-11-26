@@ -21,6 +21,7 @@ import { markMcq, markNumeric, optionLetter } from "./lib/marking";
 import { packPassages } from "./lib/passages";
 import { buildSet } from "./lib/practiceSet";
 import { cardsPath } from "./lib/paths";
+import { restatesCriterion } from "./lib/gradeText";
 import { useGrader } from "./lib/useGrader";
 import { usePack } from "./PackLayout";
 import { useUid } from "./lib/useStudyDeps";
@@ -452,7 +453,12 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
                 <li key={c.id} className="flex gap-3 text-small">
                   <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
                   <span>
-                    <span className="font-medium">{STATUS_WORD[c.status]}</span> · {c.description} ({c.marks}/{c.available}). <span className="text-ink-2">{c.reason}</span>
+                    <span className="font-medium">{STATUS_WORD[c.status]}</span> · <Markdown inline>{c.description}</Markdown> ({c.marks}/{c.available}).{" "}
+                    {restatesCriterion(c.reason, c.description) ? null : (
+                      <span className="text-ink-2">
+                        <Markdown inline>{c.reason}</Markdown>
+                      </span>
+                    )}
                   </span>
                 </li>
               );
