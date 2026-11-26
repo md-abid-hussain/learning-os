@@ -8,6 +8,7 @@ export function Toaster() {
     <Sonner
       theme={theme}
       position="bottom-right"
+      closeButton
       toastOptions={{
         classNames: {
           toast: "!rounded-card !border !border-line !bg-surface !text-ink !shadow-float",
