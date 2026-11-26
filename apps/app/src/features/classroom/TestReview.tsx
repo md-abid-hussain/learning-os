@@ -25,8 +25,9 @@ export function Component() {
   const [params] = useSearchParams();
   const classId = params.get("c") ?? "";
   const { db } = usePerson();
-  const { user } = useAuth();
-  const loaded = useTest(classId, testId, user?.uid ?? "");
+  const { user, status: authStatus } = useAuth();
+  // Not known yet after a reload: wait rather than say the test is not on this device (see `useTest`).
+  const loaded = useTest(classId, testId, user?.uid ?? "", authStatus === "ready");
   const subs = useLoad(() => (db ? listSubmissions(db, classId, testId) : Promise.resolve([] as SubmissionRow[])), `subs:${classId}:${testId}`);
   const members = useLoad(() => (db ? listMembers(db, classId) : Promise.resolve([] as MemberRow[])), `members:${classId}`);
   const questions = useMemo(() => (loaded.status === "ready" ? testQuestions(loaded.pack.questions, loaded.test.questionIds) : []), [loaded]);
