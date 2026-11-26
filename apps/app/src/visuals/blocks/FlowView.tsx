@@ -93,9 +93,7 @@ export default function FlowView({ block, levels, onOpen, height, direction }: {
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
-        fitView
-        fitViewOptions={{ padding: 0.25 }}
-        // fitView's padding is not applied by this version, so nodes touched the edges: fit by hand with a margin.
+        // No fitView: it fits again after onInit and wins, which filled the frame edge to edge (and above 100%). The viewport is set by hand below, with a margin.
         onInit={(rf) => {
           window.setTimeout(() => {
             const w = wrap.current?.clientWidth ?? 800;

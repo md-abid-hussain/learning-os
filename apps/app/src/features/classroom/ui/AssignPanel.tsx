@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
+import { SUMMARY, SummaryChevron } from "./SummaryChevron";
 import { db as device } from "@/data/db";
 import { cn } from "@/lib/utils";
 import { deleteAssignment, listAssignments, listMyAssignments, oneRowPerUnit, type AssignmentRow } from "../lib/assignments";
@@ -131,9 +132,12 @@ export function AssignPanel({ cls }: { cls: ClassView }) {
         </div>
       )}
       {rows.load.status === "ready" && rows.load.value.length > 0 && (
-        <details className="rounded-card border border-line bg-surface">
-          <summary className="flex min-h-11 cursor-pointer items-center justify-between px-4 text-small font-medium">
-            Assigned <Chip tone="neutral">{oneRowPerUnit(rows.load.value).length}</Chip>
+        <details className="group rounded-card border border-line bg-surface">
+          <summary className={SUMMARY}>
+            <span className="flex items-center gap-2">
+              Assigned <Chip tone="neutral">{oneRowPerUnit(rows.load.value).length}</Chip>
+            </span>
+            <SummaryChevron />
           </summary>
           <ul className="divide-y divide-line border-t border-line">
             {oneRowPerUnit(rows.load.value).map((a) => (

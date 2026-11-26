@@ -1,6 +1,6 @@
 import { runStructured } from "@learning-os/kernel";
 import type { FlowBlock } from "@learning-os/schema";
-import { ArrowDown, ArrowUp, Check, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ChevronRight, Trash2 } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { toast } from "sonner";
@@ -28,7 +28,6 @@ const STEPS: { id: Step; label: string }[] = [
   { id: "review", label: "Review" },
   { id: "build", label: "Build" },
 ];
-const READING = ["Reading your text", "Finding the courses", "Listing units, topics and dates", "Mapping what builds on what"];
 
 /** Rough cloud calls to build one unit: the brief, the outline, a section per concept, diagrams. Shown so the choice is honest. */
 const CALLS_PER_UNIT = 15;
@@ -50,7 +49,7 @@ export function NewCourse() {
   const [courses, setCourses] = useState<DraftCourse[]>([]);
   const [auto, setAuto] = useState(true);
   const [web, setWeb] = useState(false);
-  const [phase, setPhase] = useState(0);
+  const [seconds, setSeconds] = useState(0);
   const abort = useRef<AbortController | null>(null);
   const [loadingFile, setLoadingFile] = useState(false);
   const [fileProgress, setFileProgress] = useState("");
@@ -87,11 +86,12 @@ export function NewCourse() {
     });
   }, []);
 
-  // The reading animation advances while the model works: it is a status line, not a measurement.
+  // While the model reads, the only thing known is how long it has been: show that, not made-up stages.
   useEffect(() => {
     if (step !== "reading") return;
-    setPhase(0);
-    const id = setInterval(() => setPhase((p) => Math.min(READING.length - 1, p + 1)), 2200);
+    setSeconds(0);
+    const started = Date.now();
+    const id = setInterval(() => setSeconds(Math.floor((Date.now() - started) / 1000)), 1000);
     return () => clearInterval(id);
   }, [step]);
 
@@ -175,7 +175,7 @@ export function NewCourse() {
               <input type="file" accept=".txt,.md,.pdf,text/plain,application/pdf,image/*" className="sr-only" onChange={(e) => void loadFile(e.target.files?.[0], e.target)} />
             </label>
             <span className="text-small text-ink-2">
-              {getRuntimeState().device === "ready" && estimateTokens(text) <= 3000 ? "Short enough to read on this device." : "Longer text is read in the cloud."} PDFs are read in your browser; a photo or scan is read by a model.
+              {getRuntimeState().device === "ready" && estimateTokens(text) <= 3000 ? "Short enough to read on this device." : "Longer text is read in the cloud."}
             </span>
           </div>
           {error && (
@@ -187,16 +187,15 @@ export function NewCourse() {
       )}
 
       {step === "reading" && (
-        <Reveal className="flex max-w-[560px] flex-col gap-5" aria-label="Reading">
-          <ul className="flex flex-col gap-3" aria-live="polite">
-            {READING.map((label, i) => (
-              <li key={label} className={cn("flex items-center gap-3 text-body transition-opacity", i > phase && "opacity-40")}>
-                <span className={cn("grid size-6 place-items-center rounded-full border text-caption", i < phase ? "border-ink bg-ink text-paper" : "border-line")}>{i < phase ? <Check aria-hidden="true" className="size-3.5" /> : null}</span>
-                {label}
-              </li>
-            ))}
-          </ul>
-          <ShimmerLines lines={3} />
+        <Reveal className="flex max-w-[560px] flex-col gap-4" aria-label="Reading">
+          <p role="status" className="flex items-baseline gap-3 text-body">
+            Reading your syllabus
+            <span className="font-mono text-mono text-ink-2" aria-hidden="true">
+              {seconds} s
+            </span>
+            <span className="text-small text-ink-2">{getRuntimeState().device === "ready" && estimateTokens(text) <= 3000 ? "On this device" : "In the cloud"}</span>
+          </p>
+          <ShimmerLines lines={4} />
           <Button variant="outline" className="self-start" onClick={() => abort.current?.abort()}>
             Cancel
           </Button>
@@ -229,8 +228,8 @@ export function NewCourse() {
         <Reveal className="flex max-w-[760px] flex-col gap-6">
           <div role="radiogroup" aria-label="How to build" className="flex flex-col gap-3">
             {[
-              { v: true, title: "Build every unit now, in the background", body: `Recommended. Uses the cloud: about ${CALLS_PER_UNIT} calls per unit, so about ${CALLS_PER_UNIT * totalUnits} for ${totalUnits} ${totalUnits === 1 ? "unit" : "units"}. You have ${allowance.left} left today; if it runs out the builds pause and carry on later.` },
-              { v: false, title: "Just add the courses; I will build unit by unit", body: "Nothing is built yet. Open a unit and press Build when you want it." },
+              { v: true, title: "Build all units now", body: `In the cloud, about ${CALLS_PER_UNIT} calls a unit (${CALLS_PER_UNIT * totalUnits} for ${totalUnits} ${totalUnits === 1 ? "unit" : "units"}). You have ${allowance.left} left today; builds pause when it runs out.` },
+              { v: false, title: "Add the courses only", body: "Build each unit when you open it." },
             ].map((o) => (
               <button key={String(o.v)} type="button" role="radio" aria-checked={auto === o.v} onClick={() => setAuto(o.v)} className={cn("flex flex-col gap-1 rounded-card border p-4 text-left transition-colors", auto === o.v ? "border-ink bg-surface-2" : "border-line hover:bg-surface-2")}>
                 <span className="text-body font-medium">{o.title}</span>
@@ -242,15 +241,15 @@ export function NewCourse() {
           <label className="flex items-start gap-3 text-body">
             <input type="checkbox" checked={web} onChange={(e) => setWeb(e.target.checked)} className="mt-1.5 size-4" />
             <span>
-              Look up each unit on the web while building
-              <span className="block text-small text-ink-2">Uses Google Search in the cloud and adds sources. Only the unit titles and topics are sent.</span>
+              Look up each unit on the web
+              <span className="block text-small text-ink-2">Google Search in the cloud adds sources. Only unit titles and topics are sent.</span>
             </span>
           </label>
-          <p className="rounded-control bg-surface-2 p-3 text-small text-ink-2">
-            Units are written from the topics in your syllabus and what the model knows, not from your textbook. Add your own notes in the Library to ground a course in them. Building runs while Learning OS is open in a tab.
+          <p className="rounded-control bg-surface-2 p-3 text-caption text-ink-2">
+            Units come from your syllabus topics and what the model knows, not your textbook. Add notes in the Library to ground them. Builds run while the app is open.
           </p>
           <div className="flex gap-3">
-            <Button onClick={() => void create()}>{auto ? "Add the courses and start building" : "Add the courses"}</Button>
+            <Button onClick={() => void create()}>{auto ? "Add and build" : "Add courses"}</Button>
             <Button variant="ghost" onClick={() => setStep("review")}>
               Back
             </Button>
@@ -263,6 +262,7 @@ export function NewCourse() {
 
 function CourseReview({ course, onChange, onRemove }: { course: DraftCourse; onChange: (c: DraftCourse) => void; onRemove: () => void }) {
   const roadmap = useMemo<FlowBlock>(() => buildRoadmap(course), [course]);
+  const [wide] = useState(() => typeof window !== "undefined" && window.matchMedia?.("(min-width: 1100px)").matches === true);
   const exam = course.exams[0];
   const move = (i: number, d: -1 | 1) => {
     const units = [...course.units];
@@ -295,14 +295,15 @@ function CourseReview({ course, onChange, onRemove }: { course: DraftCourse; onC
         <div className="flex flex-col gap-3">
           <ol className="flex flex-col gap-2">
             {course.units.map((u, i) => (
-              <li key={u.id} className="flex items-center gap-2 rounded-control border border-line p-2">
+              <li key={u.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-control border border-line p-2 sm:flex-nowrap">
                 <span className="w-6 text-center font-mono text-mono text-ink-2">{i + 1}</span>
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 basis-[calc(100%-2rem)] sm:flex-1 sm:basis-0">
                   <input aria-label={`Unit ${i + 1} title`} value={u.title} onChange={(e) => rename(i, e.target.value)} maxLength={120} className="h-9 w-full rounded border border-transparent bg-transparent px-1.5 text-body hover:border-line focus:border-ink" />
                   <div className="px-1.5 text-caption text-ink-2">
                     {[u.weeks, u.topics.length ? `${u.topics.length} ${u.topics.length === 1 ? "topic" : "topics"}` : null, (course.deps[u.id] ?? []).length ? "builds on earlier units" : null].filter(Boolean).join(" · ") || "No topics listed"}
                   </div>
                 </div>
+                <div className="ml-auto flex items-center">
                 <button type="button" aria-label={`Move ${u.title} up`} disabled={i === 0} onClick={() => move(i, -1)} className="grid size-9 place-items-center rounded-full text-ink-2 hover:bg-surface-2 disabled:opacity-30">
                   <ArrowUp aria-hidden="true" className="size-4" />
                 </button>
@@ -312,6 +313,7 @@ function CourseReview({ course, onChange, onRemove }: { course: DraftCourse; onC
                 <button type="button" aria-label={`Delete ${u.title}`} onClick={() => drop(i)} className="grid size-9 place-items-center rounded-full text-ink-2 hover:bg-surface-2 hover:text-danger">
                   <Trash2 aria-hidden="true" className="size-4" />
                 </button>
+                </div>
               </li>
             ))}
           </ol>
@@ -331,12 +333,16 @@ function CourseReview({ course, onChange, onRemove }: { course: DraftCourse; onC
             </p>
           ) : null}
         </div>
-        <div>
-          <h3 className="mb-2 text-small font-medium uppercase tracking-wide text-ink-2">Roadmap</h3>
+        {/* Open beside the units on a wide screen, closed behind its name on a narrow one. */}
+        <details open={wide} className="group">
+          <summary className="mb-2 flex cursor-pointer list-none items-center gap-1.5 text-caption font-medium uppercase tracking-wide text-ink-2 [&::-webkit-details-marker]:hidden">
+            <ChevronRight aria-hidden="true" className="size-3.5 transition-transform group-open:rotate-90" />
+            Roadmap
+          </summary>
           <Suspense fallback={<ShimmerLines lines={4} />}>
             <FlowView block={roadmap} direction="TB" height={Math.min(640, 32 + course.units.length * 96)} />
           </Suspense>
-        </div>
+        </details>
       </div>
     </section>
   );
