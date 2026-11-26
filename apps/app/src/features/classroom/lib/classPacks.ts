@@ -31,6 +31,11 @@ export const publisherRepo: PackRepository = {
 /** The learner's side: downloaded packs go into the class's own course and carry the version they came from. */
 export function learnerRepo(classId: string): PackRepository {
   return {
+    async list() {
+      const rows = await device.packs.toArray();
+      const versions = await Promise.all(rows.map((row) => getKv<number>(versionKey(row.id), 0)));
+      return rows.map((row, i) => ({ packId: row.id, version: versions[i] ?? 0, origin: row.courseId === classCourseId(classId) ? ("cloud" as const) : ("local" as const) }));
+    },
     async get(_workspaceId, packId) {
       const row = await device.packs.get(packId);
       if (!row) return null;

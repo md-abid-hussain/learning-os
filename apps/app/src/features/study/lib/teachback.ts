@@ -120,6 +120,35 @@ export function teachBackTask(input: TeachBackInput): Task {
   };
 }
 
+let teachBackWarmed = false;
+let warming: Promise<void> | null = null;
+/**
+ * Load the on-device model session the teach-back check will use. The adapter keeps one model instance per request shape
+ * (schema and output limit included), so the page's own warm-up, which has neither, leaves this one cold: the first check
+ * paid for creating the session and the response constraint (about a minute on a slow start). A warm-up of the same shape,
+ * run once per page when the device is ready, moves that cost off the check. Device-only, never counted, failures ignored.
+ */
+export async function warmTeachBack(kernel: Kernel): Promise<void> {
+  if (teachBackWarmed) return;
+  const real = teachBackTask({ conceptTitle: "Warm-up", summary: "Warm-up.", keyPoints: ["Warm-up."], explanation: "Warm-up.", language: "en" });
+  // Only when the real check would run on this device now: never to warm the cloud, never a download.
+  const decision = kernel.plan(real);
+  if (decision.action !== "run" || decision.target !== "device") return;
+  teachBackWarmed = true;
+  const { queueIfOffline: _queue, ...rest } = real;
+  void _queue;
+  warming = kernel
+    .run({ ...rest, kind: "warmup", warmFor: "teachback" })
+    .then(() => undefined)
+    .catch(() => {
+      teachBackWarmed = false;
+    })
+    .finally(() => {
+      warming = null;
+    });
+  await warming;
+}
+
 export interface CheckedPoint {
   n: number;
   /** The pack's key point. The screen shows it for a covered point and only on request for a missed or wrong one. */
@@ -231,7 +260,42 @@ export function matchStrength(point: string, explanation: string, language?: str
   return hit / need.size;
 }
 
-const numbersIn = (text: string): Set<string> => new Set(text.match(/\d+(?:[.,]\d+)?/g) ?? []);
+const ONES: Record<string, number> = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19 };
+const TENS: Record<string, number> = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
+const UNSPACED = /[฀-๿぀-ヿ㐀-鿿]/;
+const canon = (n: number): string => String(Number(n.toFixed(6)));
+
+/**
+ * The numbers a text states, each as its value, so "six", "6" and "6.0" are one, "1/2", "0.5" and "0,5" are one, and "1,000"
+ * is "1000". English number words are read for English text only. Anything else is left alone, so a language this cannot read
+ * is never failed for it (see `unsupported`).
+ */
+export function numbersIn(text: string, language?: string, countOne = false): Set<string> {
+  const out = new Set<string>();
+  let rest = text.toLowerCase().replace(/(\d),(?=\d{3}(?!\d))/g, "$1").replace(/(\d),(\d{1,2})(?!\d)/g, "$1.$2");
+  rest = rest.replace(/(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)/g, (_, a: string, b: string) => {
+    if (Number(b) !== 0) out.add(canon(Number(a) / Number(b)));
+    return " ";
+  });
+  for (const m of rest.matchAll(/\d+(?:\.\d+)?/g)) out.add(canon(Number(m[0])));
+  if ((language ?? "en").toLowerCase().startsWith("en")) {
+    const words = rest.replace(/[^a-z]+/g, " ").trim().split(/\s+/);
+    for (let i = 0; i < words.length; i += 1) {
+      const w = words[i]!;
+      if (w === "half") out.add("0.5");
+      else if (w in TENS) {
+        const next = words[i + 1];
+        const unit = next !== undefined && next in ONES && ONES[next]! >= 1 && ONES[next]! <= 9;
+        out.add(canon(TENS[w]! + (unit ? ONES[next]! : 0)));
+        if (unit) i += 1;
+      } else if (w === "one") {
+        // "one" is as often a pronoun ("one side", "no one") as a number: it is read in the learner's explanation only, never as a number the key point asks for.
+        if (countOne) out.add("1");
+      } else if (w in ONES) out.add(canon(ONES[w]!));
+    }
+  }
+  return out;
+}
 
 /**
  * A "covered" grade the explanation cannot back up. A key point that carries numbers ("take away 3 from both sides, so
@@ -239,9 +303,11 @@ const numbersIn = (text: string): Set<string> => new Set(text.match(/\d+(?:[.,]\
  * said, that is a different step. A paraphrase with no numbers in the point is left to the model.
  */
 function unsupported(point: string, explanation: string, language?: string): boolean {
-  const nums = numbersIn(point);
+  // Scripts written without spaces (Chinese, Japanese, Thai) spell numbers in ways this does not read: leave those to the model.
+  if (UNSPACED.test(explanation) || UNSPACED.test(point)) return false;
+  const nums = numbersIn(point, language);
   if (nums.size === 0) return false;
-  const said = numbersIn(explanation);
+  const said = numbersIn(explanation, language, true);
   for (const n of nums) if (said.has(n)) return false;
   return matchStrength(point, explanation, language) === 0;
 }
@@ -325,27 +391,53 @@ export async function checkExplanation(kernel: Kernel, input: TeachBackInput, op
   const attemptMs = options.deviceAttemptMs ?? DEVICE_ATTEMPT_MS;
   const decision = kernel.plan(task);
   const onDevice = decision.action === "run" && decision.target === "device";
-  /** One run, stopped after `attemptMs` when it is on the device. A stop by the caller's own signal is not a timeout. */
+  /** A warm-up still loading the same model instance would hold the check's turn and eat its time limit: wait for it first (bounded). */
+  const afterWarmUp = async () => {
+    const pending = warming;
+    if (!onDevice || !pending) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([pending, new Promise<void>((r) => (timer = setTimeout(r, attemptMs)))]);
+    clearTimeout(timer);
+  };
+  /**
+   * One structured run. Only its first model run, when that is on the device, is timed: a repair call or a move to the cloud
+   * after it has its own limits and is never cut short by this one. The timer and the run race, so a model that ignores the
+   * abort still ends the wait. A stop by the caller's own signal is not a timeout.
+   */
   const attempt = async (t: Task) => {
     if (!onDevice || !(attemptMs > 0)) return runStructured(kernel, t, schema);
     const own = new AbortController();
-    let timedOut = false;
     const stop = () => own.abort();
     input.signal?.addEventListener("abort", stop, { once: true });
-    const timer = setTimeout(() => {
-      timedOut = true;
-      own.abort();
-    }, attemptMs);
+    let calls = 0;
+    const timed: Kernel = {
+      ...kernel,
+      run: (task, onChunk) => {
+        calls += 1;
+        if (calls > 1) return kernel.run(task, onChunk);
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const late = new Promise<never>((_, reject) => {
+          timer = setTimeout(() => {
+            own.abort();
+            reject(new DeviceTimeout());
+          }, attemptMs);
+        });
+        const run = kernel.run(task, onChunk);
+        // If the timer wins, the run's later failure (the abort) is expected and must not surface as unhandled.
+        run.catch(() => {});
+        return Promise.race([run, late]).finally(() => clearTimeout(timer));
+      },
+    };
     try {
-      return await runStructured(kernel, { ...t, signal: own.signal }, schema);
+      return await runStructured(timed, { ...t, signal: own.signal }, schema);
     } catch (error) {
-      if (timedOut && !input.signal?.aborted) throw new DeviceTimeout();
+      if (error instanceof DeviceTimeout && input.signal?.aborted) throw new DOMException("Aborted", "AbortError");
       throw error;
     } finally {
-      clearTimeout(timer);
       input.signal?.removeEventListener("abort", stop);
     }
   };
+  await afterWarmUp();
   let first;
   try {
     first = await attempt(task);

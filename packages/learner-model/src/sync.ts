@@ -1,4 +1,4 @@
-import { StudyEventSchema, type StudyEvent } from "@learning-os/schema";
+import { StudyEventSchema, type KnownEventType, type StudyEvent } from "@learning-os/schema";
 import { prepareSessions, type BatchOptions } from "./batcher";
 import { OutOfOrderEventError, applyEvent, replay } from "./state";
 import { restore, snapshot, StaleSnapshotError } from "./snapshot";
@@ -46,7 +46,8 @@ export interface RecordDeps {
   newId?: () => string;
 }
 
-export type EventInput = Pick<StudyEvent, "packId" | "conceptId" | "type"> &
+/** What this app writes: only the kinds it knows, so a typo cannot be stored and then ignored by replay. */
+export type EventInput = Pick<StudyEvent, "packId" | "conceptId"> & { type: KnownEventType } &
   Partial<Pick<StudyEvent, "questionId" | "outcome" | "confidence" | "durationMs" | "rating" | "ranOn" | "voids">> & {
     /** Stamp the event later than this timestamp. A void passes the time of the event it takes back, so it always sorts after it. */
     notBefore?: number;

@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 import { autoCloudCheck } from "./lib/cloudCheckSetting";
 import { learnPath } from "./lib/paths";
 import { forgetQueuedCheck, queuedCheck, queuedCheckKey, rememberQueuedCheck, subscribeQueuedChecks } from "./lib/queuedChecks";
-import { checkExplanation, keyPointsOf, MIN_EXPLANATION_WORDS, teachBackTask, tooShort, VIA_LABEL, type TeachBackResult, type Via } from "./lib/teachback";
+import { checkExplanation, keyPointsOf, MIN_EXPLANATION_WORDS, teachBackTask, tooShort, VIA_LABEL, warmTeachBack, type TeachBackResult, type Via } from "./lib/teachback";
 import { usePack } from "./PackLayout";
 import { personalKey } from "@/data/device";
 import { InkAnswer } from "./ui/InkAnswer";
@@ -115,6 +115,11 @@ function TeachBackScreen({ conceptId }: { conceptId: string }) {
     [concept, keyPoints, pack.language],
   );
   const runtime = useRuntime();
+  // While the learner writes, load the model session the check will use, so the first check is not a cold start.
+  useEffect(() => {
+    const kernel = getKernel();
+    if (kernel && runtime.device === "ready") void warmTeachBack(kernel);
+  }, [runtime.device]);
   // Where "Check" would run right now, for the line beside the button.
   const planned = useMemo(() => {
     const decision = getKernel()?.plan(taskFor("x"));

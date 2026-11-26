@@ -82,7 +82,10 @@ describe("user documents", () => {
     bad(EventBatchSchema, noStart);
     const many = Array.from({ length: LIMITS.eventsPerSession + 1 }, (_, i) => ({ ...event, id: `e${i}` }));
     bad(EventBatchSchema, { ...batch, events: many, eventCount: many.length });
-    bad(EventBatchSchema, { ...batch, events: [{ ...event, type: "cheated" }] });
+    // A type from a newer app is kept (replay ignores it); only a malformed word is refused.
+    ok(EventBatchSchema, { ...batch, events: [{ ...event, type: "cheated" }] });
+    bad(EventBatchSchema, { ...batch, events: [{ ...event, type: "Cheated!" }] });
+    bad(EventBatchSchema, { ...batch, events: [{ ...event, type: "" }] });
   });
 
   it("state, note and usage", () => {
