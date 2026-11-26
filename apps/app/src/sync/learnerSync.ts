@@ -253,7 +253,7 @@ async function strictUpload(entry: Running): Promise<UploadCheck> {
   return last.result.failedSessions.length === 0 && last.result.downloadError === undefined && !summaryProblem && last.recordsFailed === 0 ? "ok" : "left-behind";
 }
 
-/** "Sync now": run here when this tab is the leader, otherwise ask the leader. */
+/** "Sync now": run here when this tab is the leader, otherwise ask the leader. A forced round is held to the two-minute gap unless `exempt` is passed. */
 export function requestSync(options: { force?: boolean } = {}): Promise<void> {
   return running?.link?.request(options) ?? Promise.resolve();
 }

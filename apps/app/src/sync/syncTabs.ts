@@ -68,7 +68,8 @@ export function createTabLink(deps: TabLinkDeps): TabLink {
     if (m.t === "req" && leader) {
       const reply = (check?: UploadCheck) => channel?.postMessage({ t: "done", id: m.id, ...(check ? { check } : {}) } satisfies Message);
       if (m.kind === "upload") void leader.upload().then(reply, () => reply("left-behind"));
-      else void leader.request({ force: m.force, exempt: m.exempt }).then(() => reply(), () => reply());
+      // A tab of an older version sends no `exempt`: for a sign-out flush that means exempt, so it is never held back.
+      else void leader.request({ force: m.force, exempt: m.exempt ?? m.kind === "flush" }).then(() => reply(), () => reply());
     } else if (m.t === "done") waiting.get(m.id)?.(m.check);
     else if (m.t === "state" && !leader) deps.mirror(m.state);
     else if (m.t === "hello" && leader) channel?.postMessage({ t: "state", state: deps.currentState() } satisfies Message);
