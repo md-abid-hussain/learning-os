@@ -111,7 +111,7 @@ function Empty() {
   return (
     <div className="flex flex-col items-start gap-3 rounded-card border border-dashed border-line p-6">
       <h2 className="text-body font-medium">No notes yet</h2>
-      <p className="text-small text-ink-2">Select words while you learn and press Highlight, or save an explanation.</p>
+      <p className="text-small text-ink-2">Select words while you learn and press Highlight, or save an explanation. Only you can see your notes.</p>
       <Button asChild variant="outline" size="sm">
         <Link to="/study">Open Study</Link>
       </Button>
