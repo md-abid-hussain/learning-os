@@ -9,7 +9,7 @@ import { useJobWait, useNow, waitLine } from "@/jobs/waits";
 
 function IconButton({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button type="button" aria-label={label} title={label} onClick={onClick} className="grid size-10 shrink-0 place-items-center rounded-full text-ink-2 hover:bg-surface-2 hover:text-ink">
+    <button type="button" aria-label={label} title={label} onClick={onClick} className="grid size-10 shrink-0 place-items-center rounded-full text-ink-2 hover:bg-surface-2 hover:text-ink pointer-coarse:size-11">
       {children}
     </button>
   );
@@ -54,7 +54,7 @@ function JobItem({ job }: { job: Job }) {
             type="button"
             aria-label={`Retry ${title}`}
             onClick={() => void jobs.retry(job.id)}
-            className="flex h-10 items-center gap-2 rounded-full border border-line px-4 text-small text-ink hover:bg-surface-2"
+            className="flex h-10 items-center gap-2 rounded-full border border-line px-4 text-small text-ink hover:bg-surface-2 pointer-coarse:h-11"
           >
             <RotateCw aria-hidden="true" className="size-4" />
             Retry
@@ -84,7 +84,7 @@ export function JobsTray() {
   const finished = recent.filter((j) => j.state !== "failed");
   return (
     <Sheet>
-      <SheetTrigger aria-label={count > 0 ? `Jobs, ${count} running` : "Jobs"} className="relative flex size-11 shrink-0 items-center justify-center gap-2.5 sm:h-10 rounded-card border border-line bg-surface text-small transition-colors hover:bg-surface-2 sm:w-auto sm:px-3.5">
+      <SheetTrigger aria-label={count > 0 ? `Jobs, ${count} running` : "Jobs"} className="relative flex size-11 shrink-0 items-center justify-center gap-2.5 sm:h-10 sm:pointer-coarse:h-11 rounded-card border border-line bg-surface text-small transition-colors hover:bg-surface-2 sm:w-auto sm:px-3.5">
         <ListChecks aria-hidden="true" className="size-4 sm:hidden" />
         <span className="hidden sm:inline">Jobs</span>
         {count > 0 && (
@@ -119,7 +119,7 @@ export function JobsTray() {
             )}
             {finished.length > 0 && (
               <details className="group flex flex-col gap-3">
-                <summary className="flex cursor-pointer list-none items-center gap-2 text-caption font-medium uppercase tracking-wide text-ink-2 [&::-webkit-details-marker]:hidden">
+                <summary className="flex cursor-pointer list-none items-center gap-2 pointer-coarse:min-h-11 text-caption font-medium uppercase tracking-wide text-ink-2 [&::-webkit-details-marker]:hidden">
                   <ChevronRight aria-hidden="true" className="size-3.5 transition-transform group-open:rotate-90" />
                   Finished, last 24 h ({finished.length})
                 </summary>
