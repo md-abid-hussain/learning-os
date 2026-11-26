@@ -11,7 +11,7 @@ export const StudyEventSchema = z.object({
   packId: z.string().min(1),
   conceptId: z.string().min(1),
   questionId: z.string().optional(),
-  type: z.enum(["explained", "answered", "hint_used", "card_reviewed", "solution_viewed"]),
+  type: z.enum(["explained", "answered", "hint_used", "card_reviewed", "solution_viewed", "voided"]),
   outcome: z.enum(["correct", "partial", "incorrect", "none"]).default("none"),
   /** How sure the grader (on-device model or rules) is of its grade, 0 to 1. It is not the learner's own confidence. */
   confidence: z.number().min(0).max(1).optional(),
@@ -20,6 +20,12 @@ export const StudyEventSchema = z.object({
   durationMs: z.number().int().nonnegative().optional(),
   /** Where the AI work behind this event ran (the Kernel's trace target). Absent when no model was involved, or on older events. */
   ranOn: z.enum(["device", "cloud"]).optional(),
+  /**
+   * On a `voided` event: the id of the event it takes back (a wrong automatic mark, a card the learner did not want). Replay
+   * leaves the target out, as if it had never happened; voiding twice is the same as once, and a void of a void is ignored.
+   * The voided event stays in the log (it is append-only and syncs like any other).
+   */
+  voids: z.string().min(1).max(64).optional(),
 });
 export type StudyEvent = z.infer<typeof StudyEventSchema>;
 

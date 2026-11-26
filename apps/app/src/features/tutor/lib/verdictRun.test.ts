@@ -4,7 +4,7 @@ import { PackSchema } from "@learning-os/schema";
 import { beforeEach, describe, expect, it } from "vitest";
 import linear from "../../../../../../samples/packs/linear-equations-argon.pack.json";
 import { db } from "@/data/db";
-import { loadStudyState } from "@/features/study/lib/learner";
+import { loadStudyState, voidEvents } from "@/features/study/lib/learner";
 import { packKeyFor } from "@/features/study/lib/store";
 import { memoryStudyDeps } from "@/features/study/lib/testing";
 import { recordVerdicts } from "./verdictRun";
@@ -31,6 +31,20 @@ describe("recording verdicts end to end (fake model, real store)", () => {
     const state = await loadStudyState(packKeyFor("u1", pack.id), deps);
     expect(Object.keys(state.cards)).toHaveLength(1);
     expect(Object.values(state.concepts).some((c) => c.evidence.incorrect === 1)).toBe(true);
+  });
+
+  it("can be undone: the mark, its card and its effect on mastery go away", async () => {
+    const deps = memoryStudyDeps();
+    const [item] = await recordVerdicts({ ...base, kernel: kernelWith(() => verdict()), deps });
+    const key = packKeyFor("u1", pack.id);
+    expect(Object.keys((await loadStudyState(key, deps)).cards)).toHaveLength(1);
+    await voidEvents(item!.packKey, [{ id: item!.eventId, conceptId: item!.conceptId, ts: item!.ts }], { deps });
+    const after = await loadStudyState(key, deps);
+    expect(Object.keys(after.cards)).toHaveLength(0);
+    expect(Object.values(after.concepts).every((c) => c.evidence.attempts === 0)).toBe(true);
+    // Undoing again changes nothing.
+    await voidEvents(item!.packKey, [{ id: item!.eventId, conceptId: item!.conceptId, ts: item!.ts }], { deps });
+    expect(Object.keys((await loadStudyState(key, deps)).cards)).toHaveLength(0);
   });
 
   it("writes nothing when the turn was aborted before it started, or while the model ran", async () => {

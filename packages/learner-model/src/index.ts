@@ -7,6 +7,7 @@ export {
   emptyState,
   applyEvent,
   replay,
+  withoutVoided,
   replayByPack,
   OutOfOrderEventError,
   type ReplayOptions,
