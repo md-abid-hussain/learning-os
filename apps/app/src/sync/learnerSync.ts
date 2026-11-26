@@ -71,12 +71,16 @@ let running: Running | null = null;
  * Whether a round asked for as `force` really is forced: hiding the page again within the gap runs an ordinary round (sealed
  * sessions only). An exempt request (sign-out, a page being closed) is always forced and restarts the gap.
  */
-export function createForceGate(now: () => number = Date.now, gapMs: number = FORCE_MIN_GAP_MS): (force: boolean, exempt: boolean) => boolean {
+export function createForceGate(now: () => number = Date.now, gapMs: number = FORCE_MIN_GAP_MS, onRefused?: (delayMs: number) => void): (force: boolean, exempt: boolean) => boolean {
   let lastForced = Number.NEGATIVE_INFINITY;
   return (force, exempt) => {
     if (force && !exempt) {
       const at = now();
-      if (at - lastForced < gapMs) return false;
+      if (at - lastForced < gapMs) {
+        // Held back: the person is told when the gap is over, so what was asked for (a session to seal) is not left to the next round.
+        onRefused?.(gapMs - (at - lastForced));
+        return false;
+      }
       lastForced = at;
     } else if (force) lastForced = now();
     return force;
@@ -287,7 +291,15 @@ function startRounds(db: Firestore, uid: string, tokenReady: (() => Promise<bool
   });
   onController(controller);
 
-  const gate = createForceGate();
+  // A forced round held back by the gap is run once the gap is over (one is enough, whoever asked), not left to the next round.
+  let trailing: ReturnType<typeof setTimeout> | undefined;
+  const gate = createForceGate(Date.now, FORCE_MIN_GAP_MS, (delay) => {
+    if (trailing !== undefined) return;
+    trailing = setTimeout(() => {
+      trailing = undefined;
+      ask(true);
+    }, delay + 50);
+  });
   onGate(gate);
   const ask = (force = false, exempt = false) => {
     void controller.request({ force: gate(force, exempt) });
@@ -314,6 +326,7 @@ function startRounds(db: Firestore, uid: string, tokenReady: (() => Promise<bool
     stoppedRounds = true;
     clearInterval(timer);
     clearTimeout(tokenRetryTimer);
+    clearTimeout(trailing);
     document.removeEventListener("visibilitychange", onVisibility);
     removeEventListener("pagehide", onPageHide);
     removeEventListener("online", onOnline);

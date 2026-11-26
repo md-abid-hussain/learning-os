@@ -113,7 +113,7 @@ export function Component() {
                 <Link to={p.base} className="inline-flex font-serif text-[24px] leading-7 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:items-center">
                   {p.title}
                 </Link>
-                <MasteryMeter level={p.level} />
+                <MasteryMeter level={p.level} started={p.started} />
               </div>
               <p className="text-small text-ink-2">
                 {p.secure} of {p.total} concepts secure
