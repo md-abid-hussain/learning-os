@@ -1,7 +1,7 @@
 import { StructuredOutputError, createKernel, memoryQueue, extractJson, type Env, type GenerateRequest } from "@learning-os/kernel";
 import { describe, expect, it } from "vitest";
 import { createFakeAdapter, testEnv } from "@learning-os/kernel/testing";
-import { matchStrength, NUDGE, checkExplanation, keyPointsOf, outcomeOf, parseQueuedCheck, safeReason, teachBackSchemaFor, teachBackTask, toTeachBack, tooShort, safeFollowUp, FOLLOW_UP_FALLBACK } from "./teachback";
+import { numbersIn, matchStrength, NUDGE, checkExplanation, keyPointsOf, outcomeOf, parseQueuedCheck, safeReason, teachBackSchemaFor, teachBackTask, toTeachBack, tooShort, safeFollowUp, FOLLOW_UP_FALLBACK } from "./teachback";
 
 const concept = {
   summary: "Afterload is the resistance the ventricle ejects against. Higher afterload lowers stroke volume.",
@@ -264,5 +264,67 @@ describe("a stalled device check (MD-395)", () => {
     const adapter = createFakeAdapter((req) => new Promise<never>((_, reject) => req.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")))));
     const kernel = createKernel({ adapter, env: () => testEnv(), queue: memoryQueue(), limits: { buckets: false, retry: false } });
     await expect(checkExplanation(kernel, base, { deviceAttemptMs: 20 })).rejects.toThrow(/too long/);
+  });
+});
+
+describe("reading numbers (MD-395)", () => {
+  const nums = (t: string, l?: string) => [...numbersIn(t, l)].sort();
+  it("reads digits, number words, fractions and decimals as values", () => {
+    expect(nums("subtract six")).toEqual(["6"]);
+    expect(nums("take away 6.0")).toEqual(["6"]);
+    expect(nums("a half, or 1/2, or 0.5, or 0,5")).toEqual(["0.5"]);
+    expect(nums("twenty one and 1,000")).toEqual(["1000", "21"]);
+    expect(nums("3/4")).toEqual(["0.75"]);
+  });
+  it("reads number words only in English", () => expect(nums("six", "fr")).toEqual([]));
+  const STEPS = ["Take away 6 from both sides to get 2x = 8", "Divide both sides by 2, so x = 4"];
+  const graded = teachBackSchemaFor(2).parse(JSON.parse(reply(["covered", "covered"])));
+  it("keeps covered a numeric point the learner says with a number word", () => {
+    expect(toTeachBack(STEPS, graded, "First subtract six from each side, then split by two so it is four").allCovered).toBe(true);
+  });
+  it("keeps a point covered when 1/2 is said as 0.5 or half", () => {
+    const pts = ["Multiply by 1/2 to halve it", "Add the 5 on the left"];
+    const g = teachBackSchemaFor(2).parse(JSON.parse(reply(["covered", "covered"])));
+    expect(toTeachBack(pts, g, "Multiply by 0.5 and then add 5 to the left side").allCovered).toBe(true);
+  });
+  it("still fails a different number, and leaves unspaced scripts to the model", () => {
+    expect(toTeachBack(STEPS, graded, "I subtract seven and then I keep working until finished").points[0]!.status).toBe("missed");
+    expect(toTeachBack(["両辺から6を引く"], teachBackSchemaFor(1).parse(JSON.parse(reply(["covered"]))), "両辺から六を引いてから、二で割って答えを出す", "ja").allCovered).toBe(true);
+  });
+});
+
+describe("the warm-up and the first-run timer", () => {
+  it("warms a model instance of the teach-back shape, on the device only, then not again", async () => {
+    const { warmTeachBack } = await import("./teachback");
+    const adapter = createFakeAdapter(() => ({ text: "{}", source: "device" }));
+    const kernel = createKernel({ adapter, env: () => testEnv(), queue: memoryQueue(), limits: { buckets: false, retry: false } });
+    await warmTeachBack(kernel);
+    await warmTeachBack(kernel);
+    expect(adapter.calls).toHaveLength(1);
+    const real = teachBackTask(base);
+    expect(adapter.calls[0]).toMatchObject({ schema: real.schema, maxOutputTokens: real.maxOutputTokens, mode: "PREFER_ON_DEVICE" });
+  });
+  it("ends the wait even when the model ignores the abort, and does not time a repair call", async () => {
+    let calls = 0;
+    const adapter = createFakeAdapter(() => {
+      calls += 1;
+      if (calls <= 2) return new Promise<never>(() => {}); // never answers, never aborts
+      return { text: reply(["covered", "covered", "missed"]), source: "device" };
+    });
+    const kernel = createKernel({ adapter, env: () => testEnv(), queue: memoryQueue(), limits: { buckets: false, retry: false } });
+    await expect(checkExplanation(kernel, base, { deviceAttemptMs: 20 })).rejects.toThrow(/too long/);
+    expect(calls).toBe(2);
+  });
+  it("does not time the repair call after a slow first answer", async () => {
+    let calls = 0;
+    const adapter = createFakeAdapter(async () => {
+      calls += 1;
+      if (calls === 1) return "not json";
+      await new Promise((r) => setTimeout(r, 60));
+      return { text: reply(["covered", "covered", "missed"]), source: "device" };
+    });
+    const kernel = createKernel({ adapter, env: () => testEnv(), queue: memoryQueue(), limits: { buckets: false, retry: false } });
+    const out = await checkExplanation(kernel, base, { deviceAttemptMs: 30 });
+    expect(out).toMatchObject({ status: "done", repaired: true });
   });
 });
