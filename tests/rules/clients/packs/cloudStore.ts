@@ -80,12 +80,13 @@ const OTHER_DRAFT_LIVE_MS = 10 * 60_000;
 const BATCH_BYTES = 4 * 1024 * 1024;
 const BATCH_OPS = 100;
 /**
- * A transaction reads each chunk of the draft again before publishing. Firestore limits a transaction (a 10 MiB request, a
- * 270 s lifetime, and every read is held until commit), so only a pack up to this size is checked that way. A builder pack is
+ * A transaction reads each chunk of the draft again before publishing. Those reads are downloads held under a lock until the
+ * commit (a transaction lives at most 270 s, and ours must also finish inside the store's timeout), so only a pack up to this
+ * size is checked that way. A builder pack is
  * a handful of chunks (at most 60 concepts of about 30 KB each, plus diagrams, in chunks of up to 900 KB); a larger one (an
  * imported or hand-made pack of thousands of questions) is checked by a read just before the transaction instead.
  */
-export const TX_CHUNK_LIMITS = { chunks: 40, bytes: 8 * 1024 * 1024 };
+export const TX_CHUNK_LIMITS = { chunks: 40, bytes: 4 * 1024 * 1024 };
 
 const codeOf = (error: unknown): string | undefined =>
   typeof error === "object" && error !== null ? (error as { code?: string }).code : undefined;
@@ -271,11 +272,9 @@ export async function publishPack(deps: PackStoreDeps, workspaceId: string, pack
           }
           // Every chunk we wrote is still there with our checksum. Another run clearing a draft deletes chunks before the
           // version document, so only this read, inside the transaction, shows it in time.
-          for (const chunk of checkChunksInTransaction ? built : []) {
-            const seen = await tx.get(doc(versionRef, "chunks", chunk.id));
-            if (!seen.exists() || seen.get("checksum") !== chunk.checksum) {
-              throw new PackStoreError("stale", "Someone else changed this version while it was being published. Try again.");
-            }
+          const seen = await Promise.all((checkChunksInTransaction ? built : []).map((chunk) => tx.get(doc(versionRef, "chunks", chunk.id))));
+          if (seen.some((snap, i) => !snap.exists() || snap.get("checksum") !== built[i]!.checksum)) {
+            throw new PackStoreError("stale", "Someone else changed this version while it was being published. Try again.");
           }
           const current = await tx.get(packRef);
           const now = current.exists() ? ((current.get("currentVersion") as number | undefined) ?? 0) : 0;
