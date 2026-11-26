@@ -1,0 +1,117 @@
+{
+ "v": 1,
+ "blocks": [
+  {
+   "type": "flow",
+   "layout": "tree",
+   "title": "Animal Kingdom Classification",
+   "nodes": [
+    {
+     "id": "A1",
+     "label": "Life Classification",
+     "kind": "start"
+    },
+    {
+     "id": "A2",
+     "label": "Domain",
+     "kind": "concept"
+    },
+    {
+     "id": "A3",
+     "label": "Kingdom",
+     "kind": "concept"
+    },
+    {
+     "id": "A4",
+     "label": "Phylum",
+     "kind": "concept"
+    },
+    {
+     "id": "A5",
+     "label": "Class",
+     "kind": "concept"
+    },
+    {
+     "id": "A6",
+     "label": "Order",
+     "kind": "concept"
+    },
+    {
+     "id": "A7",
+     "label": "Family",
+     "kind": "concept"
+    },
+    {
+     "id": "A8",
+     "label": "Genus",
+     "kind": "concept"
+    },
+    {
+     "id": "A9",
+     "label": "Species",
+     "kind": "concept"
+    },
+    {
+     "id": "A10",
+     "label": "Example: Lion",
+     "kind": "unit"
+    },
+    {
+     "id": "A11",
+     "label": "Specific Example: Panthera leo",
+     "kind": "unit"
+    }
+   ],
+   "edges": [
+    {
+     "from": "A1",
+     "to": "A2"
+    },
+    {
+     "from": "A2",
+     "to": "A3"
+    },
+    {
+     "from": "A3",
+     "to": "A4"
+    },
+    {
+     "from": "A4",
+     "to": "A5"
+    },
+    {
+     "from": "A5",
+     "to": "A6"
+    },
+    {
+     "from": "A6",
+     "to": "A7"
+    },
+    {
+     "from": "A7",
+     "to": "A8"
+    },
+    {
+     "from": "A8",
+     "to": "A9"
+    },
+    {
+     "from": "A9",
+     "to": "A10"
+    },
+    {
+     "from": "A10",
+     "to": "A11"
+    }
+   ]
+  }
+ ],
+ "extra": [
+  {
+   "properties": {
+    "type": "description",
+    "content": "Nested ranks of classification."
+   }
+  }
+ ]
+}
