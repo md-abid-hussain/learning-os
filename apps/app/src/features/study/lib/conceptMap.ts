@@ -174,13 +174,13 @@ export function wrapTitle(title: string, max = 17): [string, string?] {
 
 const DAY = 86_400_000;
 
-/** "Last practised Monday" for this week, "Last practised 3 March" before that, or "Not studied yet". */
-export function lastPractisedNote(lastSeen: number | null, now: number): string {
+/** "Last practised Monday" for this week, "Last practised 3 March" before that, or "Not studied yet". The day and month follow the browser's locale (`locale` is for tests). */
+export function lastPractisedNote(lastSeen: number | null, now: number, locale?: Intl.LocalesArgument): string {
   if (lastSeen === null) return "Not studied yet";
   const age = now - lastSeen;
   if (age < DAY && new Date(lastSeen).getDate() === new Date(now).getDate()) return "Last practised today";
-  if (age < 7 * DAY) return `Last practised ${new Intl.DateTimeFormat("en-GB", { weekday: "long" }).format(lastSeen)}`;
-  return `Last practised ${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long" }).format(lastSeen)}`;
+  if (age < 7 * DAY) return `Last practised ${new Intl.DateTimeFormat(locale, { weekday: "long" }).format(lastSeen)}`;
+  return `Last practised ${new Intl.DateTimeFormat(locale, { day: "numeric", month: "long" }).format(lastSeen)}`;
 }
 
 export interface Citation {
