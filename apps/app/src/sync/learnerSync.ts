@@ -10,7 +10,7 @@ import { getRuntimeState, setSyncState } from "@/kernel/runtime";
 import { createSyncController, type SyncController, type SyncState } from "./controller";
 import { createFirestoreTransport } from "./firestoreTransport";
 import { createRecordRemote } from "./recordRemote";
-import { announceRecordRound } from "./notices";
+import { announceRecordRound, announceUnreadableSession } from "./notices";
 import { syncRecords } from "./recordSync";
 import { createTabLink, type TabLink, type UploadCheck } from "./syncTabs";
 
@@ -83,7 +83,13 @@ export function whileLeader(uid: string, work: () => () => void): () => void {
         release = resolve;
       });
     })
-    .catch(() => undefined); // aborted while waiting
+    .catch((error: unknown) => {
+      // Aborted while waiting (this tab stopped before it was ever the leader) is the normal end. Anything else (the lock request
+      // refused, or the sync failing to start) is a real fault: it is logged and shown as "attention", not swallowed.
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      console.warn("Sync could not start in this tab", error);
+      setSyncState("attention");
+    });
   return () => {
     stopped = true;
     abort.abort();
@@ -176,6 +182,19 @@ function startRounds(db: Firestore, uid: string, onController: (controller: Sync
       // A class that refuses the summary again and again (the person was removed from it) is dropped, so it stops failing every round.
       onWorkspaceDenied: (workspaceId) => forgetClass(uid, workspaceId),
       onSkipped: ({ sessionId, reason }) => console.warn(`Sync stopped at session ${sessionId}: ${reason}`),
+      unreadableStore: {
+        load: () => {
+          try {
+            return JSON.parse(storage.get(`los.unreadable.${uid}`) ?? "{}") as Record<string, { at: number; reason: string }>;
+          } catch {
+            return {};
+          }
+        },
+        save: (value) => storage.set(`los.unreadable.${uid}`, JSON.stringify(value)),
+      },
+      onUnreadable: () => {
+        if (running?.uid === uid) announceUnreadableSession();
+      },
       quarantineStore: {
         load: () => {
           try {

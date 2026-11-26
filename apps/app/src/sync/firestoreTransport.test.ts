@@ -134,17 +134,70 @@ describe("summary for a pack missing from the workspace", () => {
 });
 
 describe("downloads", () => {
-  it("report an unreadable document and stop before it", async () => {
+  it("set an unreadable document aside, tell once, and keep downloading the sessions after it", async () => {
     mocks.getDocsFromServer.mockResolvedValue({
       docs: [sessionDoc("a", 1), sessionDoc("b", 2, { schemaVersion: 99 }), sessionDoc("c", 3)],
     });
     const skipped = vi.fn();
-    const transport = createFirestoreTransport({ db, uid: "u", workspaceOf: () => null, onSkipped: skipped });
+    const told = vi.fn();
+    const transport = createFirestoreTransport({ db, uid: "u", workspaceOf: () => null, onSkipped: skipped, onUnreadable: told });
     const result = await transport.downloadSessions(null);
-    expect(result.sessions.map((s) => s.id)).toEqual(["a"]);
-    expect(result.cursor).toBe("1:0:a");
-    expect(result.error).toMatchObject({ code: "invalid" });
+    expect(result.sessions.map((s) => s.id)).toEqual(["a", "c"]);
+    expect(result.cursor).toBe("3:0:c");
+    expect(result.error).toBeUndefined();
     expect(skipped).toHaveBeenCalledWith(expect.objectContaining({ sessionId: "b" }));
+    expect(told).toHaveBeenCalledTimes(1);
+    await transport.downloadSessions(null);
+    expect(told).toHaveBeenCalledTimes(1); // once per document
+  });
+
+  it("read a set-aside document again by id after the wait, take it once readable, and keep waiting while it is not", async () => {
+    const saved: Record<string, { at: number; reason: string }>[] = [];
+    let clock = 1_000;
+    const store = { load: () => ({}) as Record<string, { at: number; reason: string }>, save: (v: Record<string, { at: number; reason: string }>) => void saved.push(structuredClone(v)) };
+    mocks.getDocsFromServer.mockResolvedValueOnce({ docs: [sessionDoc("a", 1), sessionDoc("b", 2, { schemaVersion: 99 })] });
+    const transport = createFirestoreTransport({ db, uid: "u", workspaceOf: () => null, unreadableStore: store, quarantineRetryMs: 10_000, now: () => clock });
+    await transport.downloadSessions(null);
+    expect(Object.keys(saved.at(-1)!)).toEqual(["b"]);
+    // Not yet due: nothing is read by id.
+    mocks.getDocsFromServer.mockResolvedValue({ docs: [] });
+    mocks.getDocFromServer.mockReset();
+    await transport.downloadSessions("2:0:b");
+    expect(mocks.getDocFromServer).not.toHaveBeenCalled();
+    // Due, still unreadable: the clock restarts.
+    clock += 10_001;
+    mocks.getDocFromServer.mockResolvedValue({ exists: () => true, data: () => ({ schemaVersion: 99 }) });
+    expect((await transport.downloadSessions("2:0:b")).sessions).toEqual([]);
+    expect(saved.at(-1)!.b!.at).toBe(clock);
+    // Due again and now readable (a newer version of the app): it is taken, and forgotten.
+    clock += 10_001;
+    mocks.getDocFromServer.mockResolvedValue({ exists: () => true, data: () => ({ schemaVersion: EVENT_SCHEMA_VERSION, deviceId: "dev", startedAt: 1, endedAt: 2, events: [{}] }) });
+    const result = await transport.downloadSessions("2:0:b");
+    expect(result.sessions.map((s) => s.id)).toEqual(["b"]);
+    expect(saved.at(-1)).toEqual({});
+  });
+
+  it("keeps a set-aside document that was read again when the page query then fails", async () => {
+    let clock = 1_000;
+    const store = { load: () => ({ b: { at: 0, reason: "x" } }), save: () => undefined };
+    mocks.getDocFromServer.mockReset();
+    mocks.getDocFromServer.mockResolvedValue({ exists: () => true, id: "b", data: () => ({ schemaVersion: EVENT_SCHEMA_VERSION, deviceId: "dev", startedAt: 1, endedAt: 2, events: [{}] }) });
+    mocks.getDocsFromServer.mockRejectedValue(new Error("offline"));
+    const t = createFirestoreTransport({ db, uid: "u", workspaceOf: () => null, unreadableStore: store, quarantineRetryMs: 10, now: () => clock });
+    const result = await t.downloadSessions(null);
+    expect(result.sessions.map((s) => s.id)).toEqual(["b"]);
+    expect(result.error).toBeDefined();
+  });
+
+  it("a set-aside document survives a restart (the store), and a damaged store is the same as none", async () => {
+    const kept = { s1: { at: 0, reason: "x" } };
+    mocks.getDocsFromServer.mockResolvedValue({ docs: [] });
+    mocks.getDocFromServer.mockReset();
+    mocks.getDocFromServer.mockResolvedValue({ exists: () => false });
+    const t = createFirestoreTransport({ db, uid: "u", workspaceOf: () => null, unreadableStore: { load: () => kept, save: () => undefined }, quarantineRetryMs: 1, now: () => 1_000 });
+    await t.downloadSessions(null);
+    expect(mocks.getDocFromServer).toHaveBeenCalledTimes(1); // the remembered one, by id
+    expect(() => createFirestoreTransport({ db, uid: "u", workspaceOf: () => null, unreadableStore: { load: () => { throw new Error("bad"); }, save: () => undefined } })).not.toThrow();
   });
 
   it("fail outright when the first page fails", async () => {

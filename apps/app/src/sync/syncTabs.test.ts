@@ -64,6 +64,20 @@ describe("tabs of one person", () => {
     expect(Date.now() - t0).toBeLessThan(500);
   });
 
+  it("a flush in the leader's own tab ends at its deadline even when the round never finishes (the flush timer)", async () => {
+    const link = createTabLink({
+      uid: "u1",
+      open: () => null,
+      leader: () => ({ request: () => new Promise<void>(() => undefined), upload: async () => "ok" }),
+      mirror: () => undefined,
+      currentState: () => "synced",
+    });
+    const t0 = Date.now();
+    await link.flush(40);
+    expect(Date.now() - t0).toBeGreaterThanOrEqual(35);
+    expect(Date.now() - t0).toBeLessThan(1000);
+  });
+
   it("without BroadcastChannel a non-leader returns at once", async () => {
     const link = createTabLink({ uid: "u1", open: () => null, leader: () => null, mirror: () => undefined, currentState: () => "synced" });
     await link.flush(10_000);
