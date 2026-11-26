@@ -42,13 +42,13 @@ export function Component() {
       <ul className="flex flex-wrap gap-x-4 gap-y-2" aria-label="Mastery levels">
         {([0, 1, 2, 3, 4] as const).map((level) => (
           <li key={level} className="flex items-center gap-2 text-small">
-            <span aria-hidden="true" className={["bg-surface", "bg-cloud-soft", "bg-device-soft", "bg-device", "bg-ink"][level] + " size-3.5 rounded border border-line"} />
+            <span aria-hidden="true" className={["bg-surface", "bg-cloud-soft", "bg-device-soft", "bg-device", "bg-ink"][level] + " size-3.5 rounded border border-ink-2"} />
             {LEVEL_NAMES[level]}
           </li>
         ))}
       </ul>
       <Suspense fallback={<ShimmerLines lines={4} />}>
-        <FlowView block={block} levels={levels} height={460} onOpen={(id) => navigate(learnPath(base, id))} />
+        <FlowView block={block} levels={levels} height={600} onOpen={(id) => navigate(learnPath(base, id))} />
       </Suspense>
     </div>
   );

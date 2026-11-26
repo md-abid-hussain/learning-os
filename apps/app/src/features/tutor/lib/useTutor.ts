@@ -1,4 +1,5 @@
 import { isFallback } from "@/kernel/fallbackNote";
+import { friendlyError, isCloudRefusal } from "@/jobs/labels";
 import { runStructured, type Trace, type TutorMode } from "@learning-os/kernel";
 import { weakConcepts } from "@learning-os/learner-model";
 import { PackSchema, parseVisualEnvelope, type Message, type Thread } from "@learning-os/schema";
@@ -27,7 +28,7 @@ export type StoredMessage = Message & { threadId: string; taskId?: string };
 export type Pending =
   | { phase: "searching" }
   | { phase: "answering"; target: "device" | "cloud"; text: string; sources: number; fellBack?: boolean }
-  | { phase: "failed"; reason: string };
+  | { phase: "failed"; reason: string; /** The cloud did not do it: the page shows the shared unreachable state. */ cloud?: boolean };
 
 const newId = (p: string) => `${p}-${crypto.randomUUID().slice(0, 12)}`;
 
@@ -254,7 +255,8 @@ export function useTutor(courseId: string | null) {
         if (!controller.signal.aborted) void summarise(threadId);
       } catch (error) {
         if (controller.signal.aborted) return setPending(null);
-        setPending({ phase: "failed", reason: error instanceof Error ? error.message : "That did not work." });
+        const text = error instanceof Error ? error.message : "";
+        setPending({ phase: "failed", reason: text ? friendlyError(text) : "That did not work.", ...(isCloudRefusal(text) ? { cloud: true } : {}) });
       }
     },
     [courseId, deps, mode, pending, pinned, saveThread, thread?.title, threadId, uid, web],
