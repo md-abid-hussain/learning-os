@@ -3566,9 +3566,8 @@ Shared behaviours that every screen below relies on:
 **Keyboard and screen reader:** the class tabs are a tab list but have no arrow-key handling and no tab panels.
 
 **Flags**
-- "Leave this class" asks with the browser's `window.confirm`, not the app's confirm dialog that S4's rule requires (Radix alert dialog, focus on the safe action).
+- "Leave this class" and "Remove" (a person) each ask first in an alert dialog (focus on the safe choice, Escape cancels): "Leave <class>?" / "You will no longer be a member of this class. You can join again with an invite link." ("Stay in the class" / "Leave"), and "Remove <name>?" / "They will no longer be a member of this class and will lose access to its units and tests." ("Keep them" / "Remove").
 - The class tab row uses `role="tablist"` without panels or arrow keys; a toggle group or links would match what it does.
-- The People panel (admin and owner) removes a person immediately with no confirmation ("Removed"); S4.9 requires a dialog stating the consequence.
 
 ### S8.6 Tests: builder, taking, marks to confirm
 
@@ -3616,11 +3615,11 @@ Photos waiting over a day are removed with a notice (S8.4).
 
 ### S8.10 Listen and Audio overview
 
-**Listen** (a tab of a unit, `/study/:unit/listen`): "<unit> · Listen"; a list of this unit's audio lessons ("No audio lessons yet" / "Make one below: a narrated lesson, or a short talk between two teachers, for any concept of this unit."); a player with "On this device, plays offline · <length>"; "Make an audio lesson" with a concept picker, "Kind" (Narrated: "One teacher explains it." / Two voices: "Two teachers talk it through."), "Written from the unit's own words, spoken once by the cloud, then kept here.", "Make audio lesson" / "Making…", Stop, chip "Cloud", status "Saved on this device. It plays offline." and "The audio lesson is ready." (spoken). Removing a lesson is one button with no confirmation.
+**Listen** (a tab of a unit, `/study/:unit/listen`): "<unit> · Listen"; a list of this unit's audio lessons ("No audio lessons yet" / "Make one below: a narrated lesson, or a short talk between two teachers, for any concept of this unit."); a player with "On this device, plays offline · <length>"; "Make an audio lesson" with a concept picker, "Kind" (Narrated: "One teacher explains it." / Two voices: "Two teachers talk it through."), "Written from the unit's own words, spoken once by the cloud, then kept here.", "Make audio lesson" / "Making…", Stop, chip "Cloud", status "Saved on this device. It plays offline." and "The audio lesson is ready." (spoken). Removing a lesson asks first: "Remove <title>?" / "The audio is deleted from this device. You can make it again, which uses the cloud." ("Keep it" / "Remove").
 
 **Audio overview** (`/audio`, `/course/:id/audio`): "Audio overview": "One or two voices talk through a unit, from what the unit says." Kind and length choices, "Play all"; "No built units yet. Build a unit first, then come back to listen to it."; per unit: make, play, stop, delete ("Delete the overview of <unit>"), with an error line.
 
-**Flag:** two audio screens (Listen on a unit, Audio overview for a course) make lessons by different routes; S6.1 describes one Listen. Decide whether they stay two. Deleting a lesson or an overview has no confirmation.
+**Flag:** two audio screens (Listen on a unit, Audio overview for a course) make lessons by different routes; S6.1 describes one Listen. Decide whether they stay two. Deleting an overview asks first in the same way ("Delete the overview of <unit>?").
 
 ### S8.11 Teach-back
 
