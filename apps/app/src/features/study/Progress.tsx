@@ -12,6 +12,8 @@ import { MasteryMeter } from "./ui/MasteryMeter";
 
 const dayLabel = (daysAgo: number) => (daysAgo === 0 ? "Today" : new Intl.DateTimeFormat(undefined, { weekday: "short" }).format(new Date(Date.now() - daysAgo * 86_400_000)));
 
+const examDate = (at: number) => new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short" }).format(new Date(at));
+
 /** Progress: mastery per unit, the streak, this week, cards due, exam countdown. Everything from the learner model's read functions, on this device. */
 export function Component() {
   useTitle("Progress");
@@ -60,7 +62,7 @@ export function Component() {
 
       <Reveal index={2} as="section" aria-label="Last seven days" className="flex flex-col gap-3">
         <h2 className="text-small font-medium uppercase tracking-wide text-ink-2">Last seven days</h2>
-        <div className="relative flex h-32 items-end gap-3 rounded-card border border-line bg-surface p-4">
+        <div className="relative flex h-40 items-end gap-3 rounded-card border border-line bg-surface p-4">
           {maxDay === 1 && view.history.every((d) => d.answered + d.cardReviews === 0) && (
             <p className="absolute inset-x-4 top-4 text-small text-ink-2">Nothing answered or reviewed in the last seven days.</p>
           )}
@@ -68,6 +70,9 @@ export function Component() {
             const total = d.answered + d.cardReviews;
             return (
               <div key={d.daysAgo} className="flex flex-1 flex-col items-center gap-1.5">
+                <span aria-hidden="true" className="h-4 font-mono text-caption tabular-nums text-ink-2">
+                  {total > 0 ? total : ""}
+                </span>
                 <div className="flex h-20 w-full items-end">
                   <div className="w-full rounded-t bg-ink" style={{ height: `${(total / maxDay) * 100}%`, minHeight: total > 0 ? 4 : 0 }} role="img" aria-label={`${dayLabel(d.daysAgo)}: ${d.answered} answered, ${d.cardReviews} cards reviewed`} />
                 </div>
@@ -83,10 +88,13 @@ export function Component() {
           <h2 className="text-small font-medium uppercase tracking-wide text-ink-2">Exams</h2>
           <ul className="flex flex-col gap-2">
             {exams.map((c) => (
-              <li key={c.id} className="flex items-center justify-between rounded-card border border-line bg-surface p-4">
-                <Link to={`/course/${c.id}`} className="text-body font-medium">
-                  {c.title}
-                </Link>
+              <li key={c.id} className="flex items-center justify-between gap-3 rounded-card border border-line bg-surface p-4">
+                <span className="flex min-w-0 flex-col">
+                  <Link to={`/course/${c.id}`} className="text-body font-medium">
+                    {c.title}
+                  </Link>
+                  <span className="text-small text-ink-2">{examDate(c.examAt!)}</span>
+                </span>
                 <span className="text-body text-ink-2">
                   in <CountUp value={daysUntil(c.examAt!, now)} /> days
                 </span>
