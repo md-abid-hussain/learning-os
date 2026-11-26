@@ -73,6 +73,13 @@ describe("a device that will not start, where the task may move", () => {
     expect(result.trace).toMatchObject({ target: "cloud", plannedTarget: "device", fellBack: true, reason: "escalated-device-start" });
   });
 
+  it("never moves a task that is itself device-only", async () => {
+    const { kernel, modes } = setupMovable();
+    const failure = await kernel.run({ ...movable, privacy: "device-only" }).catch((e: unknown) => e);
+    expect(failure).toBeInstanceOf(DeviceSessionError);
+    expect(modes.every((m) => m !== "ONLY_IN_CLOUD")).toBe(true);
+  });
+
   it.each([
     ["a device-only workspace", { policyDeviceOnly: true }],
     ["being offline", { online: false }],

@@ -463,7 +463,7 @@ export function createKernel(options: KernelOptions): Kernel {
           })
         : { value: decision.target === "device" ? await pacedWithSessionRetry() : await paced(), attempts: 1 };
     } catch (error) {
-      if (error instanceof DeviceSessionError) {
+      if (error instanceof DeviceSessionError && decision.target === "device" && movedFrom === undefined) {
         // The device could not start, even after the retry. Where the task may move (online, within the allowance, not device-only)
         // it runs once in the cloud and the trace says why; otherwise the person gets the plain sentence.
         const moved = cloudError !== undefined ? { escalate: false as const } : canEscalate(task, "device-start-failed");
