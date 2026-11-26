@@ -1,7 +1,7 @@
 import { StructuredOutputError, createKernel, memoryQueue, extractJson, type Env, type GenerateRequest } from "@learning-os/kernel";
 import { describe, expect, it } from "vitest";
 import { createFakeAdapter, testEnv } from "@learning-os/kernel/testing";
-import { NUDGE, checkExplanation, keyPointsOf, outcomeOf, parseQueuedCheck, safeReason, teachBackSchemaFor, teachBackTask, toTeachBack, tooShort, safeFollowUp, FOLLOW_UP_FALLBACK } from "./teachback";
+import { matchStrength, NUDGE, checkExplanation, keyPointsOf, outcomeOf, parseQueuedCheck, safeReason, teachBackSchemaFor, teachBackTask, toTeachBack, tooShort, safeFollowUp, FOLLOW_UP_FALLBACK } from "./teachback";
 
 const concept = {
   summary: "Afterload is the resistance the ventricle ejects against. Higher afterload lowers stroke volume.",
@@ -157,9 +157,9 @@ describe("a short explanation cannot cover everything", () => {
     expect(r.outcome).toBe("incorrect");
     expect(r.points.every((p) => p.reason === NUDGE)).toBe(true);
   });
-  it("allows about one covered point for every four words, keeping the earliest", () => {
+  it("allows about one covered point for every three words, keeping the ones the explanation says", () => {
     const r = toTeachBack(POINTS, allCovered, "Afterload is the pushback the heart works against");
-    expect(r.points.map((p) => p.status)).toEqual(["covered", "covered", "missed"]);
+    expect(r.points.map((p) => p.status)).toEqual(["covered", "missed", "covered"]);
   });
   it("leaves a full explanation and a call without one as the model graded", () => {
     expect(toTeachBack(POINTS, allCovered, base.explanation + " Also the heart then needs more oxygen to keep up with it.").allCovered).toBe(true);
@@ -206,5 +206,23 @@ describe("the follow-up question", () => {
   it("is checked inside toTeachBack", () => {
     const raw = teachBackSchemaFor(3).parse({ points: [1, 2, 3].map((n) => ({ n, status: "missed", reason: "r" })), followUp: "Remember that higher afterload lowers stroke volume, so what then?", confidence: 0.9 });
     expect(toTeachBack(POINTS, raw).followUp).toBe(FOLLOW_UP_FALLBACK);
+  });
+});
+
+describe("capping by match strength", () => {
+  const allCovered = teachBackSchemaFor(3).parse(JSON.parse(reply(["covered", "covered", "covered"])));
+  it("keeps covered the points the explanation states most plainly, not the first ones", () => {
+    // Six words: two points may stay covered. The explanation is about points 2 and 3, not 1.
+    const r = toTeachBack(POINTS, allCovered, "higher afterload lowers stroke volume, oxygen demand");
+    expect(r.points.map((p) => p.status)).toEqual(["missed", "covered", "covered"]);
+  });
+  it("measures strength by the point's meaningful words the explanation uses", () => {
+    expect(matchStrength(POINTS[1]!, "higher afterload lowers stroke volume")).toBe(1);
+    expect(matchStrength(POINTS[1]!, "the cat sat on the mat")).toBe(0);
+  });
+  it("ignores the common words of the pack's language", () => {
+    // "para" and "como" are Spanish stop words: they never count as matching meaning.
+    expect(matchStrength("para como velocidad", "para como algo", "es")).toBe(0);
+    expect(matchStrength("para como velocidad", "para como algo", "en")).toBeGreaterThan(0);
   });
 });
