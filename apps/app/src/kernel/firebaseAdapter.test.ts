@@ -248,6 +248,23 @@ describe("the deep model and the credits project", () => {
     expect(modelRoute("cloudFast", DEFAULT_MODELS, true)).toEqual({ project: "default", model: "gemini-3.5-flash-lite" });
   });
 
+  it("with route-all on (development), sends every cloud class to the credits project, with the same model names", async () => {
+    const adapter = createFirebaseAdapter(defaultAi, () => DEFAULT_MODELS, { creditsAi, routeAllToCredits: true });
+    for (const modelClass of ["cloudFast", "cloudSmart", "cloudTools", "cloudDeep"] as const) await adapter.generate(cloudReq({ modelClass }));
+    // Smart and tools share a model name, so they share one instance: three builds, all on the credits project.
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls.every((c: { ai: unknown }) => c.ai === creditsAi)).toBe(true);
+    expect(Object.values(adapter.routes()).every((r) => r.project === "credits")).toBe(true);
+    expect(adapter.routes().cloudSmart.model).toBe(DEFAULT_MODELS.cloudSmart);
+    expect(adapter.routes().tts.model).toBe(DEFAULT_MODELS.tts);
+  });
+
+  it("route-all does nothing without a credits project, and is off by default", () => {
+    expect(modelRoute("cloudSmart", DEFAULT_MODELS, false, true)).toEqual({ project: "default", model: DEFAULT_MODELS.cloudSmart });
+    expect(modelRoute("cloudSmart", DEFAULT_MODELS, true)).toEqual({ project: "default", model: DEFAULT_MODELS.cloudSmart });
+    expect(createFirebaseAdapter(defaultAi, () => DEFAULT_MODELS, { creditsAi }).routes().cloudFast.project).toBe("default");
+  });
+
   it("keeps the paid model name configurable", () => {
     expect(modelRoute("cloudDeep", { ...DEFAULT_MODELS, cloudDeep: "other-model" }, true).model).toBe("other-model");
     expect(modelRoute("cloudDeep", { ...DEFAULT_MODELS, cloudDeep: undefined }, true).fallbackFrom).toBe("cloudDeep");
