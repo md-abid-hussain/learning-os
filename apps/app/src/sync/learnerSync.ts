@@ -25,6 +25,20 @@ import { createTabLink, type TabLink, type UploadCheck } from "./syncTabs";
  */
 
 /** Calm on purpose: the free plan allows 50,000 reads a day across everyone. */
+/** Waits before asking again after a round stopped on a token that was not ready (then the ordinary rounds take over). */
+export const TOKEN_RETRY_MS = [3_000, 10_000, 30_000];
+const TOKEN_CHECK_TIMEOUT_MS = 10_000;
+
+/** A token check that hangs (a stuck network call) counts as not ready instead of holding the round, and the sync chip, forever. */
+async function tokenReadyInTime(check: () => Promise<boolean>): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([check().catch(() => false), new Promise<boolean>((resolve) => void (timer = setTimeout(() => resolve(false), TOKEN_CHECK_TIMEOUT_MS)))]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export const SYNC_INTERVAL_MS = 5 * 60_000;
 /** Sign-out waits at most this long for the last upload. Whatever is left stays on the device for the next sign-in. */
 const FLUSH_DEADLINE_MS = 6_000;
@@ -215,10 +229,23 @@ function startRounds(db: Firestore, uid: string, tokenReady: (() => Promise<bool
         console.warn(`Session ${sessionId} was refused ${attempts} times; it stays on this device and is tried again after a day.`),
     }),
   };
+  let tokenRetries = 0;
+  let tokenRetryTimer: ReturnType<typeof setTimeout> | undefined;
   const controller = createSyncController({
     run: async ({ force }) => {
       // Writes with a token that still says anonymous are refused: fix it first, and fail the round (shown, retried) if it cannot be.
-      if (tokenReady && !(await tokenReady())) throw new Error("The sign-in token is not ready yet");
+      if (tokenReady) {
+        if (await tokenReadyInTime(tokenReady)) tokenRetries = 0;
+        else {
+          // Try again in seconds, not at the next five-minute round: an upgraded account should not sit on refused writes.
+          const wait = TOKEN_RETRY_MS[tokenRetries++];
+          if (wait !== undefined) {
+            clearTimeout(tokenRetryTimer);
+            tokenRetryTimer = setTimeout(() => ask(), wait);
+          }
+          throw new Error("The sign-in token is not ready yet");
+        }
+      }
       const result = await syncOnce(deps, { force });
       // Events another device wrote are now in the local log: the screens that hold those packs must read them again.
       if (result.downloadedEvents > 0 && running?.uid === uid) announceRemoteStudyEvents(result.packs);
@@ -270,6 +297,7 @@ function startRounds(db: Firestore, uid: string, tokenReady: (() => Promise<bool
   ask();
   return () => {
     clearInterval(timer);
+    clearTimeout(tokenRetryTimer);
     document.removeEventListener("visibilitychange", onVisibility);
     removeEventListener("pagehide", onPageHide);
     removeEventListener("online", onOnline);
