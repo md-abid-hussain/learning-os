@@ -18,6 +18,12 @@ export function learnerStorage(uid: string): Stores {
   return opened;
 }
 
+/** Forget the open handle of a person's store whose database was deleted: closing it lets the next `learnerStorage` open a fresh one. */
+export function forgetLearnerStorage(uid: string): void {
+  stores.get(uid)?.db.close();
+  stores.delete(uid);
+}
+
 const DEVICE_KEY = "learningOs.deviceId.v1";
 
 /** A stable id for this browser, written on every event it records. */
