@@ -30,10 +30,10 @@
       "kind": "code",
       "path": "apps/app/src/features/tutor/TutorPage.tsx",
       "rev": 1,
-      "note": "tutor verdict line (#120)",
       "anchor": "missed, now a card",
-      "line": 116,
-      "block": "0368cb0a4dca"
+      "line": 126,
+      "block": "decf7f93dd2d",
+      "note": "tutor verdict line (#120)"
     }
   ],
   "next": 4
