@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { resolveStarts, sanitizeStartOverrides, type ResolvedStarts, type StartOverrides } from "@learning-os/kernel";
+import { pinnedToDevice, resolveStarts, sanitizeStartOverrides, type ResolvedStarts, type StartOverrides } from "@learning-os/kernel";
 import { storage } from "./storage";
 
 /**
@@ -24,15 +24,19 @@ function readLocal(): StartOverrides {
 let local: StartOverrides = readLocal();
 let remote: StartOverrides = {};
 let resolved: ResolvedStarts = resolveStarts({ local, remote });
+let pinned = pinnedToDevice({ local, remote });
 const listeners = new Set<() => void>();
 
 function recompute() {
   resolved = resolveStarts({ local, remote });
+  pinned = pinnedToDevice({ local, remote });
   for (const listener of listeners) listener();
 }
 
 /** What the Kernel's environment carries: the layered switches, validated. */
 export const currentStarts = (): ResolvedStarts => resolved;
+/** The kinds set to "Device", including those where that is the table's own start. */
+export const currentPinned = () => pinned;
 export const localStarts = (): StartOverrides => local;
 export const remoteStarts = (): StartOverrides => remote;
 

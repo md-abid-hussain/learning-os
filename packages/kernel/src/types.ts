@@ -163,6 +163,11 @@ export interface Env {
   routePref?: RoutePref;
   /** Runtime switches over the policy table's start setting (see `resolveStarts`). Absent means the table decides. */
   starts?: Partial<Record<TaskKind, { start: "device" | "cloud"; source: "local" | "remote" }>>;
+  /**
+   * Kinds whose switch says "device" (see `pinnedToDevice`). A switch equal to the table's own start is not an override and is not
+   * in `starts`, but it still means "keep this on the device": the slow-device rule does not send it to the cloud.
+   */
+  pinnedToDevice?: readonly TaskKind[];
 }
 
 /** Why a cloud call failed, in words a trace can carry: no message text and nothing from the request. */
