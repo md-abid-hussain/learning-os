@@ -1,3 +1,4 @@
+import { Markdown } from "@/components/content/Markdown";
 import { Link } from "react-router";
 import { CountUp, Reveal, SpotlightCard } from "@/components/fx";
 import { Button } from "@/components/ui/button";
@@ -37,7 +38,7 @@ export function Component() {
           <div className="flex flex-col gap-1">
             <div className="text-small tracking-[0.04em] text-ink-2">{target.fresh ? "START HERE" : "CONTINUE"}</div>
             <div className="font-serif text-[28px] leading-8">{targetConcept.title}</div>
-            <div className="text-small text-ink-2">{target.partWayThroughLearn ? "You read this but did not answer a question yet." : targetConcept.summary}</div>
+            <div className="text-small text-ink-2">{target.partWayThroughLearn ? "You read this but did not answer a question yet." : <Markdown inline>{targetConcept.summary}</Markdown>}</div>
           </div>
           <div className="flex flex-wrap gap-3">
             <Button asChild>
