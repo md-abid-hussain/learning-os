@@ -23,9 +23,7 @@ export function TopBar() {
         <kbd className="rounded-md border border-line px-1.5 font-mono text-caption">⌘K</kbd>
       </button>
       <div className="flex-1" />
-      <div className="hidden sm:block">
-        <JobsTray />
-      </div>
+      <JobsTray />
       <RouteControl />
       <div className="hidden sm:block">
         <AccountMenu />
