@@ -73,6 +73,23 @@ export async function deleteDeviceData(owner: DeviceOwner, dbName: string): Prom
   forgetLearnerStorage(owner.uid);
 }
 
+/**
+ * An account's first writes must carry an account token. Linking a guest to an account keeps the uid, but the ID token cached
+ * from the guest's time still says "anonymous" until it refreshes (up to about an hour), and the rules refuse every write under
+ * `users/{uid}` from an anonymous token. So before sync starts, a token that disagrees with the user is replaced by a fresh one.
+ * Costs nothing when the token already matches. A failure is not fatal: the sync rounds that follow are refused and retry, and
+ * the next refresh fixes it.
+ */
+export async function ensureAccountToken(user: { isAnonymous: boolean; getIdTokenResult(): Promise<{ signInProvider: string | null }>; getIdToken(forceRefresh?: boolean): Promise<string> }): Promise<void> {
+  if (user.isAnonymous) return;
+  try {
+    const { signInProvider } = await user.getIdTokenResult();
+    if (signInProvider === "anonymous") await user.getIdToken(true);
+  } catch (error) {
+    console.warn("Could not refresh the sign-in token before syncing", error);
+  }
+}
+
 /** Whether signing in `user` will bring a guest's work into an account (a copy that takes a moment and can fail). */
 export function willMoveGuestWork(user: { uid: string; isAnonymous: boolean }): boolean {
   const owner = deviceOwner();

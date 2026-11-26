@@ -4,7 +4,7 @@ import { LearningOsDB } from "@/data/db";
 import { BASE_DB, activeDbName, dbNameFor, dbNameForUid, deviceOwner, setDeviceOwner } from "@/data/device";
 import { learnerStorage } from "@/features/study/lib/store";
 import { personalWorkspaceId, stateDocId } from "@learning-os/schema";
-import { reconcileDevice, takeJustCopied } from "./accounts";
+import { ensureAccountToken, reconcileDevice, takeJustCopied } from "./accounts";
 
 const event = (packId: string, id: string) => ({ id, ts: 1, device: "d", packId, conceptId: "c", type: "explained", v: 1 }) as never;
 
@@ -348,5 +348,30 @@ describe("No to bringing a guest's work (MD-416)", () => {
     expect(await whatWouldBeLost("lgacct")).toBe("unsent-test");
     setExamStore(null);
     await Dexie.delete(dbNameFor("lg1"));
+  });
+});
+
+describe("ensureAccountToken", () => {
+  const user = (isAnonymous: boolean, signInProvider: string | null, fail = false) => {
+    const getIdToken = vi.fn(async () => "t");
+    return { isAnonymous, getIdToken, getIdTokenResult: vi.fn(async () => { if (fail) throw new Error("offline"); return { signInProvider }; }) };
+  };
+  it("replaces a token that still says anonymous once the user is an account", async () => {
+    const u = user(false, "anonymous");
+    await ensureAccountToken(u);
+    expect(u.getIdToken).toHaveBeenCalledWith(true);
+  });
+  it("leaves a matching token alone, and does nothing for a guest", async () => {
+    const a = user(false, "google.com");
+    await ensureAccountToken(a);
+    const g = user(true, "anonymous");
+    await ensureAccountToken(g);
+    expect(a.getIdToken).not.toHaveBeenCalled();
+    expect(g.getIdTokenResult).not.toHaveBeenCalled();
+  });
+  it("does not throw when the token cannot be read", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    await expect(ensureAccountToken(user(false, "anonymous", true))).resolves.toBeUndefined();
+    warn.mockRestore();
   });
 });

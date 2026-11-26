@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { collection, collectionGroup, doc, getDoc, getDocs, query, where, setDoc, updateDoc, writeBatch, serverTimestamp } from "firebase/firestore";
-import { W, assertFails, assertSucceeds, chunkData, dbFor, memberData, wsData, deviceData, eventsData, noteData, packData, profileData, snapshotData, stateData, usageData, useRulesEnvironment, versionData } from "./harness";
+import { W, assertFails, environment, assertSucceeds, chunkData, dbFor, memberData, wsData, deviceData, eventsData, noteData, packData, profileData, snapshotData, stateData, usageData, useRulesEnvironment, versionData } from "./harness";
 
 /**
  * MD-345: volume limits that need no counter. A guest (free, anonymous) writes nothing under users/{uid}; the largest batch the
@@ -11,6 +11,21 @@ useRulesEnvironment("demo-learning-os-limits");
 
 const guest = () => dbFor("guest");
 const lena = () => dbFor("learner");
+
+describe("a guest that linked to an account (same uid) writes once the token says so", () => {
+  const first = [
+    ["events", (db: ReturnType<typeof guest>) => setDoc(doc(db, "users/linked1/events/session-0001"), eventsData())],
+    ["profile", (db: ReturnType<typeof guest>) => setDoc(doc(db, "users/linked1"), profileData())],
+  ] as const;
+  for (const [name, write] of first) {
+    it(`${name}: refused with the token cached from the guest's time, accepted after the token is refreshed (app: ensureAccountToken)`, async () => {
+      const stale = environment().authenticatedContext("linked1", { firebase: { sign_in_provider: "anonymous" } }).firestore() as unknown as ReturnType<typeof guest>;
+      const fresh = environment().authenticatedContext("linked1", { firebase: { sign_in_provider: "google.com" } }).firestore() as unknown as ReturnType<typeof guest>;
+      await assertFails(write(stale));
+      await assertSucceeds(write(fresh));
+    });
+  }
+});
 
 describe("a guest writes nothing under users/{uid}", () => {
   const writes: [string, (db: ReturnType<typeof guest>, uid: string) => Promise<unknown>][] = [
