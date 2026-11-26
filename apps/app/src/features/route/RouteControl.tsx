@@ -50,7 +50,7 @@ export function RouteControl() {
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger
         className={cn(
-          "inline-flex h-10 items-center gap-2.5 whitespace-nowrap rounded-full px-4 text-small font-medium transition-colors",
+          "inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-full px-3 text-small sm:gap-2.5 sm:px-4 font-medium transition-colors",
           tones[state.kind],
         )}
       >
