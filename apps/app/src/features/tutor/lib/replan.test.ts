@@ -25,3 +25,13 @@ describe("a device-sized turn after a whole-course fallback", () => {
     expect(ranWholeOnDevice("retrieve", "device")).toBe(false);
   });
 });
+
+describe("which turns retrieve passages", () => {
+  it("retrieves for Check my work and web turns even when the plan says whole; the other modes follow the plan", async () => {
+    const { retrievesPassages } = await import("./replan");
+    expect(retrievesPassages("whole", "check", false)).toBe(true);
+    expect(retrievesPassages("whole", "explain", true)).toBe(true);
+    expect(retrievesPassages("retrieve", "guide", false)).toBe(true);
+    for (const mode of ["guide", "explain", "quiz"]) expect(retrievesPassages("whole", mode, false)).toBe(false);
+  });
+});

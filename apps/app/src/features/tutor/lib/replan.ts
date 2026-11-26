@@ -20,5 +20,12 @@ export async function deviceSizedTurn(input: {
   return { task: { ...task, privacy: "device-only" }, sent };
 }
 
+/**
+ * Whether a turn picks a few passages for the question (retrieval) rather than sending the whole course. Check my work always
+ * does: the model has to mark the learner's working against the few passages that matter, and a whole course (32 passages on a
+ * small course) made it misquote the working and take the device model past what it can hold. Web turns retrieve too.
+ */
+export const retrievesPassages = (shape: "whole" | "retrieve", mode: string, web: boolean): boolean => shape === "retrieve" || web || mode === "check";
+
 /** The turn was planned for the cloud as the whole course, but the device is the one that answered. */
 export const ranWholeOnDevice = (shape: "whole" | "retrieve", target: string): boolean => shape === "whole" && target === "device";

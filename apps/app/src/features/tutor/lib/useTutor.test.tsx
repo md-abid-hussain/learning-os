@@ -14,7 +14,8 @@ vi.mock("@/kernel/runtime", () => ({
   runOtherWay: async () => null,
   trackedKernel: () => ({ canEscalate: () => ({ escalate: false }) }),
 }));
-vi.mock("@/features/library/lib/retriever", () => ({ rerankingRetriever: () => ({ search: async () => [] }) }));
+const search = vi.fn(async () => []);
+vi.mock("@/features/library/lib/retriever", () => ({ rerankingRetriever: () => ({ search: (...a: unknown[]) => (search as (...x: unknown[]) => Promise<unknown[]>)(...a) }) }));
 vi.mock("@/features/study/lib/useStudyDeps", () => {
   const deps = memoryStudyDeps();
   return { useStudyDeps: () => deps, useUid: () => "u1" };
@@ -47,6 +48,7 @@ describe("useTutor verdicts (hook level)", () => {
     runTask.mockReset();
     recordVerdicts.mockReset();
     deviceSizedTurn.mockReset();
+    search.mockClear();
     env = { platform: "web", online: true, device: "ready", deviceSpeed: "fast", policyDeviceOnly: false, cloudBudgetExhausted: false };
     await Promise.all([db.messages.clear(), db.threads.clear(), db.kv.clear()]);
   });
@@ -112,6 +114,22 @@ describe("useTutor verdicts (hook level)", () => {
     await act(async () => hook.result.current.send("Why do we do that?"));
     await settle();
     expect(recordVerdicts).not.toHaveBeenCalled();
+    hook.unmount();
+  });
+
+  it("Check my work retrieves a few passages even when the plan is the whole course", async () => {
+    env = { ...env, device: "unavailable" };
+    material.tokens = 20_000;
+    material.passages = Array.from({ length: 60 }, (_, i) => ({ id: `p${i}`, sourceId: "s", text: "t", tokens: 10 }));
+    runTask.mockResolvedValue(done(REPLY));
+    await db.threads.put({ id: "tutor-all", courseId: null, mode: "check", scope: { course: true, sourceIds: [], web: false }, summary: "", messageCount: 0, updatedAt: 1 });
+    const hook = renderHook(() => useTutor(null));
+    await waitFor(() => expect(hook.result.current.mode).toBe("check"));
+    await act(async () => hook.result.current.send("3x + 5 = 20 so x = 5"));
+    await settle();
+    expect(search).toHaveBeenCalled();
+    material.tokens = 50;
+    material.passages = [];
     hook.unmount();
   });
 });
