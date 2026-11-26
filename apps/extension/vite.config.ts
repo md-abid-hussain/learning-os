@@ -2,6 +2,7 @@ import react from "@vitejs/plugin-react";
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { defineConfig, loadEnv, type Plugin } from "vite";
+import { productionEnvProblems } from "./src/buildChecks";
 import { connectableMatches, productionManifestProblems } from "./src/origins";
 
 /** Writes the built manifest with `externally_connectable` set from `VITE_WEB_APP_URL` (see src/origins.ts). */
@@ -28,8 +29,14 @@ function manifestOrigins(webAppUrl: string | undefined, production: boolean): Pl
  * the network, so everything is bundled into the extension. `public/manifest.json` is copied as it is.
  * `pnpm build` is the production build; `pnpm build:dev` (mode development) keeps the App Check debug path for local testing.
  */
-export default defineConfig(({ mode }) => ({
-  plugins: [react(), manifestOrigins(loadEnv(mode, process.cwd(), "VITE_").VITE_WEB_APP_URL, mode === "production")],
+export default defineConfig(({ mode, command }) => {
+  const env = loadEnv(mode, process.cwd(), "VITE_");
+  if (command === "build" && mode === "production") {
+    const problems = productionEnvProblems(env);
+    if (problems.length) throw new Error(`Refusing to build the production extension: ${problems.join("; ")}. See apps/extension/README.md.`);
+  }
+  return {
+  plugins: [react(), manifestOrigins(env.VITE_WEB_APP_URL, mode === "production")],
   base: "./",
   build: {
     target: "esnext",
@@ -39,4 +46,5 @@ export default defineConfig(({ mode }) => ({
       output: { entryFileNames: "[name].js", chunkFileNames: "assets/[name]-[hash].js", assetFileNames: "assets/[name]-[hash].[ext]" },
     },
   },
-}));
+  };
+});

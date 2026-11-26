@@ -14,21 +14,21 @@ pnpm --filter @learning-os/extension build:dev   # → apps/extension/dist-dev (
 pnpm --filter @learning-os/extension build       # → apps/extension/dist (production: no debug token, no App Check)
 ```
 
-1. Copy `apps/app/.env.local` to `apps/extension/.env.local` and keep only the `VITE_FIREBASE_*` lines and `VITE_APPCHECK_DEBUG_TOKEN` (git-ignored). `VITE_WEB_APP_URL` is where "Open Learning OS" goes.
+1. Copy `apps/app/.env.local` to `apps/extension/.env.local` and keep only the `VITE_FIREBASE_*` lines and `VITE_APPCHECK_DEBUG_TOKEN` (git-ignored). `VITE_WEB_APP_URL` is where "Open Learning OS" goes (required for the production build).
 2. Register the debug token in Firebase console → App Check → your web app → Manage debug tokens (the web app's token already works: the extension uses the same app).
 3. In a **separate Chrome profile** with Chrome 158 or later, turn on `chrome://flags/#gemma4-for-built-in-ai`, open `chrome://extensions`, switch on Developer mode, **Load unpacked** → `apps/extension/dist-dev`.
 4. Open any page, highlight a sentence, right-click → Explain this. If the model is not on the profile yet, the panel offers "Get the on-device model".
 
 ## Continue in the app, on the hosted app
 
-"Continue in the app" opens `/capture/<id>` on the app, and the app then pulls that page from the extension. Two settings tie the two together, and both have defaults for the hosted app (`https://learning-os-ai.web.app`), so a plain `pnpm build` needs nothing:
+"Continue in the app" opens `/capture/<id>` on the app, and the app then pulls that page from the extension. Two settings tie the two together:
 
-| Setting | Where | Default | What it does |
+| Setting | Where | Value | What it does |
 |---|---|---|---|
-| `VITE_WEB_APP_URL` | extension build (`apps/extension/.env.local`) | `https://learning-os-ai.web.app` | Where "Continue in the app" and "Open Learning OS" go. The build also adds this address to the manifest's `externally_connectable.matches`, so the app it opens may pull the inbox. Only the origin is used. |
-| `VITE_EXTENSION_ID` | app build (`apps/app/.env.local`) | the id the pinned manifest `key` gives (`fjbdbeblmofcibbiiiohgihaacbecomn`) | The id the app sends its pull messages to. Change it only if you re-key the extension; a test checks the default against the manifest key. |
+| `VITE_WEB_APP_URL` | extension build (`apps/extension/.env.local` or the shell) | **Required** for `pnpm build`, an `https` address, e.g. `https://learning-os-ai.web.app` | Where "Continue in the app" and "Open Learning OS" go. The build adds its origin to the manifest's `externally_connectable.matches`, so the app it opens may pull the inbox. Only the origin is used. |
+| `VITE_EXTENSION_ID` | app build (`apps/app/.env.local`) | Default: the id the pinned manifest `key` gives (`fjbdbeblmofcibbiiiohgihaacbecomn`) | The id the app sends its pull messages to. Change it only if you re-key the extension; a test checks the default against the manifest key. |
 
-The checked-in manifest already allows `localhost`, `learning-os-ai.web.app` and `learning-os-ai.firebaseapp.com`. Set `VITE_WEB_APP_URL` only for another address (a custom domain or preview channel); no manual manifest edit is needed.
+**The production build fails loudly** (`pnpm --filter @learning-os/extension build`) when `VITE_WEB_APP_URL` or any `VITE_FIREBASE_*` value is missing, when the app address is not `https`, when `VITE_APPCHECK_DEBUG_TOKEN` is set, or when the built manifest's `externally_connectable` would list a local address. A production manifest lists only `learning-os-ai.web.app`, `learning-os-ai.firebaseapp.com` and the `VITE_WEB_APP_URL` origin; `localhost` appears only in the checked-in manifest and in `build:dev`. At runtime the service worker also checks each external message's sender origin against that list.
 
 ## Behaviour
 
