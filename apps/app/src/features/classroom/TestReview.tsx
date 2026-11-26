@@ -16,6 +16,7 @@ import { usePerson } from "./lib/classes";
 import { listMembers, memberLabel, type MemberRow } from "./lib/groups";
 import { groupMessage, useLoad } from "./lib/useLoad";
 import { toast } from "sonner";
+import { SummaryChevron } from "./ui/SummaryChevron";
 
 /** Marks to confirm: every written answer that counts, with the device's suggestion when there is one, until the teacher confirms it. */
 export function Component() {
@@ -117,8 +118,11 @@ export function Component() {
               <p className="text-caption font-medium text-ink-2">{first(item.learnerUid)}'s answer</p>
               <p className="whitespace-pre-wrap break-words text-small">{item.answer}</p>
             </div>
-            <details className="text-small">
-              <summary className="cursor-pointer font-medium">Reference answer and rubric</summary>
+            <details className="group text-small">
+              <summary className="flex cursor-pointer list-none items-center gap-2 font-medium [&::-webkit-details-marker]:hidden">
+                Reference answer and rubric
+                <SummaryChevron />
+              </summary>
               <div className="mt-2 flex flex-col gap-1">
                 <Markdown>{item.question.answer}</Markdown>
                 <ul className="list-disc pl-5">

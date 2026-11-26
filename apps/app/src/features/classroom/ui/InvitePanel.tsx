@@ -4,6 +4,7 @@ import QRCode from "qrcode";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
+import { SUMMARY, SummaryChevron } from "./SummaryChevron";
 import { cn } from "@/lib/utils";
 import { everyoneBatch } from "../lib/classes";
 import { Select } from "./Select";
@@ -124,8 +125,11 @@ export function InvitePanel({ cls }: { cls: ClassView }) {
       )}
       {load.status === "ready" && load.value.length > 0 && (
         <details className="group rounded-card border border-line bg-surface">
-          <summary className="flex min-h-11 cursor-pointer items-center justify-between px-4 text-small font-medium">
-            Earlier links <Chip tone="neutral">{load.value.length}</Chip>
+          <summary className={SUMMARY}>
+            <span className="flex items-center gap-2">
+              Earlier links <Chip tone="neutral">{load.value.length}</Chip>
+            </span>
+            <SummaryChevron />
           </summary>
           <ul className="divide-y divide-line border-t border-line">
             {load.value.map((invite) => {

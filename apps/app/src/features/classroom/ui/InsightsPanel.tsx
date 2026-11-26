@@ -9,6 +9,7 @@ import { packTitles } from "../lib/classPacks";
 import { ACTIVE_WINDOW_MS, LEVEL_NAME, computeInsights, insightsCsv, loadProgress, type Insights } from "../lib/insights";
 import { listMembers, memberLabel, type MemberRow } from "../lib/groups";
 import { groupMessage, useLoad } from "../lib/useLoad";
+import { SUMMARY, SummaryChevron } from "./SummaryChevron";
 import type { ClassView } from "../ClassroomPage";
 import { Select } from "./Select";
 
@@ -105,8 +106,11 @@ function Body({ cls }: { cls: ClassView }) {
             </>
           )}
           {insights.inactive.length > 0 && (
-            <details className="rounded-card border border-line">
-              <summary className="min-h-11 cursor-pointer px-4 py-2.5 text-small font-medium">Not active this week ({insights.inactive.length})</summary>
+            <details className="group rounded-card border border-line">
+              <summary className={SUMMARY}>
+                Not active this week ({insights.inactive.length})
+                <SummaryChevron />
+              </summary>
               <ul className="divide-y divide-line border-t border-line">
                 {insights.inactive.map((l) => (
                   <li key={l.uid} className="flex flex-wrap justify-between gap-2 px-4 py-2.5 text-small">

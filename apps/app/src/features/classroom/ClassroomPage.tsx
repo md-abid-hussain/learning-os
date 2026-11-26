@@ -1,4 +1,4 @@
-import { ChevronDown, GraduationCap, Plus } from "lucide-react";
+import { GraduationCap, Plus } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { toast } from "sonner";
@@ -18,6 +18,7 @@ import { MyTests, TestsPanel } from "./ui/TestsPanel";
 import { PolicyNotice, PolicyPanel } from "./ui/PolicyPanel";
 import { PeoplePanel } from "./ui/PeoplePanel";
 import { SectionToggle, type SectionOption } from "./ui/SectionToggle";
+import { SUMMARY, SummaryChevron } from "./ui/SummaryChevron";
 import type { Firestore } from "firebase/firestore";
 
 /** What every panel of a class needs: the database, who is asking and their membership of this class. */
@@ -217,9 +218,9 @@ export function Component() {
       )}
       {current && <ClassBody key={current.id} cls={{ db, person, membership: current }} onLeft={reload} />}
       <details className="group max-w-[560px] rounded-card border border-line bg-surface" open={classes.length === 0 && status === "ready"}>
-        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-4 text-small font-medium [&::-webkit-details-marker]:hidden">
+        <summary className={SUMMARY}>
           Start or join a class
-          <ChevronDown aria-hidden className="size-4 text-ink-2 transition-transform group-open:rotate-180" />
+          <SummaryChevron />
         </summary>
         <div className="grid gap-4 border-t border-line p-4">
           <NewClass onCreated={(id) => (reload(), select(id))} />
