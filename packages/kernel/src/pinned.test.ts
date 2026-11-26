@@ -32,6 +32,17 @@ describe("a switch to Device on a kind that already starts on the device", () =>
     expect(route({ kind: "teachback", inputTokensEst: 300, needs: ["pdf"] }, slow({ pinnedToDevice: ["teachback"] }))).toMatchObject({ target: "cloud" });
   });
 
+  it("does not lift the other limits either: offline, an exhausted allowance, device-only and a switch to the cloud", () => {
+    const task = { kind: "teachback" as const, inputTokensEst: 300 };
+    const pin = { pinnedToDevice: ["teachback"] as TaskKind[] };
+    // offline and allowance-exhausted still run on the device (they never needed the cloud); a pin changes nothing there
+    expect(route(task, slow({ ...pin, online: false }))).toMatchObject({ target: "device", reason: "offline" });
+    expect(route(task, slow({ ...pin, cloudBudgetExhausted: true }))).toMatchObject({ target: "device", reason: "cloud-limit-reached" });
+    expect(route({ ...task, privacy: "device-only" }, slow(pin))).toMatchObject({ target: "device", reason: "policy-device-only" });
+    // the Route sheet's cloud choice and a local cloud switch still win over a pin
+    expect(route(task, slow({ ...pin, routePref: "cloud" }))).toMatchObject({ target: "cloud", reason: "set-to-cloud" });
+  });
+
   it.each(KINDS)("%s: plan() says what the run then does, with and without a pin", async (kind) => {
     for (const pinned of [[], [kind]] as TaskKind[][]) {
       const env = slow({ pinnedToDevice: pinned });
@@ -41,7 +52,10 @@ describe("a switch to Device on a kind that already starts on the device", () =>
       const planned = kernel.plan(task);
       const first = adapter.calls.length;
       const result = await kernel.run(task).catch(() => null);
-      if (planned.action !== "run" || !result || result.status !== "done") continue;
+      if (planned.action !== "run" || !result || result.status !== "done") {
+        expect(kind, "only a kind that cannot run here may be skipped").not.toBe("teachback");
+        continue;
+      }
       expect(adapter.calls.length).toBeGreaterThan(first);
       expect(adapter.calls[first]!.mode).toBe(planned.mode);
       expect(result.trace.plannedTarget).toBe(planned.target);
