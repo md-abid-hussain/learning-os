@@ -143,14 +143,12 @@ describe("downloadSessions", () => {
     expect(one.sessions.length + two.sessions.length + three.sessions.length).toBe(5);
   });
 
-  it("sets a document of an unknown version aside, reports it, and still downloads the sessions around it", async () => {
+  it("the frozen client stops at a document of an unknown version and reports it (the rules let it be read; the app's own skip policy is tested in apps/app)", async () => {
     const skipped: string[] = [];
     const t = make({ onSkipped: (info) => skipped.push(info.sessionId) });
-    const good = session("jjjjjjjj");
-    await t.uploadSession(good);
     await environment().withSecurityRulesDisabled(async (context) => {
       const db = context.firestore() as unknown as ReturnType<typeof dbFor>;
-      // A fixed time well after the good session, so the order is the same every run (the good one is written with the server clock).
+      // A fixed time in the past, so it sorts first every run (a session the transport writes carries the server clock).
       await setDoc(doc(db, "users/nina/events/s_future_1"), {
         schemaVersion: 2,
         deviceId: "d",
@@ -158,15 +156,15 @@ describe("downloadSessions", () => {
         endedAt: 2,
         events: [{ x: 1 }],
         eventCount: 1,
-        createdAt: Timestamp.fromMillis(Date.now() + 3_600_000),
+        createdAt: Timestamp.fromMillis(1_000),
       });
     });
-    const after = session("llllllll");
-    await t.uploadSession(after);
+    await t.uploadSession(session("jjjjjjjj"));
     const result = await t.downloadSessions(null);
     expect(skipped).toEqual(["s_future_1"]);
-    expect(result.error).toBeUndefined();
-    expect(result.sessions.map((s) => s.id)).toEqual([good.id]);
+    expect(result.error?.code).toBe("invalid");
+    expect(result.sessions).toEqual([]);
+    expect(result.cursor).toBeNull();
   });
 
   it("a person only ever sees their own sessions", async () => {
