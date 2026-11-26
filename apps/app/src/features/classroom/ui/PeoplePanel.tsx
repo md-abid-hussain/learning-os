@@ -1,4 +1,6 @@
+import { useState } from "react";
 import { toast } from "sonner";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { ROLE_WORD } from "../lib/classes";
@@ -12,6 +14,7 @@ export function PeoplePanel({ cls }: { cls: ClassView }) {
   const { load, reload } = useLoad(() => (db ? listMembers(db, membership.id) : Promise.resolve([] as MemberRow[])), `members:${membership.id}`);
   const canRemove = membership.role === "owner" || membership.role === "admin";
 
+  const [removing, setRemoving] = useState<MemberRow | null>(null);
   async function remove(m: MemberRow) {
     if (!db) return;
     try {
@@ -43,13 +46,22 @@ export function PeoplePanel({ cls }: { cls: ClassView }) {
               <p className="text-caption text-ink-2">{ROLE_WORD[m.role]}</p>
             </div>
             {canRemove && m.role !== "owner" && m.uid !== person.uid && (
-              <Button size="sm" variant="ghost" onClick={() => void remove(m)}>
+              <Button size="sm" variant="ghost" onClick={() => setRemoving(m)}>
                 Remove
               </Button>
             )}
           </li>
         ))}
       </ul>
+      <ConfirmDialog
+        open={removing !== null}
+        onOpenChange={(o) => !o && setRemoving(null)}
+        title={`Remove ${memberLabel(removing?.displayName)}?`}
+        body="They will no longer be a member of this class and will lose access to its units and tests."
+        keep="Keep them"
+        confirm="Remove"
+        onConfirm={() => removing && void remove(removing)}
+      />
     </section>
   );
 }

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import linear from "../../../../../../samples/packs/linear-equations-argon.pack.json";
 import { labelPassages } from "@/features/library/lib/ask";
 import { passagesOfPack, restrictToPinned } from "./material";
-import { buildTurnTask, tidyFlows, MODE_INFO, planTurn, recentHistory, visualTask, VisualAnswerSchema, VISUAL_KINDS, type VisualKind } from "./turn";
+import { buildTurnTask, cannotRunReason, tidyFlows, MODE_INFO, planTurn, recentHistory, visualTask, VisualAnswerSchema, VISUAL_KINDS, type VisualKind } from "./turn";
 import deviceWaterCycle from "./fixtures/device-water-cycle-flow.json";
 import devicePaging from "./fixtures/device-paging-flow-capital-ids.json";
 import deviceHierarchyExtra from "./fixtures/device-hierarchy-extra-key.json";
@@ -167,5 +167,23 @@ describe("a long thread with a summary", () => {
     const withSummary = planTurn({ ...input, threadTokens: 300, summaryTokens: 300 });
     expect(withSummary).toMatchObject({ target: "device", shape: "retrieve" });
     expect(withSummary.passages).toBeLessThanOrEqual(6);
+  });
+});
+
+describe("a turn with nowhere to run (cannotRunReason)", () => {
+  const plan = (over: Partial<Parameters<typeof planTurn>[0]["env"]>) =>
+    planTurn({ env: { ...env, ...over }, mode: "explain", web: false, question: "why", scopeTokens: 0, passageCount: 0, threadTokens: 0 });
+  it("names what is missing, and is not queued", () => {
+    const offline = { online: false, device: "unavailable" as const };
+    expect(cannotRunReason(plan(offline), { ...env, ...offline })).toBe("You are offline and this browser has no on-device model, so the tutor cannot answer. Ask again when you are back online.");
+    const downloading = { online: false, device: "downloading" as const };
+    expect(cannotRunReason(plan(downloading), { ...env, ...downloading })).toContain("still downloading");
+    const spent = { cloudBudgetExhausted: true, device: "unavailable" as const };
+    expect(cannotRunReason(plan(spent), { ...env, ...spent })).toContain("Cloud answers are paused");
+    expect(buildTurnTask({ mode: "explain", question: "q", courseTitle: null, sent: [], history: [], weak: [], web: false }).queueIfOffline).toBe(false);
+  });
+  it("is null when the turn can run", () => {
+    expect(cannotRunReason(plan({}), env)).toBeNull();
+    expect(cannotRunReason(plan({ online: false }), { ...env, online: false })).toBeNull();
   });
 });
