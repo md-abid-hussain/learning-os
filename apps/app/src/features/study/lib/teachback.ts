@@ -121,6 +121,7 @@ export function teachBackTask(input: TeachBackInput): Task {
 }
 
 let teachBackWarmed = false;
+let warming: Promise<void> | null = null;
 /**
  * Load the on-device model session the teach-back check will use. The adapter keeps one model instance per request shape
  * (schema and output limit included), so the page's own warm-up, which has neither, leaves this one cold: the first check
@@ -134,13 +135,18 @@ export async function warmTeachBack(kernel: Kernel): Promise<void> {
   const decision = kernel.plan(real);
   if (decision.action !== "run" || decision.target !== "device") return;
   teachBackWarmed = true;
-  try {
-    const { queueIfOffline: _queue, ...rest } = real;
-    void _queue;
-    await kernel.run({ ...rest, kind: "warmup", warmFor: "teachback" });
-  } catch {
-    teachBackWarmed = false;
-  }
+  const { queueIfOffline: _queue, ...rest } = real;
+  void _queue;
+  warming = kernel
+    .run({ ...rest, kind: "warmup", warmFor: "teachback" })
+    .then(() => undefined)
+    .catch(() => {
+      teachBackWarmed = false;
+    })
+    .finally(() => {
+      warming = null;
+    });
+  await warming;
 }
 
 export interface CheckedPoint {
@@ -264,7 +270,7 @@ const canon = (n: number): string => String(Number(n.toFixed(6)));
  * is "1000". English number words are read for English text only. Anything else is left alone, so a language this cannot read
  * is never failed for it (see `unsupported`).
  */
-export function numbersIn(text: string, language?: string): Set<string> {
+export function numbersIn(text: string, language?: string, countOne = false): Set<string> {
   const out = new Set<string>();
   let rest = text.toLowerCase().replace(/(\d),(?=\d{3}(?!\d))/g, "$1").replace(/(\d),(\d{1,2})(?!\d)/g, "$1.$2");
   rest = rest.replace(/(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)/g, (_, a: string, b: string) => {
@@ -282,6 +288,9 @@ export function numbersIn(text: string, language?: string): Set<string> {
         const unit = next !== undefined && next in ONES && ONES[next]! >= 1 && ONES[next]! <= 9;
         out.add(canon(TENS[w]! + (unit ? ONES[next]! : 0)));
         if (unit) i += 1;
+      } else if (w === "one") {
+        // "one" is as often a pronoun ("one side", "no one") as a number: it is read in the learner's explanation only, never as a number the key point asks for.
+        if (countOne) out.add("1");
       } else if (w in ONES) out.add(canon(ONES[w]!));
     }
   }
@@ -298,7 +307,7 @@ function unsupported(point: string, explanation: string, language?: string): boo
   if (UNSPACED.test(explanation) || UNSPACED.test(point)) return false;
   const nums = numbersIn(point, language);
   if (nums.size === 0) return false;
-  const said = numbersIn(explanation, language);
+  const said = numbersIn(explanation, language, true);
   for (const n of nums) if (said.has(n)) return false;
   return matchStrength(point, explanation, language) === 0;
 }
@@ -382,6 +391,14 @@ export async function checkExplanation(kernel: Kernel, input: TeachBackInput, op
   const attemptMs = options.deviceAttemptMs ?? DEVICE_ATTEMPT_MS;
   const decision = kernel.plan(task);
   const onDevice = decision.action === "run" && decision.target === "device";
+  /** A warm-up still loading the same model instance would hold the check's turn and eat its time limit: wait for it first (bounded). */
+  const afterWarmUp = async () => {
+    const pending = warming;
+    if (!onDevice || !pending) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([pending, new Promise<void>((r) => (timer = setTimeout(r, attemptMs)))]);
+    clearTimeout(timer);
+  };
   /**
    * One structured run. Only its first model run, when that is on the device, is timed: a repair call or a move to the cloud
    * after it has its own limits and is never cut short by this one. The timer and the run race, so a model that ignores the
@@ -420,6 +437,7 @@ export async function checkExplanation(kernel: Kernel, input: TeachBackInput, op
       input.signal?.removeEventListener("abort", stop);
     }
   };
+  await afterWarmUp();
   let first;
   try {
     first = await attempt(task);

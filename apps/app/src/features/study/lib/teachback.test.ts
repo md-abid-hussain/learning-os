@@ -320,11 +320,35 @@ describe("the warm-up and the first-run timer", () => {
     const adapter = createFakeAdapter(async () => {
       calls += 1;
       if (calls === 1) return "not json";
-      await new Promise((r) => setTimeout(r, 60));
+      await new Promise((r) => setTimeout(r, 150));
       return { text: reply(["covered", "covered", "missed"]), source: "device" };
     });
     const kernel = createKernel({ adapter, env: () => testEnv(), queue: memoryQueue(), limits: { buckets: false, retry: false } });
-    const out = await checkExplanation(kernel, base, { deviceAttemptMs: 30 });
+    const out = await checkExplanation(kernel, base, { deviceAttemptMs: 80 });
     expect(out).toMatchObject({ status: "done", repaired: true });
+  });
+});
+
+describe("a check pressed while the warm-up still loads", () => {
+  it("waits for the warm-up instead of spending its own time limit behind it", async () => {
+    const { warmTeachBack } = await import("./teachback");
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    let calls = 0;
+    const adapter = createFakeAdapter(async () => {
+      calls += 1;
+      if (calls === 1) await gate;
+      return { text: reply(["covered", "covered", "missed"]), source: "device" };
+    });
+    const kernel = createKernel({ adapter, env: () => testEnv(), queue: memoryQueue(), limits: { buckets: false, retry: false } });
+    // The page-level flag may already be set by an earlier test in this file: the check must still finish.
+    void warmTeachBack(kernel);
+    const check = checkExplanation(kernel, base, { deviceAttemptMs: 80 });
+    setTimeout(release, 150);
+    await expect(check).resolves.toMatchObject({ status: "done" });
+  });
+  it("does not count 'one' in a key point as a number the learner must say", () => {
+    const g = teachBackSchemaFor(1).parse(JSON.parse(reply(["covered"])));
+    expect(toTeachBack(["Move one side of the equation to the other"], g, "Put the terms from the left across to the right by changing signs").allCovered).toBe(true);
   });
 });
