@@ -96,21 +96,40 @@ describe("a refused session", () => {
 describe("summary for a pack missing from the workspace", () => {
   const summary = { v: 1, modelVersion: 1, packId: "p1", asOf: 1, mastery: {}, counts: { events: 0 }, lastActive: null } as never;
   const make = () => createFirestoreTransport({ db, uid: "u", workspaceOf: () => "w1" });
-
-  it("is quiet, not attention, when the server confirms the pack has no document there", async () => {
+  /** What the server says: the pack read (a value or an error) and the person's own membership document. */
+  function server(pack: "absent" | "present" | "refused" | "offline", member: "member" | "not-member" | "unreadable") {
     mocks.setDoc.mockRejectedValue(denied);
-    mocks.getDocFromServer.mockResolvedValue({ exists: () => false });
-    await expect(make().writeSummary(summary)).rejects.toMatchObject({ code: "no-workspace" });
+    mocks.getDocFromServer.mockReset();
+    mocks.getDocFromServer.mockImplementation(async (ref: { path: unknown[] }) => {
+      if (ref.path[3] === "members") {
+        if (member === "unreadable") throw new Error("offline");
+        return { exists: () => member === "member" };
+      }
+      if (pack === "refused") throw denied;
+      if (pack === "offline") throw new Error("offline");
+      return { exists: () => pack === "present" };
+    });
+  }
+
+  it("is quiet, not attention, only for a member of the workspace when the pack is not there (absent, or the read refused as the rules do)", async () => {
+    for (const pack of ["absent", "refused"] as const) {
+      server(pack, "member");
+      await expect(make().writeSummary(summary)).rejects.toMatchObject({ code: "no-workspace" });
+    }
   });
 
-  it("stays a reported refusal when the pack exists, or the check itself fails", async () => {
-    mocks.setDoc.mockRejectedValue(denied);
-    mocks.getDocFromServer.mockResolvedValue({ exists: () => true });
-    await expect(make().writeSummary(summary)).rejects.toBe(denied);
-    mocks.getDocFromServer.mockRejectedValue(new Error("offline"));
-    await expect(make().writeSummary(summary)).rejects.toBe(denied);
-    mocks.getDocFromServer.mockRejectedValue(denied); // the rules refuse reads of documents that do not exist
-    await expect(make().writeSummary(summary)).rejects.toMatchObject({ code: "no-workspace" });
+  it("is a reported refusal when the person is not a member, or membership cannot be read (an App Check or sign-in failure looks the same)", async () => {
+    for (const member of ["not-member", "unreadable"] as const) {
+      server("refused", member);
+      await expect(make().writeSummary(summary)).rejects.toBe(denied);
+    }
+  });
+
+  it("is a reported refusal when the pack exists, or the pack check itself fails", async () => {
+    for (const pack of ["present", "offline"] as const) {
+      server(pack, "member");
+      await expect(make().writeSummary(summary)).rejects.toBe(denied);
+    }
   });
 });
 
@@ -234,7 +253,7 @@ describe("a class that keeps refusing the summary", () => {
     expect(dropped).toEqual([]);
   });
   it("reports the first real fault, not a quiet one from another class", async () => {
-    mocks.getDocFromServer.mockResolvedValue({ exists: () => false });
+    mocks.getDocFromServer.mockImplementation(async (ref: { path: unknown[] }) => ({ exists: () => ref.path[3] === "members" }));
     const t = createFirestoreTransport({ db, uid: "u", workspaceOf: () => "c1", alsoIn: () => ["c1", "c2"] });
     mocks.setDoc.mockReset();
     mocks.setDoc.mockRejectedValueOnce(denied).mockRejectedValueOnce(new Error("boom"));
@@ -242,4 +261,35 @@ describe("a class that keeps refusing the summary", () => {
     await expect(t.writeSummary(summary)).rejects.toThrow("boom");
   });
 });
+});
+
+describe("a set-aside session stays set aside across page loads (MD-383)", () => {
+  const sess = (id: string) => session(id);
+  function store() {
+    let saved: Record<string, { attempts: number; at: number }> = {};
+    return { load: () => saved, save: (v: Record<string, { attempts: number; at: number }>) => void (saved = structuredClone(v)), peek: () => saved };
+  }
+  it("is not tried again after a restart until the wait is over, then gets three more tries", async () => {
+    mocks.setDoc.mockRejectedValue(denied);
+    mocks.getDocFromServer.mockResolvedValue({ exists: () => true, get: () => [{ id: "different" }] });
+    const q = store();
+    let clock = 1_000;
+    const make = () => createFirestoreTransport({ db, uid: "u", workspaceOf: () => null, maxConflicts: 3, quarantineStore: q, quarantineRetryMs: 10_000, now: () => clock });
+    const first = make();
+    for (let i = 0; i < 3; i += 1) await expect(first.uploadSession(sess("s1"))).rejects.toMatchObject({ code: "conflict" });
+    await expect(first.uploadSession(sess("s1"))).rejects.toMatchObject({ code: "quarantined" });
+    // A restart: a new transport reads what was kept, and does not try again.
+    mocks.setDoc.mockClear();
+    const second = make();
+    await expect(second.uploadSession(sess("s1"))).rejects.toMatchObject({ code: "quarantined" });
+    expect(mocks.setDoc).not.toHaveBeenCalled();
+    // After the wait it is tried again (and set aside again after three more refusals).
+    clock += 10_001;
+    await expect(second.uploadSession(sess("s1"))).rejects.toMatchObject({ code: "conflict" });
+    expect(mocks.setDoc).toHaveBeenCalledTimes(1);
+    expect(q.peek().s1?.attempts).toBe(1);
+  });
+  it("a damaged store is the same as none", () => {
+    expect(() => createFirestoreTransport({ db, uid: "u", workspaceOf: () => null, quarantineStore: { load: () => { throw new Error("bad"); }, save: () => undefined } })).not.toThrow();
+  });
 });
