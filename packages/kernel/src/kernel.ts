@@ -449,7 +449,8 @@ export function createKernel(options: KernelOptions): Kernel {
           task.onWait?.(undefined);
         }
       }
-      const moved = canEscalate(task, "no-first-word");
+      // A device answer that is itself the fallback after a cloud failure is never moved back: the cloud just failed.
+      const moved = cloudError !== undefined ? { escalate: false as const } : canEscalate(task, "no-first-word");
       if (!moved.escalate) throw error;
       return execute(task, moved.decision, onChunk, decision, reportable);
     }

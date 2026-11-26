@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createKernel, KernelError, memoryQueue, type Task } from "./kernel";
+import { createKernel, memoryQueue, type Task } from "./kernel";
 import { classifyCloudError, RateLimitedError } from "./ratelimit";
 import { createFakeAdapter, testEnv } from "./testing";
 import type { Env } from "./types";
@@ -121,6 +121,28 @@ describe("kinds and rules the fallback must not touch", () => {
 describe("classifying a cloud failure", () => {
   it("never mistakes an abort or a plain message for an auth or quota failure", () => {
     expect(classifyCloudError(new Error("hello"))).toBe("other");
-    expect(classifyCloudError(new KernelError("OFFLINE", { action: "reject", code: "OFFLINE", reason: "offline" }))).toBe("network");
+    expect(classifyCloudError(withStatus(400, "Bad request: exceeded 500 tokens"))).toBe("other");
+    expect(classifyCloudError(withStatus(404, "Not found"))).toBe("other");
+  });
+});
+
+describe("the device answering after a cloud failure is final", () => {
+  it("is not moved back to the cloud when it gives no first word in time", async () => {
+    let t = 0;
+    const adapter = createFakeAdapter((req) => (req.mode === "ONLY_IN_CLOUD" || req.mode === "PREFER_IN_CLOUD" ? withStatus(403, "Forbidden") : new Promise<never>(() => {})));
+    const kernel = createKernel({ adapter, env: () => testEnv(slow), queue: memoryQueue(), limits: { buckets: false, retry: false }, firstWordLimitMs: 20 } as never);
+    void t;
+    await expect(kernel.run(interactive())).rejects.toThrow();
+    // cloud once, device once: the device's silence does not send it back to the cloud.
+    expect(adapter.calls.filter((c) => c.mode === "ONLY_IN_CLOUD" || c.mode === "PREFER_IN_CLOUD")).toHaveLength(1);
+  });
+  it("is not sent to the cloud again by an invalid structured answer", async () => {
+    const { runStructured } = await import("./structured");
+    const { z } = await import("zod");
+    const adapter = createFakeAdapter((req) => (req.mode === "ONLY_IN_CLOUD" || req.mode === "PREFER_IN_CLOUD" ? withStatus(403, "Forbidden") : { text: "not json", source: "device" }));
+    const kernel = createKernel({ adapter, env: () => testEnv(slow), queue: memoryQueue(), limits: { buckets: false, retry: false } });
+    await expect(runStructured(kernel, interactive(), z.object({ a: z.number() }))).rejects.toMatchObject({ name: "StructuredOutputError" });
+    // first answer and the repair each try the cloud once and fall back once; no third, cloud-bound call.
+    expect(adapter.calls.filter((c) => c.mode === "ONLY_IN_CLOUD" || c.mode === "PREFER_IN_CLOUD")).toHaveLength(2);
   });
 });

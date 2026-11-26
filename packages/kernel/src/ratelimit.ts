@@ -145,9 +145,9 @@ export function classifyCloudError(err: unknown): CloudErrorClass {
   const message = err instanceof Error ? err.message : String(err);
   const status = statusOf(err);
   if (status === 401 || status === 403 || /app[\s_-]?check|permission[\s_-]?denied|unauthenticated|api key|forbidden/i.test(message)) return "auth";
-  if (status === 429 || DAILY_QUOTA.test(message) || /RESOURCE_EXHAUSTED|quota/i.test(message)) return "quota";
+  if (status === 429 || DAILY_QUOTA.test(message) || /RESOURCE_EXHAUSTED|quota/i.test(message)) return "quota";
   if (status !== undefined && status >= 500) return "server";
-  if (/fetch-error|failed to fetch|networkerror|network error|load failed|ECONNRESET|ETIMEDOUT|offline/i.test(message)) return "network";
+  if (/fetch-error|failed to fetch|networkerror|network error|load failed|ECONNRESET|ETIMEDOUT|offline/i.test(message)) return "network";
   if (/(500|502|503|504)|UNAVAILABLE|INTERNAL|DEADLINE_EXCEEDED|overloaded|high demand/i.test(message)) return "server";
   return "other";
 }
