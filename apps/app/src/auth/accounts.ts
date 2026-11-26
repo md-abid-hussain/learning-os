@@ -2,7 +2,9 @@ import { personalWorkspaceId, splitStateDocId, stateDocId } from "@learning-os/s
 import Dexie from "dexie";
 import { LearningOsDB } from "@/data/db";
 import { dbNameForUid, deviceOwner, forgetDb, setDeviceOwner, type DeviceOwner } from "@/data/device";
+import { getExamStore } from "@/features/classroom/exam/local";
 import { learnerStorage } from "@/features/study/lib/store";
+import { storage } from "@/kernel/storage";
 
 /** Tables that carry the learner's own work. Jobs and build checkpoints belong to the session that made them and are not carried over. */
 const WORK_TABLES = ["kv", "courses", "packs", "sources", "passages", "sourceTexts", "threads", "messages"] as const;
@@ -39,6 +41,101 @@ export async function copyStudyEvents(guestUid: string, uid: string, packIds: re
 export async function deleteDeviceData(owner: DeviceOwner, dbName: string): Promise<void> {
   await Dexie.delete(dbName).catch(() => undefined);
   await learnerStorage(owner.uid).db.delete().catch(() => undefined);
+}
+
+/** Drawings, drafts and levels written before they were kept per person: their keys name no one, so they belong to no one. Removed. */
+export function purgeLegacyPersonalKeys(): void {
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i -= 1) {
+      const k = localStorage.key(i);
+      if (!k) continue;
+      const legacyInk = k.startsWith("learningOs.ink.v1.") && !k.startsWith("learningOs.ink.v1.test.");
+      if (legacyInk || k.startsWith("learningOs.teachback.v1.") || k === "los.readerLevel") localStorage.removeItem(k);
+    }
+  } catch {
+    // Storage blocked: nothing was kept either.
+  }
+}
+
+/** Every browser-storage key that names this person (their uid is part of it). */
+function keysOf(uid: string): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < localStorage.length; i += 1) {
+    const k = localStorage.key(i);
+    if (!k) continue;
+    const ours = k.startsWith("los.") || k.startsWith("learningOs.") || k.startsWith("learning-os:");
+    // `.uid.` and `.uid` (per-person keys), `~uid.` (a test attempt's drawings), `:uid` (workspace and group names).
+    if (ours && (k.includes(`.${uid}.`) || k.endsWith(`.${uid}`) || k.includes(`~${uid}.`) || k.endsWith(`:${uid}`))) out.push(k);
+  }
+  return out;
+}
+
+/** The databases of this person on this device: their own, its saved audio, and their group workspaces' (and those workspaces' audio). */
+async function databasesOf(uid: string): Promise<{ own: string[]; workspaces: string[] }> {
+  const base = dbNameForUid(uid);
+  let known: string[] = [];
+  try {
+    known = ((await indexedDB.databases?.()) ?? []).map((d) => d.name ?? "").filter(Boolean);
+  } catch {
+    // Not offered by this browser: the names this app uses are deleted below anyway.
+  }
+  // Only `<base>-w-…` is theirs: the plain first name (`learning-os-app`) is also the start of everyone else's (`learning-os-app-<uid>`).
+  const workspaces = known.filter((n) => n.startsWith(`${base}-w-`));
+  return { own: [base, `${base}-audio`, `learning-os-learner-${uid}`, `learning-os-kernel-${uid}`], workspaces };
+}
+
+export type RemoveBlock = "group-work" | "unsent-test";
+
+/**
+ * What would be lost for good: work made in a group workspace (it stays on this device, it never syncs to the account) and test
+ * answers the class has not received yet. Either one means nothing is removed.
+ */
+export async function whatWouldBeLost(uid: string): Promise<RemoveBlock | null> {
+  if (await getExamStore().hasUnsynced(uid).catch(() => true)) return "unsent-test";
+  const { workspaces } = await databasesOf(uid);
+  for (const name of workspaces.filter((n) => !n.endsWith("-audio"))) {
+    const db = new LearningOsDB(name);
+    try {
+      const rows = (await Promise.all([db.courses.count(), db.packs.count(), db.sources.count(), db.threads.count()])).reduce((a, b) => a + b, 0);
+      if (rows > 0) return "group-work";
+    } catch {
+      return "group-work";
+    } finally {
+      db.close();
+    }
+  }
+  return null;
+}
+
+/**
+ * "Remove my data from this device": everything this person has on this browser, every per-person store: their databases (courses,
+ * sources, threads and the workspace databases, saved audio), the learner model's events, the Kernel's queue and traces, their test
+ * attempts, and the keys in browser storage that name them. What is in their account is untouched, and signing in again brings it
+ * back. Nobody else's data and nothing about the device itself (the speed measured, the theme) is removed.
+ */
+export async function removeDeviceData(uid: string, openDb?: LearningOsDB): Promise<void> {
+  openDb?.close();
+  const { own, workspaces } = await databasesOf(uid);
+  const names = new Set([...own, ...workspaces]);
+  for (const name of names) await Dexie.delete(name).catch(() => undefined);
+  await getExamStore().removeAttempts(uid).catch(() => undefined);
+  try {
+    for (const k of keysOf(uid)) localStorage.removeItem(k);
+    const owner = deviceOwner();
+    if (owner?.uid === uid) {
+      setDeviceOwner(null);
+      storage.remove("los.dbName");
+    }
+    try {
+      const chosen = JSON.parse(storage.get("los.workspace") ?? "null") as { uid?: unknown } | null;
+      if (chosen?.uid === uid) storage.remove("los.workspace");
+    } catch {
+      storage.remove("los.workspace");
+    }
+    forgetDb(uid);
+  } catch {
+    // Without storage there is nothing left to remove.
+  }
 }
 
 export type Reconciled = { change: "none" } | { change: "switched"; copied: boolean };

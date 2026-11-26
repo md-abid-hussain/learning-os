@@ -19,6 +19,7 @@ import { learnPath } from "./lib/paths";
 import { forgetQueuedCheck, queuedCheck, queuedCheckKey, rememberQueuedCheck, subscribeQueuedChecks } from "./lib/queuedChecks";
 import { checkExplanation, keyPointsOf, MIN_EXPLANATION_WORDS, teachBackTask, tooShort, VIA_LABEL, type TeachBackResult, type Via } from "./lib/teachback";
 import { usePack } from "./PackLayout";
+import { personalKey } from "@/data/device";
 import { InkAnswer } from "./ui/InkAnswer";
 import { MasteryMeter } from "./ui/MasteryMeter";
 
@@ -37,8 +38,8 @@ type Stage =
   | { name: "unavailable"; why: "allowance" | "device-only" | "offline" }
   | { name: "failed" };
 
-const draftKey = (packId: string, conceptId: string) => `learningOs.teachback.v1.${packId}.${conceptId}`;
-const inkKey = (packId: string, conceptId: string) => `learningOs.ink.v1.teachback.${packId}.${conceptId}`;
+const draftKey = (packId: string, conceptId: string) => personalKey("learningOs.teachback.v2", packId, conceptId);
+const inkKey = (packId: string, conceptId: string) => personalKey("learningOs.ink.v2", "teachback", packId, conceptId);
 
 const STAY_TO_UNAVAILABLE: Record<StayReason, "allowance" | "device-only" | "offline"> = {
   offline: "offline",

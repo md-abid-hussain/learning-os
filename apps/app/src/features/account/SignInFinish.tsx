@@ -2,19 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { Button } from "@/components/ui/button";
 import { AuthError, useAuth } from "@/auth/AuthProvider";
+import { AUTH_WORDS } from "@/auth/errors";
 import { takeAfterSignIn } from "@/auth/pendingJoin";
 import { useTitle } from "@/lib/useTitle";
 
 type View = "checking" | "ask-email" | "failed" | "bad-link";
 
-const WORDS: Record<AuthError["failure"], string> = {
-  cancelled: "Sign-in was cancelled.",
-  expired: "That link has expired or was already used. Ask for a new one.",
-  "wrong-address": "That is not the address the link was sent to. Check it and try again.",
-  exists: "That account already exists. Sign in with it instead.",
-  offline: "You are offline. Open the link again when you are back online.",
-  other: "That did not work. Ask for a new link.",
-};
 
 /** Where an emailed sign-in link lands. It asks for the address only when this device did not send the link. */
 export function Component() {
@@ -27,22 +20,28 @@ export function Component() {
   const [error, setError] = useState<string | null>(null);
   const started = useRef(false);
   const href = location.href;
-  const linkGuest = params.get("keep") === "1";
 
   const finish = async (address: string) => {
     try {
-      await auth.completeEmailLink(href, address, { linkGuest });
+      await auth.completeEmailLink(href, address, { linkGuest: auth.storedKeepGuestWork() });
       navigate(takeAfterSignIn(), { replace: true });
     } catch (e) {
-      setError(WORDS[e instanceof AuthError ? e.failure : "other"]);
-      setView(e instanceof AuthError && e.failure === "wrong-address" ? "ask-email" : "failed");
+      const failure = e instanceof AuthError ? e.failure : "other";
+      setError(AUTH_WORDS[failure]);
+      // A wrong address can be typed again with the same link, and an offline try can be repeated online; anything else ends this link, so what was remembered for it goes.
+      if (failure !== "wrong-address" && failure !== "offline") auth.forgetEmailLink();
+      setView(failure === "wrong-address" ? "ask-email" : "failed");
     }
   };
 
   useEffect(() => {
     if (started.current || auth.status === "loading") return;
     started.current = true;
-    if (auth.status === "unconfigured" || !auth.isEmailLink(href)) return setView("bad-link");
+    if (auth.status === "unconfigured" || !auth.isEmailLink(href)) {
+      // Not a sign-in link at all (or none can be finished here): nothing remembered for a link applies.
+      auth.forgetEmailLink();
+      return setView("bad-link");
+    }
     const stored = auth.storedEmail();
     if (stored) void finish(stored);
     else setView("ask-email");

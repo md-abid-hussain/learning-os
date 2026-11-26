@@ -1,9 +1,10 @@
 import { Camera, FlaskConical, LogIn, LogOut, Moon, Settings, Sun, UserRound } from "lucide-react";
 import { AlertDialog, DropdownMenu } from "radix-ui";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Link } from "react-router";
-import { useAuth } from "@/auth/AuthProvider";
+import { Link, useLocation } from "react-router";
+import { AuthError, useAuth } from "@/auth/AuthProvider";
+import { AUTH_WORDS } from "@/auth/errors";
 import { useRuntime } from "@/kernel/runtime";
 import { MOTION_SETTINGS, useMotion, type MotionSetting } from "@/lib/motion";
 import { useTheme, type Theme } from "@/lib/theme";
@@ -17,7 +18,28 @@ const itemClass =
 export function AccountMenu() {
   const { status, user, isGuest, error, signOutUser } = useAuth();
   const { sync } = useRuntime();
-  const [confirming, setConfirming] = useState(false);
+  // Which sign-out question is open: a guest's (their work is deleted) or an account's (keep this device's copy, or remove it).
+  const [confirming, setConfirming] = useState<"guest" | "account" | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const { pathname } = useLocation();
+  // Going somewhere else (the "Keep my work" link, a back button) closes the question.
+  useEffect(() => {
+    setConfirming(null);
+    setProblem(null);
+  }, [pathname]);
+  const leave = async (removeData: boolean) => {
+    setLeaving(true);
+    setProblem(null);
+    try {
+      await signOutUser({ removeData });
+      setConfirming(null);
+    } catch (e) {
+      setProblem(AUTH_WORDS[e instanceof AuthError ? e.failure : "other"]);
+    } finally {
+      setLeaving(false);
+    }
+  };
   const [creating, setCreating] = useState(false);
   const { setting, setSetting, level } = useMotion();
   const { theme, setTheme } = useTheme();
@@ -79,7 +101,7 @@ export function AccountMenu() {
             </DropdownMenu.Item>
           ) : null}
           {status === "ready" && user ? (
-            <DropdownMenu.Item className={itemClass} onSelect={() => (isGuest ? setConfirming(true) : void signOutUser())}>
+            <DropdownMenu.Item className={itemClass} onSelect={() => setConfirming(isGuest ? "guest" : "account")}>
               <LogOut aria-hidden="true" className="size-4" />
               Sign out
             </DropdownMenu.Item>
@@ -106,27 +128,48 @@ export function AccountMenu() {
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
       <CreateWorkspaceDialog open={creating} onOpenChange={setCreating} />
-      <AlertDialog.Root open={confirming} onOpenChange={setConfirming}>
+      <AlertDialog.Root open={confirming !== null} onOpenChange={(open) => !open && !leaving && setConfirming(null)}>
         <AlertDialog.Portal>
           <AlertDialog.Overlay className="fixed inset-0 z-40 bg-ink/30 backdrop-blur-[2px]" />
           <AlertDialog.Content className="fixed left-1/2 top-1/2 z-50 w-[min(440px,calc(100vw-24px))] -translate-x-1/2 -translate-y-1/2 rounded-sheet border border-line bg-surface p-6 shadow-float">
-            <AlertDialog.Title className="font-serif text-h3">Sign out as a guest?</AlertDialog.Title>
-            <AlertDialog.Description className="mt-2 text-body text-ink-2">
-              A guest has no account to come back to. Signing out deletes the courses, sources and progress on this device. Make an account first to keep them.
-            </AlertDialog.Description>
-            <div className="mt-5 flex flex-wrap gap-3">
-              <Button asChild onClick={() => setConfirming(false)}>
-                <Link to="/sign-in">Keep my work</Link>
-              </Button>
-              <AlertDialog.Action asChild>
-                <Button variant="outline" onClick={() => void signOutUser()}>
-                  Delete and sign out
-                </Button>
-              </AlertDialog.Action>
-              <AlertDialog.Cancel asChild>
-                <Button variant="ghost">Cancel</Button>
-              </AlertDialog.Cancel>
-            </div>
+            {confirming === "guest" ? (
+              <>
+                <AlertDialog.Title className="font-serif text-h3">Sign out as a guest?</AlertDialog.Title>
+                <AlertDialog.Description className="mt-2 text-body text-ink-2">
+                  A guest has no account to come back to. Signing out deletes the courses, sources and progress on this device. Make an account first to keep them.
+                </AlertDialog.Description>
+                <div className="mt-5 flex flex-wrap gap-3">
+                  <Button asChild onClick={() => setConfirming(null)}>
+                    <Link to="/sign-in">Keep my work</Link>
+                  </Button>
+                  <Button variant="outline" disabled={leaving} onClick={() => void leave(false)}>
+                    Delete and sign out
+                  </Button>
+                  <AlertDialog.Cancel asChild>
+                    <Button variant="ghost">Cancel</Button>
+                  </AlertDialog.Cancel>
+                </div>
+              </>
+            ) : (
+              <>
+                <AlertDialog.Title className="font-serif text-h3">Sign out?</AlertDialog.Title>
+                <AlertDialog.Description className="mt-2 text-body text-ink-2">
+                  Your Personal work is in your account. A copy stays on this device so it opens fast next time. On a shared or public computer, remove it: it is kept in this browser unencrypted. Close any other Learning OS tabs first.
+                </AlertDialog.Description>
+                {problem && <p role="alert" className="mt-3 text-small text-danger">{problem}</p>}
+                <div className="mt-5 flex flex-wrap gap-3">
+                  <Button disabled={leaving} onClick={() => void leave(false)}>
+                    Sign out
+                  </Button>
+                  <Button variant="outline" disabled={leaving} onClick={() => void leave(true)}>
+                    {leaving ? "Removing…" : "Remove my data from this device"}
+                  </Button>
+                  <AlertDialog.Cancel asChild>
+                    <Button variant="ghost" disabled={leaving}>Cancel</Button>
+                  </AlertDialog.Cancel>
+                </div>
+              </>
+            )}
           </AlertDialog.Content>
         </AlertDialog.Portal>
       </AlertDialog.Root>

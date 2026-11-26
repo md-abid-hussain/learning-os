@@ -24,6 +24,7 @@ import { useGrader } from "./lib/useGrader";
 import { usePack } from "./PackLayout";
 import { useUid } from "./lib/useStudyDeps";
 import { InkAnswer } from "./ui/InkAnswer";
+import { personalKey } from "@/data/device";
 import { MicButton } from "@/features/voice/MicButton";
 import { insertDictated, vocabularyOf } from "@/features/voice/lib/dictation";
 
@@ -304,7 +305,7 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
             )}
             {written && mode === "ink" ? (
               <InkAnswer
-                storageKey={`learningOs.ink.v1.${pack.id}.${question.id}`}
+                storageKey={personalKey("learningOs.ink.v2", pack.id, question.id)}
                 disabled={locked || grading.status === "checking"}
                 onTypeInstead={() => setMode("type")}
                 onConfirmed={(answer) => {
