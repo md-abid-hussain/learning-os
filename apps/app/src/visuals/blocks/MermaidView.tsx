@@ -9,14 +9,26 @@ import type { MermaidB } from "./types";
  */
 export function cleanMermaidSvg(svg: string): string | null {
   const purify = createDOMPurify(window);
+  // Links may only point at a shape inside the drawing; anything else is dropped.
+  purify.addHook("afterSanitizeAttributes", (node) => {
+    if (!(node instanceof Element)) return;
+    for (const name of ["href", "xlink:href"]) {
+      const v = node.getAttribute(name);
+      if (v !== null && !/^#[\w.-]+$/.test(v)) node.removeAttribute(name);
+    }
+  });
   const out = purify.sanitize(svg, {
     USE_PROFILES: { svg: true, svgFilters: false },
     ADD_TAGS: ["style"],
-    FORBID_TAGS: ["script", "foreignObject", "iframe", "image", "a", "animate", "set"],
+    FORBID_TAGS: ["script", "foreignObject", "iframe", "image", "a", "animate", "animateTransform", "animateMotion", "set", "mpath", "feImage", "object", "embed", "link", "meta", "base"],
+    ALLOW_DATA_ATTR: false,
   });
+  purify.removeAllHooks();
   if (!out) return null;
   const css = [...out.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)].map((m) => m[1]).join("\n");
-  if (/@import|url\(\s*['"]?(?!#)|expression\(|javascript:|<script/i.test(css + out.replace(/<style[\s\S]*?<\/style>/gi, ""))) return null;
+  // CSS escapes and entities can spell url( or @import without writing it, so any is refused along with the loaders themselves.
+  if (/\\|&#|&[a-z]+;/i.test(css)) return null;
+  if (/@import|@font-face|image-set\(|src\s*\(|cross-fade\(|-webkit-image-set|url\(\s*['"]?(?!#)|expression\(|behavior\s*:|-moz-binding|javascript:|<script/i.test(css + out.replace(/<style[\s\S]*?<\/style>/gi, ""))) return null;
   return out;
 }
 

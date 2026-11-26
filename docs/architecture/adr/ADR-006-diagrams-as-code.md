@@ -57,3 +57,11 @@ A feature that breaks during judging is worse than a plainer one that works. Opt
 1. [ ] SVG sanitiser profile and render validation
 2. [ ] Generate image diagrams for the three demo packs before ~Nov 24 and store them in the main project
 3. [ ] Remote Config flag `diagrams.image.enabled`
+
+## Safety note (MD-334, MD-417)
+Model-written diagrams are untrusted text at every step, in three layers:
+1. **Pack Builder** (`packages/pack-builder/src/diagrams.ts`): strict SVG allowlist, size and element limits; a failing diagram is rejected, not repaired.
+2. **Render time** (`apps/app/src/components/content/sanitizeSvg.ts` for SVG, `visuals/blocks/MermaidView.tsx` `cleanMermaidSvg` for Mermaid output): DOMPurify again, because a pack can come from an import or an older build. No script, style element (SVG), image, foreignObject, animation (`animate`, `animateTransform`, `animateMotion`, `set`), link, event handler or reference that leaves the drawing; `href` may only point at `#id`. Mermaid runs at `securityLevel: "strict"` with plain labels, and its CSS is refused if it contains a loader (`url()` to anything but `#id`, `@import`, `@font-face`, `image-set`) or any backslash or entity, which could spell one. Both have malicious-fixture tests.
+3. **The page's CSP** (`firebase.json`): `img-src` and `connect-src` are narrow, so a missed loader still cannot reach an arbitrary host.
+
+Code the learner chooses to run goes to a separate frame (`sandbox="allow-scripts"`, opaque origin, `default-src 'none'` CSP, blob Worker with network APIs removed, 5 s limit); the app accepts messages only from that frame's window. The extension's inbox is reachable only from the origins in `externally_connectable`, and its handler checks the sender's origin against the same list again; production builds omit `http://localhost/*`.

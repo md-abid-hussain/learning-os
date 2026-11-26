@@ -228,6 +228,29 @@ describe("mermaid output cleaning", () => {
     expect(cleanMermaidSvg('<svg xmlns="http://www.w3.org/2000/svg"><style>@import url(https://evil.test/x.css);</style><rect/></svg>')).toBeNull();
     expect(cleanMermaidSvg('<svg xmlns="http://www.w3.org/2000/svg"><style>.a{background:url(https://evil.test/p.png)}</style><rect/></svg>')).toBeNull();
   });
+  const SVG = (inner: string) => `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">${inner}</svg>`;
+  it("renders malicious diagram fixtures inert", () => {
+    const attacks = [
+      SVG('<a href="javascript:alert(1)"><text>x</text></a>'),
+      SVG('<foreignObject><iframe src="https://evil.test"></iframe><img src=x onerror=alert(1)></foreignObject>'),
+      SVG('<rect width="5" height="5"><animate attributeName="href" values="javascript:alert(1)"/></rect>'),
+      SVG('<rect width="5" height="5"><animateTransform attributeName="transform" onbegin="alert(1)"/></rect>'),
+      SVG('<image href="https://evil.test/p.png"/>'),
+      SVG('<use href="https://evil.test/x.svg#a"/><use xlink:href="data:image/svg+xml,<svg/>"/>'),
+      SVG('<rect onload="alert(1)" onmouseover="alert(1)" width="5" height="5"/>'),
+      SVG('<svg onload="alert(1)"></svg>'),
+      SVG('<set attributeName="onclick" to="alert(1)"/>'),
+    ];
+    for (const a of attacks) {
+      const out = cleanMermaidSvg(a);
+      expect(out ?? "").not.toMatch(/javascript:|onerror|onload|onbegin|onmouseover|onclick|evil\.test|<iframe|<foreignObject|<image|<animate|<set|data:/i);
+    }
+    expect(cleanMermaidSvg(SVG('<g><rect width="1" height="1"/><text>ok</text></g>'))).toContain("<text>ok</text>");
+  });
+  it("refuses CSS that hides a loader behind an escape or an entity", () => {
+    for (const css of ["@import url(//evil.test/x.css)", ".a{background:u\\72l(https://evil.test/p.png)}", ".a{background:image-set('https://evil.test/p.png' 1x)}", "@font-face{font-family:x;src:url(https://evil.test/f.woff)}", ".a{fill:&#117;rl(https://evil.test)}", ".a{behavior:url(x.htc)}"])
+      expect(cleanMermaidSvg(SVG(`<style>${css}</style><rect/>`)), css).toBeNull();
+  });
   it("draws a simulation from validated data with its controls", async () => {
     wrap({ v: 1, blocks: [{ type: "sim", sim: "projectile", params: { speed: 30, angle: 45 } }] });
     expect(await screen.findByRole("img", { name: /Projectile launched/ }, SLOW)).toBeTruthy();
