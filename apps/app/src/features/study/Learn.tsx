@@ -303,7 +303,7 @@ export function Component() {
 
       <nav aria-label="Concepts" className="flex max-w-[720px] flex-wrap items-center justify-between gap-3">
         {previous ? (
-          <Button variant="ghost" asChild>
+          <Button variant="ghost" asChild className="h-auto min-h-10 max-w-full whitespace-normal py-1.5 text-left">
             <Link to={learnPath(base, previous.id)}>
               <ArrowLeft aria-hidden="true" className="size-4" /> {previous.title}
             </Link>
@@ -311,7 +311,7 @@ export function Component() {
         ) : (
           <span />
         )}
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button variant="outline" asChild>
             <Link to={listenPath(base, concept.id)}>Listen</Link>
           </Button>
@@ -323,7 +323,7 @@ export function Component() {
           </Button>
         </div>
         {next ? (
-          <Button asChild>
+          <Button asChild className="h-auto min-h-10 max-w-full whitespace-normal py-1.5 text-left">
             <Link to={learnPath(base, next.id)}>
               {next.title} <ArrowRight aria-hidden="true" className="size-4" />
             </Link>
