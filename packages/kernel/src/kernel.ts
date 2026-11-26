@@ -6,6 +6,9 @@ import {
   RateLimitedError,
   abortError,
   classifyCloudError,
+  CloudTimeout,
+  CLOUD_FIRST_WORD_LIMIT_MS,
+  FALLBACK_RETRY,
   isAbortError,
   isRetryable,
   createTokenBucket,
@@ -228,6 +231,11 @@ export interface KernelOptions {
   random?: () => number;
   /** How long a device run may go without a first word before it moves to the cloud. Defaults to `DEVICE_FIRST_WORD_LIMIT_MS`. */
   firstWordLimitMs?: number;
+  /**
+   * How long a cloud call may go without a first word before it counts as failed, for a task that could run on the device
+   * instead (a structured answer, which arrives whole, gets twice as long). Defaults to `CLOUD_FIRST_WORD_LIMIT_MS`.
+   */
+  cloudFirstWordLimitMs?: number;
   /** Called when a waiting job is dropped after failing `maxDrainAttempts` times, so its screen can say so. */
   onJobFailed?: (job: QueuedJob, error: unknown) => void;
   maxDrainAttempts?: number;
@@ -265,6 +273,7 @@ export function createKernel(options: KernelOptions): Kernel {
   const newId = options.newId ?? (() => crypto.randomUUID());
   const sleep = options.sleep ?? realSleep;
   const firstWordLimitMs = options.firstWordLimitMs ?? DEVICE_FIRST_WORD_LIMIT_MS;
+  const cloudFirstWordLimitMs = options.cloudFirstWordLimitMs ?? CLOUD_FIRST_WORD_LIMIT_MS;
   const random = options.random ?? Math.random;
   const retry = options.limits?.retry === false ? false : sanitizeRetry(options.limits?.retry);
   const bucketConfig = options.limits?.buckets === false ? {} : sanitizeBuckets(options.limits?.buckets);
@@ -367,6 +376,10 @@ export function createKernel(options: KernelOptions): Kernel {
     const watched = decision.target === "device" && canEscalate(task, "no-first-word").escalate;
     // A structured answer can take long to start on a slow device, so it gets more time before it counts as stuck.
     const limitMs = task.schema ? firstWordLimitMs * 3 : firstWordLimitMs;
+    // A cloud call the Kernel could answer on the device instead is not waited on for ever or retried for long: a call that
+    // gives no first word in time counts as failed, and the retry wait is short, so the device fallback comes while the learner is still here.
+    const fallbackReady = decision.target === "cloud" && movedFrom === undefined && (task.escalation === undefined || decision.reason === "device-too-slow") && deviceInstead(task, decision) !== null;
+    const cloudLimitMs = task.schema ? cloudFirstWordLimitMs * 2 : cloudFirstWordLimitMs;
     let abandoned = false;
     let waitedMs = 0;
     const bucket = bucketFor(decision.modelClass);
@@ -396,7 +409,7 @@ export function createKernel(options: KernelOptions): Kernel {
         if (firstChunkMs === null) firstChunkMs = now() - startedAt;
         onChunk?.(chunk);
       };
-      if (!watched) return options.adapter.generate(request, onText);
+      if (!watched && !fallbackReady) return options.adapter.generate(request, onText);
       const attempt = new AbortController();
       const stopWith = () => attempt.abort();
       task.signal?.addEventListener("abort", stopWith, { once: true });
@@ -406,8 +419,8 @@ export function createKernel(options: KernelOptions): Kernel {
           if (firstChunkMs !== null) return;
           abandoned = true;
           attempt.abort();
-          reject(new NoFirstWord());
-        }, limitMs);
+          reject(watched ? new NoFirstWord() : new CloudTimeout());
+        }, watched ? limitMs : cloudLimitMs);
       });
       try {
         return await Promise.race([options.adapter.generate({ ...request, signal: attempt.signal }, onText), late]);
@@ -422,7 +435,7 @@ export function createKernel(options: KernelOptions): Kernel {
       // Only cloud calls are retried: a device run has no busy server to wait out. Time spent waiting is kept for the trace.
       outcome = retry && decision.target === "cloud"
         ? await withRetry(paced, {
-            retry,
+            retry: fallbackReady ? { ...retry, maxAttempts: Math.min(retry.maxAttempts, FALLBACK_RETRY.maxAttempts), capMs: Math.min(retry.capMs, FALLBACK_RETRY.capMs) } : retry,
             random,
             sleep,
             now,

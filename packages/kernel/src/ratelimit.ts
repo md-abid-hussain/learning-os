@@ -30,6 +30,19 @@ export interface RetryOptions {
   maxAttempts: number;
 }
 
+/** Without a first word after this long, a cloud call that could be answered on the device counts as failed. */
+export const CLOUD_FIRST_WORD_LIMIT_MS = 20_000;
+/** The retry allowance of a cloud call that has the device to fall back to: one more try, waiting at most 4 s, then the device. */
+export const FALLBACK_RETRY = { maxAttempts: 2, capMs: 4_000 } as const;
+
+/** A cloud call gave no first word in time. Not retried: the device answers instead. */
+export class CloudTimeout extends Error {
+  constructor() {
+    super("The cloud did not start answering in time");
+    this.name = "CloudTimeout";
+  }
+}
+
 export const DEFAULT_RETRY: RetryOptions = { baseMs: 2000, capMs: 60_000, maxAttempts: 4 };
 
 export type Sleep = (ms: number, signal?: AbortSignal) => Promise<void>;
@@ -142,6 +155,7 @@ export function isRetryable(err: unknown): boolean {
  */
 export function classifyCloudError(err: unknown): CloudErrorClass {
   if (err instanceof RateLimitedError) return "busy";
+  if (err instanceof CloudTimeout) return "timeout";
   const message = err instanceof Error ? err.message : String(err);
   const status = statusOf(err);
   if (status === 401 || status === 403 || /app[\s_-]?check|permission[\s_-]?denied|unauthenticated|api key|forbidden/i.test(message)) return "auth";

@@ -158,3 +158,50 @@ describe("a task that carries an escalation but was only sent to the cloud becau
     expect(adapter.calls).toHaveLength(2);
   });
 });
+
+describe("a cloud call that hangs, or keeps failing, does not hold the learner up (MD-440)", () => {
+  const hang = () => new Promise<never>(() => {});
+  it("counts a cloud call with no first word in time as failed and answers on the device", async () => {
+    const adapter = createFakeAdapter((req) => (req.mode === "ONLY_IN_CLOUD" ? hang() : { text: "device answer", source: "device" }));
+    const kernel = createKernel({ adapter, env: () => testEnv(slow), queue: memoryQueue(), limits: { buckets: false, retry: false }, cloudFirstWordLimitMs: 20 });
+    const result = await kernel.run(interactive());
+    expect(result).toMatchObject({ status: "done", text: "device answer", trace: { target: "device", reason: "cloud-failed", cloudError: "timeout" } });
+    expect(adapter.calls).toHaveLength(2);
+  });
+  it("gives a structured answer twice as long", async () => {
+    const adapter = createFakeAdapter(async (req) => {
+      if (req.mode === "ONLY_IN_CLOUD") {
+        await new Promise((r) => setTimeout(r, 30));
+        return { text: "cloud answer", source: "cloud" };
+      }
+      return { text: "device answer", source: "device" };
+    });
+    const kernel = createKernel({ adapter, env: () => testEnv(slow), queue: memoryQueue(), limits: { buckets: false, retry: false }, cloudFirstWordLimitMs: 20 });
+    expect(await kernel.run(interactive({ schema: { type: "object" } }))).toMatchObject({ text: "cloud answer" });
+    expect(await kernel.run(interactive())).toMatchObject({ text: "device answer" });
+  });
+  it("does not time a cloud-only kind", async () => {
+    const adapter = createFakeAdapter(async () => {
+      await new Promise((r) => setTimeout(r, 60));
+      return { text: "cloud answer", source: "cloud" };
+    });
+    const kernel = createKernel({ adapter, env: () => testEnv(slow), queue: memoryQueue(), limits: { buckets: false, retry: false }, cloudFirstWordLimitMs: 20 });
+    expect(await kernel.run({ kind: "chat", parts: [{ type: "text", text: "hi" }] })).toMatchObject({ text: "cloud answer" });
+  });
+  it("retries a busy cloud once with a short wait, then falls back", async () => {
+    const waits: number[] = [];
+    const adapter = createFakeAdapter((req) => (req.mode === "ONLY_IN_CLOUD" ? withStatus(503, "Service unavailable") : { text: "device answer", source: "device" }));
+    const kernel = createKernel({ adapter, env: () => testEnv(slow), queue: memoryQueue(), limits: { buckets: false }, sleep: async (ms) => void waits.push(ms), random: () => 1 });
+    const result = await kernel.run(interactive({ onWait: () => {} }));
+    expect(result).toMatchObject({ status: "done", text: "device answer", trace: { reason: "cloud-failed", cloudError: "busy" } });
+    expect(adapter.calls.filter((c) => c.mode === "ONLY_IN_CLOUD")).toHaveLength(2);
+    expect(waits.length).toBe(1);
+    expect(waits[0]!).toBeLessThanOrEqual(4000);
+  });
+  it("keeps the full retry allowance for a task that has no device to fall back to", async () => {
+    const adapter = createFakeAdapter(() => withStatus(503, "Service unavailable"));
+    const kernel = createKernel({ adapter, env: () => testEnv(slow), queue: memoryQueue(), limits: { buckets: false }, sleep: async () => {}, random: () => 0 });
+    await expect(kernel.run({ kind: "chat", parts: [{ type: "text", text: "hi" }] })).rejects.toThrow();
+    expect(adapter.calls).toHaveLength(4);
+  });
+});
