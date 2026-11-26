@@ -52,6 +52,13 @@ describe("extractJson", () => {
     expect(extractJson(`Ex: ${decoy} final {"score":1}`, inRange)).toEqual({ score: 1 });
   });
 
+  it("finds the answer inside an array the prose opened, but not inside a rejected object", () => {
+    const hasScore = (v: unknown) => typeof v === "object" && v !== null && "score" in v;
+    expect(extractJson('![ {"score":1} ]', hasScore)).toEqual({ score: 1 });
+    expect(extractJson('Grade [ {"score":1}, {"other":2} ] done', hasScore)).toEqual({ score: 1 });
+    expect(extractJson('Grade: {"x":1,"detail":{"score":1}}', hasScore)).toEqual({ x: 1, detail: { score: 1 } });
+  });
+
   it("detects an output cut off before it closed", () => {
     expect(looksTruncated('Grade: {"a": [1, 2')).toBe(true);
     expect(looksTruncated('{"a":1}')).toBe(false);
