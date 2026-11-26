@@ -78,7 +78,7 @@ export function scoreTest(questions: readonly Question[], answers: Record<string
   };
 }
 
-/** The concept with the lowest share of marks across a score, for "Weakest: ...". Null when nothing was lost. */
+/** The concept with the lowest share of marks across a score, for "Weakest: ...". Null when nothing was lost, or when the test covers only one concept. */
 export function weakestConcept(questions: readonly Question[], score: Score): string | null {
   const by = new Map<string, { earned: number; available: number }>();
   score.rows.forEach((row, i) => {
@@ -89,6 +89,8 @@ export function weakestConcept(questions: readonly Question[], score: Score): st
     entry.available += row.available;
     by.set(concept, entry);
   });
+  // With one concept there is nothing to compare it with.
+  if (by.size < 2) return null;
   let worst: [string, number] | null = null;
   for (const [concept, { earned, available }] of by) {
     const share = available === 0 ? 1 : earned / available;
