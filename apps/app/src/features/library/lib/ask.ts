@@ -58,6 +58,11 @@ export function dedupeCitations<T extends { passageId: string; webUrl?: string }
   });
 }
 
+/** The text with its [P1] markers taken out: no space left before the punctuation that follows one, one space where it sat mid-sentence. */
+export function stripCitationMarks(text: string): string {
+  return text.replace(/(?:\s*\[P\d+\])+(?=\s*(?:[.,;:!?)\]]|$))/g, "").replace(/\s*(?:\[P\d+\]\s*)+/g, " ");
+}
+
 export function readCitations(answer: string, sent: readonly Sent[]): Answered {
   const byLabel = new Map(sent.map((s) => [s.label, s]));
   const claimed = [...answer.matchAll(/\[P(\d+)\]/g)].map((m) => `P${m[1]}`);

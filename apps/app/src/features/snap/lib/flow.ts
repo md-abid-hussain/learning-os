@@ -1,5 +1,5 @@
 import { KernelError, runStructured, type DoneResult, type Kernel, type RejectCode, type Task, type Trace } from "@learning-os/kernel";
-import { VerifyReplySchema, numbersMatch, parseNumber } from "@learning-os/pack-builder";
+import { VerifyReplySchema, lastCodeNumber, numbersMatch, parseNumber, reconcileWithSandbox } from "@learning-os/pack-builder";
 import { fallbackHint, stateFinalAnswer } from "./leak";
 import { MAX_HINTS, buildRead, buildSnapHint, buildSolve, buildVerify, type BuiltPrompt } from "./prompts";
 
@@ -100,7 +100,7 @@ export const clean = (text: string) =>
   text
     .trim()
     .replace(/^["“]|["”]$/g, "")
-    .replace(/^\s*(?:\*\*)?hint\s*\d+\s*(?:\*\*)?\s*[:.\-–]\s*/i, "")
+    .replace(/^\s*[*_#>\s]*hint\s*(?:#|no\.?|number)?\s*\d+(?:\s*(?:of|\/)\s*\d+)?\s*(?:[*_]{1,2})?\s*[:.\-–—)]\s*(?:[*_]{1,2})?\s*/i, "")
     .trim();
 
 /**
@@ -242,7 +242,10 @@ export async function checkAnswer(kernel: Kernel, question: string, answer: stri
     const computedText = String(result.value.value);
     if (/unanswerable/i.test(computedText)) return { status: "unchecked", reason: "unanswerable", trace: last.trace };
     if (ran === 0) return { status: "unchecked", reason: "no-code-run", trace: last.trace };
-    const computed = typeof result.value.value === "number" ? result.value.value : parseNumber(computedText);
+    const reported = typeof result.value.value === "number" ? result.value.value : parseNumber(computedText);
+    const { value: computed, conflict } = reconcileWithSandbox(reported, lastCodeNumber(result.runs.flatMap((run) => run.codeExecutions ?? [])));
+    // What the model says its answer is and what its code printed disagree: neither is trusted.
+    if (conflict) return { status: "unchecked", reason: "check-failed", trace: last.trace };
     if (computed === undefined) return { status: "unchecked", reason: "check-failed", trace: last.trace };
     // The same number in another unit ("19 cm" against "19 m") is a different answer.
     const computedUnit = result.value.unit ?? (typeof result.value.value === "string" ? unitOfAnswer(computedText) : null);
