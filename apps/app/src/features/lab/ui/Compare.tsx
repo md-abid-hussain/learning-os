@@ -1,5 +1,6 @@
 import type { Task, Trace } from "@learning-os/kernel";
 import { useRef, useState } from "react";
+import { friendlyError } from "@/jobs/labels";
 import { ShimmerLines } from "@/components/fx";
 import { Button } from "@/components/ui/button";
 import { ResultChip } from "@/features/route";
@@ -57,7 +58,7 @@ export function Compare() {
         if (result.status === "done") set(arm, { status: "done", text: result.text, trace: result.trace });
         else set(arm, { status: "failed", note: "Waiting for a connection." });
       } catch (e) {
-        set(arm, { status: controller.signal.aborted ? "skipped" : "failed", note: controller.signal.aborted ? "Stopped." : e instanceof Error ? e.message.slice(0, 160) : "That did not run." });
+        set(arm, { status: controller.signal.aborted ? "skipped" : "failed", note: controller.signal.aborted ? "Stopped." : e instanceof Error ? friendlyError(e.message) : "That did not run." });
       }
     }
   };
