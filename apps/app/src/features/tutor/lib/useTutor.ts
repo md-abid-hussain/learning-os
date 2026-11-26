@@ -13,7 +13,7 @@ import { packKeyFor } from "@/features/study/lib/store";
 import { useStudyDeps, useUid } from "@/features/study/lib/useStudyDeps";
 import { getEnv, runOtherWay, runTask, trackedKernel } from "@/kernel/runtime";
 import { indexMaterial, loadMaterial, pinChoices } from "./material";
-import { buildTurnTask, planTurn, recentHistory, visualTask, VisualAnswerSchema, type VisualKind } from "./turn";
+import { buildTurnTask, cannotRunReason, planTurn, recentHistory, visualTask, VisualAnswerSchema, type VisualKind } from "./turn";
 import { contextFor, DEVICE_COULD_NOT, isBadReply, isEcho } from "./echo";
 import { deviceSizedTurn, ranWholeOnDevice, retrievesPassages } from "./replan";
 import { cleanSummary, planSummary, summaryKey, summaryTask, uncovered } from "./summary";
@@ -130,6 +130,9 @@ export function useTutor(courseId: string | null) {
       await db.messages.put({ id: newId("m"), threadId, role: "user", text: question, blocks: [], citations: [], createdAt: Date.now() });
       setPending({ phase: "searching" });
       try {
+        // Nothing to run it on (offline with no on-device model, say): say so now, before any reading or retrieval.
+        const early = cannotRunReason(planTurn({ env: getEnv(), mode, web, question, scopeTokens: 0, passageCount: 0, threadTokens: 0 }), getEnv());
+        if (early) return setPending({ phase: "failed", reason: early });
         const covered = ((await db.kv.get(summaryKey(threadId)))?.value as number | undefined) ?? 0;
         const summary = (await db.threads.get(threadId))?.summary ?? "";
         const material = await loadMaterial(courseId, pinned);

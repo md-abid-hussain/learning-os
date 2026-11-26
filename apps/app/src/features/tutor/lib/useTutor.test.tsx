@@ -191,4 +191,20 @@ describe("useTutor verdicts (hook level)", () => {
     expect(fresh.result.current.mode).toBe("guide");
     fresh.unmount();
   });
+
+  it("says at once, before any reading or model call, when it is offline with no on-device model", async () => {
+    env = { ...env, online: false, device: "unavailable" };
+    const hook = renderHook(() => useTutor(null));
+    await waitFor(() => expect(hook.result.current.modeReady).toBe(true));
+    const started = Date.now();
+    await act(async () => hook.result.current.send("Why do we subtract?"));
+    await waitFor(() => expect(hook.result.current.pending?.phase).toBe("failed"));
+    expect(Date.now() - started).toBeLessThan(2000);
+    const pending = hook.result.current.pending;
+    expect(pending?.phase === "failed" && pending.reason).toMatch(/offline and this browser has no on-device model/);
+    expect(runTask).not.toHaveBeenCalled();
+    expect(search).not.toHaveBeenCalled();
+    expect(recordVerdicts).not.toHaveBeenCalled();
+    hook.unmount();
+  });
 });
