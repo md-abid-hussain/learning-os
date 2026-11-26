@@ -1,5 +1,5 @@
 import { planContext, type ContextPlan, type Env, type Task, type TutorMode } from "@learning-os/kernel";
-import { CardsBlockSchema, CodeBlockSchema, FlowBlockSchema, GeometryBlockSchema, MermaidBlockSchema, PlotBlockSchema, SIM_SPECS, SimBlockSchema, QuizBlockSchema, StepsBlockSchema, TableBlockSchema, ChartBlockSchema, type Passage } from "@learning-os/schema";
+import { findCycle, VisualEnvelopeSchema, CardsBlockSchema, CodeBlockSchema, FlowBlockSchema, GeometryBlockSchema, MermaidBlockSchema, PlotBlockSchema, SIM_SPECS, SimBlockSchema, QuizBlockSchema, StepsBlockSchema, TableBlockSchema, ChartBlockSchema, type Passage } from "@learning-os/schema";
 import { z } from "zod";
 import { lightSchema } from "@/features/course/lib/syllabus";
 import type { Sent } from "@/features/library/lib/ask";
@@ -106,7 +106,7 @@ export function recentHistory<T extends { role: "user" | "tutor" }>(messages: re
 // ------------------------------------------------------------------------------------------------ visuals
 
 export const VISUAL_KINDS = {
-  diagram: { label: "Draw this", schema: FlowBlockSchema, ask: "a flow diagram (nodes and arrows) of the key idea: at most 10 nodes, short labels, edges only between node ids you define" },
+  diagram: { label: "Draw this", schema: FlowBlockSchema, ask: "a flow diagram (nodes and arrows) of the key idea: at most 10 nodes, short labels, edges only between node ids you define. If the process loops back to where it started (a cycle), set layout to radial; otherwise arrows only go forward. Leave out link on every node" },
   table: { label: "Make a table", schema: TableBlockSchema, ask: "a comparison table of the key terms or options" },
   steps: { label: "Show the steps", schema: StepsBlockSchema, ask: "the worked steps, one short step each, with a math expression where the subject has one" },
   cards: { label: "Make flashcards", schema: CardsBlockSchema, ask: "up to 6 flashcards (front: a question; back: a short answer) on the key points" },
@@ -119,6 +119,46 @@ export const VISUAL_KINDS = {
   sim: { label: "Simulate it", schema: SimBlockSchema, ask: `an interactive simulation, choosing ONE of ${Object.keys(SIM_SPECS).join(", ")} that fits the answer and numbers inside these bounds: ${JSON.stringify(SIM_SPECS)}` },
 } as const;
 export type VisualKind = keyof typeof VISUAL_KINDS;
+
+/** A node id as the schema wants it: lowercase letters, digits, - and _, at most 40. */
+const tidyId = (id: string): string => id.toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "n";
+
+/**
+ * The on-device model's flow diagrams fail the flow schema for reasons that are not worth a repair round (about 30 s on the
+ * device, then a cloud call that may not be there): a loop drawn as "tree" or "dag" (the water cycle), ids written as "A" or
+ * "Step 1", and `link` set to made-up unit ids. Those three are put right here, deterministically: a loop becomes the radial
+ * map it is, ids are folded to the allowed characters in the nodes and the edges alike, and a link (which only means something
+ * for a real unit, and the model cannot know one) is dropped. Anything else is left for the schema to judge.
+ */
+export function tidyFlows(value: unknown): unknown {
+  if (typeof value !== "object" || value === null || !Array.isArray((value as { blocks?: unknown }).blocks)) return value;
+  const env = value as { blocks: unknown[] };
+  return {
+    ...env,
+    blocks: env.blocks.map((b) => {
+      if (typeof b !== "object" || b === null) return b;
+      const f = b as { type?: unknown; layout?: unknown; nodes?: unknown; edges?: unknown };
+      if (f.type !== "flow" || !Array.isArray(f.nodes) || !Array.isArray(f.edges)) return b;
+      const idOf = (v: unknown): unknown => (typeof v === "string" ? tidyId(v) : v);
+      const nodes = f.nodes.map((n) => {
+        if (typeof n !== "object" || n === null) return n;
+        const { link: _link, ...rest } = n as Record<string, unknown>;
+        return { ...rest, id: idOf(rest.id) };
+      });
+      const edges = f.edges.map((e) => (typeof e === "object" && e !== null ? { ...(e as Record<string, unknown>), from: idOf((e as { from?: unknown }).from), to: idOf((e as { to?: unknown }).to) } : e));
+      const ids = nodes.flatMap((n) => (typeof (n as { id?: unknown } | null)?.id === "string" ? [(n as { id: string }).id] : []));
+      const pairs = edges.flatMap((e) => {
+        const { from, to } = (e ?? {}) as { from?: unknown; to?: unknown };
+        return typeof from === "string" && typeof to === "string" ? [{ from, to }] : [];
+      });
+      const layout = f.layout !== "radial" && findCycle(ids, pairs) ? "radial" : f.layout;
+      return { ...f, ...(layout === undefined ? {} : { layout }), nodes, edges };
+    }),
+  };
+}
+
+/** What a visual task's answer is checked against: the envelope, with the flows of a device model tidied first (see tidyFlows). */
+export const VisualAnswerSchema = z.preprocess(tidyFlows, VisualEnvelopeSchema) as unknown as z.ZodType<z.infer<typeof VisualEnvelopeSchema>>;
 
 /** One block, asked for by its kind and with a schema for that kind alone: a union of every block type is refused as too heavy. */
 export function visualTask(kind: VisualKind, answer: string, question: string): Task {

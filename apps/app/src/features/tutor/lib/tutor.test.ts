@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import linear from "../../../../../../samples/packs/linear-equations-argon.pack.json";
 import { labelPassages } from "@/features/library/lib/ask";
 import { passagesOfPack, restrictToPinned } from "./material";
-import { buildTurnTask, MODE_INFO, planTurn, recentHistory, visualTask, VISUAL_KINDS, type VisualKind } from "./turn";
+import { buildTurnTask, tidyFlows, MODE_INFO, planTurn, recentHistory, visualTask, VisualAnswerSchema, VISUAL_KINDS, type VisualKind } from "./turn";
+import deviceWaterCycle from "./fixtures/device-water-cycle-flow.json";
+import devicePaging from "./fixtures/device-paging-flow-capital-ids.json";
 
 const pack = PackSchema.parse(linear);
 const env = { platform: "web" as const, online: true, device: "ready" as const, deviceSpeed: "fast" as const, policyDeviceOnly: false, cloudBudgetExhausted: false };
@@ -68,6 +70,51 @@ describe("visual requests", () => {
   it("accepts a valid block of the asked kind and rejects markup, through the shared validator", () => {
     expect(VisualEnvelopeSchema.safeParse({ v: 1, blocks: [{ type: "cards", cards: [{ front: "q", back: "a" }] }] }).success).toBe(true);
     expect(VisualEnvelopeSchema.safeParse({ v: 1, blocks: [{ type: "callout", tone: "tip", text: "<script>x</script>" }] }).success).toBe(false);
+  });
+});
+
+describe("a loop drawn by the device model", () => {
+  // Captured from the on-device model (Chrome 158, Gemma) for "Draw this" on a water-cycle answer: layout "tree" with an edge back to the start,
+  // which the flow schema refuses. Two refused tries (about 30 s each) ended in "That could not be drawn".
+  it("is refused by the flow schema as the model wrote it", () => {
+    expect(VisualEnvelopeSchema.safeParse(deviceWaterCycle).success).toBe(false);
+  });
+  it("is read as a radial map instead of costing a repair round", () => {
+    const r = VisualAnswerSchema.safeParse(deviceWaterCycle);
+    expect(r.success).toBe(true);
+    if (r.success) expect(r.data.blocks[0]).toMatchObject({ type: "flow", layout: "radial" });
+  });
+  it("changes only a flow whose fault is a loop", () => {
+    const line = { type: "flow", layout: "dag", nodes: [{ id: "a", label: "A", kind: "step" }, { id: "b", label: "B", kind: "step" }], edges: [{ from: "a", to: "b" }] };
+    expect(tidyFlows({ v: 1, blocks: [line] })).toEqual({ v: 1, blocks: [line] });
+    const bad = { ...line, edges: [{ from: "a", to: "zzz" }] };
+    expect(VisualAnswerSchema.safeParse({ v: 1, blocks: [bad] }).success).toBe(false); // an unknown node is still refused
+    expect(tidyFlows("text")).toBe("text");
+    expect(tidyFlows({ v: 1, blocks: [null, 3] })).toEqual({ v: 1, blocks: [null, 3] });
+  });
+  it("reads ids written as A or 'Step 1' and drops made-up links, as the device model wrote them", () => {
+    const flow = { type: "flow", layout: "dag", nodes: [{ id: "A", label: "Start", link: { unitId: "x y" } }, { id: "Step 1", label: "Next", kind: "end" }], edges: [{ from: "A", to: "Step 1" }] };
+    const r = VisualAnswerSchema.safeParse({ v: 1, blocks: [flow] });
+    expect(r.success).toBe(true);
+    if (r.success) {
+      const b = r.data.blocks[0] as unknown as { nodes: { id: string; link?: unknown }[]; edges: { from: string; to: string }[] };
+      expect(b.nodes.map((n) => n.id)).toEqual(["a", "step-1"]);
+      expect(b.nodes.some((n) => n.link)).toBe(false);
+      expect(b.edges[0]).toMatchObject({ from: "a", to: "step-1" });
+    }
+  });
+  it("reads the paging diagram the device wrote with capital-letter ids (captured, refused as written)", () => {
+    expect(VisualEnvelopeSchema.safeParse(devicePaging).success).toBe(false);
+    expect(VisualAnswerSchema.safeParse(devicePaging).success).toBe(true);
+  });
+  it("still refuses what it cannot tidy: markup in a label, or an edge to a node that is not there", () => {
+    const base = { type: "flow", layout: "dag", nodes: [{ id: "a", label: "<script>x</script>" }], edges: [] };
+    expect(VisualAnswerSchema.safeParse({ v: 1, blocks: [base] }).success).toBe(false);
+    expect(VisualAnswerSchema.safeParse({ v: 1, blocks: [{ ...base, nodes: [{ id: "a", label: "A" }], edges: [{ from: "a", to: "b" }] }] }).success).toBe(false);
+  });
+  it("asks the model to use a radial layout for a loop and to leave out links", () => {
+    const ask = visualTask("diagram", "The water cycle.", "water cycle?").parts[0];
+    expect(ask && "text" in ask ? ask.text : "").toMatch(/radial/);
   });
 });
 
