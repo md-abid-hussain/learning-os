@@ -86,6 +86,8 @@ export interface RuntimeState {
   deviceSpeed: Env["deviceSpeed"];
   /** Typical time to first word of on-device answers, from warm runs; null before any. */
   firstWordMs: number | null;
+  /** The first on-device answer since the page loaded (the warm-up or a real one), kept apart from the warm median: it includes the model loading. */
+  coldStartMs: number | null;
   online: boolean;
   sync: SyncState;
   queued: number;
@@ -116,6 +118,7 @@ let state: RuntimeState = {
   downloadProgress: 0,
   deviceSpeed: speedOf(speedSamples),
   firstWordMs: typicalFirstWordMs(speedSamples),
+  coldStartMs: null,
   online: navigator.onLine,
   sync: "synced",
   queued: 0,
@@ -317,7 +320,10 @@ export function getKernel(): Kernel | null {
     onTrace: (trace) => {
       if (trace.kind === "warmup") {
         // The warm-up is not an answer: it is not counted, listed, or timed. It only marks the model as loaded.
-        if (trace.target === "device") deviceWarm = true;
+        if (trace.target === "device") {
+          if (!deviceWarm && state.coldStartMs === null) set({ coldStartMs: trace.firstChunkMs ?? trace.latencyMs });
+          deviceWarm = true;
+        }
         return;
       }
       if (unmetered === 0) {
@@ -333,7 +339,10 @@ export function getKernel(): Kernel | null {
         patch.deviceSpeed = speedOf(speedSamples);
         patch.firstWordMs = typicalFirstWordMs(speedSamples);
       }
-      if (trace.target === "device") deviceWarm = true;
+      if (trace.target === "device") {
+        if (!deviceWarm && state.coldStartMs === null && trace.firstChunkMs !== null) patch.coldStartMs = trace.firstChunkMs;
+        deviceWarm = true;
+      }
       set(patch);
     },
   });

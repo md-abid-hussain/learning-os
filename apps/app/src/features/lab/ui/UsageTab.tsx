@@ -4,7 +4,7 @@ import { CountUp, SpotlightCard } from "@/components/fx";
 import { Button } from "@/components/ui/button";
 import { formatMs } from "@/features/route/model";
 import { getKernelStore, getModelRoutes, useRuntime } from "@/kernel/runtime";
-import type { StoredTrace } from "@/kernel/kernelStore";
+import type { KernelStore, StoredTrace } from "@/kernel/kernelStore";
 import { cn } from "@/lib/utils";
 import { COST_ASSUMPTION, formatMicros } from "../lib/costModel";
 import { MIN_TIMED_ANSWERS, summarizeUsage, type Speed } from "../lib/usageStats";
@@ -16,19 +16,45 @@ const PERIODS = [
   { days: 30, label: "30 days" },
 ] as const;
 
+/**
+ * The traces last read from the store, and which store they came from. Opening Usage again (after another Lab tab) starts from
+ * these instead of from nothing, so the numbers do not flash to "0" while the store is read again, and they are never another
+ * person's: a different store (a sign-out and sign-in) discards them.
+ */
+let cache: { store: KernelStore; traces: StoredTrace[] } | null = null;
+const cachedFor = (store: KernelStore | null): StoredTrace[] | null => (store && cache?.store === store ? cache.traces : null);
+
+/** How often, and how many times, to look for the store when it is not open yet (it opens when the person's session starts). */
+const STORE_POLL_MS = 250;
+const STORE_POLL_TRIES = 20;
+
 function useTraces(): StoredTrace[] | null {
   const runtime = useRuntime();
-  const [traces, setTraces] = useState<StoredTrace[] | null>(null);
+  const [traces, setTraces] = useState<StoredTrace[] | null>(() => cachedFor(getKernelStore()));
+  const [tries, setTries] = useState(0);
   const latest = runtime.traces[0]?.taskId;
   useEffect(() => {
     let alive = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const store = getKernelStore();
-    if (!store) return setTraces([]);
-    void store.traces().then((rows) => alive && setTraces(rows.filter((r) => r.metered)));
+    if (!store) {
+      // Not open yet: wait for it rather than reporting an empty week. Only after a while with no store is it empty.
+      if (tries < STORE_POLL_TRIES) timer = setTimeout(() => alive && setTries((n) => n + 1), STORE_POLL_MS);
+      else setTraces([]);
+      return () => {
+        alive = false;
+        if (timer) clearTimeout(timer);
+      };
+    }
+    void store.traces().then((rows) => {
+      const kept = rows.filter((r) => r.metered);
+      cache = { store, traces: kept };
+      if (alive) setTraces(kept);
+    });
     return () => {
       alive = false;
     };
-  }, [latest]);
+  }, [latest, tries]);
   return traces;
 }
 
