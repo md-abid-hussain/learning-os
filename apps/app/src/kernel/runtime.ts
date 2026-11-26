@@ -201,7 +201,10 @@ function currentEnv(): Env {
 // --- Waiting tasks ---------------------------------------------------------------------------
 
 const jobs = new Map<string, QueuedJob>();
+/** True only while this tab holds the queue lock and is running jobs (not while it waits for another tab's turn). */
 let draining = false;
+/** The drain in progress, so a reconnect event that fires twice, or the restore and the event together, share one. */
+let drainRun: { epoch: number; promise: Promise<void> } | null = null;
 
 function describe(task: Task): { title: string; source: string } {
   const text = task.parts.find((part) => part.type === "text");
@@ -266,7 +269,10 @@ export function onQueuedJobDone(listener: JobDoneListener): () => void {
 /** Cancel a waiting task: it never runs and nothing is sent to the cloud for it. */
 export async function cancelQueued(id: string): Promise<void> {
   const item = state.queue.find((entry) => entry.id === id);
-  await queue.remove(id);
+  // Through the Kernel, so a task that is running right now has its call stopped, not only its answer dropped.
+  const k = getKernel();
+  if (k) await k.cancel(id);
+  else await queue.remove(id);
   if (item) announce(`Cancelled: ${item.title}`);
 }
 
@@ -288,6 +294,10 @@ export function getKernel(): Kernel | null {
     env: currentEnv,
     pacing: currentPacing,
     queue,
+    onJobFailed: (job) => {
+      const { title } = describe(job.task);
+      announce(`Gave up on a waiting task after several tries: ${title}`);
+    },
     onJobDone: (job, result) => {
       for (const listener of [...jobDoneListeners]) listener(job, result);
     },
@@ -462,8 +472,11 @@ export function setSessionOwner(uid: string | null): void {
   // Leaving one person (for nobody, or for another): what screens hold in memory for them goes too.
   if (owner !== null) notifyCleared();
   epoch += 1;
+  const leaving = owner;
   previousOwner = owner ?? previousOwner;
   owner = uid;
+  // A direct switch from one person to another: the first person's database goes now, not only on an explicit sign-out.
+  if (leaving && uid) void deleteKernelStore(`learning-os-kernel-${leaving}`);
   kernelStore?.close();
   kernelStore = null;
   jobs.clear();
@@ -498,26 +511,50 @@ export function refreshQueue(): void {
   syncQueue();
 }
 
-async function drainQueue() {
+/** Longest a tab waits for the queue lock before giving up this round (another tab holds it; its drain is long, or hung). */
+const LOCK_WAIT_MS = 10 * 60_000;
+
+function drainQueue(): Promise<void> {
+  // One per person: the next person's drain must not be handed the previous one's.
+  if (drainRun && drainRun.epoch === epoch) return drainRun.promise;
+  const entry = { epoch, promise: drainQueueOnce().finally(() => void (drainRun === entry && (drainRun = null))) };
+  drainRun = entry;
+  return entry.promise;
+}
+
+async function drainQueueOnce(): Promise<void> {
   const k = getKernel();
   if (!k) return;
   if (jobs.size === 0 && !(await queue.all()).length) return; // another tab may have queued something since this one loaded
   const mine = epoch;
   const lockOwner = owner ?? "";
-  draining = true;
-  syncQueue();
+  // Everything the drain does is for the person who started it: if they sign out or someone else signs in, it stops.
+  const isCurrent = () => mine === epoch;
+  const run = async () => {
+    if (!isCurrent()) return;
+    draining = true;
+    syncQueue();
+    try {
+      await k.drain({ isCurrent });
+    } finally {
+      draining = false;
+      syncQueue();
+    }
+  };
   try {
     // Tabs take turns: the one that holds the lock runs what is waiting, then the next. Each re-reads the stored queue per task.
-    if (typeof navigator !== "undefined" && navigator.locks) await navigator.locks.request(`learning-os-queue-${lockOwner}`, async () => {
-        if (mine !== epoch) return 0; // the person changed while this waited for the lock
-        return k.drain();
-      });
-    else await k.drain();
+    // "Running" shows only once this tab has the lock; until then the tasks read "waiting".
+    if (typeof navigator !== "undefined" && navigator.locks) {
+      const gave = new AbortController();
+      const giveUp = setTimeout(() => gave.abort(), LOCK_WAIT_MS);
+      try {
+        await navigator.locks.request(`learning-os-queue-${lockOwner}`, { signal: gave.signal }, run);
+      } finally {
+        clearTimeout(giveUp);
+      }
+    } else await run();
   } catch {
-    // A failed run leaves its job queued; the next reconnect tries again. It must not become an unhandled rejection.
-  } finally {
-    draining = false;
-    syncQueue();
+    // A failed run leaves its job queued; the next reconnect tries again. A lock wait that timed out is the same. It must not become an unhandled rejection.
   }
 }
 
