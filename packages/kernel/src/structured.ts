@@ -70,6 +70,22 @@ const LATEX_COMMANDS = new Set([
  * parses as the model meant it. Real escapes (`\`, `\"`, `\/`, `\uXXXX`, a lone `\n`) stay.
  */
 export function repairLatexEscapes(text: string): string {
+  return repairCommandsOutsideMath(restoreInMathSpans(text));
+}
+
+/** Math spans in raw JSON text: $$..$$, $..$, \(..\) and \[..\] (a span never crosses a string's closing quote). */
+const MATH_SPAN = /\$\$[^$"]+?\$\$|\$[^$"]+?\$|\\{1,2}\([^"]*?\\{1,2}\)|\\{1,2}\[[^"]*?\\{1,2}\]/g;
+
+/**
+ * Inside a math span, a single backslash before t, f, b or r and a letter is always a LaTeX command that JSON would read as a
+ * tab, form feed, backspace or carriage return ("\tau", "\frac", "\beta", "\rho"): there is no list to keep. `\n` is left
+ * to the list below, because a real newline can sit before a letter. A doubled backslash is already right and stays.
+ */
+function restoreInMathSpans(text: string): string {
+  return text.replace(MATH_SPAN, (span) => span.replace(/\\\\|\\([tfbr])(?=[A-Za-z])/g, (whole, letter: string | undefined) => (letter ? "\\\\" + letter : whole)));
+}
+
+function repairCommandsOutsideMath(text: string): string {
   return text.replace(/\\(?:(\\|"|\/|u[0-9a-fA-F]{4})|([A-Za-z]+)|([\s\S]))/g, (whole, keep: string | undefined, word: string | undefined) => {
     if (keep !== undefined) return whole;
     if (word !== undefined) {
