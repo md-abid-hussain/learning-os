@@ -1,6 +1,6 @@
 import { RECORD_BODY_MAX, VisualEnvelopeSchema } from "@learning-os/schema";
 import { z } from "zod";
-import { db as deviceDb, type LearningOsDB, type NoteRow } from "./db";
+import { db as deviceDb, personalDb, type LearningOsDB, type NoteRow } from "./db";
 
 /*
  * Personal notes and highlights on this device. Private to the person: they sync only to the person's own account
@@ -64,13 +64,13 @@ function compact(input: NewNote): NewNote {
   return out as unknown as NewNote;
 }
 
-export async function saveNote(input: NewNote, database: LearningOsDB = deviceDb, now = Date.now()): Promise<NoteRow> {
+export async function saveNote(input: NewNote, database: LearningOsDB = personalDb, now = Date.now()): Promise<NoteRow> {
   const row = checked({ ...compact(input), id: newNoteId(), createdAt: now, updatedAt: now });
   await database.notes.put(row);
   return row;
 }
 
-export async function editNote(id: string, text: string, database: LearningOsDB = deviceDb, now = Date.now()): Promise<NoteRow | null> {
+export async function editNote(id: string, text: string, database: LearningOsDB = personalDb, now = Date.now()): Promise<NoteRow | null> {
   const row = await database.notes.get(id);
   if (!row) return null;
   const next = checked({ ...row, text, updatedAt: Math.max(now, row.updatedAt + 1) });
@@ -79,15 +79,31 @@ export async function editNote(id: string, text: string, database: LearningOsDB 
 }
 
 /** Remove a note and return it, so Undo can put it back. */
-export async function removeNote(id: string, database: LearningOsDB = deviceDb): Promise<NoteRow | null> {
+export async function removeNote(id: string, database: LearningOsDB = personalDb): Promise<NoteRow | null> {
   const row = await database.notes.get(id);
   if (!row) return null;
   await database.notes.delete(id);
   return row;
 }
 
-export async function restoreNote(row: NoteRow, database: LearningOsDB = deviceDb): Promise<void> {
+export async function restoreNote(row: NoteRow, database: LearningOsDB = personalDb): Promise<void> {
   await database.notes.put(row);
+}
+
+/**
+ * Notes made while a group workspace was open were stored in that workspace's device database (they never synced). They belong to
+ * the person: move them, once, into the personal database. A note already there with a newer `updatedAt` is kept; the workspace copy
+ * is removed only after the personal database holds its notes. Safe to run on every start: with nothing to move it does nothing.
+ */
+export async function movePersonalNotes(from: LearningOsDB = deviceDb, to: LearningOsDB = personalDb): Promise<number> {
+  if (from === to || from.name === to.name) return 0;
+  const rows = await from.notes.toArray();
+  if (rows.length === 0) return 0;
+  const have = await to.notes.bulkGet(rows.map((r) => r.id));
+  const chosen = rows.filter((r, i) => (have[i]?.updatedAt ?? -1) < r.updatedAt);
+  if (chosen.length > 0) await to.notes.bulkPut(chosen);
+  await from.notes.bulkDelete(rows.map((r) => r.id));
+  return rows.length;
 }
 
 // ---------------------------------------------------------------- grouping and search (pure)
