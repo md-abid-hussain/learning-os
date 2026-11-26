@@ -18,7 +18,7 @@ import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
 import { VisualBlocks } from "@/visuals/VisualBlocks";
 import { useLiveQuery } from "dexie-react-hooks";
-import { dedupeCitations } from "@/features/library/lib/ask";
+import { dedupeCitations, stripCitationMarks } from "@/features/library/lib/ask";
 import { useAnnounceStream } from "@/kernel/live";
 import { useTutor, type StoredMessage } from "./lib/useTutor";
 import { MODE_INFO, VISUAL_KINDS, type VisualKind } from "./lib/turn";
@@ -254,7 +254,7 @@ function TutorMessage({ message, titles, tutor }: { message: StoredMessage; titl
   return (
     <article className="flex flex-col gap-3">
       <div className="text-body leading-7">
-        <Markdown>{message.text.replace(/\[P(\d+)\]/g, "")}</Markdown>
+        <Markdown>{stripCitationMarks(message.text)}</Markdown>
       </div>
       {message.blocks.length > 0 && <VisualBlocks input={{ v: 1, blocks: message.blocks }} />}
       {message.citations.some((c) => c.webUrl) && <StoredSearchSuggestions id={message.id} />}
@@ -313,7 +313,7 @@ function TutorMessage({ message, titles, tutor }: { message: StoredMessage; titl
         <div className="flex flex-col gap-2 rounded-card border border-dashed border-line p-4" aria-live="polite">
           <div className="text-small font-medium text-ink-2">The same question, on {flip}</div>
           {other.running && !other.text && <ShimmerLines lines={2} />}
-          {other.text && <div className="text-small leading-6"><Markdown>{other.text.replace(/\[P(\d+)\]/g, "")}</Markdown></div>}
+          {other.text && <div className="text-small leading-6"><Markdown>{stripCitationMarks(other.text)}</Markdown></div>}
           {other.trace && <ResultChip trace={other.trace} className="self-start" />}
           {other.failed && <p className="text-small text-danger">That did not run. {flip === "cloud" ? "Check the connection." : "The device model may not be ready."}</p>}
         </div>
