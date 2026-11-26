@@ -28,6 +28,7 @@ import type {
   FunctionCall,
   FunctionDeclaration,
   GenerateRequest,
+  TaskKind,
   GenerateResult,
   AudioOutput,
   SpeechSpec,
@@ -84,6 +85,8 @@ export interface Task extends Omit<TaskSpec, "inputTokensEst"> {
   speech?: SpeechSpec;
   /** On-device sampling. Default "most-predictable" for every kind of task; ask for "balanced" when variety matters. */
   sampling?: SamplingMode;
+  /** A warm-up of another kind of task: routed as that kind and given its output limit, so the model instance it warms is the one that task will use. */
+  warmFor?: TaskKind;
   inputTokensEst?: number;
   signal?: AbortSignal;
 }
@@ -296,7 +299,7 @@ export function createKernel(options: KernelOptions): Kernel {
 
   /** The output limit for a run: the task's own, else the kind's default; on the device never above the kind's ceiling. */
   function outputLimit(task: Task, decision: Extract<Decision, { action: "run" }>): number | undefined {
-    const profile = effectiveProfile(task.kind, options.env());
+    const profile = effectiveProfile(task.warmFor ?? task.kind, options.env());
     const ceiling = decision.target === "device" && profile.start === "device" ? profile.deviceOutputTokens : undefined;
     const asked = (decision.target === "cloud" ? task.cloudMaxOutputTokens : undefined) ?? task.maxOutputTokens ?? ceiling;
     return asked !== undefined && ceiling !== undefined ? Math.min(asked, ceiling) : asked;
@@ -474,7 +477,8 @@ export function createKernel(options: KernelOptions): Kernel {
   }
 
   async function run(task: Task, onChunk?: (text: string) => void): Promise<RunResult> {
-    const decision = plan(task);
+    // A warm-up of another kind is routed as that kind, so it lands on the same model instance; it stays a "warmup" in the trace.
+    const decision = plan(task.warmFor ? { ...task, kind: task.warmFor } : task);
     if (decision.action === "reject") throw new KernelError(decision.code, decision);
     if (decision.action === "queue") {
       const job: QueuedJob = { id: newId(), task, queuedAt: now() };
