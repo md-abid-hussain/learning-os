@@ -31,10 +31,13 @@ export async function packForTest(uid: string, classId: string, test: StoredTest
  * A test and the pack it was drawn from, ready to open. Reads this device first, so a downloaded test opens with the network
  * off; only a test or pack that is not here yet is fetched. A fetched test is kept on the device.
  */
-export function useTest(classId: string, testId: string, uid: string): TestLoad {
+export function useTest(classId: string, testId: string, uid: string, signedInKnown = true): TestLoad {
   const [state, setState] = useState<{ key: string; load: TestLoad }>({ key: "", load: { status: "loading" } });
   const key = `${classId}|${testId}|${uid}`;
   useEffect(() => {
+    // After a reload the person is not known for a moment. Looking the test up before then finds no learner to read it for and
+    // would say "not on this device" about work that is there: wait until it is known.
+    if (!signedInKnown) return;
     let live = true;
     const done = (load: TestLoad) => live && setState({ key, load });
     (async () => {
@@ -55,6 +58,6 @@ export function useTest(classId: string, testId: string, uid: string): TestLoad 
     return () => {
       live = false;
     };
-  }, [key, classId, testId, uid]);
-  return state.key === key ? state.load : { status: "loading" };
+  }, [key, classId, testId, uid, signedInKnown]);
+  return signedInKnown && state.key === key ? state.load : { status: "loading" };
 }
