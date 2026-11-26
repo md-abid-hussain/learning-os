@@ -213,3 +213,13 @@ describe("restore never silently differs from a rebuild (MD-433)", () => {
     expect(() => restore(snap, [x])).toThrow(StaleSnapshotError);
   });
 });
+
+describe("a pack with only voids or unknown events has no activity", () => {
+  it("counts no events, so the progress screens show none", () => {
+    const x = answer("correct");
+    const onlyVoid = replay([x, voidOf(x)], { packId: "pack1" });
+    expect(onlyVoid.eventCount).toBe(0);
+    const onlyFuture = replay([ev({ type: "highlighted", ts: T0 })], { packId: "pack1" });
+    expect(onlyFuture.eventCount).toBe(0);
+  });
+});
