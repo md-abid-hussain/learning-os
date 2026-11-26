@@ -52,6 +52,8 @@ The web app uses path routes scoped by workspace, `/w/:wid/...`; signed-out rout
 
 ## Screens by wave
 
+> **As built.** Screens as they behave in `apps/app` today, including those with no section below (Classroom, Lab, the Gemma 4 check, the route error screen, the guest-move dialog, the notices), are in [Wave 8](#wave-8--as-built-in-appsapp-md-292) at the end, with the flags the owner still has to decide.
+
 | ID | Screen | Wave | Who | Boards |
 |---|---|---|---|---|
 | [S1.1](#s11-sign-in) | Sign in | 1 | Everyone who is signed out (no saved session on this device) | `W1-SignIn`, `W1-SignIn-Phone`, `W1-SignIn-States` (cells "Email link sent", "Link expired or used", "Google sign-in didn't finish", "Offline at first sign-in") |
@@ -3449,3 +3451,197 @@ Shared rules for every screen in this wave:
 - [ ] The countdown has `role="timer"`, and announcements at 10 and 5 seconds are polite. Reduced motion stops the ring animation, and the number keeps counting.
 - [ ] End room asks for confirmation (AlertDialog) with focus on "Keep going".
 - [ ] Rooms are deleted from Realtime Database 24 hours after they end.
+
+## Wave 8 · As built in `apps/app` (MD-292)
+
+The sections above were written for `apps/web` (workspace routes, `/w/:wid/...`). `apps/app` is the app that ships, with flat routes and a different set of screens. This wave records each screen **as it behaves today**: its route, its states with the wording on screen, and what differs from the section above. Where a screen's behaviour looks wrong or two screens disagree, it is listed as a **Flag**, not written down as the intended behaviour. The owner decides each flag.
+
+Shared behaviours that every screen below relies on:
+
+- **Where AI ran.** Every AI result carries a route chip: "Device" or "Cloud" (a result the cloud gave after the device could not is marked "moved from device"). Offline with no usable model, work either waits ("Waiting for a connection", with Cancel) or is refused with a plain reason; each screen says which.
+- **Announcements.** One polite region (`#sr-status`) in the shell speaks status changes once. Streamed answers are not live regions: the start and end are announced ("The tutor is working on it." then "The tutor has answered."). Toasts are polite and have a close button; short confirmations use the default time, and notices about the person's own work (not sent, removed, kept back) stay 15 seconds.
+- **Offline notice.** Before something that needs the cloud, while offline, a status line reads "You are offline. <Doing> needs a connection. <What happens next>". Online, with a waiting task that is not kept on this device, it reads "A waiting task is not kept on this device: it is lost if you close this tab." Used on Tutor ("Answering from the cloud ... Your question is saved and runs when you are back online."), Library ask, New course ("Building units ... You can still add the course now and build a unit when you are back online."), a course's unit build ("Building a unit ... It is queued and builds when you are back online."), and Add source ("Importing from the web ... It will not run until you are back online; try again then (a failed one is in the Jobs tray).").
+- **Phones** use the cloud (no on-device model). Chrome version and flag steps never apply to a phone.
+
+### S8.1 Welcome and the Gemma 4 check
+
+| | |
+|---|---|
+| Who sees it | Anyone, signed in or not. The bare address `/` opens it until the visitor has chosen once; deep links are never redirected. |
+| Route | `/welcome` (replaces S1.3 "Guest start" for the first visit) |
+| Purpose | Say what the product is, let the visitor try it as a guest or sign in, and say plainly whether this browser can run Gemma 4 on the device. |
+
+**Choices:** "Continue as guest" and "Sign in" (top bar and twice in the page). Either remembers the choice on this device; after it `/` goes straight to Home. "See the welcome page again" is in Settings.
+
+**Sections:** hero with a prompt box and the route demo; "How it works" ("Three steps, no setup."); "Hybrid AI" ("Two models, one tutor.") containing the Gemma check; "What you get"; "Privacy"; "Questions"; closing call to action ("Start with a syllabus.").
+
+**The Gemma check** (a status region labelled "Gemma 4 on this browser"; it reads Chrome's availability only and downloads nothing):
+
+| State | Trigger | Headline and line |
+|---|---|---|
+| Phone | A phone | "This phone uses the cloud" / "The on-device model runs in Chrome on a laptop or desktop. Everything still works here through the cloud." |
+| Checking | Availability not known yet | "Checking this browser…" / "Looking for Chrome's built-in model." |
+| Ready | Model on this device | "Gemma 4 is ready on this device" / "The tutor can answer here, with no connection." |
+| Downloading | Model downloading | "Gemma 4 is downloading" / "Open Lab, Device to follow the download." |
+| Can run it | Model downloadable | "This browser can run Gemma 4" / "The model is not on this device yet. Continue, then open Lab, Device and choose Set up offline tutoring (about 3 GB, once)." |
+| Not Chrome | Other browser | "Gemma 4 needs Chrome" / "This is not Chrome. The app works here through the cloud; for the on-device half, open it in desktop Chrome 158 or later." with the steps below |
+| Chrome too old | Chrome older than 158 | "Chrome <n> is too old for Gemma 4" / "Update to Chrome 158 or later. Until then the app works through the cloud." with the steps |
+| Flags off | Chrome 158 or later, model not available | "Gemma 4 is not switched on in this Chrome" / "The on-device flags are off. The app works through the cloud until they are set." (or, when the API exists: "Chrome has the model API, but the model is not available yet. Check the flags below, restart Chrome, and try again.") with the steps |
+
+"How to switch it on" (a disclosure shown for the last three): 1 "Use desktop Chrome 158 or later." 2 "Open chrome://flags and set the flags listed below." 3 "Restart Chrome and open this page again." 4 "Open Lab, Device in the app and choose Set up offline tutoring: the model (about 3 GB) downloads once." then the flag list `gemma4-for-built-in-ai: Enabled`, `prompt-api-multimodal-input: Enabled`, `prompt-api-sampling-mode: Enabled`, `decisions-api: Default`.
+
+**Keyboard and screen reader:** skip link; the check is one status region whose text changes in place, so a change is announced once; the disclosure is a native details element. No reflow problem at 320 px.
+
+**Flags**
+- Lab, Device (S8.8) accepts Chrome 138 or later as "OK"; this screen requires 158. A Chrome between 138 and 157 passes there and fails here.
+- The step says the model download is "about 3 GB" and Lab needs 3 GB free; the FAQ on this page says 20 GB of free disk and about 3 GB of GPU memory. Three different numbers for one requirement.
+
+### S8.2 Route error ("That screen didn't load")
+
+| | |
+|---|---|
+| Route | Shown inside the shell in place of any screen that throws or whose code fails to load (an update while the app was open, a lost connection). The rail and top bar stay. |
+| Copy | Heading "That screen didn't load". "Check your connection and try again. Your work on this device is safe." Buttons "Reload" and "Go to Home". |
+| Behaviour | Focus moves to the heading on arrival (so it is read and Tab reaches Reload next). Not a live alert. "Reload" reloads the page. |
+| Not found | An address that matches nothing shows a separate "not found" screen, not this one. |
+
+### S8.3 Guest-move dialog
+
+| | |
+|---|---|
+| When | A guest with work on this device signs in to an account and has not already chosen to keep it for that sign-in. Replaces the whole page until answered. |
+| Dialog | Heading "Bring this device's guest work into your account?" Text: "Courses, sources and progress made here as a guest. If you say no, they stay on this device, apart from your account." Buttons "Yes" and "No". |
+| Keyboard | Focus starts on "No" (the choice that loses nothing). Tab cycles between the two buttons. Escape does nothing: it must not mean Yes and the question has to be answered. |
+| After | "Yes" moves it ("Bringing your work into your account…", a status; "Your courses, sources and progress from this device are being added to your account. This takes a moment."). "No" keeps it apart. A failed move: "Your work could not be brought across" (alert), "Nothing was lost: your work is still on this device. Try again. If it keeps failing, this device may be short of storage space: free some up, then reload." with "Try again" (takes focus). |
+| Another tab | If another tab answered first, this page reloads. |
+
+### S8.4 Notices
+
+| Notice | When | Wording and behaviour |
+|---|---|---|
+| Offline notice | Offline before a cloud task, or a waiting task not kept on this device | See the shared behaviours above. A status line, not blocking. |
+| Photo removed | A Snap & Solve photo that waited in the queue over a day is removed | Toast, 15 s, closable: "A photo waiting over a day was removed. Snap it again." (plural: "<n> photos waiting over a day were removed. Snap them again.") |
+| Question dropped | Snap & Solve questions from before a restart cannot be resumed | Toast: "<n> Snap & Solve question(s) from before the restart was/were dropped. Ask again to get the answer." |
+| Sync: replaced | An edit here replaced another device's change (last write wins) | Toast: "Your edit to <a course / a unit / a source / a tutor chat / a tutor message / a note> here replaced a change made on another device." (several: "Your edits here replaced <n> changes made on another device.") |
+| Sync: held | Edits kept back because the server has a version only a newer app can read | Toast, once per page load: "Some edits were kept on this device: a newer version of Learning OS changed them elsewhere. Update the app to sync them." |
+| Sync: not sent | A held edit was replaced by the newer version after the update | "Your edit to <thing> was not sent: the newer version from another device replaced it here after the update." (several: "<n> of your edits were not sent: the newer versions from another device replaced them here after the update.") |
+| Sync: too large | A record is too large to sync | "<Thing> is too large to sync. It stays on this device only." (several: "<n> items are too large to sync. They stay on this device only."), once per record per page load. |
+| Fallback: cloud failed | Teach-back's cloud check fails for good and the device can do it | Status line "The cloud didn't answer. Checking on this device…", spoken once. Other progress lines: "Asking the cloud…", "The model was slow to load. Trying again on this device…", "Still checking on this device. The first check loads the model, so it takes longer…", "Comparing with the key points on this device…". |
+| Tray and queue | Connection returns, queue changes | Spoken only: "You're back online.", "<n> task(s) waiting", "Cancelled: <title>", "Gave up on a waiting task after several tries: <title>", "Getting this device ready: <25/50/75>%", "Offline tutoring is ready". |
+
+**Flags**
+- "Back online", "Gave up on a waiting task", "Cancelled" and the model-download progress are spoken only; a sighted person gets no message (the Jobs tray and the status bar show some, not all). Decide whether "Gave up on a waiting task after several tries" (work lost) should be a visible toast like the photo notice.
+
+### S8.5 Classroom
+
+| | |
+|---|---|
+| Who | Signed-in people (not guests). Replaces S4.1 to S4.3 and S4.9 to S4.11 for the shipped app. |
+| Route | `/classroom` (a class is chosen with `?c=<id>`); `/join/:token` |
+| Purpose | Run a class (teacher, admin, owner) or take part in one (learner): assign units, schedule tests, see insights, invite and manage people, set the class's AI policy. |
+
+**Gate states:** accounts not set up in this build: "Classes need an account, and accounts are not set up in this build." Loading: a pulse block. Guest: "Share a course as a class, hand out units and tests, and see how everyone is doing. Running or joining a class needs an account, and your work stays when you sign in." with "Sign in".
+
+**Page:** header "Classroom" with the line "Share a course as a class, hand out units and tests, and see how everyone is doing." A tab row "Your classes" (one tab per class). Read error: "Your classes couldn't be read. Try again when you're online." with "Try again". Empty: "No classes yet" / "Start one below, or join with a link your teacher sent." Always at the foot: "Name of a new class" with "Create" (toast "Class created"), and "Paste an invite link" with "Join" ("That isn't an invite link.").
+
+**A class:** its name and the role (Owner, Admin, Teacher, Learner), the policy notice, then by role:
+- **Teacher, admin, owner:** Assign units, Tests, Insights, Invite learners, People; Policy for admin and owner only.
+- **Learner:** "Assigned to you" and "Tests".
+- Everyone but the owner: "Leave this class".
+
+| Panel | States and wording |
+|---|---|
+| Assign units | Choose units (chips "<n>. <title>", " · assigned" when done), "Assign <n> to the class" / "Assign to the class" / "Assigning"; toast "<n> unit(s) assigned to the class"; list "Assigned" with "No due date" or "Due <date>" and a remove ("Assignment removed"); read error "The assignments could not be read. <why>" |
+| Assigned to you | "Nothing has been assigned yet. Units your teacher assigns appear here."; chips "Getting units" and "Not on this device yet"; each unit opens in Study |
+| Tests (teacher) | "No tests yet. Build one from a unit's question bank and schedule it for the class."; rows "<title> · Scheduled / Open / Closed", "<n> questions · <m> minutes · <opens> to <closes>", review and remove ("Test removed") |
+| Tests (learner) | "<state> · <m> minutes · <opens> to <closes>"; chip "Works offline" once downloaded; button "Open" or, once closed, "Result" |
+| Invite | One link per class: "Anyone with this link who signs in joins <class>. There are no codes to type." "Invite link" field (selects on focus), copy ("Link copied" / "Couldn't copy. Select the link and copy it."), turn off or on ("Invite turned off" / "Invite turned on"), "Earlier links" with "Expires <date>"; error "Earlier links couldn't be read. Your role can't see them." or "Try again when you're online." |
+| People | "People <n> · <m> learners", role, remove ("Removed"); error "The people couldn't be read. Try again when you're online." |
+| Insights | See S8.7 |
+| Policy | See below |
+| Join (`/join/:token`) | "Join a class". Not an invite: "This doesn't look like an invite link. Ask your teacher to send it again." Accounts unavailable: "Accounts are not set up in this build, so classes are not available." Signed out or guest: "You've been invited to join a class." "Joining needs an account. Your work on this device stays when you sign in, and you come back to this invite." Error reading it: "The invite couldn't be read. Check your connection and reload." Failed joins: "This invite link isn't valid any more." / "This invite link has expired. Ask for a new one." / "This invite link has been used up. Ask for a new one." Already a member: "You're already in. Open the class". |
+
+**Policy** (admin and owner): switches "Keep AI on devices" ("While someone works on this class (its page, its units, its course), nothing they ask goes to the cloud. AI runs on their own device or waits until one is ready."; below it "What stops working while this is on": long documents and photos need the cloud, short pasted notes still build on the device; the cloud's second look at an unsure answer and cloud-only visuals; devices without an on-device model cannot run AI for this class at all; it does not apply to anyone's own courses), "Limit cloud use per learner" (a whole number from 1 to the maximum; on-device help is never limited), "Allow sharing by link" (turning it off also stops links already shared) with "Who can create a link" ("Teachers and up" / "Admins and Owner"), "Save policy". Learners see, in the class: "This class keeps AI on your device. While you work on it, nothing you ask goes to the cloud." or "<n> cloud run(s) left today for this class. On-device help is not limited." or "You have used today's cloud runs for this class. On-device help still works."
+
+**Keyboard and screen reader:** the class tabs are a tab list but have no arrow-key handling and no tab panels.
+
+**Flags**
+- "Leave this class" asks with the browser's `window.confirm`, not the app's confirm dialog that S4's rule requires (Radix alert dialog, focus on the safe action).
+- The class tab row uses `role="tablist"` without panels or arrow keys; a toggle group or links would match what it does.
+- The People panel (admin and owner) removes a person immediately with no confirmation ("Removed"); S4.9 requires a dialog stating the consequence.
+
+### S8.6 Tests: builder, taking, marks to confirm
+
+**Builder** (`/classroom/tests/new?c=<class>`): no class chosen: "Open a class first. Classroom". Nothing to build from: "A test is built from a unit of one of your courses. Make a course first." Heading is the test's title (default "<unit> test"). Fields Unit, Title, "Spread across concepts" with "Choose for me" / "Clear", a table of questions per concept (multiple choice, numeric, written counts), a count line "<n> question(s) · about <m> minutes", Schedule (opens, closes, duration, show results), then "Questions come from the unit's question bank, so the test works offline." Multiple-choice and numeric are marked exactly, with no AI; written answers get a provisional mark on each learner's device and the teacher confirms every mark that counts. Errors: "The test has to close after it opens.", "Give the test between 1 and 600 minutes.", "This class has no learners group yet. Open the class once more and try again." Button "Schedule for the class" / "Scheduling"; toast "Test scheduled. It downloads to learners' devices before it opens."
+
+**Taking** (`/classroom/test/:id?c=<class>`, a focused layout): loading "Opening the test"; not available "This test isn't available" / "It may have been removed, or it isn't for you."; not downloaded "This test isn't on this device yet" / "Connect to the internet to download it." Start page: chip "Downloaded · works offline", "Opens <time>" or "This test has closed", "Start test" (off until open). In the test: title, "Online" / "Offline. Answers are saved on this device.", a timer, "Exit test"; "Question <n> of <m>" (focus lands here on each question); a question strip ("Question 3, answered, flagged"); a flag toggle; options as radios; "Saved on this device"; Previous / Next / "Submit test". At 5 minutes: "5 minutes left. Answers save as you go. The test submits itself at 0:00." (once, for tests longer than 5 minutes). Dialogs "Submit your test?" ("You answered <n> of <m>. <k> flagged.") and "Exit the test?" ("Your answers so far are saved on this device. The timer keeps running while you are away, and the test submits itself at 0:00."). After submit: "Submitted"; "Your answers are sent to your teacher." or "Your answers are saved on this device. Your teacher gets everything when you are back online."; "Checking against the rubric on this device" while a written answer is marked; chip "On this device"; "You will see your result after the test closes on <date> and your teacher has confirmed the written marks." (or "Your teacher will share results with you."). Result: "Your result", "<n> out of <m>", chip "Reviewed by your teacher" or "Marked exactly", "Weakest: <concept>.", per-question marks with feedback.
+
+**Marks to confirm** (`/classroom/tests/:id/review?c=<class>`): heading "Marks to confirm"; "Written answers, with a provisional mark from the learner's device when there is one. Confirm each one before results are released. Multiple-choice and numeric answers are already marked." Not on this device: "The test or its unit is not on this device. Connect to the internet and open this page again." Read error: "The answers could not be read. <why>" with "Try again". Per answer: "Q<n> · <m> marks", the learner's answer, "Reference answer and rubric", then either "Suggested grade <e> of <a>" with chip "On their device" and "A provisional mark never counts until you confirm a mark." or "No provisional mark. This learner's device could not mark written answers, so pick the mark yourself."; "Your mark" (radios), "Pick a mark first.", "Save and next"; toasts "Confirmed. <n> left." / "All marks confirmed". Done: "All marks confirmed" / "Learners see their results when the test window closes." or "Nothing to confirm" / "No written answers are waiting for a mark." Focus moves to the answer's (hidden) heading on each item.
+
+**Flag:** the learner's list offers "Result" on a closed test even while written marks are unconfirmed, yet the submitted page says results appear only after the teacher confirms them. Check what "Result" shows in that window.
+
+### S8.7 Insights
+
+A panel inside a class (teacher, admin, owner), not its own route. "Assign a unit first. Insights show how the class is doing on the units you assign." A unit picker; if the unit is not on this device: "This unit is not on this device, so its concepts cannot be listed. Open the course it came from on this device." No learners: "No learners have joined yet. Share the invite link." Tiles: "Started <n>/<m>" ("<k> have not opened it" or "Everyone has opened it"), "Active this week" ("Last 7 days"), "Average mastery" ("–" and "Nobody has started" when empty), "AI on devices" (a percentage, "Not enough activity yet"), "Weak concepts" ("Half below Practising"). Before any practice: "No practice yet. Mastery appears here after learners start this unit." A heat grid of learners by concept (cells have names such as "Asha, Preload, 3 Secure"; "– not opened"), "Export" to CSV, a disclosure "Not active this week (<n>)" ("Last active <date>" / "Has not opened the unit"), and "You see mastery levels and activity. Answers and learners' notes are never shown to teachers."
+
+### S8.8 Lab
+
+Route `/lab`, four tabs (a tab list; no panels). The page line follows the tab.
+
+| Tab | Purpose and states |
+|---|---|
+| Usage | "Where your AI ran, how fast, and what the device kept off the cloud." Period group (pressed state). Loading "Loading…". Empty "Nothing has run in this period. Ask something on Home and it shows up here, with where it ran." Tiles "Stayed on this device", "Kept off the cloud", a bar (an image labelled "<n> on this device, <m> in the cloud"), "Time to the first word", "Time to the whole answer", "Why calls used the cloud", "By kind of task", the cost assumption. A development-only "Cloud routes" section and the "where it starts" switches (a radio group per kind of task, "For developers"). |
+| Compare | "One prompt, on the device and in the cloud, side by side." The prompt starts as "Explain osmosis in two sentences." Two arms "On this device" / "In the cloud"; "Nothing run yet."; skipped "No on-device model is ready here, so this arm did not run."; failed "Waiting for a connection." / the error / "Stopped."; a timings table with tokens per second. |
+| Benchmark | "The same tasks on both paths: marking, explaining, hints and search." Explains that it runs a fixed set on both paths, says why where the device cannot, takes a few minutes and uses the cloud. "Run the benchmark" / "Run again" / "Running…", Stop, a progress bar, error "The run stopped before it finished.", a results table (marks within one of a person's, agreement, hints that gave the answer away, search right passage first, search without any model), and "What did not run". |
+| Device | "Is this device ready to tutor offline?" Checks for Browser, On-device model API, Free space, Model and Speed, each OK / Needs attention / waiting; "Set up offline tutoring" when downloadable or after an error ("There is not enough free space for the model." / "The download stopped. You can try again."); "Everything still works without the model: the cloud does the work. With it, hints, grading, flashcards and short answers run here, offline and private." |
+
+**Flag:** the Browser check disagrees with /welcome (S8.1): Chrome 138 here, 158 there. The free-space check (3 GB) disagrees with the FAQ (20 GB free disk).
+
+### S8.9 Snap & Solve
+
+Route `/snap`. Purpose: a photo or a typed question becomes hints that stop before the answer; a worked solution is cloud-only and only on request. Lead: "Hints stop before the answer. A worked solution uses the cloud, only if you ask."
+
+| State | What shows |
+|---|---|
+| Start | "Take a photo", "Choose a photo", "Type it" (a text area, placeholder "Solve for x: 3(x − 2) + 4 = 19", with a "Speak the question" microphone). "Reading…" while a photo opens; a file that will not open: "That file would not open. Try another photo, or type the question." |
+| Reading | "Reading the question on this device…" (device ready, not a phone) or "Asking the cloud…" |
+| Waiting | Offline: chip "Waiting for a connection", "You are offline. This runs when you are back online." (phone: "Reading a photo uses the cloud on this phone, so it runs when you are back online."), Cancel. |
+| Could not read | "That photo was not clear enough to read. Try again with the question flat and well lit, or type it." / "Reading a photo needs a connection on this device. Type the question to get hints now, or try again online." / "Device-only is on, and this device cannot read photos yet. Type the question instead." / "That photo could not be read. Try again, or type the question." with buttons to start over or retry. |
+| Question | "We read this as" (photo) or "Your question", editable. |
+| Hints | "Hints" with "Writing on this device…" or "Asking the cloud…"; "Hints stop before the answer. Still stuck? See the full worked solution." (device-only: "Hints stop before the answer." and "Device-only is on, so worked solutions are off.") |
+| Worked solution | "Show worked solution" with chip "Cloud"; "Asking the cloud for a worked solution, then checking it by running the calculation…"; offline "Waiting for a connection" with Cancel; failed "That did not work. Try again." |
+| Allowance | "Today's cloud allowance is used up, so worked solutions are paused. Hints on this device still work." |
+
+Photos waiting over a day are removed with a notice (S8.4).
+
+### S8.10 Listen and Audio overview
+
+**Listen** (a tab of a unit, `/study/:unit/listen`): "<unit> · Listen"; a list of this unit's audio lessons ("No audio lessons yet" / "Make one below: a narrated lesson, or a short talk between two teachers, for any concept of this unit."); a player with "On this device, plays offline · <length>"; "Make an audio lesson" with a concept picker, "Kind" (Narrated: "One teacher explains it." / Two voices: "Two teachers talk it through."), "Written from the unit's own words, spoken once by the cloud, then kept here.", "Make audio lesson" / "Making…", Stop, chip "Cloud", status "Saved on this device. It plays offline." and "The audio lesson is ready." (spoken). Removing a lesson is one button with no confirmation.
+
+**Audio overview** (`/audio`, `/course/:id/audio`): "Audio overview": "One or two voices talk through a unit, from what the unit says." Kind and length choices, "Play all"; "No built units yet. Build a unit first, then come back to listen to it."; per unit: make, play, stop, delete ("Delete the overview of <unit>"), with an error line.
+
+**Flag:** two audio screens (Listen on a unit, Audio overview for a course) make lessons by different routes; S6.1 describes one Listen. Decide whether they stay two. Deleting a lesson or an overview has no confirmation.
+
+### S8.11 Teach-back
+
+Route `/study/:unit/learn/:concept/teach-back`. Overline "Teach it back"; the prompt as the heading; "Your own words. It is checked against the unit's key points, for ideas only, not style." Answer with Type, Write or Speak (a radio group; arrows move between them). The check button is off below the minimum word count: "Write at least 5 words to check it." The line under it says where it will run: "Checked on this device." / "Checked in the cloud: this device has no model ready." / "You are offline. It is checked when you are back online." / "Not available here right now."
+
+| State | What shows |
+|---|---|
+| Checking | Progress line (S8.4), announced once per change |
+| Queued | "You are offline. This runs when you are back online. Your explanation is saved on this device." chip "Waiting for a connection", Cancel |
+| Cannot run | "Today's cloud allowance is used up, so this cannot be checked yet." / "You are offline and no model on this device is ready to check it." / "Device-only is on, and the model on this device is not ready." with Edit |
+| Failed | "That did not work. Your explanation is saved." with Try again |
+| Checked | "Your explanation" (with how it was given), "What you covered" (focus lands here), every key point as covered or missed (a missed point shows "Key point <n>" with "Show this key point"), a route chip, "Check with the cloud" when the device was unsure ("The cloud cannot check it here right now." if not reachable), and "One question for you" with the follow-up, "Add your answer to your explanation, then check again." and a Skip |
+| Concept missing | "That concept is not in this unit" with "Back to the unit" |
+
+### S8.12 Jobs tray and Settings
+
+**Jobs tray** (top bar): a button with a running count; a sheet "Running and waiting" (each job: title, chip Cloud / Device / Auto, a progress bar named by the job, "Retry <job>" when failed); "Last 24 hours"; empty: "Nothing running right now. Building a course or importing a source shows up here." Opened from a button; closing returns focus to it.
+
+**Settings** (`/settings`): Motion (Full: "Springs, reveals, the route beam and streamed text."; Reduced: "Short fades only. No movement, blur or loops."; Off: "Everything appears at once."; "Your system asks for reduced motion, so Learning OS is using <level> motion."), Theme (light, dark), Account ("You are using a guest session. Your notes stay on this device first." / "Signed in." / "Firebase is not configured for this build, so everything stays on this device."), About ("See the welcome page again").
+
+### Screens in the sections above that also changed
+
+- **Notes (S3.11):** updated in place for the shipped screen (course and unit grouping, inline New note, "Open Study").
+- **Practice, Cards, Progress, Today, Library, New course and Home** are built, with states close to their sections; their route names differ (flat routes, `/study/:unit/...`). A line-by-line comparison of those is a follow-up, not part of this wave.
