@@ -48,6 +48,8 @@ export interface FixtureOptions {
   /** Code runs reported with a verify answer. */
   codeRuns?: number;
   numericAnswer?: string;
+  /** The key points the section request returns for a concept. */
+  keyPoints?: (title: string) => string[];
   /** An error to throw for any request, by request number across the build. */
   fail?: (request: number, req: GenerateRequest) => Error | undefined;
   /** Hold every request until released; returns the in-flight peak. */
@@ -105,6 +107,7 @@ export function fixtureReply(options: FixtureOptions = {}) {
             { type: "numeric", stem: `Compute the ${title} for 4 and 3.`, answer: options.numericAnswer ?? "12", hintLadder: ["Multiply."] },
           ],
           workedExamples: [{ problem: `Work out ${title} for 2 and 5.`, steps: ["Multiply 2 by 5.", "The result is 10."] }],
+          keyPoints: options.keyPoints ? options.keyPoints(title) : [`What ${title} means`, `How ${title} is measured`, `Why ${title} matters in practice`],
         });
       }
       if (system.includes("draw one diagram")) {

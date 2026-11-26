@@ -16,6 +16,10 @@ import {
   templateSlots,
   type BuildState,
 } from "./index";
+import fc from "fast-check";
+import { MIN_KEY_POINTS, cleanKeyPoints } from "./assemble";
+import { PackSchema } from "@learning-os/schema";
+import { similarity } from "./ids";
 import { harness, loadProfiles, loadPrompts, textSource } from "./test-utils";
 
 const prompts = loadPrompts();
@@ -192,5 +196,68 @@ describe("options and the checkpoint store", () => {
     expect((await store.list()).map((x) => x.buildId)).toEqual(["b2", "b"]);
     await store.delete("b");
     expect(await store.load("b")).toBeUndefined();
+  });
+});
+
+describe("key points", () => {
+  const build = async (keyPoints?: (title: string) => string[]) => {
+    const h = harness(keyPoints ? { keyPoints } : {});
+    const builder = createPackBuilder({ kernel: h.kernel, prompts, newId: () => "b" });
+    const outcome = await builder.start({ sources: [textSource()], options: { title: "T", profile: profiles["medicine"]!, level: "L", language: "en" } });
+    return { outcome, h };
+  };
+
+  it("puts 3 to 5 distinct key points on each concept, from the section call that already runs", async () => {
+    const { outcome, h } = await build();
+    expect(outcome.built).toBeDefined();
+    const pack = PackSchema.parse(outcome.built!.pack);
+    for (const concept of pack.concepts) {
+      expect(concept.keyPoints?.length).toBeGreaterThanOrEqual(3);
+      expect(concept.keyPoints!.length).toBeLessThanOrEqual(5);
+      expect(new Set(concept.keyPoints).size).toBe(concept.keyPoints!.length);
+    }
+    // No extra request: the key points ride on the section prompt.
+    const kinds = new Set(h.adapter.calls.map((c) => c.system?.split("\n")[0]));
+    expect(h.adapter.calls.filter((c) => c.system?.includes("teaching content")).length).toBe(pack.concepts.length);
+    expect(kinds.size).toBeLessThanOrEqual(5);
+  });
+
+  it("drops repeats, near-repeats and the summary itself, and caps at five", async () => {
+    const { outcome } = await build((title) => [
+      `${title} in one sentence.`,
+      "Blood is pumped by the heart each minute",
+      "Blood is pumped by the heart every minute",
+      "Stroke volume is the blood ejected per beat",
+      "Heart rate is beats per minute",
+      "Cardiac output is the product of both",
+      "Venous return fills the ventricle",
+      "Afterload opposes ejection",
+    ]);
+    const pack = PackSchema.parse(outcome.built!.pack);
+    const points = pack.concepts[0]!.keyPoints!;
+    expect(points).toHaveLength(5);
+    expect(points.some((p) => p.endsWith("in one sentence."))).toBe(false);
+    expect(points.filter((p) => p.startsWith("Blood is pumped"))).toHaveLength(1);
+  });
+
+  it("leaves key points out when fewer than three distinct ones come back, so teach-back derives its own", async () => {
+    const { outcome } = await build(() => ["Only one point here", "Only one point here."]);
+    const pack = PackSchema.parse(outcome.built!.pack);
+    expect(pack.concepts.every((c) => c.keyPoints === undefined)).toBe(true);
+    expect(outcome.status).toMatch(/complete/);
+  });
+
+  it("property: at most five, in the order given, no two alike, none like the summary", () => {
+    fc.assert(
+      fc.property(fc.array(fc.string({ maxLength: 60 }), { maxLength: 20 }), fc.string({ maxLength: 60 }), (points, summary) => {
+        const out = cleanKeyPoints(points, summary);
+        expect(out.length).toBeLessThanOrEqual(5);
+        for (let i = 0; i < out.length; i += 1) {
+          expect(similarity(out[i]!, summary)).toBeLessThan(0.8);
+          for (let j = 0; j < i; j += 1) expect(similarity(out[j]!, out[i]!)).toBeLessThan(0.7);
+        }
+        expect(MIN_KEY_POINTS).toBe(3);
+      }),
+    );
   });
 });
