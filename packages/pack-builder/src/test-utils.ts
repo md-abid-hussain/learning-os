@@ -54,7 +54,8 @@ export interface FixtureOptions {
   gate?: () => Promise<void>;
 }
 
-const lineValue = (text: string, label: string) => new RegExp(`^${label}: (.*)$`, "m").exec(text)?.[1]?.trim() ?? "";
+/** A value the pipeline sent as a delimited DATA block. */
+const dataValue = (text: string, name: string) => new RegExp(String.raw`<<<DATA name="${name}" boundary="([^"]+)">>>\n([\s\S]*?)\n<<<END DATA \1>>>`).exec(text)?.[2]?.trim() ?? "";
 const textOf = (req: GenerateRequest) => req.parts.map((p) => (p.type === "text" ? p.text : "")).join("\n");
 
 /** What a model returns for the Pack Builder's prompts. Structure only: the tests never look at wording. */
@@ -93,7 +94,7 @@ export function fixtureReply(options: FixtureOptions = {}) {
         });
       }
       if (system.includes("teaching content for one concept")) {
-        const title = lineValue(text, "Concept");
+        const title = dataValue(text, "conceptTitle");
         const n = bump(`section:${title}`);
         if (options.breakSection?.(title, n)) return "this is not json";
         return JSON.stringify({
@@ -107,7 +108,7 @@ export function fixtureReply(options: FixtureOptions = {}) {
         });
       }
       if (system.includes("draw one diagram")) {
-        const title = lineValue(text, "Concept");
+        const title = dataValue(text, "conceptTitle");
         const n = bump(`diagram:${title}`);
         // Without an override, draw in whichever format the profile allows.
         const mermaidOnly = /Allowed formats: mermaid\./.test(text);
@@ -117,7 +118,7 @@ export function fixtureReply(options: FixtureOptions = {}) {
         return JSON.stringify(options.diagram ? options.diagram(title, n) : fallback);
       }
       if (system.includes("solve one numeric question")) {
-        const stem = lineValue(text, "Question");
+        const stem = dataValue(text, "stem");
         const value = options.computed ? options.computed(stem) : 12;
         const runs = options.codeRuns ?? 1;
         return {
