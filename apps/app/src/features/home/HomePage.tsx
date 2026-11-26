@@ -12,6 +12,7 @@ import { useTitle } from "@/lib/useTitle";
 import { useSuggestions } from "./useSuggestions";
 import { useAllPacks } from "@/features/study/lib/usePacks";
 import { useUnitStart } from "@/features/study/lib/useUnitStart";
+import { packBase } from "@/features/study/lib/paths";
 import { openOmnibar } from "@/shell/omnibar";
 
 /**
@@ -120,7 +121,7 @@ export function Component() {
                   ) : null}
                   <div className="mt-2 flex flex-wrap gap-3">
                     <Button asChild>
-                      <Link to={start?.to ?? "/study"} aria-label={`${start?.label ?? "Continue"} ${next.course.unitTitle}`}>{start?.label ?? "Continue"}</Link>
+                      <Link to={start?.to ?? (nextPack ? packBase(nextPack.pack.id) : "/study")} aria-label={`${start?.label ?? "Open"} ${next.course.unitTitle}`}>{start?.label ?? "Open"}</Link>
                     </Button>
                     <Button variant="outline" asChild>
                       <Link to={`/course/${next.course.id}/tutor`}>Ask the tutor</Link>
