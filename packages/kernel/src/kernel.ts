@@ -437,7 +437,7 @@ export function createKernel(options: KernelOptions): Kernel {
     } catch (error) {
       if (!(error instanceof NoFirstWord)) {
         // The cloud call failed for good (retries, if any, are used up): a device-capable task answers once on the device.
-        const home = movedFrom === undefined && task.escalation === undefined && firstChunkMs === null && !task.signal?.aborted && !isAbortError(error) ? deviceInstead(task, decision) : null;
+        const home = movedFrom === undefined && (task.escalation === undefined || decision.reason === "device-too-slow") && firstChunkMs === null && !task.signal?.aborted && !isAbortError(error) ? deviceInstead(task, decision) : null;
         if (!home) throw error;
         task.onWait?.({ reason: "fallback" });
         try {
