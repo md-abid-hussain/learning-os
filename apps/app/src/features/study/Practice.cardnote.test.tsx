@@ -57,13 +57,13 @@ describe("a missed multiple-choice question in Practice", () => {
     }
     const hintButton = screen.queryByRole("button", { name: /^Hint 1 of/ });
     expect(hintButton).toBeTruthy();
-    fireEvent.click(hintButton);
+    fireEvent.click(hintButton!);
     expect(screen.getByLabelText("Hints")).toBeTruthy();
     const mcq = pack.questions.filter((q) => q.type === "mcq" && q.options);
     const radios = screen.getAllByRole("radio");
     const right = mcq.map((q) => radios.find((r) => (r.textContent ?? "").replace(/\s/g, "").includes(q.answer.replace(/[\s$]/g, "")))).find(Boolean);
     expect(right).toBeTruthy();
-    fireEvent.click(right);
+    fireEvent.click(right!);
     fireEvent.click(screen.getByRole("button", { name: "Check" }));
     expect(screen.getByText("Correct.")).toBeTruthy();
     expect(screen.queryByLabelText("Hints")).toBeNull();
