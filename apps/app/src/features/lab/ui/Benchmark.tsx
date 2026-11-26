@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { formatMs } from "@/features/route/model";
 import { getRuntimeState, runUnmetered, trackedKernel } from "@/kernel/runtime";
+import { GradingMeasure } from "./GradingMeasure";
 import { labStore, runLab, summarize, type LabProgress, type LabResult, type Timing } from "../lib/hybridLab";
 
 const ms = (v: number | null) => (v === null ? "n/a" : formatMs(v));
@@ -130,6 +131,7 @@ export function Benchmark() {
           )}
         </>
       )}
+      <GradingMeasure />
     </div>
   );
 }
