@@ -3545,7 +3545,7 @@ Shared behaviours that every screen below relies on:
 **Page:** header "Classroom" with the line "Share a course as a class, hand out units and tests, and see how everyone is doing." A tab row "Your classes" (one tab per class). Read error: "Your classes couldn't be read. Try again when you're online." with "Try again". Empty: "No classes yet" / "Start one below, or join with a link your teacher sent." Always at the foot: "Name of a new class" with "Create" (toast "Class created"), and "Paste an invite link" with "Join" ("That isn't an invite link.").
 
 **A class:** its name and the role (Owner, Admin, Teacher, Learner), the policy notice, then by role:
-- **Teacher, admin, owner:** Assign units, Tests, Insights, Invite learners, People; Policy for admin and owner only.
+- **Teacher, admin, owner:** one section at a time, chosen with pill toggles (a group of buttons, one pressed): Units (Assign units), Tests, Insights, Invite, People, and Policy for admin and owner only. The section is kept in the address as `?s=`; Units is the default. "Start or join a class" is a closed disclosure at the foot (open when there are no classes yet).
 - **Learner:** "Assigned to you" and "Tests".
 - Everyone but the owner: "Leave this class".
 
