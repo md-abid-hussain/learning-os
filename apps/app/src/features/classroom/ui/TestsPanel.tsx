@@ -104,7 +104,7 @@ export function MyTests({ cls }: { cls: ClassView }) {
             <div className="flex items-center gap-2">
               {ready[t.id] && <Chip tone="device">Works offline</Chip>}
               <Button asChild size="sm" variant="outline">
-                <Link to={`/classroom/test/${t.id}?c=${membership.id}`}>{availability(t, now) === "closed" ? "Result" : "Open"}</Link>
+                <Link to={`/classroom/test/${t.id}?c=${membership.id}`}>{availability(t, now) === "closed" ? "View" : "Open"}</Link>
               </Button>
             </div>
           </li>
