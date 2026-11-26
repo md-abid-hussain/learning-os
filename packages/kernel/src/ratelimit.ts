@@ -17,7 +17,8 @@ export const DEFAULT_BUCKETS: Partial<Record<ModelClass, BucketConfig>> = {
   cloudFast: { capacity: 6, refillPerSecond: 0.25 },
   cloudSmart: { capacity: 4, refillPerSecond: 0.15 },
   cloudTools: { capacity: 4, refillPerSecond: 0.15 },
-  cloudDeep: { capacity: 2, refillPerSecond: 0.08 },
+  // A 30-concept deep build must not be paced for many minutes: 4 calls at once, then one every 6 s (10 a minute, as the pacer allows).
+  cloudDeep: { capacity: 4, refillPerSecond: 0.17 },
   // Speech models have the tightest free-tier limits, and a lesson makes one call per stretch of script.
   tts: { capacity: 2, refillPerSecond: 0.1 },
 };
@@ -114,6 +115,8 @@ function statusOf(err: unknown): number | undefined {
 /** Statuses that mean "try again shortly": too many requests, a server error, a busy or timed-out gateway. */
 const TRANSIENT_STATUS = new Set([429, 500, 502, 503, 504]);
 
+const DAILY_QUOTA = /per[\s_-]?day|daily/i;
+
 const TRANSIENT_MESSAGE =
   /\b(429|500|502|503|504)\b|RESOURCE_EXHAUSTED|UNAVAILABLE|DEADLINE_EXCEEDED|INTERNAL|high demand|overloaded|quota exceeded|too many requests|fetch-error|failed to fetch|networkerror|network error|load failed|ECONNRESET|ETIMEDOUT/i;
 
@@ -124,6 +127,8 @@ const TRANSIENT_MESSAGE =
  */
 export function isRetryable(err: unknown): boolean {
   if (isAbortError(err)) return false;
+  // A daily quota does not come back in a few seconds: retrying only burns attempts.
+  if (DAILY_QUOTA.test(err instanceof Error ? err.message : String(err))) return false;
   const status = statusOf(err);
   if (status !== undefined) return TRANSIENT_STATUS.has(status);
   const message = err instanceof Error ? err.message : String(err);

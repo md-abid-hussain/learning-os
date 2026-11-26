@@ -469,8 +469,11 @@ export function setSessionOwner(uid: string | null): void {
   // Leaving one person (for nobody, or for another): what screens hold in memory for them goes too.
   if (owner !== null) notifyCleared();
   epoch += 1;
+  const leaving = owner;
   previousOwner = owner ?? previousOwner;
   owner = uid;
+  // A direct switch from one person to another: the first person's database goes now, not only on an explicit sign-out.
+  if (leaving && uid) void deleteKernelStore(`learning-os-kernel-${leaving}`);
   kernelStore?.close();
   kernelStore = null;
   jobs.clear();
