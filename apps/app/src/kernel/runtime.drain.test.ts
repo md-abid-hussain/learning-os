@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  * adapter and the lock manager faked. Covers a reconnect, two tabs' worth of events, a sign-out and a person switch mid-drain.
  */
 
-const hooks = vi.hoisted(() => ({ reply: null as null | (() => Promise<string>), calls: [] as string[], lockNames: [] as string[], held: new Map<string, Promise<unknown>>() }));
+const hooks = vi.hoisted(() => ({ reply: null as null | (() => Promise<string>), calls: [] as string[], lockNames: [] as string[], openTabs: [] as string[], held: new Map<string, Promise<unknown>>() }));
 
 vi.mock("@/auth/firebase", () => ({ getServices: () => ({ ai: {} }), getCreditsAI: () => null, quotaRouteAll: false }));
 vi.mock("./remoteSettings", () => ({ currentModels: () => ({}), currentPacing: () => ({ maxConcurrent: 3, perMinute: 600 }), loadRemoteSettings: async () => undefined }));
@@ -35,7 +35,7 @@ function installLocks() {
       tails.set(name, run.catch(() => undefined));
       return run;
     },
-    query: async () => ({ held: [], pending: [] }),
+    query: async () => ({ held: hooks.openTabs.map((id) => ({ name: `learning-os-tab-${id}` })), pending: [] }),
   };
   Object.defineProperty(navigator, "locks", { value: locks, configurable: true });
 }
@@ -54,6 +54,7 @@ beforeEach(() => {
   hooks.reply = null;
   hooks.calls = [];
   hooks.lockNames = [];
+  hooks.openTabs = [];
 });
 afterEach(() => {
   vi.restoreAllMocks();
@@ -150,5 +151,34 @@ describe("drainQueue through the real runtime", () => {
     release();
     await tick(100);
     expect(hooks.calls).toContain("b");
+  });
+});
+
+describe("a claim left by another tab, through the real runtime", () => {
+  async function claimedBy(rt: Awaited<ReturnType<typeof load>>, holder: string) {
+    rt.setSessionOwner("alice");
+    dispatchEvent(new Event("offline"));
+    await rt.getKernel()!.run(text("q"));
+    const store = rt.getKernelStore()!;
+    const [row] = await store.jobs.all();
+    await store.jobs.add({ ...row!, claimedAt: Date.now(), claimedBy: holder });
+  }
+
+  it("is taken back at once when the holder tab is no longer open", async () => {
+    const rt = await load();
+    await claimedBy(rt, "ghost");
+    hooks.openTabs = ["some-other-tab"]; // the ghost holds no tab lock
+    dispatchEvent(new Event("online"));
+    await tick(80);
+    expect(hooks.calls).toEqual(["q"]);
+  });
+
+  it("is respected while the holder tab is open", async () => {
+    const rt = await load();
+    await claimedBy(rt, "live");
+    hooks.openTabs = ["live"];
+    dispatchEvent(new Event("online"));
+    await tick(80);
+    expect(hooks.calls).toEqual([]);
   });
 });

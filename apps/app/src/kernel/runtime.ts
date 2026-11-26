@@ -498,6 +498,11 @@ export function setSessionOwner(uid: string | null): void {
   set({ traces: [], queue: [], queued: 0 });
   if (!uid) return;
   kernelStore = openKernelStore(`learning-os-kernel-${uid}`);
+  // A queued photo that waited over a day is removed (it is the person's own material): say so, never silently.
+  const expiredFor = epoch;
+  kernelStore.onExpired((count) => {
+    if (expiredFor === epoch) announce(count === 1 ? "A photo waiting over a day was removed. Snap it again." : `${count} photos waiting over a day were removed. Snap them again.`);
+  });
   void restoreFromDevice();
 }
 
