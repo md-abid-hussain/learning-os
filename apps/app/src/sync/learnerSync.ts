@@ -1,16 +1,17 @@
 import { classesOfPack, classOfPack, forgetClass } from "@/features/classroom/lib/classPackRegistry";
 import type { Firestore } from "firebase/firestore";
 import { syncOnce, systemClock, type SyncDeps, type SyncResult } from "@learning-os/learner-model";
-import { db as deviceDb } from "@/data/db";
-import { activeWorkspaceId, dbNameForUid, deviceOwner } from "@/data/device";
+import { personalDb } from "@/data/db";
+import { dbNameForUid, deviceOwner } from "@/data/device";
 import { sampleIds } from "@/data/seed";
 import { learnerStorage } from "@/features/study/lib/store";
-import { setSyncState } from "@/kernel/runtime";
-import { createSyncController, type SyncController } from "./controller";
+import { getRuntimeState, setSyncState } from "@/kernel/runtime";
+import { createSyncController, type SyncController, type SyncState } from "./controller";
 import { createFirestoreTransport } from "./firestoreTransport";
 import { createRecordRemote } from "./recordRemote";
 import { announceRecordRound } from "./notices";
 import { syncRecords } from "./recordSync";
+import { createTabLink, type TabLink, type UploadCheck } from "./syncTabs";
 
 /**
  * Learner sync for the signed-in person: one `syncOnce` round when the app starts, when the connection comes back,
@@ -39,6 +40,10 @@ interface Running {
   controller: SyncController | null;
   /** The last finished round of this tab (it is the leader then). */
   last: RoundOutcome | null;
+  /** Hand-off to the leader from a tab that is not the leader (and the leader's side of it). */
+  link: TabLink | null;
+  /** The leader's gap between forced rounds, applied to what other tabs ask for too. */
+  gate: ((force: boolean, exempt: boolean) => boolean) | null;
   stop(): void;
 }
 let running: Running | null = null;
@@ -71,33 +76,73 @@ function whileLeader(uid: string, work: () => () => void): () => void {
 }
 
 /**
- * Records sync reads the device database this page opened. Right after a different person signs in, that is still the previous
+ * Records sync reads the person's own (Personal) database, whichever workspace is open. Right after a different person signs in, that is still the previous
  * person's (the page reloads onto their own a moment later), so nothing is read from it unless it is this person's Personal one.
  */
-export function canSyncRecords(uid: string, openDbName: string): boolean {
-  return activeWorkspaceId() === null && deviceOwner()?.uid === uid && openDbName === dbNameForUid(uid);
+export function canSyncRecords(uid: string, personalDbName: string): boolean {
+  return deviceOwner()?.uid === uid && personalDbName === dbNameForUid(uid);
 }
 
 export function startLearnerSync(db: Firestore, uid: string): void {
   if (running?.uid === uid) return;
   stopLearnerSync();
   setSyncState("synced"); // nothing of the previous person's chip state carries over
-  const entry: Running = { uid, controller: null, last: null, stop: () => undefined };
+  const entry: Running = { uid, controller: null, last: null, link: null, gate: null, stop: () => undefined };
   running = entry;
-  entry.stop = whileLeader(uid, () => {
-    const stopRounds = startRounds(db, uid, (controller) => {
-      entry.controller = controller;
-    }, (outcome) => {
-      entry.last = outcome;
-    });
+  entry.link = createTabLink({
+    uid,
+    open: (name) => (typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(name)),
+    leader: () => (entry.controller ? { request: (o) => entry.controller!.request({ force: entry.gate ? entry.gate(o.force, o.exempt) : o.force }), upload: () => strictUpload(entry) } : null),
+    // The leader's state, shown here: this tab's chip does not say "synced" while the leader is failing.
+    mirror: (state) => {
+      if (running?.uid === uid) setSyncState(state);
+    },
+    currentState: () => getRuntimeState().sync,
+  });
+  const stopLeading = whileLeader(uid, () => {
+    const stopRounds = startRounds(
+      db,
+      uid,
+      (controller) => {
+        entry.controller = controller;
+      },
+      (outcome) => {
+        entry.last = outcome;
+      },
+      (state) => entry.link?.announce(state),
+      (gate) => {
+        entry.gate = gate;
+      },
+    );
     return () => {
       entry.controller = null;
+      entry.gate = null;
       stopRounds();
     };
   });
+  // A tab that is not the leader still records events and still sees the page hidden, come back online or be closed: it asks the
+  // leader to upload then, so what it recorded does not wait for the leader's own five-minute round.
+  // Hiding the page is held to the leader's gap between forced rounds like its own; closing the page is not.
+  const forward = (force: boolean, exempt = false) => {
+    if (!entry.controller) void entry.link?.request({ force, exempt }, 10_000);
+  };
+  const onVisibility = () => forward(document.visibilityState === "hidden");
+  const onPageHide = () => forward(true, true);
+  const onOnline = () => forward(false);
+  document.addEventListener("visibilitychange", onVisibility);
+  addEventListener("pagehide", onPageHide);
+  addEventListener("online", onOnline);
+  entry.stop = () => {
+    document.removeEventListener("visibilitychange", onVisibility);
+    removeEventListener("pagehide", onPageHide);
+    removeEventListener("online", onOnline);
+    stopLeading();
+    entry.link?.close();
+    entry.link = null;
+  };
 }
 
-function startRounds(db: Firestore, uid: string, onController: (controller: SyncController) => void, onRound: (outcome: RoundOutcome) => void = () => undefined): () => void {
+function startRounds(db: Firestore, uid: string, onController: (controller: SyncController) => void, onRound: (outcome: RoundOutcome) => void = () => undefined, onState: (state: SyncState) => void = () => undefined, onGate: (gate: (force: boolean, exempt: boolean) => boolean) => void = () => undefined): () => void {
   const { events, snapshots } = learnerStorage(uid);
   const deps: SyncDeps = {
     store: events,
@@ -122,10 +167,10 @@ function startRounds(db: Firestore, uid: string, onController: (controller: Sync
     run: async ({ force }) => {
       const result = await syncOnce(deps, { force });
       let recordsFailed = 0;
-      // Courses, sources and threads follow the learner events. Only the Personal workspace syncs (a group's data stays on the device).
-      if (canSyncRecords(uid, deviceDb.name)) {
+      // Courses, sources, threads and notes follow the learner events. Only the Personal database syncs (a group's data stays on the device).
+      if (canSyncRecords(uid, personalDb.name)) {
         const samples = sampleIds();
-        const records = await syncRecords(deviceDb, uid, createRecordRemote(db, uid), { skip: (kind, ref) => (kind === "course" || kind === "pack" ? (kind === "course" ? samples.courses : samples.packs).has(ref) : false) }).catch((error: unknown) => ({ error, failed: 1 }));
+        const records = await syncRecords(personalDb, uid, createRecordRemote(db, uid), { skip: (kind, ref) => (kind === "course" || kind === "pack" ? (kind === "course" ? samples.courses : samples.packs).has(ref) : false) }).catch((error: unknown) => ({ error, failed: 1 }));
         recordsFailed = records.failed;
         if ("replaced" in records && running?.uid === uid) announceRecordRound(records);
         if (records.failed > 0) result.downloadError ??= records.error;
@@ -136,21 +181,27 @@ function startRounds(db: Firestore, uid: string, onController: (controller: Sync
     isOnline: () => navigator.onLine,
     // A round still running for a person who has since signed out (or been replaced) must not speak for the new one.
     setState: (state) => {
-      if (running?.uid === uid) setSyncState(state);
+      if (running?.uid === uid) {
+        setSyncState(state);
+        onState(state);
+      }
     },
   });
   onController(controller);
 
   let lastForced = Number.NEGATIVE_INFINITY;
-  const ask = (force = false, exempt = false) => {
+  /** Whether a round asked for as `force` really is forced: hiding the page again within the gap runs an ordinary round (sealed sessions only). */
+  const gate = (force: boolean, exempt: boolean): boolean => {
     if (force && !exempt) {
       const at = Date.now();
-      // Hiding the page again within the gap runs an ordinary round (sealed sessions only).
-      if (at - lastForced < FORCE_MIN_GAP_MS) force = false;
-      else lastForced = at;
-    }
-    if (force && exempt) lastForced = Date.now();
-    void controller.request({ force });
+      if (at - lastForced < FORCE_MIN_GAP_MS) return false;
+      lastForced = at;
+    } else if (force) lastForced = Date.now();
+    return force;
+  };
+  onGate(gate);
+  const ask = (force = false, exempt = false) => {
+    void controller.request({ force: gate(force, exempt) });
   };
   const onVisibility = () => ask(document.visibilityState === "hidden");
   // Closing the page is the last chance to seal the session in progress: never held back by the gap.
@@ -175,7 +226,7 @@ export function stopLearnerSync(): void {
   running = null;
 }
 
-export type UploadCheck = "ok" | "offline" | "not-leader" | "left-behind";
+export type { UploadCheck };
 
 /**
  * For "remove my data": upload everything now, in this tab, and say whether all of it is in the account. Strict on purpose:
@@ -186,7 +237,14 @@ export type UploadCheck = "ok" | "offline" | "not-leader" | "left-behind";
 export async function uploadEverythingNow(uid: string): Promise<UploadCheck> {
   if (!navigator.onLine) return "offline";
   const entry = running;
-  if (!entry?.controller || entry.uid !== uid) return "not-leader";
+  if (!entry?.link || entry.uid !== uid) return "not-leader";
+  return entry.link.upload(30_000);
+}
+
+/** The leader's strict upload (see `uploadEverythingNow`). */
+async function strictUpload(entry: Running): Promise<UploadCheck> {
+  if (!navigator.onLine) return "offline";
+  if (!entry.controller) return "not-leader";
   entry.last = null;
   await entry.controller.request({ force: true });
   const last = entry.last as RoundOutcome | null;
@@ -195,25 +253,16 @@ export async function uploadEverythingNow(uid: string): Promise<UploadCheck> {
   return last.result.failedSessions.length === 0 && last.result.downloadError === undefined && !summaryProblem && last.recordsFailed === 0 ? "ok" : "left-behind";
 }
 
-/** "Sync now". */
+/** "Sync now": run here when this tab is the leader, otherwise ask the leader. A forced round is held to the two-minute gap unless `exempt` is passed. */
 export function requestSync(options: { force?: boolean } = {}): Promise<void> {
-  return running?.controller?.request(options) ?? Promise.resolve();
+  return running?.link?.request(options) ?? Promise.resolve();
 }
 
 /**
- * Upload everything sealed and the session in progress before the person signs out. Never throws and never waits
- * longer than the deadline: a failed or slow upload stays on this device and is retried at the next sign-in.
+ * Upload everything sealed and the session in progress before the person signs out, from any tab: a tab that is not the leader
+ * asks the leader and waits for its answer. Never throws and never waits longer than the deadline: a failed or slow upload stays
+ * on this device and is retried at the next sign-in.
  */
 export async function flushLearnerSync(): Promise<void> {
-  const controller = running?.controller;
-  if (!controller) return; // this tab is not the one syncing: the leader uploads what was recorded here
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const deadline = new Promise<void>((resolve) => {
-    timer = setTimeout(resolve, FLUSH_DEADLINE_MS);
-  });
-  try {
-    await Promise.race([controller.request({ force: true }).catch(() => undefined), deadline]);
-  } finally {
-    clearTimeout(timer);
-  }
+  await running?.link?.flush(FLUSH_DEADLINE_MS);
 }

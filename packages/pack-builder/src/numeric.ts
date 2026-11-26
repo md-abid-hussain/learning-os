@@ -4,6 +4,7 @@
  *
  * Rules, so that a key and a computed value are compared the same way every time:
  * - The first number in the text is the answer, except that text after the last "=" or "≈" wins ("v1 = 7" is 7, not 1).
+ * - A power ("2^10", "2**10", "10^3") is evaluated. Digits after a space that are not a group of exactly three ("3 10") are not a number.
  * - Text that is a sum or a term ("2x + 3", "10 - 5", "3 x 4", "2x") has no single number: undefined.
  * - A sign counts only when it stands at the start or after a space, bracket, "=" or similar ("x-5" is 5; "10-5" is 10).
  * - Thousands separators (comma, dot, space, apostrophe) group exactly three digits; Indian grouping (1,50,000) is read too. A lone comma or dot followed by one,
@@ -19,7 +20,7 @@ const EXP = String.raw`(?:\^|\*\*)\s*\{?\s*([+-]?\d+)\s*\}?`;
 const PATTERN = new RegExp(
   [
     String.raw`(${TOKEN})\s*[×x*·]\s*10\s*${EXP}`, // 1-2: a × 10^b
-    String.raw`\b10\s*(?:\^|\*\*)\s*\{?\s*([+-]?\d+)\s*\}?`, // bare 10^b
+    String.raw`\b(\d+(?:\.\d+)?\s*(?:\^|\*\*)\s*\{?\s*[+-]?\d+\s*\}?)`, // a power: 10^3, 2^10, 2**10
     String.raw`(\d+)\s+(\d+)\s*\/\s*(\d+)`, // mixed number
     String.raw`(${TOKEN})\s*\/\s*(\d+(?:\.\d+)?)`, // fraction
     String.raw`(${TOKEN})(?:[eE]([+-]?\d+))?`, // plain, optional exponent
@@ -54,7 +55,8 @@ function parseFirst(text: string): number | undefined {
     const mantissa = readToken(m[1]);
     value = mantissa === undefined ? undefined : mantissa * 10 ** Number(m[2]);
   } else if (m[3] !== undefined) {
-    value = 10 ** Number(m[3]);
+    const pow = /^(\d+(?:\.\d+)?)\s*(?:\^|\*\*)\s*\{?\s*([+-]?\d+)/.exec(m[3])!;
+    value = Number(pow[1]) ** Number(pow[2]);
   } else if (m[4] !== undefined) {
     const den = Number(m[6]);
     value = den === 0 ? undefined : (Number(m[4]) + Number(m[5]) / den);
@@ -70,7 +72,7 @@ function parseFirst(text: string): number | undefined {
   // Part of a sum or a term ("2x + 3", "x - 3", "10-5", "3 × 4", "2x"): there is no single number to read, so none is returned.
   const head = text.slice(0, m.index);
   const tail = text.slice(m.index + m[0].length);
-  if (/[A-Za-z0-9)\]]\s*[-+*/^×]\s*$/.test(head) || /^\s*[-+*/^×]\s*[\dA-Za-z(.]/.test(tail) || /^[xyz](?![A-Za-z])/i.test(tail) || /^\s*x\s*\d/i.test(tail)) return undefined;
+  if (/[A-Za-z0-9)\]]\s*[-+*/^×]\s*$/.test(head) || /^\s*[-+*/^×]\s*[\dA-Za-z(.]/.test(tail) || /^[    ]\d/.test(tail) || /^[xyz](?![A-Za-z])/i.test(tail) || /^\s*x\s*\d/i.test(tail)) return undefined;
   // A sign counts at the start or after a space, bracket or "=" and the like, never inside a word or a range.
   const at = m.index;
   const sign = at > 0 ? text[at - 1] : "";

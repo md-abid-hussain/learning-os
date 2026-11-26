@@ -15,7 +15,7 @@ describe("parseNumber: the forms people write", () => {
     ["1/2", 0.5], ["-3/4", -0.75], ["1 1/2", 1.5], ["-1 1/2", -1.5], ["3/4 of a mile", 0.75],
     // scientific
     ["6.02e23", 6.02e23], ["1E5", 1e5], ["2.5e-3", 2.5e-3], ["3 × 10^8", 3e8], ["3x10^8", 3e8], ["-2.5 × 10^-3", -2.5e-3], ["3 × 10⁸", 3e8],
-    ["3 × 10⁻³", 3e-3], ["1.5 * 10**3", 1500], ["10^-3", 1e-3], ["3 · 10^{-2}", 0.03],
+    ["3 × 10⁻³", 3e-3], ["1.5 * 10**3", 1500], ["10^-3", 1e-3], ["2^10", 1024], ["2**10", 1024], ["10^3", 1000], ["2^-1", 0.5], ["1.5^2", 2.25], ["x = 2^3", 8], ["3 100", 3100], ["3 · 10^{-2}", 0.03],
     // statements
     ["x = 7", 7], ["v1 = 7 m/s", 7], ["x ≈ 7.0", 7], ["7 = x", 7], ["2x = 14", 14], ["Answer: 42", 42],
     // percentages are read as written
@@ -24,7 +24,7 @@ describe("parseNumber: the forms people write", () => {
     expect(parseNumber(text)).toBeCloseTo(expected, 9);
   });
 
-  it.each(["2x + 3", "x - 3", "x-5", "10-5", "3 - 4", "3 + 4", "2x", "3 x 4", "5 * 2", "", "none", "x = y", "1/0", "1.5/0", "1e999", "1 1/0", ".."])("finds no number in %j", (text) => {
+  it.each(["3 10", "3 1000", "12 5", "x^2", "x2^3", "2^10 + 1", "2^1000000", "2x + 3", "x - 3", "x-5", "10-5", "3 - 4", "3 + 4", "2x", "3 x 4", "5 * 2", "", "none", "x = y", "1/0", "1.5/0", "1e999", "1 1/0", ".."])("finds no number in %j", (text) => {
     expect(parseNumber(text)).toBeUndefined();
   });
 });
@@ -34,6 +34,22 @@ const unit = fc.constantFrom("", " m", " m/s", " km/h", " kg", "%", " apples", "
 const prefix = fc.constantFrom("", "x = ", "answer: ", "v1 = ", "≈ ");
 
 describe("parseNumber: properties", () => {
+  it("evaluates integer powers and never reads a power as its base", () => {
+    fc.assert(fc.property(fc.integer({ min: 2, max: 20 }), fc.integer({ min: 2, max: 12 }), fc.constantFrom("^", "**", " ^ "), unit, (a, b, op, u) => {
+      expect(parseNumber(`${a}${op}${b}${u}`)).toBe(a ** b);
+    }), { numRuns: 300 });
+  });
+
+  it("reads digits after a space only as thousand groups of exactly three", () => {
+    const digits = (n: number) => fc.stringMatching(new RegExp(`^[1-9][0-9]{${n - 1}}$`));
+    fc.assert(fc.property(digits(1), fc.constantFrom(1, 2, 4, 5).chain(digits), (head, rest) => {
+      expect(parseNumber(`${head} ${rest}`)).toBeUndefined();
+    }), { numRuns: 200 });
+    fc.assert(fc.property(digits(2), digits(3), (head, group) => {
+      expect(parseNumber(`${head} ${group}`)).toBe(Number(head + group));
+    }), { numRuns: 200 });
+  });
+
   it("never throws and never returns NaN or Infinity, for any text", () => {
     fc.assert(fc.property(fc.string({ maxLength: 60 }), (text) => {
       const n = parseNumber(text);
