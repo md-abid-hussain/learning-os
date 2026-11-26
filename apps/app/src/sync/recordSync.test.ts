@@ -1,3 +1,4 @@
+import { MemoryAudioStore, audioStoreFor, setAudioStore, type LessonMeta } from "@/features/audio/lib/store";
 import { RECORD_BODY_MAX, recordKey, type Passage } from "@learning-os/schema";
 import fc from "fast-check";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -171,6 +172,29 @@ describe("records sync", () => {
     await syncRecords(b, "u1", remote, opts());
     expect(await b.courses.get("c1")).toBeUndefined();
     expect(await b.courses.get("c2")).toBeDefined();
+  });
+
+  it("a synced pack deletion clears the saved audio in the database the pack lived in, not the open workspace's", async () => {
+    const { remote } = fakeServer();
+    const openStore = new MemoryAudioStore();
+    setAudioStore(openStore);
+    const lesson = (id: string): LessonMeta => ({ workspaceId: "device", packId: "pk1", lessonId: id, conceptId: "c1", packVersion: 1, mode: "narration", title: "L", lines: [], durationMs: 1, bytes: 1, checksum: "a".repeat(64), createdAt: 1, localOnly: true });
+    const ownStore = audioStoreFor(b.name);
+    try {
+      await a.packs.put({ id: "pk1", courseId: "c1", unitIndex: 1, title: "Linear equations", pack: linear, updatedAt: 1 });
+      await syncRecords(a, "u1", remote, opts());
+      await syncRecords(b, "u1", remote, opts());
+      await ownStore.put(lesson("in-b"), new Uint8Array([1]));
+      await openStore.put(lesson("in-open"), new Uint8Array([2]));
+      await a.packs.delete("pk1");
+      await syncRecords(a, "u1", remote, opts());
+      await syncRecords(b, "u1", remote, opts());
+      expect(await b.packs.get("pk1")).toBeUndefined();
+      expect(await ownStore.list("device", "pk1")).toEqual([]);
+      expect((await openStore.list("device", "pk1")).map((m) => m.lessonId)).toEqual(["in-open"]);
+    } finally {
+      setAudioStore(null);
+    }
   });
 
   it("removing passages removes their chunk on the other device", async () => {
@@ -390,8 +414,10 @@ describe("records sync", () => {
     expect(docs.get("course~c1")!.deleted).toBeFalsy();
     // Once the server holds a version this app can read again (here: written by a device that reads it), sync carries on.
     await remote.push({ key: "course~c1", kind: "course", ref: "c1", body: JSON.stringify(course("c1", { title: "Readable" })), rev: docs.get("course~c1")!.rev + 1 });
-    await syncRecords(a, "u1", remote, opts());
+    const readable = await syncRecords(a, "u1", remote, opts());
     expect((await a.courses.get("c1"))?.title).toBe("Readable");
+    // The edit made here while it was held was never sent, and the person is told it was replaced.
+    expect(readable.heldReplaced).toEqual([{ kind: "course", ref: "c1" }]);
   });
 
   it("moving from old position-cut chunks loses no passages (old chunk0 = 0..29 and 40..49, old chunk1 = 50..69)", async () => {

@@ -40,6 +40,8 @@ export interface KernelStore {
   jobs: JobQueue;
   /** Whether a waiting task is really on this device: false when the write to IndexedDB failed (a private window, blocked site data) and it lives in memory only, so it would not survive closing the tab. */
   isKept(id: string): boolean;
+  /** Told how many photo or file tasks were removed for waiting longer than `MEDIA_JOB_MAX_AGE_MS`, so the person is not left wondering. Returns the way to stop listening. */
+  onExpired(listener: (count: number) => void): () => void;
   addTrace(trace: Trace, metered: boolean): Promise<void>;
   /** Newest first. */
   traces(limit?: number): Promise<StoredTrace[]>;
@@ -61,6 +63,7 @@ export function openKernelStore(name = "learning-os-kernel", options?: DexieOpti
   const memoryJobs = new Map<string, QueuedJob>();
   /** Ids whose last write to IndexedDB failed. */
   const unsaved = new Set<string>();
+  const expiredListeners = new Set<(count: number) => void>();
   let writes = 0;
 
   /** Run against IndexedDB; on any failure the caller's fallback applies. */
@@ -77,7 +80,11 @@ export function openKernelStore(name = "learning-os-kernel", options?: DexieOpti
     await attempt(
       async (d) => {
         await d.jobs.where("queuedAt").below(now() - JOB_MAX_AGE_MS).delete();
-        await d.jobs.filter((job) => job.queuedAt < now() - MEDIA_JOB_MAX_AGE_MS && !(job.claimedAt !== undefined && now() - job.claimedAt < 5 * 60_000) && Array.isArray(job.task?.parts) && hasMedia(job)).delete();
+        const expired = await d.jobs.filter((job) => job.queuedAt < now() - MEDIA_JOB_MAX_AGE_MS && !(job.claimedAt !== undefined && now() - job.claimedAt < 5 * 60_000) && Array.isArray(job.task?.parts) && hasMedia(job)).primaryKeys();
+        if (expired.length > 0) {
+          await d.jobs.bulkDelete(expired);
+          for (const listener of expiredListeners) listener(expired.length);
+        }
         const extra = (await d.jobs.count()) - JOB_MAX_COUNT;
         if (extra > 0) await d.jobs.orderBy("queuedAt").limit(extra).delete();
       },
@@ -155,6 +162,10 @@ export function openKernelStore(name = "learning-os-kernel", options?: DexieOpti
 
   return {
     jobs,
+    onExpired: (listener) => {
+      expiredListeners.add(listener);
+      return () => void expiredListeners.delete(listener);
+    },
     isKept: (id) => db !== null && !unsaved.has(id),
     addTrace: async (trace, metered) => {
       await attempt(
