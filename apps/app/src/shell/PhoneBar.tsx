@@ -25,7 +25,7 @@ export function PhoneBar() {
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-30 flex h-[76px] items-center justify-around border-t border-line bg-surface px-2 pb-[env(safe-area-inset-bottom)] sm:hidden"
+      className="touch-44 fixed inset-x-0 bottom-0 z-30 flex h-[76px] items-center justify-around border-t border-line bg-surface px-2 pb-[env(safe-area-inset-bottom)] sm:hidden"
     >
       {items.slice(0, 2).map(link)}
       <button

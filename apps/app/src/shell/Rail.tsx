@@ -13,7 +13,7 @@ export function Rail() {
   return (
     <nav
       aria-label="Main"
-      className="sticky top-0 hidden h-dvh shrink-0 flex-col gap-1.5 border-r border-line bg-paper px-3 py-6 sm:flex min-[1280px]:px-4"
+      className="touch-44 sticky top-0 hidden h-dvh shrink-0 flex-col gap-1.5 border-r border-line bg-paper px-3 py-6 sm:flex min-[1280px]:px-4"
       style={{ width: "var(--rail-w)" }}
     >
       <NavLink to="/" className="mb-5 flex items-center gap-2.5 px-2.5 min-[1280px]:px-3.5" aria-label="Learning OS home">

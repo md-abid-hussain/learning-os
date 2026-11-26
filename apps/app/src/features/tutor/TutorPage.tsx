@@ -76,7 +76,7 @@ export function Component() {
   };
 
   return (
-    <div className="mx-auto flex min-h-[calc(100dvh-10rem)] max-w-[820px] flex-col gap-5">
+    <div className="touch-44 mx-auto flex min-h-[calc(100dvh-10rem)] max-w-[820px] flex-col gap-5">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-serif text-h2">Tutor</h1>
@@ -318,7 +318,7 @@ function TutorMessage({ message, titles, tutor }: { message: StoredMessage; titl
             </Button>
           </DropdownMenu.Trigger>
           <DropdownMenu.Portal>
-            <DropdownMenu.Content align="start" sideOffset={6} className="z-50 w-56 rounded-card border border-line bg-surface p-1.5 shadow-float">
+            <DropdownMenu.Content align="start" sideOffset={6} className="touch-44 z-50 w-56 rounded-card border border-line bg-surface p-1.5 shadow-float">
               {MENU_ACTIONS.map((k) => (
                 <DropdownMenu.Item key={k} className={menuItem} onSelect={() => void draw(k)}>
                   {VISUAL_KINDS[k].label}
