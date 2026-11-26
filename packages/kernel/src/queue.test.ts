@@ -265,3 +265,29 @@ describe("random interleavings", () => {
   });
 });
 
+
+describe("person switch during the queue write", () => {
+  it("delivers nothing and announces nothing when the person changes while the finished job is being removed", async () => {
+    let person = "alice";
+    const inner = memoryQueue();
+    const queue: JobQueue = { ...inner, remove: async (id) => { person = "bob"; await inner.remove(id); } };
+    const delivered: string[] = [];
+    const { kernel, state } = setup(() => "ok", { queue, onJobDone: (j) => void delivered.push(j.id) });
+    await kernel.run(task("a"));
+    state.online = true;
+    await kernel.drain({ isCurrent: () => person === "alice" });
+    expect(delivered).toEqual([]);
+  });
+
+  it("does not announce a dropped job to the next person", async () => {
+    let person = "alice";
+    const inner = memoryQueue();
+    const queue: JobQueue = { ...inner, remove: async (id) => { person = "bob"; await inner.remove(id); } };
+    const failed: string[] = [];
+    const { kernel, state } = setup(() => new Error("boom"), { queue, maxDrainAttempts: 1, onJobFailed: (j) => void failed.push(j.id) });
+    await kernel.run(task("a"));
+    state.online = true;
+    await kernel.drain({ isCurrent: () => person === "alice" });
+    expect(failed).toEqual([]);
+  });
+});

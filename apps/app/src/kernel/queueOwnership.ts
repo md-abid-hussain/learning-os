@@ -114,6 +114,8 @@ export function createTabQueue(options: {
         return claimed;
       }
       const claimed = await store.jobs.claim(id, now, leaseMs);
+      // The person changed while the claim was written: their job must not appear in the next person's list.
+      if (options.store() !== store) return undefined;
       if (!claimed) {
         // Gone from the device (another tab ran or cancelled it) or held by another tab.
         if (!(await store.jobs.all()).some((row) => row.id === id) && !writing.has(id)) jobs.delete(id);

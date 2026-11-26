@@ -204,7 +204,7 @@ const jobs = new Map<string, QueuedJob>();
 /** True only while this tab holds the queue lock and is running jobs (not while it waits for another tab's turn). */
 let draining = false;
 /** The drain in progress, so a reconnect event that fires twice, or the restore and the event together, share one. */
-let drainRun: Promise<void> | null = null;
+let drainRun: { epoch: number; promise: Promise<void> } | null = null;
 
 function describe(task: Task): { title: string; source: string } {
   const text = task.parts.find((part) => part.type === "text");
@@ -269,7 +269,10 @@ export function onQueuedJobDone(listener: JobDoneListener): () => void {
 /** Cancel a waiting task: it never runs and nothing is sent to the cloud for it. */
 export async function cancelQueued(id: string): Promise<void> {
   const item = state.queue.find((entry) => entry.id === id);
-  await queue.remove(id);
+  // Through the Kernel, so a task that is running right now has its call stopped, not only its answer dropped.
+  const k = getKernel();
+  if (k) await k.cancel(id);
+  else await queue.remove(id);
   if (item) announce(`Cancelled: ${item.title}`);
 }
 
@@ -512,10 +515,11 @@ export function refreshQueue(): void {
 const LOCK_WAIT_MS = 10 * 60_000;
 
 function drainQueue(): Promise<void> {
-  drainRun ??= drainQueueOnce().finally(() => {
-    drainRun = null;
-  });
-  return drainRun;
+  // One per person: the next person's drain must not be handed the previous one's.
+  if (drainRun && drainRun.epoch === epoch) return drainRun.promise;
+  const entry = { epoch, promise: drainQueueOnce().finally(() => void (drainRun === entry && (drainRun = null))) };
+  drainRun = entry;
+  return entry.promise;
 }
 
 async function drainQueueOnce(): Promise<void> {

@@ -534,6 +534,8 @@ export function createKernel(options: KernelOptions): Kernel {
         if (!current()) return completed;
         if (attempts >= maxDrainAttempts) {
           await queue.remove(job.id);
+          // The person may have changed during the write: the notice is theirs alone.
+          if (!current()) return completed;
           try {
             options.onJobFailed?.(job, error);
           } catch {
@@ -550,6 +552,7 @@ export function createKernel(options: KernelOptions): Kernel {
       if (!(await stillQueued(job.id))) continue;
       if (!current()) return completed;
       await queue.remove(job.id);
+      if (!current()) return completed; // the person changed during the write: the answer is not theirs to receive
       try {
         options.onJobDone?.(job, result);
       } catch {
