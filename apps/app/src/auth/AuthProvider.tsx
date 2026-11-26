@@ -1,8 +1,6 @@
 import {
-  EmailAuthProvider,
   GoogleAuthProvider,
   isSignInWithEmailLink,
-  linkWithCredential,
   linkWithPopup,
   onAuthStateChanged,
   sendSignInLinkToEmail,
@@ -18,7 +16,7 @@ import { db } from "@/data/db";
 import { clearSessionState, onlyThisTab, refreshDeviceStatus, setSessionOwner } from "@/kernel/runtime";
 import { storage } from "@/kernel/storage";
 import { forgetJoin } from "./pendingJoin";
-import { agreeToMoveGuestWork, purgeLegacyPersonalKeys, reconcileDevice, removeDeviceData, takeGuestMoveConsent, whatWouldBeLost, willMoveGuestWork } from "./accounts";
+import { agreeToMoveGuestWork, ensureAccountToken, purgeLegacyPersonalKeys, reconcileDevice, removeDeviceData, takeGuestMoveConsent, whatWouldBeLost, willMoveGuestWork } from "./accounts";
 import { AuthError, classify } from "./errors";
 import { clearIndexedDbPersistence, terminate } from "firebase/firestore";
 import { flushLearnerSync, startLearnerSync, stopLearnerSync, uploadEverythingNow } from "@/sync/learnerSync";
@@ -107,7 +105,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         purgeLegacyPersonalKeys();
         // Progress uploads for an account only. A guest stays on this device (it is copied across if they sign in).
         if (next.isAnonymous) stopLearnerSync();
-        else startLearnerSync(services.db, next.uid);
+        else void ensureAccountToken(next).then(() => (auth.currentUser?.uid === next.uid ? startLearnerSync(services.db, next.uid) : undefined));
         void refreshDeviceStatus();
         setUser(next);
         setStatus("ready");
@@ -133,7 +131,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Linking keeps the uid, so this never moves anyone's work; if it ever met a different person, it must not move guest work unasked.
     if (current) await reconcileDevice(current, db, { moveGuestWork: false });
     // Linking keeps the uid and fires no auth event: start uploading progress now that this is an account.
-    if (current && !current.isAnonymous) startLearnerSync(getServices()!.db, current.uid);
+    if (current && !current.isAnonymous) {
+      await ensureAccountToken(current);
+      startLearnerSync(getServices()!.db, current.uid);
+    }
     setVersion((v) => v + 1);
   }, []);
 
@@ -192,27 +193,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       completeEmailLink: (href, email, options) =>
         run(async () => {
           if (!auth) return;
-          if (options?.linkGuest && auth.currentUser?.isAnonymous) {
-            const credential = EmailAuthProvider.credentialWithLink(email, href);
-            try {
-              await linkWithCredential(auth.currentUser, credential);
-            } catch (e) {
-              // This address already has an account: sign in to it; the guest's work is copied across.
-              if (classify(e).failure !== "exists") throw e;
-              agreeToMoveGuestWork();
-              try {
-                await signInWithCredential(auth, credential);
-              } catch (failed) {
-                takeGuestMoveConsent();
-                throw failed;
-              }
-              storage.remove(EMAIL_KEY);
-              storage.remove(EMAIL_KEEP_KEY);
-              return;
-            }
-            await refresh();
-          } else {
+          // A sign-in link works once. Linking the guest first and signing in with the same link when the address already has an
+          // account used it twice (the second try failed as "expired or already used"). So the link signs in, once: a new address
+          // becomes a new account, an existing one is signed in to, and in both cases the guest's work on this device is brought
+          // across by the move that follows the sign-in (they said "keep my work", so it is not asked about again).
+          const keep = Boolean(options?.linkGuest && auth.currentUser?.isAnonymous);
+          if (keep) agreeToMoveGuestWork();
+          try {
             await signInWithEmailLink(auth, email, href);
+          } catch (failed) {
+            if (keep) takeGuestMoveConsent(); // the sign-in did not happen: the choice must not apply to a later one
+            throw failed;
           }
           storage.remove(EMAIL_KEY);
           storage.remove(EMAIL_KEEP_KEY);
