@@ -102,7 +102,7 @@ export function MyTests({ cls }: { cls: ClassView }) {
               <p className="text-caption text-ink-2">{STATE[availability(t, now)]} · {t.durationMinutes} minutes · {when(t.opensAt)} to {when(t.closesAt)}</p>
             </div>
             <div className="flex items-center gap-2">
-              {ready[t.id] && <Chip tone="device">Works offline</Chip>}
+              {ready[t.id] && availability(t, now) !== "closed" && <Chip tone="device">Works offline</Chip>}
               <Button asChild size="sm" variant="outline">
                 <Link to={`/classroom/test/${t.id}?c=${membership.id}`}>{availability(t, now) === "closed" ? "View" : "Open"}</Link>
               </Button>
