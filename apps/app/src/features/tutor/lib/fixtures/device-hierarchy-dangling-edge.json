@@ -1,0 +1,216 @@
+{
+ "v": 1,
+ "blocks": [
+  {
+   "type": "flow",
+   "layout": "tree",
+   "title": "animal_kingdom_classification",
+   "nodes": [
+    {
+     "id": "domain-d",
+     "label": "domain",
+     "kind": "concept",
+     "detail": "First level of classification"
+    },
+    {
+     "id": "kingdom-k",
+     "label": "kingdom",
+     "kind": "concept",
+     "detail": "Angiosperm of life"
+    },
+    {
+     "id": "phylum-ph",
+     "label": "phylum",
+     "kind": "concept",
+     "detail": "Chordates within kingdom-k"
+    },
+    {
+     "id": "class-m",
+     "label": "class",
+     "kind": "concept",
+     "detail": "Mammals within phylum-ph"
+    },
+    {
+     "id": "order-c",
+     "label": "order",
+     "kind": "concept",
+     "detail": "Carnivores within class-m"
+    },
+    {
+     "id": "family-f",
+     "label": "family",
+     "kind": "concept",
+     "detail": "Felids within order-c"
+    },
+    {
+     "id": "genus-p",
+     "label": "genus",
+     "kind": "concept",
+     "detail": "Panthera within family-f"
+    },
+    {
+     "id": "species-l",
+     "label": "species",
+     "kind": "concept",
+     "detail": "Lion is the species of Panthera"
+    },
+    {
+     "id": "animal-root",
+     "label": "animal_kingdom",
+     "kind": "start",
+     "detail": "Animals form a kingdom"
+    }
+   ],
+   "edges": [
+    {
+     "from": "animal-root",
+     "to": "domain-d",
+     "label": "is-in"
+    },
+    {
+     "from": "domain-d",
+     "to": "kingdom-k",
+     "label": "is-part-of"
+    },
+    {
+     "from": "kingdom-k",
+     "to": "phylum-ph",
+     "label": "contains"
+    },
+    {
+     "from": "phylum-ph",
+     "to": "class-m",
+     "label": "includes"
+    },
+    {
+     "from": "class-m",
+     "to": "order-c",
+     "label": "includes"
+    },
+    {
+     "from": "order-c",
+     "to": "family-f",
+     "label": "includes"
+    },
+    {
+     "from": "family-f",
+     "to": "genus-p",
+     "label": "includes"
+    },
+    {
+     "from": "genus-p",
+     "to": "species-l",
+     "label": "is-the"
+    },
+    {
+     "from": "species-l",
+     "to": ""
+    }
+   ]
+  },
+  {
+   "type": "flow",
+   "layout": "tree",
+   "title": "flow_summary",
+   "nodes": [
+    {
+     "id": "s1",
+     "label": "start",
+     "kind": "start"
+    },
+    {
+     "id": "s2",
+     "label": "domain",
+     "kind": "concept"
+    },
+    {
+     "id": "s3",
+     "label": "kingdom",
+     "kind": "concept"
+    },
+    {
+     "id": "s4",
+     "label": "phylum",
+     "kind": "concept"
+    },
+    {
+     "id": "s5",
+     "label": "class",
+     "kind": "concept"
+    },
+    {
+     "id": "s6",
+     "label": "order",
+     "kind": "concept"
+    },
+    {
+     "id": "s7",
+     "label": "family",
+     "kind": "concept"
+    },
+    {
+     "id": "s8",
+     "label": "genus",
+     "kind": "concept"
+    },
+    {
+     "id": "s9",
+     "label": "species",
+     "kind": "concept"
+    },
+    {
+     "id": "s10",
+     "label": "end",
+     "kind": "end"
+    }
+   ],
+   "edges": [
+    {
+     "from": "s1",
+     "to": "s2",
+     "label": "level-1-domain"
+    },
+    {
+     "from": "s2",
+     "to": "s3",
+     "label": "level-2-kingdom"
+    },
+    {
+     "from": "s3",
+     "to": "s4",
+     "label": "level-3-phylum"
+    },
+    {
+     "from": "s4",
+     "to": "s5",
+     "label": "level-4-class"
+    },
+    {
+     "from": "s5",
+     "to": "s6",
+     "label": "level-5-order"
+    },
+    {
+     "from": "s6",
+     "to": "s7",
+     "label": "level-6-family"
+    },
+    {
+     "from": "s7",
+     "to": "s8",
+     "label": "level-7-genus"
+    },
+    {
+     "from": "s8",
+     "to": "s9",
+     "label": "level-8-species"
+    },
+    {
+     "from": "s9",
+     "to": "s10",
+     "label": "finalization"
+    }
+   ]
+  }
+ ]
+}
