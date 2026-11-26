@@ -155,18 +155,27 @@ export interface RouteInputs {
   queued: number;
   cloudLeft: number;
   aiConfigured: boolean;
+  /** The on-device model is starting up (the start-up warm-up, or the first call of this page load): a time then says nothing, so the chip says "Warming up". */
+  warming?: boolean;
+  /** A recent typical time to first word on this device, shown instead of a live counter while the device answers. */
+  typicalMs?: number | null;
 }
 
 /** The control's state (design-direction §6): what is running, or what would run, and the detail line. */
 export function deriveRouteState(i: RouteInputs, now: number): RouteState {
   if (i.device === "downloading") return { kind: "downloading", percent: Math.round(i.downloadProgress * 100), detail: "" };
   const running = i.inflight[0];
+  if (running?.target === "device") {
+    // A live counter on a device call climbs to 11-40 s while the model loads and looks broken: say what is happening, or what is usual.
+    return { kind: "device", running: true, detail: i.warming ? "Gemma 4 · Warming up" : i.typicalMs ? `Gemma 4 · usually ${formatMs(i.typicalMs)}` : "Gemma 4 · working" };
+  }
   if (running) {
     const secs = Math.max(0, (now - running.startedAt) / 1000).toFixed(1);
-    return { kind: running.target, running: true, detail: `${running.target === "device" ? "Gemma 4" : "Gemini"} · ${secs} s` };
+    return { kind: running.target, running: true, detail: `Gemini · ${secs} s` };
   }
   if (!i.online) return { kind: "offline", detail: i.queued > 0 ? `${i.queued} queued` : i.device === "ready" ? "Device only" : "Nothing can run" };
   const deviceReady = i.device === "ready" && i.routePref !== "cloud";
+  if (deviceReady && i.warming) return { kind: "device", detail: "Gemma 4 · Warming up" };
   if (deviceReady) {
     // `firstWordMs` here is the latest call's time (see useRoute), never an average that can go stale.
     return { kind: "device", detail: `Gemma 4 · ${i.firstWordMs ? formatMs(i.firstWordMs) : "ready"}` };

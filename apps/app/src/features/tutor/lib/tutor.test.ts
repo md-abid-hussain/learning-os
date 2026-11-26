@@ -8,6 +8,11 @@ import deviceWaterCycle from "./fixtures/device-water-cycle-flow.json";
 import devicePaging from "./fixtures/device-paging-flow-capital-ids.json";
 import deviceHierarchyExtra from "./fixtures/device-hierarchy-extra-key.json";
 import deviceHierarchyDangling from "./fixtures/device-hierarchy-dangling-edge.json";
+import deviceChartLine from "./fixtures/device-chart-line-categories.json";
+import deviceChartPie from "./fixtures/device-chart-pie-series-per-slice.json";
+import deviceGeometry from "./fixtures/device-geometry-capital-ids.json";
+import deviceSimBad from "./fixtures/device-sim-bad-params.json";
+import deviceTableRagged from "./fixtures/device-table-ragged-row.json";
 import deviceBigCycle from "./fixtures/device-bigcycle-duplicate-ids.json";
 import deviceComparisonGarbled from "./fixtures/device-comparison-garbled.txt?raw";
 
@@ -139,6 +144,42 @@ describe("a loop drawn by the device model", () => {
   it("asks the model to use a radial layout for a loop and to leave out links", () => {
     const ask = visualTask("diagram", "The water cycle.", "water cycle?").parts[0];
     expect(ask && "text" in ask ? ask.text : "").toMatch(/radial/);
+  });
+});
+
+describe("the other visual kinds on the device model", () => {
+  // Captured from the on-device model (Chrome 158, Gemma) on the app's exact task for each kind.
+  it("a line chart over months is a bar chart; a pie written one series per slice is one series of slices", () => {
+    expect(VisualEnvelopeSchema.safeParse(deviceChartLine).success).toBe(false);
+    const line = VisualAnswerSchema.safeParse(deviceChartLine);
+    expect(line.success).toBe(true);
+    if (line.success) expect(line.data.blocks[0]).toMatchObject({ type: "chart", kind: "bar" });
+    expect(VisualEnvelopeSchema.safeParse(deviceChartPie).success).toBe(false);
+    const pie = VisualAnswerSchema.safeParse(deviceChartPie);
+    expect(pie.success).toBe(true);
+    if (pie.success) {
+      const chart = pie.data.blocks[0] as { kind: string; series: { points: { x: unknown; y: number }[] }[] };
+      expect(chart.kind).toBe("pie");
+      expect(chart.series).toHaveLength(1);
+      expect(chart.series[0]!.points.map((p) => p.x)).toEqual(["Football", "Cricket", "Tennis", "Swimming"]);
+    }
+  });
+  it("a geometry figure with capital-letter point ids keeps its references (only the first block is the answer)", () => {
+    expect(VisualEnvelopeSchema.safeParse(deviceGeometry).success).toBe(false);
+    expect(VisualAnswerSchema.safeParse(deviceGeometry).success).toBe(true);
+    const r = VisualAnswerSchema.safeParse({ v: 1, blocks: [{ type: "geometry", objects: [{ shape: "point", id: "A", x: 0, y: 0 }, { shape: "point", id: "B", x: 3, y: 0 }, { shape: "segment", id: "AB", from: "A", to: "B" }] }] });
+    expect(r.success).toBe(true);
+  });
+  it("still refuses what it should not guess: parameters that are not numbers, and a table row with missing cells", () => {
+    expect(VisualAnswerSchema.safeParse(deviceSimBad).success).toBe(false);
+    expect(VisualAnswerSchema.safeParse(deviceTableRagged).success).toBe(false);
+  });
+  it("sends the device a simulation schema without the record keywords it refuses", () => {
+    const schema = visualTask("sim", "A ball is thrown.", "projectile?").schema as { properties: { blocks: { items: { properties: { params: Record<string, unknown> } } } } };
+    const params = schema.properties.blocks.items.properties.params;
+    expect(params.propertyNames).toBeUndefined();
+    expect(params.additionalProperties).toBeUndefined();
+    expect(Object.keys(params.properties as object)).toContain("speed");
   });
 });
 

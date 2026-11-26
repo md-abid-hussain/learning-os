@@ -1,0 +1,50 @@
+{
+ "v": 1,
+ "blocks": [
+  {
+   "type": "table",
+   "title": "TCP vs. UDP Comparison",
+   "columns": [
+    "Feature",
+    "TCP (Transmission Control Protocol)",
+    "UDP (User Datagram Protocol)"
+   ],
+   "rows": [
+    [
+     "Connection Type",
+     "Connection-Oriented (Handshake)",
+     "Connectionless (No handshake)"
+    ],
+    [
+     "Reliability",
+     "Reliable (with acknowledgements and retransmissions)",
+     "Unreliable (No retransmission)"
+    ],
+    [
+     "Ordering",
+     "Ordered (guaranteed delivery order)",
+     "Unordered (No guaranteed order)"
+    ],
+    [
+     "Congestion Control",
+     "Yes (Controls congestion)",
+     "No"
+    ],
+    [
+     "Overhead",
+     "Higher (due to control mechanisms)",
+     "Lower (Lighter and faster)"
+    ],
+    [
+     "Suitability"
+    ],
+    [
+     "TCP",
+     "Web pages, Email",
+     "Live video, Games, DNS"
+    ]
+   ]
+  }
+ ],
+ "full_response": "TCP is connection-oriented: a handshake sets up a connection, delivery is reliable and ordered with acknowledgements and retransmission, and it controls congestion, so it suits web pages and email. UDP is connectionless: no handshake, no ordering, no retransmission, so it is faster and lighter and suits live video, games and DNS."
+}

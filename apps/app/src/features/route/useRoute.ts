@@ -35,6 +35,8 @@ export function useRoute() {
       queued: runtime.queued,
       cloudLeft: allowance.left,
       aiConfigured: isConfigured,
+      warming: runtime.warmingUp || (runtime.inflight[0]?.target === "device" && !runtime.deviceWarm),
+      typicalMs: runtime.firstWordMs,
     },
     now,
   );
