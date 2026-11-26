@@ -57,6 +57,11 @@ function tokens(text: string): Set<string> {
   return new Set(normalizeText(text).split(" ").filter(Boolean));
 }
 
+/** The numbers in a text, as a sorted list: "Question 2 of 10" and "Question 3 of 10" are different items. */
+function numbersOf(text: string): string {
+  return (normalizeText(text).match(/\p{N}+/gu) ?? []).sort().join(",");
+}
+
 /** Jaccard similarity of the words of two strings, 0 to 1. */
 export function similarity(a: string, b: string): number {
   const ta = tokens(a);
@@ -87,6 +92,8 @@ export function assignStableIds<T>(
   items.forEach((item, i) => {
     previous.forEach((prev, j) => {
       const exact = normalizeText(text(item)) === normalizeText(prev.text);
+      // Two stems that differ only in their numbers are different questions, however many words they share.
+      if (!exact && numbersOf(text(item)) !== numbersOf(prev.text)) return;
       const score = exact ? 2 : similarity(text(item), prev.text);
       if (score >= threshold) pairs.push({ i, j, score });
     });
