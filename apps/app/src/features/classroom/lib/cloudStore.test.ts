@@ -23,7 +23,11 @@ const fake = vi.hoisted(() => {
 vi.mock("firebase/firestore", () => {
   const { docs, state, sleep } = fake;
   const FIELD_DELETE = { _methodName: "deleteField" };
-  const stamp = () => ({ toMillis: () => state.clock });
+  // Each stamp is its own instant, so a draft made again later never has the same stamp as the first one.
+  const stamp = () => {
+    const at = (state.clock += 1);
+    return { toMillis: () => at };
+  };
   const ref = (path: string): Ref => ({ path, id: path.split("/").pop()! });
   const snap = (path: string) => {
     const row = docs.get(path);
@@ -41,6 +45,11 @@ vi.mock("firebase/firestore", () => {
   };
   const write = (path: string, fields: Record<string, unknown>, merge: boolean) => {
     const prior = docs.get(path);
+    // The rules: a published version never changes back, and nothing is written into a published version's chunks.
+    const denied = () => Object.assign(new Error("denied"), { code: "permission-denied" });
+    if (prior && /\/versions\/\d+$/.test(path) && prior.data.status === "published" && fields.status === "draft") throw denied();
+    const chunkOf = /^(.*\/versions\/\d+)\/chunks\//.exec(path);
+    if (chunkOf && docs.get(chunkOf[1]!)?.data.status === "published") throw denied();
     if (merge && !prior) throw Object.assign(new Error("not found"), { code: "not-found" });
     const next: Record<string, unknown> = merge ? { ...prior!.data } : {};
     for (const [k, v] of Object.entries(fields)) {
@@ -48,6 +57,12 @@ vi.mock("firebase/firestore", () => {
       else next[k] = resolve(v);
     }
     docs.set(path, { data: next, rev: (prior?.rev ?? 0) + 1 });
+  };
+  // The rules: only a draft version, and the chunks of a draft version, can be deleted.
+  const remove = (path: string) => {
+    const owner = /^(.*\/versions\/\d+)(\/chunks\/[^/]+)?$/.exec(path);
+    if (owner && docs.get(owner[1]!)?.data.status === "published") throw Object.assign(new Error("denied"), { code: "permission-denied" });
+    docs.delete(path);
   };
   const tick = () => sleep(state.yieldMs);
   const children = (collectionPath: string) =>
@@ -72,14 +87,14 @@ vi.mock("firebase/firestore", () => {
     },
     deleteDoc: async (r: Ref) => {
       await tick();
-      docs.delete(r.path);
+      remove(r.path);
     },
     writeBatch: () => {
       const ops: (() => void)[] = [];
       return {
         set: (r: Ref, data: Record<string, unknown>) => (ops.push(() => write(r.path, data, false))),
         update: (r: Ref, data: Record<string, unknown>) => (ops.push(() => write(r.path, data, true))),
-        delete: (r: Ref) => (ops.push(() => void docs.delete(r.path))),
+        delete: (r: Ref) => (ops.push(() => remove(r.path))),
         commit: async () => {
           await sleep(state.yieldMs);
           for (const op of ops) op();
@@ -140,7 +155,7 @@ function memoryRepo(initial: Pack[] = []) {
   return { repo, rows, calls };
 }
 
-const depsFor = (uid: string, repo: PackRepository, extra: Partial<PackStoreDeps> = {}): PackStoreDeps => ({ db: {} as never, uid, repo, timeoutMs: 200, now: () => fake.state.clock, ...extra });
+const depsFor = (uid: string, repo: PackRepository, extra: Partial<PackStoreDeps> = {}): PackStoreDeps => ({ db: {} as never, uid, repo, timeoutMs: 200, adoptWaitMs: 10, now: () => fake.state.clock, ...extra });
 const path = (pack: Pack, ...rest: string[]) => ["workspaces", W, "packs", pack.id, ...rest].join("/");
 
 /*
@@ -196,7 +211,7 @@ describe("publishing the same pack from two accounts", () => {
 
   it("property: whatever the timing, no published version has chunks that disagree with its checksum, and each number is published once", async () => {
     await fc.assert(
-      fc.asyncProperty(fc.integer({ min: 0, max: 6 }), fc.integer({ min: 0, max: 6 }), fc.integer({ min: 0, max: 3 }), fc.boolean(), async (delayA, delayB, yieldMs, differentContent) => {
+      fc.asyncProperty(fc.integer({ min: 0, max: 6 }), fc.integer({ min: 0, max: 6 }), fc.integer({ min: 0, max: 3 }), fc.boolean(), fc.boolean(), async (delayA, delayB, yieldMs, differentContent, sameAccount) => {
         freshWorkspace();
         fake.docs.clear();
         fake.state.clock = 1_000_000;
@@ -212,7 +227,7 @@ describe("publishing the same pack from two accounts", () => {
           })(),
           (async () => {
             await fake.sleep(delayB);
-            return publish(depsFor("bob", b.repo, { timeoutMs: 2000 }), W, packB.id);
+            return publish(depsFor(sameAccount ? "ann" : "bob", b.repo, { timeoutMs: 2000 }), W, packB.id);
           })(),
         ]));
         for (const r of results) if (r.status === "rejected") expect(r.reason).toBeInstanceOf(PackStoreError);
@@ -235,6 +250,53 @@ describe("publishing the same pack from two accounts", () => {
   });
 });
 
+describe("the same account publishing from two devices", () => {
+  it("does not publish a draft that another run removed and made again", async () => {
+    const pack = packOf();
+    const a = memoryRepo([pack]);
+    const original = fake.docs.set.bind(fake.docs);
+    let swapped = false;
+    fake.docs.set = (k, v) => {
+      // The moment A's draft exists, B replaces it with a draft of its own.
+      if (!swapped && k === path(pack, "versions", "1") && v.data.status === "draft") {
+        swapped = true;
+        const out = original(k, v);
+        setTimeout(() => original(k, { data: { ...v.data, createdAt: { toMillis: () => 9_999_999 } }, rev: v.rev + 1 }), 4);
+        return out;
+      }
+      return original(k, v);
+    };
+    fake.state.yieldMs = 2;
+    await expect(publish(depsFor("ann", a.repo, { timeoutMs: 2000 }), W, pack.id)).rejects.toMatchObject({ code: "stale" });
+    fake.docs.set = original;
+    expect(fake.docs.get(path(pack, "versions", "1"))?.data.status).toBe("draft");
+  });
+});
+
+describe("a draft whose chunks were cleared by another run", () => {
+  it("is not published, even though its version document is still there", async () => {
+    const pack = packOf();
+    const repo = memoryRepo([pack]);
+    const original = fake.docs.set.bind(fake.docs);
+    let done = false;
+    fake.docs.set = (k, v) => {
+      const out = original(k, v);
+      if (!done && k === path(pack, "versions", "1") && v.data.status === "draft") {
+        done = true;
+        // Draft cleanup by another run deletes chunks first and the version document last.
+        setTimeout(() => {
+          for (const key of [...fake.docs.keys()]) if (key.startsWith(path(pack, "versions", "1", "chunks") + "/")) fake.docs.delete(key);
+        }, 4);
+      }
+      return out;
+    };
+    fake.state.yieldMs = 2;
+    await expect(publish(depsFor("ann", repo.repo, { timeoutMs: 2000 }), W, pack.id)).rejects.toMatchObject({ code: "stale" });
+    fake.docs.set = original;
+    expect(fake.docs.get(path(pack, "versions", "1"))?.data.status).toBe("draft");
+  });
+});
+
 describe("a publish commit that times out", () => {
   it("adopts the version when the commit landed but the answer was late, and saves it locally", async () => {
     const pack = packOf();
@@ -250,7 +312,7 @@ describe("a publish commit that times out", () => {
     const pack = packOf();
     const repo = memoryRepo([pack]);
     fake.state.txApplyDelay = 400;
-    await expect(publish(depsFor("ann", repo.repo, { timeoutMs: 60 }), W, pack.id)).rejects.toMatchObject({ code: "offline", timedOut: true });
+    await expect(publish(depsFor("ann", repo.repo, { timeoutMs: 60, adoptWaitMs: 5 }), W, pack.id)).rejects.toMatchObject({ code: "offline", timedOut: true });
     expect(fake.docs.get(path(pack, "versions", "1"))?.data.status).toBe("draft");
     fake.state.txApplyDelay = 0;
     await expect(publish(depsFor("ann", repo.repo), W, pack.id)).resolves.toMatchObject({ version: 1 });
@@ -258,6 +320,17 @@ describe("a publish commit that times out", () => {
     await drive(fake.sleep(450));
     expect(fake.docs.get(path(pack, "versions", "1"))?.data.status).toBe("published");
     expect(fake.docs.get(path(pack))?.data.currentVersion).toBe(1);
+  });
+
+  it("keeps looking after a timeout, so a commit that lands a little later is adopted and not published twice", async () => {
+    const pack = packOf();
+    const repo = memoryRepo([pack]);
+    // Lands at 100 ms; the timeout is 60 ms and the looks come at 0, +60 and +180 ms after it.
+    fake.state.txApplyDelay = 100;
+    const result = await publish(depsFor("ann", repo.repo, { timeoutMs: 60, adoptWaitMs: 60 }), W, pack.id);
+    expect(result).toMatchObject({ version: 1 });
+    const versions = [...fake.docs.keys()].filter((k) => /\/versions\/\d+$/.test(k));
+    expect(versions).toHaveLength(1);
   });
 
   it("does not adopt a version published by someone else with other content", async () => {

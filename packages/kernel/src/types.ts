@@ -166,7 +166,7 @@ export interface Env {
 }
 
 /** Why a cloud call failed, in words a trace can carry: no message text and nothing from the request. */
-export type CloudErrorClass = "auth" | "quota" | "server" | "network" | "busy" | "other";
+export type CloudErrorClass = "auth" | "quota" | "server" | "network" | "busy" | "timeout" | "other";
 
 export type RouteReason =
   | "needs-cloud-capability"
