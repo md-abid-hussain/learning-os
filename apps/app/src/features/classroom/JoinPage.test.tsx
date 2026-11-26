@@ -11,7 +11,7 @@ vi.mock("./lib/groups", async (orig) => ({ ...(await orig<typeof import("./lib/g
 
 import { Component as JoinPage } from "./JoinPage";
 
-const TOKEN = "wyAmrhDbdlrOz11NKW_lZOw.ZG4y_0SOvuVVMG__HqDa9Q";
+const TOKEN = `${"a".repeat(22)}.${"b".repeat(22)}`; // an obviously fake invite in the real format
 
 describe("a guest opening an invite link", () => {
   it("is asked to sign in and told who sees their progress, not that the link is invalid", async () => {
