@@ -113,8 +113,13 @@ describe("wrapTitle", () => {
 describe("lastPractisedNote", () => {
   it("says so plainly when nothing was studied, and names the weekday for this week", () => {
     expect(lastPractisedNote(null, NOW)).toBe("Not studied yet");
-    expect(lastPractisedNote(NOW - 2 * DAY, NOW)).toMatch(/^Last practised (Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)$/);
-    expect(lastPractisedNote(NOW - 30 * DAY, NOW)).toMatch(/^Last practised \d{1,2} [A-Z][a-z]+$/);
+    expect(lastPractisedNote(NOW - 2 * DAY, NOW, "en-GB")).toMatch(/^Last practised (Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)$/);
+    expect(lastPractisedNote(NOW - 30 * DAY, NOW, "en-GB")).toMatch(/^Last practised \d{1,2} [A-Z][a-z]+$/);
+  });
+
+  it("follows the locale it is given and keeps the sentence readable", () => {
+    expect(lastPractisedNote(NOW - 30 * DAY, NOW, "en-US")).toMatch(/^Last practised [A-Z][a-z]+ \d{1,2}$/);
+    expect(lastPractisedNote(NOW - 2 * DAY, NOW, "fr")).toMatch(/^Last practised \p{L}+$/u);
   });
 });
 
