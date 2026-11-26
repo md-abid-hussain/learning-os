@@ -18,7 +18,7 @@ import { db } from "@/data/db";
 import { clearSessionState, onlyThisTab, refreshDeviceStatus, setSessionOwner } from "@/kernel/runtime";
 import { storage } from "@/kernel/storage";
 import { forgetJoin } from "./pendingJoin";
-import { purgeLegacyPersonalKeys, reconcileDevice, removeDeviceData, whatWouldBeLost, willMoveGuestWork } from "./accounts";
+import { agreeToMoveGuestWork, purgeLegacyPersonalKeys, reconcileDevice, removeDeviceData, takeGuestMoveConsent, whatWouldBeLost, willMoveGuestWork } from "./accounts";
 import { AuthError, classify } from "./errors";
 import { clearIndexedDbPersistence, terminate } from "firebase/firestore";
 import { flushLearnerSync, startLearnerSync, stopLearnerSync, uploadEverythingNow } from "@/sync/learnerSync";
@@ -68,13 +68,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [version, setVersion] = useState(0);
   // A guest's work being brought into the account they signed in to: the screens wait for it (so none of them writes to the
   // guest's database while it is copied), and a failure keeps the guest's work where it is and offers to try again.
-  const [move, setMove] = useState<"idle" | "moving" | "failed">("idle");
-  const reconcile = useCallback((next: User, retrying = false) => {
-    const moving = willMoveGuestWork(next);
+  // "asking": a guest's work is on this device and the person did not say "keep my work" when signing in, so nothing moves
+  // until they answer.
+  const [move, setMove] = useState<"idle" | "asking" | "moving" | "failed">("idle");
+  const reconcile = useCallback((next: User, retrying = false, moveGuestWork = true) => {
+    const moving = willMoveGuestWork(next) && moveGuestWork;
     // Another tab finished the move meanwhile: this page still has the guest's database open, so it starts again.
-    if (retrying && !moving) return location.reload();
+    if (retrying && !willMoveGuestWork(next)) return location.reload();
     if (moving) setMove("moving");
-    void reconcileDevice(next, db).then(
+    void reconcileDevice(next, db, { moveGuestWork }).then(
       (r) => {
         // A different person's database is opened by reloading, so every screen reads the right one.
         if (r.change === "switched") location.reload();
@@ -95,7 +97,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return onAuthStateChanged(auth, (next) => {
       if (next) {
         signingIn = false;
-        reconcile(next);
+        // Ask first, unless they chose "keep my work" for this sign-in. The choice is used up by this event either way, so it
+        // never carries over to a later sign-in.
+        const consent = takeGuestMoveConsent();
+        if (willMoveGuestWork(next) && !consent) setMove("asking");
+        else reconcile(next);
         setSessionOwner(next.uid);
         purgeLegacyPersonalKeys();
         // Progress uploads for an account only. A guest stays on this device (it is copied across if they sign in).
@@ -123,7 +129,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     await getServices()?.auth.currentUser?.reload().catch(() => undefined);
     const current = getServices()?.auth.currentUser ?? user;
-    if (current) await reconcileDevice(current, db);
+    // Linking keeps the uid, so this never moves anyone's work; if it ever met a different person, it must not move guest work unasked.
+    if (current) await reconcileDevice(current, db, { moveGuestWork: false });
     // Linking keeps the uid and fires no auth event: start uploading progress now that this is an account.
     if (current && !current.isAnonymous) startLearnerSync(getServices()!.db, current.uid);
     setVersion((v) => v + 1);
@@ -150,10 +157,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           try {
             await linkWithPopup(auth.currentUser, new GoogleAuthProvider());
           } catch (e) {
-            // This Google account already has an account: sign in to it; the guest's work is copied across.
+            // This Google account already has an account: sign in to it; the guest's work is copied across (they asked to keep it).
             const credential = classify(e).detail?.credential;
             if (!credential) throw e;
-            await signInWithCredential(auth, credential);
+            agreeToMoveGuestWork();
+            try {
+              await signInWithCredential(auth, credential);
+            } catch (failed) {
+              takeGuestMoveConsent(); // the sign-in did not happen: the choice must not apply to a later one
+              throw failed;
+            }
             return;
           }
           await refresh();
@@ -185,7 +198,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             } catch (e) {
               // This address already has an account: sign in to it; the guest's work is copied across.
               if (classify(e).failure !== "exists") throw e;
-              await signInWithCredential(auth, credential);
+              agreeToMoveGuestWork();
+              try {
+                await signInWithCredential(auth, credential);
+              } catch (failed) {
+                takeGuestMoveConsent();
+                throw failed;
+              }
               storage.remove(EMAIL_KEY);
               storage.remove(EMAIL_KEEP_KEY);
               return;
@@ -239,6 +258,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
     // `version` is a dependency on purpose: linking keeps the same user object.
   }, [status, user, error, refresh, version]);
+
+  if (move === "asking") {
+    const current = getServices()?.auth.currentUser ?? user;
+    // Another tab may have answered already: then this page has the wrong database open, and starts again.
+    const answer = (yes: boolean) => current && (willMoveGuestWork(current) ? reconcile(current, false, yes) : location.reload());
+    return (
+      <div role="dialog" aria-modal="true" aria-labelledby="guest-move-h" aria-describedby="guest-move-d" className="grid min-h-dvh place-items-center bg-paper p-6 text-ink">
+        <div className="flex max-w-[440px] flex-col gap-3">
+          <h1 id="guest-move-h" className="font-serif text-h3">Bring this device&apos;s guest work into your account?</h1>
+          <p id="guest-move-d" className="text-body text-ink-2">Courses, sources and progress made here as a guest. If you say no, they stay on this device, apart from your account.</p>
+          <div className="flex gap-3">
+            <button type="button" onClick={() => answer(true)} className="h-10 rounded-full bg-ink px-5 text-small font-medium text-paper">
+              Yes
+            </button>
+            <button type="button" autoFocus onClick={() => answer(false)} className="h-10 rounded-full border border-line px-5 text-small font-medium">
+              No
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (move !== "idle") {
     const current = getServices()?.auth.currentUser ?? user;

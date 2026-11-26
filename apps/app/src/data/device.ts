@@ -74,6 +74,9 @@ function rememberDb(uid: string, dbName: string | null): void {
   storage.set(MAP_KEY, JSON.stringify(map));
 }
 
+/** The person a database belongs to on this device, or null. */
+export const uidOfDb = (dbName: string): string | null => Object.entries(dbMap()).find(([, name]) => name === dbName)?.[0] ?? null;
+
 /** Forget which database a person had (their data was deleted). */
 export const forgetDb = (uid: string): void => rememberDb(uid, null);
 

@@ -1,7 +1,7 @@
 import Dexie from "dexie";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { LearningOsDB } from "@/data/db";
-import { BASE_DB, activeDbName, dbNameFor, deviceOwner, setDeviceOwner } from "@/data/device";
+import { BASE_DB, activeDbName, dbNameFor, dbNameForUid, deviceOwner, setDeviceOwner } from "@/data/device";
 import { learnerStorage } from "@/features/study/lib/store";
 import { personalWorkspaceId, stateDocId } from "@learning-os/schema";
 import { reconcileDevice, takeJustCopied } from "./accounts";
@@ -283,5 +283,55 @@ describe("bringing a guest's work into an account that already has some (MD-416)
     expect((await db.courses.get("c"))?.title).toBe("Guest work");
     await db.delete();
     await Dexie.delete(dbNameFor("acct"));
+  });
+});
+
+describe("No to bringing a guest's work (MD-416)", () => {
+  it("leaves the guest's work untouched, gives the account its own database, and Remove my data removes the guest's work too", async () => {
+    const { reconcileDevice, removeDeviceData, leftGuestsOf } = await import("./accounts");
+    setDeviceOwner({ uid: "gst", guest: true }, dbNameFor("gst"));
+    const guestDb = new LearningOsDB(dbNameFor("gst"));
+    await guestDb.courses.put({ id: "g", title: "Guest", tone: "device", unitIndex: 1, unitCount: 1, unitTitle: "U", cardsDue: 0, weakConcepts: [], updatedAt: 1 });
+    const r = await reconcileDevice({ uid: "acc", isAnonymous: false }, guestDb, { moveGuestWork: false });
+    expect(r).toEqual({ change: "switched", copied: false });
+    expect(deviceOwner()).toEqual({ uid: "acc", guest: false });
+    expect((await guestDb.courses.get("g"))?.title).toBe("Guest");
+    expect((await Dexie.getDatabaseNames())).not.toContain(dbNameFor("acc"));
+    expect(leftGuestsOf("acc")).toEqual(["gst"]);
+    guestDb.close();
+    await removeDeviceData("acc");
+    expect(await Dexie.getDatabaseNames()).not.toContain(dbNameFor("gst"));
+    expect(leftGuestsOf("acc")).toEqual([]);
+  });
+
+  it("a second No adds to the list instead of replacing the first left guest", async () => {
+    const { reconcileDevice, leftGuestsOf } = await import("./accounts");
+    for (const g of ["g1", "g2"]) {
+      setDeviceOwner({ uid: g, guest: true }, dbNameFor(g));
+      const db = new LearningOsDB(dbNameFor(g));
+      await reconcileDevice({ uid: "acc2", isAnonymous: false }, db, { moveGuestWork: false });
+      db.close();
+    }
+    expect(leftGuestsOf("acc2")).toEqual(["g1", "g2"]);
+    await Dexie.delete(dbNameFor("g1"));
+    await Dexie.delete(dbNameFor("g2"));
+  });
+
+  it("a person claiming the plain database after a No never takes over the left guest's work", async () => {
+    const { reconcileDevice } = await import("./accounts");
+    // G1 was the first person on the device: the plain name. They signed in to an account and said No.
+    setDeviceOwner({ uid: "g1p", guest: true });
+    const plain = new LearningOsDB(BASE_DB);
+    await plain.courses.put({ id: "g", title: "G1 work", tone: "device", unitIndex: 1, unitCount: 1, unitTitle: "U", cardsDue: 0, weakConcepts: [], updatedAt: 1 });
+    await reconcileDevice({ uid: "acct-a", isAnonymous: false }, plain, { moveGuestWork: false });
+    // The device owner is cleared later ("Remove my data" of someone else); a new guest opens the plain database.
+    setDeviceOwner(null);
+    const r = await reconcileDevice({ uid: "g3", isAnonymous: true }, plain);
+    expect(r.change).toBe("switched");
+    expect(deviceOwner()).toEqual({ uid: "g3", guest: true });
+    expect(dbNameForUid("g3")).not.toBe(BASE_DB);
+    expect((await plain.courses.get("g"))?.title).toBe("G1 work");
+    plain.close();
+    await Dexie.delete(BASE_DB);
   });
 });
