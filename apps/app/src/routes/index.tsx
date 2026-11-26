@@ -17,6 +17,7 @@ import { routes as welcome } from "@/features/welcome/routes";
 import { hasEntered } from "@/features/welcome/entered";
 import { Shell } from "@/shell/Shell";
 import { NotFound } from "./NotFound";
+import { RouteError } from "./RouteError";
 
 /**
  * Every route in the app. A feature package adds its routes in `features/<name>/routes.ts` and, if it is a new feature
@@ -32,7 +33,8 @@ export const appRoutes: RouteObject[] = [
       if (new URL(request.url).pathname === "/" && !(await hasEntered())) throw redirect("/welcome");
       return null;
     },
-    children: [...account, ...lab, ...home, ...library, ...notes, ...capture, ...snap, ...study, ...tutor, ...audio, ...classroom, ...course, ...settings, ...dev, { path: "*", Component: NotFound }],
+    // A pathless layer so a screen that throws keeps the shell around it.
+    children: [{ errorElement: <RouteError />, children: [...account, ...lab, ...home, ...library, ...notes, ...capture, ...snap, ...study, ...tutor, ...audio, ...classroom, ...course, ...settings, ...dev, { path: "*", Component: NotFound }] }],
   },
 ];
 
