@@ -1,5 +1,4 @@
 import {
-  withoutVoided,
   applyLocalEvent,
   loadPackState,
   recordEvent,
@@ -69,17 +68,6 @@ export async function voidEvents(
     ({ state } = await recordStudyEvent({ packId: packKey, conceptId: t.conceptId, type: "voided", voids: t.id, notBefore: t.ts }, state, options));
   }
   return state;
-}
-
-/**
- * The events that make a card and keep it alive: the missed or partial answers, the solution views and the reviews of that
- * question, not counting any already taken back. Voiding them removes the card; right answers are left alone.
- */
-export async function cardEventsOf(packKey: string, questionId: string, deps: StudyDeps): Promise<StudyEvent[]> {
-  const live = withoutVoided(await deps.events.readAll(packKey));
-  return live.filter(
-    (e) => e.questionId === questionId && (e.type === "card_reviewed" || e.type === "solution_viewed" || (e.type === "answered" && (e.outcome === "incorrect" || e.outcome === "partial"))),
-  );
 }
 
 /** Hear about events written anywhere in this tab, other than by `source`. */
