@@ -18,6 +18,8 @@ Learning OS runs against one of two Firebase projects. They belong to **two diff
 5. **Run** `pnpm dev`. The route chip on a cloud result says "credits" and Lab → Usage lists each class's project and model. None of this is in a production build: it is guarded by `import.meta.env.DEV`.
 6. **`.firebaserc`:** point the `credits` alias at the new project id (only needed for CLI commands against it).
 
+With `VITE_QUOTA_ROUTE_ALL=1` the credits project is sent the same model names as the main one (Remote Config or the code defaults). If the credits account does not serve one of them, that class fails instead of falling back, so check Lab → Usage → Cloud routes first. If the deep model name is empty, the deep tier still stands in with the smart model on the main project, and the panel says so.
+
 Anything that must survive judging (Dec 10–16) lives in `own`. Use `credits` only to try the paid models and to build demo content before it expires.
 
 ## Ways to run the app
