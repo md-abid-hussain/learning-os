@@ -9,7 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { OfflineNotice } from "@/components/ui/offline-notice";
 import { db } from "@/data/db";
-import { friendlyError } from "@/jobs/labels";
+import { CloudUnreachable } from "@/components/ui/cloud-unreachable";
+import { friendlyError, isCloudRefusal } from "@/jobs/labels";
 import { loadStudyState } from "@/features/study/lib/learner";
 import { conceptRows, continueTarget, packLevel, secureCount } from "@/features/study/lib/overview";
 import { conceptActionPath, packBase } from "@/features/study/lib/paths";
@@ -147,7 +148,7 @@ export function Component() {
                   </div>
                 )}
                 {job?.progress.label && <p className="text-small text-ink-2">{job.progress.label}</p>}
-                {item.unit?.error && status === "failed" && <p className="text-small text-danger">{friendlyError(item.unit.error)}</p>}
+                {item.unit?.error && status === "failed" && (isCloudRefusal(item.unit.error) ? <CloudUnreachable works="Your other units, cards and practice still work on this device." onRetry={() => void build(item.unit!)} /> : <p className="text-small text-danger">{friendlyError(item.unit.error)}</p>)}
                 {item.unit && status !== "ready" && !pack && <OfflineNotice doing="Building a unit" then="It is queued and builds when you are back online." />}
                 <div className="mt-auto flex flex-wrap gap-3 pt-2">
                   {pack && (
@@ -160,7 +161,7 @@ export function Component() {
                       </Button>
                     </>
                   )}
-                  {item.unit && !pack && status !== "building" && status !== "queued" && (
+                  {item.unit && !pack && status !== "building" && status !== "queued" && !(status === "failed" && isCloudRefusal(item.unit.error)) && (
                     <Button variant={status === "failed" ? "outline" : "default"} onClick={() => void build(item.unit!)}>
                       {status === "failed" ? "Try again" : "Build this unit"}
                     </Button>

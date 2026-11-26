@@ -4,6 +4,7 @@ import rehypeKatex from "rehype-katex";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import { cn } from "@/lib/utils";
+import { keepPunctuationWithMath } from "./keepPunctuation";
 
 /**
  * Markdown with formulas, for pack text and model answers. The pack text format (prompts/pack-builder/common.json) is
@@ -34,6 +35,8 @@ const REHYPE: Options["rehypePlugins"] = [
       maxExpand: 1000,
     },
   ],
+  // After the formulas exist: a full stop or comma after one stays on its line.
+  keepPunctuationWithMath,
 ];
 
 type Tag<K extends keyof React.JSX.IntrinsicElements> = Omit<ComponentProps<K>, "node" | "ref">;
