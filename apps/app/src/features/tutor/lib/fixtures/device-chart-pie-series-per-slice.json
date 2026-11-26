@@ -1,0 +1,50 @@
+{
+ "v": 1,
+ "blocks": [
+  {
+   "type": "chart",
+   "kind": "pie",
+   "title": "Share of Class Choosing Each Sport",
+   "xLabel": "Sport",
+   "yLabel": "Number of Students",
+   "series": [
+    {
+     "name": "Football",
+     "points": [
+      {
+       "x": 10,
+       "y": 16
+      }
+     ]
+    },
+    {
+     "name": "Cricket",
+     "points": [
+      {
+       "x": 10,
+       "y": 10
+      }
+     ]
+    },
+    {
+     "name": "Tennis",
+     "points": [
+      {
+       "x": 10,
+       "y": 8
+      }
+     ]
+    },
+    {
+     "name": "Swimming",
+     "points": [
+      {
+       "x": 10,
+       "y": 6
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
