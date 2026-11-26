@@ -66,7 +66,12 @@ export function shouldWarmUp(g: { device: string; isPhone: boolean; alreadySched
   return g.device === "ready" && !g.isPhone && !g.alreadyScheduled && g.kernelReady;
 }
 
-/** "First word in about 2.9 s on this device", or null before any warm run. */
+/** "Typical first word about 2.9 s on this device", or null before any warm run. The number is a median of warm answers, never the cold start. */
 export function firstWordSentence(ms: number | null): string | null {
-  return ms === null ? null : `First word in about ${(ms / 1000).toFixed(1)} s on this device`;
+  return ms === null ? null : `Typical first word about ${(ms / 1000).toFixed(1)} s on this device`;
+}
+
+/** The first answer after the app opened, shown apart from the typical one: it includes the model loading into memory. */
+export function coldStartSentence(ms: number | null): string | null {
+  return ms === null ? null : `First answer after opening the app: ${(ms / 1000).toFixed(1)} s, while the model loaded.`;
 }

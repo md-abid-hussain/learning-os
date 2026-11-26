@@ -30,7 +30,7 @@ export interface OverviewState {
   /** The unit being made now, and where it is. */
   making: { packId: string; step: string } | null;
   /** The last failure, in words for the person. */
-  error: { packId: string; message: string } | null;
+  error: { packId: string; message: string; /** The cloud did not do it (offline, busy, refused, over its allowance). */ cloud?: boolean } | null;
 }
 
 /** Saved overviews of some units and the way to make one. Everything is on this device; making one is the only network step. */
@@ -85,7 +85,8 @@ export function useOverviews(packs: readonly Pack[], mode: AudioMode = "discussi
       } catch (error) {
         if (!(error instanceof AudioGenerationError && error.code === "stopped")) console.warn("audio overview failed", error instanceof AudioGenerationError ? error.code : "", error instanceof Error ? (error.cause ?? error) : error);
         const message = error instanceof AudioGenerationError && error.code === "stopped" ? "" : messageForAudio(error);
-        setState((s) => ({ ...s, making: null, error: message ? { packId: pack.id, message } : null }));
+        const cloud = error instanceof AudioGenerationError && ["offline", "limit", "tts-unavailable", "tts-busy"].includes(error.code);
+        setState((s) => ({ ...s, making: null, error: message ? { packId: pack.id, message, cloud } : null }));
       }
     },
     [refresh, mode, length],

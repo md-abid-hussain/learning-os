@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
-import { addSample, firstWordSentence, isSample, MAX_SAMPLES, parseSamples, shouldWarmUp, speedOf, typicalFirstWordMs } from "./deviceSpeed";
+import { addSample, coldStartSentence, firstWordSentence, isSample, MAX_SAMPLES, parseSamples, shouldWarmUp, speedOf, typicalFirstWordMs } from "./deviceSpeed";
 
 const trace = (over = {}) => ({ kind: "hint" as const, target: "device" as const, firstChunkMs: 2900, inTokensEst: 200, fellBack: false, ...over });
 
@@ -48,7 +48,9 @@ describe("rolling first-word time", () => {
     for (const raw of [null, "", "{", "{}", "5"]) expect(parseSamples(raw)).toEqual([]);
   });
   it("words the result", () => {
-    expect(firstWordSentence(2940)).toBe("First word in about 2.9 s on this device");
+    expect(firstWordSentence(2940)).toBe("Typical first word about 2.9 s on this device");
+    expect(coldStartSentence(12200)).toBe("First answer after opening the app: 12.2 s, while the model loaded.");
+    expect(coldStartSentence(null)).toBeNull();
     expect(firstWordSentence(null)).toBeNull();
   });
 });
