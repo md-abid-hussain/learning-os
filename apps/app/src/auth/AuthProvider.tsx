@@ -194,7 +194,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             // One tab only: another could reopen what is being deleted, and Firestore's own cache can only be cleared from the last tab.
             if ((await onlyThisTab()) !== true) throw new AuthError("other-tabs");
             // Removing is only safe once everything is in their account, checked now by a fresh upload in this tab, not by the chip.
-            const uploaded = await uploadEverythingNow();
+            const uploaded = await uploadEverythingNow(leaving.uid);
             if (uploaded !== "ok") throw new AuthError(uploaded === "offline" ? "offline" : uploaded === "not-leader" ? "other-tabs" : "unsynced");
             // Group-workspace work and unsent test answers exist only here: removing them would lose them for good.
             const lost = await whatWouldBeLost(leaving.uid);
@@ -202,16 +202,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             // Nothing may reopen their databases while they are deleted: sync stops, the Kernel lets go of its store (and deletes it).
             stopLearnerSync();
             clearSessionState(leaving.uid);
-            const firestore = getServices()?.db;
-            if (firestore) {
-              // Firestore keeps its own copy of their records in this browser: shut it and clear it (the page reloads after).
-              await terminate(firestore);
-              await clearIndexedDbPersistence(firestore).catch(() => undefined);
+            try {
+              const firestore = getServices()?.db;
+              if (firestore) {
+                // Firestore keeps its own copy of their records in this browser: shut it and clear it (the page reloads after).
+                await terminate(firestore);
+                await clearIndexedDbPersistence(firestore).catch(() => undefined);
+              }
+              await removeDeviceData(leaving.uid, db);
+              await signOut(auth);
+            } finally {
+              // Sync is stopped and Firestore shut by now, whatever happened: the page starts again from what is left.
+              location.reload();
             }
-            await removeDeviceData(leaving.uid, db);
-            await signOut(auth);
-            // The page reads the databases it opened at load: start again from a clean one.
-            location.reload();
             return;
           }
           await signOut(auth);

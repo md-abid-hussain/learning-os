@@ -178,14 +178,14 @@ export type UploadCheck = "ok" | "offline" | "not-leader" | "left-behind";
  * set-aside session included) means "not everything is there", so nothing may be removed. Summaries a class has nowhere to
  * go to yet are not the person's work (they are made from it again), so they do not count.
  */
-export async function uploadEverythingNow(): Promise<UploadCheck> {
+export async function uploadEverythingNow(uid: string): Promise<UploadCheck> {
   if (!navigator.onLine) return "offline";
   const entry = running;
-  if (!entry?.controller) return "not-leader";
+  if (!entry?.controller || entry.uid !== uid) return "not-leader";
   entry.last = null;
   await entry.controller.request({ force: true });
   const last = entry.last as RoundOutcome | null;
-  if (!last) return "offline"; // the controller does not run a round offline
+  if (!last) return navigator.onLine ? "left-behind" : "offline"; // no round finished: offline, or the round itself failed
   const summaryProblem = last.result.summaryFailures.some((f) => (f.error as { code?: string } | null)?.code !== "no-workspace");
   return last.result.failedSessions.length === 0 && last.result.downloadError === undefined && !summaryProblem && last.recordsFailed === 0 ? "ok" : "left-behind";
 }
