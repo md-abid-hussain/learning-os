@@ -269,7 +269,7 @@ async function removeLocal(db: LearningOsDB, r: Pick<RemoteRecord, "kind" | "ref
     case "pack":
       await db.packs.delete(r.ref);
       // The unit's saved audio goes with it, so deleted material is not left playable on a shared device.
-      return removePackAudio(r.ref);
+      return removePackAudio(r.ref, db.name);
     case "source":
       await db.sources.delete(r.ref);
       return removeSearchEntry(r.ref, db);
@@ -305,6 +305,8 @@ export interface RecordSyncResult {
   held: number;
   /** Records changed on another device and also here: this device's version wins (last write) and the other one is replaced. */
   replaced: RecordRef[];
+  /** Records the server's readable version replaced edits made here while it was held (after the app was updated): those edits were never sent. */
+  heldReplaced: RecordRef[];
   /** Records too large to sync: they stay on this device only. */
   tooLarge: RecordRef[];
   /** The first error of the round, for the caller's "attention" state. */
@@ -314,7 +316,7 @@ export interface RecordSyncResult {
 /** One round: pull what changed on the server, then push what changed here. Never throws for a single bad record. */
 export async function syncRecords(db: LearningOsDB, uid: string, remote: RecordRemote, options: SyncOptions = {}): Promise<RecordSyncResult> {
   const now = options.now ?? Date.now;
-  const result: RecordSyncResult = { pulled: 0, pushed: 0, failed: 0, skipped: 0, held: 0, replaced: [], tooLarge: [] };
+  const result: RecordSyncResult = { pulled: 0, pushed: 0, failed: 0, skipped: 0, held: 0, replaced: [], heldReplaced: [], tooLarge: [] };
   let state = await getKv<State | null>(STATE_KEY, null, db);
   // Another person's memory of the server is never reused.
   if (!state || state.uid !== uid) state = { uid, cursor: 0, known: {} };
@@ -344,6 +346,7 @@ export async function syncRecords(db: LearningOsDB, uid: string, remote: RecordR
     }
     // A held record that can now be read: the server's version is newer than anything made here while it was held (those edits
     // were made against an older copy and never sent), so it is applied.
+    if (known?.held && (mine ? hashOf(mine.body) !== known.hash : !known.deleted)) result.heldReplaced.push({ kind: r.kind, ref: r.ref });
     const changedHere = known?.held ? false : known ? (mine ? hashOf(mine.body) !== known.hash : !known.deleted) : mine !== undefined;
     if (changedHere) {
       // Edited here too: this device's version is uploaded below with a clock above the server's. The person is told.

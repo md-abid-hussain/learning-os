@@ -13,8 +13,8 @@ import { useStudyDeps, useUid } from "@/features/study/lib/useStudyDeps";
 import { getEnv, runOtherWay, runTask, trackedKernel } from "@/kernel/runtime";
 import { indexMaterial, loadMaterial, pinChoices } from "./material";
 import { buildTurnTask, planTurn, recentHistory, visualTask, type VisualKind } from "./turn";
-import { DEVICE_COULD_NOT, isBadReply, isEcho } from "./echo";
-import { deviceSizedTurn, ranWholeOnDevice } from "./replan";
+import { contextFor, DEVICE_COULD_NOT, isBadReply, isEcho } from "./echo";
+import { deviceSizedTurn, ranWholeOnDevice, retrievesPassages } from "./replan";
 import { cleanSummary, planSummary, summaryKey, summaryTask, uncovered } from "./summary";
 import { voidEvents } from "@/features/study/lib/learner";
 import { isAnswerTurn } from "./verdict";
@@ -55,10 +55,16 @@ export function useTutor(courseId: string | null) {
   const [recorded, setRecorded] = useState<{ messageId: string; items: Noted[] } | null>(null);
   const abort = useRef<AbortController | null>(null);
   const turn = useRef(0);
+  /** Verdicts still running. A slow device verdict finishes after the learner has answered again; only leaving the page ends it. */
+  const verdicts = useRef(new Set<AbortController>());
   // Leaving the page ends whatever is still running for this thread, including a verdict.
   useEffect(() => {
     setRecorded(null);
-    return () => abort.current?.abort();
+    return () => {
+      abort.current?.abort();
+      for (const controller of verdicts.current) controller.abort();
+      verdicts.current.clear();
+    };
   }, [threadId]);
 
   // The mode and the web switch are part of the thread, so they come back when the learner does.
@@ -105,7 +111,7 @@ export function useTutor(courseId: string | null) {
     async (text: string) => {
       const question = text.trim();
       if (!question || pending?.phase === "searching" || pending?.phase === "answering") return;
-      // The previous turn's verdict may still be running: it is over once the learner moves on.
+      // A new message ends the previous turn if it is still running. Its verdict is not part of it: that finishes on its own.
       abort.current?.abort();
       const myTurn = ++turn.current;
       const controller = new AbortController();
@@ -132,7 +138,8 @@ export function useTutor(courseId: string | null) {
         });
         // Whole course for a cloud turn that can take it (no ranking, more accurate for broad questions); a few retrieved passages otherwise.
         let chosen = material.passages;
-        if (plan.shape === "retrieve" || web) {
+        const retrieved = retrievesPassages(plan.shape, mode, web);
+        if (retrieved) {
           const ids = [...material.titles.keys()];
           const hits = await rerankingRetriever(trackedKernel()).search(question, { k: Math.max(plan.passages, 1) || ASK_PASSAGES, scope: { sourceIds: ids }, signal: controller.signal });
           chosen = hits.map((h) => h.passage);
@@ -153,14 +160,12 @@ export function useTutor(courseId: string | null) {
         setPending({ phase: "answering", target: plan.target ?? "cloud", text: "", sources: sent.length });
         const onChunk = (chunk: string) => setPending((p) => (p?.phase === "answering" ? { ...p, text: p.text + chunk } : p));
         let result = await runTask({ ...task, signal: controller.signal }, onChunk);
-        // The first check is against everything sent, so it mostly catches empty, scrap and echo; the last one is against what the answer was really given.
-        const sentText = sent.map((s) => s.passage.text).join(" ");
         if (result.status !== "done") {
           setPending({ phase: "failed", reason: "You are offline and this needs the cloud. Ask again when you are back online." });
           return;
         }
         // The whole course went to the cloud, which could not take it, and the device answered with it: if that answer is unusable, ask the device again with a prompt it can hold (no cloud retry: the cloud already failed).
-        if (ranWholeOnDevice(plan.shape, result.trace.target) && isBadReply(result.text, question, sentText)) {
+        if (ranWholeOnDevice(retrieved ? "retrieve" : "whole", result.trace.target) && isBadReply(result.text, question, contextFor(result.text, sent))) {
           const ids = [...material.titles.keys()];
           const smaller = await deviceSizedTurn({
             turn: { mode, question, courseTitle: course?.title ?? null, weak, web, summary },
@@ -181,7 +186,7 @@ export function useTutor(courseId: string | null) {
           }
         }
         // A reply that only echoes the question (or is empty) is a failed device run: the cloud takes it when the policy allows, otherwise it is not saved as an answer.
-        else if (isBadReply(result.text, question, sentText) && result.trace.target === "device") {
+        else if (isBadReply(result.text, question, contextFor(result.text, sent)) && result.trace.target === "device") {
           const kernel = trackedKernel();
           if (kernel?.canEscalate(task, "invalid-output").escalate) {
             setPending({ phase: "answering", target: "cloud", text: "", sources: sent.length });
@@ -194,7 +199,7 @@ export function useTutor(courseId: string | null) {
             }
           }
         }
-        const unusable = result.trace.target === "device" ? isBadReply(result.text, question, sent.map((s) => s.passage.text).join(" ")) : isEcho(result.text, question);
+        const unusable = result.trace.target === "device" ? isBadReply(result.text, question, contextFor(result.text, sent)) : isEcho(result.text, question);
         if (unusable) {
           setPending({ phase: "failed", reason: DEVICE_COULD_NOT });
           return;
@@ -220,9 +225,15 @@ export function useTutor(courseId: string | null) {
         setPending(null);
         if (isAnswerTurn(mode, history, question) && !controller.signal.aborted) {
           const asked = [...history].reverse().find((m) => m.role === "tutor")?.text ?? "";
-          const noted = await recordVerdicts({ kernel: trackedKernel(), courseId, uid, deps, asked, answer: question, reply: checked.text, signal: controller.signal });
-          // A newer message may have been sent while this ran: the note belongs to the message it was made for.
-          if (noted.length > 0 && turn.current === myTurn) setRecorded({ messageId, items: noted });
+          // Detached: its own controller, ended only when the learner leaves this thread.
+          const own = new AbortController();
+          verdicts.current.add(own);
+          void recordVerdicts({ kernel: trackedKernel(), courseId, uid, deps, asked, answer: question, reply: checked.text, signal: own.signal })
+            .then((noted) => {
+              // A newer message may have been sent while this ran: the note is shown only for the latest turn (the marks are written either way).
+              if (noted.length > 0 && turn.current === myTurn && !own.signal.aborted) setRecorded({ messageId, items: noted });
+            })
+            .finally(() => verdicts.current.delete(own));
         }
         if (!controller.signal.aborted) void summarise(threadId);
       } catch (error) {

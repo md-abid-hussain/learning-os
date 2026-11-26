@@ -35,6 +35,7 @@ export function Component() {
   const titles = useCourseTitles();
   const [query, setQuery] = useState("");
   const [composing, setComposing] = useState(false);
+  const newNote = useRef<HTMLButtonElement>(null);
   const groups = useMemo(() => (notes ? groupNotes(notes, titles, query) : []), [notes, titles, query]);
   const shown = groups.reduce((n, g) => n + g.count, 0);
   const searching = query.trim() !== "";
@@ -49,12 +50,20 @@ export function Component() {
             Only you can see these, not teachers or admins.
           </p>
         </div>
-        <Button size="sm" onClick={() => setComposing(true)} aria-expanded={composing}>
+        <Button ref={newNote} size="sm" onClick={() => setComposing(true)} aria-expanded={composing}>
           <Plus aria-hidden="true" className="size-4" /> New note
         </Button>
       </Reveal>
 
-      {composing && <Composer onDone={() => setComposing(false)} />}
+      {composing && (
+        <Composer
+          onDone={() => {
+            setComposing(false);
+            // The form is gone: focus goes back to the button that opened it, not to the top of the page.
+            requestAnimationFrame(() => newNote.current?.focus());
+          }}
+        />
+      )}
 
       {notes === undefined ? null : notes.length === 0 ? (
         <Empty />

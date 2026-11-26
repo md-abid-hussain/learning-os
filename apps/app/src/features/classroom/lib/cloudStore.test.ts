@@ -1,0 +1,280 @@
+// @vitest-environment node
+import fc from "fast-check";
+import { PackSchema, type Pack } from "@learning-os/schema";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import sample from "../../study/lib/fixtures/sample-math-8.json";
+
+/*
+ * The pack store against a small in-memory Firestore (no emulator): documents by path, atomic batches, transactions that
+ * retry when a document they read changed, a clock, and commits that can be slowed down so they "land later". The emulator
+ * tests in tests/rules cover the real rules; these cover what happens when two publishers or a timeout get in each other's way.
+ */
+interface Ref {
+  path: string;
+  id: string;
+}
+const fake = vi.hoisted(() => {
+  const docs = new Map<string, { data: Record<string, unknown>; rev: number }>();
+  const state = { clock: 1_000_000, yieldMs: 0, txApplyDelay: 0, txAckDelay: 0 };
+  const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+  return { docs, state, sleep };
+});
+
+vi.mock("firebase/firestore", () => {
+  const { docs, state, sleep } = fake;
+  const FIELD_DELETE = { _methodName: "deleteField" };
+  const stamp = () => ({ toMillis: () => state.clock });
+  const ref = (path: string): Ref => ({ path, id: path.split("/").pop()! });
+  const snap = (path: string) => {
+    const row = docs.get(path);
+    return {
+      id: path.split("/").pop()!,
+      ref: ref(path),
+      exists: () => row !== undefined,
+      data: () => (row ? structuredClone(row.data) : undefined),
+      get: (field: string) => row?.data[field],
+    };
+  };
+  const resolve = (value: unknown) => {
+    if (value && typeof value === "object" && (value as { _methodName?: string })._methodName === "serverTimestamp") return stamp();
+    return value;
+  };
+  const write = (path: string, fields: Record<string, unknown>, merge: boolean) => {
+    const prior = docs.get(path);
+    if (merge && !prior) throw Object.assign(new Error("not found"), { code: "not-found" });
+    const next: Record<string, unknown> = merge ? { ...prior!.data } : {};
+    for (const [k, v] of Object.entries(fields)) {
+      if (v === FIELD_DELETE) delete next[k];
+      else next[k] = resolve(v);
+    }
+    docs.set(path, { data: next, rev: (prior?.rev ?? 0) + 1 });
+  };
+  const tick = () => sleep(state.yieldMs);
+  const children = (collectionPath: string) =>
+    [...docs.keys()].filter((p) => p.startsWith(`${collectionPath}/`) && !p.slice(collectionPath.length + 1).includes("/"));
+
+  return {
+    Bytes: { fromUint8Array: (bytes: Uint8Array) => ({ toUint8Array: () => bytes }) },
+    serverTimestamp: () => ({ _methodName: "serverTimestamp" }),
+    deleteField: () => FIELD_DELETE,
+    doc: (parent: { path?: string } | object, ...segments: string[]) => ref([(parent as { path?: string }).path, ...segments].filter(Boolean).join("/")),
+    collection: (parent: { path?: string } | object, ...segments: string[]) => ref([(parent as { path?: string }).path, ...segments].filter(Boolean).join("/")),
+    where: (field: string, op: string, value: unknown) => ({ field, op, value }),
+    query: (col: Ref, ...filters: { field: string; op: string; value: unknown }[]) => ({ ...col, filters }),
+    getDocFromServer: async (r: Ref) => {
+      await tick();
+      return snap(r.path);
+    },
+    getDocsFromServer: async (q: Ref & { filters?: { field: string; value: unknown }[] }) => {
+      await tick();
+      const all = children(q.path).map(snap);
+      return { docs: all.filter((d) => (q.filters ?? []).every((f) => d.get(f.field) === f.value)) };
+    },
+    deleteDoc: async (r: Ref) => {
+      await tick();
+      docs.delete(r.path);
+    },
+    writeBatch: () => {
+      const ops: (() => void)[] = [];
+      return {
+        set: (r: Ref, data: Record<string, unknown>) => (ops.push(() => write(r.path, data, false))),
+        update: (r: Ref, data: Record<string, unknown>) => (ops.push(() => write(r.path, data, true))),
+        delete: (r: Ref) => (ops.push(() => void docs.delete(r.path))),
+        commit: async () => {
+          await sleep(state.yieldMs);
+          for (const op of ops) op();
+        },
+      };
+    },
+    runTransaction: async (_db: unknown, fn: (tx: unknown) => Promise<void>) => {
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        const reads = new Map<string, number>();
+        const ops: (() => void)[] = [];
+          const tx = {
+          get: async (r: Ref) => {
+            await tick();
+            reads.set(r.path, docs.get(r.path)?.rev ?? 0);
+            return snap(r.path);
+          },
+          update: (r: Ref, data: Record<string, unknown>) => (ops.push(() => write(r.path, data, true))),
+        };
+        await fn(tx);
+        // txApplyDelay: the commit lands only after this long. txAckDelay: it lands at once, but the answer comes back late.
+        await sleep(Math.max(state.yieldMs, state.txApplyDelay));
+        if ([...reads].every(([p, rev]) => (docs.get(p)?.rev ?? 0) === rev)) {
+          for (const op of ops) op();
+          await sleep(state.txAckDelay);
+          return;
+        }
+      }
+      throw Object.assign(new Error("aborted"), { code: "aborted" });
+    },
+  };
+});
+
+import { PackStoreError, listRemotePacks, publishPack, versionChecksum, type PackRepository, type PackStoreDeps } from "./cloudStore";
+
+let W = "w1";
+let runNo = 0;
+const freshWorkspace = () => (W = `w${(runNo += 1)}`);
+const packOf = (extra: Partial<Pack> = {}): Pack => PackSchema.parse({ ...sample, ...extra });
+
+function memoryRepo(initial: Pack[] = []) {
+  const rows = new Map<string, { pack: Pack; version: number; origin: "sample" | "cloud" | "local" }>(initial.map((p) => [p.id, { pack: p, version: 1, origin: "local" }]));
+  const calls = { get: 0, list: 0 };
+  const repo: PackRepository = {
+    async get(_w, id) {
+      calls.get += 1;
+      return rows.get(id) ?? null;
+    },
+    async list() {
+      calls.list += 1;
+      return [...rows].map(([packId, r]) => ({ packId, version: r.version, origin: r.origin }));
+    },
+    async save(_w, pack, options) {
+      const p = pack as Pack;
+      rows.set(p.id, { pack: p, version: options?.version ?? 1, origin: options?.origin ?? "local" });
+    },
+    async delete() {},
+  };
+  return { repo, rows, calls };
+}
+
+const depsFor = (uid: string, repo: PackRepository, extra: Partial<PackStoreDeps> = {}): PackStoreDeps => ({ db: {} as never, uid, repo, timeoutMs: 200, now: () => fake.state.clock, ...extra });
+const path = (pack: Pack, ...rest: string[]) => ["workspaces", W, "packs", pack.id, ...rest].join("/");
+
+beforeEach(() => {
+  freshWorkspace();
+  fake.docs.clear();
+  fake.state.clock = 1_000_000;
+  fake.state.txApplyDelay = 0;
+  fake.state.txAckDelay = 0;
+  fake.state.yieldMs = 0;
+});
+
+describe("publishing the same pack from two accounts", () => {
+  it("refuses to clear another publisher's draft while it is fresh, and leaves its chunks alone", async () => {
+    const pack = packOf();
+    const a = memoryRepo([pack]);
+    const b = memoryRepo([pack]);
+    // A's publish has written its draft and chunks but not committed yet.
+    const first = publishPack(depsFor("ann", a.repo), W, pack.id);
+    // Let A write the draft, then run B before A finishes: stop A's final commit by making it slow.
+    await first;
+    // A is done; now simulate a draft left by A at version 2 that B meets.
+    const created = fake.state.clock;
+    fake.docs.set(path(pack, "versions", "2"), { data: { version: 2, status: "draft", createdBy: "ann", createdAt: { toMillis: () => created }, chunkIds: [] }, rev: 1 });
+    fake.docs.set(path(pack, "versions", "2", "chunks", "ann-0"), { data: { checksum: "x" }, rev: 1 });
+    await expect(publishPack(depsFor("bob", b.repo), W, pack.id)).rejects.toMatchObject({ code: "stale" });
+    expect(fake.docs.has(path(pack, "versions", "2", "chunks", "ann-0"))).toBe(true);
+    // Left behind for ten minutes: it is abandoned, and B may clear it.
+    fake.state.clock += 11 * 60_000;
+    await expect(publishPack(depsFor("bob", b.repo), W, pack.id)).resolves.toMatchObject({ version: 2 });
+    expect(fake.docs.has(path(pack, "versions", "2", "chunks", "ann-0"))).toBe(false);
+  });
+
+  it("property: whatever the timing, no published version has chunks that disagree with its checksum, and each number is published once", async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.integer({ min: 0, max: 6 }), fc.integer({ min: 0, max: 6 }), fc.integer({ min: 0, max: 3 }), fc.boolean(), async (delayA, delayB, yieldMs, differentContent) => {
+        freshWorkspace();
+        fake.docs.clear();
+        fake.state.clock = 1_000_000;
+        fake.state.yieldMs = yieldMs;
+        const packA = packOf();
+        const packB = differentContent ? packOf({ title: "Another title for the same pack" }) : packA;
+        const a = memoryRepo([packA]);
+        const b = memoryRepo([packB]);
+        const results = await Promise.allSettled([
+          (async () => {
+            await fake.sleep(delayA);
+            return publishPack(depsFor("ann", a.repo, { timeoutMs: 2000 }), W, packA.id);
+          })(),
+          (async () => {
+            await fake.sleep(delayB);
+            return publishPack(depsFor("bob", b.repo, { timeoutMs: 2000 }), W, packB.id);
+          })(),
+        ]);
+        for (const r of results) if (r.status === "rejected") expect(r.reason).toBeInstanceOf(PackStoreError);
+        const published = [...fake.docs].filter(([p, d]) => /\/versions\/\d+$/.test(p) && d.data.status === "published");
+        const numbers = published.map(([p]) => p.split("/").pop());
+        expect(new Set(numbers).size).toBe(numbers.length);
+        for (const [p, d] of published) {
+          const chunks = [...fake.docs].filter(([c]) => c.startsWith(`${p}/chunks/`));
+          const ids = d.data.chunkIds as string[];
+          const ordered = ids.map((id) => ({ id, checksum: String(fake.docs.get(`${p}/chunks/${id}`)?.data.checksum) }));
+          expect(chunks.length).toBeGreaterThanOrEqual(ids.length);
+          expect(await versionChecksum(ordered)).toBe(d.data.checksum);
+        }
+        // The pack points at a version that is published.
+        const root = fake.docs.get(path(packA));
+        if (root && (root.data.currentVersion as number) > 0) expect(fake.docs.get(path(packA, "versions", String(root.data.currentVersion)))?.data.status).toBe("published");
+      }),
+      { numRuns: 25 },
+    );
+  });
+});
+
+describe("a publish commit that times out", () => {
+  it("adopts the version when the commit landed but the answer was late, and saves it locally", async () => {
+    const pack = packOf();
+    const repo = memoryRepo([pack]);
+    fake.state.txAckDelay = 150;
+    const result = await publishPack(depsFor("ann", repo.repo, { timeoutMs: 60 }), W, pack.id);
+    expect(result).toMatchObject({ version: 1, localSaved: true });
+    expect(fake.docs.get(path(pack, "versions", "1"))?.data.status).toBe("published");
+    expect(repo.rows.get(pack.id)).toMatchObject({ version: 1, origin: "cloud" });
+  });
+
+  it("reports the timeout when the commit has not landed, and the retry removes its own draft and succeeds", async () => {
+    const pack = packOf();
+    const repo = memoryRepo([pack]);
+    fake.state.txApplyDelay = 400;
+    await expect(publishPack(depsFor("ann", repo.repo, { timeoutMs: 60 }), W, pack.id)).rejects.toMatchObject({ code: "offline", timedOut: true });
+    expect(fake.docs.get(path(pack, "versions", "1"))?.data.status).toBe("draft");
+    fake.state.txApplyDelay = 0;
+    await expect(publishPack(depsFor("ann", repo.repo), W, pack.id)).resolves.toMatchObject({ version: 1 });
+    // The first commit lands late: it finds its draft gone or already published, and changes nothing.
+    await fake.sleep(450);
+    expect(fake.docs.get(path(pack, "versions", "1"))?.data.status).toBe("published");
+    expect(fake.docs.get(path(pack))?.data.currentVersion).toBe(1);
+  });
+
+  it("does not adopt a version published by someone else with other content", async () => {
+    const pack = packOf();
+    const repo = memoryRepo([pack]);
+    fake.state.txApplyDelay = 200;
+    setTimeout(() => {
+      fake.docs.set(path(pack, "versions", "1"), { data: { version: 1, status: "published", createdBy: "bob", checksum: "f".repeat(64) }, rev: 99 });
+    }, 20);
+    await expect(publishPack(depsFor("ann", repo.repo, { timeoutMs: 60 }), W, pack.id)).rejects.toBeInstanceOf(PackStoreError);
+  });
+});
+
+describe("the version keeps what the pack was called", () => {
+  it("stores title, level and language in the version", async () => {
+    const pack = packOf();
+    const repo = memoryRepo([pack]);
+    await publishPack(depsFor("ann", repo.repo), W, pack.id);
+    expect(fake.docs.get(path(pack, "versions", "1"))?.data).toMatchObject({ title: pack.title, level: pack.level, language: pack.language });
+  });
+});
+
+describe("listRemotePacks", () => {
+  it("reads the device's packs once, however many are on the server", async () => {
+    const packs = ["p1", "p2", "p3", "p4"].map((id) => packOf({ id }));
+    for (const p of packs) {
+      fake.docs.set(path(p), { data: { title: p.title, level: p.level, currentVersion: 2, visibility: "published" }, rev: 1 });
+    }
+    const repo = memoryRepo([packs[0]!]);
+    repo.rows.set("p1", { pack: packs[0]!, version: 2, origin: "cloud" });
+    const list = await listRemotePacks(depsFor("lena", repo.repo), W);
+    expect(list.map((r) => [r.packId, r.status])).toEqual([
+      ["p1", "current"],
+      ["p2", "new"],
+      ["p3", "new"],
+      ["p4", "new"],
+    ].sort((x, y) => (packs.find((p) => p.id === x[0])!.title.localeCompare(packs.find((p) => p.id === y[0])!.title) || String(x[0]).localeCompare(String(y[0])))));
+    expect(repo.calls.list).toBe(1);
+    expect(repo.calls.get).toBe(0);
+  });
+});

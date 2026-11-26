@@ -370,7 +370,7 @@ service cloud.firestore {
     // v is the version document id (a positive integer without leading zeros).
     function isValidVersion(data, v) {
       return hasRequiredFields(['version', 'status', 'schemaVersion', 'conceptCount', 'questionCount', 'chunkIds', 'conceptIndex', 'createdBy', 'createdAt']) &&
-             hasOnlyAllowedFields(['version', 'status', 'schemaVersion', 'conceptCount', 'questionCount', 'chunkIds', 'conceptIndex', 'checksum', 'publishedAt', 'retiredAt', 'createdBy', 'createdAt']) &&
+             hasOnlyAllowedFields(['version', 'status', 'schemaVersion', 'conceptCount', 'questionCount', 'chunkIds', 'conceptIndex', 'title', 'level', 'language', 'checksum', 'publishedAt', 'retiredAt', 'createdBy', 'createdAt']) &&
              data.version is int && data.version == int(v) &&
              data.schemaVersion == 1 &&
              isBoundedInt(data.conceptCount, 0, 2000) &&
@@ -379,6 +379,9 @@ service cloud.firestore {
              isBoundedList(data.conceptIndex, 2000) &&
              isStr(data.createdBy, 1, 128) &&
              data.createdAt is timestamp &&
+             (!('title' in data) || isStr(data.title, 1, 120)) &&
+             (!('level' in data) || isStr(data.level, 1, 40)) &&
+             (!('language' in data) || isStr(data.language, 2, 16)) &&
              (!('checksum' in data) || isSha256Hex(data.checksum)) &&
              // draft: no publish fields. published: checksum and publishedAt. retired: those plus retiredAt.
              ((data.status == 'draft' && !('publishedAt' in data) && !('retiredAt' in data)) ||
