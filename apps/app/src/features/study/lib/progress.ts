@@ -9,6 +9,7 @@ export interface ProgressPack {
   title: string;
   base: string;
   level: 0 | 1 | 2 | 3 | 4;
+  started: boolean;
   secure: number;
   total: number;
   rows: ConceptRow[];
@@ -44,7 +45,7 @@ export function buildProgress(inputs: readonly TodayInput[], now: number): Progr
   const activity = recentActivity(states, now, 7);
   const packs = inputs.map(({ pack, state }): ProgressPack => {
     const rows = conceptRows(pack, state, now);
-    return { packId: pack.id, title: pack.title, base: `/study/${pack.id}`, level: packLevel(rows), secure: secureCount(rows), total: rows.length, rows, weak: weak(pack, state, rows, now) };
+    return { packId: pack.id, title: pack.title, base: `/study/${pack.id}`, level: packLevel(rows), started: state.eventCount > 0, secure: secureCount(rows), total: rows.length, rows, weak: weak(pack, state, rows, now) };
   });
   const nextDay = now + DAY_MS;
   return {

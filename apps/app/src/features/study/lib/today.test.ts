@@ -9,6 +9,18 @@ const NOW = 1_700_000_000_000;
 const DAY = 86_400_000;
 const input = (events = [] as Parameters<typeof stateFrom>[0]) => ({ pack, state: stateFrom(events) });
 
+describe("buildToday: where to start", () => {
+  it("says 'start here' for a unit nothing has been done in, and 'keep going' once something has, matching the unit's meter", () => {
+    const fresh = buildToday([input()], NOW);
+    expect(fresh.packs[0]).toMatchObject({ started: false, level: 0 });
+    for (const row of fresh.rows.filter((r) => r.kind === "learn")) expect(row.meta).toMatch(/start here/);
+    const begun = buildToday([input([event({ type: "explained", conceptId: "variables-expressions", ts: NOW - DAY })])], NOW);
+    expect(begun.packs[0]!.started).toBe(true);
+    expect(begun.rows[0]!.meta).toMatch(/keep going/);
+    expect(begun.rows[0]!.meta).not.toMatch(/start here/);
+  });
+});
+
 describe("buildToday", () => {
   it("has no activity before anything is studied, so Today stays on its first-run layout", () => {
     const plan = buildToday([input()], NOW);
