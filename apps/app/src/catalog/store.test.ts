@@ -176,4 +176,13 @@ describe("untrusted entries", () => {
     await store.index("S");
     expect(calls).toBe(2);
   });
+
+  it("a read that never answers counts as nothing ready, and is asked again", async () => {
+    let calls = 0;
+    const io = { ...fakeIO().io, get: () => (calls++ === 0 ? new Promise<null>(() => undefined) : Promise.resolve(null)) };
+    const store = createCatalogStore(io, { readTimeoutMs: 20 });
+    expect((await store.index("S")).size).toBe(0);
+    await store.index("S");
+    expect(calls).toBe(2);
+  });
 });

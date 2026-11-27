@@ -11,6 +11,8 @@ const kernelRun = vi.fn();
 /** The study agent: by default it answers without a proposal (so the goal falls back to search and draft). */
 const agentReply = vi.fn(async (_threadId: string) => undefined as unknown);
 vi.mock("@/agent/ask", () => ({ askAgent: vi.fn(async (o: { threadId: string }) => (await agentReply(o.threadId), { threadId: o.threadId })) }));
+const catalogMatch = vi.fn(async (topics: { title: string }[]) => topics.map((t) => (t.title === "PCB" ? { key: "operating-systems~pcb~beginner~en", title: "PCB", exact: true } : null)));
+vi.mock("@/catalog/index", () => ({ getCatalog: () => ({ match: catalogMatch }) }));
 vi.mock("@/jobs/runtime", () => ({ getJobs: () => ({ enqueue }) }));
 vi.mock("@/kernel/runtime", () => ({
   trackedKernel: () => ({ run: kernelRun }),
@@ -256,5 +258,34 @@ describe("from a goal or a link", () => {
     await userEvent.click(screen.getByRole("button", { name: "Make course" }));
     expect((await screen.findByRole("alert")).textContent).toMatch(/could not be read/);
     expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toContain("example.com");
+  });
+});
+
+describe("the topic picker", () => {
+  it("opens a unit to its topics, says which are ready, and saves what the learner picked with the catalog keys", async () => {
+    renderIt();
+    await userEvent.type(screen.getByRole("textbox"), "Operating Systems weeks 1-4 processes scheduling" + String.fromCharCode(10) + "Databases SQL");
+    await readAsSyllabus();
+    await screen.findByText(/Found 2 courses/);
+    const os = screen.getByRole("region", { name: "Operating Systems" });
+    expect(await within(os).findByText("1 ready now")).toBeTruthy();
+    expect(within(os).queryByRole("list", { name: "Topics of Processes" })).toBeNull();
+    await userEvent.click(within(os).getByRole("button", { name: "Show topics of Processes" }));
+    const list = within(os).getByRole("list", { name: "Topics of Processes" });
+    expect(within(list).getByText("Ready now")).toBeTruthy();
+    await userEvent.type(within(os).getByLabelText("Add a topic to Processes"), "Threads{Enter}");
+    expect(await within(list).findByText("Will be written")).toBeTruthy();
+    await userEvent.click(within(list).getByRole("checkbox", { name: "Include Threads" }));
+    expect(within(list).getByText("Left out")).toBeTruthy();
+    await userEvent.click(within(list).getByRole("button", { name: "I know PCB already" }));
+    await userEvent.click(screen.getByRole("button", { name: "Looks right" }));
+    await userEvent.click(screen.getByRole("radio", { name: /Add the courses only/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Add courses" }));
+    await waitFor(async () => expect(await db.courses.count()).toBe(2));
+    const course = (await db.courses.get("c-operating-systems"))!.course!;
+    expect(course.units[0]!.topics).toEqual([
+      { id: "t1", title: "PCB", known: true, catalogKey: "operating-systems~pcb~beginner~en" },
+      { id: expect.stringMatching(/^t-new-/), title: "Threads", included: false },
+    ]);
   });
 });

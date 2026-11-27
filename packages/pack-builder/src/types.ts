@@ -267,4 +267,6 @@ export type BuildEvent =
   | { type: "section"; conceptId: string; title: string; status: SectionRecord["status"]; done: number; total: number }
   | { type: "flag"; flag: Flag }
   | { type: "checkpoint"; state: BuildState }
+  /** After each finished section: a valid pack of the concepts written so far, marked partial, with the ones still to write. */
+  | { type: "partial"; pack: Pack; ready: number; total: number }
   | { type: "paused"; reason: PauseReason };

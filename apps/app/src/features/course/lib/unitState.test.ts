@@ -58,6 +58,12 @@ describe("unitState", () => {
     expect(unitState({ unit: { status: "building" }, build: build(8, 17), jobs: [job("paused")], hasPack: false })).toMatchObject({ phase: "paused", line: "Paused · 8 of 17 ready" });
   });
 
+  it("a building or stopped unit with a partial pack can be opened; a finished one is just ready (C16)", () => {
+    expect(unitState({ unit: { status: "building" }, build: build(8, 17), jobs: [job("running")], hasPack: false, hasPartial: true }).openable).toBe(true);
+    expect(unitState({ unit: { status: "stopped" }, build: build(8, 17), hasPack: false, hasPartial: true })).toMatchObject({ phase: "stopped", openable: true });
+    expect(unitState({ unit: { status: "ready" }, hasPack: true }).openable).toBe(false);
+  });
+
   it("ready with a pack, not built without one, and a failure in plain words", () => {
     expect(unitState({ unit: { status: "ready" }, hasPack: true }).phase).toBe("ready");
     expect(unitState({ unit: { status: "ready" }, hasPack: false }).phase).toBe("not-built");

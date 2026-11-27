@@ -258,6 +258,47 @@ describe("checkpoint and resume", () => {
   });
 });
 
+describe("a progressive pack (C16)", () => {
+  it("hands out a valid partial pack after every finished section, growing to every concept, with the rest named as pending", async () => {
+    const h = setup();
+    const outcome = await h.builder.start({ sources: [textSource()], options: options({ concurrency: 1 }) });
+    const partials = h.events.filter((e): e is Extract<BuildEvent, { type: "partial" }> => e.type === "partial");
+    expect(partials.map((p) => p.ready)).toEqual(TITLES.map((_, i) => i + 1));
+    for (const p of partials) {
+      expect(PackSchema.safeParse(p.pack).success).toBe(true);
+      expect(p.total).toBe(TITLES.length);
+      expect(p.pack.concepts).toHaveLength(p.ready);
+      expect(p.pack.partial?.pending).toHaveLength(p.total - p.ready);
+    }
+    expect(partials[0]!.pack.partial?.pending.map((c) => c.title)).toEqual(TITLES.slice(1));
+    // Concept ids do not change between the partial and the finished pack, so progress made early carries over.
+    expect(partials[0]!.pack.concepts[0]!.id).toBe(outcome.built!.pack.concepts[0]!.id);
+    expect(outcome.built!.pack.partial).toBeUndefined();
+  });
+
+  it("a resumed build hands out what it already has before writing more", async () => {
+    const store = memoryCheckpointStore();
+    const first = setup({}, {}, store);
+    const abort = new AbortController();
+    let sections = 0;
+    const builder = createPackBuilder({
+      kernel: first.kernel,
+      prompts,
+      store,
+      newId: () => "build-r",
+      onEvent: (e) => {
+        if (e.type === "section" && ++sections === 1) abort.abort();
+      },
+    });
+    const paused = await builder.start({ sources: [textSource()], options: options({ concurrency: 1 }), signal: abort.signal });
+    expect(paused.status).toBe("paused");
+    const again = setup({}, {}, store);
+    await again.builder.resume("build-r", [textSource()]);
+    const firstPartial = again.events.find((e) => e.type === "partial") as Extract<BuildEvent, { type: "partial" }>;
+    expect(firstPartial.ready).toBeGreaterThanOrEqual(1);
+  });
+});
+
 describe("waiting for the cloud", () => {
   it("passes the build's onWait to every cloud task so a job can show the wait", async () => {
     const h = harness({}, {});
