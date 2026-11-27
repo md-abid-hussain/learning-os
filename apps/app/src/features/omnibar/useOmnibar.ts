@@ -1,97 +1,80 @@
 import { useCallback, useState } from "react";
 import { useNavigate } from "react-router";
-import { classifyIntent, type Intent } from "@/data/intent";
+import { toast } from "sonner";
+import { useAgent } from "@/agent";
 import { db, setKv } from "@/data/db";
-import { useCourses } from "@/data/hooks";
-import { getRuntimeState, trackedKernel } from "@/kernel/runtime";
-import { useKernelRun } from "@/kernel/useKernelRun";
-import { runStructured } from "@learning-os/kernel";
-import { askTask, importTask, IntentReplySchema, intentTask } from "./engine";
+import { frontDoor } from "@/data/intent";
+import { addFile, addPdf, addPhoto, addUrl } from "@/features/library/lib/sources";
 
-export type OmnibarPhase = "idle" | "classifying" | "preview" | "running";
-
-export interface OmnibarState {
-  phase: OmnibarPhase;
-  text: string;
-  intent: Intent;
-  reason: string;
-  /** Whether the device model helped decide (so the preview can say so). */
-  byDevice: boolean;
-}
-
-const IDLE: OmnibarState = { phase: "idle", text: "", intent: "ask", reason: "", byDevice: false };
-
-/** The key the syllabus flow (P3) reads the pasted text from. */
+/** The key the syllabus flow reads the pasted text from. */
 export const SYLLABUS_DRAFT_KEY = "draft.syllabus";
 
+/** A link typed alone: shown as a card to add, decided in code (no model needed). */
+export interface LinkCard {
+  url: string;
+  added: boolean;
+}
+
 /**
- * The omnibar's behaviour (product-spec §3.1): rules first, the device model only for text the rules cannot place, a
- * preview the learner confirms for anything that is not a plain question, then the work, streamed with its route chip.
+ * The omnibar (plan 3.4, C1): what needs no model is decided in code (a bare link, a dropped file, a long outline); everything
+ * else goes to the study agent, which answers, opens a page or proposes something. Offline the agent hook answers on the
+ * device. Questions are saved as omnibar threads.
  */
 export function useOmnibar() {
-  const [state, setState] = useState<OmnibarState>(IDLE);
-  const run = useKernelRun();
-  const courses = useCourses() ?? [];
+  const agent = useAgent("omnibar", { web: "auto" });
   const navigate = useNavigate();
-
-  const start = useCallback(
-    async (text: string, intent: Intent) => {
-      if (intent === "syllabus") {
-        await setKv(SYLLABUS_DRAFT_KEY, text, db);
-        setState(IDLE);
-        navigate("/course/new");
-        return;
-      }
-      setState((s) => ({ ...s, phase: "running", text, intent }));
-      if (intent === "import") await run.run(importTask(text.trim()));
-      else await run.run(askTask(text, courses, intent === "command"));
-    },
-    [courses, navigate, run],
-  );
+  const [link, setLink] = useState<LinkCard | null>(null);
 
   const submit = useCallback(
     async (raw: string) => {
-      const text = raw.trim();
-      const rules = classifyIntent(text);
-      if (!rules) return;
-      run.reset();
-      if (rules.intent === "ask" && rules.confident) {
-        setState({ phase: "running", text, intent: "ask", reason: rules.reason, byDevice: false });
-        await start(text, "ask");
+      const door = frontDoor(raw);
+      if (!door) return;
+      setLink(null);
+      if (door.kind === "outline") {
+        await setKv(SYLLABUS_DRAFT_KEY, raw.trim(), db);
+        navigate("/course/new");
         return;
       }
-      let intent = rules.intent;
-      let reason = rules.reason;
-      let byDevice = false;
-      if (!rules.confident && getRuntimeState().device === "ready") {
-        setState({ phase: "classifying", text, intent, reason, byDevice });
-        try {
-          const kernel = trackedKernel();
-          const result = kernel ? await runStructured(kernel, intentTask(text), IntentReplySchema, { escalate: false }) : null;
-          if (result?.status === "done") {
-            intent = result.value.intent;
-            reason = "Read on this device";
-            byDevice = true;
-          }
-        } catch {
-          // The model could not place it: the rules' guess stands and the learner can change it in the preview.
-        }
-      }
-      if (intent === "ask" && byDevice) {
-        await start(text, "ask");
+      if (door.kind === "link") {
+        setLink({ url: door.url, added: false });
         return;
       }
-      setState({ phase: "preview", text, intent, reason, byDevice });
+      await agent.ask(raw.trim());
     },
-    [run, start],
+    [agent, navigate],
   );
 
-  const choose = useCallback((intent: Intent) => setState((s) => ({ ...s, intent, reason: "You chose this" })), []);
-  const confirm = useCallback(() => void start(state.text, state.intent), [start, state.intent, state.text]);
-  const reset = useCallback(() => {
-    run.reset();
-    setState(IDLE);
-  }, [run]);
+  const addLink = useCallback(async () => {
+    if (!link) return;
+    try {
+      await addUrl(link.url);
+      setLink({ ...link, added: true });
+      toast.success("Adding to your library");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "That address could not be added.");
+    }
+  }, [link]);
 
-  return { state, answer: run.state, submit, choose, confirm, reset, stop: run.stop };
+  const askAboutLink = useCallback(async () => {
+    if (!link) return;
+    const url = link.url;
+    setLink(null);
+    await agent.ask(`What is on this page, and what should I learn from it? ${url}`);
+  }, [agent, link]);
+
+  /** A file dropped on the box: added to the library like Add source (read on this device where it can be). */
+  const dropFile = useCallback(async (file: File) => {
+    try {
+      const name = file.name.toLowerCase();
+      if (file.type === "application/pdf" || name.endsWith(".pdf")) await addPdf(file);
+      else if (file.type.startsWith("image/")) await addPhoto(file);
+      else if (/\.(txt|md|markdown)$/.test(name) || file.type.startsWith("text/")) await addFile(file);
+      else throw new Error("That kind of file cannot be added yet. Try a PDF, a photo, or a text or Markdown file.");
+      toast.success(`Adding “${file.name}” to your library`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "That file could not be added.");
+    }
+  }, []);
+
+  return { agent, link, submit, addLink, askAboutLink, dismissLink: () => setLink(null), dropFile };
 }

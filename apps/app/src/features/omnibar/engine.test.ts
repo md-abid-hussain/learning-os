@@ -1,44 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { classifyIntent } from "@/data/intent";
+import { frontDoor, looksLikeOutline } from "@/data/intent";
 import type { CourseRow } from "@/data/db";
-import { askTask, courseContext, importTask, IntentReplySchema, intentTask, suggestTask, SUGGESTIONS_SCHEMA } from "./engine";
+import { suggestTask, SUGGESTIONS_SCHEMA } from "./engine";
 
 const course = (over: Partial<CourseRow> = {}): CourseRow => ({ id: "os", title: "Operating Systems", tone: "device", unitIndex: 1, unitCount: 1, unitTitle: "Scheduling", cardsDue: 0, weakConcepts: [], updatedAt: 1, ...over });
 
-describe("rules-first intent", () => {
-  it("is confident about questions, links, commands and outlines", () => {
-    expect(classifyIntent("What is round robin")).toMatchObject({ intent: "ask", confident: true });
-    expect(classifyIntent("round robin?")).toMatchObject({ intent: "ask", confident: true });
-    expect(classifyIntent("https://example.com/a")).toMatchObject({ intent: "import", confident: true });
-    expect(classifyIntent("make me a quiz on trees")).toMatchObject({ intent: "command", confident: true });
+describe("front door", () => {
+  it("decides only what needs no model: a bare link and a long outline", () => {
+    expect(frontDoor("https://example.com/a")).toEqual({ kind: "link", url: "https://example.com/a" });
+    expect(frontDoor("roadmap.sh/qa")).toEqual({ kind: "link", url: "https://roadmap.sh/qa" });
+    expect(frontDoor("Week 1 intro\nWeek 2 processes\nWeek 3 scheduling")).toEqual({ kind: "outline" });
+    expect(frontDoor("   ")).toBeNull();
   });
-  it("is unsure about bare phrases, which go to the device model", () => {
-    expect(classifyIntent("round robin quantum size")).toMatchObject({ intent: "ask", confident: false });
+  it("sends everything else to the agent, including commands and links inside a sentence", () => {
+    for (const text of ["what have I added?", "quiz me on unit 2 of QA", "add roadmap.sh/qa", "make me a plan for the week", "round robin quantum size", "e.g. this"]) expect(frontDoor(text)).toEqual({ kind: "agent" });
+  });
+  it("counts six long lines as an outline", () => {
+    expect(looksLikeOutline(Array.from({ length: 6 }, (_, i) => `Topic ${String.fromCharCode(65 + i)}: ${"x".repeat(60)}`).join("\n"))).toBe(true);
   });
 });
 
-describe("tasks", () => {
-  it("puts the learner's real courses into the answer prompt", () => {
-    const task = askTask("why is the sky blue", [course()]);
-    expect(task.kind).toBe("tutor.turn");
-    expect(task.system).toContain("Operating Systems");
-    expect(courseContext([])).toContain("not added a course");
-  });
-  it("marks a make-something request so the answer does it", () => {
-    expect(askTask("make a quiz", [], true).system).toContain("asked you to make something");
-  });
-  it("reads a link with URL context and adds the scheme", () => {
-    const task = importTask("www.example.com/x");
-    expect(task.urlContext).toBe(true);
-    expect(JSON.stringify(task.parts)).toContain("https://www.example.com/x");
-  });
-  it("classifies on the device only, with a constrained reply", () => {
-    const task = intentTask("round robin quantum size");
-    expect(task.privacy).toBe("device-only");
-    expect(task.maxOutputTokens).toBe(16);
-    expect(IntentReplySchema.safeParse({ intent: "ask" }).success).toBe(true);
-    expect(IntentReplySchema.safeParse({ intent: "poem" }).success).toBe(false);
-  });
+describe("suggestions", () => {
   it("asks for suggestions from the courses' real data, on the device, in the background", () => {
     const now = Date.UTC(2026, 10, 24);
     const task = suggestTask([course({ examAt: now + 9 * 86_400_000, cardsDue: 5 })], now, { os: ["Round robin", "FCFS"] });

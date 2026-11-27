@@ -97,6 +97,7 @@ const KIND_LABEL: Partial<Record<TaskKind, string>> = {
   hint: "Hint",
   grade: "Marking",
   "grade.ink": "Reading handwriting",
+  "live.transcribe": "Live dictation",
   quiz: "Quiz",
   plan: "Plan",
   classify: "Intent",

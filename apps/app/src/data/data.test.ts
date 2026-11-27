@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { LearningOsDB } from "./db";
 import { daysUntil, deriveHome, pickNext } from "./home";
-import { classifyIntent } from "./intent";
 import linear from "../../../../samples/packs/linear-equations-argon.pack.json";
 import linearHydrogen from "../../../../samples/packs/linear-equations-hydrogen.pack.json";
 import gettysburg from "../../../../samples/packs/gettysburg-address-argon.pack.json";
@@ -53,16 +52,6 @@ describe("deriveHome", () => {
     const m = deriveHome([], [], NOW);
     expect(m.next).toBeNull();
     expect(m.suggestions).toEqual([]);
-  });
-});
-
-describe("classifyIntent", () => {
-  it("is null for blank input", () => expect(classifyIntent("   ")).toBeNull());
-  it("detects links, commands, outlines and questions", () => {
-    expect(classifyIntent("https://example.com/lecture")?.intent).toBe("import");
-    expect(classifyIntent("make me a quiz on scheduling")?.intent).toBe("command");
-    expect(classifyIntent("Week 1 intro\nWeek 2 processes\nWeek 3 scheduling")?.intent).toBe("syllabus");
-    expect(classifyIntent("what is round robin?")?.intent).toBe("ask");
   });
 });
 

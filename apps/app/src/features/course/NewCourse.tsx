@@ -1,9 +1,14 @@
 import { runStructured } from "@learning-os/kernel";
 import { buildJobId } from "./lib/jobId";
 import type { FlowBlock } from "@learning-os/schema";
-import { ArrowDown, ArrowUp, Check, ChevronRight, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ChevronRight, ExternalLink, Loader2, Paperclip, Trash2, X } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
+import { askAgent } from "@/agent/ask";
+import { loadCourseDraft } from "@/agent/courseDraft";
+import { createThread, setProposalOutcome, threadMessages, type StoredMessage } from "@/agent/history";
+import { stopRun, useLiveRun } from "@/agent/live";
+import { StepTrace } from "@/agent/ui/StepTrace";
 import { toast } from "sonner";
 import { Reveal, ShimmerLines } from "@/components/fx";
 import { Button } from "@/components/ui/button";
@@ -21,45 +26,92 @@ import { isEnglish } from "@/kernel/tutor/tutorTasks";
 import { detectLanguage, LANGUAGES, languageName } from "@/lib/language";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
-import { estimateTokens, SyllabusDraftSchema, buildRoadmap, syllabusTask, toCourse, toDraftCourses, type DraftCourse } from "./lib/syllabus";
+import { classifyStart, draftFromAgent, estimateTokens, findLinks, goalDraftTask, GoalDraftSchema, goalResearchTask, goalToSyllabus, linkOutline, readLinkTask, SyllabusDraftSchema, buildRoadmap, syllabusTask, toCourse, toDraftCourses, type DraftCourse, type StartInput } from "./lib/syllabus";
 import { saveCourses } from "./lib/store";
-import type { Trace } from "@learning-os/kernel";
+import type { Kernel, Trace } from "@learning-os/kernel";
+
+/** An error whose message is written for the learner. */
+class UserFacing extends Error {}
 
 const FlowView = lazy(() => import("@/visuals/blocks/FlowView"));
 
-type Step = "paste" | "reading" | "review" | "build";
+type Step = "start" | "working" | "review" | "build";
 const STEPS: { id: Step; label: string }[] = [
-  { id: "paste", label: "Paste" },
+  { id: "start", label: "Start" },
   { id: "review", label: "Review" },
   { id: "build", label: "Build" },
 ];
+
+type Kind = StartInput["kind"];
+const KIND_LABEL: Record<Kind, string> = { goal: "Goal", links: "Links", syllabus: "Syllabus" };
+const KIND_HINT: Record<Kind, string> = {
+  goal: "Searches the web and drafts units.",
+  links: "Reads the pages and finds the units.",
+  syllabus: "Finds the units in your text.",
+};
+const EXAMPLES = ["I want to build a multiplayer game in Unreal Engine 5.8", "https://roadmap.sh/qa", "Learn statistics for data science"];
+
+/** One thing the model did while making the draft, shown as it happens. */
+interface WorkStep {
+  id: string;
+  label: string;
+  state: "running" | "done" | "failed";
+}
+
+/** A page the draft rests on (web search sources, or the links that were read). */
+interface DraftSource {
+  uri: string;
+  title?: string;
+}
 
 /** Rough cloud calls to build one unit: the brief, the outline, a section per concept, diagrams. Shown so the choice is honest. */
 const CALLS_PER_UNIT = 15;
 
 const today = () => new Date().toISOString().slice(0, 10);
+const host = (url: string) => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+};
 
 /**
- * Syllabus to course (product-spec 3.2): paste, the model reads it (on the device when it is short and the device is ready,
- * otherwise the cloud), a review where everything is editable beside the roadmap, then one choice about building. Nothing is
+ * New course (agent rework plan 3.4, C5): one box takes a goal, links, a file or a pasted syllabus. A goal is researched on
+ * the web and drafted into units with hours; a link is read and its structure parsed; a syllabus is parsed. Every step shows
+ * as it happens. Then a review where everything is editable beside the roadmap, then one choice about building. Nothing is
  * saved or sent for building until the last button.
  */
 export function NewCourse() {
   useTitle("New course");
   const navigate = useNavigate();
-  const [step, setStep] = useState<Step>("paste");
+  const [params] = useSearchParams();
+  const draftId = params.get("draft");
+  /** The study agent's thread while it researches a goal, for its live steps. */
+  const [agentThread, setAgentThread] = useState<string | null>(null);
+  const agentRun = useLiveRun(agentThread);
+  /** What the agent did (its searches and reads), kept for the review. */
+  const [agentSteps, setAgentSteps] = useState<NonNullable<StoredMessage["steps"]>>([]);
+  const [step, setStep] = useState<Step>("start");
   const [text, setText] = useState("");
+  /** The learner's choice of how to read the box; null follows what the text looks like. */
+  const [kindChoice, setKindChoice] = useState<Kind | null>(null);
   const [error, setError] = useState<string | null>(null);
   /** The last read failed because the cloud did not do it (not because of the text): shown as the shared unreachable state. */
   const [cloudDown, setCloudDown] = useState(false);
   const [trace, setTrace] = useState<Trace | null>(null);
   const [courses, setCourses] = useState<DraftCourse[]>([]);
+  const [sources, setSources] = useState<DraftSource[]>([]);
+  const [work, setWork] = useState<WorkStep[]>([]);
   const [auto, setAuto] = useState(true);
   const [web, setWeb] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const abort = useRef<AbortController | null>(null);
   const [loadingFile, setLoadingFile] = useState(false);
   const [fileProgress, setFileProgress] = useState("");
+
+  const detected = useMemo(() => classifyStart(text), [text]);
+  const kind: Kind = kindChoice ?? detected.kind;
 
   /** A text file, a PDF or a photo of a syllabus becomes text in the box, to be checked before it is read. */
   const loadFile = async (f: File | undefined, input: HTMLInputElement) => {
@@ -76,7 +128,10 @@ export function NewCourse() {
         got = (await readPdf(f, (label) => setFileProgress(`${label}…`), { device: 0, cloud: 0 })).text;
       } else got = await f.text();
       if (!got?.trim()) setError("No readable text was found in that file.");
-      else setText(got.slice(0, 60_000));
+      else {
+        setText(got.slice(0, 60_000));
+        setKindChoice("syllabus");
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "That file could not be read.");
     } finally {
@@ -86,6 +141,19 @@ export function NewCourse() {
   };
   const { allowance } = useRoute();
 
+  // A course the study agent proposed elsewhere (omnibar, Library, Tutor) opens straight in review.
+  useEffect(() => {
+    if (!draftId) return;
+    void loadCourseDraft(draftId).then((d) => {
+      const draft = d ? draftFromAgent(d) : null;
+      if (!d || !draft) return setError("That course draft is no longer on this device. Say what you want to learn instead.");
+      setText(d.goal);
+      setCourses([draft]);
+      setSources(d.citations.flatMap((r) => (r.url ? [{ uri: r.url, title: r.title }] : [])));
+      setStep("review");
+    });
+  }, [draftId]);
+
   // Text sent from the omnibar.
   useEffect(() => {
     void getKv<string>(SYLLABUS_DRAFT_KEY, "").then((v) => {
@@ -93,40 +161,138 @@ export function NewCourse() {
     });
   }, []);
 
-  // While the model reads, the only thing known is how long it has been: show that, not made-up stages.
+  // While the model works, the only thing known is how long it has been and which step it is on.
   useEffect(() => {
-    if (step !== "reading") return;
+    if (step !== "working") return;
     setSeconds(0);
     const started = Date.now();
     const id = setInterval(() => setSeconds(Math.floor((Date.now() - started) / 1000)), 1000);
     return () => clearInterval(id);
   }, [step]);
 
-  const read = async () => {
+  const begin = (id: string, label: string) => setWork((w) => [...w.filter((s) => s.id !== id), { id, label, state: "running" }]);
+  const finish = (id: string, label: string, state: WorkStep["state"] = "done") => setWork((w) => w.map((s) => (s.id === id ? { ...s, label, state } : s)));
+
+  /** The pasted (or read) syllabus text to a draft. */
+  const parse = async (kernel: Kernel, body: string, signal: AbortSignal, label: string): Promise<DraftCourse[] | "queued"> => {
+    begin("parse", label);
+    const result = await runStructured(kernel, { ...syllabusTask(body, today()), signal }, SyllabusDraftSchema);
+    if (result.status === "queued") return "queued";
+    setTrace(result.runs.at(-1)?.trace ?? null);
+    const drafts = toDraftCourses(result.value, { text: body, today: today() });
+    const units = drafts.reduce((n, c) => n + c.units.length, 0);
+    finish("parse", `Found ${units} ${units === 1 ? "unit" : "units"}`);
+    return drafts;
+  };
+
+  /** Each link read with URL context; the pages that could be read become one outline for the parser. */
+  const fromLinks = async (kernel: Kernel, urls: string[], note: string, signal: AbortSignal) => {
+    const read = await Promise.all(
+      urls.map(async (url, i) => {
+        const id = `read-${i}`;
+        begin(id, `Reading ${host(url)}`);
+        try {
+          const result = await kernel.run(readLinkTask(url, signal));
+          const outline = result.status === "done" ? linkOutline(result.text) : null;
+          finish(id, outline ? `Read ${host(url)}` : `Could not read ${host(url)}`, outline ? "done" : "failed");
+          return outline ? { url, outline } : null;
+        } catch (e) {
+          if (signal.aborted) throw e;
+          finish(id, `Could not read ${host(url)}`, "failed");
+          return null;
+        }
+      }),
+    );
+    const pages = read.filter((p): p is { url: string; outline: string } => p !== null);
+    if (pages.length === 0) throw new UserFacing("Those pages could not be read: they may need a sign-in. Paste the syllabus text instead.");
+    setSources(pages.map((p) => ({ uri: p.url })));
+    const body = [note, ...pages.map((p) => `SOURCE ${p.url}\n${p.outline}`)].filter(Boolean).join("\n\n");
+    return parse(kernel, body, signal, "Finding the units");
+  };
+
+  /**
+   * A goal goes to the study agent: it searches the web, reads the official pages and proposes units and topics with
+   * propose_course, citing what it read. Its steps show as they happen. Asking here is the learner's approval to see the
+   * draft, so the proposal opens straight in review (nothing is saved or built until the last button).
+   */
+  const fromAgent = async (goal: string, signal: AbortSignal): Promise<DraftCourse[] | null> => {
+    const thread = await createThread("course", goal, null);
+    setAgentThread(thread.id);
+    const onAbort = () => stopRun(thread.id);
+    signal.addEventListener("abort", onAbort);
+    try {
+      await askAgent({ surface: "course", scope: { web: "auto" }, question: goal, threadId: thread.id });
+    } finally {
+      signal.removeEventListener("abort", onAbort);
+    }
+    if (signal.aborted) throw new Error("stopped");
+    const last = (await threadMessages(thread.id)).filter((m) => m.role === "tutor").at(-1);
+    const proposal = last?.proposals?.find((p) => p.kind === "course");
+    if (!last || !proposal || proposal.kind !== "course") return null;
+    const draft = draftFromAgent(proposal);
+    if (!draft) return null;
+    await setProposalOutcome(last.id, proposal.id, "approved").catch(() => undefined);
+    setSources((last.refs ?? []).flatMap((r) => (r.url ? [{ uri: r.url, title: r.title }] : [])));
+    setAgentSteps(last.steps ?? []);
+    return [draft];
+  };
+
+  /** Without the agent's proposal: Google Search for current, official material, then a drafted course with a level and hours. */
+  const fromGoal = async (kernel: Kernel, goal: string, signal: AbortSignal) => {
+    begin("search", "Searching the web");
+    const research = await kernel.run(goalResearchTask(goal, today(), signal));
+    if (research.status !== "done") return "queued" as const;
+    const found = (research.groundingSources ?? []).filter((s) => /^https:\/\//i.test(s.uri)).slice(0, 12);
+    finish("search", found.length ? `Searched the web: ${found.length} ${found.length === 1 ? "page" : "pages"}` : "Searched the web");
+    setSources(found.map((s) => ({ uri: s.uri, ...(s.title ? { title: s.title } : {}) })));
+    begin("draft", "Drafting units and topics");
+    const result = await runStructured(kernel, goalDraftTask(goal, research.text, today(), signal), GoalDraftSchema);
+    if (result.status === "queued") return "queued" as const;
+    setTrace(result.runs.at(-1)?.trace ?? null);
+    const [draft] = toDraftCourses(goalToSyllabus(result.value), { text: goal, today: today() });
+    if (!draft) throw new Error("empty draft");
+    const units = draft.units.map((u, i) => {
+      const hours = result.value.units[i]?.hours;
+      return hours !== undefined ? { ...u, hours } : u;
+    });
+    finish("draft", `Drafted ${units.length} ${units.length === 1 ? "unit" : "units"}`);
+    return [{ ...draft, units, exams: [], level: result.value.level }];
+  };
+
+  const start = async () => {
     const kernel = trackedKernel();
-    if (!kernel) return setError("AI is not set up in this build, so a syllabus cannot be read yet.");
-    if (text.trim().length < 20) return setError("Paste a bit more: a syllabus, a semester plan or a list of units.");
+    if (!kernel) return setError("AI is not set up in this build, so a course cannot be drafted yet.");
+    const input: StartInput = kind === detected.kind ? detected : kind === "syllabus" ? { kind: "syllabus", text: text.trim() } : kind === "goal" ? { kind: "goal", goal: text.trim() } : { kind: "links", urls: findLinks(text), note: "" };
+    if (input.kind === "links" && input.urls.length === 0) return setError("No web address was found in the box.");
+    if (text.trim().length < (input.kind === "syllabus" ? 20 : 8)) return setError(input.kind === "syllabus" ? "Paste a bit more: a syllabus, a semester plan or a list of units." : "Say a bit more about what you want to learn.");
     setError(null);
     setCloudDown(false);
-    setStep("reading");
+    setWork([]);
+    setSources([]);
+    setTrace(null);
+    setAgentThread(null);
+    setAgentSteps([]);
+    setStep("working");
     const controller = new AbortController();
     abort.current = controller;
     try {
-      const result = await runStructured(kernel, { ...syllabusTask(text, today()), signal: controller.signal }, SyllabusDraftSchema);
-      if (result.status === "queued") {
-        setError("You are offline and this needs the cloud. It was saved: try again when you are back online.");
-        return setStep("paste");
+      const drafts =
+        input.kind === "goal" ? ((await fromAgent(input.goal, controller.signal)) ?? (await fromGoal(kernel, input.goal, controller.signal))) : input.kind === "links" ? await fromLinks(kernel, input.urls, input.note, controller.signal) : await parse(kernel, input.text, controller.signal, "Reading your syllabus");
+      if (drafts === "queued") {
+        setError("You are offline and this needs the cloud. Try again when you are back online.");
+        return setStep("start");
       }
-      setTrace(result.runs.at(-1)?.trace ?? null);
-      setCourses(toDraftCourses(result.value, { text, today: today() }));
+      setCourses(drafts);
       setStep("review");
     } catch (e) {
-      if (controller.signal.aborted) return setStep("paste");
-      console.warn("syllabus.parse failed", e, (e as { issues?: unknown; text?: unknown })?.issues ?? "", String((e as { rawText?: unknown })?.rawText ?? "").slice(0, 400));
-      const down = e instanceof Error && (/OFFLINE|CLOUD_LIMIT|NEEDS/.test(e.message) || isCloudRefusal(e.message));
+      if (controller.signal.aborted) return setStep("start");
+      setWork((w) => w.map((s) => (s.state === "running" ? { ...s, state: "failed" } : s)));
+      console.warn("new course draft failed", e, (e as { issues?: unknown })?.issues ?? "", String((e as { rawText?: unknown })?.rawText ?? "").slice(0, 400));
+      const message = e instanceof Error ? e.message : "";
+      const down = !(e instanceof UserFacing) && (/OFFLINE|CLOUD_LIMIT|NEEDS/.test(message) || isCloudRefusal(message));
       setCloudDown(down);
-      setError(down ? null : "The text could not be turned into a course. Try pasting just the part with the units, or in a plainer layout.");
-      setStep("paste");
+      setError(down ? null : e instanceof UserFacing ? e.message : input.kind === "goal" ? "A course could not be drafted for that goal. Try saying it another way." : "The text could not be turned into a course. Try pasting just the part with the units, or in a plainer layout.");
+      setStep("start");
     }
   };
 
@@ -148,7 +314,8 @@ export function NewCourse() {
   };
 
   const totalUnits = courses.reduce((n, c) => n + c.units.length, 0);
-  const index = STEPS.findIndex((s) => s.id === (step === "reading" ? "paste" : step));
+  const index = STEPS.findIndex((s) => s.id === (step === "working" ? "start" : step));
+  const onDevice = kind === "syllabus" && getRuntimeState().device === "ready" && estimateTokens(text) <= 3000 && isEnglish(detectLanguage(text));
 
   return (
     <div className="flex flex-col gap-8">
@@ -164,49 +331,91 @@ export function NewCourse() {
         </ol>
       </Reveal>
 
-      {step === "paste" && (
-        <Reveal className="flex max-w-[860px] flex-col gap-4">
-          <label className="flex flex-col gap-2 text-small text-ink-2">
-            Paste your syllabus, semester plan or list of units
+      {step === "start" && (
+        <Reveal className="flex max-w-[760px] flex-col gap-3">
+          <label htmlFor="new-course-box" className="text-small text-ink-2">
+            What do you want to learn?
+          </label>
+          <div className="flex flex-col rounded-card border border-line bg-surface focus-within:border-ink">
             <textarea
+              id="new-course-box"
               value={text}
               onChange={(e) => setText(e.target.value)}
-              rows={14}
-              placeholder={"Operating Systems\nWeek 1-2: Processes and threads\nWeek 3: CPU scheduling ..."}
-              className="resize-y rounded-card border border-line bg-surface p-4 text-body text-ink"
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void start();
+              }}
+              rows={6}
+              placeholder={"A goal, a link to a syllabus or roadmap, or the syllabus itself.\nFor example: I want to build a multiplayer game in Unreal Engine 5.8"}
+              className="resize-y rounded-t-card bg-transparent p-4 text-body text-ink outline-none"
             />
-          </label>
-          <div className="flex flex-wrap items-center gap-3">
-            <Button onClick={() => void read()} disabled={text.trim().length < 20}>
-              Read it
-            </Button>
-            <label className={cn("inline-flex h-11 cursor-pointer items-center rounded-control border border-line px-4 text-small hover:bg-surface-2", loadingFile && "pointer-events-none opacity-60")}>
-              {loadingFile ? fileProgress || "Reading…" : "Or choose a file or photo"}
-              <input type="file" accept=".txt,.md,.pdf,text/plain,application/pdf,image/*" className="sr-only" onChange={(e) => void loadFile(e.target.files?.[0], e.target)} />
-            </label>
-            <span className="text-small text-ink-2">
-              {!isEnglish(detectLanguage(text)) ? `Written in ${languageName(detectLanguage(text))}: read in the cloud, because on-device reading is in English.` : getRuntimeState().device === "ready" && estimateTokens(text) <= 3000 ? "Short enough to read on this device." : "Longer text is read in the cloud."}
-            </span>
+            <div className="flex flex-wrap items-center gap-2 border-t border-line px-3 py-2">
+              <div role="radiogroup" aria-label="Read as" className="flex items-center gap-1">
+                {(["goal", "links", "syllabus"] as const).map((k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    role="radio"
+                    aria-checked={kind === k}
+                    onClick={() => setKindChoice(k === detected.kind ? null : k)}
+                    className={cn("h-8 rounded-full px-3 text-caption font-medium transition-colors pointer-coarse:h-11", kind === k ? "bg-ink text-paper" : "text-ink-2 hover:bg-surface-2")}
+                  >
+                    {KIND_LABEL[k]}
+                  </button>
+                ))}
+              </div>
+              <span className="hidden text-caption text-ink-2 sm:inline">{text.trim() ? KIND_HINT[kind] : "Picked from what you type."}</span>
+              <label className={cn("ml-auto inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-caption text-ink-2 hover:bg-surface-2 pointer-coarse:h-11", loadingFile && "pointer-events-none opacity-60")}>
+                <Paperclip aria-hidden="true" className="size-3.5" />
+                {loadingFile ? fileProgress || "Reading…" : "File"}
+                <input type="file" aria-label="Add a file or photo" accept=".txt,.md,.pdf,text/plain,application/pdf,image/*" className="sr-only" onChange={(e) => void loadFile(e.target.files?.[0], e.target)} />
+              </label>
+              <Button size="sm" onClick={() => void start()} disabled={text.trim().length < 8}>
+                Make course
+              </Button>
+            </div>
           </div>
+          {!text.trim() && (
+            <div className="flex flex-wrap items-center gap-2" aria-label="Examples">
+              {EXAMPLES.map((ex) => (
+                <button key={ex} type="button" onClick={() => setText(ex)} className="rounded-full border border-line px-3 py-1 text-caption text-ink-2 hover:bg-surface-2 hover:text-ink">
+                  {ex.replace(/^https:\/\//, "")}
+                </button>
+              ))}
+            </div>
+          )}
+          {text.trim() && kind === "syllabus" && (
+            <p className="text-caption text-ink-2">
+              {!isEnglish(detectLanguage(text)) ? `Written in ${languageName(detectLanguage(text))}: read in the cloud, because on-device reading is in English.` : onDevice ? "Short enough to read on this device." : "Longer text is read in the cloud."}
+            </p>
+          )}
           {error && (
             <p role="alert" className="text-small text-danger">
               {error}
             </p>
           )}
-          {cloudDown && <CloudUnreachable works="Your text is kept here. Come back to it when the cloud is reachable." onRetry={() => void read()} />}
+          {cloudDown && <CloudUnreachable works="Your text is kept here. Come back to it when the cloud is reachable." onRetry={() => void start()} />}
         </Reveal>
       )}
 
-      {step === "reading" && (
-        <Reveal className="flex max-w-[560px] flex-col gap-4" aria-label="Reading">
-          <p role="status" className="flex items-baseline gap-3 text-body">
-            Reading your syllabus
+      {step === "working" && (
+        <Reveal className="flex max-w-[560px] flex-col gap-4" aria-label="Working">
+          <p className="flex items-baseline gap-3 text-body">
+            {kind === "goal" ? "Researching your goal" : kind === "links" ? "Reading your links" : "Reading your syllabus"}
             <span className="font-mono text-mono text-ink-2" aria-hidden="true">
               {seconds} s
             </span>
-            <span className="text-small text-ink-2">{getRuntimeState().device === "ready" && estimateTokens(text) <= 3000 && isEnglish(detectLanguage(text)) ? "On this device" : "In the cloud"}</span>
+            <span className="text-small text-ink-2">{onDevice ? "On this device" : "In the cloud"}</span>
           </p>
-          <ShimmerLines lines={4} />
+          {agentRun && <StepTrace live={agentRun.steps} />}
+          <ol role="status" aria-live="polite" className="flex flex-col gap-2">
+            {work.map((s) => (
+              <li key={s.id} className="flex items-center gap-2 text-small">
+                {s.state === "running" ? <Loader2 aria-hidden="true" className="size-4 animate-spin text-ink-2" /> : s.state === "done" ? <Check aria-hidden="true" className="size-4 text-success" /> : <X aria-hidden="true" className="size-4 text-danger" />}
+                <span className={s.state === "running" ? "text-ink" : "text-ink-2"}>{s.label}</span>
+              </li>
+            ))}
+          </ol>
+          <ShimmerLines lines={3} />
           <Button variant="outline" className="self-start" onClick={() => abort.current?.abort()}>
             Cancel
           </Button>
@@ -214,13 +423,23 @@ export function NewCourse() {
       )}
 
       {step === "review" && (
-        <Reveal className="flex flex-col gap-8">
+        <Reveal className="flex flex-col gap-6">
           <div className="flex flex-wrap items-center gap-3">
             <p className="text-body text-ink-2">
               Found {courses.length} {courses.length === 1 ? "course" : "courses"} and {totalUnits} {totalUnits === 1 ? "unit" : "units"}. Change anything that is wrong.
             </p>
             {trace && <ResultChip trace={trace} />}
           </div>
+          {sources.length > 0 && <SourceList sources={sources} />}
+          {agentSteps.length > 0 && (
+            <details className="group max-w-[760px]">
+              <summary className="flex cursor-pointer list-none items-center gap-1.5 text-small text-ink-2 [&::-webkit-details-marker]:hidden">
+                <ChevronRight aria-hidden="true" className="size-3.5 transition-transform group-open:rotate-90" />
+                How it was researched
+              </summary>
+              <StepTrace steps={agentSteps} className="mt-2" />
+            </details>
+          )}
           {courses.map((course, ci) => (
             <CourseReview key={course.id} course={course} onChange={(next) => setCourses((all) => all.map((c, i) => (i === ci ? next : c)))} onRemove={() => setCourses((all) => all.filter((_, i) => i !== ci))} />
           ))}
@@ -228,7 +447,7 @@ export function NewCourse() {
             <Button onClick={() => setStep("build")} disabled={courses.length === 0 || courses.some((c) => c.units.length === 0)}>
               Looks right
             </Button>
-            <Button variant="ghost" onClick={() => setStep("paste")}>
+            <Button variant="ghost" onClick={() => setStep("start")}>
               Back
             </Button>
           </div>
@@ -311,7 +530,7 @@ function CourseReview({ course, onChange, onRemove }: { course: DraftCourse; onC
                 <div className="min-w-0 basis-[calc(100%-2rem)] sm:flex-1 sm:basis-0">
                   <input aria-label={`Unit ${i + 1} title`} value={u.title} onChange={(e) => rename(i, e.target.value)} maxLength={120} className="h-9 w-full rounded border border-transparent bg-transparent px-1.5 text-body hover:border-line focus:border-ink pointer-coarse:h-11" />
                   <div className="px-1.5 text-caption text-ink-2">
-                    {[u.weeks, u.topics.length ? `${u.topics.length} ${u.topics.length === 1 ? "topic" : "topics"}` : null, (course.deps[u.id] ?? []).length ? "builds on earlier units" : null].filter(Boolean).join(" · ") || "No topics listed"}
+                    {[u.weeks, u.hours ? `about ${Math.round(u.hours)} h` : null, u.topics.length ? `${u.topics.length} ${u.topics.length === 1 ? "topic" : "topics"}` : null, (course.deps[u.id] ?? []).length ? "builds on earlier units" : null].filter(Boolean).join(" · ") || "No topics listed"}
                   </div>
                 </div>
                 <div className="ml-auto flex items-center">
@@ -345,6 +564,18 @@ function CourseReview({ course, onChange, onRemove }: { course: DraftCourse; onC
             {!isEnglish(course.language) && <span className="text-caption">Uses the cloud</span>}
           </label>
           <label className="flex items-center gap-3 text-small text-ink-2">
+            Level
+            <select
+              value={course.level ?? "beginner"}
+              onChange={(e) => onChange({ ...course, level: e.target.value as NonNullable<DraftCourse["level"]> })}
+              className="h-10 rounded-control border border-line bg-paper px-3 text-ink pointer-coarse:h-11"
+            >
+              <option value="beginner">Beginner</option>
+              <option value="intermediate">Intermediate</option>
+              <option value="advanced">Advanced</option>
+            </select>
+          </label>
+          <label className="flex items-center gap-3 text-small text-ink-2">
             Exam date
             <input
               type="date"
@@ -372,6 +603,28 @@ function CourseReview({ course, onChange, onRemove }: { course: DraftCourse; onC
         </details>
       </div>
     </section>
+  );
+}
+
+/** The pages a draft rests on, collapsed behind a count, each a link that opens in a new tab. */
+function SourceList({ sources }: { sources: DraftSource[] }) {
+  return (
+    <details className="group max-w-[760px]">
+      <summary className="flex cursor-pointer list-none items-center gap-1.5 text-small text-ink-2 [&::-webkit-details-marker]:hidden">
+        <ChevronRight aria-hidden="true" className="size-3.5 transition-transform group-open:rotate-90" />
+        Based on {sources.length} {sources.length === 1 ? "page" : "pages"}
+      </summary>
+      <ul className="mt-2 flex flex-wrap gap-2">
+        {sources.map((s) => (
+          <li key={s.uri}>
+            <a href={s.uri} target="_blank" rel="noreferrer noopener" className="inline-flex max-w-[280px] items-center gap-1.5 rounded-full border border-line px-3 py-1 text-caption text-ink-2 hover:bg-surface-2 hover:text-ink">
+              <span className="truncate">{s.title || host(s.uri)}</span>
+              <ExternalLink aria-hidden="true" className="size-3 shrink-0" />
+            </a>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 
