@@ -276,6 +276,9 @@ export interface AudioOutput {
   base64: string;
 }
 
+/** "low": for tasks that write long text from material they are given and need no reasoning. Unset: the model decides. ("minimal" is not offered: gemini-4-hydrogen rejects it with a 400.) */
+export type ThinkingEffort = "low";
+
 export interface GenerateRequest {
   mode: InferenceMode;
   modelClass: ModelClass;
@@ -294,6 +297,8 @@ export interface GenerateRequest {
   /** Let the model read URLs (cloud only). */
   urlContext?: boolean;
   maxOutputTokens?: number;
+  /** How hard the cloud model may think before it answers (cloud only; the device has no such setting). */
+  thinking?: ThinkingEffort;
   /** Set for a text-to-speech request (model class `tts`). */
   speech?: SpeechSpec;
   /** On-device sampling. Chosen by the Kernel (default "most-predictable"). */
