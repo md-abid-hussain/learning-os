@@ -69,8 +69,14 @@ export function Component() {
   const { view, already } = load.value;
   const problem = inviteProblem(view, Date.now());
 
+  // A new account is signed in a moment before the page has it as the person (a click then used to do nothing at all).
+  const ready = Boolean(db && person.uid && !person.isAnonymous);
+
   async function join() {
-    if (!db || !invite) return;
+    if (!db || !invite || !ready) {
+      setError("Your account is not ready yet. Wait a moment, then try again.");
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -109,8 +115,8 @@ export function Component() {
         </div>
       ) : (
         <div>
-          <Button onClick={() => void join()} disabled={busy}>
-            {busy ? "Joining" : "Join the class"}
+          <Button onClick={() => void join()} disabled={busy || !ready}>
+            {busy ? "Joining" : ready ? "Join the class" : "Getting your account ready…"}
           </Button>
         </div>
       ))}
