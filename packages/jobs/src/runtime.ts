@@ -169,7 +169,7 @@ export function createJobRuntime(options: RuntimeOptions): JobRuntime {
           // The attempt was not the job's fault: give it back and wait for the connection.
           heldOffline.add(job.id);
           await save({ ...current, state: "queued", attempts: Math.max(0, current.attempts - 1), error: message });
-        } else if (!(error instanceof NoRetryError) && current.attempts < maxAttempts) {
+        } else if (!(error instanceof NoRetryError || (error as Error | undefined)?.name === "NoRetryError") && current.attempts < maxAttempts) {
           notBefore.set(job.id, now() + backoff(current.attempts));
           await save({ ...current, state: "queued", error: message });
         } else {

@@ -13,11 +13,11 @@ import { readSource } from "./handlers";
 import { addPhoto, addPdf, deleteSource, importFileKey } from "./sources";
 import { ReadError } from "./read";
 
-function ctx(params: Record<string, unknown>) {
+function ctx(params: Record<string, unknown>, attempts = 1) {
   const children: unknown[] = [];
   const reports: string[] = [];
   const c: JobContext = {
-    job: { id: "j1", kind: "source.read", params, state: "running", progress: { done: 0, total: 0, label: "" }, where: "auto", attempts: 1, createdAt: 1, updatedAt: 1 } as Job,
+    job: { id: "j1", kind: "source.read", params, state: "running", progress: { done: 0, total: 0, label: "" }, where: "auto", attempts, createdAt: 1, updatedAt: 1 } as Job,
     signal: new AbortController().signal,
     report: (p) => void reports.push(p.label ?? ""),
     checkpoint: async () => {},
@@ -80,7 +80,10 @@ describe("the source.read job", () => {
     const source = await addPhoto(photoFile());
     read.preparePhoto.mockResolvedValue({ mimeType: "image/jpeg", base64: "AAAA" });
     read.readImage.mockRejectedValue(new ReadError("Reading an image needs the on-device model or the cloud, and neither can take it right now."));
+    // While the job will try again the source is not called failed; on the last attempt it is.
     await expect(readSource(ctx({ sourceId: source.id, how: "photo" }).c)).rejects.toThrow(/neither can take it/);
+    expect((await db.sources.get(source.id))?.status).toBe("pending");
+    await expect(readSource(ctx({ sourceId: source.id, how: "photo" }, 3).c)).rejects.toThrow(/neither can take it/);
     expect((await db.sources.get(source.id))?.status).toBe("failed");
     expect(await getKv(importFileKey(source.id), null)).not.toBeNull();
     expect(waits.publishJobWait).toHaveBeenLastCalledWith("j1", undefined);

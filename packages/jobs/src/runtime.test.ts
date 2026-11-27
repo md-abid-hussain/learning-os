@@ -247,6 +247,28 @@ describe("a failure that retrying cannot fix", () => {
   });
 });
 
+describe("a NoRetryError while offline", () => {
+  it("is held for the connection like any other failure, never lost", async () => {
+    let online = false;
+    let calls = 0;
+    const { rt } = make({ isOffline: () => !online });
+    rt.register("source.ingest", async () => {
+      calls += 1;
+      if (!online) throw new NoRetryError("Failed to fetch");
+      return "ok";
+    });
+    rt.start();
+    const job = await rt.enqueue({ kind: "source.ingest" });
+    await rt.idle();
+    expect(await rt.get(job.id)).toMatchObject({ state: "queued", attempts: 0 });
+    online = true;
+    await rt.resumeOffline();
+    await rt.idle();
+    expect(calls).toBe(2);
+    expect((await rt.get(job.id))!.state).toBe("done");
+  });
+});
+
 describe("jobs that fail only for lack of a connection", () => {
   it("are held without spending attempts, and run once when the connection returns", async () => {
     let online = false;
