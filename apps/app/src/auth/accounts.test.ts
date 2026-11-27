@@ -477,20 +477,104 @@ describe("a guest whose only work is outside the main tables", () => {
     localStorage.clear();
   });
 
-  it("moves drafts and drawings to the account's keys, and does not overwrite one the account already has", () => {
+  const drawing = (...ids: number[]) => JSON.stringify({ v: 1, width: 100, height: 50, strokes: ids.map((id) => ({ id, points: [{ x: id, y: id, p: 0.5 }] })) });
+
+  it("moves drafts, drawings and a test attempt's drawings to the account's keys", () => {
     localStorage.clear();
-    localStorage.setItem("learningOs.ink.v2.g-mv.pk.q1", "guest drawing");
-    localStorage.setItem("learningOs.ink.v2.g-mv.pk.q2", "guest drawing 2");
-    localStorage.setItem("learningOs.ink.v2.acct-mv.pk.q2", "account drawing");
-    expect(moveGuestWorkKeys("g-mv", "acct-mv")).toBe(2);
-    expect(localStorage.getItem("learningOs.ink.v2.acct-mv.pk.q1")).toBe("guest drawing");
-    expect(localStorage.getItem("learningOs.ink.v2.acct-mv.pk.q2")).toBe("account drawing");
+    localStorage.setItem("learningOs.ink.v2.g-mv.pk.q1", drawing(1));
+    localStorage.setItem("learningOs.teachback.v2.g-mv.pk.c1", "guest draft");
+    localStorage.setItem("learningOs.ink.v1.test.t1~g-mv.q9", drawing(1, 2));
+    expect(guestWorkKeys("g-mv")).toHaveLength(3);
+    expect(moveGuestWorkKeys("g-mv", "acct-mv")).toBe(3);
+    expect(localStorage.getItem("learningOs.ink.v2.acct-mv.pk.q1")).toBe(drawing(1));
+    expect(localStorage.getItem("learningOs.teachback.v2.acct-mv.pk.c1")).toBe("guest draft");
+    expect(localStorage.getItem("learningOs.ink.v1.test.t1~acct-mv.q9")).toBe(drawing(1, 2));
+    expect(guestWorkKeys("g-mv")).toEqual([]);
+    localStorage.clear();
+  });
+
+  it("when the account has a draft or drawing under the same key, keeps both: the strokes of both, the texts of both", () => {
+    localStorage.clear();
+    localStorage.setItem("learningOs.ink.v2.g-mv.pk.q2", drawing(1, 2));
+    localStorage.setItem("learningOs.ink.v2.acct-mv.pk.q2", drawing(1, 5));
+    localStorage.setItem("learningOs.teachback.v2.g-mv.pk.c2", "from the guest");
+    localStorage.setItem("learningOs.teachback.v2.acct-mv.pk.c2", "from the account");
+    localStorage.setItem("learningOs.teachback.v2.g-mv.pk.c3", "same");
+    localStorage.setItem("learningOs.teachback.v2.acct-mv.pk.c3", "same");
+    moveGuestWorkKeys("g-mv", "acct-mv");
+    const merged = JSON.parse(localStorage.getItem("learningOs.ink.v2.acct-mv.pk.q2")!) as { strokes: { id: number }[] };
+    expect(merged.strokes).toHaveLength(4);
+    expect(new Set(merged.strokes.map((x) => x.id)).size).toBe(4); // no two strokes share an id
+    expect(localStorage.getItem("learningOs.teachback.v2.acct-mv.pk.c2")).toBe("from the account\n\nfrom the guest");
+    expect(localStorage.getItem("learningOs.teachback.v2.acct-mv.pk.c3")).toBe("same");
     expect(guestWorkKeys("g-mv")).toEqual([]);
     localStorage.clear();
   });
 });
 
 describe("Yes also brings the guest's saved audio and drafts", () => {
+  async function guestWithAudio(guestName: string, guestUid: string) {
+    const guest = new LearningOsDB(guestName);
+    setDeviceOwner({ uid: guestUid, guest: true }, guestName);
+    await guest.notes.put({ id: `n-${guestUid}`, source: "highlight", text: "", quote: "kept", createdAt: 1, updatedAt: 1 });
+    const audio = new Dexie(`${guestName}-audio`);
+    audio.version(1).stores({ lessons: "key, [workspaceId+packId]", files: "key" });
+    await audio.table("lessons").put({ key: "w~p~guest", workspaceId: "w", packId: "p", lessonId: "guest" });
+    await audio.table("files").put({ key: "w~p~guest", file: new Uint8Array([9]) });
+    audio.close();
+    return guest;
+  }
+
+  it("copies into an account audio database that already exists, keeping what it holds", async () => {
+    localStorage.clear();
+    const guest = await guestWithAudio("t-guest-yes2", "g-yes2");
+    const own = new Dexie(`${dbNameFor("acct-yes2")}-audio`);
+    own.version(1).stores({ lessons: "key, [workspaceId+packId]", files: "key" });
+    await own.table("lessons").put({ key: "w~p~own", workspaceId: "w", packId: "p", lessonId: "own" });
+    own.close();
+    await reconcileDevice({ uid: "acct-yes2", isAnonymous: false }, guest);
+    const target = new Dexie(`${dbNameFor("acct-yes2")}-audio`);
+    await target.open();
+    expect((await target.table("lessons").toArray()).map((r) => r.lessonId).sort()).toEqual(["guest", "own"]);
+    target.close();
+    await Dexie.delete(`${dbNameFor("acct-yes2")}-audio`);
+    await new LearningOsDB(dbNameFor("acct-yes2")).delete();
+    await learnerStorage("acct-yes2").db.delete();
+  });
+
+  it("a copy that fails leaves the guest's work where it is, and the retry completes it", async () => {
+    localStorage.clear();
+    const guest = await guestWithAudio("t-guest-yes3", "g-yes3");
+    localStorage.setItem("learningOs.teachback.v2.g-yes3.pk.c1", "draft");
+    const original = IDBObjectStore.prototype.put;
+    let fail = true;
+    IDBObjectStore.prototype.put = function (...args: Parameters<typeof original>) {
+      if (fail && this.transaction?.db.name === `${dbNameFor("acct-yes3")}-audio`) throw new DOMException("disk full", "QuotaExceededError");
+      return original.apply(this, args);
+    };
+    try {
+      await expect(reconcileDevice({ uid: "acct-yes3", isAnonymous: false }, guest)).rejects.toBeDefined();
+      // Nothing of the guest's is gone: the audio, the draft, the notes, the owner.
+      expect((await indexedDB.databases()).map((d) => d.name)).toContain("t-guest-yes3-audio");
+      expect(localStorage.getItem("learningOs.teachback.v2.g-yes3.pk.c1")).toBe("draft");
+      expect(deviceOwner()).toEqual({ uid: "g-yes3", guest: true });
+      expect(await guest.notes.count()).toBe(1);
+      fail = false;
+      const result = await reconcileDevice({ uid: "acct-yes3", isAnonymous: false }, guest);
+      expect(result).toEqual({ change: "switched", copied: true });
+      const target = new Dexie(`${dbNameFor("acct-yes3")}-audio`);
+      await target.open();
+      expect(await target.table("lessons").count()).toBe(1);
+      target.close();
+      expect(localStorage.getItem("learningOs.teachback.v2.acct-yes3.pk.c1")).toBe("draft");
+    } finally {
+      IDBObjectStore.prototype.put = original;
+      await Dexie.delete(`${dbNameFor("acct-yes3")}-audio`);
+      await new LearningOsDB(dbNameFor("acct-yes3")).delete();
+      await learnerStorage("acct-yes3").db.delete();
+    }
+  });
+
   it("copies the audio overview and re-files the draft under the account", async () => {
     localStorage.clear();
     const guestName = "t-guest-yes";

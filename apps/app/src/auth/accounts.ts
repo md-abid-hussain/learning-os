@@ -5,6 +5,7 @@ import { dbNameForUid, deviceOwner, forgetDb, setDeviceOwner, uidOfDb, type Devi
 import { getExamStore } from "@/features/classroom/exam/local";
 import { forgetLearnerStorage, learnerStorage } from "@/features/study/lib/store";
 import { sampleIds } from "@/data/seed";
+import { MAX_STROKES, nextStrokeId, parseDrawing, serializeDrawing } from "@/features/study/lib/ink";
 import { storage } from "@/kernel/storage";
 
 /** Tables that carry the learner's own work. Jobs and build checkpoints belong to the session that made them and are not carried over. */
@@ -106,19 +107,63 @@ const ACTIVE_JOB_STATES = ["queued", "running", "paused"];
 
 /** Browser-storage keys of a guest's own work: teach-back drafts and drawings (a reading level is a preference, not work). */
 const WORK_KEY_PREFIXES = ["learningOs.teachback.v2.", "learningOs.ink.v2."];
+/** A test attempt's drawings: `learningOs.ink.v1.test.<test>~<uid>.<question>`. */
+const EXAM_INK_PREFIX = "learningOs.ink.v1.test.";
 
-/** The keys of `uid`'s drafts and drawings. */
+/** `key` filed under `uid`'s name instead of `from`'s, or null when the key is not one of `from`'s work keys. */
+function rekeyed(key: string, from: string, uid: string): string | null {
+  for (const p of WORK_KEY_PREFIXES) if (key.startsWith(`${p}${from}.`)) return `${p}${uid}.${key.slice(`${p}${from}.`.length)}`;
+  if (key.startsWith(EXAM_INK_PREFIX) && key.includes(`~${from}.`)) return key.replace(`~${from}.`, `~${uid}.`);
+  return null;
+}
+
+/** The keys of `uid`'s drafts and drawings (including a test attempt's). */
 export function guestWorkKeys(uid: string): string[] {
   const out: string[] = [];
   try {
     for (let i = 0; i < localStorage.length; i += 1) {
       const k = localStorage.key(i);
-      if (k && WORK_KEY_PREFIXES.some((p) => k.startsWith(`${p}${uid}.`))) out.push(k);
+      if (k && rekeyed(k, uid, "-") !== null) out.push(k);
     }
   } catch {
     // Storage cannot be read: nothing is claimed here.
   }
   return out;
+}
+
+/**
+ * What a key holds when both the guest and the account have one for the same thing: a drawing keeps both sets of strokes, a draft
+ * keeps both texts (the account's first). Nothing the guest wrote is dropped.
+ */
+export function mergeWorkValue(key: string, account: string, guest: string): string {
+  if (account === guest) return account;
+  const a = parseDrawing(account);
+  const g = parseDrawing(guest);
+  if (a && g) {
+    const first = nextStrokeId(a.strokes);
+    // As many of the guest's strokes as the drawing can hold (a drawing over the limit would not be read back at all).
+    const room = Math.max(0, MAX_STROKES - a.strokes.length);
+    return serializeDrawing({ ...a, strokes: [...a.strokes, ...g.strokes.slice(0, room).map((stroke, i) => ({ ...stroke, id: first + i }))] });
+  }
+  if (key.includes(".ink.")) return a ? account : guest; // a drawing that cannot be read is replaced by the one that can
+  return `${account}
+
+${guest}`;
+}
+
+/** A guest's drafts and drawings, filed under the account instead (merged with the account's own when both have one). The guest's keys are removed once written. */
+export function moveGuestWorkKeys(guestUid: string, uid: string): number {
+  let moved = 0;
+  for (const key of guestWorkKeys(guestUid)) {
+    const value = localStorage.getItem(key);
+    const target = rekeyed(key, guestUid, uid);
+    if (value === null || target === null) continue;
+    const existing = localStorage.getItem(target);
+    localStorage.setItem(target, existing === null ? value : mergeWorkValue(key, existing, value));
+    localStorage.removeItem(key);
+    moved += 1;
+  }
+  return moved;
 }
 
 /** Whether a database of this name exists and holds any row (without creating it when it does not exist). */
@@ -160,21 +205,6 @@ async function copyDatabaseRows(from: string, to: string): Promise<void> {
   } finally {
     source.close();
   }
-}
-
-/** A guest's drafts and drawings, filed under the account instead. The guest's keys are removed once written. */
-export function moveGuestWorkKeys(guestUid: string, uid: string): number {
-  let moved = 0;
-  for (const key of guestWorkKeys(guestUid)) {
-    const value = storage.get(key) ?? localStorage.getItem(key);
-    if (value === null) continue;
-    const prefix = WORK_KEY_PREFIXES.find((p) => key.startsWith(`${p}${guestUid}.`))!;
-    const target = `${prefix}${uid}.${key.slice(`${prefix}${guestUid}.`.length)}`;
-    if (localStorage.getItem(target) === null) localStorage.setItem(target, value);
-    localStorage.removeItem(key);
-    moved += 1;
-  }
-  return moved;
 }
 
 /** The key that marks the bundled samples as already added (not something the person made). */
