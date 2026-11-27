@@ -1,10 +1,10 @@
 import { sameText } from "./lib/syllabus";
 import type { PackState } from "@learning-os/learner-model";
-import type { Course, FlowBlock, Pack, Unit } from "@learning-os/schema";
+import type { Course, Pack } from "@learning-os/schema";
 import { useLiveQuery } from "dexie-react-hooks";
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
-import { Reveal, ShimmerLines, SpotlightCard } from "@/components/fx";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useParams } from "react-router";
+import { Reveal, SpotlightCard } from "@/components/fx";
 import { Button } from "@/components/ui/button";
 import { db } from "@/data/db";
 import { loadStudyState } from "@/features/study/lib/learner";
@@ -17,11 +17,8 @@ import { useAllPacks } from "@/features/study/lib/usePacks";
 import { MasteryMeter } from "@/features/study/ui/MasteryMeter";
 import { useUnitStates } from "./lib/useUnitStates";
 import { UnitCard } from "./UnitCard";
+import { RoadmapTrack } from "./RoadmapTrack";
 import { useTitle } from "@/lib/useTitle";
-
-const FlowView = lazy(() => import("@/visuals/blocks/FlowView"));
-
-const STATUS_LABEL: Record<Unit["status"], string> = { outline: "Not built", queued: "Waiting to build", building: "Building", ready: "Ready", failed: "Didn't finish", stopped: "Stopped" };
 
 /** A course: its roadmap, its units with their build status and mastery, and where to continue. The Tutor tab (P6) extends this page. */
 export function Component() {
@@ -31,7 +28,6 @@ export function Component() {
   const deps = useStudyDeps();
   const uid = useUid();
   const entries = useUnitStates(courseId);
-  const navigate = useNavigate();
   const [states, setStates] = useState<Record<string, PackState>>({});
   useTitle(row?.title ?? "Course");
   const units = useMemo(() => (packs ?? []).filter((p) => p.row.courseId === courseId), [packs, courseId]);
@@ -94,15 +90,20 @@ export function Component() {
         </div>
       </Reveal>
 
-      {course?.roadmap?.type === "flow" && (
+      {course && entries.length > 1 && (
         <Reveal index={1} as="section" aria-label="Roadmap" className="flex flex-col gap-3">
           <h2 className="text-small font-medium uppercase tracking-wide text-ink-2">Roadmap</h2>
-          <Suspense fallback={<ShimmerLines lines={4} />}>
-            <FlowView block={withStatus(course.roadmap, course.units)} height={Math.min(480, 140 + course.units.length * 40)} onOpen={(_id, unitId) => {
-              const u = course.units.find((x) => x.id === unitId);
-              if (u?.packId) navigate(packBase(u.packId));
-            }} />
-          </Suspense>
+          <RoadmapTrack
+            course={course}
+            entries={entries}
+            secure={(packId) => {
+              const pack = units.find((u) => u.pack.id === packId)?.pack;
+              const state = states[packId];
+              if (!pack || !state) return undefined;
+              const rows = conceptRows(pack, state, Date.now());
+              return { secure: secureCount(rows), total: rows.length };
+            }}
+          />
         </Reveal>
       )}
 
@@ -110,7 +111,11 @@ export function Component() {
         {course
           ? (entries ?? []).map((entry) => {
               const pack = units.find((u) => u.pack.id === entry.packId)?.pack;
-              return <UnitCard key={entry.unit.id} entry={entry} pack={pack} state={pack ? states[pack.id] : undefined} />;
+              return (
+                <div key={entry.unit.id} id={`unit-${entry.unit.id}`} className="scroll-mt-24">
+                  <UnitCard entry={entry} pack={pack} state={pack ? states[pack.id] : undefined} />
+                </div>
+              );
             })
           : units.map(({ pack }) => <SeededUnitCard key={pack.id} pack={pack} state={states[pack.id]} />)}
       </div>
@@ -140,10 +145,4 @@ function SeededUnitCard({ pack, state }: { pack: Pack; state?: PackState }) {
       </div>
     </SpotlightCard>
   );
-}
-
-/** The roadmap shown with each unit's build state in its detail text. */
-function withStatus(block: Extract<Course["roadmap"], { type: "flow" }> | FlowBlock, units: readonly Unit[]): FlowBlock {
-  const by = new Map(units.map((u) => [u.id, u]));
-  return { ...(block as FlowBlock), nodes: (block as FlowBlock).nodes.map((n) => ({ ...n, detail: [n.detail, by.get(n.id) ? STATUS_LABEL[by.get(n.id)!.status] : null].filter(Boolean).join(" · ") })) };
 }
