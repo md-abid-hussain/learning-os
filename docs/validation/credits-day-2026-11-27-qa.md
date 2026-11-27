@@ -22,14 +22,30 @@ Run as a guest in the shared Chrome (own tab) against the dev server, on the cre
 | Library: web search source | Pass | 4 passages, short summary, six source sites |
 | Genetics content checks | Pass | Tutor answer for Aa x Aa gave 25% AA, 50% Aa, 25% aa and 1:2:1 |
 | Hosted steps | Blocked: needs hosting deploy | Nothing in this list was run on a hosted build |
+| Classroom with two real accounts | Pass (test accounts) | See the Classroom section below |
 
-## Needs owner (Classroom with two real Google accounts)
+## Classroom with real Auth and the deployed rules (MD-414)
 
-1. In a hosted or dev build on the credits project, sign in with Google as account A (teacher). Classroom, name a class, Assign a unit, Invite tab, Make a link, copy it.
-2. Tests tab, New test (Choose for me), open it now and close it in 10 minutes, Schedule.
-3. Sign in as account B (learner, another browser profile). Open the link signed out, check you land on "Sign in to join" with the progress notice, sign in, check you come back to the invite and join.
-4. As B take the test (type one answer and write one with the pen), submit. As A open Marks to confirm, confirm every mark.
-5. As B, after the close time: the result appears ("Reviewed by your teacher"). Before confirmation it must read "Marks pending your teacher's check". As A, Insights shows B as started once B has studied a unit; "N haven't started" shows beside Weak concepts.
+Done after the owner approved generated Email/Password test accounts (example.test addresses on the credits project only; passwords kept only in a git-ignored env file, never written down elsewhere). A teacher and two learners, each in its own browser context, against the dev server on the credits project.
+
+| Step | Result |
+|---|---|
+| Teacher account created, class created, a unit assigned, invite link made | Pass |
+| Teacher schedules a 10-question written test from a built art-history unit, window closing in 7 minutes | Pass |
+| Learner opens the link as a guest | Pass: "Sign in to join" with the progress notice |
+| Learner creates an account, joins, sees the test in Tests ("Works offline") | Pass |
+| Learner takes the test and submits | Pass; "You will see your result after the test closes on ... and your teacher has confirmed the written marks." |
+| Teacher: Marks to confirm, ten marks confirmed | Pass |
+| Learner after the window closed | Pass: "Your result, 20 out of 28, Reviewed by your teacher", weakest concept, per-question marks |
+| Teacher People and Insights | Pass: two members, one learner; Insights "Nobody has practised yet", Weak concepts "–" |
+| Second learner account | Created and reached the join page |
+
+Not covered: the Google consent screen and real Google accounts.
+
+### Findings
+
+1. **A click on "Join the class" right after creating an account does nothing.** The button showed, enabled, with the invite and notice; a real mouse click within about 10 seconds of the account being created (and the "bring this device's guest work" prompt answered) neither showed "Joining" nor an error. About 25 seconds later the same click worked, and a programmatic click at the first moment also worked later. It looks like `join()` returning early while the new account's services are not ready (`if (!db || !invite) return;` in `JoinPage.tsx`) with no message. Repro: guest opens a join link, create an account, answer Yes to the guest-work prompt, click Join at once. Likely owner: dev-fixes (auth hold) with a small `JoinPage` change (disable the button, or say "Getting your account ready", until ready).
+2. **The "bring this device's guest work into your account?" prompt holds the whole app (a blank page with only the prompt) even for a guest with no work.** Skipping it when there is nothing to move would remove a step from the join path. Likely owner: dev-fixes.
 
 ## Other observations
 
