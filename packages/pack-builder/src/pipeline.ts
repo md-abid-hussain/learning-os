@@ -17,6 +17,7 @@ import {
 } from "@learning-os/kernel";
 import type { ZodType } from "zod";
 import { assemblePack } from "./assemble";
+import { MAX_GENERATED_DIAGRAMS, pickGenerated, type ImageFinder } from "./visuals";
 import { CONCEPT_ORIGINS, checkProvided, isShareable, noConceptProvider, type ConceptKey, type ConceptProvider } from "./concepts";
 import { validateDiagram } from "./diagrams";
 import { canonicalJson, sha256Hex } from "./ids";
@@ -145,6 +146,8 @@ export interface PackBuilderDeps {
   modelNames?: Partial<Record<ModelClass, string>>;
   /** Where finished concepts are looked up before writing and published after (the shared catalog). Default: none. */
   concepts?: ConceptProvider;
+  /** Finds freely licensed pictures for `image` concepts (Wikimedia Commons in the app). Default: none, so a diagram is drawn instead. */
+  images?: ImageFinder;
 }
 
 export interface StartRequest {
@@ -379,7 +382,8 @@ export function createPackBuilder(deps: PackBuilderDeps): PackBuilder {
         if (record?.status !== "done" || !record.data || record.from === "provider" || record.published) continue;
         if (Object.values(state.verification).some((v) => v.conceptId === concept.id && v.status === "mismatch")) continue;
         const d = state.diagrams[concept.id];
-        const diagram = d?.status === "done" && d.format && d.content && d.alt ? { format: d.format, content: d.content, alt: d.alt } : undefined;
+        // Drawn diagrams travel with the concept; a picture's licence terms stay with the picture's own page.
+        const diagram = d?.status === "done" && (d.format === "svg" || d.format === "mermaid") && d.content && d.alt ? { format: d.format, content: d.content, alt: d.alt } : undefined;
         try {
           await provider.publish(keyOf(concept), { section: record.data, ...(diagram ? { diagram } : {}), origin });
           record.published = true;
@@ -526,7 +530,27 @@ export function createPackBuilder(deps: PackBuilderDeps): PackBuilder {
     async function diagramsStep() {
       const wanted = profile.diagrams;
       const formats = wanted === "both" ? "svg or mermaid" : wanted;
-      const todo = state.outline.filter((c) => state.sections[c.id]?.status === "done" && !state.diagrams[c.id]);
+      const written = state.outline.filter((c) => state.sections[c.id]?.status === "done");
+
+      // 1. Pictures first (C15): a freely licensed one for each `image` concept. No AI call, and only for content that may
+      // leave the device (the search words come from the outline of a brief or the web, never from the learner's material).
+      const shareable = isShareable(state.options.origin ?? "learner");
+      const lookFor = written.filter((c) => c.visual === "image" && !state.diagrams[c.id]);
+      await runPool(lookFor, state.options.concurrency, async (concept) => {
+        const found = deps.images && shareable ? await deps.images.find({ query: concept.imageQuery || concept.title, conceptTitle: concept.title, subject: state.options.subject ?? profile.name }, signal).catch(() => undefined) : undefined;
+        if (signal.aborted) throw new Pause("aborted");
+        state.diagrams[concept.id] = found
+          ? { conceptId: concept.id, status: "done", format: "image", content: found.url, alt: found.alt.slice(0, 500), credit: found.credit }
+          : { conceptId: concept.id, status: "none", noPicture: true, reason: "No freely licensed picture was found." };
+        await checkpoint();
+      });
+
+      // 2. Drawn diagrams only for concepts marked diagram or chart, then pictures that were not found, at most 3 a unit.
+      const used = Object.values(state.diagrams).filter((d) => d.generated).length;
+      const noPicture = new Set(Object.values(state.diagrams).filter((d) => d.noPicture).map((d) => d.conceptId));
+      const candidates = written.filter((c) => !state.diagrams[c.id] || state.diagrams[c.id]!.noPicture);
+      const todo = pickGenerated(candidates, noPicture, MAX_GENERATED_DIAGRAMS - used);
+      for (const concept of written) if (!state.diagrams[concept.id] && !todo.includes(concept)) state.diagrams[concept.id] = { conceptId: concept.id, status: "none", reason: concept.visual && concept.visual !== "none" ? "Over the limit of drawn diagrams for a unit." : "The visual plan asked for none." };
       await runPool(todo, state.options.concurrency, async (concept) => {
         const explanation = state.sections[concept.id]!.data!.explanations.standard;
         const vars = { language: state.options.language, formats };
@@ -555,19 +579,20 @@ export function createPackBuilder(deps: PackBuilderDeps): PackBuilder {
             reply = retry.value;
             verdict = check(reply);
           }
-          if (!reply.diagram) state.diagrams[concept.id] = { conceptId: concept.id, status: "none" };
-          else if (verdict && verdict.ok) state.diagrams[concept.id] = { conceptId: concept.id, status: "done", format: reply.diagram.format, content: verdict.content, alt: reply.diagram.alt };
-          else state.diagrams[concept.id] = { conceptId: concept.id, status: "rejected", reason: verdict && !verdict.ok ? verdict.reason : "invalid" };
+          if (!reply.diagram) state.diagrams[concept.id] = { conceptId: concept.id, status: "none", generated: true };
+          else if (verdict && verdict.ok) state.diagrams[concept.id] = { conceptId: concept.id, status: "done", format: reply.diagram.format, content: verdict.content, alt: reply.diagram.alt, generated: true };
+          else state.diagrams[concept.id] = { conceptId: concept.id, status: "rejected", reason: verdict && !verdict.ok ? verdict.reason : "invalid", generated: true };
         } catch (error) {
           const pause = pauseReasonOf(error);
           if (pause) throw error instanceof Pause ? error : new Pause(pause);
           if (error instanceof KernelError) throw error;
-          state.diagrams[concept.id] = { conceptId: concept.id, status: "failed", reason: message(error) };
+          state.diagrams[concept.id] = { conceptId: concept.id, status: "failed", reason: message(error), generated: true };
         }
         await checkpoint();
       });
-      const kept = Object.values(state.diagrams).filter((d) => d.status === "done").length;
-      state.steps.diagrams.detail = `${kept} diagrams`;
+      const kept = Object.values(state.diagrams).filter((d) => d.status === "done");
+      const pictures = kept.filter((d) => d.format === "image").length;
+      state.steps.diagrams.detail = `${kept.length - pictures} diagrams, ${pictures} pictures`;
     }
 
     async function verifyStep() {

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { Reveal, ShimmerLines, StreamText } from "@/components/fx";
 import { personalKey } from "@/data/device";
+import { ImageFigure } from "./ui/ImageFigure";
 import { Diagram } from "@/components/content/Diagram";
 import { Markdown } from "@/components/content/Markdown";
 import { Button } from "@/components/ui/button";
@@ -241,9 +242,7 @@ export function Component() {
 
         <DrawThis text={concept.explanations[level]} topic={concept.title} resetKey={`${conceptId}:${level}`} onSave={unitLinks ? saveDrawing : undefined} />
 
-        {diagrams.map((d) => (
-          <Diagram key={d.id} diagram={d} />
-        ))}
+        {diagrams.map((d) => (d.format === "image" ? <ImageFigure key={d.id} diagram={d} /> : <Diagram key={d.id} diagram={d} />))}
 
         {examples.length > 0 && (
           <section aria-label="Worked examples" className="flex flex-col gap-4">

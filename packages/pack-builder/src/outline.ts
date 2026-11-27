@@ -2,7 +2,8 @@ import { assignStableIds, normalizeText, similarity, slug } from "./ids";
 import type { OutlineOutput } from "./schemas";
 import type { Flag, OutlineConcept, PreviousBuild, Unit } from "./types";
 
-type RawConcept = OutlineOutput["concepts"][number];
+/** A concept as the model listed it; the visual plan is optional for outlines made before it. */
+type RawConcept = Omit<OutlineOutput["concepts"][number], "visual"> & { visual?: OutlineOutput["concepts"][number]["visual"] };
 
 /** Titles at least this alike, inside one build, are the same concept said twice. */
 const DUPLICATE_THRESHOLD = 0.85;
@@ -13,6 +14,9 @@ interface Group {
   prerequisiteTitles: string[];
   refs: { sourceId: string; page?: number }[];
   batches: Set<number>;
+  visual?: RawConcept["visual"];
+  visualReason?: string;
+  imageQuery?: string;
 }
 
 export interface MergeInput {
@@ -46,7 +50,16 @@ export function mergeOutline(input: MergeInput): { concepts: OutlineConcept[]; f
         for (const ref of refs) if (!existing.refs.some((r) => r.sourceId === ref.sourceId && r.page === ref.page)) existing.refs.push(ref);
         existing.batches.add(batchIndex);
       } else {
-        groups.push({ title: concept.title, summary: concept.summary, prerequisiteTitles: [...concept.prerequisites], refs: [...refs], batches: new Set([batchIndex]) });
+        groups.push({
+          title: concept.title,
+          summary: concept.summary,
+          prerequisiteTitles: [...concept.prerequisites],
+          refs: [...refs],
+          batches: new Set([batchIndex]),
+          ...(concept.visual ? { visual: concept.visual } : {}),
+          ...(concept.visualReason ? { visualReason: concept.visualReason } : {}),
+          ...(concept.imageQuery ? { imageQuery: concept.imageQuery } : {}),
+        });
       }
     }
   }
@@ -147,6 +160,9 @@ export function mergeOutline(input: MergeInput): { concepts: OutlineConcept[]; f
       sourceRefs: group.refs,
       // Reading order, whatever order the model listed the pages in.
       unitIds: [...unitIds].sort((a, b) => (unitOrder.get(a) ?? 0) - (unitOrder.get(b) ?? 0)),
+      ...(group.visual ? { visual: group.visual } : {}),
+      ...(group.visualReason ? { visualReason: group.visualReason } : {}),
+      ...(group.imageQuery ? { imageQuery: group.imageQuery } : {}),
     };
   });
   return { concepts, flags };
