@@ -31,6 +31,7 @@ const h = vi.hoisted(() => {
     purgeLegacyPersonalKeys: vi.fn(),
     ensureToken: vi.fn(async () => true),
     hasWork: { value: true },
+    takeCopied: vi.fn(() => false),
     upload: { value: "ok" as string },
     onlyTab: { value: true as boolean | null },
     lost: { value: null as string | null },
@@ -65,7 +66,7 @@ vi.mock("firebase/auth", () => ({
 }));
 vi.mock("./firebase", () => ({ isConfigured: true, getServices: () => ({ auth: h.auth, db: h.firestore }) }));
 vi.mock("@/sync/learnerSync", () => ({ startLearnerSync: h.startLearnerSync, stopLearnerSync: h.stopLearnerSync, flushLearnerSync: h.flushLearnerSync, uploadEverythingNow: async () => h.upload.value }));
-vi.mock("./accounts", () => ({ guestHasWork: async () => h.hasWork.value, ensureAccountToken: h.ensureToken, reconcileDevice: h.reconcileDevice, removeDeviceData: h.removeDeviceData, purgeLegacyPersonalKeys: h.purgeLegacyPersonalKeys, whatWouldBeLost: async () => h.lost.value, willMoveGuestWork: () => h.moving.value, agreeToMoveGuestWork: h.agree, takeGuestMoveConsent: () => { h.take(); const c = h.consent.value; h.consent.value = false; return c; } }));
+vi.mock("./accounts", () => ({ guestHasWork: async () => h.hasWork.value, takeJustCopied: h.takeCopied, ensureAccountToken: h.ensureToken, reconcileDevice: h.reconcileDevice, removeDeviceData: h.removeDeviceData, purgeLegacyPersonalKeys: h.purgeLegacyPersonalKeys, whatWouldBeLost: async () => h.lost.value, willMoveGuestWork: () => h.moving.value, agreeToMoveGuestWork: h.agree, takeGuestMoveConsent: () => { h.take(); const c = h.consent.value; h.consent.value = false; return c; } }));
 vi.mock("firebase/firestore", () => ({ terminate: h.terminate, clearIndexedDbPersistence: h.clearPersistence }));
 vi.mock("@/kernel/runtime", () => ({ clearSessionState: h.clearSessionState, onlyThisTab: async () => h.onlyTab.value, refreshDeviceStatus: vi.fn(async () => undefined), setSessionOwner: vi.fn() }));
 
@@ -282,6 +283,10 @@ describe("bringing a guest's work into an account", () => {
 });
 
 describe("asking before a guest's work is moved", () => {
+  beforeEach(() => {
+    h.auth.currentUser = account; // still signed in as that person when the check ends
+  });
+
   it("asks, and Yes moves it", async () => {
     h.moving.value = true;
     render(<AuthProvider><p>the app</p></AuthProvider>);
@@ -297,14 +302,30 @@ describe("asking before a guest's work is moved", () => {
   it("does not ask, and shows no moving screen, when the guest has nothing to bring", async () => {
     h.moving.value = true;
     h.hasWork.value = false;
-    h.reconcileDevice.mockResolvedValueOnce({ change: "none" });
+    h.reconcileDevice.mockResolvedValueOnce({ change: "switched" });
+    const reload = vi.fn();
+    vi.stubGlobal("location", { ...window.location, reload });
+    h.auth.currentUser = account;
     render(<AuthProvider><p>the app</p></AuthProvider>);
     await act(async () => h.fire(account));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.queryByText(/Bringing your work/)).toBeNull();
     // The device still switches to the account (the empty guest copy is dropped), quietly.
     expect(h.reconcileDevice).toHaveBeenCalledWith(account, expect.anything(), { moveGuestWork: true });
-    expect(screen.getByText("the app")).toBeTruthy();
+    // No "your work is now in your account" notice for a guest who brought nothing, and the page starts again on the account.
+    expect(h.takeCopied).toHaveBeenCalled();
+    expect(reload).toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it("does nothing for a person who signed out while it checked", async () => {
+    h.moving.value = true;
+    h.hasWork.value = false;
+    h.auth.currentUser = null; // no longer signed in as that person
+    render(<AuthProvider><p>the app</p></AuthProvider>);
+    await act(async () => h.fire(account));
+    expect(h.reconcileDevice).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("shows nothing while it checks, and the question appears only when there is work", async () => {

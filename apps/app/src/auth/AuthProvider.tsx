@@ -17,7 +17,7 @@ import { deviceOwner } from "@/data/device";
 import { clearSessionState, onlyThisTab, refreshDeviceStatus, setSessionOwner } from "@/kernel/runtime";
 import { storage } from "@/kernel/storage";
 import { forgetJoin } from "./pendingJoin";
-import { agreeToMoveGuestWork, ensureAccountToken, guestHasWork, purgeLegacyPersonalKeys, reconcileDevice, removeDeviceData, takeGuestMoveConsent, whatWouldBeLost, willMoveGuestWork } from "./accounts";
+import { agreeToMoveGuestWork, ensureAccountToken, guestHasWork, purgeLegacyPersonalKeys, reconcileDevice, takeJustCopied, removeDeviceData, takeGuestMoveConsent, whatWouldBeLost, willMoveGuestWork } from "./accounts";
 import { AuthError, classify } from "./errors";
 import { clearIndexedDbPersistence, terminate } from "firebase/firestore";
 import { flushLearnerSync, startLearnerSync, stopLearnerSync, uploadEverythingNow } from "@/sync/learnerSync";
@@ -85,8 +85,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (moving) setMove("moving");
     void reconcileDevice(next, db, { moveGuestWork }).then(
       (r) => {
-        // A different person's database is opened by reloading, so every screen reads the right one.
-        if (r.change === "switched") location.reload();
+        // Nothing was brought across, so there is nothing to announce ("your work is now in your account").
+        if (quiet) takeJustCopied();
+        // A different person's database is opened by reloading, so every screen reads the right one. Quietly, "none" means
+        // another tab already switched: this page still has the guest's database open, so it starts again too.
+        if (r.change === "switched" || quiet) location.reload();
         else setMove("idle");
       },
       (e: unknown) => {
@@ -110,6 +113,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (willMoveGuestWork(next) && !consent) {
           setMove("checking");
           void guestHasWork(db, deviceOwner()?.uid ?? "").then((has) => {
+            // They may have signed out or switched while it was read: do nothing for someone who is no longer signed in.
+            if (getServices()?.auth.currentUser?.uid !== next.uid) return;
             if (has) setMove("asking");
             else reconcile(next, false, true, true); // nothing to bring: no question and no "bringing your work" screen
           });
