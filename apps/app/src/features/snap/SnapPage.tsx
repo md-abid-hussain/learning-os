@@ -9,10 +9,11 @@ import { ResultChip } from "@/features/route";
 import { MicButton } from "@/features/voice/MicButton";
 import { insertDictated } from "@/features/voice/lib/dictation";
 import { isPhoneDevice } from "@/kernel/platform";
-import { getKernel, useRuntime } from "@/kernel/runtime";
+import { deviceOnlyNow, getKernel, useRuntime } from "@/kernel/runtime";
 import { useTitle } from "@/lib/useTitle";
+import { CropStep } from "./Crop";
 import { solveTask } from "./lib/flow";
-import { preparePhoto } from "./lib/image";
+import { preparePhoto, type CropBox } from "./lib/image";
 import { snapSession, useSnap } from "./lib/instance";
 import { MAX_HINTS } from "./lib/prompts";
 import type { HintRow, Snap } from "./lib/session";
@@ -42,28 +43,44 @@ function Capture() {
   const [text, setText] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [opening, setOpening] = useState(false);
+  const [picked, setPicked] = useState<File | null>(null);
   const upload = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
   const go = (id: string | null) => id && navigate(`/snap/${id}`);
 
-  async function pick(file: File | undefined) {
+  function pick(file: File | undefined) {
     if (!file) return;
     setProblem(null);
+    if (!file.type.startsWith("image/")) return setProblem("That file is not a photo. Try another, or type the question.");
+    setPicked(file);
+  }
+
+  async function read(crop: CropBox | null) {
+    if (!picked) return;
     setOpening(true);
     try {
-      const { photo, previewUrl } = await preparePhoto(file);
+      const { photo, previewUrl } = await preparePhoto(picked, crop);
       go(await snapSession.startPhoto(photo, previewUrl));
     } catch {
+      setPicked(null);
       setProblem("That file would not open. Try another photo, or type the question.");
     } finally {
       setOpening(false);
     }
   }
 
+  if (picked) {
+    return (
+      <section aria-label="Choose what to read" className={card}>
+        <CropStep file={picked} busy={opening} onRead={(crop) => void read(crop)} onCancel={() => setPicked(null)} />
+      </section>
+    );
+  }
+
   return (
     <section aria-label="Add a question" className={`${card} flex flex-col gap-4`}>
-      <input ref={upload} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-label="Choose a photo of the question" onChange={(e) => void pick(e.target.files?.[0])} />
-      <input ref={camera} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} aria-label="Take a photo of the question" onChange={(e) => void pick(e.target.files?.[0])} />
+      <input ref={upload} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-label="Choose a photo of the question" onChange={(e) => (pick(e.target.files?.[0]), (e.target.value = ""))} />
+      <input ref={camera} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} aria-label="Take a photo of the question" onChange={(e) => (pick(e.target.files?.[0]), (e.target.value = ""))} />
       <div className="flex flex-wrap gap-2">
         <Button size="sm" disabled={opening} onClick={() => camera.current?.click()}>
           <Camera aria-hidden="true" className="size-4" /> Take photo
@@ -72,11 +89,6 @@ function Capture() {
           <ImagePlus aria-hidden="true" className="size-4" /> Upload
         </Button>
       </div>
-      {opening && (
-        <p role="status" className="text-small text-ink-2">
-          Reading…
-        </p>
-      )}
       {problem && (
         <p role="alert" className="text-small text-danger">
           {problem}
@@ -129,7 +141,7 @@ function Session({ snap }: { snap: Snap }) {
       <>
         <Photo snap={snap} />
         <p role="status" className="text-small text-ink-2">
-          {runtime.device === "ready" && !isPhoneDevice ? "Reading the question on this device…" : "Asking the cloud…"}
+          {runtime.online && !deviceOnlyNow() ? "Reading the question…" : "Reading the question on this device…"}
         </p>
       </>
     );
@@ -154,13 +166,17 @@ function Session({ snap }: { snap: Snap }) {
 
   if (snap.stage !== "read") {
     const message =
-      snap.stage === "unreadable"
-        ? "That photo was not clear enough to read. Try again with the question flat and well lit, or type it."
+      snap.stage === "no-question"
+        ? snap.seen
+          ? `No clear question found. What the reader saw: ${snap.seen.replace(/\.$/, "")}. Crop to the question, try another photo, or type it.`
+          : "No question found in this photo. Crop to the question, try another photo, or type it."
+        : snap.stage === "empty"
+          ? "The reader sent back nothing, twice. That is on our side, not your photo. Try this one again."
         : snap.stage === "needs-connection"
           ? "Reading a photo needs a connection on this device. Type the question to get hints now, or try again online."
           : snap.stage === "blocked"
             ? "Device-only is on, and this device cannot read photos yet. Type the question instead."
-            : "That photo could not be read. Try again, or type the question.";
+            : "Reading failed: the cloud did not answer. Try again, or type the question.";
     return (
       <>
         <Photo snap={snap} />

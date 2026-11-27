@@ -26,7 +26,8 @@ const Millis = z.number().int().nonnegative();
 
 // ------------------------------------------------------------------------------------------------ course and unit
 
-export const UNIT_STATUSES = ["outline", "queued", "building", "ready", "failed"] as const;
+/** `stopped`: the learner cancelled a build; what it finished is kept (the checkpoint, and a partial pack) until they resume or discard it. */
+export const UNIT_STATUSES = ["outline", "queued", "building", "ready", "failed", "stopped"] as const;
 export const UnitStatusSchema = z.enum(UNIT_STATUSES);
 export type UnitStatus = z.infer<typeof UnitStatusSchema>;
 
@@ -61,6 +62,8 @@ export const UnitSchema = z.strictObject({
   weight: z.number().min(0).max(100).optional(),
   /** Why the last build failed, in words. */
   error: z.string().max(300).optional(),
+  /** Concepts the last unfinished build had ready when it stopped ("Stopped: 8 of 17 ready"). */
+  readyConcepts: z.number().int().nonnegative().max(500).optional(),
 });
 export type Unit = z.infer<typeof UnitSchema>;
 
