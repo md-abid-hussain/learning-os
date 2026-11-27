@@ -28,7 +28,35 @@ import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
 import { classifyStart, draftFromAgent, estimateTokens, findLinks, goalDraftTask, GoalDraftSchema, goalResearchTask, goalToSyllabus, linkOutline, readLinkTask, SyllabusDraftSchema, buildRoadmap, syllabusTask, toCourse, toDraftCourses, type DraftCourse, type StartInput } from "./lib/syllabus";
 import { saveCourses } from "./lib/store";
+import { CatalogSummary, UnitRow } from "./TopicPicker";
+import { getCatalog } from "@/catalog";
+import { courseSubject, useTopicMatches } from "@/catalog/useTopicMatches";
 import type { Kernel, Trace } from "@learning-os/kernel";
+
+/**
+ * Each topic that matches a topic in the shared catalog keeps its key, so the build copies it instead of writing it. Without
+ * the catalog (offline, not configured) the course is saved as it is.
+ */
+async function withCatalogKeys(course: DraftCourse): Promise<DraftCourse> {
+  const store = getCatalog();
+  if (!store) return course;
+  const subject = courseSubject(course);
+  const level = course.level ?? "beginner";
+  const flat = course.units.flatMap((u) => u.topics.map((t) => ({ subject, title: t.title.trim() || t.id, level, language: course.language || "en" })));
+  const found = await store.match(flat).catch(() => flat.map(() => null));
+  let i = 0;
+  return {
+    ...course,
+    units: course.units.map((u) => ({
+      ...u,
+      topics: u.topics.map((t) => {
+        const m = found[i++];
+        const { catalogKey: _old, ...rest } = t;
+        return m ? { ...rest, catalogKey: m.key } : rest;
+      }),
+    })),
+  };
+}
 
 /** An error whose message is written for the learner. */
 class UserFacing extends Error {}
@@ -298,7 +326,8 @@ export function NewCourse() {
 
   const create = async () => {
     const now = Date.now();
-    const built = courses.map((c) => toCourse(c, now, { where: "cloud", auto, enrichWithWeb: web }));
+    const keyed = await Promise.all(courses.map(withCatalogKeys));
+    const built = keyed.map((c) => toCourse(c, now, { where: "cloud", auto, enrichWithWeb: web }));
     await saveCourses(built, now);
     await db.kv.delete(SYLLABUS_DRAFT_KEY);
     if (auto) {
@@ -494,6 +523,7 @@ function CourseReview({ course, onChange, onRemove }: { course: DraftCourse; onC
   const roadmap = useMemo<FlowBlock>(() => buildRoadmap(course), [course]);
   const [wide] = useState(() => typeof window !== "undefined" && window.matchMedia?.("(min-width: 1100px)").matches === true);
   const exam = course.exams[0];
+  const matches = useTopicMatches(course);
   const move = (i: number, d: -1 | 1) => {
     const units = [...course.units];
     const j = i + d;
@@ -523,28 +553,21 @@ function CourseReview({ course, onChange, onRemove }: { course: DraftCourse; onC
       </div>
       <div className="grid gap-6 min-[1100px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div className="flex flex-col gap-3">
+          <CatalogSummary course={course} state={matches} />
           <ol className="flex flex-col gap-2">
             {course.units.map((u, i) => (
-              <li key={u.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-control border border-line p-2 sm:flex-nowrap">
-                <span className="w-6 text-center font-mono text-mono text-ink-2">{i + 1}</span>
-                <div className="min-w-0 basis-[calc(100%-2rem)] sm:flex-1 sm:basis-0">
-                  <input aria-label={`Unit ${i + 1} title`} value={u.title} onChange={(e) => rename(i, e.target.value)} maxLength={120} className="h-9 w-full rounded border border-transparent bg-transparent px-1.5 text-body hover:border-line focus:border-ink pointer-coarse:h-11" />
-                  <div className="px-1.5 text-caption text-ink-2">
-                    {[u.weeks, u.hours ? `about ${Math.round(u.hours)} h` : null, u.topics.length ? `${u.topics.length} ${u.topics.length === 1 ? "topic" : "topics"}` : null, (course.deps[u.id] ?? []).length ? "builds on earlier units" : null].filter(Boolean).join(" · ") || "No topics listed"}
-                  </div>
-                </div>
-                <div className="ml-auto flex items-center">
-                <button type="button" aria-label={`Move ${u.title} up`} disabled={i === 0} onClick={() => move(i, -1)} className="grid size-9 place-items-center rounded-full text-ink-2 hover:bg-surface-2 disabled:opacity-30 pointer-coarse:size-11">
-                  <ArrowUp aria-hidden="true" className="size-4" />
-                </button>
-                <button type="button" aria-label={`Move ${u.title} down`} disabled={i === course.units.length - 1} onClick={() => move(i, 1)} className="grid size-9 place-items-center rounded-full text-ink-2 hover:bg-surface-2 disabled:opacity-30 pointer-coarse:size-11">
-                  <ArrowDown aria-hidden="true" className="size-4" />
-                </button>
-                <button type="button" aria-label={`Delete ${u.title}`} onClick={() => drop(i)} className="grid size-9 place-items-center rounded-full text-ink-2 hover:bg-surface-2 hover:text-danger pointer-coarse:size-11">
-                  <Trash2 aria-hidden="true" className="size-4" />
-                </button>
-                </div>
-              </li>
+              <UnitRow
+                key={u.id}
+                unit={u}
+                index={i}
+                count={course.units.length}
+                dependsOnEarlier={(course.deps[u.id] ?? []).length > 0}
+                state={matches}
+                onRename={(title) => rename(i, title)}
+                onTopics={(topics) => onChange({ ...course, units: course.units.map((x, k) => (k === i ? { ...x, topics } : x)) })}
+                onMove={(d) => move(i, d)}
+                onDelete={() => drop(i)}
+              />
             ))}
           </ol>
           <label className="flex items-center gap-3 text-small text-ink-2">
