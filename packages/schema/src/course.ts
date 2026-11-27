@@ -31,12 +31,30 @@ export const UNIT_STATUSES = ["outline", "queued", "building", "ready", "failed"
 export const UnitStatusSchema = z.enum(UNIT_STATUSES);
 export type UnitStatus = z.infer<typeof UnitStatusSchema>;
 
+/**
+ * One topic of a unit. Absent `included` means included (courses made before the topic picker). A topic the learner marks
+ * `known` is left out of the build and of practice. `catalogKey` is the shared catalog key (ADR-011) the topic was matched to.
+ */
+export const UnitTopicSchema = z.strictObject({
+  id: EntityId,
+  title: Title,
+  included: z.boolean().optional(),
+  known: z.boolean().optional(),
+  catalogKey: z.string().regex(/^[a-z0-9~-]{1,400}$/).optional(),
+});
+export type UnitTopic = z.infer<typeof UnitTopicSchema>;
+
+/** The topics a build writes: included and not already known. */
+export const topicsToBuild = (topics: readonly UnitTopic[]): UnitTopic[] => topics.filter((t) => t.included !== false && !t.known);
+
 export const UnitSchema = z.strictObject({
   id: EntityId,
   title: Title,
   order: z.number().int().nonnegative(),
   weeks: z.string().max(40).optional(),
-  topics: z.array(z.strictObject({ id: EntityId, title: Title })).max(COURSE_LIMITS.topicsPerUnit).default([]),
+  /** Estimated hours of study, when the course was drafted from a goal. */
+  hours: z.number().min(0).max(500).optional(),
+  topics: z.array(UnitTopicSchema).max(COURSE_LIMITS.topicsPerUnit).default([]),
   /** The pack this unit built into, once it has. */
   packId: EntityId.optional(),
   status: UnitStatusSchema.default("outline"),
@@ -66,6 +84,8 @@ export const CourseSchema = z
     term: z.string().max(60).optional(),
     /** The language the course is taught in (a BCP-47 base code, "hi"). Absent means English. Units are built, and the tutor answers, in it. */
     language: z.string().regex(/^[a-z]{2,3}$/).optional(),
+    /** The learner's level for this course: the shared catalog (ADR-011) keys topics by it. Absent means beginner. */
+    level: z.enum(["beginner", "intermediate", "advanced"]).optional(),
     units: z.array(UnitSchema).max(COURSE_LIMITS.units),
     exams: z.array(z.strictObject({ unitIds: z.array(EntityId).min(1).max(COURSE_LIMITS.units), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), label: z.string().max(80).optional() })).max(COURSE_LIMITS.exams).default([]),
     /** A `flow` visual block of units and prerequisites. */
