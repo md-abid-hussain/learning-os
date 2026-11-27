@@ -2,6 +2,7 @@ import type { Pack } from "@learning-os/schema";
 import type { ModelClass } from "@learning-os/kernel";
 import type { SubjectProfile } from "./profiles";
 import type { OutlineOutput, SectionOutput } from "./schemas";
+import type { ConceptOrigin } from "./concepts";
 
 /** The steps of system design 3.5 that this package runs. Audio and references slot in before "assemble". */
 export type StepId = "ingest" | "outline" | "sections" | "diagrams" | "verify" | "assemble";
@@ -58,6 +59,8 @@ export interface BuildOptions {
   packId?: string;
   previous?: PreviousBuild;
   limits: BuildLimits;
+  /** Where the sources came from. Only `outline`, `brief` or `web` content is ever published to a concept provider. Absent (older checkpoints) means `learner`. */
+  origin?: ConceptOrigin;
 }
 
 export type BuildOptionsInput = Partial<Omit<BuildOptions, "profile" | "steps" | "limits" | "title">> & {
@@ -134,6 +137,10 @@ export interface SectionRecord {
   data?: SectionOutput;
   /** Set when the section was built on the fast model after the main one stayed busy. */
   builtOn?: "fast";
+  /** "provider": the concept came from the concept provider (the shared catalog), not from a model call here. */
+  from?: "provider";
+  /** The concept was handed to the provider's `publish`. */
+  published?: boolean;
 }
 
 export interface DiagramRecord {

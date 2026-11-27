@@ -129,7 +129,8 @@ export interface TaskSpec {
   scope?: { tokens: number; kind: "passages" | "whole" };
   /**
    * "fast" asks for the fast cloud model (flash-lite) in place of the smart or deep one: a last resort when the bigger
-   * model stayed busy. It never changes where a task runs, only which cloud model; tools and speech keep their own.
+   * model stayed busy, or for a quick Google Search or URL context read. It never changes where a task runs, only which cloud
+   * model; function calling, code execution and speech keep their own.
    */
   cloudTier?: "fast";
   /** A label for the tutor's mode. Routing stays in the profile; the planner and the trace read it. */

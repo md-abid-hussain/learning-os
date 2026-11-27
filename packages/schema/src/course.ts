@@ -161,6 +161,55 @@ export const TraceLiteSchema = z.strictObject({
 });
 export type TraceLite = z.infer<typeof TraceLiteSchema>;
 
+// ------------------------------------------------------------------------------------------------ study agent (plan 3.3)
+
+/** Where a saved conversation was asked: each screen lists its own recent threads. Absent on older rows means "tutor". */
+export const THREAD_SURFACES = ["tutor", "library", "omnibar", "notes", "course", "snap"] as const;
+export const ThreadSurfaceSchema = z.enum(THREAD_SURFACES);
+export type ThreadSurface = z.infer<typeof ThreadSurfaceSchema>;
+
+/** One step the agent took for an answer, as the footer shows it ("Searched the web: 5 pages"). */
+export const AgentStepLiteSchema = z.strictObject({
+  tool: z.string().max(64),
+  label: z.string().max(200),
+  outcome: z.enum(["ok", "error", "refused"]),
+});
+export type AgentStepLite = z.infer<typeof AgentStepLiteSchema>;
+
+const HttpsUrl = z.string().max(2000).refine((u) => /^https?:\/\//i.test(u), "http or https only");
+
+/** A citation an agent answer may carry: `P#` for the learner's own material, `W#` for a web page. Only labels the tools returned are kept. */
+export const AgentRefSchema = z.strictObject({
+  label: z.string().regex(/^[PW]\d{1,3}$/),
+  title: z.string().max(200),
+  /** A library source or a unit pack, for `P#`. */
+  sourceId: z.string().max(80).optional(),
+  passageId: z.string().max(120).optional(),
+  url: HttpsUrl.optional(),
+  quote: z.string().max(COURSE_LIMITS.quote).optional(),
+});
+export type AgentRef = z.infer<typeof AgentRefSchema>;
+
+export const PROPOSAL_OUTCOMES = ["pending", "approved", "edited", "dismissed"] as const;
+const ProposalBase = { id: EntityId, outcome: z.enum(PROPOSAL_OUTCOMES).default("pending"), decidedAt: Millis.optional() };
+
+/** Something the agent drafted that saves or spends: shown as a card, and done only on the learner's click. */
+export const ProposalSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ ...ProposalBase, kind: z.literal("source"), title: z.string().min(1).max(200), url: HttpsUrl.optional(), query: z.string().max(300).optional(), why: z.string().max(300).optional() }),
+  z.strictObject({ ...ProposalBase, kind: z.literal("note"), title: z.string().min(1).max(200), markdown: z.string().min(1).max(20_000), courseId: EntityId.optional() }),
+  z.strictObject({
+    ...ProposalBase,
+    kind: z.literal("course"),
+    title: Title,
+    goal: z.string().max(500),
+    level: z.string().max(40),
+    units: z.array(z.strictObject({ title: Title, topics: z.array(Title).max(COURSE_LIMITS.topicsPerUnit) })).min(1).max(COURSE_LIMITS.units),
+    draftId: EntityId,
+  }),
+  z.strictObject({ ...ProposalBase, kind: z.literal("build"), courseId: EntityId, courseTitle: Title, unitIds: z.array(EntityId).min(1).max(COURSE_LIMITS.units), unitTitles: z.array(Title).max(COURSE_LIMITS.units) }),
+]);
+export type Proposal = z.infer<typeof ProposalSchema>;
+
 export const MessageSchema = z.strictObject({
   id: EntityId,
   role: z.enum(["user", "tutor"]),
@@ -172,6 +221,12 @@ export const MessageSchema = z.strictObject({
   /** For a web-grounded answer: Google's own "Search suggestions" markup, kept as given (shown in a sandboxed frame). */
   searchEntry: z.string().max(8000).optional(),
   trace: TraceLiteSchema.optional(),
+  /** The study agent's steps for this answer, in order. */
+  steps: z.array(AgentStepLiteSchema).max(40).optional(),
+  /** The study agent's citations (`P#`, `W#`). */
+  refs: z.array(AgentRefSchema).max(40).optional(),
+  /** Cards the agent proposed with this answer, with what the learner chose. */
+  proposals: z.array(ProposalSchema).max(10).optional(),
   createdAt: Millis,
 });
 export type Message = z.infer<typeof MessageSchema>;
@@ -194,6 +249,8 @@ export const ThreadSchema = z.strictObject({
   summary: z.string().max(4000).default(""),
   messageCount: z.number().int().nonnegative().max(COURSE_LIMITS.threadMessages).default(0),
   title: z.string().max(120).optional(),
+  /** The screen it was asked on. Absent means the Tutor (threads made before agents). */
+  surface: ThreadSurfaceSchema.optional(),
   updatedAt: Millis,
 });
 export type Thread = z.infer<typeof ThreadSchema>;

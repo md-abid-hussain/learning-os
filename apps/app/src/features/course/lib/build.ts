@@ -1,7 +1,7 @@
 import type { JobHandler } from "@learning-os/jobs";
 import type { TaskWait } from "@learning-os/kernel";
 import { BuildBusyError, BuildExistsError, buildReport, createPackBuilder, detectByKeywords, type BuildEvent, type BuildOutcome, type CheckpointStore, type PackBuilder, type SourceInput } from "@learning-os/pack-builder";
-import type { SubjectProfile } from "@learning-os/pack-builder";
+import { noConceptProvider, type ConceptOrigin, type ConceptProvider, type SubjectProfile } from "@learning-os/pack-builder";
 import type { Course, Pack, Unit } from "@learning-os/schema";
 import { db } from "@/data/db";
 import { loadProfiles, loadPromptSet } from "@/kernel/packBuilderData";
@@ -73,13 +73,28 @@ export interface UnitBuildDeps {
   brief(course: Course, unit: Unit, enrich: boolean, signal?: AbortSignal, onWait?: (wait: TaskWait | undefined) => void): Promise<string>;
 }
 
+let conceptProvider: ConceptProvider = noConceptProvider;
+/**
+ * Where unit builds look concepts up before writing them and publish them after (the shared catalog, which plugs itself in
+ * here at start-up). The default does nothing.
+ */
+export function setConceptProvider(provider: ConceptProvider | null): void {
+  conceptProvider = provider ?? noConceptProvider;
+}
+
+/**
+ * Where a unit's content comes from. Today every unit is written from a study brief of its syllabus topics, with the web
+ * when the learner turned that on, so it may be shared. A unit built from the learner's own sources must say `learner`.
+ */
+export const unitOrigin = (course: Pick<Course, "buildPrefs">): ConceptOrigin => (course.buildPrefs.enrichWithWeb ? "web" : "brief");
+
 export const defaultUnitBuildDeps: UnitBuildDeps = {
   createBuilder(onEvent, onWait) {
     const kernel = getKernel();
     if (!kernel) return null;
     const routes = getModelRoutes();
     const modelNames = routes ? Object.fromEntries(Object.entries(routes).map(([cls, route]) => [cls, route.model])) : {};
-    return createPackBuilder({ kernel, prompts: loadPromptSet(), store: dexieCheckpointStore, modelNames, onEvent, onWait });
+    return createPackBuilder({ kernel, prompts: loadPromptSet(), store: dexieCheckpointStore, modelNames, onEvent, onWait, concepts: conceptProvider });
   },
   brief: writeBrief,
 };
@@ -137,7 +152,7 @@ export function createUnitBuildHandler(deps: UnitBuildDeps = defaultUnitBuildDep
       const outcome: BuildOutcome =
         existing && existing.status !== "complete" && existing.status !== "complete-with-flags"
           ? await builder.resume(packId, sources, { signal: ctx.signal, retry: "failed" })
-          : await builder.start({ sources, buildId: packId, signal: ctx.signal, options: { title: unit.title, packId, profile, subject: course.title, level: "University", language: course.language ?? "en", tier: "standard", concurrency: 4, steps: { diagrams: true, verify: profile.verifyNumeric } } });
+          : await builder.start({ sources, buildId: packId, signal: ctx.signal, options: { title: unit.title, packId, profile, subject: course.title, level: "University", language: course.language ?? "en", tier: "standard", concurrency: 4, origin: unitOrigin(course), steps: { diagrams: true, verify: profile.verifyNumeric } } });
       publishJobWait(ctx.job.id, undefined);
       if (ctx.signal.aborted) return "stopped";
       if (outcome.status === "paused") throw new Error(pausedWhy(outcome.state.pauseReason));

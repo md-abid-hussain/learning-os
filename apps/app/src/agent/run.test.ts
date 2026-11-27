@@ -1,0 +1,121 @@
+import { createKernel, type GenerateRequest } from "@learning-os/kernel";
+import { createFakeAdapter, testEnv, type FakeReply } from "@learning-os/kernel/testing";
+import type { Pack } from "@learning-os/schema";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { db } from "@/data/db";
+import { cpu } from "@/workers/cpu";
+
+const runTask = vi.fn();
+vi.mock("@/kernel/runtime", () => ({ runTask: (...a: unknown[]) => runTask(...a), trackedKernel: () => null, getRuntimeState: () => ({ device: "unsupported", online: true }) }));
+
+import { historyTurns, runStudyAgent, type LiveEvent } from "./run";
+
+const call = (name: string, args: Record<string, unknown> = {}) => ({ name, args });
+
+function kernelWith(replies: FakeReply[] | ((req: GenerateRequest, n: number) => FakeReply)) {
+  const adapter = createFakeAdapter(typeof replies === "function" ? replies : (_req, n) => replies[Math.min(n, replies.length - 1)] ?? "");
+  return { adapter, kernel: createKernel({ adapter, env: () => testEnv({ device: "unavailable" }), limits: { buckets: false, retry: false } }) };
+}
+
+const pack: Pack = {
+  schemaVersion: 1,
+  id: "qa-1",
+  title: "Testing basics",
+  subjectProfile: "general",
+  level: "intro",
+  language: "en",
+  concepts: [{ id: "bb", title: "Black-box testing", summary: "Testing behaviour without looking at the code.", prerequisites: [], explanations: { simple: "s", standard: "Black-box testing checks inputs against expected outputs.", deep: "d" }, sourceRefs: [] }],
+  questions: [],
+  workedExamples: [],
+  diagrams: [],
+} as unknown as Pack;
+
+beforeEach(async () => {
+  runTask.mockReset();
+  await Promise.all([db.courses.clear(), db.packs.clear(), db.sources.clear(), db.passages.clear()]);
+  await cpu("bm25Clear", undefined as never);
+});
+
+describe("runStudyAgent", () => {
+  it("searches the learner's material, cites it, and reports its steps", async () => {
+    await db.courses.put({ id: "c-qa", title: "QA", tone: "cloud", unitIndex: 1, unitCount: 1, unitTitle: "Testing basics", cardsDue: 0, weakConcepts: [], updatedAt: 1 });
+    await db.packs.put({ id: "qa-1", courseId: "c-qa", unitIndex: 1, title: "Testing basics", pack, updatedAt: 1 });
+    const { kernel, adapter } = kernelWith([{ functionCalls: [call("search_library", { query: "black-box testing" })] }, "Black-box testing checks behaviour from outside [P1]. Also [P7]."]);
+    const events: LiveEvent[] = [];
+    const answer = await runStudyAgent({ question: "What is black-box testing?", surface: "library", scope: { web: "auto" }, kernel, onEvent: (e) => events.push(e) });
+
+    expect(answer.status).toBe("done");
+    expect(answer.text).toBe("Black-box testing checks behaviour from outside [P1]. Also.");
+    expect(answer.refs).toEqual([expect.objectContaining({ label: "P1", sourceId: "qa-1" })]);
+    expect(answer.steps).toEqual([{ tool: "search_library", label: "Searched your library for “black-box testing”: 2 passages", outcome: "ok" }]);
+    expect(events.map((e) => e.type)).toEqual(["text", "step-start", "step-done", "text"]);
+    // The tool result went back to the model with labels to cite.
+    expect(JSON.stringify(adapter.calls[1]!.parts)).toContain('"label":"P1"');
+    // The agent turn is the smart (tools) model in the cloud, with today's date in its instructions.
+    expect(adapter.calls[0]).toMatchObject({ mode: "ONLY_IN_CLOUD", modelClass: "cloudTools" });
+    expect(adapter.calls[0]!.system).toContain(new Date().toDateString());
+  });
+
+  it("stops at a proposal and returns it as a card", async () => {
+    const { kernel, adapter } = kernelWith([{ text: "Here is a draft.", functionCalls: [call("propose_note", { title: "CPU scheduling", markdown: "Round robin gives each process a slice." })] }, "never"]);
+    const answer = await runStudyAgent({ question: "make me a note on CPU scheduling", surface: "notes", scope: { web: "off" }, kernel });
+    expect(answer.status).toBe("awaiting");
+    expect(answer.proposals).toEqual([expect.objectContaining({ kind: "note", title: "CPU scheduling", outcome: "pending" })]);
+    expect(adapter.calls).toHaveLength(1);
+  });
+
+  it("searches the web in its own Kernel call, labels pages W#, and keeps Google's Search suggestions", async () => {
+    runTask.mockResolvedValue({ status: "done", text: "UE 5.8 adds MegaLights.", groundingSources: [{ uri: "https://dev.epicgames.com/ue58", title: "UE 5.8 notes" }], searchEntryPoint: "<div>suggestions</div>", trace: {}, usage: {} });
+    const { kernel } = kernelWith([{ functionCalls: [call("web_search", { query: "Unreal Engine 5.8 new features" })] }, "5.8 adds MegaLights [W1]."]);
+    const answer = await runStudyAgent({ question: "What is new in UE 5.8?", surface: "library", scope: { web: "auto" }, kernel });
+    expect(runTask).toHaveBeenCalledWith(expect.objectContaining({ kind: "web.search", searchGrounding: true, cloudTier: "fast", queueIfOffline: false }));
+    expect(answer.refs).toEqual([expect.objectContaining({ label: "W1", url: "https://dev.epicgames.com/ue58" })]);
+    expect(answer.searchEntry).toBe("<div>suggestions</div>");
+    expect(answer.steps[0]?.label).toBe("Searched the web for “Unreal Engine 5.8 new features”: 1 page");
+  });
+
+  it("offers no web tools when the web is off", async () => {
+    const { kernel, adapter } = kernelWith(["ok"]);
+    await runStudyAgent({ question: "q", surface: "tutor", scope: { web: "off" }, kernel });
+    const names = adapter.calls[0]!.functions!.map((f) => f.name);
+    expect(names).not.toContain("web_search");
+    expect(names).not.toContain("read_url");
+    expect(names).toContain("search_library");
+  });
+
+  it("refuses to open a route the app does not have, or a unit that is not built", async () => {
+    const { kernel, adapter } = kernelWith([{ functionCalls: [call("open", { route: "/admin", label: "x" }), call("open", { route: "/study/nope/practice", label: "Unit 2 practice" })] }, "Sorry."]);
+    const answer = await runStudyAgent({ question: "quiz me on unit 2", surface: "omnibar", scope: { web: "off" }, kernel });
+    expect(answer.opens).toEqual([]);
+    expect(JSON.stringify(adapter.calls[1]!.parts)).toContain("not built yet");
+  });
+
+  it("opens a built unit's practice", async () => {
+    await db.packs.put({ id: "qa-1", courseId: "c-qa", unitIndex: 1, title: "Testing basics", pack, updatedAt: 1 });
+    const { kernel } = kernelWith([{ functionCalls: [call("open", { route: "/study/qa-1/practice", label: "Unit 1 practice" })] }, ""]);
+    const answer = await runStudyAgent({ question: "quiz me on unit 1", surface: "omnibar", scope: { web: "off" }, kernel });
+    expect(answer.opens).toEqual([{ route: "/study/qa-1/practice", label: "Unit 1 practice" }]);
+  });
+
+  it("comes back failed, not thrown, when the cloud fails", async () => {
+    const { kernel } = kernelWith(() => new Error("network down"));
+    const answer = await runStudyAgent({ question: "q", surface: "library", scope: { web: "auto" }, kernel });
+    expect(answer.status).toBe("failed");
+  });
+});
+
+describe("historyTurns", () => {
+  it("starts with the learner, alternates, and ends with the model", () => {
+    const turns = historyTurns([
+      { role: "tutor", text: "Welcome" },
+      { role: "user", text: "a" },
+      { role: "user", text: "b" },
+      { role: "tutor", text: "c" },
+      { role: "user", text: "d" },
+    ]);
+    expect(turns.map((t) => [t.role, t.parts.length])).toEqual([
+      ["user", 2],
+      ["model", 1],
+    ]);
+  });
+});
