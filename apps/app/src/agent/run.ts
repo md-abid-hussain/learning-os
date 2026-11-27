@@ -186,12 +186,15 @@ export async function runStudyAgent(o: StudyRunOptions): Promise<StudyAnswer> {
     return parsed.success ? [parsed.data] : [];
   });
   const cited = readRefs(result.text, refs);
+  // A run that ends in a proposal often writes no text to cite from; the pages it read are what the card rests on
+  // ("Based on 5 pages" in New course), so they are kept with it: the cited ones first, then every other page it read.
+  const kept = proposals.length > 0 ? [...cited.refs, ...refs.webPages().filter((w) => !cited.refs.some((c) => c.label === w.label))].slice(0, 40) : cited.refs;
   const status: StudyAnswer["status"] =
     result.status === "done" ? "done" : result.status === "awaiting" ? "awaiting" : result.status === "aborted" ? "stopped" : result.status === "failed" ? "failed" : "limit";
   return {
     status,
     text: cited.text,
-    refs: cited.refs,
+    refs: kept,
     steps,
     proposals,
     ...(entries.length ? { searchEntry: entries.join("\n") } : {}),
