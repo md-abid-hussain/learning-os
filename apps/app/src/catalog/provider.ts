@@ -43,13 +43,15 @@ export function createCatalogProvider(store: CatalogStore, courseFor: CourseFor,
       if (!isShareable(concept.origin)) return;
       const course = await courseFor(key.subject);
       const parts = catalogParts(key, course);
-      await store.publish({
+      const result = await store.publish({
         ...parts,
         subjectLabel: parts.subject,
         body: { title: key.title, summary: key.summary, section: concept.section, ...(concept.diagram ? { diagram: concept.diagram } : {}) },
         origin: concept.origin,
         model,
       });
+      // Not published (the daily cap, a refused write): the builder keeps it unpublished and offers it again on the next build.
+      if (result === "capped" || result === "refused") throw new Error(`catalog publish ${result}`);
     },
   };
 }

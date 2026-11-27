@@ -73,6 +73,8 @@ export async function copyReadyUnits(store: CatalogStore, course: Course): Promi
       const profile = profileForUnit(course, unit, "");
       if (!profile) continue;
       const packId = packIdFor(course.id, unit.id);
+      // Never replace a pack this device already has (a course added again under the same title has the same ids).
+      if (await db.packs.get(packId)) continue;
       const pack = await packFromCatalog(store, course, unit, { packId, profile });
       if (!pack) continue;
       await db.packs.put({ id: pack.id, courseId: course.id, unitIndex: unit.order + 1, title: pack.title, pack, updatedAt: Date.now() });

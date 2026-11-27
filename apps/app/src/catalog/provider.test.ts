@@ -57,6 +57,14 @@ describe("the catalog as the builder's concept provider", () => {
     expect((await b.lookup({ ...key("Equivalence partitioning"), subject: other.title }))?.section).toEqual(section(1));
   });
 
+  it("a publish that was capped or refused is reported to the builder, so it is offered again next build", async () => {
+    const store = world().store("gus");
+    vi.spyOn(store, "publish").mockResolvedValueOnce("capped").mockResolvedValueOnce("exists");
+    const p = createCatalogProvider(store, async () => course);
+    await expect(p.publish(key("A"), published(1))).rejects.toThrow(/capped/);
+    await expect(p.publish(key("B"), published(1))).resolves.toBeUndefined();
+  });
+
   it("never publishes a build from the learner's own files or library (privacy-stance)", async () => {
     const store = world().store("gus");
     const spy = vi.spyOn(store, "publish");
