@@ -1,4 +1,5 @@
 import { useLiveQuery } from "dexie-react-hooks";
+import { ChevronRight } from "lucide-react";
 import { Link } from "react-router";
 import { SpotlightCard } from "@/components/fx";
 import { Button } from "@/components/ui/button";
@@ -81,7 +82,7 @@ function UnitTile({ tile }: { tile: Tile }) {
           </span>
         </>
       )}
-      {view && phase !== "ready" && <span className="text-small text-ink-2">{view.line}</span>}
+      {view && phase !== "ready" && view.line !== view.chip && <span className="text-small text-ink-2">{view.line}</span>}
       {entry && !opens && (phase === "not-built" || phase === "stopped" || phase === "failed") && (
         // Above the card's link layer, so it can be pressed.
         <div className="relative z-10 mt-auto pt-1">
@@ -98,6 +99,31 @@ function UnitTile({ tile }: { tile: Tile }) {
         </div>
       )}
     </SpotlightCard>
+  );
+}
+
+/** The units of a course not built yet, collapsed into one line until opened: a long syllabus does not bury the units in use. */
+function NotBuilt({ tiles }: { tiles: Tile[] }) {
+  if (tiles.length === 0) return null;
+  return (
+    <details className="group rounded-card border border-line bg-surface">
+      <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-small text-ink-2 hover:text-ink pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden">
+        <ChevronRight aria-hidden="true" className="size-4 transition-transform group-open:rotate-90" />
+        {tiles.length === 1 ? "1 unit not built yet" : `${tiles.length} units not built yet`}
+      </summary>
+      <ul className="flex flex-col border-t border-line">
+        {tiles.map((t) => (
+          <li key={t.key} className="flex items-center justify-between gap-3 px-4 py-2 text-small [&+&]:border-t [&+&]:border-line">
+            <span className="min-w-0 truncate">{t.title}</span>
+            {t.entry && (
+              <Button size="sm" variant="ghost" onClick={() => void startUnitBuild(t.entry!.courseId, t.entry!.courseTitle, t.entry!.unit)} aria-label={`Build ${t.title}`}>
+                Build
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 
@@ -121,11 +147,16 @@ export function StudyUnits({ packs }: { packs: readonly PackProgress[] }) {
               </Link>
             )}
           </div>
-          <div className="grid gap-3 sm:grid-cols-2 min-[1100px]:grid-cols-3">
-            {g.tiles.map((t) => (
-              <UnitTile key={t.key} tile={t} />
-            ))}
-          </div>
+          {g.tiles.some((t) => t.entry?.view.phase !== "not-built") && (
+            <div className="grid gap-3 sm:grid-cols-2 min-[1100px]:grid-cols-3">
+              {g.tiles
+                .filter((t) => t.entry?.view.phase !== "not-built")
+                .map((t) => (
+                  <UnitTile key={t.key} tile={t} />
+                ))}
+            </div>
+          )}
+          <NotBuilt tiles={g.tiles.filter((t) => t.entry?.view.phase === "not-built")} />
         </section>
       ))}
     </div>
