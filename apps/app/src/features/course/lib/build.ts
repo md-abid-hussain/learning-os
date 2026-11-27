@@ -140,8 +140,11 @@ export function createUnitBuildHandler(deps: UnitBuildDeps = defaultUnitBuildDep
       await ctx.checkpoint("brief");
       if (ctx.signal.aborted) return "stopped";
 
+      // Partial packs are saved one after another, so an older one never lands on a newer one or on the finished pack.
+      let partials: Promise<void> = Promise.resolve();
       const builder = deps.createBuilder((event) => {
         if (event.type === "checkpoint") ctx.report(buildProgress(summarizeBuild(event.state)));
+        else if (event.type === "partial") partials = partials.then(() => savePartialPack(courseId, unit, event.pack)).catch(() => undefined);
       }, (wait) => publishJobWait(ctx.job.id, wait));
       if (!builder) throw new Error("AI is not set up in this build, so there is nothing to build with.");
       const profile = profileForUnit(course, unit, brief);
@@ -154,6 +157,7 @@ export function createUnitBuildHandler(deps: UnitBuildDeps = defaultUnitBuildDep
           ? await builder.resume(packId, sources, { signal: ctx.signal, retry: "failed" })
           : await builder.start({ sources, buildId: packId, signal: ctx.signal, options: { title: unit.title, packId, profile, subject: course.title, level: "University", language: course.language ?? "en", tier: "standard", concurrency: 4, origin: unitOrigin(course), steps: { diagrams: true, verify: profile.verifyNumeric } } });
       publishJobWait(ctx.job.id, undefined);
+      await partials;
       if (ctx.signal.aborted) return "stopped";
       if (outcome.status === "paused") throw new Error(pausedWhy(outcome.state.pauseReason));
       if (!outcome.built) throw new Error(buildReport(outcome.state).flags?.[0]?.message ?? "The build did not produce a pack.");
@@ -197,7 +201,8 @@ export async function markUnitStopped(courseId: string, unitId: string): Promise
   const row = await db.courses.get(courseId);
   const unit = row?.course?.units.find((u) => u.id === unitId);
   if (!unit) return;
-  const hasPack = !!(await db.packs.get(unit.packId ?? packIdFor(courseId, unitId)));
+  const id = unit.packId ?? packIdFor(courseId, unitId);
+  const hasPack = !!(await db.packs.get(id)) && !(await db.kv.get(partialKey(id)));
   await updateUnit(courseId, unitId, hasPack ? { status: "ready", readyConcepts: undefined } : { status: "stopped", readyConcepts: counts?.ready ?? 0, error: undefined });
 }
 
@@ -206,12 +211,39 @@ export async function discardUnitBuild(courseId: string, unitId: string): Promis
   const packId = packIdFor(courseId, unitId);
   await db.builds.delete(packId);
   await db.kv.delete(briefKey(courseId, unitId));
+  // A partial pack goes with its build; a finished pack from an earlier build stays.
+  if (await db.kv.get(partialKey(packId))) {
+    await db.packs.delete(packId);
+    await db.kv.delete(partialKey(packId));
+  }
   const row = await db.courses.get(courseId);
   const unit = row?.course?.units.find((u) => u.id === unitId);
   const hasPack = !!(await db.packs.get(unit?.packId ?? packId));
   await updateUnit(courseId, unitId, { status: hasPack ? "ready" : "outline", readyConcepts: undefined, error: undefined });
 }
 
+/** The device marks a saved pack as partial with this key; the finished pack removes it. */
+export const partialKey = (packId: string) => `partial.${packId}`;
+
 async function savePack(courseId: string, unit: Unit, pack: Pack): Promise<void> {
-  await db.packs.put({ id: pack.id, courseId, unitIndex: unit.order + 1, title: pack.title, pack, updatedAt: Date.now() });
+  await db.transaction("rw", db.packs, db.kv, async () => {
+    await db.packs.put({ id: pack.id, courseId, unitIndex: unit.order + 1, title: pack.title, pack, updatedAt: Date.now() });
+    await db.kv.delete(partialKey(pack.id));
+  });
+}
+
+/**
+ * Save the concepts finished so far as the unit's pack, so it can be studied while the rest is written (C16). Never over a
+ * finished pack (a rebuild keeps the old one until the new one is done), and never over a partial pack with more concepts.
+ */
+export async function savePartialPack(courseId: string, unit: Unit, pack: Pack): Promise<void> {
+  await db.transaction("rw", db.packs, db.kv, async () => {
+    const existing = await db.packs.get(pack.id);
+    const partial = await db.kv.get(partialKey(pack.id));
+    if (existing && !partial) return;
+    const before = (existing?.pack as Pack | undefined)?.concepts?.length ?? 0;
+    if (existing && before > pack.concepts.length) return;
+    await db.packs.put({ id: pack.id, courseId, unitIndex: unit.order + 1, title: pack.title, pack, updatedAt: Date.now() });
+    await db.kv.put({ key: partialKey(pack.id), value: pack.concepts.length, updatedAt: Date.now() });
+  });
 }

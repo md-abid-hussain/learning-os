@@ -197,6 +197,7 @@ export function Component() {
           <div className="flex flex-wrap items-center gap-2 text-small text-ink-2">
             <span>
               Concept {index + 1} of {pack.concepts.length}
+              {pack.partial && pack.partial.pending.length > 0 ? ` ready · ${pack.partial.pending.length} more being written` : ""}
             </span>
             {prerequisites.length > 0 && (
               <span className="inline-flex w-full flex-wrap items-center gap-1.5 sm:w-auto">
@@ -329,6 +330,8 @@ export function Component() {
               {next.title} <ArrowRight aria-hidden="true" className="size-4" />
             </Link>
           </Button>
+        ) : pack.partial && pack.partial.pending.length > 0 ? (
+          <span className="self-center text-small text-ink-2">Next: {pack.partial.pending[0]!.title}, being written</span>
         ) : (
           <span />
         )}

@@ -7,7 +7,8 @@ import { db } from "@/data/db";
 
 vi.mock("@/kernel/runtime", () => ({ getKernel: () => null, getModelRoutes: () => null, runTask: vi.fn() }));
 
-import { createUnitBuildHandler, discardUnitBuild, markUnitStopped, packIdFor, unitOrigin } from "./build";
+import { createUnitBuildHandler, discardUnitBuild, markUnitStopped, packIdFor, partialKey, savePartialPack, unitOrigin } from "./build";
+import { readUnitStates } from "./useUnitStates";
 import { savedBuild } from "./testing";
 import { SyllabusDraftSchema, buildRoadmap, lightSchema, syllabusJsonSchema, syllabusTask, toCourse, toDraftCourses, type SyllabusDraft } from "./syllabus";
 import { nextExamAt, rowFor, saveCourses, updateUnit } from "./store";
@@ -161,6 +162,48 @@ describe("unit.build", () => {
     await markUnitStopped("c-operating-systems", "u-processes");
     unit = (await db.courses.get("c-operating-systems"))!.course!.units.find((u) => u.id === "u-processes")!;
     expect(unit.status).toBe("ready");
+  });
+
+  it("saves the finished concepts as a partial pack while it builds, never over a finished pack or a fuller partial one (C16)", async () => {
+    const id = packIdFor("c-operating-systems", "u-processes");
+    const unit = (await db.courses.get("c-operating-systems"))!.course!.units.find((u) => u.id === "u-processes")!;
+    const part = (n: number) => ({ ...pack, concepts: pack.concepts.slice(0, n), questions: [], workedExamples: [], diagrams: [], partial: { pending: [{ title: "Later" }] } });
+    await savePartialPack("c-operating-systems", unit, part(2));
+    await savePartialPack("c-operating-systems", unit, part(1));
+    expect(((await db.packs.get(id))!.pack as typeof pack).concepts).toHaveLength(2);
+    expect(await db.kv.get(partialKey(id))).toBeTruthy();
+    // The unit reads as building with something to open, not as ready.
+    await db.builds.put(savedBuild(id, 2, 5));
+    await markUnitStopped("c-operating-systems", "u-processes");
+    expect((await db.courses.get("c-operating-systems"))!.course!.units.find((u) => u.id === "u-processes")!.status).toBe("stopped");
+    const [entry] = (await readUnitStates("c-operating-systems")).filter((e) => e.unit.id === "u-processes");
+    expect(entry!.view).toMatchObject({ phase: "stopped", openable: true, line: "Stopped: 2 of 5 ready" });
+    // Discard takes the partial pack with it.
+    await discardUnitBuild("c-operating-systems", "u-processes");
+    expect(await db.packs.get(id)).toBeUndefined();
+    expect(await db.kv.get(partialKey(id))).toBeUndefined();
+  });
+
+  it("a rebuild's partial pack never replaces the finished pack on the device", async () => {
+    const id = packIdFor("c-operating-systems", "u-processes");
+    const unit = (await db.courses.get("c-operating-systems"))!.course!.units.find((u) => u.id === "u-processes")!;
+    await db.packs.put({ id, courseId: "c-operating-systems", unitIndex: 1, title: "P", pack, updatedAt: 1 });
+    await savePartialPack("c-operating-systems", unit, { ...pack, concepts: pack.concepts.slice(0, 1), partial: { pending: [] } });
+    expect(((await db.packs.get(id))!.pack as typeof pack).concepts).toHaveLength(pack.concepts.length);
+    expect(await db.kv.get(partialKey(id))).toBeUndefined();
+  });
+
+  it("saves each partial pack the builder hands out, and the finished pack clears the partial mark", async () => {
+    const id = packIdFor("c-operating-systems", "u-processes");
+    const partialPack = { ...pack, concepts: pack.concepts.slice(0, 1), questions: [], workedExamples: [], diagrams: [], partial: { pending: [{ title: "Later" }] } };
+    const handler = createUnitBuildHandler({
+      brief,
+      createBuilder: (onEvent) =>
+        ({ ...fakeBuilder(outcome({ built: { pack, checksum: "c" } })), start: async () => (onEvent?.({ type: "partial", pack: partialPack, ready: 1, total: 2 }), outcome({ built: { pack, checksum: "c" } })) }) as never,
+    });
+    await handler(ctx({ courseId: "c-operating-systems", unitId: "u-processes" }));
+    expect(((await db.packs.get(id))!.pack as typeof pack).partial).toBeUndefined();
+    expect(await db.kv.get(partialKey(id))).toBeUndefined();
   });
 
   it("Discard deletes the checkpoint and brief and the unit goes back to not built", async () => {

@@ -22,6 +22,7 @@ export async function readUnitStates(courseId?: string): Promise<UnitEntry[]> {
   const builds = new Map<string, BuildSummary>((await db.builds.toArray()).map((b) => [b.buildId, summarizeBuild(b)]));
   const jobs = await db.jobs.where("kind").equals("unit.build").toArray();
   const packIds = new Set((await db.packs.toCollection().primaryKeys()).map(String));
+  const partialIds = new Set((await db.kv.where("key").startsWith("partial.").primaryKeys()).map((k) => String(k).slice("partial.".length)));
   const jobsFor = new Map<string, Job[]>();
   for (const job of jobs) {
     const key = unitKey(String(job.params.courseId ?? ""), String(job.params.unitId ?? ""));
@@ -34,7 +35,8 @@ export async function readUnitStates(courseId?: string): Promise<UnitEntry[]> {
       .sort((a, b) => a.order - b.order)
       .map((unit) => {
         const packId = unit.packId ?? packIdFor(course.id, unit.id);
-        const view = unitState({ unit, build: builds.get(packIdFor(course.id, unit.id)), jobs: jobsFor.get(unitKey(course.id, unit.id)), hasPack: packIds.has(packId) });
+        const partial = partialIds.has(packId) && packIds.has(packId);
+        const view = unitState({ unit, build: builds.get(packIdFor(course.id, unit.id)), jobs: jobsFor.get(unitKey(course.id, unit.id)), hasPack: packIds.has(packId) && !partial, hasPartial: partial });
         return { courseId: course.id, courseTitle: row.title, course, unit, packId, view };
       });
   });
