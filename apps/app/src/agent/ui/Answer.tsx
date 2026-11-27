@@ -49,14 +49,14 @@ export function RefChips({ refs, messageId }: { refs: readonly AgentRef[]; messa
             {r.url ? (
               <a href={r.url} target="_blank" rel="noreferrer noopener" className="inline-flex h-8 max-w-[260px] items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 text-caption hover:bg-surface-2 pointer-coarse:h-11">
                 <Globe aria-hidden="true" className="size-3.5 shrink-0 text-cloud" />
-                <span className="font-mono">{r.label}</span>
+                <span className="font-medium">{r.label}</span>
                 <span className="truncate">{r.title || hostOf(r.url)}</span>
               </a>
             ) : (
               <Popover.Root>
                 <Popover.Trigger className="inline-flex h-8 max-w-[300px] items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 text-caption hover:bg-surface-2 pointer-coarse:h-11" aria-label={`Open the passages from ${r.title}`}>
                   <Library aria-hidden="true" className="size-3.5 shrink-0 text-device" />
-                  <span className="shrink-0 font-mono">{labelsOf(group)}</span>
+                  <span className="shrink-0 font-medium">{labelsOf(group)}</span>
                   <span className="truncate">{r.title}</span>
                 </Popover.Trigger>
                 <Popover.Portal>
@@ -65,7 +65,7 @@ export function RefChips({ refs, messageId }: { refs: readonly AgentRef[]; messa
                     <ol className="flex flex-col gap-2">
                       {group.map((g) => (
                         <li key={g.label} className="flex gap-2">
-                          <span className="shrink-0 font-mono text-caption text-ink-2">{g.label}</span>
+                          <span className="shrink-0 text-caption font-medium text-ink-2">{g.label}</span>
                           <p className="whitespace-pre-wrap text-ink-2">{g.quote ? `${g.quote}…` : "From your material."}</p>
                         </li>
                       ))}
