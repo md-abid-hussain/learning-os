@@ -62,6 +62,8 @@ export interface UnitView {
   error?: string;
   /** An unfinished build is saved (Resume carries on from it; Discard deletes it). */
   resumable: boolean;
+  /** The finished concepts are saved as a partial pack and can be studied now (C16). */
+  openable: boolean;
 }
 
 export interface UnitStateInput {
@@ -72,6 +74,8 @@ export interface UnitStateInput {
   jobs?: readonly Job[];
   /** A complete pack for this unit is on the device. */
   hasPack: boolean;
+  /** A partial pack (the concepts finished so far) is on the device. */
+  hasPartial?: boolean;
 }
 
 const ACTIVE: readonly Job["state"][] = ["queued", "running", "paused"];
@@ -135,7 +139,7 @@ export function latestJob(jobs: readonly Job[] | undefined): Job | undefined {
   return list.find((j) => ACTIVE.includes(j.state)) ?? list.sort((a, b) => b.updatedAt - a.updatedAt)[0];
 }
 
-export function unitState({ unit, build, jobs, hasPack }: UnitStateInput): UnitView {
+export function unitState({ unit, build, jobs, hasPack, hasPartial = false }: UnitStateInput): UnitView {
   const job = latestJob(jobs);
   const active = job && ACTIVE.includes(job.state) ? job : undefined;
   // A finished build deletes its checkpoint; one that is still saved is unfinished work.
@@ -143,7 +147,7 @@ export function unitState({ unit, build, jobs, hasPack }: UnitStateInput): UnitV
   const ready = unfinished?.ready ?? unit.readyConcepts ?? 0;
   const total = unfinished?.total;
   const count = counted(ready, total);
-  const base = { ready, ...(total !== undefined ? { total } : {}), resumable: !!unfinished };
+  const base = { ready, ...(total !== undefined ? { total } : {}), resumable: !!unfinished, openable: hasPartial && !hasPack };
 
   if (active) {
     const steps = stepsOf(unfinished);

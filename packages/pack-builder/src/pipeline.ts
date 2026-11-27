@@ -443,11 +443,23 @@ export function createPackBuilder(deps: PackBuilderDeps): PackBuilder {
       return material.partsFor(chosen);
     }
 
+    /** The finished concepts as a usable pack, so a learner can study a unit while the rest is written (C16). */
+    function emitPartial() {
+      if (!deps.onEvent) return;
+      const result = assemblePack(state);
+      if (!result.ok) return;
+      const pending = state.outline.filter((c) => state.sections[c.id]?.status !== "done").map((c) => ({ title: c.title.slice(0, 200) }));
+      const pack = { ...result.pack, partial: { pending } };
+      emit({ type: "partial", pack, ready: result.pack.concepts.length, total: state.outline.length });
+    }
+
     async function sectionsStep() {
       const pending = state.outline.filter((c) => state.sections[c.id]?.status === "pending");
       const total = state.outline.length;
       const finished = () => state.outline.filter((c) => state.sections[c.id]?.status === "done").length;
       const others = state.outline.map((c) => c.title).slice(0, 40).join("; ");
+      // A resumed build hands out what it already has before writing more.
+      if (finished() > 0) emitPartial();
       await runPool(pending, state.options.concurrency, async (concept) => {
         const record = state.sections[concept.id]!;
         // Written before (the shared catalog): used as it is, with no model call.
@@ -506,6 +518,7 @@ export function createPackBuilder(deps: PackBuilderDeps): PackBuilder {
         }
         emit({ type: "section", conceptId: concept.id, title: concept.title, status: record.status, done: finished(), total });
         await checkpoint();
+        if (record.status === "done") emitPartial();
       });
       state.steps.sections.detail = `${finished()} of ${total} sections`;
     }
