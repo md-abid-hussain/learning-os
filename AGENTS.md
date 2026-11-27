@@ -58,7 +58,7 @@ Two projects, two Google accounts. Details and the one-time setup: [docs/dev/fir
 | Alias | Project | Purpose |
 |---|---|---|
 | `own` / `default` | `learning-os-ai` | The real product. Everything that must survive judging. |
-| `credits` | `fbailogic26vrt-3061` | Hackathon credits account: paid models. Deleted about Nov 24, 2026. |
+| `credits` | `fb-ailogic26vrt-3333` | Hackathon credits account (second one, from Nov 27, 2026): paid models, AI calls only. About four days. |
 
 A `403` from App Check means the debug token is not registered in that project. A permission error from the CLI means the CLI account does not match the project.
 
