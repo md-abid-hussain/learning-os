@@ -69,6 +69,8 @@ export async function copyStudyEvents(guestUid: string, uid: string, packIds: re
 
 export async function deleteDeviceData(owner: DeviceOwner, dbName: string): Promise<void> {
   await Dexie.delete(dbName).catch(() => undefined);
+  // Its saved audio too: it was copied to the account on Yes, and left behind it would be found by whoever takes this database name next.
+  await Dexie.delete(`${dbName}-audio`).catch(() => undefined);
   await learnerStorage(owner.uid).db.delete().catch(() => undefined);
   // The open handle belonged to a database that is gone: the next use opens a fresh one instead of reusing it.
   forgetLearnerStorage(owner.uid);
@@ -99,6 +101,82 @@ export function willMoveGuestWork(user: { uid: string; isAnonymous: boolean }): 
   return Boolean(owner && owner.guest && owner.uid !== user.uid && !user.isAnonymous);
 }
 
+/** Jobs that have not finished (packages/jobs ACTIVE_STATES): they belong to the guest's session and are not carried over, but the guest should be asked. */
+const ACTIVE_JOB_STATES = ["queued", "running", "paused"];
+
+/** Browser-storage keys of a guest's own work: teach-back drafts and drawings (a reading level is a preference, not work). */
+const WORK_KEY_PREFIXES = ["learningOs.teachback.v2.", "learningOs.ink.v2."];
+
+/** The keys of `uid`'s drafts and drawings. */
+export function guestWorkKeys(uid: string): string[] {
+  const out: string[] = [];
+  try {
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const k = localStorage.key(i);
+      if (k && WORK_KEY_PREFIXES.some((p) => k.startsWith(`${p}${uid}.`))) out.push(k);
+    }
+  } catch {
+    // Storage cannot be read: nothing is claimed here.
+  }
+  return out;
+}
+
+/** Whether a database of this name exists and holds any row (without creating it when it does not exist). */
+async function databaseHasRows(name: string): Promise<boolean> {
+  const known = ((await indexedDB.databases?.()) ?? []).map((d) => d.name);
+  if (typeof indexedDB.databases === "function" && !known.includes(name)) return false;
+  const database = new Dexie(name);
+  try {
+    await database.open();
+    for (const table of database.tables) if ((await table.count()) > 0) return true;
+    return false;
+  } catch (error) {
+    // A browser that cannot list databases and a database that does not exist: there is nothing in it.
+    if ((error as { name?: string }).name === "NoSuchDatabaseError") return false;
+    throw error;
+  } finally {
+    database.close();
+  }
+}
+
+/** Copy every row of one database to another of the same shape (saved audio: lessons and their files). Writing a row twice changes nothing. */
+async function copyDatabaseRows(from: string, to: string): Promise<void> {
+  if (!(await databaseHasRows(from))) return;
+  const source = new Dexie(from);
+  try {
+    await source.open();
+    const target = new Dexie(to);
+    // The target gets the source's own schema, so the app opens it later as it opens any audio database.
+    target.version(1).stores(Object.fromEntries(source.tables.map((t) => [t.name, [t.schema.primKey.src, ...t.schema.indexes.map((i) => i.src)].join(",")])));
+    try {
+      await target.open();
+      for (const table of source.tables) {
+        const rows = await table.toArray();
+        if (rows.length > 0) await target.table(table.name).bulkPut(rows);
+      }
+    } finally {
+      target.close();
+    }
+  } finally {
+    source.close();
+  }
+}
+
+/** A guest's drafts and drawings, filed under the account instead. The guest's keys are removed once written. */
+export function moveGuestWorkKeys(guestUid: string, uid: string): number {
+  let moved = 0;
+  for (const key of guestWorkKeys(guestUid)) {
+    const value = storage.get(key) ?? localStorage.getItem(key);
+    if (value === null) continue;
+    const prefix = WORK_KEY_PREFIXES.find((p) => key.startsWith(`${p}${guestUid}.`))!;
+    const target = `${prefix}${uid}.${key.slice(`${prefix}${guestUid}.`.length)}`;
+    if (localStorage.getItem(target) === null) localStorage.setItem(target, value);
+    localStorage.removeItem(key);
+    moved += 1;
+  }
+  return moved;
+}
+
 /** The key that marks the bundled samples as already added (not something the person made). */
 const SEED_MARKER = "seed.packs.v1";
 
@@ -116,6 +194,12 @@ export async function guestHasWork(from: LearningOsDB, guestUid: string): Promis
     for (const name of ["sources", "passages", "sourceTexts", "threads", "messages", "notes"] as const) if ((await (from[name] as Dexie.Table).count()) > 0) return true;
     if ((await from.kv.toCollection().primaryKeys()).some((k) => keys(k) !== SEED_MARKER)) return true;
     if ((await learnerStorage(guestUid).db.table("events").count()) > 0) return true;
+    // Work in progress and things that live outside the main tables: a build or a job still queued or running, a saved audio overview,
+    // a teach-back draft or a drawing.
+    if ((await from.builds.count()) > 0) return true;
+    if ((await from.jobs.toArray()).some((j) => ACTIVE_JOB_STATES.includes(String((j as { state?: unknown }).state)))) return true;
+    if (guestWorkKeys(guestUid).length > 0) return true;
+    if (await databaseHasRows(`${from.name}-audio`)) return true;
     return (await whatWouldBeLost(guestUid)) !== null;
   } catch {
     return true;
@@ -309,6 +393,8 @@ export async function reconcileDevice(user: { uid: string; isAnonymous: boolean 
       const packIds = (await currentDb.packs.toCollection().primaryKeys()) as string[];
       await copyWork(currentDb, to);
       await copyStudyEvents(owner.uid, user.uid, packIds);
+      await copyDatabaseRows(`${currentDb.name}-audio`, `${target}-audio`);
+      moveGuestWorkKeys(owner.uid, user.uid);
       copied = true;
     } finally {
       to.close();
