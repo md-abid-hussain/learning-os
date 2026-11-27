@@ -1,6 +1,7 @@
 import type { JobHandler } from "@learning-os/jobs";
 import type { TaskWait } from "@learning-os/kernel";
-import { BuildBusyError, BuildExistsError, buildReport, createPackBuilder, type BuildEvent, type BuildOutcome, type CheckpointStore, type PackBuilder, type SourceInput } from "@learning-os/pack-builder";
+import { BuildBusyError, BuildExistsError, buildReport, createPackBuilder, detectByKeywords, type BuildEvent, type BuildOutcome, type CheckpointStore, type PackBuilder, type SourceInput } from "@learning-os/pack-builder";
+import type { SubjectProfile } from "@learning-os/pack-builder";
 import type { Course, Pack, Unit } from "@learning-os/schema";
 import { db } from "@/data/db";
 import { loadProfiles, loadPromptSet } from "@/kernel/packBuilderData";
@@ -47,6 +48,20 @@ export async function writeBrief(course: Course, unit: Unit, enrich: boolean, si
   const text = result.text.trim();
   if (text.length < 400) throw new Error("The brief for this unit came back too short to build from.");
   return text;
+}
+
+/**
+ * The subject profile for a unit, from the words of its course, title, topics and brief (the keyword detector the Pack Builder
+ * already has; no model call). A circuits or physics unit gets the science profile, so it asks numeric questions and checks
+ * their answers by running the calculation; a law or history unit gets the humanities profile; anything with no clear match
+ * keeps `general`, which asks no numeric questions. (Every unit was built as `general`, so no course had numeric questions.)
+ */
+export function profileForUnit(course: Course, unit: Unit, brief: string): SubjectProfile | undefined {
+  const profiles = loadProfiles();
+  const byId = Object.fromEntries(profiles.map((p) => [p.id, p]));
+  const text = [course.title, unit.title, ...unit.topics.map((t) => t.title), brief.slice(0, 3000)].join("\n");
+  const guess = detectByKeywords(byId, text);
+  return (guess ? byId[guess] : undefined) ?? byId.general ?? profiles[0];
 }
 
 export interface UnitBuildDeps {
@@ -111,7 +126,7 @@ export function createUnitBuildHandler(deps: UnitBuildDeps = defaultUnitBuildDep
         else if (event.type === "step" && event.status === "running") ctx.report({ done: event.step === "outline" ? 1 : event.step === "diagrams" ? 3 : 1, total: 4, label: `${event.step === "outline" ? "planning the unit" : event.step === "sections" ? "writing sections" : event.step === "diagrams" ? "drawing diagrams" : event.step}` });
       }, (wait) => publishJobWait(ctx.job.id, wait));
       if (!builder) throw new Error("AI is not set up in this build, so there is nothing to build with.");
-      const profile = loadProfiles().find((p) => p.id === "general") ?? loadProfiles()[0];
+      const profile = profileForUnit(course, unit, brief);
       if (!profile) throw new Error("No subject profile is available.");
       const packId = packIdFor(courseId, unitId);
       const sources: SourceInput[] = [{ kind: "text", id: "brief", title: `${unit.title}: study brief`, text: brief }];
@@ -119,7 +134,7 @@ export function createUnitBuildHandler(deps: UnitBuildDeps = defaultUnitBuildDep
       const outcome: BuildOutcome =
         existing && existing.status !== "complete" && existing.status !== "complete-with-flags"
           ? await builder.resume(packId, sources, { signal: ctx.signal, retry: "failed" })
-          : await builder.start({ sources, buildId: packId, signal: ctx.signal, options: { title: unit.title, packId, profile, subject: course.title, level: "University", language: course.language ?? "en", tier: "standard", steps: { diagrams: true, verify: false } } });
+          : await builder.start({ sources, buildId: packId, signal: ctx.signal, options: { title: unit.title, packId, profile, subject: course.title, level: "University", language: course.language ?? "en", tier: "standard", steps: { diagrams: true, verify: profile.verifyNumeric } } });
       publishJobWait(ctx.job.id, undefined);
       if (ctx.signal.aborted) return "stopped";
       if (outcome.status === "paused") throw new Error(pausedWhy(outcome.state.pauseReason));
