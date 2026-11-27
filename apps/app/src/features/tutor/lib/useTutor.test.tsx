@@ -278,8 +278,9 @@ describe("useTutor on the study agent", () => {
     });
     expect(runStudyAgent).toHaveBeenCalledWith(expect.objectContaining({ surface: "tutor", scope: expect.objectContaining({ courseId: "c-ue", web: "auto" }), extra: expect.stringContaining("Tutor mode: Answer") }));
     expect(runTask).not.toHaveBeenCalled();
-    await waitFor(() => expect(hook.result.current.messages.map((m) => m.role)).toEqual(["user", "tutor"]));
-    expect(hook.result.current.messages[1]).toMatchObject({ trace: { target: "cloud", reason: "agent" }, refs: [{ label: "W1" }], steps: [{ tool: "web_search" }] });
+    // Both are saved in the same millisecond here, so their order is not the point: one question, one answer.
+    await waitFor(() => expect(hook.result.current.messages.map((m) => m.role).sort()).toEqual(["tutor", "user"]));
+    expect(hook.result.current.messages.find((m) => m.role === "tutor")).toMatchObject({ trace: { target: "cloud", reason: "agent" }, refs: [{ label: "W1" }], steps: [{ tool: "web_search" }] });
     hook.unmount();
     agentOnline = false;
   });
