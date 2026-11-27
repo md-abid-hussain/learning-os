@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { baseLanguage, detectLanguage, isRtl, langAttrs, languageName } from "./language";
+import { baseLanguage, detectConfidently, detectLanguage, isRtl, langAttrs, languageName } from "./language";
 
 describe("detectLanguage", () => {
   it.each([
@@ -51,5 +51,19 @@ describe("langAttrs", () => {
     expect(langAttrs("hi")).toEqual({ lang: "hi" });
     expect(langAttrs("ar")).toEqual({ lang: "ar", dir: "rtl" });
     expect(langAttrs("pt-BR")).toEqual({ lang: "pt" });
+  });
+});
+
+describe("detectConfidently (short messages)", () => {
+  it("trusts a plain message in its language, and any non-Latin script", () => {
+    expect(detectConfidently("Ich habe gerechnet: U = 12 V, R = 4 Ohm, also I = U / R = 3 A und P = U I = 36 W.")).toBe("de");
+    expect(detectConfidently("¿Por qué restamos 3 en ambos lados de la ecuación?")).toBe("es");
+    expect(detectConfidently("ओम का नियम समझाइए।")).toBe("hi");
+  });
+  it("does not trust a formula with a few words in it, a few words, or English", () => {
+    for (const text of ["x = 5 i y = 3 w tym", "3x + 5 = 20", "Why do we subtract?", "R_L = R_th", "ok danke", ""]) expect(detectConfidently(text)).toBeNull();
+  });
+  it("lets one-letter symbols vote for nothing (they made a German line Polish)", () => {
+    expect(detectLanguage("Ich habe gerechnet: U = 12 V, also I = U / R = 3 A und P = U I = 36 W.")).toBe("de");
   });
 });
