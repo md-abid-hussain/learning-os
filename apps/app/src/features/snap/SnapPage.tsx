@@ -174,7 +174,11 @@ function Session({ snap }: { snap: Snap }) {
         : snap.stage === "needs-connection"
           ? "Reading a photo needs a connection on this device. Type the question to get hints now, or try again online."
           : snap.stage === "blocked"
-            ? "Device-only is on, and this device cannot read photos yet. Type the question instead."
+            ? snap.blocked === "CLOUD_LIMIT_REACHED"
+              ? "Today's cloud allowance is used up, and this device cannot read photos yet. Type the question instead."
+              : snap.blocked === "OFFLINE"
+                ? "You are offline, and this device cannot read photos yet. Type the question, or try again online."
+                : "Device-only is on, and this device cannot read photos yet. Type the question instead."
             : "Reading failed: the cloud did not answer. Try again, or type the question.";
     return (
       <>
