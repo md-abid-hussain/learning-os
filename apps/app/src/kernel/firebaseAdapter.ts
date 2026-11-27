@@ -302,7 +302,23 @@ export function createFirebaseAdapter(ai: AI, models: () => ModelNames, options:
         },
       },
     });
-    const response = (await model.generateContent(req.parts.map(toFirebasePart), { signal: req.signal })).response;
+    // The multi-speaker voice model wants every text part labelled with who speaks it (`speech_metadata.speaker`); a script with
+    // "Teacher A: ..." lines in one part is refused with a 400. One part per line, the label moved into the metadata.
+    const names = voices.map((v) => v.speaker ?? v.voice);
+    const speakerParts = (text: string) => {
+      const out: Array<{ text: string; speech_metadata: { speaker: string } }> = [];
+      for (const raw of text.split(/\r?\n/)) {
+        const line = raw.trim();
+        const name = names.find((n) => line.startsWith(n) && /^\s*:/.test(line.slice(n.length)));
+        if (name) out.push({ text: line.slice(name.length).replace(/^\s*:\s*/, ""), speech_metadata: { speaker: name } });
+        else if (line && out.length) out[out.length - 1]!.text += ` ${line}`;
+      }
+      return out;
+    };
+    const textOf = req.parts.map((p) => (p.type === "text" ? p.text : "")).join("\n");
+    const labelled = voices.length > 1 ? speakerParts(textOf) : [];
+    const input = labelled.length > 0 ? (labelled as unknown as FirebasePart[]) : req.parts.map(toFirebasePart);
+    const response = (await model.generateContent(input, { signal: req.signal })).response;
     const part = (response.candidates?.[0]?.content?.parts ?? []).find((p) => "inlineData" in p && p.inlineData?.data) as { inlineData: { mimeType: string; data: string } } | undefined;
     if (!part) throw new Error("The speech model returned no audio.");
     const usage = response.usageMetadata;
@@ -322,7 +338,7 @@ export function createFirebaseAdapter(ai: AI, models: () => ModelNames, options:
    * more without the level, and later requests for that model leave it out at once.
    */
   const rejectsThinking = new Set<string>();
-  const thinkingRejected = (error: unknown) => /thinking[ _]level[^]*not supported|not supported[^]*thinking[ _]level/i.test(error instanceof Error ? error.message : String(error));
+  const thinkingRejected = (error: unknown) => /thinking[ _]?level[^]*not supported|not supported[^]*thinking[ _]?level/i.test(error instanceof Error ? error.message : String(error));
 
   async function generateWithThinking(req: GenerateRequest, onChunk?: (text: string) => void): Promise<GenerateResult> {
     if (!req.thinking) return generateOnce(req, onChunk);

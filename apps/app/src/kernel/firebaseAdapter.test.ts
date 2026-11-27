@@ -498,4 +498,28 @@ describe("how hard the cloud model may think", () => {
     await expect(adapter.generate(cloudReq({ thinking: "low" }), () => {})).rejects.toThrow(/MAX_TOKENS/);
     expect(calls).toHaveLength(1);
   });
+
+  it("labels every line of a two-voice script with its speaker (the voice model refuses unlabelled multi-speaker text)", async () => {
+    finalResponse = { candidates: [{ content: { parts: [{ inlineData: { mimeType: "audio/wav", data: "AAAA" } }] } }], usageMetadata: undefined };
+    const adapter = createFirebaseAdapter(defaultAi, () => DEFAULT_MODELS);
+    await adapter.generate(
+      {
+        mode: "ONLY_IN_CLOUD",
+        modelClass: "tts",
+        parts: [{ type: "text", text: "Teacher A: Hello there.\nTeacher B: Hi! Nice to meet you.\nStill Teacher B talking." }],
+        speech: { voices: [{ speaker: "Teacher A", voice: "Kore" }, { speaker: "Teacher B", voice: "Puck" }] },
+      } as any,
+      () => {},
+    );
+    expect(lastRequest).toEqual([
+      { text: "Hello there.", speech_metadata: { speaker: "Teacher A" } },
+      { text: "Hi! Nice to meet you. Still Teacher B talking.", speech_metadata: { speaker: "Teacher B" } },
+    ]);
+  });
+  it("sends a narration as it is", async () => {
+    finalResponse = { candidates: [{ content: { parts: [{ inlineData: { mimeType: "audio/wav", data: "AAAA" } }] } }], usageMetadata: undefined };
+    const adapter = createFirebaseAdapter(defaultAi, () => DEFAULT_MODELS);
+    await adapter.generate({ mode: "ONLY_IN_CLOUD", modelClass: "tts", parts: [{ type: "text", text: "Just words." }], speech: { voices: [{ voice: "Kore" }] } } as any, () => {});
+    expect(JSON.stringify(lastRequest)).not.toContain("speech_metadata");
+  });
 });

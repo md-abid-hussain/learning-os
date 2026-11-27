@@ -94,7 +94,19 @@ export const encodeSpeech: SpeechEncoder = async (pcm, onProgress) => {
     data.close();
     onProgress?.(Math.min(1, (from + part.length) / pcm.samples.length));
     // Let the encoder's queue drain so a long lesson does not pile up.
-    while (encoder.encodeQueueSize > 8 && !failure) await new Promise((r) => setTimeout(r, 0));
+    // Wait for the encoder's own "dequeue" event, not a timer: a timer is held to about one tick a second in a tab that is in the
+    // background, which made a four-minute lesson take longer than anyone would wait. (A short timeout is the safety net.)
+    while (encoder.encodeQueueSize > 8 && !failure) {
+      await new Promise<void>((resolve) => {
+        const done = () => {
+          clearTimeout(timer);
+          encoder.removeEventListener("dequeue", done);
+          resolve();
+        };
+        const timer = setTimeout(done, 50);
+        encoder.addEventListener("dequeue", done);
+      });
+    }
   }
   await encoder.flush();
   encoder.close();
