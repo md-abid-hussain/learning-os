@@ -7,6 +7,7 @@ const job = (over: Partial<Job>): Job => ({ id: "j", kind: "web.search", params:
 describe("shortFailure", () => {
   it("says what went wrong in a few words", () => {
     expect(shortFailure("The search returned no answer. Try wording it differently.")).toBe("no answer");
+    expect(shortFailure("AI: Response error: Candidate was blocked due to RECITATION:")).toBe("page not copyable");
     expect(shortFailure("The model returned no answer (MAX_TOKENS).")).toBe("no answer");
     expect(shortFailure("The search found no sources to rest the answer on, so it was not saved.")).toBe("no sources");
     expect(shortFailure("That page could not be read. It may need a sign-in.")).toBe("page not readable");
