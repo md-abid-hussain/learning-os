@@ -8,6 +8,7 @@ export function shortFailure(error: string | undefined): string {
   if (/no sources/.test(text)) return "no sources";
   if (/could not be read|could not read/.test(text)) return "page not readable";
   if (/web address/.test(text)) return "not a web address";
+  if (/recitation/.test(text)) return "page not copyable";
   if (/offline|connection/.test(text)) return "no connection";
   return "see Jobs";
 }

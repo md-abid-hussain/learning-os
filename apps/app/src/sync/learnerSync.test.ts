@@ -17,7 +17,8 @@ vi.mock("@/features/study/lib/studyEvents", () => ({ announceRemoteStudyEvents: 
 vi.mock("./notices", () => ({ announceRecordRound: () => undefined }));
 vi.mock("@learning-os/learner-model", () => ({ syncOnce: vi.fn(async () => ({})), systemClock: {} }));
 
-import { createForceGate, FORCE_MIN_GAP_MS, whileLeader } from "./learnerSync";
+import fc from "fast-check";
+import { createForceGate, createPullGate, FORCE_MIN_GAP_MS, whileLeader } from "./learnerSync";
 
 describe("the gap between forced rounds", () => {
   it("lets one forced round through, then holds the next to an ordinary round until the gap has passed", () => {
@@ -308,5 +309,37 @@ describe("a forced round held back by the gap", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("a pull because the person came back", () => {
+  it("is allowed at most once per gap, however often they switch (property)", () => {
+    fc.assert(
+      fc.property(fc.array(fc.integer({ min: 0, max: 5_000 }), { minLength: 1, maxLength: 200 }), fc.integer({ min: 1_000, max: 60_000 }), (steps, gap) => {
+        let t = 0;
+        const gate = createPullGate(() => t, gap);
+        const allowed: number[] = [];
+        for (const step of steps) {
+          t += step;
+          if (gate()) allowed.push(t);
+        }
+        expect(allowed.length).toBeGreaterThan(0); // the first is always allowed
+        for (let i = 1; i < allowed.length; i++) expect(allowed[i]! - allowed[i - 1]!).toBeGreaterThanOrEqual(gap);
+        // Nothing is held back that did not have to be: a call a full gap after the last allowed one is allowed.
+        t += gap;
+        expect(gate()).toBe(true);
+      }),
+    );
+  });
+
+  it("ten switches in a minute read at most twice, and the first and one a minute later are allowed", () => {
+    let t = 0;
+    const gate = createPullGate(() => t, 30_000);
+    let allowed = 0;
+    for (let i = 0; i < 10; i++) {
+      t += 6_000;
+      if (gate()) allowed += 1;
+    }
+    expect(allowed).toBe(2);
   });
 });
