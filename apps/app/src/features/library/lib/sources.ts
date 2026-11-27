@@ -95,6 +95,26 @@ export async function addSearch(query: string, courseId?: string): Promise<Sourc
   return source;
 }
 
+/** What is stored from a source, as one text: its passages in order (the raw text while it is still being read). */
+export async function sourceText(sourceId: string): Promise<string> {
+  const passages = await db.passages.where("sourceId").equals(sourceId).sortBy("ord");
+  if (passages.length > 0) return passages.map((p) => p.text).join("\n\n");
+  return (await db.sourceTexts.get(sourceId))?.text ?? "";
+}
+
+/** Read a web page or run a search again, into the same source: its passages are replaced when the new text is in. */
+export async function rereadSource(source: Pick<Source, "id" | "kind" | "url" | "title">): Promise<void> {
+  if (source.kind === "url" && source.url) {
+    await db.sources.update(source.id, { status: "pending" });
+    await getJobs().enqueue({ kind: "web.fetch", where: "cloud", params: { sourceId: source.id, url: source.url, title: `Reading ${source.title.slice(0, 60)}` } });
+  } else if (source.kind === "search") {
+    await db.sources.update(source.id, { status: "pending" });
+    await getJobs().enqueue({ kind: "web.search", where: "cloud", params: { sourceId: source.id, query: source.title, title: `Searching the web: ${source.title.slice(0, 60)}` } });
+  } else {
+    throw new Error("Only web pages and searches can be read again.");
+  }
+}
+
 /** Remove a source, its passages and its place in the index. */
 export async function deleteSource(id: string): Promise<void> {
   const ids = (await db.passages.where("sourceId").equals(id).primaryKeys()) as string[];

@@ -13,6 +13,8 @@ import { jobFraction } from "@/jobs/labels";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
 import { AddSourceSheet } from "./AddSourceSheet";
+import { SourceReader } from "./SourceReader";
+import { hostOf, isSearchRedirect } from "@/agent/refs";
 import { StoredSearchSuggestions } from "@/components/SearchSuggestions";
 import { failedJobBySource, failuresBySource } from "./lib/failure";
 import { getJobs } from "@/jobs/runtime";
@@ -34,6 +36,7 @@ export function Component() {
   const [params, setParams] = useSearchParams();
   const tab = params.get("tab") === "courses" ? "courses" : "sources";
   const [adding, setAdding] = useState(false);
+  const [reading, setReading] = useState<string | null>(null);
   const sourceCount = useLiveQuery(() => db.sources.count(), []);
 
   return (
@@ -78,8 +81,9 @@ export function Component() {
         ))}
       </div>
 
-      {tab === "sources" ? <Sources onAdd={() => setAdding(true)} /> : <Courses />}
+      {tab === "sources" ? <Sources onAdd={() => setAdding(true)} onOpen={setReading} /> : <Courses />}
       <AddSourceSheet open={adding} onOpenChange={setAdding} />
+      <SourceReader sourceId={reading} onOpenChange={(o) => !o && setReading(null)} />
     </div>
   );
 }
@@ -106,7 +110,7 @@ function Courses() {
   );
 }
 
-function Sources({ onAdd }: { onAdd: () => void }) {
+function Sources({ onAdd, onOpen }: { onAdd: () => void; onOpen: (id: string) => void }) {
   const sources = useLiveQuery(() => db.sources.orderBy("createdAt").reverse().toArray(), []);
   const active = useActiveJobs() ?? [];
   const recent = useRecentJobs() ?? [];
@@ -127,13 +131,13 @@ function Sources({ onAdd }: { onAdd: () => void }) {
   return (
     <ul className="flex flex-col gap-3">
       {sources.map((s) => (
-        <SourceRow key={s.id} source={s} progress={active.filter((j) => j.params.sourceId === s.id).map((j) => jobFraction(j))[0]} working={active.some((j) => j.params.sourceId === s.id)} failure={failures.get(s.id)} failedJob={failedJobs.get(s.id)} />
+        <SourceRow key={s.id} source={s} onOpen={() => onOpen(s.id)} progress={active.filter((j) => j.params.sourceId === s.id).map((j) => jobFraction(j))[0]} working={active.some((j) => j.params.sourceId === s.id)} failure={failures.get(s.id)} failedJob={failedJobs.get(s.id)} />
       ))}
     </ul>
   );
 }
 
-function SourceRow({ source, working, progress, failure, failedJob }: { source: Source; working: boolean; progress?: number; failure?: string; failedJob?: Job }) {
+function SourceRow({ source, working, progress, failure, failedJob, onOpen }: { source: Source; onOpen: () => void; working: boolean; progress?: number; failure?: string; failedJob?: Job }) {
   const Icon = KIND_ICON[source.kind];
   // The cloud did not do it: say so once, plainly, with Retry, instead of a bare "Failed: see Jobs".
   const cloudDown = !working && source.status === "failed" && failedJob !== undefined && isCloudRefusal(failedJob.error);
@@ -143,7 +147,9 @@ function SourceRow({ source, working, progress, failure, failedJob }: { source: 
         <Icon aria-hidden="true" className="mt-1 size-5 shrink-0 text-ink-2" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="truncate text-body font-medium">{source.title}</span>
+            <button type="button" onClick={onOpen} className="truncate text-left text-body font-medium hover:underline underline-offset-2">
+              {source.title}
+            </button>
             <Chip tone="outline">{KIND_LABEL[source.kind]}</Chip>
             {working ? <Chip tone="cloud">Working{progress ? ` ${Math.round(progress * 100)}%` : "…"}</Chip> : source.status === "failed" ? <Chip tone="outline">{cloudDown ? "Not added" : `Failed: ${failure ?? "see Jobs"}`}</Chip> : source.status === "pending" ? <Chip tone="outline">Waiting</Chip> : <Chip tone="device">{source.passageCount} passages</Chip>}
           </div>
@@ -151,7 +157,7 @@ function SourceRow({ source, working, progress, failure, failedJob }: { source: 
           {source.digest && <p className="mt-1 text-small text-ink-2">{source.digest}</p>}
           {source.url && (
             <a href={source.url} target="_blank" rel="noreferrer noopener" className="mt-1 block truncate text-small text-cloud underline-offset-2 hover:underline">
-              {source.url}
+              {isSearchRedirect(source.url) ? "Open page" : hostOf(source.url)}
             </a>
           )}
           {source.grounding && source.grounding.length > 0 && (

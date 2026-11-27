@@ -173,6 +173,7 @@ export const TASK_PROFILES: Record<TaskKind, TaskProfile> = {
   warmup: device("warmup", "Loading the model", "A tiny run that keeps the model ready.", { deviceOutputTokens: 8, urgency: "background", staysOnDevice: true, escalatesOn: [] }),
 
   transcribe: cloud("transcribe", "Turning speech into text", "Dictation: transcribes a recording, which only the cloud can take as audio.", { urgency: "interactive" }),
+  "live.transcribe": cloud("live.transcribe", "Live dictation", "Words in the box while you speak: a few seconds of a recording at a time, transcribed as they come.", { urgency: "interactive" }),
   speak: cloud("speak", "Audio lessons", "Speaks a lesson's script aloud with the text-to-speech model.", { urgency: "background" }),
   solve: cloud("solve", "Worked solutions", "Long step-by-step solutions to photographed problems.", { urgency: "interactive" }),
   chat: cloud("chat", "Conversations", "Multi-turn chat, which the device cannot hold.", { urgency: "interactive" }),

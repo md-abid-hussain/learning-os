@@ -223,7 +223,7 @@ export function Component() {
           <SourcePins tutor={tutor} />
           </div>
           <div className="flex items-center gap-2">
-            <MicButton label="Speak to the tutor" language={course?.course?.language} onText={(t) => setDraft((d) => insertDictated(d, t))} />
+            <MicButton label="Speak to the tutor" language={course?.course?.language} field={{ value: draft, set: setDraft }} />
             {busy ? (
               <Button type="button" variant="outline" size="icon" onClick={tutor.stop} aria-label="Stop">
                 <Square aria-hidden="true" className="size-4" />

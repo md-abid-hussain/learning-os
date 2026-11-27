@@ -87,28 +87,47 @@ export function readResult(result: DoneResult): ReadOutcome {
   return { status: "empty", trace: result.trace };
 }
 
+/** Refusals that only mean "not the cloud right now": the plain task may still read the photo (device, or the offline queue). */
+const CLOUD_GONE = new Set(["OFFLINE", "NEEDS_CLOUD_BUT_DEVICE_ONLY", "CLOUD_LIMIT_REACHED"]);
+
 export async function readPhoto(kernel: Kernel, photo: Photo, signal?: AbortSignal): Promise<ReadOutcome> {
-  const request = readTaskFor(kernel, photo, signal);
-  const planned = kernel.plan(request);
+  const cloudFirst = readTaskFor(kernel, photo, signal);
   try {
-    let result = await kernel.run(request);
-    if (result.status === "queued") return { status: "queued", jobId: result.jobId };
-    let outcome = readResult(result);
-    // An empty reply is the model's, not the photo's: ask once more before saying anything.
-    if (outcome.status === "empty") {
-      result = await kernel.run({ ...request, queueIfOffline: false });
-      if (result.status === "queued") return { status: "queued", jobId: result.jobId };
-      outcome = readResult(result);
-    }
-    return outcome;
+    return await attemptRead(kernel, cloudFirst, signal);
   } catch (error) {
-    if (error instanceof KernelError) return { status: "blocked", code: error.code };
-    if (signal?.aborted) throw error;
-    // Offline the Kernel only asks the SDK for the device model. If the SDK says it cannot take an image, that is the
-    // answer: the photo needs a connection. (Nothing here asks the browser's model directly.)
-    if (planned.action === "run" && planned.target === "device" && planned.mode === "ONLY_ON_DEVICE") return { status: "needs-connection" };
-    return { status: "failed" };
+    // The connection or the policy changed between choosing the cloud and running: route the plain task as usual (MD-475).
+    if (error instanceof KernelError && cloudFirst.needs?.length && CLOUD_GONE.has(error.code)) {
+      try {
+        return await attemptRead(kernel, readTask(photo, signal), signal);
+      } catch (again) {
+        return readFailure(kernel, readTask(photo, signal), again, signal);
+      }
+    }
+    return readFailure(kernel, cloudFirst, error, signal);
   }
+}
+
+async function attemptRead(kernel: Kernel, request: Task, signal?: AbortSignal): Promise<ReadOutcome> {
+  let result = await kernel.run(request);
+  if (result.status === "queued") return { status: "queued", jobId: result.jobId };
+  let outcome = readResult(result);
+  // An empty reply is the model's, not the photo's: ask once more before saying anything.
+  if (outcome.status === "empty" && !signal?.aborted) {
+    result = await kernel.run({ ...request, queueIfOffline: false });
+    if (result.status === "queued") return { status: "queued", jobId: result.jobId };
+    outcome = readResult(result);
+  }
+  return outcome;
+}
+
+function readFailure(kernel: Kernel, request: Task, error: unknown, signal?: AbortSignal): ReadOutcome {
+  if (error instanceof KernelError) return { status: "blocked", code: error.code };
+  if (signal?.aborted) throw error;
+  // Offline the Kernel only asks the SDK for the device model. If the SDK says it cannot take an image, that is the
+  // answer: the photo needs a connection. (Nothing here asks the browser's model directly.)
+  const planned = kernel.plan(request);
+  if (planned.action === "run" && planned.target === "device" && planned.mode === "ONLY_ON_DEVICE") return { status: "needs-connection" };
+  return { status: "failed" };
 }
 
 // ------------------------------------------------------------------ hints

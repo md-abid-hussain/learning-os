@@ -7,13 +7,14 @@ import type { AgentController } from "../useAgent";
 import { AgentAnswer, LiveAnswer } from "./Answer";
 
 /** The box: text, then the mic beside send. Voice fills the box and never sends by itself. */
-export function AskBox({ agent, placeholder, label, autoFocus, children }: { agent: AgentController; placeholder: string; label: string; autoFocus?: boolean; children?: ReactNode }) {
+export function AskBox({ agent, placeholder, label, autoFocus, children, onSubmit, mic }: { agent: AgentController; placeholder: string; label: string; autoFocus?: boolean; children?: ReactNode; /** Decide in code before the agent (the omnibar's front door). */ onSubmit?: (text: string) => void; /** Start listening at once (the phone bar's mic), and classes for the mic. */ mic?: { autoStart?: boolean; className?: string } }) {
   const [q, setQ] = useState("");
   const submit = () => {
     const text = q.trim();
     if (!text || agent.busy) return;
     setQ("");
-    void agent.ask(text);
+    if (onSubmit) onSubmit(text);
+    else void agent.ask(text);
   };
   return (
     <form
@@ -42,7 +43,7 @@ export function AskBox({ agent, placeholder, label, autoFocus, children }: { age
       </label>
       <div className="flex items-center gap-2">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">{children}</div>
-        <MicButton label="Speak" onText={(t) => setQ((prev) => (prev ? `${prev} ${t}` : t))} />
+        <MicButton label="Speak" autoStart={mic?.autoStart} className={mic?.className} field={{ value: q, set: setQ }} />
         {agent.busy ? (
           <Button type="button" size="icon" variant="outline" aria-label="Stop" onClick={() => agent.stop()} className="size-10 rounded-full">
             <Square aria-hidden="true" className="size-4" />
@@ -77,7 +78,7 @@ export function Conversation({ agent, empty }: { agent: AgentController; empty?:
             </p>
           )
         ) : (
-          <AgentAnswer key={m.id} message={m} onDecide={(p, choice, edited) => agent.decide(m, p, choice, edited)} />
+          <AgentAnswer key={m.id} message={m} onDecide={(p, choice, edited, silent) => agent.decide(m, p, choice, edited, silent)} />
         ),
       )}
       {agent.live && (
