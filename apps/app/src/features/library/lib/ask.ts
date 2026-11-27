@@ -58,12 +58,18 @@ export function dedupeCitations<T extends { passageId: string; webUrl?: string }
   });
 }
 
-/** The text with its [P1] markers taken out: no space left before the punctuation that follows one, one space where it sat mid-sentence. */
-export function stripCitationMarks(text: string): string {
-  return text.replace(/(?:\s*\[P\d+\])+(?=\s*(?:[.,;:!?)\]]|$))/g, "").replace(/\s*(?:\[P\d+\]\s*)+/g, " ");
+/** A model sometimes cites several passages in one bracket, "[P2, P28]"; read it as "[P2][P28]", the form everything else expects. */
+export function normalizeCitationMarks(text: string): string {
+  return text.replace(/\[\s*(P\d+(?:\s*[,;&]\s*P?\d+)+)\s*\]/gi, (_m, inner: string) => [...inner.matchAll(/\d+/g)].map((n) => `[P${n[0]}]`).join(""));
 }
 
-export function readCitations(answer: string, sent: readonly Sent[]): Answered {
+/** The text with its [P1] markers taken out: no space left before the punctuation that follows one, one space where it sat mid-sentence. */
+export function stripCitationMarks(text: string): string {
+  return normalizeCitationMarks(text).replace(/(?:\s*\[P\d+\])+(?=\s*(?:[.,;:!?)\]]|$))/g, "").replace(/\s*(?:\[P\d+\]\s*)+/g, " ");
+}
+
+export function readCitations(raw: string, sent: readonly Sent[]): Answered {
+  const answer = normalizeCitationMarks(raw);
   const byLabel = new Map(sent.map((s) => [s.label, s]));
   const claimed = [...answer.matchAll(/\[P(\d+)\]/g)].map((m) => `P${m[1]}`);
   const unique = [...new Set(claimed)];

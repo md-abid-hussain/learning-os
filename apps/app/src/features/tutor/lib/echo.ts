@@ -1,3 +1,5 @@
+import { normalizeCitationMarks } from "@/features/library/lib/ask";
+
 /**
  * A model that has lost its instructions (an input that overflowed the device, or one it could not follow) can send the
  * question straight back. That is not an answer: it is never saved as one, and the turn is treated as a failed device run.
@@ -43,7 +45,7 @@ export function isBadReply(reply: string, question: string, context: string): bo
  * answer can still share words with. Checking against all 32 passages of a whole course would let nearly any reply through.
  */
 export function contextFor(reply: string, sent: readonly { label: string; passage: { text: string } }[]): string {
-  const cited = new Set([...reply.matchAll(/\[(P\d+)\]/gi)].map((m) => m[1]!.toUpperCase()));
+  const cited = new Set([...normalizeCitationMarks(reply).matchAll(/\[(P\d+)\]/gi)].map((m) => m[1]!.toUpperCase()));
   const chosen = sent.filter((s) => cited.has(s.label.toUpperCase()));
   return (chosen.length > 0 ? chosen : sent).map((s) => s.passage.text).join(" ");
 }
