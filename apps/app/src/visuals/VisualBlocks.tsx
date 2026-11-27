@@ -3,6 +3,7 @@ import { lazy, Suspense, useMemo } from "react";
 import { ShimmerLines } from "@/components/fx";
 import { CalloutView, CardsView, MathView, QuizView, StepsView, TableView, TimelineView } from "./blocks/SimpleBlocks";
 import type { NodeLevels } from "./blocks/FlowView";
+import { describeFlow } from "./describeFlow";
 
 // The heavy renderers are separate chunks: a screen with no diagram or chart pays for neither.
 const FlowView = lazy(() => import("./blocks/FlowView"));
@@ -48,6 +49,16 @@ export function VisualBlockView({ block, options = {} }: { block: VisualBlock; o
           <Suspense fallback={<ShimmerLines lines={4} />}>
             <FlowView block={block} levels={options.levels} onOpen={options.onOpenNode} />
           </Suspense>
+          {block.edges.length > 0 && (
+            <details className="mt-1 text-small text-ink-2">
+              <summary className="w-fit cursor-pointer rounded-control px-1.5 py-0.5 hover:bg-surface-2">Describe</summary>
+              <ul className="mt-1 list-disc pl-5">
+                {describeFlow(block).map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            </details>
+          )}
         </Frame>
       );
     case "chart":
