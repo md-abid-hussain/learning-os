@@ -1,4 +1,5 @@
 import { runStructured } from "@learning-os/kernel";
+import { buildJobId } from "./lib/jobId";
 import type { FlowBlock } from "@learning-os/schema";
 import { ArrowDown, ArrowUp, Check, ChevronRight, Trash2 } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
@@ -138,7 +139,7 @@ export function NewCourse() {
       const jobs = getJobs();
       for (const course of built) {
         for (const unit of course.units) {
-          await jobs.enqueue({ id: `build-${course.id}-${unit.id}`.slice(0, 80), kind: "unit.build", where: "cloud", params: { courseId: course.id, unitId: unit.id, title: `${course.title}: ${unit.title}` } });
+          await jobs.enqueue({ id: buildJobId(course.id, unit.id), kind: "unit.build", where: "cloud", params: { courseId: course.id, unitId: unit.id, title: `${course.title}: ${unit.title}` } });
         }
       }
     }
