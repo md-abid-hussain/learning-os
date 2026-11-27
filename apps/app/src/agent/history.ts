@@ -53,9 +53,10 @@ export async function appendMessage(threadId: string, input: NewMessage, databas
     text: input.text.slice(0, 20_000),
     blocks: [],
     citations: [],
-    steps: input.steps ?? [],
-    refs: input.refs ?? [],
-    proposals: input.proposals ?? [],
+    // Within the synced schema's limits, so the message also shows on the learner's other devices.
+    steps: (input.steps ?? []).slice(-40),
+    refs: (input.refs ?? []).slice(0, 40),
+    proposals: (input.proposals ?? []).slice(0, 10),
     ...(input.trace ? { trace: input.trace } : {}),
     createdAt: now,
   };

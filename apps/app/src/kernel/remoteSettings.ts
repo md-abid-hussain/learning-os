@@ -20,6 +20,7 @@ export const REMOTE_KEYS = {
   starts: "start_overrides",
   maxConcurrent: "cloud_max_concurrent",
   perMinute: "cloud_requests_per_minute",
+  interactiveReserve: "cloud_interactive_reserve",
 } as const;
 
 /** A Gemini model id: lowercase letters, digits, dots and dashes, starting with a letter. No slashes, spaces or paths. */
@@ -43,9 +44,9 @@ export function parseModelNames(read: (key: string) => string | undefined, defau
   };
 }
 
-/** The pacing limits from Remote Config values; each bad value falls back on its own. */
+/** The pacing limits from Remote Config values (`cloud_max_concurrent`, `cloud_requests_per_minute`, `cloud_interactive_reserve`); each bad value falls back on its own. */
 export function parsePacing(read: (key: string) => string | undefined): PacingConfig {
-  return sanitizePacing({ maxConcurrent: read(REMOTE_KEYS.maxConcurrent), perMinute: read(REMOTE_KEYS.perMinute) });
+  return sanitizePacing({ maxConcurrent: read(REMOTE_KEYS.maxConcurrent), perMinute: read(REMOTE_KEYS.perMinute), interactiveReserve: read(REMOTE_KEYS.interactiveReserve) });
 }
 
 let pacing: PacingConfig = DEFAULT_PACING;
@@ -84,6 +85,7 @@ export async function loadRemoteSettings(): Promise<void> {
       [REMOTE_KEYS.starts]: "{}",
       [REMOTE_KEYS.maxConcurrent]: String(DEFAULT_PACING.maxConcurrent),
       [REMOTE_KEYS.perMinute]: String(DEFAULT_PACING.perMinute),
+      [REMOTE_KEYS.interactiveReserve]: String(DEFAULT_PACING.interactiveReserve),
     };
     await fetchAndActivate(config);
     models = parseModelNames((key) => getString(config, key));
