@@ -100,6 +100,22 @@ describe("reading the photo", () => {
     expect(twice.calls).toHaveLength(2);
   });
 
+  it("goes offline between choosing the cloud and running: reads on the device instead (MD-475)", async () => {
+    const { adapter, calls } = fake(() => QUESTION);
+    let online = true;
+    const kernel = createKernel({ adapter, env: () => testEnv({ online }), limits: { buckets: false, retry: false } });
+    const plan = kernel.plan.bind(kernel);
+    // The plan is made online; by the time it runs, the connection is gone.
+    kernel.plan = (task) => {
+      const decision = plan(task);
+      online = false;
+      return decision;
+    };
+    const out = await readPhoto(kernel, PHOTO);
+    expect(out.status === "read" && out.trace.target).toBe("device");
+    expect(calls.every((c) => c.mode === "ONLY_ON_DEVICE")).toBe(true);
+  });
+
   it("a model error is a failure, not 'unclear'", async () => {
     const { adapter } = fake(() => new Error("500 internal"));
     expect((await readPhoto(kernelFor(adapter, { device: "unavailable" }), PHOTO)).status).toBe("failed");

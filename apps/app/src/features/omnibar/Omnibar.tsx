@@ -67,7 +67,7 @@ export function Omnibar({ autoFocus = false, autoSubmit, voice = false, classNam
               <MicButton
                 label="Speak your question"
                 autoStart={voice}
-                onText={(t) => void submit(t)}
+                field={{ value: draft, set: setDraft }}
                 className={cn("size-10 border-0 [&:not([aria-pressed=true])]:bg-transparent", !micOnPhone && "max-sm:hidden")}
                 onStatus={setMicNote}
               />

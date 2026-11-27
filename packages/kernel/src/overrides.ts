@@ -17,7 +17,7 @@ export type StartOverrides = Partial<Record<TaskKind, StartSetting>>;
 export type OverrideSource = "local" | "remote";
 
 /** Kinds the on-device model cannot do at all: conversation history, tools, search, whole documents, code execution. */
-export const DEVICE_INCAPABLE: ReadonlySet<TaskKind> = new Set<TaskKind>(["chat", "agent", "research", "pack.outline", "pack.section", "pack.diagram", "pack.verify", "web.search", "web.fetch", "tutor.live"]);
+export const DEVICE_INCAPABLE: ReadonlySet<TaskKind> = new Set<TaskKind>(["chat", "agent", "research", "pack.outline", "pack.section", "pack.diagram", "pack.verify", "web.search", "web.fetch", "tutor.live", "transcribe", "live.transcribe"]);
 
 export type RefusalReason = "stays-on-device" | "device-cannot";
 

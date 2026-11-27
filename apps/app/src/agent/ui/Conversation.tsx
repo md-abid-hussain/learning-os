@@ -42,7 +42,7 @@ export function AskBox({ agent, placeholder, label, autoFocus, children }: { age
       </label>
       <div className="flex items-center gap-2">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">{children}</div>
-        <MicButton label="Speak" onText={(t) => setQ((prev) => (prev ? `${prev} ${t}` : t))} />
+        <MicButton label="Speak" field={{ value: q, set: setQ }} />
         {agent.busy ? (
           <Button type="button" size="icon" variant="outline" aria-label="Stop" onClick={() => agent.stop()} className="size-10 rounded-full">
             <Square aria-hidden="true" className="size-4" />
