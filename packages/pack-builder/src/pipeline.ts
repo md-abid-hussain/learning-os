@@ -309,6 +309,8 @@ export function createPackBuilder(deps: PackBuilderDeps): PackBuilder {
         queueIfOffline: false,
         urgency: "background",
         ...(deps.onWait ? { onWait: deps.onWait } : {}),
+        // One build is one group: builds take turns for cloud slots instead of one holding them all.
+        pacingGroup: state.buildId,
         ...(opts.tier ? { cloudTier: opts.tier } : {}),
         maxOutputTokens: prompt.maxOutputTokens,
         signal,
