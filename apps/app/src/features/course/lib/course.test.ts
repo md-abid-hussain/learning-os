@@ -7,7 +7,7 @@ import { db } from "@/data/db";
 
 vi.mock("@/kernel/runtime", () => ({ getKernel: () => null, getModelRoutes: () => null, runTask: vi.fn() }));
 
-import { createUnitBuildHandler, discardUnitBuild, markUnitStopped, packIdFor, partialKey, savePartialPack, unitOrigin } from "./build";
+import { createUnitBuildHandler, discardUnitBuild, markUnitStopped, packIdFor, savePartialPack, unitOrigin } from "./build";
 import { readUnitStates } from "./useUnitStates";
 import { savedBuild } from "./testing";
 import { SyllabusDraftSchema, buildRoadmap, lightSchema, syllabusJsonSchema, syllabusTask, toCourse, toDraftCourses, type SyllabusDraft } from "./syllabus";
@@ -171,7 +171,7 @@ describe("unit.build", () => {
     await savePartialPack("c-operating-systems", unit, part(2));
     await savePartialPack("c-operating-systems", unit, part(1));
     expect(((await db.packs.get(id))!.pack as typeof pack).concepts).toHaveLength(2);
-    expect(await db.kv.get(partialKey(id))).toBeTruthy();
+    expect(((await db.packs.get(id))!.pack as typeof pack).partial).toBeTruthy();
     // The unit reads as building with something to open, not as ready.
     await db.builds.put(savedBuild(id, 2, 5));
     await markUnitStopped("c-operating-systems", "u-processes");
@@ -181,7 +181,29 @@ describe("unit.build", () => {
     // Discard takes the partial pack with it.
     await discardUnitBuild("c-operating-systems", "u-processes");
     expect(await db.packs.get(id)).toBeUndefined();
-    expect(await db.kv.get(partialKey(id))).toBeUndefined();
+  });
+
+  it("a finished pack that arrived from another device is never replaced by a partial one, and Discard keeps it", async () => {
+    const id = packIdFor("c-operating-systems", "u-processes");
+    const unit = (await db.courses.get("c-operating-systems"))!.course!.units.find((u) => u.id === "u-processes")!;
+    const part = { ...pack, concepts: pack.concepts.slice(0, 1), questions: [], workedExamples: [], diagrams: [], partial: { pending: [{ title: "Later" }] } };
+    await savePartialPack("c-operating-systems", unit, part);
+    await db.builds.put(savedBuild(id, 1, 5));
+    // Sync brings the finished pack built on the phone over this device's partial one.
+    await db.packs.put({ id, courseId: "c-operating-systems", unitIndex: 1, title: "P", pack, updatedAt: 9 });
+    await savePartialPack("c-operating-systems", unit, { ...part, concepts: pack.concepts });
+    expect(((await db.packs.get(id))!.pack as typeof pack).partial).toBeUndefined();
+    await discardUnitBuild("c-operating-systems", "u-processes");
+    expect(((await db.packs.get(id))!.pack as typeof pack).concepts).toHaveLength(pack.concepts.length);
+    expect((await db.courses.get("c-operating-systems"))!.course!.units.find((u) => u.id === "u-processes")!.status).toBe("ready");
+  });
+
+  it("a partial pack synced from another device opens there as stopped, not as Ready", async () => {
+    const id = packIdFor("c-operating-systems", "u-processes");
+    await db.packs.put({ id, courseId: "c-operating-systems", unitIndex: 1, title: "P", pack: { ...pack, concepts: pack.concepts.slice(0, 1), questions: [], workedExamples: [], diagrams: [], partial: { pending: [{ title: "Later" }] } }, updatedAt: 1 });
+    await updateUnit("c-operating-systems", "u-processes", { status: "building" });
+    const [entry] = (await readUnitStates("c-operating-systems")).filter((e) => e.unit.id === "u-processes");
+    expect(entry!.view).toMatchObject({ phase: "stopped", openable: true });
   });
 
   it("a rebuild's partial pack never replaces the finished pack on the device", async () => {
@@ -190,7 +212,6 @@ describe("unit.build", () => {
     await db.packs.put({ id, courseId: "c-operating-systems", unitIndex: 1, title: "P", pack, updatedAt: 1 });
     await savePartialPack("c-operating-systems", unit, { ...pack, concepts: pack.concepts.slice(0, 1), partial: { pending: [] } });
     expect(((await db.packs.get(id))!.pack as typeof pack).concepts).toHaveLength(pack.concepts.length);
-    expect(await db.kv.get(partialKey(id))).toBeUndefined();
   });
 
   it("saves each partial pack the builder hands out, and the finished pack clears the partial mark", async () => {
@@ -203,7 +224,6 @@ describe("unit.build", () => {
     });
     await handler(ctx({ courseId: "c-operating-systems", unitId: "u-processes" }));
     expect(((await db.packs.get(id))!.pack as typeof pack).partial).toBeUndefined();
-    expect(await db.kv.get(partialKey(id))).toBeUndefined();
   });
 
   it("Discard deletes the checkpoint and brief and the unit goes back to not built", async () => {

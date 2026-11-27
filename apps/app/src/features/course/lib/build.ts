@@ -94,7 +94,8 @@ export const defaultUnitBuildDeps: UnitBuildDeps = {
     if (!kernel) return null;
     const routes = getModelRoutes();
     const modelNames = routes ? Object.fromEntries(Object.entries(routes).map(([cls, route]) => [cls, route.model])) : {};
-    return createPackBuilder({ kernel, prompts: loadPromptSet(), store: dexieCheckpointStore, modelNames, onEvent, onWait, concepts: conceptProvider });
+    // Only a real provider is passed: with none, concepts are not marked as published and a later provider can still take them.
+    return createPackBuilder({ kernel, prompts: loadPromptSet(), store: dexieCheckpointStore, modelNames, onEvent, onWait, ...(conceptProvider !== noConceptProvider ? { concepts: conceptProvider } : {}) });
   },
   brief: writeBrief,
 };
@@ -128,6 +129,8 @@ export function createUnitBuildHandler(deps: UnitBuildDeps = defaultUnitBuildDep
     const unit = course?.units.find((u) => u.id === unitId);
     if (!course || !unit) return "gone";
     await updateUnit(courseId, unitId, { status: "building", error: undefined });
+    // Partial packs are saved one after another, so an older one never lands on a newer one or on the finished pack.
+    let partials: Promise<void> = Promise.resolve();
     try {
       let brief = (await db.kv.get(briefKey(courseId, unitId)))?.value as string | undefined;
       // A resumed build reports the step its checkpoint is at, with the same words and counts as the unit card.
@@ -140,8 +143,6 @@ export function createUnitBuildHandler(deps: UnitBuildDeps = defaultUnitBuildDep
       await ctx.checkpoint("brief");
       if (ctx.signal.aborted) return "stopped";
 
-      // Partial packs are saved one after another, so an older one never lands on a newer one or on the finished pack.
-      let partials: Promise<void> = Promise.resolve();
       const builder = deps.createBuilder((event) => {
         if (event.type === "checkpoint") ctx.report(buildProgress(summarizeBuild(event.state)));
         else if (event.type === "partial") partials = partials.then(() => savePartialPack(courseId, unit, event.pack)).catch(() => undefined);
@@ -174,6 +175,8 @@ export function createUnitBuildHandler(deps: UnitBuildDeps = defaultUnitBuildDep
       // Another run (a second tab) already has this unit: leave its state alone.
       if (error instanceof BuildBusyError || error instanceof BuildExistsError) return "stopped";
       // Paused or cancelled: the abort is not a failure. A cancel marks the unit stopped (`markUnitStopped`); a pause leaves it to its job.
+      // Partial saves still in flight land before the job ends, so a Discard right after cannot leave one behind.
+      await partials;
       if (ctx.signal.aborted) return "stopped";
       const message = error instanceof Error ? error.message : "The build failed.";
       // The unit shows the reason and a retry; the job runtime retries on its own as well.
@@ -202,7 +205,8 @@ export async function markUnitStopped(courseId: string, unitId: string): Promise
   const unit = row?.course?.units.find((u) => u.id === unitId);
   if (!unit) return;
   const id = unit.packId ?? packIdFor(courseId, unitId);
-  const hasPack = !!(await db.packs.get(id)) && !(await db.kv.get(partialKey(id)));
+  const stored = await db.packs.get(id);
+  const hasPack = !!stored && !isPartialRow(stored);
   await updateUnit(courseId, unitId, hasPack ? { status: "ready", readyConcepts: undefined } : { status: "stopped", readyConcepts: counts?.ready ?? 0, error: undefined });
 }
 
@@ -211,39 +215,38 @@ export async function discardUnitBuild(courseId: string, unitId: string): Promis
   const packId = packIdFor(courseId, unitId);
   await db.builds.delete(packId);
   await db.kv.delete(briefKey(courseId, unitId));
-  // A partial pack goes with its build; a finished pack from an earlier build stays.
-  if (await db.kv.get(partialKey(packId))) {
-    await db.packs.delete(packId);
-    await db.kv.delete(partialKey(packId));
-  }
+  // A partial pack goes with its build; a finished pack (an earlier build, or one finished on another device) stays.
+  await db.transaction("rw", db.packs, async () => {
+    if (isPartialRow(await db.packs.get(packId))) await db.packs.delete(packId);
+  });
   const row = await db.courses.get(courseId);
   const unit = row?.course?.units.find((u) => u.id === unitId);
   const hasPack = !!(await db.packs.get(unit?.packId ?? packId));
   await updateUnit(courseId, unitId, { status: hasPack ? "ready" : "outline", readyConcepts: undefined, error: undefined });
 }
 
-/** The device marks a saved pack as partial with this key; the finished pack removes it. */
-export const partialKey = (packId: string) => `partial.${packId}`;
+/**
+ * Whether a stored pack is partial. The pack's own `partial` field is the truth: it travels with the pack when it syncs, so
+ * every device agrees (a mark kept only on one device could misread a finished pack that arrived from another).
+ */
+export const isPartialRow = (row: { pack: unknown } | undefined): boolean => !!(row?.pack as Pack | undefined)?.partial;
 
 async function savePack(courseId: string, unit: Unit, pack: Pack): Promise<void> {
-  await db.transaction("rw", db.packs, db.kv, async () => {
-    await db.packs.put({ id: pack.id, courseId, unitIndex: unit.order + 1, title: pack.title, pack, updatedAt: Date.now() });
-    await db.kv.delete(partialKey(pack.id));
-  });
+  await db.packs.put({ id: pack.id, courseId, unitIndex: unit.order + 1, title: pack.title, pack, updatedAt: Date.now() });
 }
 
 /**
  * Save the concepts finished so far as the unit's pack, so it can be studied while the rest is written (C16). Never over a
- * finished pack (a rebuild keeps the old one until the new one is done), and never over a partial pack with more concepts.
+ * finished pack (a rebuild keeps the old one until the new one is done, and one may have arrived from another device), and
+ * never over a partial pack with more concepts.
  */
 export async function savePartialPack(courseId: string, unit: Unit, pack: Pack): Promise<void> {
-  await db.transaction("rw", db.packs, db.kv, async () => {
+  if (!pack.partial) return;
+  await db.transaction("rw", db.packs, async () => {
     const existing = await db.packs.get(pack.id);
-    const partial = await db.kv.get(partialKey(pack.id));
-    if (existing && !partial) return;
+    if (existing && !isPartialRow(existing)) return;
     const before = (existing?.pack as Pack | undefined)?.concepts?.length ?? 0;
     if (existing && before > pack.concepts.length) return;
     await db.packs.put({ id: pack.id, courseId, unitIndex: unit.order + 1, title: pack.title, pack, updatedAt: Date.now() });
-    await db.kv.put({ key: partialKey(pack.id), value: pack.concepts.length, updatedAt: Date.now() });
   });
 }
