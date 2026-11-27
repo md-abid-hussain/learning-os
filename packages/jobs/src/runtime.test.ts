@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Job } from "@learning-os/schema";
 import { alwaysLeader, createJobRuntime, type JobChannel, type LeaderLock } from "./runtime";
+import { NoRetryError } from "./types";
 import { createMemoryJobStore } from "./testing";
 import type { JobEvent } from "./types";
 
@@ -227,6 +228,22 @@ describe("the jobs runtime", () => {
     const done = (await inner.get(job.id))!;
     expect(done).toMatchObject({ state: "done", step: "last" });
     expect(done.progress).toMatchObject({ done: 8, total: 8 });
+  });
+});
+
+describe("a failure that retrying cannot fix", () => {
+  it("fails at once with NoRetryError, without spending the other attempts", async () => {
+    let calls = 0;
+    const { rt } = make({ maxAttempts: 3 });
+    rt.register("source.ingest", async () => {
+      calls += 1;
+      throw new NoRetryError("blocked");
+    });
+    rt.start();
+    const job = await rt.enqueue({ kind: "source.ingest" });
+    await rt.idle();
+    expect(calls).toBe(1);
+    expect(await rt.get(job.id)).toMatchObject({ state: "failed", attempts: 1, error: "blocked" });
   });
 });
 

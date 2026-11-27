@@ -40,6 +40,14 @@ export interface JobContext {
   enqueueChild(input: Omit<NewJob, "parentId">): Promise<Job>;
 }
 
+/** Throw this from a handler when trying again cannot help (the page was refused, the content is blocked): the job fails at once with this message instead of spending its attempts. */
+export class NoRetryError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "NoRetryError";
+  }
+}
+
 /** What a kind of job does. Resolve with the result, or throw to fail (the runtime retries up to its attempt limit). */
 export type JobHandler = (ctx: JobContext) => Promise<unknown>;
 
