@@ -42,6 +42,21 @@ async function tokenReadyInTime(check: () => Promise<boolean>): Promise<boolean>
 /** Switching windows back and forth is not a reason to read every time: a pull on focus at most this often. */
 const FOCUS_MIN_GAP_MS = 30_000;
 
+/**
+ * A pull because the person came back (the page became visible, or the window got focus) is allowed at most once per `gapMs`:
+ * switching tabs ten times a minute is not ten reads. The first call is always allowed. Hiding the page (a forced upload) and the
+ * timer are not held by this.
+ */
+export function createPullGate(now: () => number = Date.now, gapMs: number = FOCUS_MIN_GAP_MS): () => boolean {
+  let last = Number.NEGATIVE_INFINITY;
+  return () => {
+    const at = now();
+    if (at - last < gapMs) return false;
+    last = at;
+    return true;
+  };
+}
+
 export const SYNC_INTERVAL_MS = 5 * 60_000;
 /** Sign-out waits at most this long for the last upload. Whatever is left stays on the device for the next sign-in. */
 const FLUSH_DEADLINE_MS = 6_000;
@@ -176,14 +191,15 @@ export function startLearnerSync(db: Firestore, uid: string, tokenReady?: () => 
   const forward = (force: boolean, exempt = false) => {
     if (!entry.controller) void entry.link?.request({ force, exempt }, 10_000);
   };
-  const onVisibility = () => forward(document.visibilityState === "hidden");
+  const pull = createPullGate();
+  const onVisibility = () => {
+    if (document.visibilityState === "hidden") forward(true);
+    else if (pull()) forward(false);
+  };
   const onPageHide = () => forward(true, true);
   const onOnline = () => forward(false);
-  let lastFocusForward = 0;
   const onFocus = () => {
-    if (Date.now() - lastFocusForward < FOCUS_MIN_GAP_MS) return;
-    lastFocusForward = Date.now();
-    forward(false);
+    if (pull()) forward(false);
   };
   document.addEventListener("visibilitychange", onVisibility);
   addEventListener("pagehide", onPageHide);
@@ -304,17 +320,20 @@ function startRounds(db: Firestore, uid: string, tokenReady: (() => Promise<bool
   const ask = (force = false, exempt = false) => {
     void controller.request({ force: gate(force, exempt) });
   };
-  const onVisibility = () => ask(document.visibilityState === "hidden");
+  // One gate for coming back, however the browser says it (visible and focus often arrive together).
+  const pull = createPullGate();
+  const onVisibility = () => {
+    if (document.visibilityState === "hidden") ask(true);
+    else if (pull()) ask();
+  };
   // Closing the page is the last chance to seal the session in progress: never held back by the gap.
   const onPageHide = () => ask(true, true);
   const onOnline = () => ask();
   // Coming back to the window pulls too (a background tab's timers are slowed down by the browser).
-  let lastFocusAsk = 0;
   const onFocus = () => {
-    if (Date.now() - lastFocusAsk < FOCUS_MIN_GAP_MS) return; // switching windows back and forth is not a reason to read every time
-    lastFocusAsk = Date.now();
-    ask();
+    if (pull()) ask();
   };
+
   // The leader tab may be in the background while another tab is in front, so the interval does not wait for visibility.
   const timer = setInterval(() => ask(), SYNC_INTERVAL_MS);
   document.addEventListener("visibilitychange", onVisibility);
