@@ -160,7 +160,7 @@ export function AddSourceSheet({ open, onOpenChange }: { open: boolean; onOpenCh
         {busy && progress && <p role="status" className="text-small text-ink-2">{progress}…</p>}
         {note && <p role="status" className="rounded-control bg-surface-2 px-3 py-2 text-small text-ink-2">Added. {note}</p>}
 
-        {cloud && <OfflineNotice doing="Importing from the web" then="It will not run until you are back online; try again then (a failed one is in the Jobs tray)." />}
+        {cloud && <OfflineNotice doing="Importing from the web" then="It waits and runs when you are back online (see the Jobs tray)." />}
         {error &&
           (cloud && isCloudRefusal(error) ? (
             <CloudUnreachable works="Notes and files are added on this device without it." onRetry={() => void submit()} busy={busy} />
