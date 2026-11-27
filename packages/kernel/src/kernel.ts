@@ -516,6 +516,8 @@ export function createKernel(options: KernelOptions): Kernel {
       attempts,
       ...(attempts > 1 ? { retries: { count: attempts - 1, waitedMs } } : {}),
       ...(cloudError ? { cloudError } : {}),
+      ...(request.thinking && !result.thinkingDropped && result.source === "cloud" ? { thinking: request.thinking } : {}),
+      ...(result.thoughtTokens !== undefined ? { thoughtTokens: result.thoughtTokens } : {}),
       ...(task.cloudTier && decision.modelClass === "cloudFast" ? { cloudTier: task.cloudTier } : {}),
       tokensEstimated: result.inTokens === undefined || result.outTokens === undefined,
       ...(result.source === "device" && result.sampling ? { sampling: result.sampling } : {}),

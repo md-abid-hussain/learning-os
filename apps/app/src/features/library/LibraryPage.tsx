@@ -22,6 +22,7 @@ import { getJobs } from "@/jobs/runtime";
 import { isCloudRefusal } from "@/jobs/labels";
 import type { Job } from "@learning-os/schema";
 import { deleteSource } from "./lib/sources";
+import { siteChips } from "./lib/sites";
 import { stripCitationMarks } from "./lib/ask";
 import { CloudUnreachable } from "@/components/ui/cloud-unreachable";
 import { OfflineNotice } from "@/components/ui/offline-notice";
@@ -160,10 +161,10 @@ function SourceRow({ source, working, progress, failure, failedJob }: { source: 
           )}
           {source.grounding && source.grounding.length > 0 && (
             <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Sources of this search">
-              {source.grounding.slice(0, 6).map((g) => (
-                <li key={g.uri}>
+              {siteChips(source.grounding).map((g) => (
+                <li key={g.label.toLowerCase()}>
                   <a href={g.uri} target="_blank" rel="noreferrer noopener" className="inline-flex rounded-full border border-line px-2.5 py-0.5 text-caption hover:bg-surface-2">
-                    {g.title ?? new URL(g.uri).hostname}
+                    {g.label}
                   </a>
                 </li>
               ))}
