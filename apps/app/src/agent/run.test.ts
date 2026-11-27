@@ -86,6 +86,30 @@ describe("runStudyAgent", () => {
     expect(answer.refs.map((r) => r.url)).toEqual(["https://dev.epicgames.com/a", "https://unrealengine.com/b"]);
   });
 
+  it("hands a card that does not fit its schema back to the model instead of dropping it", async () => {
+    const { kernel, adapter } = kernelWith([{ functionCalls: [call("propose_source", { title: "Long", url: `https://example.org/${"a b".repeat(600)}` })] }, "Sorry, try a shorter link."]);
+    const answer = await runStudyAgent({ question: "add this", surface: "library", scope: { web: "off" }, kernel });
+    expect(answer.status).toBe("done");
+    expect(answer.proposals).toEqual([]);
+    expect(JSON.stringify(adapter.calls[1]!.parts)).toContain("could not be made");
+  });
+
+  it("gives a refused call its own line in the live steps", async () => {
+    const { kernel } = kernelWith([{ functionCalls: [call("delete_everything")] }, "ok"]);
+    const events: LiveEvent[] = [];
+    await runStudyAgent({ question: "q", surface: "library", scope: { web: "off" }, kernel, onEvent: (e) => events.push(e) });
+    const steps = events.filter((e) => e.type !== "text");
+    expect(steps.map((e) => e.type)).toEqual(["step-start", "step-done"]);
+    expect(steps[0]!.type === "step-start" && steps[1]!.type === "step-done" && steps[0]!.key === steps[1]!.key).toBe(true);
+  });
+
+  it("does not repeat a web search on another model after a quota error", async () => {
+    runTask.mockRejectedValue(Object.assign(new Error("RESOURCE_EXHAUSTED: quota"), { status: 429 }));
+    const { kernel } = kernelWith([{ functionCalls: [call("web_search", { query: "x" })] }, "ok"]);
+    await runStudyAgent({ question: "q", surface: "library", scope: { web: "auto" }, kernel });
+    expect(runTask).toHaveBeenCalledTimes(1);
+  });
+
   it("offers no web tools when the web is off", async () => {
     const { kernel, adapter } = kernelWith(["ok"]);
     await runStudyAgent({ question: "q", surface: "tutor", scope: { web: "off" }, kernel });

@@ -149,6 +149,7 @@ export async function runStudyAgent(o: StudyRunOptions): Promise<StudyAnswer> {
   // Calls of one turn run at once and often have no id: each call object gets its own key for the live list.
   const keys = new WeakMap<object, string>();
   let counter = 0;
+  const begun = new Set<string>();
   const keyOf = (call: object) => {
     if (!keys.has(call)) keys.set(call, `k${(counter += 1)}`);
     return keys.get(call)!;
@@ -172,12 +173,17 @@ export async function runStudyAgent(o: StudyRunOptions): Promise<StudyAnswer> {
       turnText += chunk;
       o.onEvent?.({ type: "text", text: turnText });
     },
-    onToolStart: (call) => o.onEvent?.({ type: "step-start", key: keyOf(call), label: runningLabel(call.name, call.args) }),
+    onToolStart: (call) => {
+      begun.add(keyOf(call));
+      o.onEvent?.({ type: "step-start", key: keyOf(call), label: runningLabel(call.name, call.args) });
+    },
     onStep: (step: AgentStep) => {
       if (step.type === "model" && step.calls.length > 0) o.onEvent?.({ type: "text", text: "" });
       if (step.type !== "tool") return;
       const lite: AgentStepLite = { tool: step.call.name.slice(0, 64), label: doneLabel(step.call.name, step.call.args, step.response, step.outcome).slice(0, 200), outcome: step.outcome === "ok" && typeof step.response.error !== "string" ? "ok" : step.outcome === "refused" ? "refused" : "error" };
       steps.push(lite);
+      // A refused or invalid call never started: it gets its line now, so the live list matches the saved one.
+      if (!begun.has(keyOf(step.call))) o.onEvent?.({ type: "step-start", key: keyOf(step.call), label: lite.label });
       o.onEvent?.({ type: "step-done", key: keyOf(step.call), step: lite });
     },
   });
