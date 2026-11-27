@@ -1,4 +1,4 @@
-import type { JobHandler, JobRuntime } from "@learning-os/jobs";
+import { NoRetryError, type JobHandler, type JobRuntime } from "@learning-os/jobs";
 import { runStructured } from "@learning-os/kernel";
 import { z } from "zod";
 import { db, getKv } from "@/data/db";
@@ -12,10 +12,10 @@ import { importFileKey, type StoredImport } from "./sources";
 
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
 
-/** Mark a source failed with the reason, and fail the job so the tray shows it and offers a retry. */
-async function fail(sourceId: string, message: string): Promise<never> {
+/** Mark a source failed with the reason, and fail the job so the tray shows it and offers a retry. `final`: trying again cannot help, so the job stops at once. */
+async function fail(sourceId: string, message: string, final = false): Promise<never> {
   await db.sources.update(sourceId, { status: "failed" });
-  throw new Error(message);
+  throw final ? new NoRetryError(message) : new Error(message);
 }
 
 const whereNote = (tally: Where): string =>
@@ -180,11 +180,13 @@ export const fetchPage: JobHandler = async (ctx) => {
       parts: [{ type: "text", text: `Read this page: ${url}\n\nFirst line: the page title. Then write a faithful, detailed digest of the page for a student, in your own words, as plain paragraphs: keep every definition, name, number and step; leave out navigation, ads and commentary; add nothing the page does not say. If you cannot read the page, say exactly: COULD NOT READ.` }],
     });
   } catch (error) {
-    return fail(sourceId, error instanceof Error ? error.message : "The page could not be read.");
+    const message = error instanceof Error ? error.message : "The page could not be read.";
+    // A blocked answer (RECITATION) is the same every time: no second and third call.
+    return fail(sourceId, message, /recitation/i.test(message));
   }
   if (result.status !== "done") throw new Error("Waiting for a connection.");
   const text = result.text.trim();
-  if (text.length < MIN_ANSWER || /COULD NOT READ/i.test(text) || (text.length < 600 && UNREADABLE.test(text))) return fail(sourceId, UNREADABLE_WORDS);
+  if (text.length < MIN_ANSWER || /COULD NOT READ/i.test(text) || (text.length < 600 && UNREADABLE.test(text))) return fail(sourceId, UNREADABLE_WORDS, true);
   const [first = "", ...rest] = text.split("\n");
   await db.transaction("rw", db.sources, db.sourceTexts, async () => {
     await db.sourceTexts.put({ sourceId, text: rest.join("\n").trim() || text });

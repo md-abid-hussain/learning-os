@@ -127,3 +127,30 @@ describe("sync controller failures", () => {
     expect(states.at(-1)).toBe("synced");
   });
 });
+
+describe("a forced round asked for while offline", () => {
+  it("is run, forced, by the first request after the network is back, and only once", async () => {
+    const { controller, calls, gates, setOnline } = setup(false);
+    await controller.request({ force: true }); // offline: remembered, nothing runs
+    expect(calls).toEqual([]);
+    setOnline(true);
+    const first = controller.request(); // the `online` event asks for an ordinary round
+    expect(calls).toEqual([{ force: true }]);
+    gates[0]!.resolve(clean());
+    await first;
+    const second = controller.request();
+    expect(calls[1]).toEqual({ force: false });
+    gates[1]!.resolve(clean());
+    await second;
+  });
+
+  it("an ordinary request offline is not remembered", async () => {
+    const { controller, calls, gates, setOnline } = setup(false);
+    await controller.request();
+    setOnline(true);
+    const p = controller.request();
+    expect(calls).toEqual([{ force: false }]);
+    gates[0]!.resolve(clean());
+    await p;
+  });
+});

@@ -26,7 +26,7 @@ export interface SyncControllerDeps {
 
 export interface SyncController {
   /**
-   * Ask for a round. Does nothing offline (a write would only queue behind the connection). A request that
+   * Ask for a round. Does nothing offline (a write would only queue behind the connection), except to remember that a forced one was asked for. A request that
    * arrives while a round runs is merged into one follow-up round, which is forced if any request was.
    * Resolves when the round that covers this request has finished.
    */
@@ -38,6 +38,8 @@ export interface SyncController {
 export function createSyncController(deps: SyncControllerDeps): SyncController {
   let running: Promise<void> | null = null;
   let again: { force: boolean } | null = null;
+  /** A forced round was asked for while offline (a unit was left, the page hidden): it is run, forced, once the network is back. */
+  let owed = false;
 
   async function round(force: boolean): Promise<void> {
     deps.setState("syncing");
@@ -61,8 +63,15 @@ export function createSyncController(deps: SyncControllerDeps): SyncController {
 
   return {
     request(options = {}) {
-      const force = options.force === true;
-      if (!deps.isOnline()) return Promise.resolve();
+      let force = options.force === true;
+      if (!deps.isOnline()) {
+        if (force) owed = true; // not dropped: whatever was recorded offline goes up when the network is back
+        return Promise.resolve();
+      }
+      if (owed) {
+        force = true;
+        owed = false;
+      }
       if (running) {
         again = { force: force || (again?.force ?? false) };
         return running;
