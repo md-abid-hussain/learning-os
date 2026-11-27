@@ -136,6 +136,8 @@ export function teachBackTask(input: TeachBackInput): Task {
       dataPart("EXPLANATION", clip(input.explanation, EXPLANATION_LIMIT_CHARS)),
     ],
     maxOutputTokens: TEACH.maxOutputTokens ?? 600,
+    // In the cloud the model's own thinking counts against the limit: 600 left "Check with the cloud" with no answer (MAX_TOKENS, found on credits day). Same as grading (MD-394).
+    cloudMaxOutputTokens: 2_048,
     schema: teachBackJsonSchema(),
     // Offline with no local model the explanation waits in the queue (S5.4 "Queued"); with a model it runs here.
     queueIfOffline: true,
