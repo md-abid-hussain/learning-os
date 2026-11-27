@@ -176,6 +176,17 @@ ${words(60, "beta")}`, trace: {} })
     expect(stored).toContain("2 sections of the page could not be read: Section 21, Section 22.");
     expect(result).toBe("read in 2 parts");
   });
+  it("asks once more when the digest is a one-paragraph summary, and keeps the fuller one", async () => {
+    await addSource("w1", "url");
+    runTask
+      .mockResolvedValueOnce({ status: "done", text: `Page title\n${words(60)}`, trace: {} })
+      .mockResolvedValueOnce({ status: "done", text: `## Part one\n${words(300, "gamma")}`, trace: {} });
+    await fetchPage(ctx({ sourceId: "w1", url: "https://example.org/a" }));
+    expect(runTask).toHaveBeenCalledTimes(2);
+    expect(runTask.mock.calls[1]![0].parts[0].text).toContain("only 60 words");
+    expect((await db.sourceTexts.get("w1"))!.text).toContain("gamma299");
+    expect((await db.sources.get("w1"))!.title).toBe("Page title");
+  });
   it("splits the list of sections left from a digest", () => {
     expect(splitMore("body\nMORE SECTIONS: A | B |  C ")).toEqual({ body: "body", more: ["A", "B", "C"] });
     expect(splitMore("just body")).toEqual({ body: "just body", more: [] });

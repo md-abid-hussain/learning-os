@@ -6,7 +6,7 @@ import { publishJobWait } from "@/jobs/waits";
 import { getRuntimeState, runTask, trackedKernel } from "@/kernel/runtime";
 import { saveSearchEntry } from "@/components/SearchSuggestions";
 import { cpu } from "@/workers/cpu";
-import { PAGE_DIGEST_RULES } from "@/agent/web";
+import { PAGE_DIGEST_RULES, THIN_DIGEST_CHARS } from "@/agent/web";
 import { ReadError, preparePhoto, readImage, readPdf, type Where } from "./read";
 import { bm25Retriever } from "./retriever";
 import { importFileKey, type StoredImport } from "./sources";
@@ -217,7 +217,22 @@ If you cannot read the page, say exactly: COULD NOT READ.`,
   const text = result.text.trim();
   if (text.length < MIN_ANSWER || /COULD NOT READ/i.test(text) || (text.length < 600 && UNREADABLE.test(text))) return fail(ctx, sourceId, UNREADABLE_WORDS, true);
   const [first = "", ...rest] = text.split("\n");
-  const { body, more } = splitMore(rest.join("\n").trim() || text);
+  let { body, more } = splitMore(rest.join("\n").trim() || text);
+  // A paragraph for a whole article is a summary, not a digest: ask once more, saying so. The longer of the two is kept.
+  if (body.length < THIN_DIGEST_CHARS && more.length === 0 && !ctx.signal.aborted) {
+    ctx.report({ done: 1, total: 3, label: "reading the page in more detail" });
+    try {
+      const again = await read(
+        `Read this page: ${url}\n\nYou described this page in only ${body.split(/\s+/).length} words. Unless the page itself is that short, write the full digest now. ${PAGE_DIGEST_RULES}\nIf the page has more than ${SECTIONS_PER_PART} sections, cover only the first ${SECTIONS_PER_PART}, then end with one last line: MORE SECTIONS: the remaining headings in order, separated by " | ".\nDo not write the page title.`,
+      );
+      if (again.status === "done") {
+        const second = splitMore(again.text.trim());
+        if (second.body.length > body.length) ({ body, more } = second);
+      }
+    } catch (error) {
+      if (ctx.signal.aborted) throw error;
+    }
+  }
   const parts = [body];
   let missed = 0;
   for (let i = 0; i < more.length; i += SECTIONS_PER_PART) {

@@ -48,7 +48,10 @@ const UNREADABLE = /COULD NOT READ|^I (could not|couldn't|was not able to|was un
 
 /** The instruction for a complete, section-by-section digest: a word-for-word copy is blocked as RECITATION, so the model writes it in its own words. */
 export const PAGE_DIGEST_RULES =
-  "Write a complete, section-by-section digest of the page in your own words. Use the page's own headings, in order, as Markdown headings (##), and cover every section. Under each, keep every definition, name, number, date, version, step and example it gives. Leave out navigation, ads, cookie banners and comments. Add nothing the page does not say. Do not copy sentences word for word.";
+  "Write a complete, section-by-section digest of the page in your own words. Use the page's own headings, in order, as Markdown headings (##), and cover every section. Under each, keep every definition, name, number, date, version, step and example it gives. Leave out navigation, ads, cookie banners and comments. Add nothing the page does not say. Do not copy sentences word for word. This is not a summary: a long article needs a long digest (often 600 to 2,000 words), never one paragraph for the whole page.";
+
+/** A digest this short for a page that is not tiny is a summary, not a digest: it is read once more. */
+export const THIN_DIGEST_CHARS = 1500;
 
 export interface PageRead {
   title: string;

@@ -7,6 +7,7 @@ import { StreamText } from "@/components/fx";
 import { hostOf } from "../refs";
 import type { StoredMessage } from "../history";
 import { ProposalCard } from "./ProposalCard";
+import { SourcePicker } from "./SourcePicker";
 import { StepTrace } from "./StepTrace";
 
 /** The answer's [P1] and [W2] marks as small in-text links: a web mark opens the page, a library mark jumps to its chip. */
@@ -54,9 +55,11 @@ export function RefChips({ refs, messageId }: { refs: readonly AgentRef[]; messa
 }
 
 /** A saved agent answer: text with citations, Google's Search suggestions when the web was used, proposal cards, and the steps. */
-export function AgentAnswer({ message, onDecide }: { message: StoredMessage; onDecide: (proposal: Proposal, choice: "approve" | "dismiss", edited?: Proposal) => Promise<unknown> }) {
+export function AgentAnswer({ message, onDecide }: { message: StoredMessage; onDecide: (proposal: Proposal, choice: "approve" | "dismiss", edited?: Proposal, silent?: boolean) => Promise<unknown> }) {
   const refs = message.refs ?? [];
   const web = refs.some((r) => r.url) || (message.steps ?? []).some((s) => s.tool === "web_search");
+  // Several sources ("find sources about X") are one list to tick, not a stack of cards.
+  const sources = (message.proposals ?? []).filter((p): p is Extract<Proposal, { kind: "source" }> => p.kind === "source");
   return (
     <div className="flex flex-col gap-3">
       {message.text && (
@@ -66,9 +69,12 @@ export function AgentAnswer({ message, onDecide }: { message: StoredMessage; onD
       )}
       {(message.proposals ?? []).length > 0 && (
         <div className="flex flex-col gap-2">
-          {(message.proposals ?? []).map((p) => (
-            <ProposalCard key={p.id} proposal={p} onDecide={(choice, edited) => onDecide(p, choice, edited)} />
-          ))}
+          {sources.length >= 2 && <SourcePicker proposals={sources} onDecide={(p, choice, silent) => onDecide(p, choice, undefined, silent)} />}
+          {(message.proposals ?? [])
+            .filter((p) => sources.length < 2 || p.kind !== "source")
+            .map((p) => (
+              <ProposalCard key={p.id} proposal={p} onDecide={(choice, edited) => onDecide(p, choice, edited)} />
+            ))}
         </div>
       )}
       <RefChips refs={refs} messageId={message.id} />
