@@ -10,46 +10,73 @@ import { ProposalCard } from "./ProposalCard";
 import { SourcePicker } from "./SourcePicker";
 import { StepTrace } from "./StepTrace";
 
-/** The answer's [P1] and [W2] marks as small in-text links: a web mark opens the page, a library mark jumps to its chip. */
-export function linkRefs(text: string, refs: readonly AgentRef[]): string {
+/**
+ * The answer's [P1] and [W2] marks as small in-text links: a web mark opens the page, a library mark jumps to the sources
+ * under the answer. Marks side by side get a space ("P1 P10", not "P1P10").
+ */
+export function linkRefs(text: string, refs: readonly AgentRef[], anchor = "sources"): string {
   const byLabel = new Map(refs.map((r) => [r.label, r]));
-  return text.replace(/\[([PW]\d+)\]/g, (_m, label: string) => {
-    const ref = byLabel.get(label);
-    if (!ref) return "";
-    const title = ref.title.replace(/["\\]/g, "'");
-    return ref.url ? `[${label}](${ref.url} "${title}")` : `[${label}](#source-${label} "${title}")`;
-  });
+  return text
+    .replace(/\]\[(?=[PW]\d)/g, "] [")
+    .replace(/\[([PW]\d+)\]/g, (_m, label: string) => {
+      const ref = byLabel.get(label);
+      if (!ref) return "";
+      const title = ref.title.replace(/["\\]/g, "'");
+      return ref.url ? `[${label}](${ref.url} "${title}")` : `[${label}](#${anchor} "${title}")`;
+    });
 }
+
+/** Library refs of one source share a chip; its popover lists each cited passage. */
+export function groupRefs(refs: readonly AgentRef[]): { key: string; refs: AgentRef[] }[] {
+  const groups = new Map<string, AgentRef[]>();
+  for (const r of refs) {
+    const key = r.url ? `w:${r.label}` : `p:${r.sourceId ?? r.title}`;
+    groups.set(key, [...(groups.get(key) ?? []), r]);
+  }
+  return [...groups].map(([key, list]) => ({ key, refs: list }));
+}
+
+const labelsOf = (refs: readonly AgentRef[]) => (refs.length <= 3 ? refs.map((r) => r.label).join(" ") : `${refs.slice(0, 2).map((r) => r.label).join(" ")} +${refs.length - 2}`);
 
 export function RefChips({ refs, messageId }: { refs: readonly AgentRef[]; messageId: string }) {
   if (refs.length === 0) return null;
   return (
-    <ul className="flex flex-wrap gap-1.5" aria-label="Sources">
-      {refs.map((r) => (
-        <li key={r.label} id={`source-${r.label}`}>
-          {r.url ? (
-            <a href={r.url} target="_blank" rel="noreferrer noopener" className="inline-flex h-8 max-w-[260px] items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 text-caption hover:bg-surface-2 pointer-coarse:h-11">
-              <Globe aria-hidden="true" className="size-3.5 shrink-0 text-cloud" />
-              <span className="font-mono">{r.label}</span>
-              <span className="truncate">{r.title || hostOf(r.url)}</span>
-            </a>
-          ) : (
-            <Popover.Root>
-              <Popover.Trigger className="inline-flex h-8 max-w-[260px] items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 text-caption hover:bg-surface-2 pointer-coarse:h-11" aria-label={`Open the passage from ${r.title}`}>
-                <Library aria-hidden="true" className="size-3.5 shrink-0 text-device" />
+    <ul id={`sources-${messageId}`} className="flex flex-wrap gap-1.5" aria-label="Sources">
+      {groupRefs(refs).map(({ key, refs: group }) => {
+        const r = group[0]!;
+        return (
+          <li key={key}>
+            {r.url ? (
+              <a href={r.url} target="_blank" rel="noreferrer noopener" className="inline-flex h-8 max-w-[260px] items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 text-caption hover:bg-surface-2 pointer-coarse:h-11">
+                <Globe aria-hidden="true" className="size-3.5 shrink-0 text-cloud" />
                 <span className="font-mono">{r.label}</span>
-                <span className="truncate">{r.title}</span>
-              </Popover.Trigger>
-              <Popover.Portal>
-                <Popover.Content sideOffset={8} className="z-50 max-w-[420px] rounded-card border border-line bg-surface p-4 text-small shadow-float" key={`${messageId}-${r.label}`}>
-                  <div className="mb-1 font-medium">{r.title}</div>
-                  <p className="whitespace-pre-wrap text-ink-2">{r.quote ? `${r.quote}…` : "From your material."}</p>
-                </Popover.Content>
-              </Popover.Portal>
-            </Popover.Root>
-          )}
-        </li>
-      ))}
+                <span className="truncate">{r.title || hostOf(r.url)}</span>
+              </a>
+            ) : (
+              <Popover.Root>
+                <Popover.Trigger className="inline-flex h-8 max-w-[300px] items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 text-caption hover:bg-surface-2 pointer-coarse:h-11" aria-label={`Open the passages from ${r.title}`}>
+                  <Library aria-hidden="true" className="size-3.5 shrink-0 text-device" />
+                  <span className="shrink-0 font-mono">{labelsOf(group)}</span>
+                  <span className="truncate">{r.title}</span>
+                </Popover.Trigger>
+                <Popover.Portal>
+                  <Popover.Content sideOffset={8} className="z-50 max-h-[360px] max-w-[440px] overflow-y-auto rounded-card border border-line bg-surface p-4 text-small shadow-float">
+                    <div className="mb-2 font-medium">{r.title}</div>
+                    <ol className="flex flex-col gap-2">
+                      {group.map((g) => (
+                        <li key={g.label} className="flex gap-2">
+                          <span className="shrink-0 font-mono text-caption text-ink-2">{g.label}</span>
+                          <p className="whitespace-pre-wrap text-ink-2">{g.quote ? `${g.quote}…` : "From your material."}</p>
+                        </li>
+                      ))}
+                    </ol>
+                  </Popover.Content>
+                </Popover.Portal>
+              </Popover.Root>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -64,7 +91,7 @@ export function AgentAnswer({ message, onDecide }: { message: StoredMessage; onD
     <div className="flex flex-col gap-3">
       {message.text && (
         <div className="text-body leading-7">
-          <Markdown>{linkRefs(message.text, refs)}</Markdown>
+          <Markdown>{linkRefs(message.text, refs, `sources-${message.id}`)}</Markdown>
         </div>
       )}
       {(message.proposals ?? []).length > 0 && (
