@@ -3,7 +3,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { Globe, FileText, Link2, NotebookPen, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { Reveal, SpotlightCard } from "@/components/fx";
+import { SpotlightCard } from "@/components/fx";
 import { AskBox, Conversation, RecentThreads, useAgent } from "@/agent";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
@@ -41,9 +41,9 @@ export function Component() {
 
   return (
     <div className="flex flex-col gap-8">
-      <Reveal as="header" className="flex flex-wrap items-end justify-between gap-4">
+      <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-2">
-          <h1 className="font-serif text-h2 sm:text-h1">Library</h1>
+          <h1 className="text-h1">Library</h1>
           <p className="text-body text-ink-2">Everything you have brought in, searchable together.</p>
         </div>
         {tab === "courses" ? (
@@ -60,11 +60,11 @@ export function Component() {
             </Button>
           )
         )}
-      </Reveal>
+      </header>
 
-      <Reveal index={1}>
+      <div>
         <AskBar />
-      </Reveal>
+      </div>
 
       <div role="tablist" aria-label="Library" className="flex gap-1.5">
         {(["sources", "courses"] as const).map((t) => (
@@ -97,7 +97,7 @@ function Courses() {
       {courses.map((c) => (
         <li key={c.id}>
           <SpotlightCard className="flex h-full flex-col gap-2">
-            <Link to={`/course/${c.id}`} className="font-serif text-[26px] leading-8 after:absolute after:inset-0">
+            <Link to={`/course/${c.id}`} className="text-h3 font-medium after:absolute after:inset-0">
               {c.title}
             </Link>
             <p className="text-small text-ink-2">
@@ -120,7 +120,7 @@ function Sources({ onAdd, onOpen }: { onAdd: () => void; onOpen: (id: string) =>
   if (sources.length === 0) {
     return (
       <div className="flex flex-col items-start gap-2 rounded-card border border-dashed border-line p-6">
-        <h2 className="font-serif text-h3">No sources yet</h2>
+        <h2 className="text-h3">No sources yet</h2>
         <p className="max-w-[520px] text-small text-ink-2">Notes, files, web pages and searches are indexed on this device. Ask across all of them, with citations.</p>
         <Button size="sm" className="pointer-coarse:h-11" onClick={onAdd}>
           <Plus aria-hidden="true" className="size-4" /> Add source
@@ -129,7 +129,7 @@ function Sources({ onAdd, onOpen }: { onAdd: () => void; onOpen: (id: string) =>
     );
   }
   return (
-    <ul className="flex flex-col gap-3">
+    <ul className="divide-y divide-line rounded-card border border-line bg-surface">
       {sources.map((s) => (
         <SourceRow key={s.id} source={s} onOpen={() => onOpen(s.id)} progress={active.filter((j) => j.params.sourceId === s.id).map((j) => jobFraction(j))[0]} working={active.some((j) => j.params.sourceId === s.id)} failure={failures.get(s.id)} failedJob={failedJobs.get(s.id)} />
       ))}
@@ -142,7 +142,7 @@ function SourceRow({ source, working, progress, failure, failedJob, onOpen }: { 
   // The cloud did not do it: say so once, plainly, with Retry, instead of a bare "Failed: see Jobs".
   const cloudDown = !working && source.status === "failed" && failedJob !== undefined && isCloudRefusal(failedJob.error);
   return (
-    <li className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4">
+    <li className="flex flex-col gap-2 p-4">
       <div className="flex items-start gap-3">
         <Icon aria-hidden="true" className="mt-1 size-5 shrink-0 text-ink-2" />
         <div className="min-w-0 flex-1">

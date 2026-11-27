@@ -74,6 +74,18 @@ describe("runStudyAgent", () => {
     expect(answer.steps[0]?.label).toBe("Searched the web for “Unreal Engine 5.8 new features”: 1 page");
   });
 
+  it("keeps the pages it read with a proposal, even when the run wrote no text to cite them", async () => {
+    runTask.mockResolvedValue({ status: "done", text: "UE 5.8 basics.", groundingSources: [{ uri: "https://dev.epicgames.com/a", title: "Docs" }, { uri: "https://unrealengine.com/b", title: "Blog" }], trace: {}, usage: {} });
+    const { kernel } = kernelWith([
+      { functionCalls: [call("web_search", { query: "UE 5.8 course" })] },
+      { functionCalls: [call("propose_course", { title: "UE 5.8", goal: "make a game", level: "beginner", units: [{ title: "Editor", topics: ["Viewport"] }] })] },
+    ]);
+    const answer = await runStudyAgent({ question: "I want to build a game in UE 5.8", surface: "course", scope: { web: "auto" }, kernel });
+    expect(answer.status).toBe("awaiting");
+    expect(answer.text).toBe("");
+    expect(answer.refs.map((r) => r.url)).toEqual(["https://dev.epicgames.com/a", "https://unrealengine.com/b"]);
+  });
+
   it("offers no web tools when the web is off", async () => {
     const { kernel, adapter } = kernelWith(["ok"]);
     await runStudyAgent({ question: "q", surface: "tutor", scope: { web: "off" }, kernel });

@@ -45,12 +45,11 @@ export function SourceReader({ sourceId, onOpenChange }: { sourceId: string | nu
                 <Chip tone="outline">{KIND_LABEL[source.kind]}</Chip>
                 {source.status === "ready" ? <Chip tone="device">{source.passageCount} passages</Chip> : <Chip tone="outline">{source.status === "failed" ? "Not read" : "Reading…"}</Chip>}
               </div>
-              <SheetTitle className="font-serif text-h3">{source.title}</SheetTitle>
-              <SheetDescription className="text-caption text-ink-2">
-                Added {new Date(source.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}
+              <SheetTitle className="text-h3">{source.title}</SheetTitle>
+              <SheetDescription className="flex flex-wrap items-center gap-x-3 text-caption text-ink-2">
+                <span>Added {new Date(source.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</span>
                 {source.url && (
                   <>
-                    {" · "}
                     <a href={source.url} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 text-cloud hover:underline">
                       {isSearchRedirect(source.url) ? "Open page" : hostOf(source.url)}
                       <ExternalLink aria-hidden="true" className="size-3" />
