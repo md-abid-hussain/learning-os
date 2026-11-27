@@ -3,6 +3,7 @@ import { getServices } from "@/auth/firebase";
 import { createCatalogStore, type CatalogIO, type CatalogStore } from "./store";
 
 export { createCatalogStore, parseCatalogTopic, shareableBlock } from "./store";
+export { matchTopic, titleSimilarity, type TopicMatch } from "./match";
 export type { CatalogIO, CatalogStore, CatalogTopic, PublishInput, PublishResult } from "./store";
 
 /** The catalog on Firestore, through the signed-in user (a guest too). Null when Firebase is not configured. */

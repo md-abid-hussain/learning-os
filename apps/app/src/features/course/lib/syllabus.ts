@@ -19,6 +19,8 @@ export const SyllabusDraftSchema = z.object({
     .array(
       z.object({
         title: Text,
+        /** The field in one to three words ("Software testing"), as it is commonly named. */
+        subject: z.string().trim().min(1).max(60).optional(),
         units: z
           .array(
             z.object({
@@ -143,6 +145,7 @@ export function goalResearchTask(goal: string, today: string, signal?: AbortSign
 /** The draft a goal becomes: one course with a level and hours per unit. */
 export const GoalDraftSchema = z.object({
   title: Text,
+  subject: z.string().trim().min(1).max(60).optional(),
   level: z.enum(["beginner", "intermediate", "advanced"]).default("beginner"),
   units: z
     .array(
@@ -172,7 +175,7 @@ export function goalDraftTask(goal: string, research: string, today: string, sig
     parts: [
       {
         type: "text",
-        text: `Today is ${today}.\n\nGOAL\n"""\n${goal.slice(0, 1000)}\n"""\n\nRESEARCH NOTES\n"""\n${research.slice(0, 20_000)}\n"""\n\nReturn {"title", "level", "units": [{"title", "hours", "topics": [], "dependsOn": [titles of earlier units]}]}.`,
+        text: `Today is ${today}.\n\nGOAL\n"""\n${goal.slice(0, 1000)}\n"""\n\nRESEARCH NOTES\n"""\n${research.slice(0, 20_000)}\n"""\n\nReturn {"title", "subject" (the field in one to three words, as it is commonly named, e.g. "Unreal Engine multiplayer"), "level", "units": [{"title", "hours", "topics": [], "dependsOn": [titles of earlier units]}]}.`,
       },
     ],
   };
@@ -180,7 +183,7 @@ export function goalDraftTask(goal: string, research: string, today: string, sig
 
 /** A goal draft in the syllabus parser's shape, so the review is the same whatever the input was. */
 export function goalToSyllabus(draft: GoalDraft): SyllabusDraft {
-  return { courses: [{ title: draft.title, units: draft.units.map((u) => ({ title: u.title, topics: u.topics, dependsOn: u.dependsOn })), exams: [] }] };
+  return { courses: [{ title: draft.title, ...(draft.subject ? { subject: draft.subject } : {}), units: draft.units.map((u) => ({ title: u.title, topics: u.topics, dependsOn: u.dependsOn })), exams: [] }] };
 }
 
 /** A level in the learner's or the agent's own words, as one of the catalog's three. */
@@ -213,7 +216,7 @@ export function syllabusTask(text: string, today: string): Task {
     parts: [
       {
         type: "text",
-        text: `Today is ${today}. Exam dates must be YYYY-MM-DD.\n\nSYLLABUS\n"""\n${text.slice(0, 40_000)}\n"""\n\nReturn {"term"?, "courses": [{"title", "units": [{"title", "weeks"?, "topics": [], "dependsOn": [titles of earlier units]}], "exams": [{"date", "unitTitles": [], "label"?}]}]}.`,
+        text: `Today is ${today}. Exam dates must be YYYY-MM-DD.\n\nSYLLABUS\n"""\n${text.slice(0, 40_000)}\n"""\n\nReturn {"term"?, "courses": [{"title", "subject" (the field in one to three words, as it is commonly named, e.g. "Operating systems"), "units": [{"title", "weeks"?, "topics": [], "dependsOn": [titles of earlier units]}], "exams": [{"date", "unitTitles": [], "label"?}]}]}.`,
       },
     ],
   };
@@ -265,6 +268,8 @@ export interface DraftCourse {
   deps: Record<string, string[]>;
   /** The language the course is taught in: found from the pasted text, and changed on the review screen. */
   language: string;
+  /** The field in a few words, from the model; the catalog groups topics by it. Absent means the title. */
+  subject?: string;
   /** The learner's level: drafted from a goal, or chosen on the review screen. Absent means beginner. */
   level?: "beginner" | "intermediate" | "advanced";
 }
@@ -313,7 +318,7 @@ export function toDraftCourses(raw: SyllabusDraft, source?: { text: string; toda
     // With several courses a date in the text cannot be told apart by course, so detection fills in only for one.
     const extra = draft.courses.length === 1 ? found.filter((f) => !fromModel.some((e) => e.date === f.date)).map((f) => ({ unitIds: unitIds.slice(), date: f.date, label: f.label })) : [];
     const exams = [...fromModel, ...extra].sort((a, b) => a.date.localeCompare(b.date));
-    return { id: ids[ci]!, title: c.title, ...(draft.term && !sameText(draft.term, c.title) ? { term: draft.term } : {}), units, exams, deps, language };
+    return { id: ids[ci]!, title: c.title, ...(c.subject ? { subject: c.subject } : {}), ...(draft.term && !sameText(draft.term, c.title) ? { term: draft.term } : {}), units, exams, deps, language };
   });
 }
 
@@ -345,6 +350,7 @@ export function toCourse(d: DraftCourse, now: number, buildPrefs: Course["buildP
     // English is the absence of a language, so an English course is stored exactly as before.
     ...(baseLanguage(d.language) !== "en" ? { language: baseLanguage(d.language) } : {}),
     ...(d.level ? { level: d.level } : {}),
+    ...(d.subject?.trim() ? { subject: d.subject.trim().slice(0, 80) } : {}),
     units: d.units.map((u, i) => ({ ...u, order: i })),
     exams: d.exams,
     roadmap: buildRoadmap(d),

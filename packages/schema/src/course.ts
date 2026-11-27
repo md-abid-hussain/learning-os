@@ -84,6 +84,8 @@ export const CourseSchema = z
     term: z.string().max(60).optional(),
     /** The language the course is taught in (a BCP-47 base code, "hi"). Absent means English. Units are built, and the tutor answers, in it. */
     language: z.string().regex(/^[a-z]{2,3}$/).optional(),
+    /** The field in a few words ("Software testing"): the shared catalog groups topics by it. Absent means the course title. */
+    subject: z.string().min(1).max(80).optional(),
     /** The learner's level for this course: the shared catalog (ADR-011) keys topics by it. Absent means beginner. */
     level: z.enum(["beginner", "intermediate", "advanced"]).optional(),
     units: z.array(UnitSchema).max(COURSE_LIMITS.units),
