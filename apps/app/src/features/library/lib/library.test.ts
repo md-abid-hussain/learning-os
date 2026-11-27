@@ -9,6 +9,7 @@ vi.mock("@/kernel/runtime", () => ({ runTask: (...a: unknown[]) => runTask(...a)
 
 import { labelPassages, readCitations } from "./ask";
 import { fetchPage, ingest, webSearch } from "./handlers";
+import { NoRetryError } from "@learning-os/jobs";
 import { normaliseUrl } from "./sources";
 
 const passage = (id: string, sourceId: string, text: string): Passage => ({ id, sourceId, ord: 0, text, tokens: 10 });
@@ -135,6 +136,15 @@ describe("web import", () => {
     await expect(fetchPage(ctx({ sourceId: "w1", url: "https://example.com/" }))).rejects.toThrow(/Paste its text into a note/);
     expect((await db.sources.get("w1"))!.status).toBe("failed");
     expect(await db.sourceTexts.get("w1")).toBeUndefined();
+  });
+  it("does not retry a refused or blocked page: those failures are final", async () => {
+    await addSource("w1", "url");
+    runTask.mockResolvedValue({ status: "done", text: "COULD NOT READ", trace: {} });
+    await expect(fetchPage(ctx({ sourceId: "w1", url: "https://example.org/a" }))).rejects.toBeInstanceOf(NoRetryError);
+    runTask.mockRejectedValue(new Error("AI: Response error: Candidate was blocked due to RECITATION:"));
+    await expect(fetchPage(ctx({ sourceId: "w1", url: "https://example.org/a" }))).rejects.toBeInstanceOf(NoRetryError);
+    runTask.mockRejectedValue(new Error("HTTP status: 503"));
+    await expect(fetchPage(ctx({ sourceId: "w1", url: "https://example.org/a" }))).rejects.not.toBeInstanceOf(NoRetryError);
   });
   it("asks for a digest in the model's own words, not the page's text word for word", async () => {
     await addSource("w1", "url");

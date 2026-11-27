@@ -1,5 +1,5 @@
 import { JobSchema, canTransition, type Job, type JobKind } from "@learning-os/schema";
-import { MAX_ATTEMPTS, matches, type JobEvent, type JobFilter, type JobHandler, type JobRunner, type Jobs, type JobStore, type NewJob } from "./types";
+import { MAX_ATTEMPTS, NoRetryError, matches, type JobEvent, type JobFilter, type JobHandler, type JobRunner, type Jobs, type JobStore, type NewJob } from "./types";
 
 /**
  * The real jobs runtime (architecture.md section 3.1): one leader tab runs the queue, every tab can enqueue and watch.
@@ -169,7 +169,7 @@ export function createJobRuntime(options: RuntimeOptions): JobRuntime {
           // The attempt was not the job's fault: give it back and wait for the connection.
           heldOffline.add(job.id);
           await save({ ...current, state: "queued", attempts: Math.max(0, current.attempts - 1), error: message });
-        } else if (current.attempts < maxAttempts) {
+        } else if (!(error instanceof NoRetryError) && current.attempts < maxAttempts) {
           notBefore.set(job.id, now() + backoff(current.attempts));
           await save({ ...current, state: "queued", error: message });
         } else {
