@@ -15,6 +15,7 @@ import { VisualBlocks } from "@/visuals/VisualBlocks";
 import { toast } from "sonner";
 import { deleteWithUndo, saveWithUndo, useAllNotes, useCourseTitles } from "./lib/useNotes";
 import { IMPORT_ACCEPT, importFile } from "./lib/importFile";
+import { AskBox, Conversation, RecentThreads, useAgent } from "@/agent";
 import { displayLocale } from "@/lib/locale";
 
 const dateFmt = new Intl.DateTimeFormat(displayLocale(), { day: "numeric", month: "short" });
@@ -97,6 +98,8 @@ export function Component() {
         </div>
       </Reveal>
 
+      <AskForNote />
+
       {importing && (
         <p role="status" className="text-small text-ink-2">
           {importing}
@@ -136,6 +139,22 @@ export function Component() {
         </>
       )}
     </div>
+  );
+}
+
+/**
+ * "Ask for a note" (C12): the study agent researches the learner's library and the web, then drafts the note with its sources
+ * as a card to edit and save. Saving writes it to the personal database only (claim `notes-private`); nothing is saved without
+ * the learner's click.
+ */
+function AskForNote() {
+  const agent = useAgent("notes", { web: "auto" });
+  return (
+    <section aria-label="Ask for a note" className="flex flex-col gap-3">
+      <AskBox agent={agent} label="Ask for a note" placeholder="Ask for a note: “CPU scheduling, with an example”" />
+      <RecentThreads agent={agent} />
+      <Conversation agent={agent} />
+    </section>
   );
 }
 

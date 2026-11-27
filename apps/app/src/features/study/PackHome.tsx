@@ -8,10 +8,11 @@ import { conceptRows, continueTarget, dueCount, packLevel, secureCount, ACTION_L
 import { cardsPath, conceptActionPath } from "./lib/paths";
 import { MasteryMeter } from "./ui/MasteryMeter";
 import { usePack } from "./PackLayout";
+import { PendingConcepts } from "./ui/PendingConcepts";
 
 /** A unit's overview: where to continue, every concept with its mastery and next action, and the cards due. All from the pack and the learner model. */
 export function Component() {
-  const { pack, base, state } = usePack();
+  const { pack, base, state, courseId } = usePack();
   useTitle(pack.title);
   const now = Date.now();
   const rows = conceptRows(pack, state, now);
@@ -19,6 +20,7 @@ export function Component() {
   const targetConcept = pack.concepts.find((c) => c.id === target.conceptId)!;
   const due = dueCount(state, now);
   const secure = secureCount(rows);
+  const pending = pack.partial?.pending ?? [];
 
   return (
     <div className="flex flex-col gap-8">
@@ -30,6 +32,7 @@ export function Component() {
         <h1 className="font-serif text-h2 sm:text-h1">{pack.title}</h1>
         <p className="text-body text-ink-2">
           <CountUp value={secure} /> of {rows.length} concepts secure
+          {pending.length > 0 ? ` · ${pending.length} more being written` : ""}
         </p>
       </Reveal>
 
@@ -78,6 +81,7 @@ export function Component() {
             </li>
           ))}
         </ul>
+        {pending.length > 0 && <PendingConcepts courseId={courseId} packId={pack.id} pending={pending} from={rows.length + 1} />}
       </Reveal>
     </div>
   );

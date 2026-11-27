@@ -14,6 +14,8 @@ import { useStudyDeps, useUid } from "./lib/useStudyDeps";
 
 export interface PackContext {
   pack: Pack;
+  /** The course the pack belongs to on this device. */
+  courseId: string;
   /** `/study/<packId>`: the prefix of every link inside this pack. */
   base: string;
   state: PackState;
@@ -70,7 +72,7 @@ export function Component() {
   }
 
   const base = packBase(found.pack.id);
-  const value: PackContext = { pack: found.pack, base, state: study.state, record: study.record, removeCard: study.removeCard };
+  const value: PackContext = { pack: found.pack, courseId: found.row.courseId, base, state: study.state, record: study.record, removeCard: study.removeCard };
   return (
     <Ctx.Provider value={value}>
       <div className="flex flex-col gap-6">
