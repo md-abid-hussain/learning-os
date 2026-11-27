@@ -362,7 +362,7 @@ export function getKernel(): Kernel | null {
   });
   // Every task is stamped with the class policy at the moment it is made, so a task that waits in the queue (or is restored
   // after a restart) is still device-only when it finally runs, wherever the person is by then.
-  kernel = { ...raw, plan: (task) => raw.plan(stampPolicy(task)), canEscalate: (task, reason) => raw.canEscalate(stampPolicy(task), reason), run: (task, onChunk) => raw.run(stampPolicy(task), onChunk) };
+  kernel = { ...raw, plan: (task) => raw.plan(stampPolicy(task)), canEscalate: (task, reason) => raw.canEscalate(stampPolicy(task), reason), run: async (task, onChunk) => (await whenDeviceKnown(), raw.run(stampPolicy(task), onChunk)) };
   return kernel;
 }
 
@@ -414,7 +414,40 @@ interface LanguageModelGlobal {
  * Read-only status check of Chrome's built-in model. Inference itself always goes through
  * Firebase AI Logic; this only tells the UI whether the device can tutor locally.
  */
+/**
+ * Until the first check of the on-device model has answered, the Kernel is told the device is not there, which sent any call made
+ * in that moment (just after a page load) to the cloud with no device to fall back to. A run waits for that first answer,
+ * for at most a few seconds, once.
+ */
+let deviceKnown = false;
+let deviceKnownWaiters: Array<() => void> = [];
+const markDeviceKnown = () => {
+  deviceKnown = true;
+  for (const wake of deviceKnownWaiters.splice(0)) wake();
+};
+export function whenDeviceKnown(maxMs = 3000): Promise<void> {
+  if (deviceKnown || state.device !== "checking") return Promise.resolve();
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      markDeviceKnown();
+      resolve();
+    }, maxMs);
+    deviceKnownWaiters.push(() => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
+}
+
 export async function refreshDeviceStatus(): Promise<void> {
+  try {
+    await checkDevice();
+  } finally {
+    markDeviceKnown();
+  }
+}
+
+async function checkDevice(): Promise<void> {
   if (isPhoneDevice) return set({ device: "unsupported" });
   const api = (globalThis as { LanguageModel?: LanguageModelGlobal }).LanguageModel;
   if (!api) return set({ device: "unsupported" });
