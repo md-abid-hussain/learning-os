@@ -113,4 +113,18 @@ describe("MicButton", () => {
     await waitFor(() => expect((screen.getByLabelText("Question") as HTMLInputElement).value).toBe("what is a heap"));
     expect(onSubmit).not.toHaveBeenCalled();
   });
+
+  it("a second tap while the microphone prompt is open starts nothing more, and leaving then throws the recording away", async () => {
+    let grant!: (r: typeof recording) => void;
+    start.mockReturnValue(new Promise((r) => (grant = r)));
+    const { unmount } = render(<Box onSubmit={vi.fn()} />);
+    const mic = screen.getByRole("button", { name: "Speak" });
+    await userEvent.click(mic);
+    await userEvent.click(mic);
+    expect(start).toHaveBeenCalledTimes(1);
+    unmount();
+    recording.cancel.mockClear();
+    grant(recording);
+    await waitFor(() => expect(recording.cancel).toHaveBeenCalled());
+  });
 });

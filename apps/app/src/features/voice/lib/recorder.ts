@@ -42,6 +42,8 @@ export interface LiveOptions {
 function startPieces(stream: MediaStream, live: LiveOptions) {
   let current: MediaRecorder | null = null;
   let stopped = false;
+  /** Set by cancel: a piece still stopping is thrown away, not handed over. */
+  let cancelled = false;
   let pending = Promise.resolve();
   const begin = () => {
     if (stopped) return;
@@ -52,7 +54,7 @@ function startPieces(stream: MediaStream, live: LiveOptions) {
     };
     const finished = new Promise<void>((resolve) => {
       recorder.onstop = async () => {
-        if (chunks.length > 0) {
+        if (chunks.length > 0 && !cancelled) {
           const blob = new Blob(chunks, { type: recorder.mimeType || chunks[0]!.type });
           // A piece under ~1 KB holds no speech worth a call.
           if (blob.size > 1_000) live.onPiece({ mimeType: baseMime(blob.type), base64: toBase64(await blob.arrayBuffer()) });
@@ -80,11 +82,9 @@ function startPieces(stream: MediaStream, live: LiveOptions) {
     },
     cancel: () => {
       stopped = true;
+      cancelled = true;
       clearInterval(timer);
-      if (current) {
-        current.onstop = null;
-        if (current.state !== "inactive") current.stop();
-      }
+      if (current && current.state !== "inactive") current.stop();
     },
   };
 }

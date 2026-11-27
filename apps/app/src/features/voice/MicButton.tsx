@@ -35,6 +35,9 @@ export function MicButton({ onText, field, vocabulary = [], className, label = "
   const [level, setLevel] = useState(0);
   const active = useRef<ActiveRecording | null>(null);
   const live = useRef<{ transcript: LiveTranscript; base: string } | null>(null);
+  const starting = useRef(false);
+  const mounted = useRef(true);
+  const aborter = useRef<AbortController | null>(null);
   const fieldRef = useRef(field);
   fieldRef.current = field;
   const supported = recordingSupported();
@@ -63,6 +66,7 @@ export function MicButton({ onText, field, vocabulary = [], className, label = "
     try {
       if (running) {
         const heard = await running.transcript.finish();
+        if (heard.complete && !heard.text) return setState({ phase: "note", text: "I did not hear any words. Try again, closer to the microphone." });
         if (heard.complete && heard.text) {
           const tidy = await tidyTranscript(kernel, { transcript: heard.text, vocabulary, language: language ?? "en" });
           setState({ phase: "idle" });
@@ -83,19 +87,34 @@ export function MicButton({ onText, field, vocabulary = [], className, label = "
   }, [deliver, vocabulary, language, field]);
 
   const start = useCallback(async () => {
+    // One recording at a time: a second tap while the microphone prompt is open must not start another one (it would keep
+    // sending pieces to the cloud with nothing to stop it).
+    if (starting.current || active.current) return;
+    starting.current = true;
+    const abort = new AbortController();
     try {
       const kernel = trackedKernel();
       const target = fieldRef.current;
       // Live words need the cloud now: online, and input allowed to leave the device. Otherwise it records and transcribes on stop.
       const canLive = Boolean(target && kernel && navigator.onLine && !deviceOnlyNow());
       const base = target?.value ?? "";
-      const transcript = canLive ? createLiveTranscript(kernel!, (text) => fieldRef.current?.set(insertDictated(base, text))) : null;
-      active.current = await startRecording(() => void stopAndSend(), transcript ? { onPiece: (piece) => transcript.add(piece) } : undefined);
+      const transcript = canLive ? createLiveTranscript(kernel!, (text) => !abort.signal.aborted && fieldRef.current?.set(insertDictated(base, text)), { signal: abort.signal }) : null;
+      const rec = await startRecording(() => void stopAndSend(), transcript ? { onPiece: (piece) => !abort.signal.aborted && transcript.add(piece) } : undefined);
+      if (!mounted.current) {
+        // Left the page while the prompt was open: nothing is recorded or sent.
+        abort.abort();
+        rec.cancel();
+        return;
+      }
+      active.current = rec;
+      aborter.current = abort;
       live.current = transcript ? { transcript, base } : null;
       setState({ phase: "recording" });
       announce("Listening.");
     } catch (e) {
       setState({ phase: "note", text: FAILURE[(e as { failure?: StartFailure }).failure ?? "unsupported"] });
+    } finally {
+      starting.current = false;
     }
   }, [stopAndSend]);
 
@@ -106,13 +125,16 @@ export function MicButton({ onText, field, vocabulary = [], className, label = "
     return () => clearInterval(id);
   }, [state.phase]);
 
-  // Leaving the page throws a recording in progress away.
-  useEffect(
-    () => () => {
+  // Leaving the page throws a recording in progress away, and live pieces still out are dropped.
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      aborter.current?.abort();
       active.current?.cancel();
-    },
-    [],
-  );
+      active.current = null;
+    };
+  }, []);
 
   useEffect(() => {
     if (autoStart && supported) void start();
