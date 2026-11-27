@@ -238,3 +238,19 @@ describe("the trace records the thinking cap", () => {
     expect(r.trace.thinking).toBeUndefined();
   });
 });
+
+describe("device-first background kinds are not left waiting on a stuck device", () => {
+  for (const kind of ["syllabus.parse", "source.digest"] as const) {
+    it(`${kind}: no first word on the device moves it to the cloud`, async () => {
+      const adapter = createFakeAdapter((req) => (req.mode === "ONLY_IN_CLOUD" ? { text: "cloud answer", source: "cloud" } : new Promise<never>(() => {})));
+      const kernel = createKernel({ adapter, env: () => testEnv({ deviceSpeed: "fast" }), queue: memoryQueue(), limits: { buckets: false, retry: false }, firstWordLimitMs: 20 });
+      const result = await kernel.run({ kind, parts: [{ type: "text", text: "text" }], schema: { type: "object" } });
+      expect(result).toMatchObject({ status: "done", text: "cloud answer", trace: { target: "cloud", plannedTarget: "device", reason: "escalated-no-first-word" } });
+    });
+    it(`${kind}: a device-only task is never moved`, async () => {
+      const adapter = createFakeAdapter(() => ({ text: "device answer", source: "device" }));
+      const kernel = createKernel({ adapter, env: () => testEnv({ deviceSpeed: "fast", policyDeviceOnly: true }), queue: memoryQueue(), limits: { buckets: false, retry: false }, firstWordLimitMs: 20 });
+      expect(kernel.canEscalate({ kind, parts: [] }, "no-first-word")).toMatchObject({ escalate: false });
+    });
+  }
+});
