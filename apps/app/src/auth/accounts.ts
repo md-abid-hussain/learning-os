@@ -4,6 +4,7 @@ import { LearningOsDB } from "@/data/db";
 import { dbNameForUid, deviceOwner, forgetDb, setDeviceOwner, uidOfDb, type DeviceOwner } from "@/data/device";
 import { getExamStore } from "@/features/classroom/exam/local";
 import { forgetLearnerStorage, learnerStorage } from "@/features/study/lib/store";
+import { sampleIds } from "@/data/seed";
 import { storage } from "@/kernel/storage";
 
 /** Tables that carry the learner's own work. Jobs and build checkpoints belong to the session that made them and are not carried over. */
@@ -96,6 +97,29 @@ export async function ensureAccountToken(user: { isAnonymous: boolean; getIdToke
 export function willMoveGuestWork(user: { uid: string; isAnonymous: boolean }): boolean {
   const owner = deviceOwner();
   return Boolean(owner && owner.guest && owner.uid !== user.uid && !user.isAnonymous);
+}
+
+/** The key that marks the bundled samples as already added (not something the person made). */
+const SEED_MARKER = "seed.packs.v1";
+
+/**
+ * Whether the guest on this device has anything worth bringing into an account: a course, unit, source, note or chat of their own
+ * (the bundled samples do not count, they are the same everywhere), a setting, study history, or a test not yet sent. A guest with
+ * nothing is not asked, and nothing is moved. When in doubt (a table cannot be read) it says yes, so nothing is skipped by mistake.
+ */
+export async function guestHasWork(from: LearningOsDB, guestUid: string): Promise<boolean> {
+  try {
+    const sample = sampleIds();
+    const keys = (key: unknown) => String(key);
+    if ((await from.courses.toCollection().primaryKeys()).some((k) => !sample.courses.has(keys(k)))) return true;
+    if ((await from.packs.toCollection().primaryKeys()).some((k) => !sample.packs.has(keys(k)))) return true;
+    for (const name of ["sources", "passages", "sourceTexts", "threads", "messages", "notes"] as const) if ((await (from[name] as Dexie.Table).count()) > 0) return true;
+    if ((await from.kv.toCollection().primaryKeys()).some((k) => keys(k) !== SEED_MARKER)) return true;
+    if ((await learnerStorage(guestUid).db.table("events").count()) > 0) return true;
+    return (await whatWouldBeLost(guestUid)) !== null;
+  } catch {
+    return true;
+  }
 }
 
 /** Drawings, drafts and levels written before they were kept per person: their keys name no one, so they belong to no one. Removed. */
