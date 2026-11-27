@@ -284,6 +284,8 @@ export function createJobRuntime(options: RuntimeOptions): JobRuntime {
           if (m.type === "wake") {
             if (leader) void jobs.tick();
           } else {
+            // Paused or cancelled in another tab while this tab runs it: stop the work here too, not only the row.
+            if ((m.job.state === "paused" || m.job.state === "cancelled") && running.has(m.job.id)) running.get(m.job.id)?.abort.abort();
             emit(m, true);
           }
         }) ?? null;

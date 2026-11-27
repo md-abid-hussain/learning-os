@@ -1,5 +1,5 @@
 import { broadcastJobChannel, createJobRuntime, webLocksLeader, type JobRuntime } from "@learning-os/jobs";
-import { createUnitBuildHandler } from "@/features/course/lib/build";
+import { createUnitBuildHandler, markUnitStopped } from "@/features/course/lib/build";
 import { registerLibraryJobs } from "@/features/library/lib/handlers";
 import { deviceOnlyNow, withDeviceOnlyScope } from "@/kernel/runtime";
 import { dexieJobStore } from "./store";
@@ -35,6 +35,10 @@ export function getJobs(): JobRuntime {
     runtime = stampJobs(createJobRuntime({ store: dexieJobStore(), lock: webLocksLeader(), channel: broadcastJobChannel(), isOffline }));
     registerLibraryJobs(runtime);
     runtime.register("unit.build", createUnitBuildHandler());
+    // A cancelled unit build keeps what it finished: the unit becomes "Stopped: n of m ready", whichever tab or button cancelled it.
+    runtime.subscribe(({ type, job }) => {
+      if (type === "updated" && job.kind === "unit.build" && job.state === "cancelled") void markUnitStopped(String(job.params.courseId ?? ""), String(job.params.unitId ?? "")).catch(() => undefined);
+    });
     // The connection is back: jobs held for lack of it run again (once; the leader tab runs them).
     addEventListener("online", () => void runtime?.resumeOffline());
   }

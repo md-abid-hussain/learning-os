@@ -7,7 +7,8 @@ import { db } from "@/data/db";
 
 vi.mock("@/kernel/runtime", () => ({ getKernel: () => null, getModelRoutes: () => null, runTask: vi.fn() }));
 
-import { createUnitBuildHandler, packIdFor } from "./build";
+import { createUnitBuildHandler, discardUnitBuild, markUnitStopped, packIdFor } from "./build";
+import { savedBuild } from "./testing";
 import { SyllabusDraftSchema, buildRoadmap, lightSchema, syllabusJsonSchema, syllabusTask, toCourse, toDraftCourses, type SyllabusDraft } from "./syllabus";
 import { nextExamAt, rowFor, saveCourses, updateUnit } from "./store";
 
@@ -117,16 +118,54 @@ describe("unit.build", () => {
     expect(seen).toEqual({ starts: 0, resumes: 1 });
   });
 
-  it("says a retry picks up where it stopped when the brief is kept, and writes the brief otherwise", async () => {
+  it("reports the step the saved checkpoint is at, in the card's words, and the brief when there is none", async () => {
     const labels: string[] = [];
     const reporting = (params: Record<string, unknown>) => ({ ...ctx(params), report: (p: { label?: string }) => void labels.push(p.label ?? "") }) as never;
     const first = createUnitBuildHandler({ brief, createBuilder: () => fakeBuilder(outcome({ status: "paused", state: { sections: {}, flags: [], pauseReason: "rate-limited" } as never })) });
     await expect(first(reporting({ courseId: "c-operating-systems", unitId: "u-processes" }))).rejects.toThrow();
-    expect(labels[0]).toBe("writing the study brief");
+    expect(labels[0]).toBe("Writing the study brief");
     labels.length = 0;
+    await db.builds.put(savedBuild(packIdFor("c-operating-systems", "u-processes"), 2, 5));
     const again = createUnitBuildHandler({ brief, createBuilder: () => fakeBuilder(outcome({ built: { pack, checksum: "c" } })) });
     await again(reporting({ courseId: "c-operating-systems", unitId: "u-processes" }));
-    expect(labels[0]).toBe("picking up where it stopped");
+    expect(labels[0]).toBe("Writing sections · 2 of 5 ready");
+  });
+
+  it("does not mark a cancelled or paused build failed", async () => {
+    const abort = new AbortController();
+    abort.abort();
+    const handler = createUnitBuildHandler({ brief, createBuilder: () => fakeBuilder(outcome({ status: "paused", state: { sections: {}, flags: [], pauseReason: "aborted" } as never })) });
+    expect(await handler({ ...ctx({ courseId: "c-operating-systems", unitId: "u-processes" }), signal: abort.signal })).toBe("stopped");
+    const throwing = createUnitBuildHandler({ brief: async () => Promise.reject(new DOMException("aborted", "AbortError")), createBuilder: () => null });
+    expect(await throwing({ ...ctx({ courseId: "c-operating-systems", unitId: "u-scheduling" }), signal: abort.signal })).toBe("stopped");
+    const units = (await db.courses.get("c-operating-systems"))!.course!.units;
+    expect(units.filter((u) => u.status === "failed")).toEqual([]);
+  });
+
+  it("a cancelled build becomes Stopped with its ready count and keeps the checkpoint; a cancelled rebuild stays Ready", async () => {
+    const id = packIdFor("c-operating-systems", "u-processes");
+    await db.builds.put(savedBuild(id, 8, 17));
+    await markUnitStopped("c-operating-systems", "u-processes");
+    let unit = (await db.courses.get("c-operating-systems"))!.course!.units.find((u) => u.id === "u-processes")!;
+    expect(unit).toMatchObject({ status: "stopped", readyConcepts: 8 });
+    expect(await db.builds.get(id)).toBeTruthy();
+    await db.packs.put({ id, courseId: "c-operating-systems", unitIndex: 1, title: "P", pack, updatedAt: 1 });
+    await markUnitStopped("c-operating-systems", "u-processes");
+    unit = (await db.courses.get("c-operating-systems"))!.course!.units.find((u) => u.id === "u-processes")!;
+    expect(unit.status).toBe("ready");
+  });
+
+  it("Discard deletes the checkpoint and brief and the unit goes back to not built", async () => {
+    const id = packIdFor("c-operating-systems", "u-processes");
+    await db.builds.put(savedBuild(id, 3, 9));
+    await db.kv.put({ key: "brief.c-operating-systems.u-processes", value: "b", updatedAt: 1 });
+    await markUnitStopped("c-operating-systems", "u-processes");
+    await discardUnitBuild("c-operating-systems", "u-processes");
+    expect(await db.builds.get(id)).toBeUndefined();
+    expect(await db.kv.get("brief.c-operating-systems.u-processes")).toBeUndefined();
+    const unit = (await db.courses.get("c-operating-systems"))!.course!.units.find((u) => u.id === "u-processes")!;
+    expect(unit.status).toBe("outline");
+    expect(unit.readyConcepts).toBeUndefined();
   });
 
   it("does nothing for a course or unit that no longer exists", async () => {
