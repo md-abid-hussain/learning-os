@@ -9,6 +9,7 @@ import { getKernel, getModelRoutes, runTask } from "@/kernel/runtime";
 import { publishJobWait } from "@/jobs/waits";
 import { languageName } from "@/lib/language";
 import { updateUnit } from "./store";
+import { buildProgress, summarizeBuild } from "./unitState";
 
 /** Pack Builder checkpoints in the device database: a reload or a pause resumes at the last finished section, nothing is redone. */
 export const dexieCheckpointStore: CheckpointStore = {
@@ -112,8 +113,9 @@ export function createUnitBuildHandler(deps: UnitBuildDeps = defaultUnitBuildDep
     await updateUnit(courseId, unitId, { status: "building", error: undefined });
     try {
       let brief = (await db.kv.get(briefKey(courseId, unitId)))?.value as string | undefined;
-      // A retry after a pause (the cloud was busy) keeps the brief and the builder's checkpoint: say it picks up, not that it starts over.
-      ctx.report(brief ? { done: 1, total: 4, label: "picking up where it stopped" } : { done: 0, total: 4, label: "writing the study brief" });
+      // A resumed build reports the step its checkpoint is at, with the same words and counts as the unit card.
+      const saved = await db.builds.get(packIdFor(courseId, unitId));
+      ctx.report(buildProgress(saved ? summarizeBuild(saved) : undefined));
       if (!brief) {
         brief = await deps.brief(course, unit, course.buildPrefs.enrichWithWeb, ctx.signal);
         await db.kv.put({ key: briefKey(courseId, unitId), value: brief, updatedAt: Date.now() });
@@ -122,8 +124,7 @@ export function createUnitBuildHandler(deps: UnitBuildDeps = defaultUnitBuildDep
       if (ctx.signal.aborted) return "stopped";
 
       const builder = deps.createBuilder((event) => {
-        if (event.type === "section") ctx.report({ done: 1 + Math.round((2 * event.done) / Math.max(1, event.total)), total: 4, label: `${event.done} of ${event.total} sections` });
-        else if (event.type === "step" && event.status === "running") ctx.report({ done: event.step === "outline" ? 1 : event.step === "diagrams" ? 3 : 1, total: 4, label: `${event.step === "outline" ? "planning the unit" : event.step === "sections" ? "writing sections" : event.step === "diagrams" ? "drawing diagrams" : event.step}` });
+        if (event.type === "checkpoint") ctx.report(buildProgress(summarizeBuild(event.state)));
       }, (wait) => publishJobWait(ctx.job.id, wait));
       if (!builder) throw new Error("AI is not set up in this build, so there is nothing to build with.");
       const profile = profileForUnit(course, unit, brief);
@@ -140,23 +141,58 @@ export function createUnitBuildHandler(deps: UnitBuildDeps = defaultUnitBuildDep
       if (outcome.status === "paused") throw new Error(pausedWhy(outcome.state.pauseReason));
       if (!outcome.built) throw new Error(buildReport(outcome.state).flags?.[0]?.message ?? "The build did not produce a pack.");
 
-      ctx.report({ done: 3, total: 4, label: "saving" });
+      ctx.report({ done: 99, total: 100, label: "Saving" });
       await savePack(courseId, unit, outcome.built.pack);
       await db.builds.delete(packId);
       await db.kv.delete(briefKey(courseId, unitId));
-      await updateUnit(courseId, unitId, { status: "ready", packId, error: undefined });
-      ctx.report({ done: 4, total: 4 });
+      await updateUnit(courseId, unitId, { status: "ready", packId, error: undefined, readyConcepts: undefined });
+      ctx.report({ done: 100, total: 100, label: "Ready" });
       return { packId };
     } catch (error) {
       publishJobWait(ctx.job.id, undefined);
       // Another run (a second tab) already has this unit: leave its state alone.
       if (error instanceof BuildBusyError || error instanceof BuildExistsError) return "stopped";
+      // Paused or cancelled: the abort is not a failure. A cancel marks the unit stopped (`markUnitStopped`); a pause leaves it to its job.
+      if (ctx.signal.aborted) return "stopped";
       const message = error instanceof Error ? error.message : "The build failed.";
       // The unit shows the reason and a retry; the job runtime retries on its own as well.
       await updateUnit(courseId, unitId, { status: "failed", error: message.slice(0, 300) });
       throw error;
     }
   };
+}
+
+/** Concepts the unit's saved checkpoint has ready, and how many its outline planned. */
+async function checkpointCounts(courseId: string, unitId: string): Promise<{ ready: number; total?: number } | undefined> {
+  const state = await db.builds.get(packIdFor(courseId, unitId));
+  if (!state) return undefined;
+  const ready = Object.values(state.sections).filter((s) => s.status === "done").length;
+  return { ready, ...(state.outline.length ? { total: state.outline.length } : {}) };
+}
+
+/**
+ * A unit's build was cancelled (from its card, the Jobs tray or another tab). The checkpoint is kept and the unit becomes
+ * "Stopped: n of m ready" with Resume and Discard. A rebuild of a unit that already has its pack goes back to Ready: the old
+ * pack is still there, and Rebuild carries on from the checkpoint.
+ */
+export async function markUnitStopped(courseId: string, unitId: string): Promise<void> {
+  const counts = await checkpointCounts(courseId, unitId);
+  const row = await db.courses.get(courseId);
+  const unit = row?.course?.units.find((u) => u.id === unitId);
+  if (!unit) return;
+  const hasPack = !!(await db.packs.get(unit.packId ?? packIdFor(courseId, unitId)));
+  await updateUnit(courseId, unitId, hasPack ? { status: "ready", readyConcepts: undefined } : { status: "stopped", readyConcepts: counts?.ready ?? 0, error: undefined });
+}
+
+/** Throw away a stopped or failed build: its checkpoint and brief are deleted and the unit goes back to "Not built" (or Ready, when an earlier pack is on the device). */
+export async function discardUnitBuild(courseId: string, unitId: string): Promise<void> {
+  const packId = packIdFor(courseId, unitId);
+  await db.builds.delete(packId);
+  await db.kv.delete(briefKey(courseId, unitId));
+  const row = await db.courses.get(courseId);
+  const unit = row?.course?.units.find((u) => u.id === unitId);
+  const hasPack = !!(await db.packs.get(unit?.packId ?? packId));
+  await updateUnit(courseId, unitId, { status: hasPack ? "ready" : "outline", readyConcepts: undefined, error: undefined });
 }
 
 async function savePack(courseId: string, unit: Unit, pack: Pack): Promise<void> {
