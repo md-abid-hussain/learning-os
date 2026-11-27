@@ -87,3 +87,27 @@ describe("the reason line for a non-English task", () => {
     expect(reasonSentence({ target: "cloud", reason: "needs-cloud-capability", needs: ["non-english", "long-output"] })).toContain("write a long answer");
   });
 });
+
+describe("ids for courses whose titles have no Latin letters", () => {
+  const two = SyllabusDraftSchema.parse({
+    courses: [
+      { title: "परिपथ विश्लेषण", units: [{ title: "मूल नियम" }, { title: "किरचॉफ के नियम" }] },
+      { title: "تحليل الدوائر الكهربائية", units: [{ title: "القوانين الأساسية" }] },
+    ],
+  });
+
+  it("gives each its own stable id, so one never overwrites another (they were all c-x)", () => {
+    const [hi, ar] = toDraftCourses(two);
+    expect(hi!.id).not.toBe(ar!.id);
+    expect(hi!.id).not.toBe("c-x");
+    expect(hi!.units.map((u) => u.id)).toHaveLength(new Set(hi!.units.map((u) => u.id)).size);
+    expect(toDraftCourses(two)[0]!.id).toBe(hi!.id);
+    for (const id of [hi!.id, ar!.id, ...hi!.units.map((u) => u.id)]) expect(id).toMatch(/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/);
+  });
+
+  it("folds accents in Latin titles instead of dropping the letter", () => {
+    const [c] = toDraftCourses(SyllabusDraftSchema.parse({ courses: [{ title: "Netzwerksätze", units: [{ title: "Überlagerung" }] }] }));
+    expect(c!.id).toBe("c-netzwerksatze");
+    expect(c!.units[0]!.id).toBe("u-uberlagerung");
+  });
+});
