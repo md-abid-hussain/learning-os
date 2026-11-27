@@ -107,7 +107,27 @@ async function mapLimit<T, R>(items: readonly T[], limit: number, fn: (t: T) => 
   return out;
 }
 
-export function createCatalogStore(io: CatalogIO): CatalogStore {
+/** A read that has not answered by then counts as "not in the catalog" (the screen must not wait on it); it is asked again next time. */
+export const CATALOG_READ_TIMEOUT_MS = 6000;
+
+function within<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("catalog read timed out")), ms);
+    p.then(
+      (v) => {
+        clearTimeout(timer);
+        resolve(v);
+      },
+      (e: unknown) => {
+        clearTimeout(timer);
+        reject(e);
+      },
+    );
+  });
+}
+
+export function createCatalogStore(io: CatalogIO, opts: { readTimeoutMs?: number } = {}): CatalogStore {
+  const timeout = opts.readTimeoutMs ?? CATALOG_READ_TIMEOUT_MS;
   const indexes = new Map<string, Promise<Map<string, string>>>();
   /** Publishes go one at a time: each reads the daily count and writes the next one. */
   let queue: Promise<unknown> = Promise.resolve();
@@ -116,8 +136,7 @@ export function createCatalogStore(io: CatalogIO): CatalogStore {
     const sk = subjectKeyOf(subject);
     let hit = indexes.get(sk);
     if (!hit) {
-      hit = io
-        .get(`catalogIndex/${sk}`)
+      hit = within(io.get(`catalogIndex/${sk}`), timeout)
         .then((raw) => {
           const parsed = CatalogIndexDocSchema.safeParse(raw);
           return parsed.success ? new Map(Object.entries(parsed.data.entries)) : new Map<string, string>();
@@ -160,7 +179,7 @@ export function createCatalogStore(io: CatalogIO): CatalogStore {
   const getMany = async (keys: readonly string[]): Promise<Map<string, CatalogTopic>> => {
     const found = await mapLimit([...new Set(keys)], 8, async (key) => {
       try {
-        return parseCatalogTopic(key, await io.get(`catalog/${key}`));
+        return parseCatalogTopic(key, await within(io.get(`catalog/${key}`), timeout));
       } catch {
         return null;
       }
