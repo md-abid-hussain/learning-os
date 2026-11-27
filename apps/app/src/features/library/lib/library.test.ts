@@ -14,11 +14,11 @@ import { normaliseUrl } from "./sources";
 
 const passage = (id: string, sourceId: string, text: string): Passage => ({ id, sourceId, ord: 0, text, tokens: 10 });
 
-function ctx(params: Record<string, unknown>): JobContext & { children: unknown[] } {
+function ctx(params: Record<string, unknown>, attempts = 1): JobContext & { children: unknown[] } {
   const children: unknown[] = [];
   return {
     children,
-    job: { id: "j", kind: "source.ingest", params, state: "running", progress: { done: 0, total: 0, label: "" }, where: "device", attempts: 1, createdAt: 1, updatedAt: 1 } as Job,
+    job: { id: "j", kind: "source.ingest", params, state: "running", progress: { done: 0, total: 0, label: "" }, where: "device", attempts, createdAt: 1, updatedAt: 1 } as Job,
     signal: new AbortController().signal,
     report: () => {},
     checkpoint: async () => {},
@@ -170,6 +170,8 @@ ${words(80)}`, trace: {} });
     await addSource("q1", "search");
     runTask.mockRejectedValue(new Error("The model returned no answer (MAX_TOKENS)."));
     await expect(webSearch(ctx({ sourceId: "q1", query: "b-trees" }))).rejects.toThrow(/no answer \(MAX_TOKENS\)/);
+    expect((await db.sources.get("q1"))!.status).toBe("pending"); // it will try again: not "failed" yet
+    await expect(webSearch(ctx({ sourceId: "q1", query: "b-trees" }, 3))).rejects.toThrow(/no answer \(MAX_TOKENS\)/);
     expect((await db.sources.get("q1"))!.status).toBe("failed");
     runTask.mockReset();
   });

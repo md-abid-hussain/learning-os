@@ -1,4 +1,4 @@
-import { NoRetryError, type JobHandler, type JobRuntime } from "@learning-os/jobs";
+import { MAX_ATTEMPTS, NoRetryError, type JobContext, type JobHandler, type JobRuntime } from "@learning-os/jobs";
 import { runStructured } from "@learning-os/kernel";
 import { z } from "zod";
 import { db, getKv } from "@/data/db";
@@ -13,8 +13,9 @@ import { importFileKey, type StoredImport } from "./sources";
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
 
 /** Mark a source failed with the reason, and fail the job so the tray shows it and offers a retry. `final`: trying again cannot help, so the job stops at once. */
-async function fail(sourceId: string, message: string, final = false): Promise<never> {
-  await db.sources.update(sourceId, { status: "failed" });
+async function fail(ctx: Pick<JobContext, "job">, sourceId: string, message: string, final = false): Promise<never> {
+  // The row says "failed" only when the job is truly done trying: while it will retry (backoff) the source stays as it was.
+  if (final || ctx.job.attempts >= MAX_ATTEMPTS) await db.sources.update(sourceId, { status: "failed" });
   throw final ? new NoRetryError(message) : new Error(message);
 }
 
@@ -35,7 +36,7 @@ export const readSource: JobHandler = async (ctx) => {
   if (!stored) {
     // A restart after the text was stored: the file is gone on purpose.
     if ((await db.sourceTexts.get(sourceId)) || source.status === "ready") return "read";
-    return fail(sourceId, "The file is no longer on this device. Add it again.");
+    return fail(ctx, sourceId, "The file is no longer on this device. Add it again.", true);
   }
   await db.sources.update(sourceId, { status: "pending" });
   const file = new File([stored.bytes], stored.name, { type: stored.type });
@@ -60,7 +61,7 @@ export const readSource: JobHandler = async (ctx) => {
     if (!text.trim()) throw new ReadError("No readable text was found.");
   } catch (error) {
     if (ctx.signal.aborted) throw error;
-    return fail(sourceId, error instanceof ReadError ? error.message : error instanceof Error ? error.message : "The file could not be read.");
+    return fail(ctx, sourceId, error instanceof ReadError ? error.message : error instanceof Error ? error.message : "The file could not be read.");
   } finally {
     publishJobWait(ctx.job.id, undefined);
   }
@@ -83,12 +84,12 @@ export const ingest: JobHandler = async (ctx) => {
   if (!text) {
     // A restart after the text was already chunked: nothing more to do.
     if (source.status === "ready") return "ready";
-    return fail(sourceId, "There was no text to read in this source.");
+    return fail(ctx, sourceId, "There was no text to read in this source.", true);
   }
   ctx.report({ done: 0, total: 3, label: "splitting into passages" });
   const passages = await cpu("chunk", { sourceId, text });
   if (ctx.signal.aborted) return "stopped";
-  if (passages.length === 0) return fail(sourceId, "No readable text was found.");
+  if (passages.length === 0) return fail(ctx, sourceId, "No readable text was found.");
   await ctx.checkpoint("chunked");
   ctx.report({ done: 1, total: 3, label: "saving" });
   await db.transaction("rw", db.passages, db.sources, db.sourceTexts, async () => {
@@ -182,11 +183,11 @@ export const fetchPage: JobHandler = async (ctx) => {
   } catch (error) {
     const message = error instanceof Error ? error.message : "The page could not be read.";
     // A blocked answer (RECITATION) is the same every time: no second and third call.
-    return fail(sourceId, message, /recitation/i.test(message));
+    return fail(ctx, sourceId, message, /recitation/i.test(message));
   }
   if (result.status !== "done") throw new Error("Waiting for a connection.");
   const text = result.text.trim();
-  if (text.length < MIN_ANSWER || /COULD NOT READ/i.test(text) || (text.length < 600 && UNREADABLE.test(text))) return fail(sourceId, UNREADABLE_WORDS, true);
+  if (text.length < MIN_ANSWER || /COULD NOT READ/i.test(text) || (text.length < 600 && UNREADABLE.test(text))) return fail(ctx, sourceId, UNREADABLE_WORDS, true);
   const [first = "", ...rest] = text.split("\n");
   await db.transaction("rw", db.sources, db.sourceTexts, async () => {
     await db.sourceTexts.put({ sourceId, text: rest.join("\n").trim() || text });
@@ -214,14 +215,14 @@ export const webSearch: JobHandler = async (ctx) => {
       parts: [{ type: "text", text: `Topic: ${query}\n\nSummarise what the sources say, in four to eight short paragraphs.` }],
     });
   } catch (error) {
-    return fail(sourceId, error instanceof Error ? error.message : "The search did not work.");
+    return fail(ctx, sourceId, error instanceof Error ? error.message : "The search did not work.");
   }
   if (result.status !== "done") throw new Error("Waiting for a connection.");
   const text = result.text.trim();
   const sources = (result.groundingSources ?? []).filter((s) => /^https?:\/\//i.test(s.uri)).slice(0, 30);
   // The two failures that used to look like success: no answer, or an answer with nothing behind it.
-  if (text.length < MIN_ANSWER) return fail(sourceId, "The search returned no answer. Try wording it differently.");
-  if (sources.length === 0) return fail(sourceId, "The search found no sources to rest the answer on, so it was not saved.");
+  if (text.length < MIN_ANSWER) return fail(ctx, sourceId, "The search returned no answer. Try wording it differently.", true);
+  if (sources.length === 0) return fail(ctx, sourceId, "The search found no sources to rest the answer on, so it was not saved.", true);
   await db.transaction("rw", db.sources, db.sourceTexts, async () => {
     await db.sourceTexts.put({ sourceId, text });
     await db.sources.update(sourceId, { grounding: sources.map((s) => ({ uri: s.uri, title: s.title?.slice(0, 200) })) });
