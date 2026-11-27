@@ -373,7 +373,8 @@ export function createKernel(options: KernelOptions): Kernel {
       speech: task.speech,
       // The kind's profile gives the defaults, and its output ceiling holds on the device.
       maxOutputTokens: outputLimit(task, decision),
-      ...(decision.target === "cloud" && task.thinking ? { thinking: task.thinking } : {}),
+      // Also on a device-first hybrid run: the SDK may fall back to the cloud by itself, and that leg needs the cap too. The device leg ignores it.
+      ...(decision.mode !== "ONLY_ON_DEVICE" && task.thinking ? { thinking: task.thinking } : {}),
       sampling: task.sampling ?? profileOf(task.kind).sampling,
       signal: task.signal,
     };

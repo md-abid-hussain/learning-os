@@ -255,7 +255,7 @@ export function createFirebaseAdapter(ai: AI, models: () => ModelNames, options:
         generationConfig: {
           ...(req.maxOutputTokens ? { maxOutputTokens: req.maxOutputTokens } : {}),
           // A long script written from given material needs no reasoning, and thinking counts against the output limit.
-          ...(req.thinking ? { thinkingConfig: { thinkingLevel: req.thinking === "minimal" ? ThinkingLevel.MINIMAL : ThinkingLevel.LOW } } : {}),
+          ...(req.thinking ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } } : {}),
           ...(jsonOutput && req.schema instanceof Schema ? { responseMimeType: "application/json", responseSchema: req.schema } : {}),
           // A plain object is a JSON Schema (what Zod produces).
           ...(jsonOutput && !(req.schema instanceof Schema) ? { responseMimeType: "application/json", responseJsonSchema: req.schema as Record<string, unknown> } : {}),

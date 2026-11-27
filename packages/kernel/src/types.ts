@@ -276,8 +276,8 @@ export interface AudioOutput {
   base64: string;
 }
 
-/** "minimal" or "low": for tasks that write long text from material they are given and need no reasoning. Unset: the model decides. */
-export type ThinkingEffort = "minimal" | "low";
+/** "low": for tasks that write long text from material they are given and need no reasoning. Unset: the model decides. ("minimal" is not offered: gemini-4-hydrogen rejects it with a 400.) */
+export type ThinkingEffort = "low";
 
 export interface GenerateRequest {
   mode: InferenceMode;
