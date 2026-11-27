@@ -242,6 +242,11 @@ describe("audio chunks", () => {
 // ---------------------------------------------------------------- script
 
 describe("the script", () => {
+  it("sends a standard (4 minute) script to the cloud, because the device ceiling cannot hold it", () => {
+    const kernel = createKernel({ adapter: createFakeAdapter(() => ""), env: () => testEnv() });
+    expect(kernel.plan(scriptTask({ concept, mode: "discussion", language: "en", length: "standard" }))).toMatchObject({ target: "cloud" });
+    expect(kernel.plan(scriptTask({ concept, mode: "narration", language: "en", length: "short" }))).toMatchObject({ target: "device" });
+  });
   it("writes a short section on the device when it is ready, and a long or non-English one in the cloud", () => {
     const kernel = createKernel({ adapter: createFakeAdapter(() => ""), env: () => testEnv() });
     const short = scriptTask({ concept, mode: "narration", language: "en", length: "short" });

@@ -34,6 +34,9 @@ export class ScriptError extends Error {
 
 /** Speaking pace the length target is worked out at. */
 export const WORDS_PER_MINUTE = 140;
+/** What the device may write for a script (the kind's ceiling in the Kernel), and tokens per spoken word with speaker labels and punctuation. */
+const DEVICE_SCRIPT_TOKENS = 900;
+const TOKENS_PER_SCRIPT_WORD = 1.8;
 export const LENGTHS = { short: 2, standard: 4 } as const;
 export type LessonLength = keyof typeof LENGTHS;
 
@@ -78,7 +81,10 @@ export function scriptTask(input: ScriptInput): Task {
     words: minutes * WORDS_PER_MINUTE,
     language: cleanLine(input.language === "en" ? "English" : input.language, 40),
   });
-  const long = source.length > DEVICE_SOURCE_CHARS;
+  // The device writes at most 900 tokens (the kind's ceiling). A 4-minute script is about 560 words, which with speaker labels is over
+  // that: it was cut off (MAX_TOKENS) on the device, so a script that cannot fit goes to the cloud (found on credits day).
+  const tooLongForDevice = minutes * WORDS_PER_MINUTE * TOKENS_PER_SCRIPT_WORD > DEVICE_SCRIPT_TOKENS;
+  const long = source.length > DEVICE_SOURCE_CHARS || tooLongForDevice;
   const needs = [...(long ? (["long-output"] as const) : []), ...(isEnglish(input.language) ? [] : (["non-english"] as const))];
   return {
     kind: "audio.script",
