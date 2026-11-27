@@ -1,7 +1,7 @@
 import type { Course, Job, Unit } from "@learning-os/schema";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "@/data/db";
-import { packIdFor } from "./build";
+import { isPartialRow, packIdFor } from "./build";
 import { summarizeBuild, unitState, type BuildSummary, type UnitView } from "./unitState";
 
 export interface UnitEntry {
@@ -27,6 +27,14 @@ export async function readUnitStates(courseId?: string): Promise<UnitEntry[]> {
     const key = unitKey(String(job.params.courseId ?? ""), String(job.params.unitId ?? ""));
     jobsFor.set(key, [...(jobsFor.get(key) ?? []), job]);
   }
+  // Whether a stored pack is partial is read from the pack itself, only for units that are not marked ready (few rows).
+  const partialIds = new Set<string>();
+  for (const row of rows) {
+    for (const unit of row.course?.units ?? []) {
+      const packId = unit.packId ?? packIdFor(row.id, unit.id);
+      if (unit.status !== "ready" && packIds.has(packId) && isPartialRow(await db.packs.get(packId))) partialIds.add(packId);
+    }
+  }
   return rows.flatMap((row) => {
     const course = row.course;
     if (!course) return [];
@@ -34,7 +42,8 @@ export async function readUnitStates(courseId?: string): Promise<UnitEntry[]> {
       .sort((a, b) => a.order - b.order)
       .map((unit) => {
         const packId = unit.packId ?? packIdFor(course.id, unit.id);
-        const view = unitState({ unit, build: builds.get(packIdFor(course.id, unit.id)), jobs: jobsFor.get(unitKey(course.id, unit.id)), hasPack: packIds.has(packId) });
+        const partial = partialIds.has(packId);
+        const view = unitState({ unit, build: builds.get(packIdFor(course.id, unit.id)), jobs: jobsFor.get(unitKey(course.id, unit.id)), hasPack: packIds.has(packId) && !partial, hasPartial: partial });
         return { courseId: course.id, courseTitle: row.title, course, unit, packId, view };
       });
   });

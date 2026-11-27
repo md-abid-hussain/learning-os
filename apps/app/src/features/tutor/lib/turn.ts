@@ -7,17 +7,19 @@ import { languageName } from "@/lib/language";
 import type { Sent } from "@/features/library/lib/ask";
 
 export const MODE_INFO: Record<TutorMode, { label: string; hint: string; instruction: string }> = {
+  explain: {
+    label: "Answer",
+    hint: "A direct answer with an example",
+    instruction:
+      "Answer directly: start with the answer or the main idea in one or two sentences, then explain it, then give one concrete example. " +
+      "If the learner asks to be taught a topic ('teach me X', 'from basics'), give a short plan of 3 to 5 steps and then teach the first step right away. Never reply with only a question.",
+  },
   guide: {
     label: "Guide me",
     hint: "Asks you questions and gives one hint at a time",
     instruction:
       "You are a Socratic tutor. Do NOT give the final answer first. Ask ONE short question that moves the learner a step forward, or give ONE small hint. " +
       "Give the answer only if the learner has tried, or asks you to show it. Keep it to three sentences.",
-  },
-  explain: {
-    label: "Explain",
-    hint: "A direct explanation with an example",
-    instruction: "Explain clearly and directly, with one concrete example. Start with the main idea in one sentence. Offer to go simpler or deeper at the end in one short line.",
   },
   quiz: {
     label: "Quiz me",

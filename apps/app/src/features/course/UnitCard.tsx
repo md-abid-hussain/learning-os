@@ -89,6 +89,13 @@ export function UnitCard({ entry, pack, state }: { entry: UnitEntry; pack?: Pack
           </>
         )}
         {view.phase === "not-built" && <Button onClick={build}>Build this unit</Button>}
+        {view.openable && (
+          <Button variant={view.phase === "stopped" ? "outline" : "default"} asChild>
+            <Link to={packBase(entry.packId)} aria-label={`Open the ${view.ready} ready concepts of ${unit.title}`}>
+              Open
+            </Link>
+          </Button>
+        )}
         {view.phase === "paused" && view.job && (
           <Button onClick={() => void getJobs().resume(view.job!.id)}>Resume</Button>
         )}
@@ -113,7 +120,7 @@ export function UnitCard({ entry, pack, state }: { entry: UnitEntry; pack?: Pack
         open={confirm}
         onOpenChange={setConfirm}
         title={`Discard ${view.ready === 1 ? "1 ready concept" : `${view.ready} ready concepts`}?`}
-        body="What this build finished is deleted and the unit goes back to not built. Building it again starts from the beginning."
+        body="What this build finished is deleted, including anything you can open now, and the unit goes back to not built. Your progress on it stays. Building it again starts from the beginning."
         keep="Keep them"
         confirm="Discard"
         onConfirm={() => void discardUnitBuild(courseId, unit.id)}

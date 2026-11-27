@@ -100,6 +100,11 @@ export const PackSchema = z
     /** The course and unit this pack was built for (the rebuild's course model). Packs built before it have neither. */
     courseId: EntityId.optional(),
     unitId: EntityId.optional(),
+    /**
+     * A partial pack, saved while its unit is still building (or after the build was stopped): `concepts` are the finished
+     * ones and `pending` names the concepts still to be written. Absent on a finished pack.
+     */
+    partial: z.strictObject({ pending: z.array(z.strictObject({ title: z.string().min(1).max(200) })).max(200) }).optional(),
   })
   .superRefine((pack, ctx) => {
     const conceptIds = new Set(pack.concepts.map((c) => c.id));

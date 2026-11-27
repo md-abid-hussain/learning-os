@@ -15,6 +15,7 @@ import {
   type CatalogOrigin,
   type CatalogReportReason,
 } from "@learning-os/schema";
+import { matchTopic, type TopicMatch } from "./match";
 
 /**
  * The shared topic catalog on the device (ADR-011): look a topic up before writing it, publish it after, report a bad one.
@@ -59,8 +60,12 @@ export interface CatalogStore {
   index(subject: string): Promise<Map<string, string>>;
   /** The keys of these topics that are in the catalog (from the subject index only: no topic reads). */
   ready(topics: readonly CatalogKeyParts[]): Promise<Set<string>>;
-  /** Validated topics for these keys. A key that is missing, invalid or unreadable is left out. */
+  /** For each topic (same order), the catalog topic it matches exactly or closely, from the subject index; null for none. */
+  match(topics: readonly CatalogKeyParts[]): Promise<(TopicMatch | null)[]>;
+  /** Validated topics for these keys (exact matches only). A key that is missing, invalid or unreadable is left out. */
   lookup(topics: readonly CatalogKeyParts[]): Promise<Map<string, CatalogTopic>>;
+  /** Validated topics for keys already matched (for example a unit topic's `catalogKey`). */
+  getMany(keys: readonly string[]): Promise<Map<string, CatalogTopic>>;
   publish(input: PublishInput): Promise<PublishResult>;
   report(key: string, reason: CatalogReportReason, note?: string): Promise<boolean>;
 }
@@ -102,7 +107,27 @@ async function mapLimit<T, R>(items: readonly T[], limit: number, fn: (t: T) => 
   return out;
 }
 
-export function createCatalogStore(io: CatalogIO): CatalogStore {
+/** A read that has not answered by then counts as "not in the catalog" (the screen must not wait on it); it is asked again next time. */
+export const CATALOG_READ_TIMEOUT_MS = 6000;
+
+function within<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("catalog read timed out")), ms);
+    p.then(
+      (v) => {
+        clearTimeout(timer);
+        resolve(v);
+      },
+      (e: unknown) => {
+        clearTimeout(timer);
+        reject(e);
+      },
+    );
+  });
+}
+
+export function createCatalogStore(io: CatalogIO, opts: { readTimeoutMs?: number } = {}): CatalogStore {
+  const timeout = opts.readTimeoutMs ?? CATALOG_READ_TIMEOUT_MS;
   const indexes = new Map<string, Promise<Map<string, string>>>();
   /** Publishes go one at a time: each reads the daily count and writes the next one. */
   let queue: Promise<unknown> = Promise.resolve();
@@ -111,8 +136,7 @@ export function createCatalogStore(io: CatalogIO): CatalogStore {
     const sk = subjectKeyOf(subject);
     let hit = indexes.get(sk);
     if (!hit) {
-      hit = io
-        .get(`catalogIndex/${sk}`)
+      hit = within(io.get(`catalogIndex/${sk}`), timeout)
         .then((raw) => {
           const parsed = CatalogIndexDocSchema.safeParse(raw);
           return parsed.success ? new Map(Object.entries(parsed.data.entries)) : new Map<string, string>();
@@ -146,17 +170,24 @@ export function createCatalogStore(io: CatalogIO): CatalogStore {
     return out;
   };
 
-  const lookup = async (topics: readonly CatalogKeyParts[]): Promise<Map<string, CatalogTopic>> => {
-    const keys = [...(await ready(topics))];
-    const found = await mapLimit(keys, 8, async (key) => {
+  const match = async (topics: readonly CatalogKeyParts[]): Promise<(TopicMatch | null)[]> => {
+    const out: (TopicMatch | null)[] = [];
+    for (const t of topics) out.push(matchTopic(t, await index(t.subject)));
+    return out;
+  };
+
+  const getMany = async (keys: readonly string[]): Promise<Map<string, CatalogTopic>> => {
+    const found = await mapLimit([...new Set(keys)], 8, async (key) => {
       try {
-        return parseCatalogTopic(key, await io.get(`catalog/${key}`));
+        return parseCatalogTopic(key, await within(io.get(`catalog/${key}`), timeout));
       } catch {
         return null;
       }
     });
     return new Map(found.filter((t): t is CatalogTopic => t !== null).map((t) => [t.key, t]));
   };
+
+  const lookup = async (topics: readonly CatalogKeyParts[]): Promise<Map<string, CatalogTopic>> => getMany([...(await ready(topics))]);
 
   const publishNow = async (input: PublishInput): Promise<PublishResult> => {
     const uid = io.uid();
@@ -216,7 +247,9 @@ export function createCatalogStore(io: CatalogIO): CatalogStore {
   return {
     index,
     ready,
+    match,
     lookup,
+    getMany,
     publish(input) {
       const run = queue.then(() => publishNow(input));
       queue = run.catch(() => undefined);
