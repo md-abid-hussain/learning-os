@@ -7,6 +7,8 @@ let lastRequest: any;
 let rejectGreedy = false;
 let active = 0;
 let peak = 0;
+let rejectThinking = false;
+let thinkingRejections = 0;
 
 vi.mock("firebase/ai", () => ({
   InferenceMode: { PREFER_ON_DEVICE: "PREFER_ON_DEVICE", ONLY_ON_DEVICE: "ONLY_ON_DEVICE", PREFER_IN_CLOUD: "PREFER_IN_CLOUD", ONLY_IN_CLOUD: "ONLY_IN_CLOUD" },
@@ -17,6 +19,10 @@ vi.mock("firebase/ai", () => ({
     calls.push({ ai, params });
     return {
       generateContentStream: async (request: unknown) => {
+        if (rejectThinking && (params as any).inCloudParams?.generationConfig?.thinkingConfig) {
+          thinkingRejections++;
+          throw new Error("AI: Error fetching: [400 ] Thinking level LOW is not supported for this model. (AI/fetch-error)");
+        }
         if (rejectGreedy && (params as any).onDeviceParams?.createOptions?.samplingMode) throw new Error("samplingMode is not supported");
         lastRequest = request;
         return {
@@ -54,6 +60,8 @@ const cloudReq = (over: Record<string, unknown> = {}) => ({ mode: "ONLY_IN_CLOUD
 beforeEach(() => {
   calls.length = 0;
   rejectGreedy = false;
+  rejectThinking = false;
+  thinkingRejections = 0;
   streamChunks = [chunk([{ text: "Hello" }], undefined), chunk([{ text: " world" }], { promptTokenCount: 11, candidatesTokenCount: 4, totalTokenCount: 15, thoughtsTokenCount: 2 })];
   finalResponse = { candidates: [{ content: { parts: [{ text: "Hello world" }] } }], functionCalls: () => undefined, text: () => "Hello world", usageMetadata: undefined };
 });
@@ -467,5 +475,27 @@ describe("how hard the cloud model may think", () => {
     await adapter.generate(cloudReq({ thinking: "low" }), () => {});
     await adapter.generate(cloudReq(), () => {});
     expect(calls).toHaveLength(2);
+  });
+
+  it("sends the request once more without the level when the model rejects it, and remembers", async () => {
+    rejectThinking = true;
+    const adapter = createFirebaseAdapter(defaultAi, () => DEFAULT_MODELS);
+    calls.length = 0;
+    const first = await adapter.generate(cloudReq({ thinking: "low" }), () => {});
+    expect(first).toMatchObject({ text: "Hello world", thinkingDropped: true });
+    expect(thinkingRejections).toBe(1);
+    expect((calls[1]!.params as any).inCloudParams.generationConfig.thinkingConfig).toBeUndefined();
+    // The next request for that model leaves the level out at once: no second rejected call.
+    const second = await adapter.generate(cloudReq({ thinking: "low" }), () => {});
+    expect(second.thinkingDropped).toBe(true);
+    expect(thinkingRejections).toBe(1);
+  });
+  it("does not retry an unrelated failure", async () => {
+    streamChunks = [];
+    finalResponse = { candidates: [{ finishReason: "MAX_TOKENS", content: { parts: [] } }], functionCalls: () => undefined, text: () => "", usageMetadata: undefined };
+    const adapter = createFirebaseAdapter(defaultAi, () => DEFAULT_MODELS);
+    calls.length = 0;
+    await expect(adapter.generate(cloudReq({ thinking: "low" }), () => {})).rejects.toThrow(/MAX_TOKENS/);
+    expect(calls).toHaveLength(1);
   });
 });

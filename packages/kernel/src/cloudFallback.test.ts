@@ -225,3 +225,16 @@ describe("capping the cloud model's thinking", () => {
     expect(adapter.calls.at(-1)).toMatchObject({ mode: "PREFER_ON_DEVICE", thinking: "low" });
   });
 });
+
+describe("the trace records the thinking cap", () => {
+  it("shows the level and the thought tokens of a cloud run, and not a level the adapter had to drop", async () => {
+    const kept = createFakeAdapter(() => ({ text: "x", source: "cloud", thoughtTokens: 321 }));
+    const kernel = createKernel({ adapter: kept, env: () => testEnv({ deviceSpeed: "slow" }), queue: memoryQueue(), limits: { buckets: false, retry: false } });
+    expect(await kernel.run(interactive({ thinking: "low" }))).toMatchObject({ trace: { thinking: "low", thoughtTokens: 321 } });
+    const dropped = createFakeAdapter(() => ({ text: "x", source: "cloud", thinkingDropped: true }));
+    const k2 = createKernel({ adapter: dropped, env: () => testEnv({ deviceSpeed: "slow" }), queue: memoryQueue(), limits: { buckets: false, retry: false } });
+    const r = await k2.run(interactive({ thinking: "low" }));
+    if (r.status !== "done") throw new Error("done");
+    expect(r.trace.thinking).toBeUndefined();
+  });
+});

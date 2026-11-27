@@ -316,8 +316,32 @@ export function createFirebaseAdapter(ai: AI, models: () => ModelNames, options:
     };
   }
 
-  return {
-    async generate(req, onChunk): Promise<GenerateResult> {
+  /**
+   * Models that rejected a thinking level (HTTP 400 "Thinking level ... not supported"): a model name from Remote Config can
+   * change under a running page, and a request that asks for a level must not fail because of it. The request is sent once
+   * more without the level, and later requests for that model leave it out at once.
+   */
+  const rejectsThinking = new Set<string>();
+  const thinkingRejected = (error: unknown) => /thinking[ _]level[^]*not supported|not supported[^]*thinking[ _]level/i.test(error instanceof Error ? error.message : String(error));
+
+  async function generateWithThinking(req: GenerateRequest, onChunk?: (text: string) => void): Promise<GenerateResult> {
+    if (!req.thinking) return generateOnce(req, onChunk);
+    const model = routeFor(req.modelClass).model;
+    if (rejectsThinking.has(model)) return { ...(await generateOnce({ ...req, thinking: undefined }, onChunk)), thinkingDropped: true };
+    let streamed = false;
+    try {
+      return await generateOnce(req, (piece) => {
+        streamed = true;
+        onChunk?.(piece);
+      });
+    } catch (error) {
+      if (streamed || req.signal?.aborted || !thinkingRejected(error)) throw error;
+      rejectsThinking.add(model);
+      return { ...(await generateOnce({ ...req, thinking: undefined }, onChunk)), thinkingDropped: true };
+    }
+  }
+
+  async function generateOnce(req: GenerateRequest, onChunk?: (text: string) => void): Promise<GenerateResult> {
       if (req.modelClass === "tts") return speak(req);
       const cloudOnly = req.mode === "ONLY_IN_CLOUD";
       // The hybrid SDK runs tools and chat history only in the cloud. A request that needs them and could run on the
@@ -417,7 +441,10 @@ export function createFirebaseAdapter(ai: AI, models: () => ModelNames, options:
         ...(executions.length ? { codeExecutions: executions } : {}),
       };
       }
-    },
+  }
+
+  return {
+    generate: generateWithThinking,
 
     async prepareDevice(onProgress) {
       await entryFor({ mode: "ONLY_ON_DEVICE", modelClass: "device" }, false).model.initializeDeviceModel(onProgress);
