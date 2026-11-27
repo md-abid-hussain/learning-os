@@ -308,7 +308,7 @@ function TutorMessage({ message, titles, tutor, courseLanguage }: { message: Sto
       <div className="flex flex-wrap items-center gap-2">
         {trace && <ResultChip trace={trace} />}
         {message.trace?.passageCount !== undefined && message.trace.passageCount > 0 && (
-          <span className="text-small text-ink-2" title={reasonSentence({ target: trace?.target ?? "cloud", reason: trace?.reason ?? "set-to-cloud", needs: undefined })}>
+          <span className="text-small text-ink-2" title={reasonSentence({ target: trace?.target ?? "cloud", reason: trace?.reason ?? "set-to-cloud", needs: trace?.needs })}>
             used {message.trace.passageCount} passages{message.trace.sourceTitles?.[0] ? ` from ${message.trace.sourceTitles[0]}${message.trace.sourceTitles.length > 1 ? ` and ${message.trace.sourceTitles.length - 1} more` : ""}` : ""}
           </span>
         )}
