@@ -77,7 +77,7 @@ export function Conversation({ agent, empty }: { agent: AgentController; empty?:
             </p>
           )
         ) : (
-          <AgentAnswer key={m.id} message={m} onDecide={(p, choice, edited) => agent.decide(m, p, choice, edited)} />
+          <AgentAnswer key={m.id} message={m} onDecide={(p, choice, edited, silent) => agent.decide(m, p, choice, edited, silent)} />
         ),
       )}
       {agent.live && (
