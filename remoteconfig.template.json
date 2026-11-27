@@ -37,16 +37,23 @@
     },
     "cloud_max_concurrent": {
       "defaultValue": {
-        "value": "3"
+        "value": "8"
       },
-      "description": "Most cloud model calls in flight at once. Background work (pack builds) waits its turn so a unit build does not burst into 429s on the free plan. Whole number 1 to 16; anything else keeps 3.",
+      "description": "Most cloud model calls in flight at once, shared by what the learner is waiting for and background work (unit builds). Whole number 1 to 16; anything else keeps 8.",
       "valueType": "NUMBER"
     },
     "cloud_requests_per_minute": {
       "defaultValue": {
-        "value": "12"
+        "value": "60"
       },
-      "description": "Most cloud model calls started in any rolling minute. Work a learner is waiting for goes ahead of background work. Whole number 1 to 600; anything else keeps 12.",
+      "description": "Most cloud model calls started in any rolling minute, so builds do not burst into 429s. Whole number 1 to 600; anything else keeps 60.",
+      "valueType": "NUMBER"
+    },
+    "cloud_interactive_reserve": {
+      "defaultValue": {
+        "value": "2"
+      },
+      "description": "Slots of cloud_max_concurrent that background work leaves free for what the learner is waiting for. Background still keeps one slot while it waits (when there are 2 or more), and builds take turns for the rest. Whole number 0 to cloud_max_concurrent - 1; anything else keeps 2.",
       "valueType": "NUMBER"
     },
     "start_overrides": {

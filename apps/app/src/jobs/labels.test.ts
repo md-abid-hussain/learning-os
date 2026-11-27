@@ -45,4 +45,11 @@ describe("waitLine", () => {
     expect(waitLine({ reason: "pacing", until: 5000 }, 0)).toBe("Waiting for the cloud (next request in 5 s)");
     expect(waitLine({ reason: "pacing" }, 0)).toBe("Waiting for the cloud (other requests are ahead)");
   });
+  it("says why a build waits: the rate limit, the learner's questions, or other builds taking turns (C14)", () => {
+    expect(waitLine({ reason: "pacing", cause: "rate", until: 20_000 }, 0)).toBe("Cloud rate limit, next request in 20 s");
+    expect(waitLine({ reason: "pacing", cause: "interactive", ahead: 2 }, 0)).toBe("2 of your questions go first");
+    expect(waitLine({ reason: "pacing", cause: "interactive", ahead: 1 }, 0)).toBe("Your question goes first");
+    expect(waitLine({ reason: "pacing", cause: "shared", ahead: 2 }, 0)).toBe("Taking turns with 2 other builds");
+    expect(waitLine({ reason: "pacing", cause: "shared", ahead: 1 }, 0)).toBe("Taking turns with 1 other build");
+  });
 });

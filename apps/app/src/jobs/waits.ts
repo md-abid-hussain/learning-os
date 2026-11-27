@@ -11,6 +11,10 @@ export interface JobWait {
   reason: TaskWait["reason"];
   /** When the wait ends (epoch ms), when the Kernel knew how long it would be. */
   until?: number;
+  /** Why a pacing wait waits: the per-minute limit, the learner's own questions first, or taking turns with other builds. */
+  cause?: TaskWait["cause"];
+  /** How many of the learner's calls, or other builds, are ahead. */
+  ahead?: number;
 }
 
 const CHANNEL = "learning-os-job-waits";
@@ -50,12 +54,19 @@ function parseWait(value: unknown): JobWait | undefined {
   if (typeof value !== "object" || value === null) return undefined;
   const v = value as Record<string, unknown>;
   if (v.reason !== "pacing" && v.reason !== "retry") return undefined;
-  return { reason: v.reason, ...(typeof v.until === "number" && Number.isFinite(v.until) ? { until: v.until } : {}) };
+  return {
+    reason: v.reason,
+    ...(typeof v.until === "number" && Number.isFinite(v.until) ? { until: v.until } : {}),
+    ...(v.cause === "rate" || v.cause === "interactive" || v.cause === "shared" ? { cause: v.cause } : {}),
+    ...(typeof v.ahead === "number" && Number.isInteger(v.ahead) && v.ahead > 0 && v.ahead < 1000 ? { ahead: v.ahead } : {}),
+  };
 }
 
 /** Called by the job's handler as the Kernel reports waits; `undefined` ends the wait. */
 export function publishJobWait(jobId: string, wait: TaskWait | undefined, now: number = Date.now()): void {
-  const next: JobWait | undefined = wait ? { reason: wait.reason, ...(wait.delayMs !== undefined ? { until: now + wait.delayMs } : {}) } : undefined;
+  // A fallback to the device is not a wait for the cloud: nothing to show in the tray.
+  const next: JobWait | undefined =
+    wait && wait.reason !== "fallback" ? parseWait({ reason: wait.reason, ...(wait.delayMs !== undefined ? { until: now + wait.delayMs } : {}), cause: wait.cause, ahead: wait.ahead }) : undefined;
   apply(jobId, next);
   try {
     open()?.postMessage({ jobId, wait: next ?? null });
@@ -92,5 +103,9 @@ export function waitLine(wait: JobWait, now: number): string {
   const seconds = wait.until === undefined ? undefined : Math.max(1, Math.ceil((wait.until - now) / 1000));
   const when = seconds === undefined ? undefined : seconds >= 60 ? `${Math.ceil(seconds / 60)} min` : `${seconds} s`;
   if (wait.reason === "retry") return when ? `Waiting for the cloud (retrying in ${when})` : "Waiting for the cloud (retrying shortly)";
+  const n = wait.ahead ?? 0;
+  if (wait.cause === "rate") return when ? `Cloud rate limit, next request in ${when}` : "Cloud rate limit, next request shortly";
+  if (wait.cause === "interactive" && n > 0) return n === 1 ? "Your question goes first" : `${n} of your questions go first`;
+  if (wait.cause === "shared" && n > 0) return `Taking turns with ${n} other ${n === 1 ? "build" : "builds"}`;
   return when ? `Waiting for the cloud (next request in ${when})` : "Waiting for the cloud (other requests are ahead)";
 }
