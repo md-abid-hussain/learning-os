@@ -47,14 +47,26 @@ const FOCUS_MIN_GAP_MS = 30_000;
  * switching tabs ten times a minute is not ten reads. The first call is always allowed. Hiding the page (a forced upload) and the
  * timer are not held by this.
  */
-export function createPullGate(now: () => number = Date.now, gapMs: number = FOCUS_MIN_GAP_MS): () => boolean {
+export interface PullGate {
+  (): boolean;
+  /** Give back the last allowed pull (its request was dropped: offline, nobody answered), so the next one is not held for nothing. */
+  release(): void;
+}
+
+export function createPullGate(now: () => number = Date.now, gapMs: number = FOCUS_MIN_GAP_MS): PullGate {
   let last = Number.NEGATIVE_INFINITY;
-  return () => {
+  let before = last;
+  const gate = (() => {
     const at = now();
     if (at - last < gapMs) return false;
+    before = last;
     last = at;
     return true;
+  }) as PullGate;
+  gate.release = () => {
+    last = before;
   };
+  return gate;
 }
 
 export const SYNC_INTERVAL_MS = 5 * 60_000;
@@ -153,7 +165,11 @@ export function startLearnerSync(db: Firestore, uid: string, tokenReady?: () => 
   entry.link = createTabLink({
     uid,
     open: (name) => (typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(name)),
-    leader: () => (entry.controller ? { request: (o) => entry.controller!.request({ force: entry.gate ? entry.gate(o.force, o.exempt) : o.force }), upload: () => strictUpload(entry) } : null),
+    leader: () => (entry.controller ? { request: (o) => {
+        const forced = entry.gate ? entry.gate(o.force, o.exempt) : o.force;
+        // Held back by the gap: the trailing forced round will do it. No ordinary round meanwhile (it would be a read for nothing).
+        return o.force && !forced ? Promise.resolve() : entry.controller!.request({ force: forced });
+      }, upload: () => strictUpload(entry) } : null),
     // The leader's state, shown here: this tab's chip does not say "synced" while the leader is failing.
     mirror: (state) => {
       if (running?.uid === uid) setSyncState(state);
@@ -191,16 +207,23 @@ export function startLearnerSync(db: Firestore, uid: string, tokenReady?: () => 
   const forward = (force: boolean, exempt = false) => {
     if (!entry.controller) void entry.link?.request({ force, exempt }, 10_000);
   };
+  // Per tab, not shared (see ADR-004): only the leader reads, so alternating between two tabs costs the leader at most two rounds
+  // per 30 s, and a shared gate would need cross-tab state for a saving of one read. A pull that was not delivered (offline, no
+  // leader answered) gives its allowance back.
   const pull = createPullGate();
+  const forwardPull = () => {
+    if (entry.controller || !navigator.onLine || !pull()) return;
+    void (entry.link?.request({ force: false, exempt: false }, 10_000) ?? Promise.resolve(false)).then((delivered) => {
+      if (!delivered) pull.release();
+    });
+  };
   const onVisibility = () => {
     if (document.visibilityState === "hidden") forward(true);
-    else if (pull()) forward(false);
+    else forwardPull();
   };
   const onPageHide = () => forward(true, true);
   const onOnline = () => forward(false);
-  const onFocus = () => {
-    if (pull()) forward(false);
-  };
+  const onFocus = forwardPull;
   document.addEventListener("visibilitychange", onVisibility);
   addEventListener("pagehide", onPageHide);
   addEventListener("online", onOnline);
@@ -318,21 +341,26 @@ function startRounds(db: Firestore, uid: string, tokenReady: (() => Promise<bool
   });
   onGate(gate);
   const ask = (force = false, exempt = false) => {
-    void controller.request({ force: gate(force, exempt) });
+    const forced = gate(force, exempt);
+    // A forced round held back by the gap runs later (the trailing round): not as an ordinary round now, which is a read for nothing.
+    if (force && !forced) return;
+    void controller.request({ force: forced });
   };
   // One gate for coming back, however the browser says it (visible and focus often arrive together).
   const pull = createPullGate();
+  // Offline nothing is read: the allowance is kept for when the person is back online.
+  const askPull = () => {
+    if (navigator.onLine && pull()) ask();
+  };
   const onVisibility = () => {
     if (document.visibilityState === "hidden") ask(true);
-    else if (pull()) ask();
+    else askPull();
   };
   // Closing the page is the last chance to seal the session in progress: never held back by the gap.
   const onPageHide = () => ask(true, true);
   const onOnline = () => ask();
   // Coming back to the window pulls too (a background tab's timers are slowed down by the browser).
-  const onFocus = () => {
-    if (pull()) ask();
-  };
+  const onFocus = askPull;
 
   // The leader tab may be in the background while another tab is in front, so the interval does not wait for visibility.
   const timer = setInterval(() => ask(), SYNC_INTERVAL_MS);
@@ -387,7 +415,7 @@ async function strictUpload(entry: Running): Promise<UploadCheck> {
 
 /** "Sync now": run here when this tab is the leader, otherwise ask the leader. A forced round is held to the two-minute gap unless `exempt` is passed. */
 export function requestSync(options: { force?: boolean } = {}): Promise<void> {
-  return running?.link?.request(options) ?? Promise.resolve();
+  return (running?.link?.request(options) ?? Promise.resolve(true)).then(() => undefined);
 }
 
 /**

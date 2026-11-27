@@ -51,8 +51,8 @@ export interface TabLinkDeps {
 }
 
 export interface TabLink {
-  /** "Sync now": run here when leader, else hand to the leader. Resolves when the round covering it finished, or after `waitMs`. */
-  request(options?: { force?: boolean; exempt?: boolean }, waitMs?: number): Promise<void>;
+  /** "Sync now": run here when leader, else hand to the leader. Resolves when the round covering it finished, or after `waitMs`; true when a leader took it. */
+  request(options?: { force?: boolean; exempt?: boolean }, waitMs?: number): Promise<boolean>;
   /** Upload before sign-out: like `request({ force: true })`, bounded by `waitMs`. Never throws. */
   flush(waitMs: number): Promise<void>;
   /** A strict upload of everything, for "remove my data": "not-leader" when no leader answers within `waitMs`. */
@@ -109,8 +109,11 @@ export function createTabLink(deps: TabLinkDeps): TabLink {
   return {
     async request(options = {}, waitMs = 30_000) {
       const leader = deps.leader();
-      if (leader) return leader.request({ force: options.force ?? false, exempt: options.exempt ?? false });
-      await ask("sync", options.force ?? false, options.exempt ?? false, waitMs);
+      if (leader) {
+        await leader.request({ force: options.force ?? false, exempt: options.exempt ?? false });
+        return true;
+      }
+      return (await ask("sync", options.force ?? false, options.exempt ?? false, waitMs)).answered;
     },
     async flush(waitMs) {
       try {

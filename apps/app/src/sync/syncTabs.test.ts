@@ -213,3 +213,16 @@ describe("the packs relayed between tabs are bounded", () => {
     expect(other.log.packs[1]![0]).toBe("x");
   });
 });
+
+describe("a request handed to the leader", () => {
+  it("says whether a leader took it", async () => {
+    const open = bus();
+    const withLeader = tab(open, { leader: true });
+    const other = tab(open, { leader: false });
+    expect(await other.link.request({ force: false }, 500)).toBe(true);
+    expect(await withLeader.link.request({ force: false })).toBe(true);
+    // Nobody answers on a channel of its own.
+    const lonely = tab(bus(), { leader: false });
+    expect(await lonely.link.request({ force: false }, 20)).toBe(false);
+  });
+});
