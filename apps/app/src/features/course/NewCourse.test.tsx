@@ -7,9 +7,10 @@ import { MotionProvider } from "@/lib/motion";
 import { ThemeProvider } from "@/lib/theme";
 
 const enqueue = vi.fn(async (j: unknown) => j);
+const kernelRun = vi.fn();
 vi.mock("@/jobs/runtime", () => ({ getJobs: () => ({ enqueue }) }));
 vi.mock("@/kernel/runtime", () => ({
-  trackedKernel: () => ({}),
+  trackedKernel: () => ({ run: kernelRun }),
   getRuntimeState: () => ({ device: "ready" }),
   useRuntime: () => ({ online: true, device: "ready", downloadProgress: 0, deviceSpeed: "fast", firstWordMs: 1000, routePref: "auto", inflight: [], queued: 0, traces: [] }),
   DAILY_CLOUD_ALLOWANCE: 200,
@@ -50,8 +51,15 @@ const renderIt = () =>
     </ThemeProvider>,
   );
 
+/** The two-line test syllabus reads as a goal by default; the learner switches it to Syllabus. */
+async function readAsSyllabus() {
+  await userEvent.click(screen.getByRole("radio", { name: "Syllabus" }));
+  await userEvent.click(screen.getByRole("button", { name: "Make course" }));
+}
+
 beforeEach(async () => {
   enqueue.mockClear();
+  kernelRun.mockReset();
   await Promise.all([db.courses.clear(), db.kv.clear()]);
 });
 
@@ -59,7 +67,7 @@ describe("syllabus to course", () => {
   it("reads the text, shows an editable outline with a roadmap, and does nothing until the last button", async () => {
     renderIt();
     await userEvent.type(screen.getByRole("textbox"), "Operating Systems weeks 1-4 processes scheduling\nDatabases SQL");
-    await userEvent.click(screen.getByRole("button", { name: "Read it" }));
+    await readAsSyllabus();
     await screen.findByText(/Found 2 courses and 3 units/);
     expect(await screen.findAllByTestId("roadmap")).toHaveLength(2);
     expect(screen.getAllByText("No exam date found")).toHaveLength(2);
@@ -70,7 +78,7 @@ describe("syllabus to course", () => {
   it("lets the learner rename, remove and reorder before anything is saved", async () => {
     renderIt();
     await userEvent.type(screen.getByRole("textbox"), "Operating Systems weeks 1-4 processes scheduling\nDatabases SQL");
-    await userEvent.click(screen.getByRole("button", { name: "Read it" }));
+    await readAsSyllabus();
     await screen.findByText(/Found 2 courses/);
     const os = screen.getByRole("region", { name: "Operating Systems" });
     await userEvent.clear(within(os).getByLabelText("Unit 1 title"));
@@ -85,7 +93,7 @@ describe("syllabus to course", () => {
   it("saves the courses and queues one build job per unit when asked to build now", async () => {
     renderIt();
     await userEvent.type(screen.getByRole("textbox"), "Operating Systems weeks 1-4 processes scheduling\nDatabases SQL");
-    await userEvent.click(screen.getByRole("button", { name: "Read it" }));
+    await readAsSyllabus();
     await screen.findByText(/Found 2 courses/);
     await userEvent.click(screen.getByRole("button", { name: "Looks right" }));
     expect(screen.getByText(/You have 190 left today/)).toBeTruthy();
@@ -98,7 +106,7 @@ describe("syllabus to course", () => {
   it("adds the courses without queueing builds when the learner wants to build unit by unit", async () => {
     renderIt();
     await userEvent.type(screen.getByRole("textbox"), "Operating Systems weeks 1-4 processes scheduling\nDatabases SQL");
-    await userEvent.click(screen.getByRole("button", { name: "Read it" }));
+    await readAsSyllabus();
     await screen.findByText(/Found 2 courses/);
     await userEvent.click(screen.getByRole("button", { name: "Looks right" }));
     await userEvent.click(screen.getByRole("radio", { name: /Add the courses only/ }));
@@ -114,7 +122,7 @@ describe("when the cloud does not answer", () => {
     vi.mocked(kernel.runStructured).mockRejectedValueOnce(new Error("FirebaseError: AI/api-not-enabled 403 permission denied https://firebasevertexai.googleapis.com/x"));
     renderIt();
     await userEvent.type(screen.getByRole("textbox"), "Operating Systems weeks 1-4 processes scheduling");
-    await userEvent.click(screen.getByRole("button", { name: "Read it" }));
+    await readAsSyllabus();
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("The cloud isn't reachable right now.");
     expect(alert.textContent).not.toMatch(/403|permission|firebase/i);
@@ -131,7 +139,7 @@ describe("the course language", () => {
     renderIt();
     const box = screen.getByRole("textbox");
     await userEvent.type(box, "Operating Systems weeks 1-4 processes scheduling"+String.fromCharCode(10)+"Databases SQL");
-    await userEvent.click(screen.getByRole("button", { name: "Read it" }));
+    await readAsSyllabus();
     await screen.findByText(/Found 2 courses/);
     const first = screen.getByRole("region", { name: "Operating Systems" });
     expect((within(first).getByLabelText("Language") as HTMLSelectElement).value).toBe("en");
@@ -148,6 +156,60 @@ describe("the course language", () => {
   it("says a syllabus in another language is read in the cloud, before it is read", async () => {
     renderIt();
     await userEvent.type(screen.getByRole("textbox"), HINDI);
+    await userEvent.click(screen.getByRole("radio", { name: "Syllabus" }));
     expect(screen.getByText(/Written in Hindi: read in the cloud/)).toBeTruthy();
+  });
+});
+
+describe("from a goal or a link", () => {
+  const done = (text: string, extra: Record<string, unknown> = {}) => ({ status: "done", text, trace: { target: "cloud", kind: "web.search" }, ...extra });
+
+  it("a goal is searched on the web, drafted with a level and hours, and the pages it rests on are shown", async () => {
+    const kernel = await import("@learning-os/kernel");
+    kernelRun.mockResolvedValueOnce(done("Stages: networking basics, replication...", { groundingSources: [{ uri: "https://dev.epicgames.com/documentation/unreal-engine/networking", title: "Networking overview" }, { uri: "javascript:alert(1)" }] }));
+    vi.mocked(kernel.runStructured).mockResolvedValueOnce({
+      status: "done",
+      repaired: false,
+      usage: { inTokens: 1, outTokens: 1, calls: 1 },
+      runs: [],
+      value: { title: "Multiplayer games in Unreal Engine 5.8", level: "intermediate", units: [{ title: "Networking basics", hours: 6, topics: ["Replication", "RPCs"], dependsOn: [] }, { title: "Sessions", hours: 4, topics: [], dependsOn: [] }] },
+    } as never);
+    renderIt();
+    await userEvent.type(screen.getByRole("textbox"), "I want to build a multiplayer game in Unreal Engine 5.8");
+    expect(screen.getByRole("radio", { name: "Goal" }).getAttribute("aria-checked")).toBe("true");
+    await userEvent.click(screen.getByRole("button", { name: "Make course" }));
+    await screen.findByText(/Found 1 course and 2 units/);
+    expect(kernelRun.mock.calls[0]![0]).toMatchObject({ kind: "web.search", searchGrounding: true });
+    expect(screen.getByText("Based on 1 page")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Networking overview/ }).getAttribute("href")).toContain("dev.epicgames.com");
+    expect(screen.getByText(/about 6 h/)).toBeTruthy();
+    expect((screen.getByLabelText("Level") as HTMLSelectElement).value).toBe("intermediate");
+    await userEvent.click(screen.getByRole("button", { name: "Looks right" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add and build" }));
+    await waitFor(async () => expect(await db.courses.count()).toBe(1));
+    const [row] = await db.courses.toArray();
+    expect(row!.course!.level).toBe("intermediate");
+    expect(row!.course!.units[0]!.hours).toBe(6);
+  });
+
+  it("a link is read with URL context, then its outline is parsed", async () => {
+    kernelRun.mockResolvedValueOnce(done(["QA Engineer roadmap", "  Manual testing", "    Test cases", "  Automation", "    Selenium"].join(String.fromCharCode(10))));
+    renderIt();
+    await userEvent.type(screen.getByRole("textbox"), "roadmap.sh/qa");
+    expect(screen.getByRole("radio", { name: "Links" }).getAttribute("aria-checked")).toBe("true");
+    await userEvent.click(screen.getByRole("button", { name: "Make course" }));
+    await screen.findByText(/Found 2 courses/);
+    expect(kernelRun.mock.calls[0]![0]).toMatchObject({ kind: "web.fetch", urlContext: true });
+    expect(String(kernelRun.mock.calls[0]![0].parts[0].text)).toContain("https://roadmap.sh/qa");
+    expect(screen.getByText("Based on 1 page")).toBeTruthy();
+  });
+
+  it("a page that cannot be read says so and keeps the box", async () => {
+    kernelRun.mockResolvedValueOnce(done("COULD NOT READ"));
+    renderIt();
+    await userEvent.type(screen.getByRole("textbox"), "https://example.com/private/course");
+    await userEvent.click(screen.getByRole("button", { name: "Make course" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/could not be read/);
+    expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toContain("example.com");
   });
 });
