@@ -70,3 +70,6 @@ A switch to "Device" for a kind that already starts on the device is not an over
 
 ## Addendum: cloud thinking cap
 A task that writes long text from material it is given (the audio scripts) sets `thinking: "low"` and a larger `cloudMaxOutputTokens`. The Kernel passes `thinking` to the adapter on every run that can reach the cloud (not `ONLY_ON_DEVICE`), the adapter sends it as the model's thinking level, and the on-device model ignores it. Reason: the cloud model's thinking counts against the output limit, and a whole-unit overview script used all of it before the first word (`MAX_TOKENS`). Only `low` is offered: the current model rejects `minimal`.
+
+## Addendum: which device-first kinds move for a missing first word
+A device-first kind moves to the cloud when the device gives no first word in time (30 s, three times that for a structured answer) if its `escalatesOn` lists `no-first-word`: explanations, hints, quizzes, grading, teach-back, the tutor, visuals, flashcards, the course draft from a syllabus (`syllabus.parse`) and the others on the default list. It does not for kinds that must wait on the device or are skipped when it is busy: the optional source digest, search re-ranking, the omnibar intent, chat summaries, Home suggestions and the device-only kinds. A device-only task or workspace never moves.

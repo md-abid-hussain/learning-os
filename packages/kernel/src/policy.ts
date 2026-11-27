@@ -128,7 +128,7 @@ export const TASK_PROFILES: Record<TaskKind, TaskProfile> = {
     deviceInputTokens: 3000,
     deviceOutputTokens: 1500,
     urgency: "background",
-    // A busy or stuck device must not hold a person at a course draft for minutes: no first word in time moves it to the cloud (found with ai-bugs: reads hung 240 s).
+    // A busy or stuck device must not hold a person at a course draft for minutes: no first word in time (90 s for a structured answer) moves it to the cloud.
     escalatesOn: ["invalid-output", "no-first-word"],
   }),
   "course.roadmap": cloud("course.roadmap", "Course roadmaps", "Lays out a course's units and what depends on what; the device may do up to 12 units.", {
@@ -144,7 +144,8 @@ export const TASK_PROFILES: Record<TaskKind, TaskProfile> = {
     chunkable: true,
     urgency: "background",
     deviceOutputTokens: 500,
-    escalatesOn: ["invalid-output", "no-first-word"],
+    // The digest is optional and written on the device on purpose (the library handler skips it when the device is busy): it never moves for a missing first word.
+    escalatesOn: ["invalid-output"],
   }),
   "tutor.turn": device("tutor.turn", "Tutor answers", "One turn of the tutor chat, from your passages, on the device or in the cloud.", {
     deviceOutputTokens: 700,

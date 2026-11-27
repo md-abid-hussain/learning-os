@@ -239,18 +239,24 @@ describe("the trace records the thinking cap", () => {
   });
 });
 
-describe("device-first background kinds are not left waiting on a stuck device", () => {
-  for (const kind of ["syllabus.parse", "source.digest"] as const) {
-    it(`${kind}: no first word on the device moves it to the cloud`, async () => {
-      const adapter = createFakeAdapter((req) => (req.mode === "ONLY_IN_CLOUD" ? { text: "cloud answer", source: "cloud" } : new Promise<never>(() => {})));
-      const kernel = createKernel({ adapter, env: () => testEnv({ deviceSpeed: "fast" }), queue: memoryQueue(), limits: { buckets: false, retry: false }, firstWordLimitMs: 20 });
-      const result = await kernel.run({ kind, parts: [{ type: "text", text: "text" }], schema: { type: "object" } });
-      expect(result).toMatchObject({ status: "done", text: "cloud answer", trace: { target: "cloud", plannedTarget: "device", reason: "escalated-no-first-word" } });
-    });
-    it(`${kind}: a device-only task is never moved`, async () => {
-      const adapter = createFakeAdapter(() => ({ text: "device answer", source: "device" }));
-      const kernel = createKernel({ adapter, env: () => testEnv({ deviceSpeed: "fast", policyDeviceOnly: true }), queue: memoryQueue(), limits: { buckets: false, retry: false }, firstWordLimitMs: 20 });
-      expect(kernel.canEscalate({ kind, parts: [] }, "no-first-word")).toMatchObject({ escalate: false });
-    });
-  }
+describe("a device-first course draft is not left waiting on a stuck device", () => {
+  const task = { kind: "syllabus.parse" as const, parts: [{ type: "text" as const, text: "text" }], schema: { type: "object" } };
+  it("no first word on the device moves it to the cloud", async () => {
+    const adapter = createFakeAdapter((req) => (req.mode === "ONLY_IN_CLOUD" ? { text: "cloud answer", source: "cloud" } : new Promise<never>(() => {})));
+    const kernel = createKernel({ adapter, env: () => testEnv({ deviceSpeed: "fast" }), queue: memoryQueue(), limits: { buckets: false, retry: false }, firstWordLimitMs: 20 });
+    const result = await kernel.run(task);
+    expect(result).toMatchObject({ status: "done", text: "cloud answer", trace: { target: "cloud", plannedTarget: "device", reason: "escalated-no-first-word" } });
+  });
+  it("a device-only workspace keeps waiting on the device: nothing is sent to the cloud", async () => {
+    const adapter = createFakeAdapter((req) => (req.mode === "ONLY_IN_CLOUD" ? { text: "cloud answer", source: "cloud" } : new Promise<never>(() => {})));
+    const kernel = createKernel({ adapter, env: () => testEnv({ deviceSpeed: "fast", policyDeviceOnly: true }), queue: memoryQueue(), limits: { buckets: false, retry: false }, firstWordLimitMs: 20 });
+    const run = kernel.run(task);
+    const outcome = await Promise.race([run.then(() => "answered", () => "failed"), new Promise((r) => setTimeout(() => r("still waiting"), 200))]);
+    expect(outcome).not.toBe("answered");
+    expect(adapter.calls.filter((c) => c.mode === "ONLY_IN_CLOUD")).toHaveLength(0);
+  });
+  it("the optional source digest still never moves for a missing first word", () => {
+    const kernel = createKernel({ adapter: createFakeAdapter(() => ({ text: "x", source: "device" })), env: () => testEnv({ deviceSpeed: "fast" }), queue: memoryQueue(), limits: { buckets: false, retry: false } });
+    expect(kernel.canEscalate({ kind: "source.digest", parts: [] }, "no-first-word")).toMatchObject({ escalate: false });
+  });
 });
