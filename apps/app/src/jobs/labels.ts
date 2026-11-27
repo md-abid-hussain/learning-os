@@ -39,6 +39,7 @@ export function friendlyError(message: string): string {
   if (/stayed busy|asked to slow down|high demand|overloaded|unavailable|\b(500|502|503|504)\b/i.test(message)) return "The cloud is busy right now. Nothing was lost: try again in a minute.";
   if (/\b429\b|quota|rate/i.test(message)) return "The cloud asked to slow down or today's allowance is used up. Try again later.";
   if (/\b(401|403)\b|permission/i.test(message)) return "The AI service refused this request. Check Device and cloud.";
+  if (/recitation/i.test(message)) return "The AI would not copy that page word for word. Try a shorter page, or paste the text.";
   if (/network|fetch failed|offline|failed to fetch/i.test(message)) return "No connection. It carries on when you are back online.";
   if (/error fetching from|api key|api_key_invalid/i.test(message)) return "The cloud isn't reachable right now. Nothing was lost: try again later.";
   const plain = message.replace(/https?:\/\/\S+/g, "").replace(/\s+/g, " ").replace(/\(AI\/[a-z-]+\)/gi, "").trim();
