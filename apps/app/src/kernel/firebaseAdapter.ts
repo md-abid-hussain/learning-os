@@ -3,6 +3,7 @@ import {
   InferenceMode as FirebaseMode,
   InferenceSource,
   Schema,
+  ThinkingLevel,
   type AI,
   type Content,
   type FunctionDeclaration,
@@ -84,7 +85,7 @@ export const ON_DEVICE_OUTPUT_LANGUAGES = ["de", "en", "es", "fr", "ja"] as cons
 function toFirebasePart(part: KernelPart): FirebasePart {
   switch (part.type) {
     case "text":
-      return (part.speechMetadata ? { type: "text", text: part.text, speechMetadata: part.speechMetadata } : { type: "text", text: part.text }) as FirebasePart;
+      return { type: "text", text: part.text };
     case "image":
     case "file":
       return { type: "inlineData", inlineData: { mimeType: part.mimeType, data: part.base64 } };
@@ -193,7 +194,7 @@ export function createFirebaseAdapter(ai: AI, models: () => ModelNames, options:
   /** Instances that hold an on-device session. A schema is part of the key, so the cap bounds the held sessions. */
   const MAX_ENTRIES = 16;
 
-  type BuildReq = Pick<GenerateRequest, "mode" | "modelClass" | "schema" | "maxOutputTokens" | "functions" | "codeExecution" | "searchGrounding" | "urlContext" | "system" | "sampling">;
+  type BuildReq = Pick<GenerateRequest, "mode" | "modelClass" | "schema" | "maxOutputTokens" | "thinking" | "functions" | "codeExecution" | "searchGrounding" | "urlContext" | "system" | "sampling">;
 
   /** Everything that makes two requests need different model instances. */
   /**
@@ -211,6 +212,7 @@ export function createFirebaseAdapter(ai: AI, models: () => ModelNames, options:
       route.model,
       hasImage,
       req.maxOutputTokens ?? null,
+      req.thinking ?? null,
       req.schema ?? null,
       req.functions ?? null,
       req.codeExecution ?? false,
@@ -252,6 +254,8 @@ export function createFirebaseAdapter(ai: AI, models: () => ModelNames, options:
         ...(tools.length > 0 ? { tools } : {}),
         generationConfig: {
           ...(req.maxOutputTokens ? { maxOutputTokens: req.maxOutputTokens } : {}),
+          // A long script written from given material needs no reasoning, and thinking counts against the output limit.
+          ...(req.thinking ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } } : {}),
           ...(jsonOutput && req.schema instanceof Schema ? { responseMimeType: "application/json", responseSchema: req.schema } : {}),
           // A plain object is a JSON Schema (what Zod produces).
           ...(jsonOutput && !(req.schema instanceof Schema) ? { responseMimeType: "application/json", responseJsonSchema: req.schema as Record<string, unknown> } : {}),
@@ -298,7 +302,25 @@ export function createFirebaseAdapter(ai: AI, models: () => ModelNames, options:
         },
       },
     });
-    const response = (await model.generateContent(req.parts.map(toFirebasePart), { signal: req.signal })).response;
+    // The multi-speaker voice model wants every text part labelled with who speaks it (`speech_metadata.speaker`); a script with
+    // "Teacher A: ..." lines in one part is refused with a 400. One part per line, the label moved into the metadata.
+    const names = voices.map((v) => v.speaker ?? v.voice);
+    const speakerParts = (text: string) => {
+      const out: Array<{ text: string; speech_metadata: { speaker: string } }> = [];
+      for (const raw of text.split(/\r?\n/)) {
+        const line = raw.trim();
+        const name = names.find((n) => line.startsWith(n) && /^\s*:/.test(line.slice(n.length)));
+        if (name) out.push({ text: line.slice(name.length).replace(/^\s*:\s*/, ""), speech_metadata: { speaker: name } });
+        else if (line && out.length) out[out.length - 1]!.text += ` ${line}`;
+        // Text before the first label belongs to no speaker: send the request as it came rather than drop it.
+        else if (line) return [];
+      }
+      return out.map((part) => ({ ...part, text: part.text.trim() })).filter((part) => part.text);
+    };
+    const textOf = req.parts.map((p) => (p.type === "text" ? p.text : "")).join("\n");
+    const labelled = voices.length > 1 ? speakerParts(textOf) : [];
+    const input = labelled.length > 0 ? (labelled as unknown as FirebasePart[]) : req.parts.map(toFirebasePart);
+    const response = (await model.generateContent(input, { signal: req.signal })).response;
     const part = (response.candidates?.[0]?.content?.parts ?? []).find((p) => "inlineData" in p && p.inlineData?.data) as { inlineData: { mimeType: string; data: string } } | undefined;
     if (!part) throw new Error("The speech model returned no audio.");
     const usage = response.usageMetadata;
@@ -312,8 +334,32 @@ export function createFirebaseAdapter(ai: AI, models: () => ModelNames, options:
     };
   }
 
-  return {
-    async generate(req, onChunk): Promise<GenerateResult> {
+  /**
+   * Models that rejected a thinking level (HTTP 400 "Thinking level ... not supported"): a model name from Remote Config can
+   * change under a running page, and a request that asks for a level must not fail because of it. The request is sent once
+   * more without the level, and later requests for that model leave it out at once.
+   */
+  const rejectsThinking = new Set<string>();
+  const thinkingRejected = (error: unknown) => /thinking[ _]?level[^]*not supported|not supported[^]*thinking[ _]?level/i.test(error instanceof Error ? error.message : String(error));
+
+  async function generateWithThinking(req: GenerateRequest, onChunk?: (text: string) => void): Promise<GenerateResult> {
+    if (!req.thinking) return generateOnce(req, onChunk);
+    const model = routeFor(req.modelClass).model;
+    if (rejectsThinking.has(model)) return { ...(await generateOnce({ ...req, thinking: undefined }, onChunk)), thinkingDropped: true };
+    let streamed = false;
+    try {
+      return await generateOnce(req, (piece) => {
+        streamed = true;
+        onChunk?.(piece);
+      });
+    } catch (error) {
+      if (streamed || req.signal?.aborted || !thinkingRejected(error)) throw error;
+      rejectsThinking.add(model);
+      return { ...(await generateOnce({ ...req, thinking: undefined }, onChunk)), thinkingDropped: true };
+    }
+  }
+
+  async function generateOnce(req: GenerateRequest, onChunk?: (text: string) => void): Promise<GenerateResult> {
       if (req.modelClass === "tts") return speak(req);
       const cloudOnly = req.mode === "ONLY_IN_CLOUD";
       // The hybrid SDK runs tools and chat history only in the cloud. A request that needs them and could run on the
@@ -413,7 +459,10 @@ export function createFirebaseAdapter(ai: AI, models: () => ModelNames, options:
         ...(executions.length ? { codeExecutions: executions } : {}),
       };
       }
-    },
+  }
+
+  return {
+    generate: generateWithThinking,
 
     async prepareDevice(onProgress) {
       await entryFor({ mode: "ONLY_ON_DEVICE", modelClass: "device" }, false).model.initializeDeviceModel(onProgress);

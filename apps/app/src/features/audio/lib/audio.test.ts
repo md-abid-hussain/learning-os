@@ -247,18 +247,14 @@ describe("the script", () => {
     expect(kernel.plan(scriptTask({ concept, mode: "discussion", language: "en", length: "standard" }))).toMatchObject({ target: "cloud" });
     expect(kernel.plan(scriptTask({ concept, mode: "narration", language: "en", length: "short" }))).toMatchObject({ target: "device" });
   });
-  it("gives the cloud more room than the device, because thinking counts against the limit there", () => {
-    for (const mode of ["narration", "discussion"] as const) {
-      const task = scriptTask({ concept, mode, language: "en", length: "short" });
-      expect(task.cloudMaxOutputTokens).toBeGreaterThan(task.maxOutputTokens ?? 0);
-    }
-  });
   it("writes a short section on the device when it is ready, and a long or non-English one in the cloud", () => {
     const kernel = createKernel({ adapter: createFakeAdapter(() => ""), env: () => testEnv() });
     const short = scriptTask({ concept, mode: "narration", language: "en", length: "short" });
     expect(short.kind).toBe("audio.script");
     expect(kernel.plan(short)).toMatchObject({ action: "run", target: "device" });
     const long = scriptTask({ concept: { ...concept, explanations: { ...concept.explanations, simple: "word ".repeat(1000) } }, mode: "discussion", language: "en", length: "short" });
+    // A script is written from given text: the cloud model is held to low thinking and given room for it, or a unit overview ran out of tokens before the first word.
+    expect(long).toMatchObject({ thinking: "low", cloudMaxOutputTokens: 4096 });
     expect(kernel.plan(long)).toMatchObject({ target: "cloud" });
     expect(kernel.plan(scriptTask({ concept, mode: "narration", language: "hi", length: "short" }))).toMatchObject({ target: "cloud" });
     expect(sourceTextOf({ ...concept, explanations: { ...concept.explanations, standard: "x".repeat(20_000) } }, "standard").length).toBeLessThanOrEqual(8_100);
@@ -335,8 +331,8 @@ describe("speaking a script", () => {
       { speaker: "Teacher", text: "seven eight nine ten eleven twelve" },
     ];
     const segments = [
-      { first: 0, count: 2, text: "", turns: [] },
-      { first: 2, count: 1, text: "", turns: [] },
+      { first: 0, count: 2, text: "" },
+      { first: 2, count: 1, text: "" },
     ];
     const timed = lineTimings(lines, segments, [0, 7000], [6000, 3000]);
     expect(timed.map((l) => l.startMs)).toEqual([0, 4000, 7000]);
@@ -346,28 +342,13 @@ describe("speaking a script", () => {
     expect(lineAt(timed, 999_999)).toBe(2);
   });
 
-  it("sends a discussion as one part per turn with its speaker, and a narration as one text", () => {
-    const lines = [
-      { speaker: "Teacher A", text: "What is a variable?" },
-      { speaker: "Teacher B", text: "A letter standing for a number." },
-    ];
-    const [segment] = planSegments(lines, "discussion");
-    const talk = speakTask({ text: segment!.text, turns: segment!.turns, mode: "discussion" });
-    expect(talk.parts).toEqual([
-      { type: "text", text: "What is a variable?", speechMetadata: { speaker: "Teacher A", style: expect.any(String) } },
-      { type: "text", text: "A letter standing for a number.", speechMetadata: { speaker: "Teacher B", style: expect.any(String) } },
-    ]);
-    const narration = speakTask({ text: "Hello.", mode: "narration" });
-    expect(narration.parts).toEqual([{ type: "text", text: "Hello." }]);
-  });
-
   it("keeps line start times in order for any lengths", () => {
     fc.assert(
       fc.property(fc.array(fc.array(fc.string({ minLength: 1, maxLength: 30 }), { minLength: 1, maxLength: 5 }), { minLength: 1, maxLength: 8 }), fc.array(fc.integer({ min: 1, max: 20_000 }), { minLength: 8, maxLength: 8 }), (groups, durations) => {
         const lines = groups.flat().map((text) => ({ speaker: "Teacher", text }));
         let first = 0;
         const segments = groups.map((g) => {
-          const s = { first, count: g.length, text: "", turns: [] };
+          const s = { first, count: g.length, text: "" };
           first += g.length;
           return s;
         });

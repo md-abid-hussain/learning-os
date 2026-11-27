@@ -35,6 +35,7 @@ import type {
   GenerateRequest,
   CloudErrorClass,
   TaskKind,
+  ThinkingEffort,
   GenerateResult,
   AudioOutput,
   SpeechSpec,
@@ -80,6 +81,8 @@ export interface Task extends Omit<TaskSpec, "inputTokensEst"> {
    */
   codeChecks?: CodeChecksSpec;
   maxOutputTokens?: number;
+  /** Cap the cloud model's thinking for a task that writes long text from given material: thinking counts against the output limit, and a long script can spend all of it before the first word (MAX_TOKENS). Cloud only. */
+  thinking?: ThinkingEffort;
   /** A higher limit for a run in the cloud, where the model spends part of the limit on thinking before the answer (a JSON answer cut off midway fails as INVALID_JSON). The device keeps `maxOutputTokens`. */
   cloudMaxOutputTokens?: number;
   /**
@@ -370,6 +373,8 @@ export function createKernel(options: KernelOptions): Kernel {
       speech: task.speech,
       // The kind's profile gives the defaults, and its output ceiling holds on the device.
       maxOutputTokens: outputLimit(task, decision),
+      // Also on a device-first hybrid run: the SDK may fall back to the cloud by itself, and that leg needs the cap too. The device leg ignores it.
+      ...(decision.mode !== "ONLY_ON_DEVICE" && task.thinking ? { thinking: task.thinking } : {}),
       sampling: task.sampling ?? profileOf(task.kind).sampling,
       signal: task.signal,
     };
@@ -511,6 +516,8 @@ export function createKernel(options: KernelOptions): Kernel {
       attempts,
       ...(attempts > 1 ? { retries: { count: attempts - 1, waitedMs } } : {}),
       ...(cloudError ? { cloudError } : {}),
+      ...(request.thinking && !result.thinkingDropped && result.source === "cloud" ? { thinking: request.thinking } : {}),
+      ...(result.thoughtTokens !== undefined ? { thoughtTokens: result.thoughtTokens } : {}),
       ...(task.cloudTier && decision.modelClass === "cloudFast" ? { cloudTier: task.cloudTier } : {}),
       tokensEstimated: result.inTokens === undefined || result.outTokens === undefined,
       ...(result.source === "device" && result.sampling ? { sampling: result.sampling } : {}),

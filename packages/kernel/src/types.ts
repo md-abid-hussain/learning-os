@@ -213,7 +213,7 @@ export type Decision =
 export type FileMimeType = "application/pdf" | `audio/${string}`;
 
 export type Part =
-  | { type: "text"; text: string; /** Speech only: who speaks this turn (multi-speaker voices need it on every part). */ speechMetadata?: { speaker: string; style?: string } }
+  | { type: "text"; text: string }
   | { type: "image"; mimeType: "image/png" | "image/jpeg"; base64: string }
   | { type: "file"; mimeType: FileMimeType; base64: string }
   /** A function call the model made (appears in history). */
@@ -276,6 +276,9 @@ export interface AudioOutput {
   base64: string;
 }
 
+/** "low": for tasks that write long text from material they are given and need no reasoning. Unset: the model decides. ("minimal" is not offered: gemini-4-hydrogen rejects it with a 400.) */
+export type ThinkingEffort = "low";
+
 export interface GenerateRequest {
   mode: InferenceMode;
   modelClass: ModelClass;
@@ -294,6 +297,8 @@ export interface GenerateRequest {
   /** Let the model read URLs (cloud only). */
   urlContext?: boolean;
   maxOutputTokens?: number;
+  /** How hard the cloud model may think before it answers (cloud only; the device has no such setting). */
+  thinking?: ThinkingEffort;
   /** Set for a text-to-speech request (model class `tts`). */
   speech?: SpeechSpec;
   /** On-device sampling. Chosen by the Kernel (default "most-predictable"). */
@@ -309,6 +314,8 @@ export interface GenerateResult {
   outTokens?: number;
   /** Tokens the model spent thinking, when the SDK reports them. */
   thoughtTokens?: number;
+  /** Set when the adapter had to leave the requested thinking level out (the model rejected it). */
+  thinkingDropped?: boolean;
   totalTokens?: number;
   /** The sampling mode the on-device session actually used; absent for cloud runs. */
   sampling?: SamplingMode;
@@ -350,6 +357,10 @@ export interface Trace {
   retries?: { count: number; waitedMs: number };
   /** Set when a cloud call failed and the device answered instead: what kind of failure it was. */
   cloudError?: CloudErrorClass;
+  /** The thinking level the cloud model was held to, when one was applied. */
+  thinking?: ThinkingEffort;
+  /** Tokens the cloud model spent thinking, when the SDK reported them. */
+  thoughtTokens?: number;
   /** True when the SDK reported no token counts and the numbers above are the Kernel's own estimate. */
   tokensEstimated?: boolean;
   /** Sampling mode of an on-device run, as the session actually used it. */

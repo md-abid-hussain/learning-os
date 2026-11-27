@@ -9,7 +9,7 @@ vi.mock("@/kernel/runtime", () => ({ getKernel: () => null, getModelRoutes: () =
 
 import { createUnitBuildHandler, packIdFor } from "./build";
 import { SyllabusDraftSchema, buildRoadmap, lightSchema, syllabusJsonSchema, syllabusTask, toCourse, toDraftCourses, type SyllabusDraft } from "./syllabus";
-import { nextExamAt, saveCourses, updateUnit } from "./store";
+import { nextExamAt, rowFor, saveCourses, updateUnit } from "./store";
 
 const draft: SyllabusDraft = SyllabusDraftSchema.parse({
   term: "Autumn 2026",
@@ -117,6 +117,18 @@ describe("unit.build", () => {
     expect(seen).toEqual({ starts: 0, resumes: 1 });
   });
 
+  it("says a retry picks up where it stopped when the brief is kept, and writes the brief otherwise", async () => {
+    const labels: string[] = [];
+    const reporting = (params: Record<string, unknown>) => ({ ...ctx(params), report: (p: { label?: string }) => void labels.push(p.label ?? "") }) as never;
+    const first = createUnitBuildHandler({ brief, createBuilder: () => fakeBuilder(outcome({ status: "paused", state: { sections: {}, flags: [], pauseReason: "rate-limited" } as never })) });
+    await expect(first(reporting({ courseId: "c-operating-systems", unitId: "u-processes" }))).rejects.toThrow();
+    expect(labels[0]).toBe("writing the study brief");
+    labels.length = 0;
+    const again = createUnitBuildHandler({ brief, createBuilder: () => fakeBuilder(outcome({ built: { pack, checksum: "c" } })) });
+    await again(reporting({ courseId: "c-operating-systems", unitId: "u-processes" }));
+    expect(labels[0]).toBe("picking up where it stopped");
+  });
+
   it("does nothing for a course or unit that no longer exists", async () => {
     const handler = createUnitBuildHandler({ brief, createBuilder: () => null });
     expect(await handler(ctx({ courseId: "gone", unitId: "x" }))).toBe("gone");
@@ -130,5 +142,16 @@ describe("unit.build", () => {
   it("updateUnit keeps the course summary in step", async () => {
     await updateUnit("c-operating-systems", "u-processes", { status: "ready" });
     expect((await db.courses.get("c-operating-systems"))!.unitTitle).toBe("Scheduling");
+  });
+});
+
+describe("the row a course shows on Home", () => {
+  const unit = (id: string, order: number, status: "ready" | "not-built") => ({ id, title: `Unit ${order + 1}`, order, topics: [], status });
+  it("points at the first unit that is not built, not at a count of built ones", () => {
+    const course = { id: "c1", title: "Art", units: [unit("u1", 0, "ready"), unit("u2", 1, "not-built"), unit("u3", 2, "not-built"), unit("u4", 3, "ready")], exams: [], deps: {} } as unknown as Parameters<typeof rowFor>[0];
+    const row = rowFor(course, 0);
+    expect(row.unitIndex).toBe(2);
+    expect(row.unitTitle).toBe("Unit 2");
+    expect(row.unitCount).toBe(4);
   });
 });

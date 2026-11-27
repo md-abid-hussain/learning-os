@@ -206,3 +206,35 @@ it("never retries a cloud timeout", () => {
   expect(isRetryable(new CloudTimeout())).toBe(false);
   expect(classifyCloudError(new CloudTimeout())).toBe("timeout");
 });
+
+describe("capping the cloud model's thinking", () => {
+  it("passes `thinking` on a cloud run and not on an on-device-only run", async () => {
+    const adapter = createFakeAdapter((req) => ({ text: "x", source: req.mode === "ONLY_IN_CLOUD" ? "cloud" : "device" }));
+    const cloud = createKernel({ adapter, env: () => testEnv({ deviceSpeed: "slow" }), queue: memoryQueue(), limits: { buckets: false, retry: false } });
+    await cloud.run(interactive({ thinking: "low" }));
+    expect(adapter.calls.at(-1)).toMatchObject({ mode: "ONLY_IN_CLOUD", thinking: "low" });
+    const device = createKernel({ adapter, env: () => testEnv({ deviceSpeed: "fast", online: false }), queue: memoryQueue(), limits: { buckets: false, retry: false } });
+    await device.run(interactive({ thinking: "low" }));
+    expect(adapter.calls.at(-1)).toMatchObject({ mode: "ONLY_ON_DEVICE" });
+    expect(adapter.calls.at(-1)!.thinking).toBeUndefined();
+  });
+  it("also passes it on a device-first hybrid run, whose SDK fallback goes to the cloud", async () => {
+    const adapter = createFakeAdapter(() => ({ text: "x", source: "device" }));
+    const kernel = createKernel({ adapter, env: () => testEnv({ deviceSpeed: "fast" }), queue: memoryQueue(), limits: { buckets: false, retry: false } });
+    await kernel.run(interactive({ thinking: "low" }));
+    expect(adapter.calls.at(-1)).toMatchObject({ mode: "PREFER_ON_DEVICE", thinking: "low" });
+  });
+});
+
+describe("the trace records the thinking cap", () => {
+  it("shows the level and the thought tokens of a cloud run, and not a level the adapter had to drop", async () => {
+    const kept = createFakeAdapter(() => ({ text: "x", source: "cloud", thoughtTokens: 321 }));
+    const kernel = createKernel({ adapter: kept, env: () => testEnv({ deviceSpeed: "slow" }), queue: memoryQueue(), limits: { buckets: false, retry: false } });
+    expect(await kernel.run(interactive({ thinking: "low" }))).toMatchObject({ trace: { thinking: "low", thoughtTokens: 321 } });
+    const dropped = createFakeAdapter(() => ({ text: "x", source: "cloud", thinkingDropped: true }));
+    const k2 = createKernel({ adapter: dropped, env: () => testEnv({ deviceSpeed: "slow" }), queue: memoryQueue(), limits: { buckets: false, retry: false } });
+    const r = await k2.run(interactive({ thinking: "low" }));
+    if (r.status !== "done") throw new Error("done");
+    expect(r.trace.thinking).toBeUndefined();
+  });
+});

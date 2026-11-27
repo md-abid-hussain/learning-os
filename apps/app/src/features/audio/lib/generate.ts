@@ -175,7 +175,7 @@ export async function generateLesson(deps: GenerateDeps, input: GenerateInput): 
   const pieces: Pcm[] = [];
   for (const [i, segment] of segments.entries()) {
     input.onStep?.({ name: "speech", done: i, of: segments.length });
-    const done = await runNow(kernel, speakTask({ text: segment.text, turns: segment.turns, mode: input.mode, languageCode: languageCodeOf(input.language), signal: input.signal }), input.signal, "speech");
+    const done = await runNow(kernel, speakTask({ text: segment.text, mode: input.mode, languageCode: languageCodeOf(input.language), signal: input.signal }), input.signal, "speech");
     if (!done.audio) throw new AudioGenerationError("tts-unavailable");
     try {
       pieces.push(decodeSpeech(done.audio));

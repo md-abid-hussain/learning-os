@@ -7,15 +7,22 @@ let lastRequest: any;
 let rejectGreedy = false;
 let active = 0;
 let peak = 0;
+let rejectThinking = false;
+let thinkingRejections = 0;
 
 vi.mock("firebase/ai", () => ({
   InferenceMode: { PREFER_ON_DEVICE: "PREFER_ON_DEVICE", ONLY_ON_DEVICE: "ONLY_ON_DEVICE", PREFER_IN_CLOUD: "PREFER_IN_CLOUD", ONLY_IN_CLOUD: "ONLY_IN_CLOUD" },
   InferenceSource: { ON_DEVICE: "on_device", IN_CLOUD: "in_cloud" },
   Schema: class Schema {},
+  ThinkingLevel: { MINIMAL: "MINIMAL", LOW: "LOW", MEDIUM: "MEDIUM", HIGH: "HIGH" },
   getGenerativeModel: (ai: unknown, params: any) => {
     calls.push({ ai, params });
     return {
       generateContentStream: async (request: unknown) => {
+        if (rejectThinking && (params as any).inCloudParams?.generationConfig?.thinkingConfig) {
+          thinkingRejections++;
+          throw new Error("AI: Error fetching: [400 ] Thinking level LOW is not supported for this model. (AI/fetch-error)");
+        }
         if (rejectGreedy && (params as any).onDeviceParams?.createOptions?.samplingMode) throw new Error("samplingMode is not supported");
         lastRequest = request;
         return {
@@ -53,6 +60,8 @@ const cloudReq = (over: Record<string, unknown> = {}) => ({ mode: "ONLY_IN_CLOUD
 beforeEach(() => {
   calls.length = 0;
   rejectGreedy = false;
+  rejectThinking = false;
+  thinkingRejections = 0;
   streamChunks = [chunk([{ text: "Hello" }], undefined), chunk([{ text: " world" }], { promptTokenCount: 11, candidatesTokenCount: 4, totalTokenCount: 15, thoughtsTokenCount: 2 })];
   finalResponse = { candidates: [{ content: { parts: [{ text: "Hello world" }] } }], functionCalls: () => undefined, text: () => "Hello world", usageMetadata: undefined };
 });
@@ -449,5 +458,82 @@ describe("URL context and empty answers (the research that came back empty with 
     streamChunks = [chunk([], undefined)];
     finalResponse = { candidates: [{ content: { parts: [] }, finishReason: "MAX_TOKENS" }], functionCalls: () => undefined, text: () => "", usageMetadata: undefined };
     await expect(createFirebaseAdapter(defaultAi, () => DEFAULT_MODELS).generate(cloudReq({ searchGrounding: true }))).rejects.toThrow(/no answer \(MAX_TOKENS\)/);
+  });
+});
+
+describe("how hard the cloud model may think", () => {
+  it("sends a thinking level for a request that asks for one, and none otherwise", async () => {
+    const adapter = createFirebaseAdapter(defaultAi, () => DEFAULT_MODELS);
+    await adapter.generate(cloudReq({ thinking: "low", maxOutputTokens: 4096 }), () => {});
+    expect((calls.at(-1)!.params as any).inCloudParams.generationConfig).toMatchObject({ maxOutputTokens: 4096, thinkingConfig: { thinkingLevel: "LOW" } });
+    await adapter.generate(cloudReq(), () => {});
+    expect((calls.at(-1)!.params as any).inCloudParams.generationConfig.thinkingConfig).toBeUndefined();
+  });
+  it("uses a different model instance for a different thinking level", async () => {
+    const adapter = createFirebaseAdapter(defaultAi, () => DEFAULT_MODELS);
+    calls.length = 0;
+    await adapter.generate(cloudReq({ thinking: "low" }), () => {});
+    await adapter.generate(cloudReq(), () => {});
+    expect(calls).toHaveLength(2);
+  });
+
+  it("sends the request once more without the level when the model rejects it, and remembers", async () => {
+    rejectThinking = true;
+    const adapter = createFirebaseAdapter(defaultAi, () => DEFAULT_MODELS);
+    calls.length = 0;
+    const first = await adapter.generate(cloudReq({ thinking: "low" }), () => {});
+    expect(first).toMatchObject({ text: "Hello world", thinkingDropped: true });
+    expect(thinkingRejections).toBe(1);
+    expect((calls[1]!.params as any).inCloudParams.generationConfig.thinkingConfig).toBeUndefined();
+    // The next request for that model leaves the level out at once: no second rejected call.
+    const second = await adapter.generate(cloudReq({ thinking: "low" }), () => {});
+    expect(second.thinkingDropped).toBe(true);
+    expect(thinkingRejections).toBe(1);
+  });
+  it("does not retry an unrelated failure", async () => {
+    streamChunks = [];
+    finalResponse = { candidates: [{ finishReason: "MAX_TOKENS", content: { parts: [] } }], functionCalls: () => undefined, text: () => "", usageMetadata: undefined };
+    const adapter = createFirebaseAdapter(defaultAi, () => DEFAULT_MODELS);
+    calls.length = 0;
+    await expect(adapter.generate(cloudReq({ thinking: "low" }), () => {})).rejects.toThrow(/MAX_TOKENS/);
+    expect(calls).toHaveLength(1);
+  });
+
+  it("labels every line of a two-voice script with its speaker (the voice model refuses unlabelled multi-speaker text)", async () => {
+    finalResponse = { candidates: [{ content: { parts: [{ inlineData: { mimeType: "audio/wav", data: "AAAA" } }] } }], usageMetadata: undefined };
+    const adapter = createFirebaseAdapter(defaultAi, () => DEFAULT_MODELS);
+    await adapter.generate(
+      {
+        mode: "ONLY_IN_CLOUD",
+        modelClass: "tts",
+        parts: [{ type: "text", text: "Teacher A: Hello there.\nTeacher B: Hi! Nice to meet you.\nStill Teacher B talking." }],
+        speech: { voices: [{ speaker: "Teacher A", voice: "Kore" }, { speaker: "Teacher B", voice: "Puck" }] },
+      } as any,
+      () => {},
+    );
+    expect(lastRequest).toEqual([
+      { text: "Hello there.", speech_metadata: { speaker: "Teacher A" } },
+      { text: "Hi! Nice to meet you. Still Teacher B talking.", speech_metadata: { speaker: "Teacher B" } },
+    ]);
+  });
+  it("sends a narration as it is", async () => {
+    finalResponse = { candidates: [{ content: { parts: [{ inlineData: { mimeType: "audio/wav", data: "AAAA" } }] } }], usageMetadata: undefined };
+    const adapter = createFirebaseAdapter(defaultAi, () => DEFAULT_MODELS);
+    await adapter.generate({ mode: "ONLY_IN_CLOUD", modelClass: "tts", parts: [{ type: "text", text: "Just words." }], speech: { voices: [{ voice: "Kore" }] } } as any, () => {});
+    expect(JSON.stringify(lastRequest)).not.toContain("speech_metadata");
+  });
+  it("does not drop text that comes before the first speaker label: the request goes as it came", async () => {
+    finalResponse = { candidates: [{ content: { parts: [{ inlineData: { mimeType: "audio/wav", data: "AAAA" } }] } }], usageMetadata: undefined };
+    const adapter = createFirebaseAdapter(defaultAi, () => DEFAULT_MODELS);
+    const text = "An intro line.\nTeacher A: Hello.\nTeacher B:";
+    await adapter.generate({ mode: "ONLY_IN_CLOUD", modelClass: "tts", parts: [{ type: "text", text }], speech: { voices: [{ speaker: "Teacher A", voice: "Kore" }, { speaker: "Teacher B", voice: "Puck" }] } } as any, () => {});
+    expect(JSON.stringify(lastRequest)).toContain("An intro line.");
+    expect(JSON.stringify(lastRequest)).not.toContain("speech_metadata");
+  });
+  it("leaves out a label with no words after it", async () => {
+    finalResponse = { candidates: [{ content: { parts: [{ inlineData: { mimeType: "audio/wav", data: "AAAA" } }] } }], usageMetadata: undefined };
+    const adapter = createFirebaseAdapter(defaultAi, () => DEFAULT_MODELS);
+    await adapter.generate({ mode: "ONLY_IN_CLOUD", modelClass: "tts", parts: [{ type: "text", text: "Teacher A: Hello.\nTeacher B:" }], speech: { voices: [{ speaker: "Teacher A", voice: "Kore" }, { speaker: "Teacher B", voice: "Puck" }] } } as any, () => {});
+    expect(lastRequest).toEqual([{ text: "Hello.", speech_metadata: { speaker: "Teacher A" } }]);
   });
 });
