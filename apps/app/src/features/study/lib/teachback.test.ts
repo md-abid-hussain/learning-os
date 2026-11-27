@@ -409,3 +409,10 @@ describe("a model that grades more points than it was given", () => {
     expect(schema.safeParse(raw([p(1), p(2, "great")])).success).toBe(false);
   });
 });
+
+describe("the cloud's thinking room (credits day)", () => {
+  it("gives a cloud check more output room than the device's, so thinking does not eat the answer", () => {
+    const task = teachBackTask(base);
+    expect(task.cloudMaxOutputTokens).toBeGreaterThan(task.maxOutputTokens!);
+  });
+});

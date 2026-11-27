@@ -234,7 +234,7 @@ export interface KernelOptions {
   firstWordLimitMs?: number;
   /**
    * How long a cloud call may go without a first word before it counts as failed, for a task that could run on the device
-   * instead (a structured answer, which arrives whole, gets twice as long). Defaults to `CLOUD_FIRST_WORD_LIMIT_MS`.
+   * instead. Defaults to `CLOUD_FIRST_WORD_LIMIT_MS`.
    */
   cloudFirstWordLimitMs?: number;
   /** Called when a waiting job is dropped after failing `maxDrainAttempts` times, so its screen can say so. */
@@ -380,7 +380,8 @@ export function createKernel(options: KernelOptions): Kernel {
     // A cloud call the Kernel could answer on the device instead is not waited on for ever or retried for long: a call that
     // gives no first word in time counts as failed, and the retry wait is short, so the device fallback comes while the learner is still here.
     const fallbackReady = decision.target === "cloud" && movedFrom === undefined && (task.escalation === undefined || decision.reason === "device-too-slow") && deviceInstead(task, decision) !== null;
-    const cloudLimitMs = task.schema ? cloudFirstWordLimitMs * 2 : cloudFirstWordLimitMs;
+    // The same limit for a structured answer: the adapter streams it, so its first word comes as early as any (measured on the cloud: about 1.2 s).
+    const cloudLimitMs = cloudFirstWordLimitMs;
     let abandoned = false;
     let waitedMs = 0;
     const bucket = bucketFor(decision.modelClass);
