@@ -1,4 +1,4 @@
-import { ChevronRight, Cloud, Cpu, ExternalLink, Lock, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { ChevronRight, Cloud, Cpu, ExternalLink, FileUp, Lock, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { Reveal } from "@/components/fx";
@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { VisualBlocks } from "@/visuals/VisualBlocks";
 import { toast } from "sonner";
 import { deleteWithUndo, saveWithUndo, useAllNotes, useCourseTitles } from "./lib/useNotes";
+import { IMPORT_ACCEPT, importFile } from "./lib/importFile";
 import { displayLocale } from "@/lib/locale";
 
 const dateFmt = new Intl.DateTimeFormat(displayLocale(), { day: "numeric", month: "short" });
@@ -35,14 +36,48 @@ export function Component() {
   const notes = useAllNotes();
   const titles = useCourseTitles();
   const [query, setQuery] = useState("");
-  const [composing, setComposing] = useState(false);
+  /** The open composer and what it starts with (empty for a typed note, the file's text for an import). */
+  const [composing, setComposing] = useState<{ text: string; key: number } | null>(null);
+  const [importing, setImporting] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
   const newNote = useRef<HTMLButtonElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
+
+  async function takeFile(file: File | undefined) {
+    if (!file || importing) return;
+    setImporting(`Reading ${file.name}…`);
+    try {
+      const draft = await importFile(file, (label) => setImporting(label));
+      setComposing({ text: draft.text, key: Date.now() });
+      if (draft.trimmed) toast("That file is longer than one note. The draft keeps the start.");
+    } catch (error) {
+      toast(error instanceof Error && error.message ? error.message : "That file could not be read.");
+    } finally {
+      setImporting(null);
+    }
+  }
   const groups = useMemo(() => (notes ? groupNotes(notes, titles, query) : []), [notes, titles, query]);
   const shown = groups.reduce((n, g) => n + g.count, 0);
   const searching = query.trim() !== "";
 
   return (
-    <div className="touch-44 flex max-w-[820px] flex-col gap-6">
+    <div
+      className={cn("touch-44 flex max-w-[820px] flex-col gap-6 rounded-card", dragging && "outline-2 outline-dashed outline-cloud outline-offset-8")}
+      onDragOver={(e) => {
+        if (![...e.dataTransfer.types].includes("Files")) return;
+        e.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={(e) => {
+        if (e.currentTarget === e.target) setDragging(false);
+      }}
+      onDrop={(e) => {
+        if (!e.dataTransfer.files.length) return;
+        e.preventDefault();
+        setDragging(false);
+        void takeFile(e.dataTransfer.files[0]);
+      }}
+    >
       <Reveal as="header" className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1.5">
           <h1 className="font-serif text-h2 sm:text-h1">Notes</h1>
@@ -51,15 +86,29 @@ export function Component() {
             Only you can see these, not teachers or admins.
           </p>
         </div>
-        <Button ref={newNote} size="sm" onClick={() => setComposing(true)} aria-expanded={composing}>
-          <Plus aria-hidden="true" className="size-4" /> New note
-        </Button>
+        <div className="flex items-center gap-2">
+          <input ref={picker} type="file" accept={IMPORT_ACCEPT} className="sr-only" tabIndex={-1} aria-label="Choose a file to import" onChange={(e) => (void takeFile(e.target.files?.[0]), (e.target.value = ""))} />
+          <Button size="sm" variant="outline" disabled={importing !== null} onClick={() => picker.current?.click()}>
+            <FileUp aria-hidden="true" className="size-4" /> Import
+          </Button>
+          <Button ref={newNote} size="sm" onClick={() => setComposing({ text: "", key: Date.now() })} aria-expanded={composing !== null}>
+            <Plus aria-hidden="true" className="size-4" /> New note
+          </Button>
+        </div>
       </Reveal>
+
+      {importing && (
+        <p role="status" className="text-small text-ink-2">
+          {importing}
+        </p>
+      )}
 
       {composing && (
         <Composer
+          key={composing.key}
+          initial={composing.text}
           onDone={() => {
-            setComposing(false);
+            setComposing(null);
             // The form is gone: focus goes back to the button that opened it, not to the top of the page.
             requestAnimationFrame(() => newNote.current?.focus());
           }}
@@ -67,7 +116,8 @@ export function Component() {
       )}
 
       {notes === undefined ? null : notes.length === 0 ? (
-        <Empty />
+        // The empty state is for an empty page: never under an open editor (S9).
+        !composing && !importing && <Empty onImport={() => picker.current?.click()} />
       ) : (
         <>
           <SearchField value={query} onChange={setQuery} />
@@ -108,14 +158,19 @@ function SearchField({ value, onChange }: { value: string; onChange: (v: string)
   );
 }
 
-function Empty() {
+function Empty({ onImport }: { onImport: () => void }) {
   return (
     <div className="flex flex-col items-start gap-3 rounded-card border border-dashed border-line p-6">
       <h2 className="text-body font-medium">No notes yet</h2>
-      <p className="text-small text-ink-2">Select words while you learn and press Highlight, or save an explanation. Only you can see your notes.</p>
-      <Button asChild variant="outline" size="sm">
-        <Link to="/study">Open Study</Link>
-      </Button>
+      <p className="text-small text-ink-2">Highlight words while you learn, write a note, or import a file (PDF, Word, text, Markdown or a photo). You can also drop a file here. Only you can see your notes.</p>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" size="sm" onClick={onImport}>
+          <FileUp aria-hidden="true" className="size-4" /> Import a file
+        </Button>
+        <Button asChild variant="ghost" size="sm">
+          <Link to="/study">Open Study</Link>
+        </Button>
+      </div>
     </div>
   );
 }
@@ -220,7 +275,7 @@ function NoteText({ value, onChange, onSave, onCancel, label }: { value: string;
       aria-label={label}
       value={value}
       maxLength={NOTE_TEXT_MAX}
-      rows={4}
+      rows={value.length > 400 ? 12 : 4}
       placeholder="Write in Markdown. Maths in $…$"
       onChange={(e) => onChange(e.target.value)}
       onKeyDown={(e) => {
@@ -258,10 +313,10 @@ function Editor({ note, onDone }: { note: NoteRow; onDone: () => void }) {
 }
 
 /** A typed note, optionally filed under a unit on this device. */
-function Composer({ onDone }: { onDone: () => void }) {
+function Composer({ onDone, initial = "" }: { onDone: () => void; initial?: string }) {
   const packs = useAllPacks();
   const titles = useCourseTitles();
-  const [text, setText] = useState("");
+  const [text, setText] = useState(initial);
   const [packId, setPackId] = useState("");
   const save = async () => {
     if (!text.trim()) return onDone();

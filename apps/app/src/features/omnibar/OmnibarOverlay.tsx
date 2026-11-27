@@ -1,6 +1,7 @@
 import { Dialog } from "radix-ui";
 import { X } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useLocation } from "react-router";
 import { useOmnibarRequest } from "@/shell/omnibar";
 import { Omnibar } from "./Omnibar";
 
@@ -9,6 +10,13 @@ export function OmnibarOverlay() {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState<string | undefined>();
   const [voice, setVoice] = useState(false);
+  // The agent opened a page ("quiz me on unit 2"): the overlay steps aside so the page shows.
+  const { pathname } = useLocation();
+  const opened = useRef(pathname);
+  useEffect(() => {
+    if (pathname !== opened.current) setOpen(false);
+    opened.current = pathname;
+  }, [pathname]);
   useOmnibarRequest(
     useCallback((r) => {
       setText(r.text);
