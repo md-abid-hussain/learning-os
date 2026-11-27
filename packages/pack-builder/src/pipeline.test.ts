@@ -265,11 +265,13 @@ describe("waiting for the cloud", () => {
     const onWait = (w: unknown) => void seen.push(w);
     const builder = createPackBuilder({ kernel: h.kernel, prompts, store: memoryCheckpointStore(), newId: () => "build-w", onWait });
     const original = h.kernel.run.bind(h.kernel);
-    const tasks: { onWait?: unknown }[] = [];
+    const tasks: { onWait?: unknown; pacingGroup?: string }[] = [];
     h.kernel.run = (task, onChunk) => (tasks.push(task), original(task, onChunk));
     await builder.start({ sources: [textSource()], options: options({ concurrency: 1 }) });
     expect(tasks.length).toBeGreaterThan(0);
     expect(tasks.every((t) => t.onWait === onWait)).toBe(true);
+    // One build is one pacing group, so builds take turns for cloud slots.
+    expect(tasks.every((t) => t.pacingGroup === "build-w")).toBe(true);
   });
 });
 

@@ -55,6 +55,10 @@ import type {
 export interface TaskWait {
   reason: "pacing" | "retry" | "fallback";
   delayMs?: number;
+  /** For a pacing wait: the per-minute limit, the learner's own calls going first, or taking turns with other builds (see `PacingWait`). */
+  cause?: "rate" | "interactive" | "shared";
+  /** How many calls (interactive) or other builds (shared) are ahead. */
+  ahead?: number;
 }
 
 export interface Task extends Omit<TaskSpec, "inputTokensEst"> {
@@ -90,6 +94,8 @@ export interface Task extends Omit<TaskSpec, "inputTokensEst"> {
    * busy answer. Called again with `undefined` when the wait is over. Runtime only: it is not kept with a queued task.
    */
   onWait?: (wait: TaskWait | undefined) => void;
+  /** Background calls with the same group (one build) take turns with other groups for cloud slots. Runtime only. */
+  pacingGroup?: string;
   /** Speak the text with these voices (cloud only; implies "speech"). Used by the `speak` kind. */
   speech?: SpeechSpec;
   /** On-device sampling. Default "most-predictable" for every kind of task; ask for "balanced" when variety matters. */
@@ -400,7 +406,9 @@ export function createKernel(options: KernelOptions): Kernel {
           ? await pacer.acquire({
               priority: task.urgency ?? effectiveProfile(task.kind, options.env()).urgency,
               signal: task.signal,
-              onWait: (wait) => task.onWait?.(wait ? { reason: "pacing", ...(wait.delayMs !== undefined ? { delayMs: wait.delayMs } : {}) } : undefined),
+              ...(task.pacingGroup ? { group: task.pacingGroup } : {}),
+              onWait: (wait) =>
+                task.onWait?.(wait ? { reason: "pacing", ...(wait.delayMs !== undefined ? { delayMs: wait.delayMs } : {}), ...(wait.cause ? { cause: wait.cause } : {}), ...(wait.ahead !== undefined ? { ahead: wait.ahead } : {}) } : undefined),
             })
           : undefined;
       try {

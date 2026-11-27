@@ -48,7 +48,7 @@ function setup(initial: Partial<Env> = {}, reply?: (req: GenerateRequest) => str
 
 const defaults = (req: GenerateRequest): string | Partial<GenerateResult> => {
   const system = req.system ?? "";
-  if (system.includes("read one homework question")) return QUESTION;
+  if (system.includes("read one homework")) return QUESTION;
   if (system.includes("write a worked solution")) return { text: "1. Take 4 away.\n2. Divide by 3.\n3. Add 2.\n\nAnswer: 7", codeExecutions: [{ code: "x", output: "7", outcome: "ok" }] };
   if (system.includes("solve one numeric question independently")) return { text: '{"value": 7}', codeExecutions: [{ code: "x", output: "7", outcome: "ok" }] };
   return "Which operation undoes the + 4?";
@@ -60,7 +60,7 @@ describe("a photo session", () => {
     const id = await session.startPhoto(PHOTO);
     await session.idle(id);
     expect(session.get(id)).toMatchObject({ stage: "read", question: QUESTION });
-    expect(session.get(id)!.readTrace?.target).toBe("device");
+    expect(session.get(id)!.readTrace?.target).toBe("cloud");
     for (let i = 0; i < 5; i += 1) await session.showHint(id);
     const snap = session.get(id)!;
     expect(snap.hints).toHaveLength(3);
@@ -73,7 +73,8 @@ describe("a photo session", () => {
     const id = await session.startPhoto(PHOTO);
     await session.idle(id);
     await session.showHint(id);
-    expect(calls.every((c) => c.mode !== "ONLY_IN_CLOUD")).toBe(true);
+    // Only the reading went to the cloud (it carries the photo); hints stay on the device.
+    expect(calls.filter((c) => c.mode === "ONLY_IN_CLOUD").every((c) => c.parts.some((p) => p.type === "image"))).toBe(true);
     await session.showSolution(id);
     const snap = session.get(id)!;
     expect(snap.solution.status === "done" && snap.solution.solution.check.status).toBe("confirmed");

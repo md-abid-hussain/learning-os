@@ -1,15 +1,31 @@
-import { NavLink } from "react-router";
+import { Link, NavLink, useLocation } from "react-router";
 import { useRuntime } from "@/kernel/runtime";
 import { cn } from "@/lib/utils";
+import { withoutModelTier } from "@/lib/modelTier";
 import { useCourses } from "@/data/hooks";
 import { primaryNav } from "./nav";
 import { ProductMark, Wordmark } from "./ProductMark";
 
 const toneDot = { device: "bg-device", cloud: "bg-cloud", warn: "bg-warn" } as const;
 
+/** The course a path belongs to (`/course/:id` and anything under it), or null. Exactly one course item is active at a time. */
+export function courseOfPath(pathname: string): string | null {
+  const match = /^\/course\/([^/?#]+)/.exec(pathname);
+  if (!match || match[1] === "new") return null;
+  try {
+    return decodeURIComponent(match[1]!);
+  } catch {
+    return match[1]!;
+  }
+}
+
+const item = "flex h-11 items-center gap-3 rounded-[10px] px-3.5 text-body text-ink-2 transition-colors hover:bg-surface-2/60 hover:text-ink";
+const active = "bg-surface-2 font-semibold text-ink hover:bg-surface-2";
+
 /** Left rail: icons only from 768 px, with labels from 1280 px (design-direction §4). Hidden on phones, where the bottom bar takes over. */
 export function Rail() {
   const courses = useCourses() ?? [];
+  const current = courseOfPath(useLocation().pathname);
   return (
     <nav
       aria-label="Main"
@@ -28,10 +44,7 @@ export function Rail() {
           viewTransition
           title={label}
           className={({ isActive }) =>
-            cn(
-              "flex h-11 items-center gap-3 rounded-[10px] px-3.5 text-body text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink max-[1279px]:justify-center max-[1279px]:px-0",
-              isActive && "bg-surface-2 font-semibold text-ink",
-            )
+            cn(item, "max-[1279px]:justify-center max-[1279px]:px-0", isActive && active)
           }
         >
           <Icon aria-hidden="true" className="size-5 shrink-0" />
@@ -43,23 +56,17 @@ export function Rail() {
       <div className="mt-7 hidden min-[1280px]:block">
         <div className="px-3.5 pb-1 text-caption font-medium tracking-[0.06em] text-ink-2">COURSES</div>
         <ul className="flex flex-col gap-1.5">
-          {courses.map((c) => (
-            <li key={c.id}>
-              <NavLink
-                to={`/course/${c.id}`}
-                viewTransition
-                className={({ isActive }) =>
-                  cn(
-                    "flex h-11 items-center gap-3 rounded-[10px] px-3.5 text-body text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink",
-                    isActive && "bg-surface-2 font-semibold text-ink",
-                  )
-                }
-              >
-                <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", toneDot[c.tone])} />
-                <span className="truncate">{c.title}</span>
-              </NavLink>
-            </li>
-          ))}
+          {courses.map((c) => {
+            const on = c.id === current;
+            return (
+              <li key={c.id}>
+                <Link to={`/course/${encodeURIComponent(c.id)}`} viewTransition aria-current={on ? "page" : undefined} className={cn(item, on && active)}>
+                  <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", toneDot[c.tone])} />
+                  <span className="truncate">{withoutModelTier(c.title)}</span>
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       </div>
 

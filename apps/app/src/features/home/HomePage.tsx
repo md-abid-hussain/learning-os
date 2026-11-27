@@ -14,10 +14,11 @@ import { useAllPacks } from "@/features/study/lib/usePacks";
 import { useUnitStart } from "@/features/study/lib/useUnitStart";
 import { packBase } from "@/features/study/lib/paths";
 import { openOmnibar } from "@/shell/omnibar";
+import { SampleOffer } from "./SampleOffer";
 
 /**
  * Home: the omnibar, then Now, Running and Suggested from the device database and the learner model. Nothing here is
- * written by hand: an empty device shows real empty states, a seeded one shows its courses.
+ * written by hand: an empty device shows real empty states (with a sample course on request).
  */
 /** Where each starter goes. Only things that exist: a feature that has not been built has no button. */
 const starters = [
@@ -133,6 +134,12 @@ export function Component() {
                   <div className="text-small tracking-[0.04em] text-ink-2">GET STARTED</div>
                   <div className="font-serif text-[34px] leading-[38px]">Add your first course</div>
                   <div className="text-body text-ink-2">Paste a syllabus above and Learning OS builds the outline, the roadmap and the first unit.</div>
+                  <div className="mt-2 flex flex-wrap items-center gap-3">
+                    <Button asChild>
+                      <Link to="/course/new">New course</Link>
+                    </Button>
+                    <SampleOffer />
+                  </div>
                 </>
               )}
             </SpotlightCard>

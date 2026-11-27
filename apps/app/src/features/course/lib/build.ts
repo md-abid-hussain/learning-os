@@ -27,7 +27,7 @@ export const packIdFor = (courseId: string, unitId: string): string => `${course
  * unit's topics (with Google Search when the learner turned that on). It says so, so nobody mistakes it for their textbook:
  * the pack is then built from this brief, and the unit page says what it came from.
  */
-export async function writeBrief(course: Course, unit: Unit, enrich: boolean, signal?: AbortSignal): Promise<string> {
+export async function writeBrief(course: Course, unit: Unit, enrich: boolean, signal?: AbortSignal, onWait?: (wait: TaskWait | undefined) => void): Promise<string> {
   const topics = unit.topics.map((t) => t.title);
   const prompt =
     `Write a study brief for one unit of a university course, to be turned into lessons and practice questions.\n\n` +
@@ -42,6 +42,8 @@ export async function writeBrief(course: Course, unit: Unit, enrich: boolean, si
     urgency: "background",
     queueIfOffline: false,
     signal,
+    pacingGroup: packIdFor(course.id, unit.id),
+    ...(onWait ? { onWait } : {}),
     system: "You are a careful subject teacher writing source material for a study pack. Never invent facts, names or numbers.",
     parts: [{ type: "text", text: prompt }],
   });
@@ -68,7 +70,7 @@ export function profileForUnit(course: Course, unit: Unit, brief: string): Subje
 export interface UnitBuildDeps {
   /** `onEvent` receives the builder's progress (sections finished) so the job can report it. */
   createBuilder(onEvent?: (event: BuildEvent) => void, onWait?: (wait: TaskWait | undefined) => void): PackBuilder | null;
-  brief(course: Course, unit: Unit, enrich: boolean, signal?: AbortSignal): Promise<string>;
+  brief(course: Course, unit: Unit, enrich: boolean, signal?: AbortSignal, onWait?: (wait: TaskWait | undefined) => void): Promise<string>;
 }
 
 export const defaultUnitBuildDeps: UnitBuildDeps = {
@@ -117,7 +119,7 @@ export function createUnitBuildHandler(deps: UnitBuildDeps = defaultUnitBuildDep
       const saved = await db.builds.get(packIdFor(courseId, unitId));
       ctx.report(buildProgress(saved ? summarizeBuild(saved) : undefined));
       if (!brief) {
-        brief = await deps.brief(course, unit, course.buildPrefs.enrichWithWeb, ctx.signal);
+        brief = await deps.brief(course, unit, course.buildPrefs.enrichWithWeb, ctx.signal, (wait) => publishJobWait(ctx.job.id, wait));
         await db.kv.put({ key: briefKey(courseId, unitId), value: brief, updatedAt: Date.now() });
       }
       await ctx.checkpoint("brief");
@@ -135,7 +137,7 @@ export function createUnitBuildHandler(deps: UnitBuildDeps = defaultUnitBuildDep
       const outcome: BuildOutcome =
         existing && existing.status !== "complete" && existing.status !== "complete-with-flags"
           ? await builder.resume(packId, sources, { signal: ctx.signal, retry: "failed" })
-          : await builder.start({ sources, buildId: packId, signal: ctx.signal, options: { title: unit.title, packId, profile, subject: course.title, level: "University", language: course.language ?? "en", tier: "standard", steps: { diagrams: true, verify: profile.verifyNumeric } } });
+          : await builder.start({ sources, buildId: packId, signal: ctx.signal, options: { title: unit.title, packId, profile, subject: course.title, level: "University", language: course.language ?? "en", tier: "standard", concurrency: 4, steps: { diagrams: true, verify: profile.verifyNumeric } } });
       publishJobWait(ctx.job.id, undefined);
       if (ctx.signal.aborted) return "stopped";
       if (outcome.status === "paused") throw new Error(pausedWhy(outcome.state.pauseReason));

@@ -27,9 +27,10 @@ describe("model names from Remote Config", () => {
 
 describe("parsePacing", () => {
   it("reads good values, clamps wild ones and keeps the defaults for junk", () => {
-    expect(parsePacing((key) => ({ cloud_max_concurrent: "2", cloud_requests_per_minute: "20" })[key])).toEqual({ maxConcurrent: 2, perMinute: 20 });
-    expect(parsePacing((key) => ({ cloud_max_concurrent: "0", cloud_requests_per_minute: "100000" })[key])).toEqual({ maxConcurrent: 1, perMinute: 600 });
-    expect(parsePacing(() => undefined)).toEqual({ maxConcurrent: 3, perMinute: 12 });
-    expect(parsePacing(() => "many")).toEqual({ maxConcurrent: 3, perMinute: 12 });
+    expect(parsePacing((key) => ({ cloud_max_concurrent: "2", cloud_requests_per_minute: "20" })[key])).toEqual({ maxConcurrent: 2, perMinute: 20, interactiveReserve: 1 });
+    expect(parsePacing((key) => ({ cloud_max_concurrent: "0", cloud_requests_per_minute: "100000" })[key])).toEqual({ maxConcurrent: 1, perMinute: 600, interactiveReserve: 0 });
+    expect(parsePacing(() => undefined)).toEqual({ maxConcurrent: 8, perMinute: 60, interactiveReserve: 2 });
+    expect(parsePacing(() => "many")).toEqual({ maxConcurrent: 8, perMinute: 60, interactiveReserve: 2 });
+    expect(parsePacing((key) => ({ cloud_max_concurrent: "6", cloud_interactive_reserve: "3" })[key])).toEqual({ maxConcurrent: 6, perMinute: 60, interactiveReserve: 3 });
   });
 });
