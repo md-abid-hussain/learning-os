@@ -343,3 +343,110 @@ describe("a pull because the person came back", () => {
     expect(allowed).toBe(2);
   });
 });
+
+describe("coming back to the page (the handlers, wired)", () => {
+  const setVisibility = (state: "visible" | "hidden") => {
+    Object.defineProperty(document, "visibilityState", { value: state, configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  };
+
+  async function started(uid: string, nav: { onLine: boolean }) {
+    const { syncOnce } = await import("@learning-os/learner-model");
+    vi.mocked(syncOnce).mockClear();
+    vi.stubGlobal("navigator", nav);
+    vi.stubGlobal("BroadcastChannel", undefined);
+    const { startLearnerSync, stopLearnerSync } = await import("./learnerSync");
+    startLearnerSync({} as never, uid);
+    await vi.advanceTimersByTimeAsync(1);
+    vi.mocked(syncOnce).mockClear(); // the round at start is not what is measured
+    return { syncOnce, stopLearnerSync };
+  }
+
+  const forced = (calls: readonly unknown[][]) => calls.filter((c) => (c[1] as { force: boolean }).force).length;
+
+  it("visible and focus arriving together are one pull; hiding is a forced round; ten switches in a minute are two pulls at most", async () => {
+    vi.useFakeTimers();
+    try {
+      const { syncOnce, stopLearnerSync } = await started("wire1", { onLine: true });
+      setVisibility("visible");
+      window.dispatchEvent(new Event("focus"));
+      await vi.advanceTimersByTimeAsync(10);
+      expect(syncOnce).toHaveBeenCalledTimes(1);
+      expect(forced(vi.mocked(syncOnce).mock.calls)).toBe(0);
+      vi.mocked(syncOnce).mockClear();
+      for (let i = 0; i < 10; i++) {
+        await vi.advanceTimersByTimeAsync(6_000);
+        setVisibility("hidden");
+        await vi.advanceTimersByTimeAsync(10);
+        setVisibility("visible");
+        window.dispatchEvent(new Event("focus"));
+        await vi.advanceTimersByTimeAsync(10);
+      }
+      const calls = vi.mocked(syncOnce).mock.calls;
+      const pulls = calls.filter((c) => !(c[1] as { force: boolean }).force).length;
+      expect(pulls).toBeLessThanOrEqual(2); // the pulls on coming back
+      expect(forced(calls)).toBe(1); // hiding is held to the two-minute force gap, and a held one is no round at all until the gap ends
+      expect(calls.length).toBeLessThanOrEqual(3);
+      stopLearnerSync();
+    } finally {
+      vi.useRealTimers();
+      Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+    }
+  });
+
+  it("a hide held by the force gap runs no round now and one forced round when the gap ends", async () => {
+    vi.useFakeTimers();
+    try {
+      const { syncOnce, stopLearnerSync } = await started("wire3", { onLine: true });
+      const { FORCE_MIN_GAP_MS } = await import("./learnerSync");
+      setVisibility("hidden"); // first hide: forced
+      await vi.advanceTimersByTimeAsync(10);
+      expect(forced(vi.mocked(syncOnce).mock.calls)).toBe(1);
+      vi.mocked(syncOnce).mockClear();
+      await vi.advanceTimersByTimeAsync(20_000);
+      setVisibility("visible");
+      setVisibility("hidden"); // second hide inside the gap: held
+      await vi.advanceTimersByTimeAsync(10);
+      const rounds = vi.mocked(syncOnce).mock.calls.filter((c) => (c[1] as { force: boolean }).force === false).length;
+      expect(forced(vi.mocked(syncOnce).mock.calls)).toBe(0);
+      expect(rounds).toBeLessThanOrEqual(1); // at most the pull on coming back, never a round for the held hide
+      vi.mocked(syncOnce).mockClear();
+      await vi.advanceTimersByTimeAsync(FORCE_MIN_GAP_MS);
+      expect(forced(vi.mocked(syncOnce).mock.calls)).toBe(1); // the trailing forced round
+      stopLearnerSync();
+    } finally {
+      vi.useRealTimers();
+      Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+    }
+  });
+
+  it("offline, coming back reads nothing and keeps the allowance for when the network is back", async () => {
+    vi.useFakeTimers();
+    try {
+      const nav = { onLine: false };
+      const { syncOnce, stopLearnerSync } = await started("wire2", nav);
+      setVisibility("visible");
+      window.dispatchEvent(new Event("focus"));
+      await vi.advanceTimersByTimeAsync(10);
+      expect(syncOnce).not.toHaveBeenCalled();
+      nav.onLine = true;
+      setVisibility("visible");
+      await vi.advanceTimersByTimeAsync(10);
+      expect(syncOnce).toHaveBeenCalledTimes(1); // not held for the pull that never happened
+      stopLearnerSync();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a pull that was not delivered gives its allowance back", () => {
+    let t = 0;
+    const gate = createPullGate(() => t, 30_000);
+    expect(gate()).toBe(true);
+    gate.release();
+    expect(gate()).toBe(true); // released: allowed again at once
+    expect(gate()).toBe(false); // this one was delivered: held
+    t += 30_000;
+    expect(gate()).toBe(true);
+  });
+});
