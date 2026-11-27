@@ -306,6 +306,6 @@ describe("the topic picker", () => {
     const course = (await db.courses.get("c-operating-systems"))!.course!;
     expect(course.units[0]).toMatchObject({ status: "ready", packId: expect.any(String) });
     const pack = await db.packs.get(course.units[0]!.packId!);
-    expect(pack!.pack.concepts.map((c) => c.title)).toEqual(["PCB"]);
+    expect((pack!.pack as { concepts: { title: string }[] }).concepts.map((c) => c.title)).toEqual(["PCB"]);
   });
 });
