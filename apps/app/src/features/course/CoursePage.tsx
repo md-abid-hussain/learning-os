@@ -1,4 +1,5 @@
 import { sameText } from "./lib/syllabus";
+import { buildJobId } from "./lib/jobId";
 import type { PackState } from "@learning-os/learner-model";
 import type { Course, FlowBlock, Unit } from "@learning-os/schema";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -67,7 +68,7 @@ export function Component() {
   const course: Course | undefined = row.course;
   const now = Date.now();
   const build = (unit: Unit) =>
-    getJobs().enqueue({ id: `build-${courseId}-${unit.id}-${now}`.slice(0, 90), kind: "unit.build", where: "cloud", params: { courseId, unitId: unit.id, title: `${row.title}: ${unit.title}` } });
+    getJobs().enqueue({ id: buildJobId(courseId, unit.id, now), kind: "unit.build", where: "cloud", params: { courseId, unitId: unit.id, title: `${row.title}: ${unit.title}` } });
 
   // Units to show: a syllabus course lists its own units (built or not); a seeded course lists the packs on this device.
   const items: { key: string; title: string; unit?: Unit; packId?: string; order: number }[] = course
