@@ -22,6 +22,8 @@ const task = (kind: Task["kind"], built: BuiltPrompt, extra: Partial<Task> = {})
   system: built.system,
   parts: built.parts,
   maxOutputTokens: built.maxOutputTokens,
+  ...(built.cloudMaxOutputTokens ? { cloudMaxOutputTokens: built.cloudMaxOutputTokens } : {}),
+  ...(built.thinking ? { thinking: built.thinking } : {}),
   ...extra,
 });
 
@@ -42,34 +44,63 @@ export type Blocked = { status: "blocked"; code: RejectCode };
 
 export type ReadOutcome =
   | { status: "read"; question: string; trace: Trace }
-  | { status: "unreadable"; trace: Trace }
+  /** The model found no question: `seen` says what the photo shows instead (or what it could not read). */
+  | { status: "no-question"; seen: string; trace: Trace }
+  /** The model answered with nothing, twice. Not the photo's fault. */
+  | { status: "empty"; trace: Trace }
   | { status: "queued"; jobId: string }
   /** Offline, and the on-device model did not take the photo. The photo stays; the learner may type the question. */
   | { status: "needs-connection" }
   | Blocked
   | { status: "failed" };
 
+/** The plain reading task: kind `hint`, so it routes like one (device when ready, offline included). */
 export const readTask = (photo: Photo, signal?: AbortSignal): Task => task("hint", buildRead(photo), { signal });
 
-/** The reading model's answer as a question, or null when it said it could not read one. */
-export function parseRead(text: string): string | null {
-  const cleaned = text.trim().replace(/^["“]|["”]$/g, "").trim();
-  if (cleaned.length < 3 || /^unreadable\b/i.test(cleaned)) return null;
-  return cleaned;
+/**
+ * The reading task as it should run now: on the cloud vision model, which reads handwriting, screenshots and diagrams far
+ * better than the device, unless the cloud cannot be used (device-only, offline, the allowance used up). Then the plain task
+ * routes as before.
+ */
+export function readTaskFor(kernel: Pick<Kernel, "plan">, photo: Photo, signal?: AbortSignal): Task {
+  const cloud: Task = { ...readTask(photo, signal), needs: ["learner-chose-cloud"], urgency: "interactive", queueIfOffline: false };
+  const planned = kernel.plan(cloud);
+  return planned.action === "run" && planned.target === "cloud" ? cloud : readTask(photo, signal);
+}
+
+export type ParsedRead = { kind: "question"; text: string } | { kind: "no-question"; seen: string } | { kind: "empty" };
+
+/** What the reading model said: a question, "no question" (with what it saw), or nothing at all. */
+export function parseRead(text: string): ParsedRead {
+  const cleaned = text.trim().replace(/^```\w*\s*|\s*```$/g, "").replace(/^["“]|["”]$/g, "").trim();
+  if (!cleaned) return { kind: "empty" };
+  const none = /^(?:\*\*)?(?:no[_ ]question|unreadable)\s*[:.\-–—]?\s*(?:\*\*)?\s*/i.exec(cleaned);
+  if (none) return { kind: "no-question", seen: cleaned.slice(none[0].length).trim() };
+  if (cleaned.length < 3) return { kind: "empty" };
+  return { kind: "question", text: cleaned };
 }
 
 export function readResult(result: DoneResult): ReadOutcome {
-  const question = parseRead(result.text);
-  return question ? { status: "read", question, trace: result.trace } : { status: "unreadable", trace: result.trace };
+  const parsed = parseRead(result.text);
+  if (parsed.kind === "question") return { status: "read", question: parsed.text, trace: result.trace };
+  if (parsed.kind === "no-question") return { status: "no-question", seen: parsed.seen, trace: result.trace };
+  return { status: "empty", trace: result.trace };
 }
 
 export async function readPhoto(kernel: Kernel, photo: Photo, signal?: AbortSignal): Promise<ReadOutcome> {
-  const request = readTask(photo, signal);
+  const request = readTaskFor(kernel, photo, signal);
   const planned = kernel.plan(request);
   try {
-    const result = await kernel.run(request);
+    let result = await kernel.run(request);
     if (result.status === "queued") return { status: "queued", jobId: result.jobId };
-    return readResult(result);
+    let outcome = readResult(result);
+    // An empty reply is the model's, not the photo's: ask once more before saying anything.
+    if (outcome.status === "empty") {
+      result = await kernel.run({ ...request, queueIfOffline: false });
+      if (result.status === "queued") return { status: "queued", jobId: result.jobId };
+      outcome = readResult(result);
+    }
+    return outcome;
   } catch (error) {
     if (error instanceof KernelError) return { status: "blocked", code: error.code };
     if (signal?.aborted) throw error;

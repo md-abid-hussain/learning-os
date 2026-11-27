@@ -1,16 +1,18 @@
 import "fake-indexeddb/auto";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("@/auth/AuthProvider", () => ({ useAuth: () => ({ user: { uid: "guest-1" }, status: "signed-in" }) }));
+
 import { db } from "./db";
 import { useHomeModel, useSeed } from "./hooks";
 
-/** A first visit must never show an empty Home: until seeding has finished, the Home model stays "loading". */
+/** A first visit shows a real empty Home: no sample courses are seeded. Until the start-up clean-up has run, Home stays loading. */
 describe("Home on a first visit", () => {
-  it("stays loading until the sample courses are seeded, then shows them", async () => {
+  it("stays loading until the start-up clean-up has run, then shows an empty Home (no samples)", async () => {
     await db.courses.clear();
     await db.kv.clear();
     const { result } = renderHook(() => ({ model: useHomeModel() }));
-    // Courses and jobs have been read (both empty) but nothing has seeded yet: still loading, never "no courses".
     await new Promise((r) => setTimeout(r, 50));
     expect(result.current.model).toBeUndefined();
     renderHook(() => useSeed());
@@ -18,6 +20,7 @@ describe("Home on a first visit", () => {
       await new Promise((r) => setTimeout(r, 50));
     });
     await waitFor(() => expect(result.current.model).toBeDefined());
-    expect(result.current.model!.next).not.toBeNull();
+    expect(result.current.model!.next).toBeNull();
+    expect(await db.courses.count()).toBe(0);
   });
 });

@@ -8,7 +8,7 @@ import { MAX_HINTS } from "./prompts";
  * calls `flow`; the screen only reads it and presses its buttons.
  */
 
-export type Stage = "reading" | "queued" | "read" | "unreadable" | "needs-connection" | "blocked" | "failed";
+export type Stage = "reading" | "queued" | "read" | "no-question" | "empty" | "needs-connection" | "blocked" | "failed";
 
 export interface HintRow {
   text: string;
@@ -31,6 +31,8 @@ export interface Snap {
   photoUrl?: string;
   photo?: Photo;
   stage: Stage;
+  /** What the photo shows instead, when `stage` is "no-question" (may be empty). */
+  seen?: string;
   /** Why the reading was refused, when `stage` is "blocked". */
   blocked?: RejectCode;
   /** The question: what was read from the photo, typed, or edited by the learner. */
@@ -96,7 +98,14 @@ export function createSnapSession(deps: SessionDeps) {
     if (entry.step === "read") {
       if (stale()) return;
       const out = readResult(result);
-      patch(entry.id, out.status === "read" ? { stage: "read", question: out.question, readTrace: out.trace, readJob: undefined } : { stage: "unreadable", readJob: undefined });
+      patch(
+        entry.id,
+        out.status === "read"
+          ? { stage: "read", question: out.question, readTrace: out.trace, readJob: undefined }
+          : out.status === "no-question"
+            ? { stage: "no-question", seen: out.seen, readJob: undefined }
+            : { stage: "empty", readJob: undefined },
+      );
     } else if (entry.step === "hint") {
       const out = await checkedHint(kernel, { question: snap.question, earlier: snap.hints.map((h) => h.text), knownAnswer: knownAnswer(snap) }, result);
       if (stale()) return;
@@ -149,8 +158,10 @@ export function createSnapSession(deps: SessionDeps) {
     switch (out.status) {
       case "read":
         return patch(id, { stage: "read", question: out.question, readTrace: out.trace });
-      case "unreadable":
-        return patch(id, { stage: "unreadable" });
+      case "no-question":
+        return patch(id, { stage: "no-question", seen: out.seen });
+      case "empty":
+        return patch(id, { stage: "empty" });
       case "queued":
         pending.set(out.jobId, { id, step: "read", gen });
         return patch(id, { stage: "queued", readJob: out.jobId });

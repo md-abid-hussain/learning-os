@@ -1,7 +1,14 @@
 import { PackSchema, type Pack } from "@learning-os/schema";
+import { withoutModelTier } from "@/lib/modelTier";
 import { getKv, setKv, db, type CourseRow, type LearningOsDB, type PackRow } from "./db";
 
-const SEED_KEY = "seed.packs.v1";
+/**
+ * One kv key for the samples (kept under its first name: sign-in moves it with the data and does not count it as the guest's work).
+ * `true`: the samples were seeded on the first run, as builds before Nov 28 did. `2`: samples are added only on request, and
+ * any seeded sample nobody used has been removed.
+ */
+export const SEED_KEY = "seed.packs.v1";
+export const SAMPLES_ON_REQUEST = 2;
 
 /**
  * Every pack file under samples/ (built by the pack builder, so real content, not fixtures). When the seed content for the
@@ -39,8 +46,9 @@ export function planSeed(packs: readonly SeedPack[], now: number): { courses: Co
     const m = NAMED.exec(file);
     const id = m?.groups ? m.groups.course! : pack.id;
     const n = m?.groups ? Number(m.groups.n) : 1;
-    const g = groups.get(id) ?? { title: m?.groups ? titleCase(id) : pack.title.replace(/\s*\((argon|hydrogen)\)\s*$/i, ""), units: [] };
-    g.units.push({ n, pack });
+    const clean = { ...pack, title: withoutModelTier(pack.title) };
+    const g = groups.get(id) ?? { title: m?.groups ? titleCase(id) : clean.title, units: [] };
+    g.units.push({ n, pack: clean });
     groups.set(id, g);
   }
   const courses: CourseRow[] = [];
@@ -70,9 +78,38 @@ function titleCase(slug: string): string {
   return slug.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
 }
 
-/** First run: put the sample packs on this device so Home is never empty. Idempotent: runs once per device. Seeds no jobs. */
-export async function seedIfEmpty(database: LearningOsDB = db, now = Date.now(), source: Record<string, unknown> = files): Promise<boolean> {
-  if (await getKv(SEED_KEY, false, database)) return false;
+/** The sample courses a learner can add, in the order Home offers them. */
+export function sampleCourses(source: Record<string, unknown> = files): { id: string; title: string; units: number }[] {
+  return planSeed(parseSeedPacks(source), 0).courses.map((c) => ({ id: c.id, title: c.title, units: c.unitCount }));
+}
+
+/**
+ * "Try a sample course": put one bundled sample course (the first when no id is given) and its packs on this device. Does
+ * nothing when it is already here. Returns the course id, or null when there is no such sample.
+ */
+export async function addSampleCourse(courseId?: string, database: LearningOsDB = db, now = Date.now(), source: Record<string, unknown> = files): Promise<string | null> {
+  const { courses, rows } = planSeed(parseSeedPacks(source), now);
+  const course = courseId ? courses.find((c) => c.id === courseId) : courses[0];
+  if (!course) return null;
+  await database.transaction("rw", database.courses, database.packs, async () => {
+    if (await database.courses.get(course.id)) return;
+    await database.courses.put({ ...course, updatedAt: now });
+    await database.packs.bulkPut(rows.filter((r) => r.courseId === course.id).map((r) => ({ ...r, updatedAt: now })));
+  });
+  return course.id;
+}
+
+/** Whether a learner did anything with these packs: study events, notes, chats. Asked before a seeded sample is removed. */
+export type UsedSample = (course: { id: string; packIds: string[] }) => Promise<boolean>;
+
+/**
+ * Run once per device, at start. Nothing is seeded any more (samples are added on request). On a device that was seeded by
+ * an earlier build, each sample course nobody used (no study events, notes or chats) is removed; a sample with any progress is
+ * kept, with the model tier taken out of its titles. Idempotent. Returns the ids of the removed courses.
+ */
+export async function retireUnusedSamples(database: LearningOsDB = db, used: UsedSample = async () => false, source: Record<string, unknown> = files): Promise<string[]> {
+  const state = await getKv<unknown>(SEED_KEY, false, database);
+  if (state === SAMPLES_ON_REQUEST) return [];
   // The first shell build seeded made-up placeholder courses and jobs under another key. They were never real: clear them once.
   if (await getKv("seed.sample.v1", false, database)) {
     await database.transaction("rw", database.courses, database.jobs, database.kv, async () => {
@@ -81,15 +118,34 @@ export async function seedIfEmpty(database: LearningOsDB = db, now = Date.now(),
       await database.kv.delete("seed.sample.v1");
     });
   }
-  const { courses, rows } = planSeed(parseSeedPacks(source), now);
-  await database.transaction("rw", database.courses, database.packs, database.kv, async () => {
-    if ((await database.courses.count()) === 0) {
-      await database.courses.bulkPut(courses);
-      await database.packs.bulkPut(rows);
+  const removed: string[] = [];
+  if (state) {
+    const { courses, rows } = planSeed(parseSeedPacks(source), 0);
+    for (const course of courses) {
+      const packIds = rows.filter((r) => r.courseId === course.id).map((r) => r.id);
+      const here = await database.courses.get(course.id);
+      if (!here) continue;
+      if (await used({ id: course.id, packIds }).catch(() => true)) {
+        // Kept: only its titles change.
+        await database.transaction("rw", database.courses, database.packs, async () => {
+          await database.courses.update(course.id, { title: withoutModelTier(here.title) });
+          for (const row of await database.packs.where("courseId").equals(course.id).toArray()) {
+            const pack = row.pack as { title?: unknown };
+            const title = withoutModelTier(row.title);
+            await database.packs.update(row.id, { title, pack: typeof pack?.title === "string" ? { ...pack, title: withoutModelTier(pack.title) } : row.pack });
+          }
+        });
+        continue;
+      }
+      await database.transaction("rw", database.courses, database.packs, async () => {
+        await database.courses.delete(course.id);
+        await database.packs.bulkDelete(packIds);
+      });
+      removed.push(course.id);
     }
-    await setKv(SEED_KEY, true, database);
-  });
-  return true;
+  }
+  await setKv(SEED_KEY, SAMPLES_ON_REQUEST, database);
+  return removed;
 }
 
 /** The ids of the bundled sample courses and packs. They are the same on every device, so they are never uploaded to an account. */

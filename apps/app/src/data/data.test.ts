@@ -6,7 +6,8 @@ import linear from "../../../../samples/packs/linear-equations-argon.pack.json";
 import linearHydrogen from "../../../../samples/packs/linear-equations-hydrogen.pack.json";
 import gettysburg from "../../../../samples/packs/gettysburg-address-argon.pack.json";
 import type { CourseRow } from "./db";
-import { parseSeedPacks, planSeed, seedIfEmpty } from "./seed";
+import { SEED_KEY, addSampleCourse, parseSeedPacks, planSeed, retireUnusedSamples, sampleCourses as listSamples } from "./seed";
+import { getKv, setKv } from "./db";
 
 const NOW = Date.UTC(2026, 10, 24);
 const DAY = 86_400_000;
@@ -83,15 +84,56 @@ describe("seed", () => {
     expect(grouped.courses).toHaveLength(1);
     expect(grouped.courses[0]).toMatchObject({ id: "operating-systems", title: "Operating systems", unitCount: 2 });
   });
-  it("seeds once, seeds no jobs and never overwrites later changes", async () => {
-    const database = new LearningOsDB("seed-test");
-    expect(await seedIfEmpty(database, NOW, source)).toBe(true);
-    const first = (await database.courses.toArray())[0]!;
-    await database.courses.delete(first.id);
-    expect(await seedIfEmpty(database, NOW, source)).toBe(false);
+  it("never shows a model tier in a title", () => {
+    const plan = planSeed(parseSeedPacks(source), NOW);
+    for (const text of [...plan.courses.map((c) => c.title), ...plan.rows.map((r) => r.title), ...plan.rows.map((r) => (r.pack as { title: string }).title)]) expect(text).not.toMatch(/argon|hydrogen/i);
+  });
+  it("a fresh device gets no samples; one is added on request, once, with no jobs", async () => {
+    const database = new LearningOsDB("seed-fresh-test");
+    expect(await retireUnusedSamples(database, undefined, source)).toEqual([]);
+    expect(await database.courses.count()).toBe(0);
+    expect(listSamples(source).map((c) => c.title)).toHaveLength(2);
+    const id = await addSampleCourse(undefined, database, NOW, source);
+    expect(id).not.toBeNull();
+    expect(await addSampleCourse(id!, database, NOW, source)).toBe(id);
     expect(await database.courses.count()).toBe(1);
-    expect(await database.packs.count()).toBe(2);
+    expect(await database.packs.where("courseId").equals(id!).count()).toBe(1);
     expect(await database.jobs.count()).toBe(0);
+    expect(await addSampleCourse("no-such-course", database, NOW, source)).toBeNull();
+    // Later starts never add or remove it.
+    expect(await retireUnusedSamples(database, undefined, source)).toEqual([]);
+    expect(await database.courses.count()).toBe(1);
+    await database.delete();
+  });
+  it("on a device seeded by an earlier build: removes samples nobody used, keeps one with progress (without the tier), and the learner's own course", async () => {
+    const database = new LearningOsDB("seed-retire-test");
+    const { courses, rows } = planSeed(parseSeedPacks(source), NOW);
+    // As the old build stored them: titles with the tier.
+    await database.courses.bulkPut(courses.map((c) => ({ ...c, title: `${c.title} (Argon)` })));
+    await database.packs.bulkPut(rows.map((r) => ({ ...r, title: `${r.title} (Argon)`, pack: { ...(r.pack as object), title: `${r.title} (Argon)` } })));
+    await database.courses.put({ id: "mine", title: "My course", tone: "device", unitIndex: 1, unitCount: 1, unitTitle: "x", cardsDue: 0, weakConcepts: [], updatedAt: NOW });
+    await setKv(SEED_KEY, true, database);
+    const studied = rows[0]!;
+    const removed = await retireUnusedSamples(database, async ({ packIds }) => packIds.includes(studied.id), source);
+    expect(removed).toEqual(courses.filter((c) => c.id !== studied.courseId).map((c) => c.id));
+    const left = await database.courses.toArray();
+    expect(left.map((c) => c.id).sort()).toEqual([studied.courseId, "mine"].sort());
+    expect(left.find((c) => c.id === studied.courseId)!.title).not.toMatch(/argon/i);
+    const pack = (await database.packs.get(studied.id))!;
+    expect(pack.title).not.toMatch(/argon/i);
+    expect((pack.pack as { title: string }).title).not.toMatch(/argon/i);
+    expect(await database.packs.count()).toBe(1);
+    expect(await getKv(SEED_KEY, false, database)).toBe(2);
+    await database.delete();
+  });
+  it("keeps a sample when it cannot tell whether it was used", async () => {
+    const database = new LearningOsDB("seed-unsure-test");
+    const { courses, rows } = planSeed(parseSeedPacks(source), NOW);
+    await database.courses.bulkPut(courses);
+    await database.packs.bulkPut(rows);
+    await setKv(SEED_KEY, true, database);
+    expect(await retireUnusedSamples(database, async () => { throw new Error("no store"); }, source)).toEqual([]);
+    expect(await database.courses.count()).toBe(courses.length);
     await database.delete();
   });
 });
