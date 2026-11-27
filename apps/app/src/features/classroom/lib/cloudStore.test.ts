@@ -15,9 +15,9 @@ interface Ref {
 }
 const fake = vi.hoisted(() => {
   const docs = new Map<string, { data: Record<string, unknown>; rev: number }>();
-  const state = { txGets: 0, clock: 1_000_000, yieldMs: 0, txApplyDelay: 0, txAckDelay: 0 };
+  const state = { commitMsPerKb: 0, txGets: 0, clock: 1_000_000, yieldMs: 0, txApplyDelay: 0, txAckDelay: 0 };
   const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
-  return { docs, state, sleep };
+  return { docs, state, sleep, commitBytes: [] as number[] };
 });
 
 vi.mock("firebase/firestore", () => {
@@ -95,12 +95,14 @@ vi.mock("firebase/firestore", () => {
     },
     writeBatch: () => {
       const ops: (() => void)[] = [];
+      let carried = 0;
       return {
-        set: (r: Ref, data: Record<string, unknown>) => (ops.push(() => write(r.path, data, false))),
+        set: (r: Ref, data: Record<string, unknown>) => ((carried += Number(data.bytes ?? 0)), ops.push(() => write(r.path, data, false))),
         update: (r: Ref, data: Record<string, unknown>) => (ops.push(() => write(r.path, data, true))),
         delete: (r: Ref) => (ops.push(() => remove(r.path))),
         commit: async () => {
-          await sleep(state.yieldMs);
+          await sleep(state.yieldMs + Math.ceil((carried / 1024) * state.commitMsPerKb));
+          fake.commitBytes.push(carried);
           for (const op of ops) op();
         },
       };
@@ -132,6 +134,7 @@ vi.mock("firebase/firestore", () => {
   };
 });
 
+import { commitTimeoutMs } from "./cloudStore";
 import { PackStoreError, TX_CHUNK_LIMITS, listRemotePacks, publishPack, versionChecksum, type PackRepository, type PackStoreDeps } from "./cloudStore";
 
 let W = "w1";
@@ -191,6 +194,8 @@ beforeEach(() => {
   fake.state.txApplyDelay = 0;
   fake.state.txAckDelay = 0;
   fake.state.txGets = 0;
+  fake.state.commitMsPerKb = 0;
+  fake.commitBytes.length = 0;
   fake.state.yieldMs = 0;
 });
 
@@ -355,6 +360,42 @@ describe("a draft whose chunks were cleared by another run", () => {
     await expect(publish(depsFor("ann", repo.repo, { timeoutMs: 2000 }), W, pack.id)).rejects.toMatchObject({ code: "stale" });
     fake.docs.set = original;
     expect(fake.docs.get(path(pack, "versions", "1"))?.data.status).toBe("draft");
+  });
+});
+
+describe("uploading a large pack", () => {
+  const bigPack = (questions: number): Pack => {
+    const base = packOf();
+    const concept = base.concepts[0]!;
+    return PackSchema.parse({
+      ...base,
+      id: "big-pack",
+      concepts: [{ ...concept, prerequisites: [] }],
+      workedExamples: [],
+      diagrams: [],
+      questions: Array.from({ length: questions }, (_, i) => ({ id: `q${i}`, conceptIds: [concept.id], type: "numeric", stem: `Question ${i}. ${"x".repeat(1100)}`, answer: "4", hintLadder: [] })),
+    });
+  };
+
+  it("sends a pack of several MiB in commits of about 1 MiB, not one big one", async () => {
+    const pack = bigPack(3000);
+    const repo = memoryRepo([pack]);
+    await publish(depsFor("ann", repo.repo), W, pack.id);
+    expect(fake.commitBytes.length).toBeGreaterThanOrEqual(4);
+    for (const carried of fake.commitBytes) expect(carried).toBeLessThanOrEqual(1024 * 1024 + 900 * 1024);
+  });
+
+  it("gives a commit more time the more it carries, so a slow upload does not fail the publish", async () => {
+    const pack = bigPack(3000);
+    const repo = memoryRepo([pack]);
+    // 0.5 ms per KiB: a 1 MiB commit takes about 0.5 s here, over the 200 ms base, but inside what its size earns.
+    fake.state.commitMsPerKb = 0.5;
+    await expect(publish(depsFor("ann", repo.repo, { timeoutMs: 200 }), W, pack.id)).resolves.toMatchObject({ version: 1 });
+  });
+
+  it("counts 20 s per MiB on top of the base", () => {
+    expect(commitTimeoutMs(30_000, 0)).toBe(30_000);
+    expect(commitTimeoutMs(30_000, 1024 * 1024)).toBe(50_000);
   });
 });
 

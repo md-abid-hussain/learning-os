@@ -129,6 +129,22 @@ describe("web import", () => {
     runTask.mockResolvedValue({ status: "done", text: "", trace: {} });
     await expect(fetchPage(ctx({ sourceId: "w1", url: "https://example.org/a" }))).rejects.toThrow();
   });
+  it("does not keep a refusal sentence as the page, and offers pasting the text", async () => {
+    await addSource("w1", "url");
+    runTask.mockResolvedValue({ status: "done", text: "I could not open the page at https://example.com/ because the browsing tool reported that it was not able to browse the URL, possibly because it is considered unsafe [1.1].", trace: {} });
+    await expect(fetchPage(ctx({ sourceId: "w1", url: "https://example.com/" }))).rejects.toThrow(/Paste its text into a note/);
+    expect((await db.sources.get("w1"))!.status).toBe("failed");
+    expect(await db.sourceTexts.get("w1")).toBeUndefined();
+  });
+  it("asks for a digest in the model's own words, not the page's text word for word", async () => {
+    await addSource("w1", "url");
+    runTask.mockResolvedValue({ status: "done", text: `Page title
+${words(80)}`, trace: {} });
+    await fetchPage(ctx({ sourceId: "w1", url: "https://example.org/a" }));
+    const text = runTask.mock.calls[0]![0].parts[0].text as string;
+    expect(text).toMatch(/digest/);
+    expect(text).not.toMatch(/reproduce/i);
+  });
   it("saves a grounded search with its sources, and refuses an answer with no sources or no text", async () => {
     await addSource("q1", "search");
     runTask.mockResolvedValue({ status: "done", text: words(60), groundingSources: [{ uri: "https://example.org/x", title: "X" }, { uri: "javascript:alert(1)" }], trace: {} });
