@@ -17,6 +17,7 @@ import {
 } from "@learning-os/kernel";
 import type { ZodType } from "zod";
 import { assemblePack } from "./assemble";
+import { CONCEPT_ORIGINS, checkProvided, isShareable, noConceptProvider, type ConceptKey, type ConceptProvider } from "./concepts";
 import { validateDiagram } from "./diagrams";
 import { canonicalJson, sha256Hex } from "./ids";
 import { buildMaterial, type Material } from "./ingest";
@@ -124,6 +125,7 @@ export function resolveOptions(input: BuildOptionsInput): BuildOptions {
     ...(input.packId ? { packId: input.packId } : {}),
     ...(input.previous ? { previous: input.previous } : {}),
     limits: { ...DEFAULT_LIMITS, ...input.limits },
+    origin: input.origin && CONCEPT_ORIGINS.includes(input.origin) ? input.origin : "learner",
   };
 }
 
@@ -141,6 +143,8 @@ export interface PackBuilderDeps {
   lock?: <T>(buildId: string, fn: () => Promise<T>) => Promise<T>;
   /** Model names to show in the report, by class (from Remote Config). */
   modelNames?: Partial<Record<ModelClass, string>>;
+  /** Where finished concepts are looked up before writing and published after (the shared catalog). Default: none. */
+  concepts?: ConceptProvider;
 }
 
 export interface StartRequest {
@@ -331,6 +335,59 @@ export function createPackBuilder(deps: PackBuilderDeps): PackBuilder {
     const profile = state.options.profile;
     const baseVars = { title: state.options.title, subject: state.options.subject ?? profile.name, level: state.options.level, language: state.options.language };
     const conceptById = new Map(state.outline.map((c) => [c.id, c]));
+    const provider = deps.concepts ?? noConceptProvider;
+    const keyOf = (concept: OutlineConcept): ConceptKey => ({
+      subject: state.options.subject ?? profile.name,
+      title: concept.title,
+      summary: concept.summary,
+      level: state.options.level,
+      language: state.options.language,
+      profileId: profile.id,
+    });
+
+    /** A concept someone already wrote, from the provider, checked. Any failure is a miss: the concept is written here. */
+    async function provided(concept: OutlineConcept): Promise<boolean> {
+      if (!deps.concepts || signal.aborted) return false;
+      let found;
+      try {
+        found = checkProvided(await provider.lookup(keyOf(concept), signal));
+      } catch {
+        return false;
+      }
+      if (!found || signal.aborted) return false;
+      const record = state.sections[concept.id]!;
+      record.status = "done";
+      record.data = found.section;
+      record.from = "provider";
+      delete record.error;
+      if (found.diagram && !state.diagrams[concept.id]) {
+        const verdict = validateDiagram(found.diagram.format, found.diagram.content);
+        if (verdict.ok) state.diagrams[concept.id] = { conceptId: concept.id, status: "done", format: found.diagram.format, content: verdict.content, alt: found.diagram.alt };
+      }
+      return true;
+    }
+
+    /**
+     * Hand every concept written here to the provider, once it is final (its diagram drawn, its numbers checked). Only for a
+     * shareable origin, never one with a numeric answer that did not match its check, and never twice.
+     */
+    async function publishFinished() {
+      const origin = state.options.origin ?? "learner";
+      if (!deps.concepts || !isShareable(origin)) return;
+      for (const concept of state.outline) {
+        const record = state.sections[concept.id];
+        if (record?.status !== "done" || !record.data || record.from === "provider" || record.published) continue;
+        if (Object.values(state.verification).some((v) => v.conceptId === concept.id && v.status === "mismatch")) continue;
+        const d = state.diagrams[concept.id];
+        const diagram = d?.status === "done" && d.format && d.content && d.alt ? { format: d.format, content: d.content, alt: d.alt } : undefined;
+        try {
+          await provider.publish(keyOf(concept), { section: record.data, ...(diagram ? { diagram } : {}), origin });
+          record.published = true;
+        } catch {
+          // Best effort: the pack is built either way, and a later rebuild can publish it.
+        }
+      }
+    }
     const refreshConcepts = () => {
       conceptById.clear();
       for (const c of state.outline) conceptById.set(c.id, c);
@@ -393,6 +450,8 @@ export function createPackBuilder(deps: PackBuilderDeps): PackBuilder {
       const others = state.outline.map((c) => c.title).slice(0, 40).join("; ");
       await runPool(pending, state.options.concurrency, async (concept) => {
         const record = state.sections[concept.id]!;
+        // Written before (the shared catalog): used as it is, with no model call.
+        if (record.attempts === 0) await provided(concept);
         // One failed section does not fail the build: it is tried twice, then flagged and left out.
         while (record.status === "pending") {
           record.attempts += 1;
@@ -548,6 +607,7 @@ export function createPackBuilder(deps: PackBuilderDeps): PackBuilder {
     }
 
     async function assembleStep() {
+      await publishFinished();
       state.flags = state.flags.filter((f) => f.step !== "assemble");
       delete state.pack;
       delete state.checksum;
