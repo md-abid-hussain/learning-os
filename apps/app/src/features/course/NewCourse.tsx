@@ -3,7 +3,12 @@ import { buildJobId } from "./lib/jobId";
 import type { FlowBlock } from "@learning-os/schema";
 import { ArrowDown, ArrowUp, Check, ChevronRight, ExternalLink, Loader2, Paperclip, Trash2, X } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
+import { askAgent } from "@/agent/ask";
+import { loadCourseDraft } from "@/agent/courseDraft";
+import { createThread, setProposalOutcome, threadMessages, type StoredMessage } from "@/agent/history";
+import { stopRun, useLiveRun } from "@/agent/live";
+import { StepTrace } from "@/agent/ui/StepTrace";
 import { toast } from "sonner";
 import { Reveal, ShimmerLines } from "@/components/fx";
 import { Button } from "@/components/ui/button";
@@ -21,7 +26,7 @@ import { isEnglish } from "@/kernel/tutor/tutorTasks";
 import { detectLanguage, LANGUAGES, languageName } from "@/lib/language";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
-import { classifyStart, estimateTokens, findLinks, goalDraftTask, GoalDraftSchema, goalResearchTask, goalToSyllabus, linkOutline, readLinkTask, SyllabusDraftSchema, buildRoadmap, syllabusTask, toCourse, toDraftCourses, type DraftCourse, type StartInput } from "./lib/syllabus";
+import { classifyStart, draftFromAgent, estimateTokens, findLinks, goalDraftTask, GoalDraftSchema, goalResearchTask, goalToSyllabus, linkOutline, readLinkTask, SyllabusDraftSchema, buildRoadmap, syllabusTask, toCourse, toDraftCourses, type DraftCourse, type StartInput } from "./lib/syllabus";
 import { saveCourses } from "./lib/store";
 import type { Kernel, Trace } from "@learning-os/kernel";
 
@@ -80,6 +85,13 @@ const host = (url: string) => {
 export function NewCourse() {
   useTitle("New course");
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const draftId = params.get("draft");
+  /** The study agent's thread while it researches a goal, for its live steps. */
+  const [agentThread, setAgentThread] = useState<string | null>(null);
+  const agentRun = useLiveRun(agentThread);
+  /** What the agent did (its searches and reads), kept for the review. */
+  const [agentSteps, setAgentSteps] = useState<NonNullable<StoredMessage["steps"]>>([]);
   const [step, setStep] = useState<Step>("start");
   const [text, setText] = useState("");
   /** The learner's choice of how to read the box; null follows what the text looks like. */
@@ -128,6 +140,19 @@ export function NewCourse() {
     }
   };
   const { allowance } = useRoute();
+
+  // A course the study agent proposed elsewhere (omnibar, Library, Tutor) opens straight in review.
+  useEffect(() => {
+    if (!draftId) return;
+    void loadCourseDraft(draftId).then((d) => {
+      const draft = d ? draftFromAgent(d) : null;
+      if (!d || !draft) return setError("That course draft is no longer on this device. Say what you want to learn instead.");
+      setText(d.goal);
+      setCourses([draft]);
+      setSources(d.citations.flatMap((r) => (r.url ? [{ uri: r.url, title: r.title }] : [])));
+      setStep("review");
+    });
+  }, [draftId]);
 
   // Text sent from the omnibar.
   useEffect(() => {
@@ -185,7 +210,34 @@ export function NewCourse() {
     return parse(kernel, body, signal, "Finding the units");
   };
 
-  /** A goal: Google Search for current, official material, then a drafted course with a level and hours, citing what it read. */
+  /**
+   * A goal goes to the study agent: it searches the web, reads the official pages and proposes units and topics with
+   * propose_course, citing what it read. Its steps show as they happen. Asking here is the learner's approval to see the
+   * draft, so the proposal opens straight in review (nothing is saved or built until the last button).
+   */
+  const fromAgent = async (goal: string, signal: AbortSignal): Promise<DraftCourse[] | null> => {
+    const thread = await createThread("course", goal, null);
+    setAgentThread(thread.id);
+    const onAbort = () => stopRun(thread.id);
+    signal.addEventListener("abort", onAbort);
+    try {
+      await askAgent({ surface: "course", scope: { web: "auto" }, question: goal, threadId: thread.id });
+    } finally {
+      signal.removeEventListener("abort", onAbort);
+    }
+    if (signal.aborted) throw new Error("stopped");
+    const last = (await threadMessages(thread.id)).filter((m) => m.role === "tutor").at(-1);
+    const proposal = last?.proposals?.find((p) => p.kind === "course");
+    if (!last || !proposal || proposal.kind !== "course") return null;
+    const draft = draftFromAgent(proposal);
+    if (!draft) return null;
+    await setProposalOutcome(last.id, proposal.id, "approved").catch(() => undefined);
+    setSources((last.refs ?? []).flatMap((r) => (r.url ? [{ uri: r.url, title: r.title }] : [])));
+    setAgentSteps(last.steps ?? []);
+    return [draft];
+  };
+
+  /** Without the agent's proposal: Google Search for current, official material, then a drafted course with a level and hours. */
   const fromGoal = async (kernel: Kernel, goal: string, signal: AbortSignal) => {
     begin("search", "Searching the web");
     const research = await kernel.run(goalResearchTask(goal, today(), signal));
@@ -218,12 +270,14 @@ export function NewCourse() {
     setWork([]);
     setSources([]);
     setTrace(null);
+    setAgentThread(null);
+    setAgentSteps([]);
     setStep("working");
     const controller = new AbortController();
     abort.current = controller;
     try {
       const drafts =
-        input.kind === "goal" ? await fromGoal(kernel, input.goal, controller.signal) : input.kind === "links" ? await fromLinks(kernel, input.urls, input.note, controller.signal) : await parse(kernel, input.text, controller.signal, "Reading your syllabus");
+        input.kind === "goal" ? ((await fromAgent(input.goal, controller.signal)) ?? (await fromGoal(kernel, input.goal, controller.signal))) : input.kind === "links" ? await fromLinks(kernel, input.urls, input.note, controller.signal) : await parse(kernel, input.text, controller.signal, "Reading your syllabus");
       if (drafts === "queued") {
         setError("You are offline and this needs the cloud. Try again when you are back online.");
         return setStep("start");
@@ -352,6 +406,7 @@ export function NewCourse() {
             </span>
             <span className="text-small text-ink-2">{onDevice ? "On this device" : "In the cloud"}</span>
           </p>
+          {agentRun && <StepTrace live={agentRun.steps} />}
           <ol role="status" aria-live="polite" className="flex flex-col gap-2">
             {work.map((s) => (
               <li key={s.id} className="flex items-center gap-2 text-small">
@@ -376,6 +431,15 @@ export function NewCourse() {
             {trace && <ResultChip trace={trace} />}
           </div>
           {sources.length > 0 && <SourceList sources={sources} />}
+          {agentSteps.length > 0 && (
+            <details className="group max-w-[760px]">
+              <summary className="flex cursor-pointer list-none items-center gap-1.5 text-small text-ink-2 [&::-webkit-details-marker]:hidden">
+                <ChevronRight aria-hidden="true" className="size-3.5 transition-transform group-open:rotate-90" />
+                How it was researched
+              </summary>
+              <StepTrace steps={agentSteps} className="mt-2" />
+            </details>
+          )}
           {courses.map((course, ci) => (
             <CourseReview key={course.id} course={course} onChange={(next) => setCourses((all) => all.map((c, i) => (i === ci ? next : c)))} onRemove={() => setCourses((all) => all.filter((_, i) => i !== ci))} />
           ))}

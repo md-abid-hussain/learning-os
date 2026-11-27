@@ -183,6 +183,19 @@ export function goalToSyllabus(draft: GoalDraft): SyllabusDraft {
   return { courses: [{ title: draft.title, units: draft.units.map((u) => ({ title: u.title, topics: u.topics, dependsOn: u.dependsOn })), exams: [] }] };
 }
 
+/** A level in the learner's or the agent's own words, as one of the catalog's three. */
+export function toLevel(text: string | undefined): "beginner" | "intermediate" | "advanced" {
+  if (/advanced|expert|senior/i.test(text ?? "")) return "advanced";
+  if (/intermediate|some experience|mid/i.test(text ?? "")) return "intermediate";
+  return "beginner";
+}
+
+/** A course the study agent proposed (or a saved agent draft) as a review draft: one course, its units and topics, its level. */
+export function draftFromAgent(p: { title: string; goal: string; level: string; units: readonly { title: string; topics: readonly string[] }[] }): DraftCourse | null {
+  const [draft] = toDraftCourses({ courses: [{ title: p.title, units: p.units.slice(0, 30).map((u) => ({ title: u.title, topics: u.topics.slice(0, 40), dependsOn: [] })), exams: [] }] }, { text: p.goal || p.title, today: new Date().toISOString().slice(0, 10) });
+  return draft ? { ...draft, exams: [], level: toLevel(p.level) } : null;
+}
+
 /** Roughly four characters to a token, as the Kernel counts when it routes. */
 export const estimateTokens = (text: string): number => Math.ceil(text.length / 4);
 

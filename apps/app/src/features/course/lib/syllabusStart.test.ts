@@ -49,3 +49,14 @@ describe("tasks", () => {
     expect(s.courses[0]).toMatchObject({ title: "Games", units: [{ title: "A", topics: ["x"], dependsOn: [] }], exams: [] });
   });
 });
+
+describe("a course from the study agent", () => {
+  it("becomes one review draft with a catalog level", async () => {
+    const { draftFromAgent, toLevel } = await import("./syllabus");
+    expect(toLevel("Intermediate (some C++)")).toBe("intermediate");
+    expect(toLevel("expert")).toBe("advanced");
+    expect(toLevel("my own words")).toBe("beginner");
+    const d = draftFromAgent({ title: "Games", goal: "make a game", level: "beginner", units: [{ title: "Basics", topics: ["Loop", "Input"] }] });
+    expect(d).toMatchObject({ title: "Games", level: "beginner", exams: [], units: [{ title: "Basics", topics: [{ title: "Loop" }, { title: "Input" }] }] });
+  });
+});

@@ -8,6 +8,9 @@ import { ThemeProvider } from "@/lib/theme";
 
 const enqueue = vi.fn(async (j: unknown) => j);
 const kernelRun = vi.fn();
+/** The study agent: by default it answers without a proposal (so the goal falls back to search and draft). */
+const agentReply = vi.fn(async (_threadId: string) => undefined as unknown);
+vi.mock("@/agent/ask", () => ({ askAgent: vi.fn(async (o: { threadId: string }) => (await agentReply(o.threadId), { threadId: o.threadId })) }));
 vi.mock("@/jobs/runtime", () => ({ getJobs: () => ({ enqueue }) }));
 vi.mock("@/kernel/runtime", () => ({
   trackedKernel: () => ({ run: kernelRun }),
@@ -60,7 +63,8 @@ async function readAsSyllabus() {
 beforeEach(async () => {
   enqueue.mockClear();
   kernelRun.mockReset();
-  await Promise.all([db.courses.clear(), db.kv.clear()]);
+  agentReply.mockReset();
+  await Promise.all([db.courses.clear(), db.kv.clear(), db.threads.clear(), db.messages.clear()]);
 });
 
 describe("syllabus to course", () => {
@@ -161,10 +165,51 @@ describe("the course language", () => {
   });
 });
 
+describe("from the study agent", () => {
+  it("a goal goes to the agent; its proposed course opens in review with the pages it read, and nothing is saved yet", async () => {
+    const { appendMessage } = await import("@/agent/history");
+    agentReply.mockImplementationOnce(async (threadId: string) =>
+      appendMessage(threadId, {
+        role: "tutor",
+        text: "",
+        refs: [{ label: "W1", title: "Unreal networking", url: "https://dev.epicgames.com/documentation/networking" }],
+        proposals: [{ id: "p1", kind: "course", outcome: "pending", title: "Multiplayer in UE 5.8", goal: "multiplayer game", level: "Intermediate", units: [{ title: "Replication", topics: ["Actors", "RPCs"] }], draftId: "d1" }],
+      }),
+    );
+    renderIt();
+    await userEvent.type(screen.getByRole("textbox"), "I want to build a multiplayer game in Unreal Engine 5.8");
+    await userEvent.click(screen.getByRole("button", { name: "Make course" }));
+    await screen.findByText(/Found 1 course and 1 unit/);
+    expect(kernelRun).not.toHaveBeenCalled();
+    expect(screen.getByRole("link", { name: /Unreal networking/ })).toBeTruthy();
+    expect((screen.getByLabelText("Level") as HTMLSelectElement).value).toBe("intermediate");
+    expect(await db.courses.count()).toBe(0);
+    const [message] = (await db.messages.toArray()).filter((m) => m.role === "tutor");
+    expect(message!.proposals![0]!.outcome).toBe("approved");
+  });
+
+  it("a draft the agent made elsewhere opens straight in review", async () => {
+    const { saveCourseDraft } = await import("@/agent/courseDraft");
+    await saveCourseDraft({ id: "dabc", title: "Statistics for data science", goal: "statistics", level: "beginner", units: [{ title: "Distributions", topics: ["Normal"] }, { title: "Tests", topics: [] }], citations: [], createdAt: 1 });
+    render(
+      <ThemeProvider>
+        <MotionProvider initial="off">
+          <MemoryRouter initialEntries={["/course/new?draft=dabc"]}>
+            <Routes>
+              <Route path="/course/new" element={<NewCourse />} />
+            </Routes>
+          </MemoryRouter>
+        </MotionProvider>
+      </ThemeProvider>,
+    );
+    await screen.findByText(/Found 1 course and 2 units/);
+  });
+});
+
 describe("from a goal or a link", () => {
   const done = (text: string, extra: Record<string, unknown> = {}) => ({ status: "done", text, trace: { target: "cloud", kind: "web.search" }, ...extra });
 
-  it("a goal is searched on the web, drafted with a level and hours, and the pages it rests on are shown", async () => {
+  it("without a proposal from the agent, a goal is searched on the web, drafted with a level and hours, and the pages it rests on are shown", async () => {
     const kernel = await import("@learning-os/kernel");
     kernelRun.mockResolvedValueOnce(done("Stages: networking basics, replication...", { groundingSources: [{ uri: "https://dev.epicgames.com/documentation/unreal-engine/networking", title: "Networking overview" }, { uri: "javascript:alert(1)" }] }));
     vi.mocked(kernel.runStructured).mockResolvedValueOnce({
