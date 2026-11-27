@@ -145,7 +145,7 @@ export function mergeWorkValue(key: string, account: string, guest: string): str
     const room = Math.max(0, MAX_STROKES - a.strokes.length);
     return serializeDrawing({ ...a, strokes: [...a.strokes, ...g.strokes.slice(0, room).map((stroke, i) => ({ ...stroke, id: first + i }))] });
   }
-  if (key.includes(".ink.")) return a ? account : guest; // a drawing that cannot be read is replaced by the one that can
+  if (key.startsWith("learningOs.ink.")) return a ? account : guest; // a drawing that cannot be read is replaced by the one that can
   return `${account}
 
 ${guest}`;
@@ -158,8 +158,12 @@ export function moveGuestWorkKeys(guestUid: string, uid: string): number {
     const value = localStorage.getItem(key);
     const target = rekeyed(key, guestUid, uid);
     if (value === null || target === null) continue;
-    const existing = localStorage.getItem(target);
-    localStorage.setItem(target, existing === null ? value : mergeWorkValue(key, existing, value));
+    try {
+      const existing = localStorage.getItem(target);
+      localStorage.setItem(target, existing === null ? value : mergeWorkValue(key, existing, value));
+    } catch {
+      continue; // storage is full: the guest's key stays where it is, and the rest are still tried
+    }
     localStorage.removeItem(key);
     moved += 1;
   }

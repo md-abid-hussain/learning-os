@@ -512,6 +512,27 @@ describe("a guest whose only work is outside the main tables", () => {
   });
 });
 
+describe("a full storage while moving drafts", () => {
+  it("keeps the guest's key when it cannot be written, and still moves the others", () => {
+    localStorage.clear();
+    localStorage.setItem("learningOs.teachback.v2.g-full.pk.c1", "one");
+    localStorage.setItem("learningOs.teachback.v2.g-full.pk.c2", "two");
+    const original = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k: string, v: string) {
+      if (k.endsWith("acct-full.pk.c1")) throw new DOMException("full", "QuotaExceededError");
+      return original.call(this, k, v);
+    };
+    try {
+      expect(moveGuestWorkKeys("g-full", "acct-full")).toBe(1);
+    } finally {
+      Storage.prototype.setItem = original;
+    }
+    expect(localStorage.getItem("learningOs.teachback.v2.g-full.pk.c1")).toBe("one"); // not lost
+    expect(localStorage.getItem("learningOs.teachback.v2.acct-full.pk.c2")).toBe("two");
+    localStorage.clear();
+  });
+});
+
 describe("Yes also brings the guest's saved audio and drafts", () => {
   async function guestWithAudio(guestName: string, guestUid: string) {
     const guest = new LearningOsDB(guestName);
