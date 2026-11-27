@@ -96,8 +96,9 @@ export function createUnitBuildHandler(deps: UnitBuildDeps = defaultUnitBuildDep
     if (!course || !unit) return "gone";
     await updateUnit(courseId, unitId, { status: "building", error: undefined });
     try {
-      ctx.report({ done: 0, total: 4, label: "writing the study brief" });
       let brief = (await db.kv.get(briefKey(courseId, unitId)))?.value as string | undefined;
+      // A retry after a pause (the cloud was busy) keeps the brief and the builder's checkpoint: say it picks up, not that it starts over.
+      ctx.report(brief ? { done: 1, total: 4, label: "picking up where it stopped" } : { done: 0, total: 4, label: "writing the study brief" });
       if (!brief) {
         brief = await deps.brief(course, unit, course.buildPrefs.enrichWithWeb, ctx.signal);
         await db.kv.put({ key: briefKey(courseId, unitId), value: brief, updatedAt: Date.now() });

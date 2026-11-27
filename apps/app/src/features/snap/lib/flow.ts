@@ -1,7 +1,7 @@
 import { KernelError, runStructured, type DoneResult, type Kernel, type RejectCode, type Task, type Trace } from "@learning-os/kernel";
 import { VerifyReplySchema, lastCodeNumber, numbersMatch, parseNumber, reconcileWithSandbox } from "@learning-os/pack-builder";
 import { isEnglish } from "@/kernel/tutor/tutorTasks";
-import { detectLanguage, languageName } from "@/lib/language";
+import { detectConfidently, languageName } from "@/lib/language";
 import { fallbackHint, stateFinalAnswer } from "./leak";
 import { MAX_HINTS, buildRead, buildSnapHint, buildSolve, buildVerify, type BuiltPrompt } from "./prompts";
 
@@ -30,8 +30,8 @@ const task = (kind: Task["kind"], built: BuiltPrompt, extra: Partial<Task> = {})
  * text with no clear language are left exactly as they were.
  */
 export function inQuestionsLanguage(base: Task, question: string): Task {
-  const language = detectLanguage(question);
-  if (isEnglish(language)) return base;
+  const language = detectConfidently(question);
+  if (!language || isEnglish(language)) return base;
   return { ...base, needs: [...new Set([...(base.needs ?? []), "non-english" as const])], parts: [...base.parts, { type: "text", text: `Write the answer in ${languageName(language)}, the language of the question.` }] };
 }
 

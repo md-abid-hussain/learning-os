@@ -238,4 +238,16 @@ describe("useTutor verdicts (hook level)", () => {
     expect(runTask.mock.calls[1]![0].system).toContain("Write your whole answer in Hindi");
     hook.unmount();
   });
+
+  it("keeps the course's language for a formula-heavy line that only looks like another language", async () => {
+    runTask.mockResolvedValue(done(REPLY));
+    await db.courses.put({ id: "c-de", title: "Schaltungsanalyse", tone: "indigo", unitIndex: 1, unitCount: 1, unitTitle: "U", cardsDue: 0, weakConcepts: [], updatedAt: 1, course: { id: "c-de", title: "Schaltungsanalyse", language: "de", units: [], exams: [], buildPrefs: { where: "cloud", auto: true, enrichWithWeb: false }, createdAt: 1, updatedAt: 1 } } as never);
+    const hook = renderHook(() => useTutor("c-de"));
+    await waitFor(() => expect(hook.result.current.modeReady).toBe(true));
+    // "x = 5 i y = 3 w tym" was read as Polish, and the answer came back in Polish in a German course.
+    await act(async () => hook.result.current.send("x = 5 i y = 3 w tym U = 12 V I = 3 A"));
+    await waitFor(() => expect(runTask).toHaveBeenCalledTimes(1));
+    expect(runTask.mock.calls[0]![0].system).toContain("Write your whole answer in German");
+    hook.unmount();
+  });
 });

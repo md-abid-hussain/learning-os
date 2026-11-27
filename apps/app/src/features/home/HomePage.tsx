@@ -154,7 +154,7 @@ export function Component() {
             <SpotlightCard className={"flex h-full flex-col gap-3" + (suggestions.length > 0 ? " min-h-[220px]" : "")}>
               <div className="text-small tracking-[0.04em] text-ink-2">SUGGESTED FOR YOU</div>
               {suggestions.length === 0 ? (
-                <p className="text-ink-2">Nothing yet. Set an exam date on a course to get suggestions.</p>
+                <p className="text-ink-2">{next?.daysToExam !== undefined ? "Nothing yet. Suggestions appear as you study and as the exam gets closer." : "Nothing yet. Set an exam date on a course to get suggestions."}</p>
               ) : (
                 suggestions.map((s) => (
                   <button
