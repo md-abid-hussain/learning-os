@@ -5,7 +5,7 @@ import { BASE_DB, activeDbName, dbNameFor, dbNameForUid, deviceOwner, setDeviceO
 import { learnerStorage } from "@/features/study/lib/store";
 import { personalWorkspaceId, stateDocId } from "@learning-os/schema";
 import { sampleIds } from "@/data/seed";
-import { ensureAccountToken, guestHasWork, reconcileDevice, takeJustCopied } from "./accounts";
+import { ensureAccountToken, guestHasWork, guestWorkKeys, moveGuestWorkKeys, reconcileDevice, takeJustCopied } from "./accounts";
 
 const event = (packId: string, id: string) => ({ id, ts: 1, device: "d", packId, conceptId: "c", type: "explained", v: 1 }) as never;
 
@@ -440,5 +440,81 @@ describe("whether a guest has anything to bring", () => {
     db.close();
     expect(await guestHasWork(db, "g-closed")).toBe(true);
     await db.delete();
+  });
+});
+
+describe("a guest whose only work is outside the main tables", () => {
+  it("counts a build, a running job, a saved audio overview and a teach-back draft or drawing", async () => {
+    const db = new LearningOsDB("t-guest-out");
+    await db.courses.put({ id: [...sampleIds().courses][0]!, title: "Sample", tone: "device", unitIndex: 1, unitCount: 1, unitTitle: "U", cardsDue: 0, weakConcepts: [], updatedAt: 1 } as never);
+    await db.kv.put({ key: "seed.packs.v1", value: true, updatedAt: 1 } as never);
+    localStorage.clear();
+    expect(await guestHasWork(db, "g-out")).toBe(false);
+
+    await db.jobs.put({ id: "j1", state: "running", kind: "x", parentId: null, updatedAt: 1 } as never);
+    expect(await guestHasWork(db, "g-out")).toBe(true);
+    await db.jobs.put({ id: "j1", state: "done", kind: "x", parentId: null, updatedAt: 1 } as never);
+    expect(await guestHasWork(db, "g-out")).toBe(false); // a finished job is not work in progress
+
+    await db.builds.put({ buildId: "b1" } as never);
+    expect(await guestHasWork(db, "g-out")).toBe(true);
+    await db.builds.clear();
+
+    localStorage.setItem("learningOs.teachback.v2.g-out.pk.c1", "my draft");
+    expect(guestWorkKeys("g-out")).toEqual(["learningOs.teachback.v2.g-out.pk.c1"]);
+    expect(await guestHasWork(db, "g-out")).toBe(true);
+    localStorage.clear();
+    localStorage.setItem("los.readerLevel.g-out.level", "deep"); // a preference, not work
+    expect(await guestHasWork(db, "g-out")).toBe(false);
+
+    const audio = new Dexie(`${db.name}-audio`);
+    audio.version(1).stores({ lessons: "key", files: "key" });
+    await audio.table("lessons").put({ key: "k1" });
+    audio.close();
+    expect(await guestHasWork(db, "g-out")).toBe(true);
+    await Dexie.delete(`${db.name}-audio`);
+    await db.delete();
+    localStorage.clear();
+  });
+
+  it("moves drafts and drawings to the account's keys, and does not overwrite one the account already has", () => {
+    localStorage.clear();
+    localStorage.setItem("learningOs.ink.v2.g-mv.pk.q1", "guest drawing");
+    localStorage.setItem("learningOs.ink.v2.g-mv.pk.q2", "guest drawing 2");
+    localStorage.setItem("learningOs.ink.v2.acct-mv.pk.q2", "account drawing");
+    expect(moveGuestWorkKeys("g-mv", "acct-mv")).toBe(2);
+    expect(localStorage.getItem("learningOs.ink.v2.acct-mv.pk.q1")).toBe("guest drawing");
+    expect(localStorage.getItem("learningOs.ink.v2.acct-mv.pk.q2")).toBe("account drawing");
+    expect(guestWorkKeys("g-mv")).toEqual([]);
+    localStorage.clear();
+  });
+});
+
+describe("Yes also brings the guest's saved audio and drafts", () => {
+  it("copies the audio overview and re-files the draft under the account", async () => {
+    localStorage.clear();
+    const guestName = "t-guest-yes";
+    const guest = new LearningOsDB(guestName);
+    setDeviceOwner({ uid: "g-yes", guest: true }, guestName);
+    await guest.notes.put({ id: "n-yes", source: "highlight", text: "", quote: "kept", createdAt: 1, updatedAt: 1 });
+    const audio = new Dexie(`${guestName}-audio`);
+    audio.version(1).stores({ lessons: "key, [workspaceId+packId]", files: "key" });
+    await audio.table("lessons").put({ key: "w~p~l1", workspaceId: "w", packId: "p", lessonId: "l1" });
+    await audio.table("files").put({ key: "w~p~l1", file: new Uint8Array([1, 2, 3]) });
+    audio.close();
+    localStorage.setItem("learningOs.teachback.v2.g-yes.pk.c1", "draft text");
+
+    const result = await reconcileDevice({ uid: "acct-yes", isAnonymous: false }, guest);
+    expect(result).toEqual({ change: "switched", copied: true });
+    const target = new Dexie(`${dbNameFor("acct-yes")}-audio`);
+    await target.open();
+    expect(await target.table("lessons").count()).toBe(1);
+    expect(Array.from((await target.table("files").get("w~p~l1")).file as Uint8Array)).toEqual([1, 2, 3]);
+    target.close();
+    expect(localStorage.getItem("learningOs.teachback.v2.acct-yes.pk.c1")).toBe("draft text");
+    await Dexie.delete(`${dbNameFor("acct-yes")}-audio`);
+    await new LearningOsDB(dbNameFor("acct-yes")).delete();
+    await learnerStorage("acct-yes").db.delete();
+    localStorage.clear();
   });
 });
