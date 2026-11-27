@@ -2,7 +2,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils";
 
-export const chipVariants = cva("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-small font-medium", {
+export const chipVariants = cva("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-caption font-medium leading-5", {
   variants: {
     tone: {
       neutral: "bg-surface-2 text-ink",

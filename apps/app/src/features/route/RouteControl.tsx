@@ -45,7 +45,7 @@ export function RouteBeam({ state }: { state: RouteState }) {
 export function RouteControl() {
   const { state, label, runtime } = useRoute();
   const [open, setOpen] = useState(false);
-  const detail = state.detail ? <span className="hidden font-mono text-mono font-normal min-[1180px]:inline">{state.detail}</span> : null;
+  const detail = state.detail ? <span className="hidden font-normal tabular-nums min-[1180px]:inline">{state.detail}</span> : null;
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger

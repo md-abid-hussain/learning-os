@@ -6,8 +6,6 @@ import { useCourses } from "@/data/hooks";
 import { primaryNav } from "./nav";
 import { ProductMark, Wordmark } from "./ProductMark";
 
-const toneDot = { device: "bg-device", cloud: "bg-cloud", warn: "bg-warn" } as const;
-
 /** The course a path belongs to (`/course/:id` and anything under it), or null. Exactly one course item is active at a time. */
 export function courseOfPath(pathname: string): string | null {
   const match = /^\/course\/([^/?#]+)/.exec(pathname);
@@ -19,80 +17,94 @@ export function courseOfPath(pathname: string): string | null {
   }
 }
 
-const item = "flex h-11 items-center gap-3 rounded-[10px] px-3.5 text-body text-ink-2 transition-colors hover:bg-surface-2/60 hover:text-ink";
-const active = "bg-surface-2 font-semibold text-ink hover:bg-surface-2";
+/* Nov 28 redesign §12: a dense tool sidebar. 14 px labels, 36 px rows, and the active row is "highlighted" with the marker. */
+const item = "relative flex h-9 items-center gap-2.5 rounded-control px-2.5 text-small font-medium text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink";
+const active = "bg-mark-soft text-ink shadow-[inset_3px_0_0_var(--mark)] hover:bg-mark-soft";
 
-/** Left rail: icons only from 768 px, with labels from 1280 px (design-direction §4). Hidden on phones, where the bottom bar takes over. */
+/** Left rail: icons only from 768 px, with labels from 1280 px. Hidden on phones, where the bottom bar takes over. */
 export function Rail() {
   const courses = useCourses() ?? [];
   const current = courseOfPath(useLocation().pathname);
   return (
     <nav
       aria-label="Main"
-      className="touch-44 sticky top-0 hidden h-dvh shrink-0 flex-col gap-1.5 border-r border-line bg-paper px-3 py-6 sm:flex min-[1280px]:px-4"
+      className="touch-44 sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-line bg-paper px-2.5 pb-4 pt-4 sm:flex min-[1280px]:px-3"
       style={{ width: "var(--rail-w)" }}
     >
-      <NavLink to="/" className="mb-5 flex items-center gap-2.5 px-2.5 min-[1280px]:px-3.5" aria-label="Learning OS home">
+      <NavLink to="/" className="mb-5 flex h-9 items-center gap-2.5 rounded-control px-1.5 max-[1279px]:justify-center" aria-label="Learning OS home">
         <ProductMark />
         <Wordmark className="hidden min-[1280px]:inline-flex" />
       </NavLink>
-      {primaryNav.map(({ to, label, icon: Icon, end }) => (
-        <NavLink
-          key={to}
-          to={to}
-          end={end}
-          viewTransition
-          title={label}
-          className={({ isActive }) =>
-            cn(item, "max-[1279px]:justify-center max-[1279px]:px-0", isActive && active)
-          }
-        >
-          <Icon aria-hidden="true" className="size-5 shrink-0" />
-          <span className="hidden min-[1280px]:inline">{label}</span>
-          <span className="sr-only min-[1280px]:hidden">{label}</span>
-        </NavLink>
-      ))}
-
-      <div className="mt-7 hidden min-[1280px]:block">
-        <div className="px-3.5 pb-1 text-caption font-medium tracking-[0.06em] text-ink-2">COURSES</div>
-        <ul className="flex flex-col gap-1.5">
-          {courses.map((c) => {
-            const on = c.id === current;
-            return (
-              <li key={c.id}>
-                <Link to={`/course/${encodeURIComponent(c.id)}`} viewTransition aria-current={on ? "page" : undefined} className={cn(item, on && active)}>
-                  <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", toneDot[c.tone])} />
-                  <span className="truncate">{withoutModelTier(c.title)}</span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+      <div className="flex flex-col gap-0.5">
+        {primaryNav.map(({ to, label, icon: Icon, end }) => (
+          <NavLink
+            key={to}
+            to={to}
+            end={end}
+            viewTransition
+            title={label}
+            className={({ isActive }) => cn(item, "max-[1279px]:justify-center max-[1279px]:px-0", isActive && active)}
+          >
+            <Icon aria-hidden="true" className="size-[18px] shrink-0" strokeWidth={1.75} />
+            <span className="hidden min-[1280px]:inline">{label}</span>
+            <span className="sr-only min-[1280px]:hidden">{label}</span>
+          </NavLink>
+        ))}
       </div>
 
+      {courses.length > 0 && (
+        <div className="mt-6 hidden min-h-0 flex-col min-[1280px]:flex">
+          <div className="flex items-center justify-between px-2.5 pb-1.5">
+            <span className="text-caption font-semibold text-ink-2">Courses</span>
+            <Link to="/course/new" className="rounded-[6px] px-1.5 text-caption font-medium text-ink-2 hover:bg-surface-2 hover:text-ink">
+              New
+            </Link>
+          </div>
+          <ul className="flex min-h-0 flex-col gap-0.5 overflow-y-auto">
+            {courses.map((c) => {
+              const on = c.id === current;
+              const title = withoutModelTier(c.title);
+              return (
+                <li key={c.id}>
+                  <Link to={`/course/${encodeURIComponent(c.id)}`} viewTransition aria-current={on ? "page" : undefined} className={cn(item, on && active)}>
+                    <span aria-hidden="true" className="grid size-5 shrink-0 place-items-center rounded-[5px] bg-surface-2 text-[11px] font-semibold text-ink-2">
+                      {title.trim().charAt(0).toUpperCase() || "·"}
+                    </span>
+                    <span className="truncate">{title}</span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+
       <div className="flex-1" />
-      <DeviceStatusCard />
+      <DeviceStatus />
     </nav>
   );
 }
 
 const deviceCopy = {
-  ready: { text: "Ready on this device", tone: "text-device" },
-  downloadable: { text: "Not set up yet", tone: "text-ink" },
-  downloading: { text: "Setting up…", tone: "text-device" },
-  unsupported: { text: "Cloud only in this browser", tone: "text-ink-2" },
-  checking: { text: "Checking…", tone: "text-ink-2" },
+  ready: { text: "Ready on this device", dot: "bg-device" },
+  downloadable: { text: "Not set up yet", dot: "bg-ink-2" },
+  downloading: { text: "Setting up", dot: "bg-device" },
+  unsupported: { text: "Cloud only in this browser", dot: "bg-cloud" },
+  checking: { text: "Checking", dot: "bg-ink-2" },
 } as const;
 
-/** What offline tutoring is right now, from the Kernel runtime: it opens the same sheet as the route control. */
-function DeviceStatusCard() {
+/** What offline tutoring is right now, from the Kernel runtime: one quiet line, not a card. */
+function DeviceStatus() {
   const { device, downloadProgress } = useRuntime();
   const copy = deviceCopy[device];
   return (
-    <div className="hidden rounded-card border border-line bg-surface p-3.5 min-[1280px]:block">
-      <div className="text-small text-ink-2">Offline tutoring</div>
-      <div className={cn("mt-1 text-body font-semibold", copy.tone)}>
-        {device === "downloading" ? `Setting up ${Math.round(downloadProgress * 100)}%` : copy.text}
+    <div className="hidden items-start gap-2.5 rounded-control px-2.5 py-2 min-[1280px]:flex">
+      <span aria-hidden="true" className={cn("mt-1.5 size-2 shrink-0 rounded-full", copy.dot)} />
+      <div className="min-w-0">
+        <div className="text-caption text-ink-2">Offline tutoring</div>
+        <div className="text-small font-medium text-ink">
+          {device === "downloading" ? `Setting up, ${Math.round(downloadProgress * 100)}%` : copy.text}
+        </div>
       </div>
     </div>
   );

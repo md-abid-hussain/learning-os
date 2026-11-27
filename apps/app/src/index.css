@@ -2,19 +2,22 @@
 @import "tw-animate-css";
 @import "@fontsource-variable/geist";
 @import "@fontsource-variable/geist-mono";
-@import "@fontsource/instrument-serif/400.css";
-@import "@fontsource/instrument-serif/400-italic.css";
+@import "@fontsource-variable/literata";
+@import "@fontsource-variable/literata/wght-italic.css";
 
 @custom-variant dark (&:is(.dark *));
 
-/* Tokens: docs/redesign/design-direction.md §3 to §5. Keep in step with src/tokens.ts (tokens.test.ts checks). */
+/* Tokens: docs/redesign/design-direction.md §3 to §5 and the Nov 28 redesign (§12). Keep in step with src/tokens.ts (tokens.test.ts checks). */
 :root {
-  --paper: #F7F6F2;
+  --paper: #F5F6F8;
   --surface: #FFFFFF;
-  --surface-2: #EFEDE7;
-  --ink: #0E1116;
-  --ink-2: #4B5463;
-  --line: #DDDAD1;
+  --surface-2: #ECEEF2;
+  --ink: #161A2B;
+  --ink-2: #535B70;
+  --line: #DEE1E8;
+  /* The highlighter: the one bold colour. A fill under ink text (active, selected, cited), never a text colour. */
+  --mark: #FFE45C;
+  --mark-soft: #FFF5BF;
   --device: #0F766E;
   --device-soft: #D9F2EE;
   --cloud: #4338CA;
@@ -25,9 +28,9 @@
   --warn: #B45309;
   --danger: #B42318;
   --offline: #4B5463;
-  --offline-soft: #EFEDE7;
-  --shadow-1: 0 1px 2px rgb(14 17 22 / 0.06);
-  --shadow-2: 0 12px 40px rgb(14 17 22 / 0.10);
+  --offline-soft: #ECEEF2;
+  --shadow-1: 0 1px 0 rgb(22 26 43 / 0.04);
+  --shadow-2: 0 16px 48px rgb(22 26 43 / 0.14), 0 2px 6px rgb(22 26 43 / 0.06);
   --dur-fast: 120ms;
   --dur-base: 200ms;
   --dur-slow: 320ms;
@@ -37,12 +40,14 @@
   --topbar-h: 64px;
 }
 .dark {
-  --paper: #0B0D12;
-  --surface: #141821;
-  --surface-2: #1B2030;
-  --ink: #ECEEF3;
-  --ink-2: #A8B0C0;
-  --line: #2A3144;
+  --paper: #0E1018;
+  --surface: #161926;
+  --surface-2: #1F2333;
+  --ink: #E9EBF2;
+  --ink-2: #A3A9BC;
+  --line: #2B3044;
+  --mark: #F2D64B;
+  --mark-soft: #3A3417;
   --device: #2DD4BF;
   --device-soft: #0F2E2B;
   --cloud: #A5B4FC;
@@ -52,11 +57,11 @@
   --warn: #FBBF24;
   --danger: #F87171;
   --offline: #A8B0C0;
-  --offline-soft: #1B2030;
-  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
+  --offline-soft: #1F2333;
+  --shadow-1: 0 1px 0 rgb(0 0 0 / 0.3);
   --shadow-2: 0 12px 40px rgb(0 0 0 / 0.5);
 }
-@media (min-width: 1280px) { :root { --rail-w: 232px; } }
+@media (min-width: 1280px) { :root { --rail-w: 240px; } }
 
 @theme inline {
   --color-paper: var(--paper);
@@ -74,6 +79,8 @@
   --color-danger: var(--danger);
   --color-offline: var(--offline);
   --color-offline-soft: var(--offline-soft);
+  --color-mark: var(--mark);
+  --color-mark-soft: var(--mark-soft);
   /* shadcn semantic names map onto the Ink and Signal tokens, so shadcn components inherit the look */
   --color-background: var(--paper);
   --color-foreground: var(--ink);
@@ -92,19 +99,22 @@
   --color-destructive: var(--danger);
   --color-border: var(--line);
   --color-input: var(--line);
-  --color-ring: var(--cloud);
+  --color-ring: var(--ink);
 
   --font-sans: "Geist Variable", system-ui, sans-serif;
-  --font-serif: "Instrument Serif", Georgia, serif;
+  /* Headings: the display serif is gone (Nov 28 redesign). `font-serif` now means "heading": Geist, semibold, tight (see the base rule below). */
+  --font-serif: "Geist Variable", system-ui, sans-serif;
+  /* Long reading text (lessons, answers, notes): Literata, a face made for reading on screens. */
+  --font-reading: "Literata Variable", Georgia, serif;
   --font-mono: "Geist Mono Variable", ui-monospace, monospace;
 
   --radius-control: 8px;
-  --radius-card: 14px;
-  --radius-sheet: 24px;
+  --radius-card: 12px;
+  --radius-sheet: 16px;
   --shadow-float: var(--shadow-2);
   --shadow-card: var(--shadow-1);
 
-  /* Type scale (design-direction §4) */
+  /* Type scale (redesign §12): a 1.25 modular scale from 16 px. Page titles are 30 px, not 56. */
   --text-caption: 12px;
   --text-caption--line-height: 16px;
   --text-small: 14px;
@@ -113,12 +123,14 @@
   --text-body--line-height: 24px;
   --text-mono: 13px;
   --text-mono--line-height: 20px;
-  --text-h3: 28px;
-  --text-h3--line-height: 32px;
-  --text-h2: 40px;
-  --text-h2--line-height: 44px;
-  --text-h1: 56px;
-  --text-h1--line-height: 60px;
+  --text-reading: 17px;
+  --text-reading--line-height: 28px;
+  --text-h3: 20px;
+  --text-h3--line-height: 26px;
+  --text-h2: 24px;
+  --text-h2--line-height: 30px;
+  --text-h1: 30px;
+  --text-h1--line-height: 36px;
 }
 
 @layer base {
@@ -136,9 +148,25 @@
     -webkit-font-smoothing: antialiased;
   }
   :focus-visible {
-    outline: 2px solid var(--cloud);
+    outline: 2px solid var(--ink);
     outline-offset: 2px;
     border-radius: 6px;
+  }
+  ::selection { background: var(--mark); color: #161A2B; }
+  /* `font-serif` is the heading style now: semibold Geist with tight tracking. An explicit weight utility still wins. */
+  .font-serif { font-weight: 600; letter-spacing: -0.02em; }
+  .font-reading { font-feature-settings: "kern", "liga", "onum" 0; }
+}
+
+/*
+ * No all-caps eyebrow labels (redesign §12): the uppercase + tracked label pattern above sections is a template tell.
+ * Until each screen drops its classes, they render as a sentence-case small label. Two classes beat the single utility.
+ */
+@layer utilities {
+  .uppercase:is(.tracking-wide, .tracking-wider, .tracking-widest, [class*="tracking-[0."]) {
+    text-transform: none;
+    letter-spacing: 0;
+    font-weight: 600;
   }
 }
 
@@ -189,9 +217,9 @@ html body[data-scroll-locked] {
 
 /* A highlight saved from Learn, painted by the CSS Custom Highlight API so the reader's markup is untouched. */
 ::highlight(learn-highlight) {
-  background-color: var(--device-soft);
+  background-color: var(--mark-soft);
   color: var(--ink);
-  text-decoration: underline 2px var(--device);
+  text-decoration: underline 2px var(--mark);
   text-underline-offset: 3px;
 }
 @media (forced-colors: active) {

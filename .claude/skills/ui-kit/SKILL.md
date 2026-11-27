@@ -5,7 +5,7 @@ description: How to build screens and add components in apps/app (Learning OS, "
 
 # ui-kit: building in `apps/app`
 
-Design source of truth: [design-direction.md](../../../docs/redesign/design-direction.md) (tokens, type, motion, route control, definition of done) and the mockups (Design artifact linked from [build-plan.md](../../../docs/redesign/build-plan.md)). This skill is the how-to.
+Design source of truth: [design-direction.md](../../../docs/redesign/design-direction.md) (tokens, type, motion, route control, definition of done). **Section 12 (the Nov 28 redesign) overrides the earlier sections: read it first.** and the mockups (Design artifact linked from [build-plan.md](../../../docs/redesign/build-plan.md)). This skill is the how-to.
 
 ## Add a route and a screen
 
@@ -24,7 +24,7 @@ Design source of truth: [design-direction.md](../../../docs/redesign/design-dire
 ## Tokens (never raw hex or ad-hoc px)
 
 Colours are Tailwind utilities from `src/index.css`: `bg-paper bg-surface bg-surface-2 text-ink text-ink-2 border-line`, routing colours `text-device bg-device-soft text-cloud bg-cloud-soft` (teal = device, indigo = cloud; always pair with an icon or label), states `text-success text-warn text-danger`. The gradient is `var(--signal)` (fill) or `.text-signal` (text). Primary buttons are ink, not colour.
-Type utilities: `text-caption text-small text-body text-mono text-h3 text-h2 text-h1`; `font-sans` (Geist), `font-serif` (Instrument Serif, one display line per screen), `font-mono` (Geist Mono: traces, ids, timings). Radii `rounded-control` (8) `rounded-card` (14) `rounded-sheet` (24); shadows `shadow-card` `shadow-float`. Spacing on the 4 px grid (Tailwind steps). Dark theme is the `.dark` class; token pairs and contrast are tested in `src/tokens.test.ts` (change `tokens.ts` and `index.css` together).
+The highlighter `bg-mark` / `bg-mark-soft` is the one bold colour: a fill under ink for active, selected or saved things, never a text colour. Type utilities: `text-caption text-small text-body text-h3 text-h2 text-h1` (30 px page title), headings `font-semibold` in sentence case; `font-sans` (Geist) for the interface, `font-reading` (Literata) for long lesson and answer text (the shared `Markdown` block already applies it), `font-mono` for code, ids, keys and timings only. `font-serif` is a legacy alias for the heading style: do not add it. No ALL-CAPS labels, no "A · B · C" meta strings, rows in one bordered panel instead of a card per item. Radii `rounded-control` (8) `rounded-card` (14) `rounded-sheet` (24); shadows `shadow-card` `shadow-float`. Spacing on the 4 px grid (Tailwind steps). Dark theme is the `.dark` class; token pairs and contrast are tested in `src/tokens.test.ts` (change `tokens.ts` and `index.css` together).
 
 ## Which component for which job
 
@@ -32,14 +32,14 @@ Type utilities: `text-caption text-small text-body text-mono text-h3 text-h2 tex
 |---|---|
 | Button, chip, sheet, route chip | `components/ui/` (`Button`, `Chip`, `Sheet*`, `RouteChip`) |
 | Dialog, tabs, command, popover, table, form, toast | shadcn: `npx shadcn@latest add <name>` (or the shadcn MCP), then restyle to tokens |
-| Enter animation, staggered lists | `<Reveal index={i}>` |
-| Hero word | `<GradientText>` (React Bits GradientText; one per app) |
+| Enter animation | `<Reveal>`: a plain fade, no rise, no stagger |
+| Hero word | Not used (redesign §12: one accented word is a template tell) |
 | Numbers that change (mastery, allowance, countdown) | `<CountUp value>` (React Bits CountUp) |
-| Cards with pointer glow | `<SpotlightCard>` (React Bits; give it flex and gap classes directly) |
+| Card | `<SpotlightCard>`: a plain bordered surface now, no glow (give it flex and gap classes directly) |
 | Omnibar input | `<OmnibarInput>` (Aceternity Placeholders and Vanish Input) |
-| Primary call to action | `<HoverBorderGradient>` (Aceternity) |
+| Primary call to action | `<Button>` (ink). `HoverBorderGradient` is not used |
 | Work in progress label | `<ShinyText>` (React Bits) |
-| Hero background | `<AuroraBackdrop>` (React Bits Aurora, lazy, desktop only) |
+| Hero background | None. `AuroraBackdrop` is not used (gradient washes are a template tell) |
 | Streamed answer text | `<StreamText text>` inside `aria-live="polite"` |
 | Thinking state | `<ShimmerLines>` (not a spinner) |
 | Route beam | `<PulseBeam active tone>` (P8 composes the control) |

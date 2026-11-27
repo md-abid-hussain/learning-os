@@ -22,7 +22,7 @@ const PREFS: { value: RoutePref; label: string; hint: string }[] = [
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="flex flex-col gap-3 border-t border-line pt-5">
-      <h3 className="text-small font-medium uppercase tracking-wide text-ink-2">{title}</h3>
+      <h3 className="text-small font-semibold text-ink-2">{title}</h3>
       {children}
     </section>
   );
@@ -111,7 +111,7 @@ export function RouteSheet() {
 
       <section className="border-t border-line pt-5">
         <details className="group">
-          <summary className="flex cursor-pointer list-none items-center justify-between text-small font-medium uppercase tracking-wide text-ink-2 [&::-webkit-details-marker]:hidden">
+          <summary className="flex cursor-pointer list-none items-center justify-between text-small font-semibold text-ink-2 [&::-webkit-details-marker]:hidden">
             <span>Recent calls ({Math.min(20, runtime.traces.length)})</span>
             <ChevronDown aria-hidden="true" className="size-4 transition-transform group-open:rotate-180" />
           </summary>

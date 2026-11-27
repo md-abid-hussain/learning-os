@@ -3,12 +3,14 @@
  * index.css repeats these values as CSS variables; tokens.test.ts fails if the two drift apart.
  */
 export const light = {
-  paper: "#F7F6F2",
+  paper: "#F5F6F8",
   surface: "#FFFFFF",
-  surface2: "#EFEDE7",
-  ink: "#0E1116",
-  ink2: "#4B5463",
-  line: "#DDDAD1",
+  surface2: "#ECEEF2",
+  ink: "#161A2B",
+  ink2: "#535B70",
+  line: "#DEE1E8",
+  mark: "#FFE45C",
+  markSoft: "#FFF5BF",
   device: "#0F766E",
   deviceSoft: "#D9F2EE",
   cloud: "#4338CA",
@@ -19,12 +21,14 @@ export const light = {
 } as const;
 
 export const dark = {
-  paper: "#0B0D12",
-  surface: "#141821",
-  surface2: "#1B2030",
-  ink: "#ECEEF3",
-  ink2: "#A8B0C0",
-  line: "#2A3144",
+  paper: "#0E1018",
+  surface: "#161926",
+  surface2: "#1F2333",
+  ink: "#E9EBF2",
+  ink2: "#A3A9BC",
+  line: "#2B3044",
+  mark: "#F2D64B",
+  markSoft: "#3A3417",
   device: "#2DD4BF",
   deviceSoft: "#0F2E2B",
   cloud: "#A5B4FC",
@@ -60,3 +64,6 @@ export const textPairs: ReadonlyArray<readonly [fg: keyof TokenSet, bg: keyof To
   ["cloud", "cloudSoft"], ["cloud", "surface"], ["cloud", "paper"],
   ["success", "surface"], ["warn", "surface"], ["danger", "surface"],
 ];
+
+/** The highlighter is a fill under fixed dark ink (light and dark themes alike), never a text colour. */
+export const MARK_INK = "#161A2B";
