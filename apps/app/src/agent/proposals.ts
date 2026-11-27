@@ -55,7 +55,9 @@ export async function approveProposal(proposal: Proposal, refs: readonly AgentRe
     case "build": {
       const row = await db.courses.get(proposal.courseId);
       if (!row?.course) throw new Error("That course is no longer on this device.");
-      const units = row.course.units.filter((u) => proposal.unitIds.includes(u.id));
+      // The card may be approved long after it was made: a unit built or started since then is not built again.
+      const units = row.course.units.filter((u) => proposal.unitIds.includes(u.id) && u.status !== "ready" && u.status !== "building" && u.status !== "queued");
+      if (units.length === 0) throw new Error("Those units are already built or building.");
       const now = Date.now();
       for (const unit of units) await startUnitBuild(row.id, row.title, unit, now);
       return { done: `Building ${units.length === 1 ? "1 unit" : `${units.length} units`}`, navigate: `/course/${row.id}` };

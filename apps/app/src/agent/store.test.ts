@@ -55,6 +55,11 @@ describe("agent history", () => {
     await setProposalOutcome(m.id, "p1", "dismissed", {}, db, 20);
     expect((await db.messages.get(m.id))?.proposals?.[0]).toMatchObject({ outcome: "dismissed", decidedAt: 20 });
 
+    // A long run's steps and refs are kept within the synced limits, so the message still syncs.
+    const many = await appendMessage(thread.id, { role: "tutor", text: "x", steps: Array.from({ length: 70 }, (_, i) => ({ tool: "t", label: `s${i}`, outcome: "ok" as const })), refs: Array.from({ length: 50 }, (_, i) => ({ label: `P${i + 1}`, title: "t" })) });
+    const { threadId: _m, ...manyBody } = (await db.messages.get(many.id))!;
+    expect(MessageSchema.safeParse(manyBody).success).toBe(true);
+
     await deleteThread(thread.id);
     expect(await threadMessages(thread.id)).toEqual([]);
     expect(await readSearchEntry(m.id)).toBeUndefined();
@@ -87,6 +92,16 @@ describe("approveProposal", () => {
     expect(done.navigate).toBe("/course/c-qa");
   });
 
+  it("does not build again a unit built or started since the card was made", async () => {
+    await db.courses.put({ id: "c-qa", title: "QA", tone: "cloud", unitIndex: 1, unitCount: 2, unitTitle: "A", cardsDue: 0, weakConcepts: [], updatedAt: 1, course: { id: "c-qa", title: "QA", units: [{ id: "u1", title: "A", order: 0, topics: [], status: "ready" }, { id: "u2", title: "B", order: 1, topics: [], status: "building" }, { id: "u3", title: "C", order: 2, topics: [], status: "outline" }], exams: [], buildPrefs: { where: "cloud", auto: false, enrichWithWeb: false }, createdAt: 1, updatedAt: 1 } });
+    const card = { id: "b1", kind: "build" as const, outcome: "pending" as const, courseId: "c-qa", courseTitle: "QA", unitTitles: [] };
+    await expect(approveProposal({ ...card, unitIds: ["u1", "u2"] }, [])).rejects.toThrow(/already built or building/);
+    expect(enqueue).not.toHaveBeenCalled();
+    await approveProposal({ ...card, unitIds: ["u1", "u3"] }, []);
+    expect(enqueue).toHaveBeenCalledTimes(1);
+    expect(enqueue.mock.calls[0]![0]).toMatchObject({ params: { unitId: "u3" } });
+  });
+
   it("drops library marks and keeps a note without web sources plain", () => {
     expect(noteMarkdown("A [P1].", [])).toBe("A.");
   });
@@ -107,5 +122,19 @@ describe("askAgent offline", () => {
     expect(rows[1]).toMatchObject({ text: "Water moves across a membrane [P1].", trace: { target: "device" }, steps: [{ tool: "device", label: "Answered on this device from 1 passage" }] });
     expect(runTask).toHaveBeenCalledWith(expect.objectContaining({ kind: "tutor.turn" }), expect.any(Function));
     expect(liveRun(thread.id)).toBeUndefined();
+  });
+
+  it("ends a run that throws with an error the learner can retry, never stuck busy", async () => {
+    runTask.mockRejectedValue(new Error("disk full"));
+    await db.sources.put({ id: "s1", kind: "note", title: "Biology", keyTerms: [], passageCount: 1, status: "ready", createdAt: 1 });
+    await db.passages.put({ id: "s1-0", sourceId: "s1", ord: 0, text: "Osmosis is the movement of water across a membrane.", tokens: 12 });
+    const thread = await createThread("library", "What is osmosis?");
+    const put = db.messages.put.bind(db.messages);
+    let calls = 0;
+    // The question saves; saving the answer fails.
+    const spy = vi.spyOn(db.messages, "put").mockImplementation(((...args: Parameters<typeof put>) => ((calls += 1) === 1 ? put(...args) : Promise.reject(new Error("quota")))) as typeof put);
+    await askAgent({ surface: "library", scope: { web: "auto" }, question: "What is osmosis?", threadId: thread.id });
+    spy.mockRestore();
+    expect(liveRun(thread.id)?.error).toMatch(/did not come through/);
   });
 });
