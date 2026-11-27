@@ -7,7 +7,7 @@ import { db } from "@/data/db";
 
 vi.mock("@/kernel/runtime", () => ({ getKernel: () => null, getModelRoutes: () => null, runTask: vi.fn() }));
 
-import { createUnitBuildHandler, discardUnitBuild, markUnitStopped, packIdFor } from "./build";
+import { createUnitBuildHandler, discardUnitBuild, markUnitStopped, packIdFor, unitOrigin } from "./build";
 import { savedBuild } from "./testing";
 import { SyllabusDraftSchema, buildRoadmap, lightSchema, syllabusJsonSchema, syllabusTask, toCourse, toDraftCourses, type SyllabusDraft } from "./syllabus";
 import { nextExamAt, rowFor, saveCourses, updateUnit } from "./store";
@@ -109,6 +109,14 @@ describe("unit.build", () => {
     expect(unit.status).toBe("failed");
     expect(unit.error).toMatch(/allowance/);
     expect((await db.kv.get("brief.c-operating-systems.u-processes"))?.value).toHaveLength(500);
+  });
+
+  it("marks a unit written from its syllabus brief as shareable content, and from the web when the learner turned that on", async () => {
+    const origins: unknown[] = [];
+    const capturing = { ...fakeBuilder(outcome({ built: { pack, checksum: "c" } })), start: async (req: { options: { origin?: unknown } }) => (origins.push(req.options.origin), outcome({ built: { pack, checksum: "c" } })) } as never as PackBuilder;
+    await createUnitBuildHandler({ brief, createBuilder: () => capturing })(ctx({ courseId: "c-operating-systems", unitId: "u-processes" }));
+    expect(origins).toEqual(["brief"]);
+    expect(unitOrigin({ buildPrefs: { where: "cloud", auto: true, enrichWithWeb: true } })).toBe("web");
   });
 
   it("resumes an unfinished build instead of starting over", async () => {
