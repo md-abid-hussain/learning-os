@@ -68,12 +68,12 @@ export function useAgent(surface: ThreadSurface, scope: AgentScope, options: Use
   );
 
   const decide = useCallback(
-    async (message: StoredMessage, proposal: Proposal, choice: "approve" | "dismiss", edited?: Proposal) => {
+    async (message: StoredMessage, proposal: Proposal, choice: "approve" | "dismiss", edited?: Proposal, silent = false) => {
       if (choice === "dismiss") return setProposalOutcome(message.id, proposal.id, "dismissed");
       try {
         const done = await approveProposal(edited ?? proposal, message.refs ?? [], stableScope.courseId ?? null);
         await setProposalOutcome(message.id, proposal.id, edited ? "edited" : "approved", edited ?? {});
-        toast.success(done.done);
+        if (!silent) toast.success(done.done);
         if (done.navigate) navigate(done.navigate);
       } catch (error) {
         toast.error(error instanceof Error ? error.message : "That did not work.");
