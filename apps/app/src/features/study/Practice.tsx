@@ -180,15 +180,18 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
       announce("Not quite.");
       return;
     }
+    announce("Marking your answer.");
     const grade = await grader.grade(answerText);
     if (grade) {
+      // The result card mounts with its text, which a screen reader does not reliably read: say it once here.
+      announce(`${grade.earned} out of ${grade.available}. ${grade.feedback}${grade.lowConfidence ? " The device was not sure." : ""}`);
       setOutcome(grade.outcome);
       // The grade is written once it is settled: a low-confidence one waits for the learner to accept or ask the cloud.
       if (!grade.lowConfidence) {
         void log("answered", { outcome: grade.outcome, confidence: grade.confidence, ranOn: grade.ranOn });
         clearDraft();
       } else pending.current = { outcome: grade.outcome, confidence: grade.confidence, ranOn: grade.ranOn };
-    }
+    } else announce("This answer could not be marked now. Compare it with the answer instead.");
   };
   const pending = useRef<{ outcome: Outcome; confidence: number; ranOn?: "device" | "cloud" } | null>(null);
   const flush = () => {
