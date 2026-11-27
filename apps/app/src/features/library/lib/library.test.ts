@@ -42,6 +42,12 @@ describe("citations", () => {
   it("labels what is sent as P1, P2 for this turn", () => {
     expect(sent.map((s) => s.label)).toEqual(["P1", "P2"]);
   });
+  it("counts every passage cited in one bracket, like [P1, P2]", () => {
+    const r = readCitations("Round robin uses a time slice and FCFS runs in order of arrival [P1, P2].", sent);
+    expect(r.citations.map((c) => c.label)).toEqual(["P1", "P2"]);
+    expect(r.text).toBe("Round robin uses a time slice and FCFS runs in order of arrival [P1][P2].");
+  });
+
   it("keeps citations of passages that were sent, with their source", () => {
     const r = readCitations("Round robin uses a time slice [P1]. FCFS is in order of arrival [P2].", sent);
     expect(r.citations.map((c) => [c.label, c.title])).toEqual([["P1", "OS notes"], ["P2", "OS notes"]]);
