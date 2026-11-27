@@ -36,6 +36,27 @@ describe("Notes page", () => {
     expect(screen.getByText(/Only you can see these/)).toBeTruthy();
   });
 
+  it("never shows the empty state under an open editor (S9)", async () => {
+    view();
+    await screen.findByRole("heading", { name: "No notes yet" });
+    await userEvent.click(screen.getByRole("button", { name: "New note" }));
+    expect(screen.getByRole("textbox", { name: "New note" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "No notes yet" })).toBeNull();
+  });
+
+  it("imports a file as a draft headed by its name, saved only when the learner presses Save", async () => {
+    view();
+    await screen.findByRole("heading", { name: "No notes yet" });
+    const input = screen.getByLabelText("Choose a file to import") as HTMLInputElement;
+    await userEvent.upload(input, new File(["Round robin uses a time slice."], "cpu_scheduling.md", { type: "text/markdown" }));
+    const box = (await screen.findByRole("textbox", { name: "New note" })) as HTMLTextAreaElement;
+    expect(box.value.startsWith("# cpu scheduling")).toBe(true);
+    expect(box.value).toContain("_From the file cpu_scheduling.md_");
+    expect(await db.notes.count()).toBe(0);
+    await userEvent.click(screen.getByRole("button", { name: "Save note" }));
+    await waitFor(async () => expect((await db.notes.toArray())[0]?.text).toContain("Round robin uses a time slice."));
+  });
+
   it("groups by course, collapsed until opened, and renders Markdown and highlights", async () => {
     await db.notes.bulkPut([
       note({ id: "a", source: "highlight", quote: "stroke volume", courseId: "c1", courseTitle: "Physiology", packId: "p1", unitIndex: 1, unitTitle: "The heart", conceptId: "sv", conceptTitle: "Stroke volume", createdAt: 2, updatedAt: 2 }),
