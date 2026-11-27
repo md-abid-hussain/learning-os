@@ -394,6 +394,32 @@ describe("coming back to the page (the handlers, wired)", () => {
     }
   });
 
+  it("a hide held by the force gap runs no round now and one forced round when the gap ends", async () => {
+    vi.useFakeTimers();
+    try {
+      const { syncOnce, stopLearnerSync } = await started("wire3", { onLine: true });
+      const { FORCE_MIN_GAP_MS } = await import("./learnerSync");
+      setVisibility("hidden"); // first hide: forced
+      await vi.advanceTimersByTimeAsync(10);
+      expect(forced(vi.mocked(syncOnce).mock.calls)).toBe(1);
+      vi.mocked(syncOnce).mockClear();
+      await vi.advanceTimersByTimeAsync(20_000);
+      setVisibility("visible");
+      setVisibility("hidden"); // second hide inside the gap: held
+      await vi.advanceTimersByTimeAsync(10);
+      const rounds = vi.mocked(syncOnce).mock.calls.filter((c) => (c[1] as { force: boolean }).force === false).length;
+      expect(forced(vi.mocked(syncOnce).mock.calls)).toBe(0);
+      expect(rounds).toBeLessThanOrEqual(1); // at most the pull on coming back, never a round for the held hide
+      vi.mocked(syncOnce).mockClear();
+      await vi.advanceTimersByTimeAsync(FORCE_MIN_GAP_MS);
+      expect(forced(vi.mocked(syncOnce).mock.calls)).toBe(1); // the trailing forced round
+      stopLearnerSync();
+    } finally {
+      vi.useRealTimers();
+      Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+    }
+  });
+
   it("offline, coming back reads nothing and keeps the allowance for when the network is back", async () => {
     vi.useFakeTimers();
     try {

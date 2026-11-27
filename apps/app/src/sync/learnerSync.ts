@@ -95,8 +95,8 @@ interface Running {
 let running: Running | null = null;
 
 /**
- * Whether a round asked for as `force` really is forced: hiding the page again within the gap runs an ordinary round (sealed
- * sessions only). An exempt request (sign-out, a page being closed) is always forced and restarts the gap.
+ * Whether a round asked for as `force` really is forced: hiding the page again within the gap is held (no round now; `onRefused`
+ * tells the owner how long, and the trailing forced round runs when the gap ends). An exempt request (sign-out, a page being closed) is always forced and restarts the gap.
  */
 export function createForceGate(now: () => number = Date.now, gapMs: number = FORCE_MIN_GAP_MS, onRefused?: (delayMs: number) => void): (force: boolean, exempt: boolean) => boolean {
   let lastForced = Number.NEGATIVE_INFINITY;
