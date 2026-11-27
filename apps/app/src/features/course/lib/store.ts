@@ -20,12 +20,14 @@ export function nextExamAt(course: Pick<Course, "exams">, now: number): number |
 /** The row the rest of the app reads (Home, rail, library) for a course made from a syllabus. */
 export function rowFor(course: Course, now: number, index = 0): CourseRow {
   const ready = course.units.filter((u) => u.status === "ready");
-  const current = course.units.find((u) => u.status !== "ready") ?? course.units[0]!;
+  const at = course.units.findIndex((u) => u.status !== "ready");
+  const current = course.units[at] ?? course.units[0]!;
   return {
     id: course.id,
     title: course.title,
     tone: TONES[index % TONES.length]!,
-    unitIndex: Math.min(course.units.length, ready.length + 1),
+    // The position of the unit shown, not a count: with units 1 and 6 built the next unit is 2, not 3.
+    unitIndex: at >= 0 ? at + 1 : Math.min(course.units.length, ready.length + 1),
     unitCount: course.units.length,
     unitTitle: current.title,
     examAt: nextExamAt(course, now),
