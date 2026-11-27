@@ -30,6 +30,8 @@ export type TaskKind =
   | "cleanup"
   /** Speech to text for dictation: the recording goes to the cloud, which is the only place that takes audio. */
   | "transcribe"
+  /** Live dictation: a few seconds of speech at a time, transcribed while the learner is still speaking, so words appear in the box. Cloud only. */
+  | "live.transcribe"
   /** Checking a learner's own-words explanation of a concept against the pack's key points. */
   | "teachback"
   | "solve"

@@ -214,7 +214,7 @@ function AskBar() {
             </option>
           ))}
         </select>
-        <MicButton label="Speak your question" onText={(t) => { setQ(t); void ask(t, scope === "all" ? undefined : [scope]); }} />
+        <MicButton label="Speak your question" field={{ value: q, set: setQ }} />
         <Button type="submit" disabled={busy || !q.trim()} className="h-12 px-6">
           Ask
         </Button>

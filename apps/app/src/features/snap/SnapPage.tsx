@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { ResultChip } from "@/features/route";
 import { MicButton } from "@/features/voice/MicButton";
-import { insertDictated } from "@/features/voice/lib/dictation";
 import { isPhoneDevice } from "@/kernel/platform";
 import { getKernel, useRuntime } from "@/kernel/runtime";
 import { useTitle } from "@/lib/useTitle";
@@ -97,7 +96,7 @@ function Capture() {
             <Button type="submit" size="sm" disabled={!text.trim()}>
               Get hints
             </Button>
-            <MicButton label="Speak the question" onText={(spoken) => setText((previous) => insertDictated(previous, spoken))} />
+            <MicButton label="Speak the question" field={{ value: text, set: setText }} />
           </div>
         </form>
     </section>

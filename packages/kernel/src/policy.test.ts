@@ -49,6 +49,9 @@ describe("the policy table", () => {
     expect(route(small("transcribe"), testEnv({ online: false }))).toMatchObject({ action: "queue" });
     expect(route(small("transcribe"), testEnv({ policyDeviceOnly: true }))).toMatchObject({ action: "reject", code: "NEEDS_CLOUD_BUT_DEVICE_ONLY" });
     expect(route(small("transcribe"), testEnv({ cloudBudgetExhausted: true }))).toMatchObject({ action: "reject", code: "CLOUD_LIMIT_REACHED" });
+    // Live dictation goes the same way: the cloud only, refused where input must stay on the device.
+    expect(route(small("live.transcribe"), testEnv({ device: "ready" }))).toMatchObject({ action: "run", target: "cloud", mode: "ONLY_IN_CLOUD" });
+    expect(route(small("live.transcribe"), testEnv({ policyDeviceOnly: true }))).toMatchObject({ action: "reject", code: "NEEDS_CLOUD_BUT_DEVICE_ONLY" });
     expect(route(small("teachback"), testEnv())).toMatchObject({ action: "run", target: "device" });
     expect(escalationDecision(small("teachback"), testEnv(), "low-confidence")).toMatchObject({ escalate: true });
     expect(escalationDecision(small("teachback"), testEnv({ online: false }), "low-confidence")).toEqual({ escalate: false, why: "offline" });
