@@ -16,6 +16,11 @@ describe("friendlyError", () => {
     expect(friendlyError("x ".repeat(200)).length).toBeLessThanOrEqual(140);
     expect(friendlyError("")).toBe("It did not finish.");
   });
+  it("says plainly when the AI would not copy a page (RECITATION), without the raw error", () => {
+    const out = friendlyError("AI: Response error: Candidate was blocked due to RECITATION: ");
+    expect(out).toMatch(/word for word/);
+    expect(out).not.toMatch(/RECITATION|Candidate/);
+  });
   it("says plainly that the cloud was busy, without codes or addresses", () => {
     for (const raw of ["The model stayed busy after 4 attempts", "The cloud stayed busy. It tries again shortly.", "HTTP status: 503 (AI/error)", "The model is experiencing high demand"]) {
       const out = friendlyError(raw);

@@ -42,7 +42,7 @@ describe("rolling thread summary", () => {
   });
 });
 
-import { dedupeCitations, stripCitationMarks } from "@/features/library/lib/ask";
+import { dedupeCitations, normalizeCitationMarks, stripCitationMarks } from "@/features/library/lib/ask";
 describe("citation chips", () => {
   it("shows one chip per passage or web address", () => {
     const out = dedupeCitations([{ passageId: "a" }, { passageId: "a" }, { passageId: "b" }, { passageId: "web-0", webUrl: "https://x.org" }, { passageId: "web-1", webUrl: "https://x.org" }]);
@@ -55,5 +55,13 @@ describe("citation marks in shown text", () => {
     expect(stripCitationMarks("to undo the addition of 6 [P1]. Then [P2][P3] go on [P1]")).toBe("to undo the addition of 6. Then go on");
     expect(stripCitationMarks("a [P1] b")).toBe("a b");
     expect(stripCitationMarks("no marks.")).toBe("no marks.");
+  });
+});
+
+describe("several passages cited in one bracket", () => {
+  it("reads [P2, P28] as two marks and leaves none in the shown text", () => {
+    expect(normalizeCitationMarks("Patrons paid [P2, P28]. Also [P3; P4] and [P5].")).toBe("Patrons paid [P2][P28]. Also [P3][P4] and [P5].");
+    expect(stripCitationMarks("Patrons used contracts [P27, P29]. For example, a bank.")).toBe("Patrons used contracts. For example, a bank.");
+    expect(normalizeCitationMarks("no marks [x, y]")).toBe("no marks [x, y]");
   });
 });

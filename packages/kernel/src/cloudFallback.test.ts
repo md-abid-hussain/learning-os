@@ -168,17 +168,13 @@ describe("a cloud call that hangs, or keeps failing, does not hold the learner u
     expect(result).toMatchObject({ status: "done", text: "device answer", trace: { target: "device", reason: "cloud-failed", cloudError: "timeout" } });
     expect(adapter.calls).toHaveLength(2);
   });
-  it("gives a structured answer twice as long", async () => {
+  it("times a structured answer by the same limit (the adapter streams it, so its first word is as early as any)", async () => {
     const adapter = createFakeAdapter(async (req) => {
-      if (req.mode === "ONLY_IN_CLOUD") {
-        await new Promise((r) => setTimeout(r, 30));
-        return { text: "cloud answer", source: "cloud" };
-      }
+      if (req.mode === "ONLY_IN_CLOUD") await new Promise(() => {});
       return { text: "device answer", source: "device" };
     });
     const kernel = createKernel({ adapter, env: () => testEnv(slow), queue: memoryQueue(), limits: { buckets: false, retry: false }, cloudFirstWordLimitMs: 20 });
-    expect(await kernel.run(interactive({ schema: { type: "object" } }))).toMatchObject({ text: "cloud answer" });
-    expect(await kernel.run(interactive())).toMatchObject({ text: "device answer" });
+    expect(await kernel.run(interactive({ schema: { type: "object" } }))).toMatchObject({ text: "device answer", trace: { cloudError: "timeout" } });
   });
   it("does not time a cloud-only kind", async () => {
     const adapter = createFakeAdapter(async () => {
