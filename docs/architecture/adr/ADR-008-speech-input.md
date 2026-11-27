@@ -60,3 +60,21 @@ Option A gives the best experience and works offline, but it depends on how the 
 1. [ ] Optional: ask in the hackathon Discord whether platform speech input is acceptable for the raw transcript
 2. [ ] `Dictation` service with cloud transcription as the default and a Remote Config switch, off by default, for platform speech input
 3. [ ] Clean-up prompt with pack vocabulary injection and command detection (enum output)
+
+## Amendment (2026-11-28): live words in the box, never sent by the mic
+**Why:** the owner's guest test (agent rework plan, C2): nothing appeared in the box while speaking, and the mic sent the question by itself.
+
+**Tried first: the Live API.** Firebase AI Logic's `getLiveGenerativeModel` with `inputAudioTranscription` (`@firebase/ai` 3.1.0). The socket is refused with close code 1008, "Firebase App Check token is invalid". The SDK's Live socket URL carries only the API key and no App Check token, and App Check is enforced on AI Logic for this project. Turning enforcement off would weaken every call, so the Live API is not used.
+
+**Decision:**
+- **Live pieces.** While recording, a second recorder on the same microphone cuts the speech into pieces of about 4 s. Each piece is a whole audio file.
+- **Through the Kernel.** Each piece is transcribed through the Kernel as task kind `live.transcribe`: cloud only, interactive, on the fast cloud model, never queued, and traced like any other call.
+- **In order, into the box.** Words go into the box in order as pieces come back. In practice they appear about 3 s after each piece is spoken.
+- **On stop.** The live text is tidied by the usual clean-up step (device first) and stays in the box to edit.
+- **Fallback.** If any piece failed, or live pieces couldn't run (offline, device-only), the whole recording is transcribed with `transcribe` instead, as before. The result still fills the box.
+- **The mic never submits.** The learner sends with Ask or Enter. `MicButton` takes a `field` (the box's value and setter) and writes into it. Screens that only add words to an answer (Practice, Teach-back) keep `onText`.
+
+**Consequences:**
+- About one cloud call per 4 s of speech while recording.
+- Offline, it behaves exactly as before: the recording waits in the queue.
+- A word cut at a piece boundary can be garbled in the live text. The tidy on stop usually repairs it.

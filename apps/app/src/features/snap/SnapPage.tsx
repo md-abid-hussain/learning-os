@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { ResultChip } from "@/features/route";
 import { MicButton } from "@/features/voice/MicButton";
-import { insertDictated } from "@/features/voice/lib/dictation";
 import { isPhoneDevice } from "@/kernel/platform";
 import { deviceOnlyNow, getKernel, useRuntime } from "@/kernel/runtime";
 import { useTitle } from "@/lib/useTitle";
@@ -109,7 +108,7 @@ function Capture() {
             <Button type="submit" size="sm" disabled={!text.trim()}>
               Get hints
             </Button>
-            <MicButton label="Speak the question" onText={(spoken) => setText((previous) => insertDictated(previous, spoken))} />
+            <MicButton label="Speak the question" field={{ value: text, set: setText }} />
           </div>
         </form>
     </section>
@@ -175,7 +174,11 @@ function Session({ snap }: { snap: Snap }) {
         : snap.stage === "needs-connection"
           ? "Reading a photo needs a connection on this device. Type the question to get hints now, or try again online."
           : snap.stage === "blocked"
-            ? "Device-only is on, and this device cannot read photos yet. Type the question instead."
+            ? snap.blocked === "CLOUD_LIMIT_REACHED"
+              ? "Today's cloud allowance is used up, and this device cannot read photos yet. Type the question instead."
+              : snap.blocked === "OFFLINE"
+                ? "You are offline, and this device cannot read photos yet. Type the question, or try again online."
+                : "Device-only is on, and this device cannot read photos yet. Type the question instead."
             : "Reading failed: the cloud did not answer. Try again, or type the question.";
     return (
       <>
