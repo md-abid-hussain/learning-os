@@ -3,6 +3,7 @@ import {
   InferenceMode as FirebaseMode,
   InferenceSource,
   Schema,
+  ThinkingLevel,
   type AI,
   type Content,
   type FunctionDeclaration,
@@ -193,7 +194,7 @@ export function createFirebaseAdapter(ai: AI, models: () => ModelNames, options:
   /** Instances that hold an on-device session. A schema is part of the key, so the cap bounds the held sessions. */
   const MAX_ENTRIES = 16;
 
-  type BuildReq = Pick<GenerateRequest, "mode" | "modelClass" | "schema" | "maxOutputTokens" | "functions" | "codeExecution" | "searchGrounding" | "urlContext" | "system" | "sampling">;
+  type BuildReq = Pick<GenerateRequest, "mode" | "modelClass" | "schema" | "maxOutputTokens" | "thinking" | "functions" | "codeExecution" | "searchGrounding" | "urlContext" | "system" | "sampling">;
 
   /** Everything that makes two requests need different model instances. */
   /**
@@ -211,6 +212,7 @@ export function createFirebaseAdapter(ai: AI, models: () => ModelNames, options:
       route.model,
       hasImage,
       req.maxOutputTokens ?? null,
+      req.thinking ?? null,
       req.schema ?? null,
       req.functions ?? null,
       req.codeExecution ?? false,
@@ -252,6 +254,8 @@ export function createFirebaseAdapter(ai: AI, models: () => ModelNames, options:
         ...(tools.length > 0 ? { tools } : {}),
         generationConfig: {
           ...(req.maxOutputTokens ? { maxOutputTokens: req.maxOutputTokens } : {}),
+          // A long script written from given material needs no reasoning, and thinking counts against the output limit.
+          ...(req.thinking ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } } : {}),
           ...(jsonOutput && req.schema instanceof Schema ? { responseMimeType: "application/json", responseSchema: req.schema } : {}),
           // A plain object is a JSON Schema (what Zod produces).
           ...(jsonOutput && !(req.schema instanceof Schema) ? { responseMimeType: "application/json", responseJsonSchema: req.schema as Record<string, unknown> } : {}),

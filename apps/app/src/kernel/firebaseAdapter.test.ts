@@ -12,6 +12,7 @@ vi.mock("firebase/ai", () => ({
   InferenceMode: { PREFER_ON_DEVICE: "PREFER_ON_DEVICE", ONLY_ON_DEVICE: "ONLY_ON_DEVICE", PREFER_IN_CLOUD: "PREFER_IN_CLOUD", ONLY_IN_CLOUD: "ONLY_IN_CLOUD" },
   InferenceSource: { ON_DEVICE: "on_device", IN_CLOUD: "in_cloud" },
   Schema: class Schema {},
+  ThinkingLevel: { MINIMAL: "MINIMAL", LOW: "LOW", MEDIUM: "MEDIUM", HIGH: "HIGH" },
   getGenerativeModel: (ai: unknown, params: any) => {
     calls.push({ ai, params });
     return {
@@ -449,5 +450,22 @@ describe("URL context and empty answers (the research that came back empty with 
     streamChunks = [chunk([], undefined)];
     finalResponse = { candidates: [{ content: { parts: [] }, finishReason: "MAX_TOKENS" }], functionCalls: () => undefined, text: () => "", usageMetadata: undefined };
     await expect(createFirebaseAdapter(defaultAi, () => DEFAULT_MODELS).generate(cloudReq({ searchGrounding: true }))).rejects.toThrow(/no answer \(MAX_TOKENS\)/);
+  });
+});
+
+describe("how hard the cloud model may think", () => {
+  it("sends a thinking level for a request that asks for one, and none otherwise", async () => {
+    const adapter = createFirebaseAdapter(defaultAi, () => DEFAULT_MODELS);
+    await adapter.generate(cloudReq({ thinking: "low", maxOutputTokens: 4096 }), () => {});
+    expect((calls.at(-1)!.params as any).inCloudParams.generationConfig).toMatchObject({ maxOutputTokens: 4096, thinkingConfig: { thinkingLevel: "LOW" } });
+    await adapter.generate(cloudReq(), () => {});
+    expect((calls.at(-1)!.params as any).inCloudParams.generationConfig.thinkingConfig).toBeUndefined();
+  });
+  it("uses a different model instance for a different thinking level", async () => {
+    const adapter = createFirebaseAdapter(defaultAi, () => DEFAULT_MODELS);
+    calls.length = 0;
+    await adapter.generate(cloudReq({ thinking: "low" }), () => {});
+    await adapter.generate(cloudReq(), () => {});
+    expect(calls).toHaveLength(2);
   });
 });

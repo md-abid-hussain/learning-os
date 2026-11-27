@@ -248,6 +248,8 @@ describe("the script", () => {
     expect(short.kind).toBe("audio.script");
     expect(kernel.plan(short)).toMatchObject({ action: "run", target: "device" });
     const long = scriptTask({ concept: { ...concept, explanations: { ...concept.explanations, simple: "word ".repeat(1000) } }, mode: "discussion", language: "en", length: "short" });
+    // A script is written from given text: the cloud model is held to low thinking and given room for it, or a unit overview ran out of tokens before the first word.
+    expect(long).toMatchObject({ thinking: "low", cloudMaxOutputTokens: 4096 });
     expect(kernel.plan(long)).toMatchObject({ target: "cloud" });
     expect(kernel.plan(scriptTask({ concept, mode: "narration", language: "hi", length: "short" }))).toMatchObject({ target: "cloud" });
     expect(sourceTextOf({ ...concept, explanations: { ...concept.explanations, standard: "x".repeat(20_000) } }, "standard").length).toBeLessThanOrEqual(8_100);
