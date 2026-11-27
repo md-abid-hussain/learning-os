@@ -117,6 +117,18 @@ describe("unit.build", () => {
     expect(seen).toEqual({ starts: 0, resumes: 1 });
   });
 
+  it("says a retry picks up where it stopped when the brief is kept, and writes the brief otherwise", async () => {
+    const labels: string[] = [];
+    const reporting = (params: Record<string, unknown>) => ({ ...ctx(params), report: (p: { label?: string }) => void labels.push(p.label ?? "") }) as never;
+    const first = createUnitBuildHandler({ brief, createBuilder: () => fakeBuilder(outcome({ status: "paused", state: { sections: {}, flags: [], pauseReason: "rate-limited" } as never })) });
+    await expect(first(reporting({ courseId: "c-operating-systems", unitId: "u-processes" }))).rejects.toThrow();
+    expect(labels[0]).toBe("writing the study brief");
+    labels.length = 0;
+    const again = createUnitBuildHandler({ brief, createBuilder: () => fakeBuilder(outcome({ built: { pack, checksum: "c" } })) });
+    await again(reporting({ courseId: "c-operating-systems", unitId: "u-processes" }));
+    expect(labels[0]).toBe("picking up where it stopped");
+  });
+
   it("does nothing for a course or unit that no longer exists", async () => {
     const handler = createUnitBuildHandler({ brief, createBuilder: () => null });
     expect(await handler(ctx({ courseId: "gone", unitId: "x" }))).toBe("gone");
