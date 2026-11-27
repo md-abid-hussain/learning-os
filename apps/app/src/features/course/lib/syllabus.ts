@@ -77,12 +77,26 @@ export function syllabusTask(text: string, today: string): Task {
   };
 }
 
+/** A short stable hash of a title, for ids when the title has no Latin letters to make a readable id from. */
+function titleHash(s: string): string {
+  let h = 5381;
+  for (const ch of s.trim().toLowerCase()) h = ((h << 5) + h + ch.codePointAt(0)!) >>> 0;
+  return h.toString(36).padStart(5, "0").slice(0, 7);
+}
+
+/**
+ * A readable id part from a title: accents are folded ("Netzwerksätze" is "netzwerksatze"). A title with no Latin letters at all
+ * (Hindi, Arabic, Chinese, ...) would give an empty part, and every such course would get the same id and overwrite the others,
+ * so it gets a hash of the title instead.
+ */
 const slug = (s: string): string =>
   s
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
-    .slice(0, 28) || "x";
+    .slice(0, 28) || `t${titleHash(s)}`;
 
 /** Stable, unique ids from titles: the same draft always gives the same ids, a repeated title gets a number. */
 function uniqueIds(titles: readonly string[], prefix: string): string[] {
