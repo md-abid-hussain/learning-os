@@ -84,7 +84,7 @@ export const ON_DEVICE_OUTPUT_LANGUAGES = ["de", "en", "es", "fr", "ja"] as cons
 function toFirebasePart(part: KernelPart): FirebasePart {
   switch (part.type) {
     case "text":
-      return { type: "text", text: part.text };
+      return (part.speechMetadata ? { type: "text", text: part.text, speechMetadata: part.speechMetadata } : { type: "text", text: part.text }) as FirebasePart;
     case "image":
     case "file":
       return { type: "inlineData", inlineData: { mimeType: part.mimeType, data: part.base64 } };

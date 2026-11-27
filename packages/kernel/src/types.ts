@@ -213,7 +213,7 @@ export type Decision =
 export type FileMimeType = "application/pdf" | `audio/${string}`;
 
 export type Part =
-  | { type: "text"; text: string }
+  | { type: "text"; text: string; /** Speech only: who speaks this turn (multi-speaker voices need it on every part). */ speechMetadata?: { speaker: string; style?: string } }
   | { type: "image"; mimeType: "image/png" | "image/jpeg"; base64: string }
   | { type: "file"; mimeType: FileMimeType; base64: string }
   /** A function call the model made (appears in history). */

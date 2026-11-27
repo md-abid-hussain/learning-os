@@ -28,11 +28,15 @@ export interface Segment {
   /** Indexes into the script's lines. */
   first: number;
   count: number;
+  /** The same lines as separate turns: a multi-speaker voice needs the speaker on every part, not "Name:" inside one text. */
+  turns: { speaker: string; text: string }[];
   /** What is sent to the speech model: a short direction, then the words. */
   text: string;
 }
 
 const NARRATION_DIRECTION = "Read this aloud as a warm, clear teacher, at an unhurried pace, with natural pauses between paragraphs:";
+/** Delivery for each turn of a conversation (the speech model takes it per turn, not as a leading instruction). */
+const DISCUSSION_STYLE = "warm and natural, at an unhurried pace";
 const DISCUSSION_DIRECTION = "Read this conversation between two teachers aloud, in a warm, natural voice, at an unhurried pace:";
 
 export function segmentText(lines: readonly ScriptLine[], mode: AudioMode): string {
@@ -46,7 +50,7 @@ export function planSegments(lines: readonly ScriptLine[], mode: AudioMode, maxC
   let first = 0;
   let chars = 0;
   const close = (end: number) => {
-    if (end > first) segments.push({ first, count: end - first, text: segmentText(lines.slice(first, end), mode) });
+    if (end > first) segments.push({ first, count: end - first, text: segmentText(lines.slice(first, end), mode), turns: lines.slice(first, end).map((l) => ({ speaker: l.speaker, text: l.text })) });
     first = end;
     chars = 0;
   };
@@ -61,6 +65,8 @@ export function planSegments(lines: readonly ScriptLine[], mode: AudioMode, maxC
 
 export interface SpeakInput {
   text: string;
+  /** A discussion's turns, one part each with its speaker; when given, `text` is not sent. */
+  turns?: { speaker: string; text: string }[];
   mode: AudioMode;
   /** BCP-47 language of the script, for the voice's accent. */
   languageCode?: string;
@@ -71,7 +77,10 @@ export interface SpeakInput {
 export function speakTask(input: SpeakInput): Task {
   return {
     kind: "speak",
-    parts: [{ type: "text", text: input.text }],
+    parts:
+      input.mode === "discussion" && input.turns?.length
+        ? input.turns.map((t) => ({ type: "text" as const, text: t.text, speechMetadata: { speaker: t.speaker, style: DISCUSSION_STYLE } }))
+        : [{ type: "text", text: input.text }],
     speech: { voices: VOICES[input.mode], ...(input.languageCode ? { languageCode: input.languageCode } : {}) },
     urgency: "background",
     // The text is a script that is about to be shared, not private input, so it may go to the cloud like any other pack text.
