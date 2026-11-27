@@ -37,16 +37,24 @@ const key = (title: string): ConceptKey => ({ subject: "Software Testing 101", t
 const published = (n: number, origin: PublishedConcept["origin"] = "brief"): PublishedConcept => ({ section: section(n), origin });
 
 describe("the catalog as the builder's concept provider", () => {
-  it("a concept one guest's build wrote is found by another guest's build, under the course's subject and level", async () => {
+  it("a concept one guest's build wrote is found by another guest's build of the same course (published under its title, at its level)", async () => {
     const w = world();
     const a = createCatalogProvider(w.store("gus"), async () => course);
     await a.publish(key("Equivalence partitioning"), published(1));
-    expect(w.docs.has(`catalog/${catalogKey({ subject: "Software testing", title: "Equivalence partitioning", level: "beginner", language: "en" })}`)).toBe(true);
+    expect(w.docs.has(`catalog/${catalogKey({ subject: "Software Testing 101", title: "Equivalence partitioning", level: "beginner", language: "en" })}`)).toBe(true);
 
     const b = createCatalogProvider(w.store("liam"), async () => course);
     expect((await b.lookup(key("Equivalence partitioning")))?.section).toEqual(section(1));
     expect((await b.lookup(key("Equivalence Partitioning techniques")))?.section).toEqual(section(1));
     expect(await b.lookup(key("Boundary value analysis"))).toBeUndefined();
+  });
+
+  it("a differently titled course finds it through its subject", async () => {
+    const w = world();
+    await createCatalogProvider(w.store("gus"), async () => ({ title: "Software testing", level: "beginner" })).publish({ ...key("Equivalence partitioning"), subject: "Software testing" }, published(1));
+    const other = { title: "Software Testing (CS 342)", subject: "Software testing", level: "beginner" as const };
+    const b = createCatalogProvider(w.store("liam"), async () => other);
+    expect((await b.lookup({ ...key("Equivalence partitioning"), subject: other.title }))?.section).toEqual(section(1));
   });
 
   it("never publishes a build from the learner's own files or library (privacy-stance)", async () => {

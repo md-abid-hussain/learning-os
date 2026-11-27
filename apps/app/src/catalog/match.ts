@@ -70,3 +70,20 @@ export function matchTopic(parts: CatalogKeyParts, index: ReadonlyMap<string, st
   }
   return best && bestScore >= MATCH_THRESHOLD ? best : null;
 }
+
+/** For each topic, the first match under any of the subjects, in order (one index read per subject). */
+export async function matchAcross(
+  store: { match(topics: readonly CatalogKeyParts[]): Promise<(TopicMatch | null)[]> },
+  subjects: readonly string[],
+  topics: readonly Omit<CatalogKeyParts, "subject">[],
+): Promise<(TopicMatch | null)[]> {
+  const out: (TopicMatch | null)[] = topics.map(() => null);
+  for (const subject of subjects) {
+    if (out.every((m) => m)) break;
+    const found = await store.match(topics.map((t) => ({ ...t, subject })));
+    found.forEach((m, i) => {
+      if (!out[i] && m) out[i] = m;
+    });
+  }
+  return out;
+}

@@ -2,7 +2,9 @@ import type { Course } from "@learning-os/schema";
 import { isShareable, type ConceptKey, type ConceptProvider } from "@learning-os/pack-builder";
 import { baseLanguage } from "@/lib/language";
 import { toLevel } from "@/features/course/lib/syllabus";
+import { matchAcross } from "./match";
 import type { CatalogStore } from "./store";
+import { courseSubject, courseSubjects } from "./useTopicMatches";
 
 /**
  * The shared catalog as the Pack Builder's concept provider (ADR-011): before writing a concept the builder asks for it, and a
@@ -17,7 +19,7 @@ export type CourseFor = (subjectFromBuilder: string) => Promise<Pick<Course, "ti
 
 export function catalogParts(key: Pick<ConceptKey, "subject" | "title" | "level" | "language">, course: Pick<Course, "title" | "subject" | "level" | "language"> | undefined) {
   return {
-    subject: course?.subject?.trim() || course?.title || key.subject,
+    subject: course ? courseSubject(course) : key.subject,
     title: key.title,
     level: course?.level ?? toLevel(key.level),
     language: baseLanguage(course?.language ?? key.language) || "en",
@@ -28,8 +30,9 @@ export function createCatalogProvider(store: CatalogStore, courseFor: CourseFor,
   return {
     async lookup(key, signal) {
       if (signal?.aborted) return undefined;
-      const parts = catalogParts(key, await courseFor(key.subject));
-      const [match] = await store.match([parts]);
+      const course = await courseFor(key.subject);
+      const parts = catalogParts(key, course);
+      const [match] = await matchAcross(store, course ? courseSubjects(course) : [parts.subject], [{ title: parts.title, level: parts.level, language: parts.language }]);
       if (!match || signal?.aborted) return undefined;
       const topic = (await store.getMany([match.key])).get(match.key);
       if (!topic) return undefined;

@@ -5,7 +5,8 @@ import { packIdFor, profileForUnit } from "@/features/course/lib/build";
 import { updateUnit } from "@/features/course/lib/store";
 import { baseLanguage } from "@/lib/language";
 import type { CatalogStore, CatalogTopic } from "./store";
-import { courseSubject } from "./useTopicMatches";
+import { matchAcross } from "./match";
+import { courseSubject, courseSubjects } from "./useTopicMatches";
 
 /**
  * A unit whose every picked topic is already in the shared catalog needs no build: its pack is put together on the device from
@@ -26,7 +27,7 @@ export async function packFromCatalog(
   const keys = picked.map((t) => t.catalogKey);
   // Topics matched in review carry their key; any other is matched now.
   if (keys.some((k) => !k)) {
-    const found = await store.match(picked.map((t) => ({ subject, title: t.title, level, language })));
+    const found = await matchAcross(store, courseSubjects(course), picked.map((t) => ({ title: t.title, level, language })));
     found.forEach((m, i) => {
       if (!keys[i] && m) keys[i] = m.key;
     });

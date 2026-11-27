@@ -31,7 +31,8 @@ import { saveCourses } from "./lib/store";
 import { CatalogSummary, UnitRow } from "./TopicPicker";
 import { getCatalog } from "@/catalog";
 import { copyReadyUnits } from "@/catalog/fromCatalog";
-import { courseSubject, useTopicMatches } from "@/catalog/useTopicMatches";
+import { courseSubjects, useTopicMatches } from "@/catalog/useTopicMatches";
+import { matchAcross } from "@/catalog/match";
 import type { Kernel, Trace } from "@learning-os/kernel";
 
 /**
@@ -41,10 +42,9 @@ import type { Kernel, Trace } from "@learning-os/kernel";
 async function withCatalogKeys(course: DraftCourse): Promise<DraftCourse> {
   const store = getCatalog();
   if (!store) return course;
-  const subject = courseSubject(course);
   const level = course.level ?? "beginner";
-  const flat = course.units.flatMap((u) => u.topics.map((t) => ({ subject, title: t.title.trim() || t.id, level, language: course.language || "en" })));
-  const found = await store.match(flat).catch(() => flat.map(() => null));
+  const flat = course.units.flatMap((u) => u.topics.map((t) => ({ title: t.title.trim() || t.id, level, language: baseLanguage(course.language || "en") })));
+  const found = await matchAcross(store, courseSubjects(course), flat).catch(() => flat.map(() => null));
   let i = 0;
   return {
     ...course,
