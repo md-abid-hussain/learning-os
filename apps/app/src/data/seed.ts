@@ -125,7 +125,8 @@ export async function retireUnusedSamples(database: LearningOsDB = db, used: Use
       const packIds = rows.filter((r) => r.courseId === course.id).map((r) => r.id);
       const here = await database.courses.get(course.id);
       if (!here) continue;
-      if (await used({ id: course.id, packIds }).catch(() => true)) {
+      // An exam date is the learner's own input: the course is theirs now.
+      if (here.examAt !== undefined || (await used({ id: course.id, packIds }).catch(() => true))) {
         // Kept: only its titles change.
         await database.transaction("rw", database.courses, database.packs, async () => {
           await database.courses.update(course.id, { title: withoutModelTier(here.title) });

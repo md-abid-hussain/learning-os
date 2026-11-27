@@ -168,7 +168,7 @@ function Session({ snap }: { snap: Snap }) {
     const message =
       snap.stage === "no-question"
         ? snap.seen
-          ? `No question found. This looks like ${lowerFirst(snap.seen.replace(/\.$/, ""))}. Crop to the question, try another photo, or type it.`
+          ? `No clear question found. What the reader saw: ${snap.seen.replace(/\.$/, "")}. Crop to the question, try another photo, or type it.`
           : "No question found in this photo. Crop to the question, try another photo, or type it."
         : snap.stage === "empty"
           ? "The reader sent back nothing, twice. That is on our side, not your photo. Try this one again."
@@ -318,8 +318,6 @@ function Session({ snap }: { snap: Snap }) {
     </>
   );
 }
-
-const lowerFirst = (text: string) => (/^[A-Z][a-z]/.test(text) ? text[0]!.toLowerCase() + text.slice(1) : text);
 
 function Photo({ snap }: { snap: Snap }) {
   const [gone, setGone] = useState(false);

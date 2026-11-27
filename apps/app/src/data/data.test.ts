@@ -126,6 +126,16 @@ describe("seed", () => {
     expect(await getKv(SEED_KEY, false, database)).toBe(2);
     await database.delete();
   });
+  it("keeps a sample the learner set an exam date on", async () => {
+    const database = new LearningOsDB("seed-exam-test");
+    const { courses, rows } = planSeed(parseSeedPacks(source), NOW);
+    await database.courses.bulkPut(courses.map((c, i) => (i === 0 ? { ...c, examAt: NOW + DAY } : c)));
+    await database.packs.bulkPut(rows);
+    await setKv(SEED_KEY, true, database);
+    expect(await retireUnusedSamples(database, undefined, source)).toEqual(courses.slice(1).map((c) => c.id));
+    expect(await database.courses.get(courses[0]!.id)).toBeTruthy();
+    await database.delete();
+  });
   it("keeps a sample when it cannot tell whether it was used", async () => {
     const database = new LearningOsDB("seed-unsure-test");
     const { courses, rows } = planSeed(parseSeedPacks(source), NOW);

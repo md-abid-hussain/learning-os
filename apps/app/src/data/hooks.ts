@@ -1,7 +1,7 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { useAuth } from "@/auth/AuthProvider";
-import { learnerStorage } from "@/features/study/lib/store";
+import { learnerStorage, packKeyFor } from "@/features/study/lib/store";
 import { db, personalDb, type CourseRow } from "./db";
 import { deriveHome, type HomeModel } from "./home";
 import { retireUnusedSamples, type UsedSample } from "./seed";
@@ -27,7 +27,9 @@ function useSeedDone(): boolean {
 export const sampleUsedBy =
   (uid: string): UsedSample =>
   async ({ id, packIds }) => {
-    if (packIds.length && (await learnerStorage(uid).db.table("events").where("packId").anyOf(packIds).count()) > 0) return true;
+    // Events are filed under `p_<uid>~<packId>`; older ones may still carry the bare id.
+    const keys = [...packIds, ...packIds.map((packId) => packKeyFor(uid, packId))];
+    if (packIds.length && (await learnerStorage(uid).db.table("events").where("packId").anyOf(keys).count()) > 0) return true;
     if (packIds.length && (await personalDb.notes.where("packId").anyOf(packIds).count()) > 0) return true;
     return (await db.threads.where("courseId").equals(id).count()) > 0;
   };
@@ -39,11 +41,13 @@ export const sampleUsedBy =
 export function useSeed(): void {
   const { user, status } = useAuth();
   const uid = user?.uid ?? "local";
-  const settled = status !== "loading";
+  // Only once the person is known: after a failed sign-in their study history cannot be asked, so nothing is removed this time.
+  const settled = status === "ready" || status === "unconfigured";
   useEffect(() => {
+    if (status === "error") return markSeeded();
     if (!settled || seedDone) return;
     void retireUnusedSamples(db, sampleUsedBy(uid)).then(markSeeded, markSeeded);
-  }, [settled, uid]);
+  }, [settled, uid, status]);
 }
 
 /** Live list of courses, newest activity first. `undefined` while the first read is pending. */
