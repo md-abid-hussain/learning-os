@@ -7,7 +7,7 @@ import { catalogKey, catalogSlug, type CatalogKeyParts } from "@learning-os/sche
  * same word. Close is strict on purpose: a wrong match would teach the wrong topic, a missed one only costs a build.
  */
 
-const FILLER = new Set(["a", "an", "the", "and", "or", "of", "to", "in", "on", "for", "with", "into", "using", "your", "its", "introduction", "intro", "basics", "basic", "overview", "fundamentals", "fundamental", "essentials", "concepts", "principles", "understanding", "part", "chapter", "unit", "module"]);
+const FILLER = new Set(["a", "an", "the", "and", "or", "of", "to", "in", "on", "for", "with", "into", "using", "your", "its", "introduction", "intro", "basics", "basic", "overview", "fundamentals", "fundamental", "essentials", "concepts", "principles", "understanding"]);
 
 const stem = (w: string) => (w.length > 3 && w.endsWith("ies") ? `${w.slice(0, -3)}y` : w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w);
 
@@ -30,6 +30,18 @@ export function titleSimilarity(a: string, b: string): number {
   return shared / (x.size + y.size - shared);
 }
 
+/**
+ * How alike two topic titles are for reuse: their similarity, or 0.8 when one is the other plus one word ("Equivalence
+ * partitioning" and "Equivalence partitioning techniques"), if the shorter has at least two words.
+ */
+export function topicScore(a: string, b: string): number {
+  const x = titleWords(a);
+  const y = titleWords(b);
+  const [small, large] = x.size <= y.size ? [x, y] : [y, x];
+  const contained = small.size >= 2 && large.size - small.size === 1 && [...small].every((w) => large.has(w));
+  return Math.max(titleSimilarity(a, b), contained ? 0.8 : 0);
+}
+
 /** Close enough to reuse. */
 export const MATCH_THRESHOLD = 0.75;
 
@@ -50,7 +62,7 @@ export function matchTopic(parts: CatalogKeyParts, index: ReadonlyMap<string, st
   let bestScore = 0;
   for (const [key, title] of index) {
     if (!key.endsWith(suffix)) continue;
-    const score = titleSimilarity(parts.title, title);
+    const score = topicScore(parts.title, title);
     if (score > bestScore || (score === bestScore && best && key < best.key)) {
       bestScore = score;
       best = { key, title, exact: false };
