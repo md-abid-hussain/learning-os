@@ -16,6 +16,11 @@ describe("the subject profile of a unit", () => {
     expect(p?.verifyNumeric).toBe(true);
   });
 
+  it("is science for structural engineering too (beams, shear, stress), not general", () => {
+    const p = profileForUnit(course("Structural Analysis I"), unit("Shear force and bending moment diagrams", ["Sign convention", "Point loads and distributed loads"]), "A beam under a load: shear force, bending moment and deflection in kN.");
+    expect(p?.id).toBe("science");
+  });
+
   it("is humanities for law and medicine for physiology", () => {
     expect(profileForUnit(course("Introduction to Contract Law"), unit("Formation"), "The court and the statute: offer, acceptance, consideration, the constitution.")?.id).toBe("humanities");
     expect(profileForUnit(course("Cardiovascular Physiology"), unit("The cardiac cycle"), "Clinical physiology of cardiac pressure in mmHg and blood flow.")?.id).toBe("medicine");
