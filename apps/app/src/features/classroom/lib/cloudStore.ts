@@ -82,7 +82,14 @@ const DEFAULT_TIMEOUT_MS = 30_000;
 /** A draft version of another person younger than this is taken to be a publish in progress, not one that was left behind. */
 const OTHER_DRAFT_LIVE_MS = 10 * 60_000;
 /** One commit carries at most this much chunk data: a request is limited to 10 MiB. */
-const BATCH_BYTES = 4 * 1024 * 1024;
+const BATCH_BYTES = 1024 * 1024;
+/**
+ * A commit that uploads chunk data gets more time the more it carries, because the upload, not the server, is what is slow:
+ * measured on a home connection a 3.6 MB pack uploads at about 90 KB/s, so one 4 MiB commit overran the 30 s limit and the
+ * publish failed and started again from nothing. Commits are now at most about 1 MiB, each allowed 20 s per MiB on top of the base.
+ */
+const UPLOAD_MS_PER_BYTE = 20_000 / (1024 * 1024);
+export const commitTimeoutMs = (baseMs: number, bytes: number): number => baseMs + Math.ceil(bytes * UPLOAD_MS_PER_BYTE);
 const BATCH_OPS = 100;
 /**
  * A transaction reads each chunk of the draft again before publishing. Those reads are downloads held under a lock until the
@@ -219,7 +226,7 @@ export async function publishPack(deps: PackStoreDeps, workspaceId: string, pack
     // (the same account on a second device) has a different stamp, which is how we notice before publishing.
     let draftStamp: number | undefined;
     const flush = async () => {
-      if (ops > 0) await bounded(batch.commit(), timeoutMs);
+      if (ops > 0) await bounded(batch.commit(), commitTimeoutMs(timeoutMs, bytes));
       if (draftStamp === undefined) draftStamp = stampOf(await bounded(getDocFromServer(versionRef), timeoutMs), uid);
       batch = writeBatch(db);
       ops = 0;
