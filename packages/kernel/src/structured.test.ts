@@ -212,3 +212,43 @@ describe("extractJson restores any t/f/b/r command inside a math span, with no l
     expect(extractJson(String.raw`{"q":"a\tb $\tau$ c\nNext"}`)).toEqual({ q: "a\tb $\\tau$ c\nNext" });
   });
 });
+
+describe("when the device's answer is unusable twice and the cloud cannot take it", () => {
+  it("throws StructuredOutputError for the device's answer, not the cloud's transport error", async () => {
+    const { createFakeAdapter, testEnv } = await import("./testing");
+    const { createKernel, memoryQueue } = await import("./kernel");
+    const { z } = await import("zod");
+    const adapter = createFakeAdapter((req) => (req.mode === "ONLY_IN_CLOUD" || req.mode === "PREFER_IN_CLOUD" ? Object.assign(new Error("Forbidden"), { status: 403 }) : { text: "not json", source: "device" }));
+    const kernel = createKernel({ adapter, env: () => testEnv(), queue: memoryQueue(), limits: { buckets: false, retry: false } });
+    const task = { kind: "teachback" as const, parts: [{ type: "text" as const, text: "x" }] };
+    await expect(runStructured(kernel, task, z.object({ a: z.number() }))).rejects.toMatchObject({ name: "StructuredOutputError", attempts: 2, code: "INVALID_JSON" });
+    expect(adapter.calls.filter((c) => c.mode !== "ONLY_ON_DEVICE" && c.mode !== "PREFER_ON_DEVICE")).toHaveLength(1);
+  });
+  it("still lets a stop by the learner through", async () => {
+    const { createFakeAdapter, testEnv } = await import("./testing");
+    const { createKernel, memoryQueue } = await import("./kernel");
+    const { z } = await import("zod");
+    const controller = new AbortController();
+    const adapter = createFakeAdapter((req) => {
+      if (req.mode === "ONLY_IN_CLOUD") {
+        controller.abort();
+        return Object.assign(new Error("Aborted"), { name: "AbortError" });
+      }
+      return { text: "not json", source: "device" };
+    });
+    const kernel = createKernel({ adapter, env: () => testEnv(), queue: memoryQueue(), limits: { buckets: false, retry: false } });
+    const task = { kind: "teachback" as const, parts: [{ type: "text" as const, text: "x" }], signal: controller.signal };
+    await expect(runStructured(kernel, task, z.object({ a: z.number() }))).rejects.toMatchObject({ name: "AbortError" });
+  });
+  it("lets a busy or dropped cloud through, so the pack builder can pause and resume", async () => {
+    const { createFakeAdapter, testEnv } = await import("./testing");
+    const { createKernel, memoryQueue } = await import("./kernel");
+    const { z } = await import("zod");
+    for (const error of [Object.assign(new Error("Service unavailable"), { status: 503 }), new Error("Failed to fetch")]) {
+      const adapter = createFakeAdapter((req) => (req.mode === "ONLY_IN_CLOUD" || req.mode === "PREFER_IN_CLOUD" ? error : { text: "not json", source: "device" }));
+      const kernel = createKernel({ adapter, env: () => testEnv(), queue: memoryQueue(), limits: { buckets: false, retry: false } });
+      const task = { kind: "teachback" as const, parts: [{ type: "text" as const, text: "x" }] };
+      await expect(runStructured(kernel, task, z.object({ a: z.number() }))).rejects.not.toMatchObject({ name: "StructuredOutputError" });
+    }
+  });
+});

@@ -1,4 +1,4 @@
-import { KernelError, type StayReason, type Trace } from "@learning-os/kernel";
+import { KernelError, StructuredOutputError, type StayReason, type Trace } from "@learning-os/kernel";
 import { LEVEL_NAMES, masteryOf } from "@learning-os/learner-model";
 import { ArrowLeft, CircleCheck, CircleX, Cloud, Keyboard, Mic, PenLine, TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -37,7 +37,7 @@ type Stage =
   | { name: "checked"; result: TeachBackResult; trace: Trace; escalated: boolean; cloudAsk: "idle" | "checking" | "unavailable" }
   | { name: "queued"; jobId: string; explanation: string }
   | { name: "unavailable"; why: "allowance" | "device-only" | "offline" }
-  | { name: "failed" };
+  | { name: "failed"; unreadable?: boolean };
 
 const draftKey = (packId: string, conceptId: string) => personalKey("learningOs.teachback.v2", packId, conceptId);
 const inkKey = (packId: string, conceptId: string) => personalKey("learningOs.ink.v2", "teachback", packId, conceptId);
@@ -169,7 +169,7 @@ function TeachBackScreen({ conceptId }: { conceptId: string }) {
     } catch (error) {
       if (controller.signal.aborted) return;
       if (error instanceof KernelError) setStage({ name: "unavailable", why: error.code === "OFFLINE" ? "offline" : error.code === "CLOUD_LIMIT_REACHED" ? "allowance" : "device-only" });
-      else setStage({ name: "failed" });
+      else setStage({ name: "failed", ...(error instanceof StructuredOutputError ? { unreadable: true } : {}) });
     }
   };
 
@@ -381,7 +381,7 @@ function TeachBackScreen({ conceptId }: { conceptId: string }) {
       {stage.name === "failed" && (
         <div role="alert" className="flex flex-wrap items-center gap-2 rounded-card border border-line bg-offline-soft p-3 text-small">
           <TriangleAlert aria-hidden="true" className="size-4 text-warn" />
-          <span className="min-w-0 flex-1">That did not work. Your explanation is saved.</span>
+          <span className="min-w-0 flex-1">{stage.unreadable ? "The check came back in a form that could not be read, twice. Your explanation is saved. Trying again often works." : "That did not work. Your explanation is saved."}</span>
           <Button type="button" size="sm" variant="outline" onClick={() => void check(text, via)}>
             Try again
           </Button>

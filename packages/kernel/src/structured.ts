@@ -1,4 +1,6 @@
 import type { ZodType } from "zod";
+import { KernelError } from "./kernel";
+import { RateLimitedError, isAbortError, isRetryable } from "./ratelimit";
 import type { DoneResult, Kernel, Task } from "./kernel";
 
 /** System design 3.8: structured output that fails validation gets one repair attempt, then a typed failure. */
@@ -218,7 +220,8 @@ function check<T>(text: string, schema: ZodType<T>): Check<T> {
  * The first answer is parsed and validated. If that fails, exactly one repair attempt is made: the same task
  * plus the bad output and the validation error. The repair is a single turn rather than a chat, so it also works
  * on the device. If that fails too and the handoff policy allows it (online, not device-only, a kind that may move), the task
- * runs once in the cloud with the reason `escalated-invalid-output` in its trace. A last failure throws `StructuredOutputError`.
+ * runs once in the cloud with the reason `escalated-invalid-output` in its trace. A last failure throws `StructuredOutputError`
+ * (also when that cloud run itself fails: the device's unusable answer is the error worth reporting).
  * Other errors (offline, rate limited, abort) are not retried here.
  */
 export async function runStructured<T>(kernel: Kernel, task: Task, schema: ZodType<T>, options: { escalate?: boolean } = {}): Promise<StructuredResult<T>> {
@@ -243,7 +246,16 @@ export async function runStructured<T>(kernel: Kernel, task: Task, schema: ZodTy
   // Only a device answer is worth moving (not one that is itself the answer after the cloud failed): a cloud answer that failed twice has nowhere better to go.
   const moved = options.escalate === false || second.trace.target !== "device" || second.trace.reason === "cloud-failed" ? { escalate: false as const } : kernel.canEscalate(task, "invalid-output");
   if (moved.escalate) {
-    const third = await runAfter(kernel, { ...task, escalation: "invalid-output" }, [first, second]);
+    let third: Awaited<ReturnType<typeof runAfter>>;
+    try {
+      third = await runAfter(kernel, { ...task, escalation: "invalid-output" }, [first, second]);
+    } catch (error) {
+      // What callers act on stays as it was: a stop by the learner, a refusal to run (offline, allowance used up), a busy or
+      // dropped connection (the pack builder pauses and resumes on those). Only the rest (sign-in or App Check refused, a
+      // malformed reply) says nothing the caller can use, so the device's unusable answer is the error worth reporting.
+      if (task.signal?.aborted || isAbortError(error) || error instanceof KernelError || error instanceof RateLimitedError || isRetryable(error)) throw error;
+      throw new StructuredOutputError(secondCheck.code, secondCheck.issues, second.text, 2, [first, second]);
+    }
     if (third.status === "queued") return third;
     const thirdCheck = check(third.text, schema);
     if (thirdCheck.ok) return done(thirdCheck.value, true, [first, second, third]);
