@@ -30,6 +30,7 @@ const h = vi.hoisted(() => {
     take: vi.fn(),
     purgeLegacyPersonalKeys: vi.fn(),
     ensureToken: vi.fn(async () => true),
+    hasWork: { value: true },
     upload: { value: "ok" as string },
     onlyTab: { value: true as boolean | null },
     lost: { value: null as string | null },
@@ -64,7 +65,7 @@ vi.mock("firebase/auth", () => ({
 }));
 vi.mock("./firebase", () => ({ isConfigured: true, getServices: () => ({ auth: h.auth, db: h.firestore }) }));
 vi.mock("@/sync/learnerSync", () => ({ startLearnerSync: h.startLearnerSync, stopLearnerSync: h.stopLearnerSync, flushLearnerSync: h.flushLearnerSync, uploadEverythingNow: async () => h.upload.value }));
-vi.mock("./accounts", () => ({ ensureAccountToken: h.ensureToken, reconcileDevice: h.reconcileDevice, removeDeviceData: h.removeDeviceData, purgeLegacyPersonalKeys: h.purgeLegacyPersonalKeys, whatWouldBeLost: async () => h.lost.value, willMoveGuestWork: () => h.moving.value, agreeToMoveGuestWork: h.agree, takeGuestMoveConsent: () => { h.take(); const c = h.consent.value; h.consent.value = false; return c; } }));
+vi.mock("./accounts", () => ({ guestHasWork: async () => h.hasWork.value, ensureAccountToken: h.ensureToken, reconcileDevice: h.reconcileDevice, removeDeviceData: h.removeDeviceData, purgeLegacyPersonalKeys: h.purgeLegacyPersonalKeys, whatWouldBeLost: async () => h.lost.value, willMoveGuestWork: () => h.moving.value, agreeToMoveGuestWork: h.agree, takeGuestMoveConsent: () => { h.take(); const c = h.consent.value; h.consent.value = false; return c; } }));
 vi.mock("firebase/firestore", () => ({ terminate: h.terminate, clearIndexedDbPersistence: h.clearPersistence }));
 vi.mock("@/kernel/runtime", () => ({ clearSessionState: h.clearSessionState, onlyThisTab: async () => h.onlyTab.value, refreshDeviceStatus: vi.fn(async () => undefined), setSessionOwner: vi.fn() }));
 
@@ -86,6 +87,7 @@ beforeEach(() => {
   h.onlyTab.value = true;
   h.lost.value = null;
   h.moving.value = false;
+  h.hasWork.value = true;
   h.consent.value = false;
   localStorage.clear();
 });
@@ -290,6 +292,28 @@ describe("asking before a guest's work is moved", () => {
     h.reconcileDevice.mockImplementationOnce(() => new Promise(() => undefined));
     await act(async () => screen.getByRole("button", { name: "Yes" }).click());
     expect(h.reconcileDevice).toHaveBeenCalledWith(account, expect.anything(), { moveGuestWork: true });
+  });
+
+  it("does not ask, and shows no moving screen, when the guest has nothing to bring", async () => {
+    h.moving.value = true;
+    h.hasWork.value = false;
+    h.reconcileDevice.mockResolvedValueOnce({ change: "none" });
+    render(<AuthProvider><p>the app</p></AuthProvider>);
+    await act(async () => h.fire(account));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByText(/Bringing your work/)).toBeNull();
+    // The device still switches to the account (the empty guest copy is dropped), quietly.
+    expect(h.reconcileDevice).toHaveBeenCalledWith(account, expect.anything(), { moveGuestWork: true });
+    expect(screen.getByText("the app")).toBeTruthy();
+  });
+
+  it("shows nothing while it checks, and the question appears only when there is work", async () => {
+    h.moving.value = true;
+    h.hasWork.value = true;
+    render(<AuthProvider><p>the app</p></AuthProvider>);
+    await act(async () => h.fire(account));
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(screen.queryByText("the app")).toBeNull();
   });
 
   it("No leaves the guest's work where it is", async () => {

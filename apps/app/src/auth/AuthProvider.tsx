@@ -13,10 +13,11 @@ import {
 } from "firebase/auth";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { db } from "@/data/db";
+import { deviceOwner } from "@/data/device";
 import { clearSessionState, onlyThisTab, refreshDeviceStatus, setSessionOwner } from "@/kernel/runtime";
 import { storage } from "@/kernel/storage";
 import { forgetJoin } from "./pendingJoin";
-import { agreeToMoveGuestWork, ensureAccountToken, purgeLegacyPersonalKeys, reconcileDevice, removeDeviceData, takeGuestMoveConsent, whatWouldBeLost, willMoveGuestWork } from "./accounts";
+import { agreeToMoveGuestWork, ensureAccountToken, guestHasWork, purgeLegacyPersonalKeys, reconcileDevice, removeDeviceData, takeGuestMoveConsent, whatWouldBeLost, willMoveGuestWork } from "./accounts";
 import { AuthError, classify } from "./errors";
 import { clearIndexedDbPersistence, terminate } from "firebase/firestore";
 import { flushLearnerSync, startLearnerSync, stopLearnerSync, uploadEverythingNow } from "@/sync/learnerSync";
@@ -74,10 +75,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // A guest's work being brought into the account they signed in to: the screens wait for it (so none of them writes to the
   // guest's database while it is copied), and a failure keeps the guest's work where it is and offers to try again.
   // "asking": a guest's work is on this device and the person did not say "keep my work" when signing in, so nothing moves
-  // until they answer.
-  const [move, setMove] = useState<"idle" | "asking" | "moving" | "failed">("idle");
-  const reconcile = useCallback((next: User, retrying = false, moveGuestWork = true) => {
-    const moving = willMoveGuestWork(next) && moveGuestWork;
+  // until they answer. "checking": a guest is signing in to an account and whether they have anything to move is being read
+  // (nothing is shown; a guest with nothing is not asked).
+  const [move, setMove] = useState<"idle" | "checking" | "asking" | "moving" | "failed">("idle");
+  const reconcile = useCallback((next: User, retrying = false, moveGuestWork = true, quiet = false) => {
+    const moving = willMoveGuestWork(next) && moveGuestWork && !quiet;
     // Another tab finished the move meanwhile: this page still has the guest's database open, so it starts again.
     if (retrying && !willMoveGuestWork(next)) return location.reload();
     if (moving) setMove("moving");
@@ -105,8 +107,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Ask first, unless they chose "keep my work" for this sign-in. The choice is used up by this event either way, so it
         // never carries over to a later sign-in.
         const consent = takeGuestMoveConsent();
-        if (willMoveGuestWork(next) && !consent) setMove("asking");
-        else reconcile(next);
+        if (willMoveGuestWork(next) && !consent) {
+          setMove("checking");
+          void guestHasWork(db, deviceOwner()?.uid ?? "").then((has) => {
+            if (has) setMove("asking");
+            else reconcile(next, false, true, true); // nothing to bring: no question and no "bringing your work" screen
+          });
+        } else reconcile(next);
         setSessionOwner(next.uid);
         purgeLegacyPersonalKeys();
         // Progress uploads for an account only. A guest stays on this device (it is copied across if they sign in).
@@ -253,6 +260,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
     // `version` is a dependency on purpose: linking keeps the same user object.
   }, [status, user, error, refresh, version]);
+
+  if (move === "checking") return <div className="min-h-dvh bg-paper" aria-hidden />;
 
   if (move === "asking") {
     const current = getServices()?.auth.currentUser ?? user;

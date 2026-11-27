@@ -4,7 +4,8 @@ import { LearningOsDB } from "@/data/db";
 import { BASE_DB, activeDbName, dbNameFor, dbNameForUid, deviceOwner, setDeviceOwner } from "@/data/device";
 import { learnerStorage } from "@/features/study/lib/store";
 import { personalWorkspaceId, stateDocId } from "@learning-os/schema";
-import { ensureAccountToken, reconcileDevice, takeJustCopied } from "./accounts";
+import { sampleIds } from "@/data/seed";
+import { ensureAccountToken, guestHasWork, reconcileDevice, takeJustCopied } from "./accounts";
 
 const event = (packId: string, id: string) => ({ id, ts: 1, device: "d", packId, conceptId: "c", type: "explained", v: 1 }) as never;
 
@@ -401,5 +402,43 @@ describe("ensureAccountToken", () => {
     expect(await ensureAccountToken(u)).toBe(false);
     expect(await ensureAccountToken(u)).toBe(true);
     warn.mockRestore();
+  });
+});
+
+describe("whether a guest has anything to bring", () => {
+  const sampleCourse = () => ({ id: [...sampleIds().courses][0]!, title: "Sample", tone: "device", unitIndex: 1, unitCount: 1, unitTitle: "U", cardsDue: 0, weakConcepts: [], updatedAt: 1 });
+
+  it("is nothing for a guest who only has the bundled samples and the seed marker", async () => {
+    const db = new LearningOsDB("t-guest-empty");
+    await db.courses.put(sampleCourse() as never);
+    await db.kv.put({ key: "seed.packs.v1", value: true, updatedAt: 1 } as never);
+    expect(await guestHasWork(db, "g-empty")).toBe(false);
+    await db.delete();
+  });
+
+  it("is something when the guest made a course, note, source, setting or study history", async () => {
+    const db = new LearningOsDB("t-guest-work");
+    await db.courses.put({ ...sampleCourse(), id: "my-own-course" } as never);
+    expect(await guestHasWork(db, "g-work")).toBe(true);
+    await db.courses.clear();
+    await db.notes.put({ id: "n", source: "highlight", text: "", quote: "mine", createdAt: 1, updatedAt: 1 });
+    expect(await guestHasWork(db, "g-work")).toBe(true);
+    await db.notes.clear();
+    await db.kv.put({ key: "some.setting", value: 1, updatedAt: 1 } as never);
+    expect(await guestHasWork(db, "g-work")).toBe(true);
+    await db.kv.clear();
+    expect(await guestHasWork(db, "g-work")).toBe(false);
+    await learnerStorage("g-work").events.append([event(stateDocId(personalWorkspaceId("g-work"), "pk"), "e-hist")]);
+    expect(await guestHasWork(db, "g-work")).toBe(true);
+    await db.delete();
+    await learnerStorage("g-work").db.delete();
+  });
+
+  it("says yes when it cannot tell, so nothing is skipped by mistake", async () => {
+    const db = new LearningOsDB("t-guest-closed");
+    await db.open();
+    db.close();
+    expect(await guestHasWork(db, "g-closed")).toBe(true);
+    await db.delete();
   });
 });
