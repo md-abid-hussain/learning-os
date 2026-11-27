@@ -295,6 +295,8 @@ describe("hint text", () => {
     expect(clean("**Hint 1:** Think about inverse operations.")).toBe("Think about inverse operations.");
     expect(clean("Hint 3 of 3: Check by substituting.")).toBe("Check by substituting.");
     expect(clean("## Hint 1 — Undo the addition first.")).toBe("Undo the addition first.");
+    expect(clean("Hint 2, start by isolating the term with x.")).toBe("start by isolating the term with x.");
+    expect(clean("Hint 3; try subtracting 3 from both sides.")).toBe("try subtracting 3 from both sides.");
     expect(clean("Hinting at the idea of balance")).toBe("Hinting at the idea of balance");
   });
 });
