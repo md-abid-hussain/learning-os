@@ -26,6 +26,14 @@ const material = { passages: [] as unknown[], titles: new Map<string, string>(),
 vi.mock("./material", () => ({ loadMaterial: async () => material, indexMaterial: async () => {}, pinChoices: async () => [] }));
 vi.mock("./summary", async (original) => ({ ...(await original<typeof import("./summary")>()), summaryTask: () => ({}), planSummary: () => null }));
 
+// These tests cover the device path and the verdicts; online turns run on the study agent (one test below).
+let agentOnline = false;
+const runStudyAgent = vi.fn();
+vi.mock("@/agent/device", () => ({ deviceAnswerNow: () => !agentOnline }));
+vi.mock("@/agent/run", () => ({ runStudyAgent: (...a: unknown[]) => runStudyAgent(...a) }));
+const navigate = vi.fn();
+vi.mock("react-router", async (original) => ({ ...(await original<typeof import("react-router")>()), useNavigate: () => navigate }));
+
 import { useTutor } from "./useTutor";
 
 const done = (text: string, target: "device" | "cloud" = "cloud") => ({ status: "done", text, trace: { target, reason: "test", taskId: "t1", latencyMs: 1 } });
@@ -188,7 +196,7 @@ describe("useTutor verdicts (hook level)", () => {
     await db.threads.clear();
     const fresh = renderHook(() => useTutor(null));
     await waitFor(() => expect(fresh.result.current.modeReady).toBe(true));
-    expect(fresh.result.current.mode).toBe("guide");
+    expect(fresh.result.current.mode).toBe("explain");
     fresh.unmount();
   });
 
@@ -249,5 +257,30 @@ describe("useTutor verdicts (hook level)", () => {
     await waitFor(() => expect(runTask).toHaveBeenCalledTimes(1));
     expect(runTask.mock.calls[0]![0].system).toContain("Write your whole answer in German");
     hook.unmount();
+  });
+});
+
+describe("useTutor on the study agent", () => {
+  beforeEach(async () => {
+    agentOnline = true;
+    runStudyAgent.mockReset();
+    await Promise.all([db.messages.clear(), db.threads.clear()]);
+  });
+
+  it("answers online through the agent with the course as scope, Answer mode by default, and saves its steps and citations", async () => {
+    runStudyAgent.mockResolvedValue({ status: "done", text: "Unreal Engine 5.8 adds MegaLights [W1].", refs: [{ label: "W1", title: "UE 5.8", url: "https://dev.epicgames.com/ue58" }], steps: [{ tool: "web_search", label: "Searched the web: 3 pages", outcome: "ok" }], proposals: [], opens: [], latencyMs: 900 });
+    const hook = renderHook(() => useTutor("c-ue"));
+    await waitFor(() => expect(hook.result.current.modeReady).toBe(true));
+    expect(hook.result.current.mode).toBe("explain");
+    expect(hook.result.current.web).toBe(true);
+    await act(async () => {
+      await hook.result.current.send("What is new in Unreal Engine 5.8?");
+    });
+    expect(runStudyAgent).toHaveBeenCalledWith(expect.objectContaining({ surface: "tutor", scope: expect.objectContaining({ courseId: "c-ue", web: "auto" }), extra: expect.stringContaining("Tutor mode: Answer") }));
+    expect(runTask).not.toHaveBeenCalled();
+    await waitFor(() => expect(hook.result.current.messages.map((m) => m.role)).toEqual(["user", "tutor"]));
+    expect(hook.result.current.messages[1]).toMatchObject({ trace: { target: "cloud", reason: "agent" }, refs: [{ label: "W1" }], steps: [{ tool: "web_search" }] });
+    hook.unmount();
+    agentOnline = false;
   });
 });
