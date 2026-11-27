@@ -169,6 +169,38 @@ describe("the jobs runtime", () => {
     expect(follower.rt.leader).toBe(false);
   });
 
+  it("stops the leader's run when another tab cancels the job, not only the stored row", async () => {
+    const store = createMemoryJobStore();
+    const never: LeaderLock = { acquire() {}, release() {} };
+    const listeners: Array<(m: Parameters<JobChannel["post"]>[0]) => void> = [];
+    const channelFor = (self: number): JobChannel => ({
+      post: (m) => listeners.forEach((l, i) => i !== self && l(m)),
+      listen: (l) => {
+        listeners[self] = l;
+        return () => {};
+      },
+      close: () => {},
+    });
+    const follower = make({ store, lock: never, channel: channelFor(0) });
+    const leader = make({ store, lock: alwaysLeader(), channel: channelFor(1) });
+    let aborted = false;
+    const started = gate();
+    leader.rt.register("unit.build", async (ctx) => {
+      started.open();
+      await new Promise<void>((resolve) => ctx.signal.addEventListener("abort", () => resolve(), { once: true }));
+      aborted = true;
+      return "stopped";
+    });
+    follower.rt.start();
+    leader.rt.start();
+    const job = await follower.rt.enqueue({ kind: "unit.build", where: "cloud" });
+    await started.promise;
+    await follower.rt.cancel(job.id);
+    await leader.rt.idle();
+    expect(aborted).toBe(true);
+    expect((await store.get(job.id))!.state).toBe("cancelled");
+  });
+
   it("is idempotent for a caller-chosen id and rejects an unknown kind", async () => {
     const { rt } = make();
     const a = await rt.enqueue({ id: "same", kind: "suggest" });
