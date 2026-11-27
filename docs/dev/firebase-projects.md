@@ -5,7 +5,7 @@ Learning OS runs against one of two Firebase projects. They belong to **two diff
 | Alias | Project | Google account | What it is for | Lifetime |
 |---|---|---|---|---|
 | `own` (also `default`) | `learning-os-ai` | The owner's own account | The real product: sign-in, Firestore, hosting, free Gemini models. Judges use this one. | Permanent |
-| `credits` | `fbailogic26vrt-3061` | The hackathon credits account (gcplab.me) | Paid models (`gemini-4-argon`, image generation, higher limits) | Deleted with the account, about Nov 24, 2026 |
+| `credits` | `fb-ailogic26vrt-3333` | The second hackathon credits account (gcplab.me), from Nov 27, 2026 | Paid models, AI calls only (`VITE_QUOTA_*`) | About four days; the first one (`fbailogic26vrt-3061`) expired Nov 25 |
 
 > **Nov 26, 2026:** the first credits project expired on Nov 25 and a new credits account arrives on Nov 27. The app keeps everything (sign-in, Firestore) on `learning-os-ai` and uses the credits project **only for AI calls**, in development. The previous web app (`apps/web`), `pnpm dev:credits` and `.env.quota.local` are gone.
 
