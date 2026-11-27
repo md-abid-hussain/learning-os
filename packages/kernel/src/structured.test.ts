@@ -240,4 +240,15 @@ describe("when the device's answer is unusable twice and the cloud cannot take i
     const task = { kind: "teachback" as const, parts: [{ type: "text" as const, text: "x" }], signal: controller.signal };
     await expect(runStructured(kernel, task, z.object({ a: z.number() }))).rejects.toMatchObject({ name: "AbortError" });
   });
+  it("lets a busy or dropped cloud through, so the pack builder can pause and resume", async () => {
+    const { createFakeAdapter, testEnv } = await import("./testing");
+    const { createKernel, memoryQueue } = await import("./kernel");
+    const { z } = await import("zod");
+    for (const error of [Object.assign(new Error("Service unavailable"), { status: 503 }), new Error("Failed to fetch")]) {
+      const adapter = createFakeAdapter((req) => (req.mode === "ONLY_IN_CLOUD" || req.mode === "PREFER_IN_CLOUD" ? error : { text: "not json", source: "device" }));
+      const kernel = createKernel({ adapter, env: () => testEnv(), queue: memoryQueue(), limits: { buckets: false, retry: false } });
+      const task = { kind: "teachback" as const, parts: [{ type: "text" as const, text: "x" }] };
+      await expect(runStructured(kernel, task, z.object({ a: z.number() }))).rejects.not.toMatchObject({ name: "StructuredOutputError" });
+    }
+  });
 });

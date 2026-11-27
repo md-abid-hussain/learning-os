@@ -1,4 +1,6 @@
 import type { ZodType } from "zod";
+import { KernelError } from "./kernel";
+import { RateLimitedError, isAbortError, isRetryable } from "./ratelimit";
 import type { DoneResult, Kernel, Task } from "./kernel";
 
 /** System design 3.8: structured output that fails validation gets one repair attempt, then a typed failure. */
@@ -248,9 +250,10 @@ export async function runStructured<T>(kernel: Kernel, task: Task, schema: ZodTy
     try {
       third = await runAfter(kernel, { ...task, escalation: "invalid-output" }, [first, second]);
     } catch (error) {
-      // The cloud could not take it (sign-in, quota, network): what the learner needs to hear is that the device's answer was not
-      // usable, not the cloud's transport error. A stop by the learner is still a stop.
-      if (task.signal?.aborted || (error as { name?: string } | null)?.name === "AbortError") throw error;
+      // What callers act on stays as it was: a stop by the learner, a refusal to run (offline, allowance used up), a busy or
+      // dropped connection (the pack builder pauses and resumes on those). Only the rest (sign-in or App Check refused, a
+      // malformed reply) says nothing the caller can use, so the device's unusable answer is the error worth reporting.
+      if (task.signal?.aborted || isAbortError(error) || error instanceof KernelError || error instanceof RateLimitedError || isRetryable(error)) throw error;
       throw new StructuredOutputError(secondCheck.code, secondCheck.issues, second.text, 2, [first, second]);
     }
     if (third.status === "queued") return third;
