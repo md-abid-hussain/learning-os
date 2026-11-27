@@ -46,7 +46,7 @@ export function CatalogSummary({ course, state }: { course: { units: readonly Pi
         "Checking which topics are ready…"
       ) : (
         <>
-          <span className="font-medium text-success">{c.ready} ready now</span>
+          <span className={cn(c.ready > 0 && "font-medium text-success")}>{c.ready} ready now</span>
           {" · "}
           {c.write} will be written
           {c.skipped ? ` · ${c.skipped} left out` : ""}
@@ -149,8 +149,8 @@ export function UnitRow({ unit: u, index: i, count, dependsOnEarlier, state, onR
               const status = topicStatus(t, Boolean(match));
               const included = t.included !== false;
               return (
-                <li key={t.id} className="group flex items-center gap-2 py-0.5">
-                  <input type="checkbox" checked={included} onChange={(e) => setTopic(k, { included: e.target.checked })} aria-label={`Include ${t.title}`} className="size-4 shrink-0 pointer-coarse:size-6" />
+                <li key={t.id} className="flex items-start gap-2 py-1">
+                  <input type="checkbox" checked={included} onChange={(e) => setTopic(k, { included: e.target.checked })} aria-label={`Include ${t.title}`} className="mt-2 size-4 shrink-0 pointer-coarse:mt-3.5 pointer-coarse:size-6" />
                   <div className="min-w-0 flex-1">
                     <input
                       aria-label={`Topic ${k + 1} of ${u.title}`}
@@ -159,33 +159,31 @@ export function UnitRow({ unit: u, index: i, count, dependsOnEarlier, state, onR
                       maxLength={120}
                       className={cn("h-8 w-full rounded border border-transparent bg-transparent px-1.5 text-small hover:border-line focus:border-ink pointer-coarse:h-11", (!included || t.known) && "text-ink-2 line-through decoration-ink-2/50")}
                     />
-                    {match && !match.exact && status === "ready" && <span className="block truncate px-1.5 text-caption text-ink-2">As “{match.title}”</span>}
+                    <div className="flex flex-wrap items-center gap-x-1 px-1.5 text-caption text-ink-2">
+                      {/* Kept in place while the catalog is asked, so the row does not move when the answer comes. */}
+                      <span className={cn(status === "ready" && "font-medium text-success", (!state.available || state.checking) && "invisible")}>{STATUS_LABEL[status]}</span>
+                      {match && !match.exact && status === "ready" && <span className="truncate">as “{match.title}”</span>}
+                      <span aria-hidden="true">·</span>
+                      <button
+                        type="button"
+                        aria-pressed={Boolean(t.known)}
+                        aria-label={`I know ${t.title} already`}
+                        onClick={() => setTopic(k, { known: !t.known })}
+                        className={cn("h-6 rounded-full px-2 pointer-coarse:h-11", t.known ? "bg-ink text-paper" : "hover:bg-surface-2 hover:text-ink")}
+                      >
+                        I know this
+                      </button>
+                      <button type="button" aria-label={`Move ${t.title} up`} disabled={k === 0} onClick={() => moveTopic(k, -1)} className="grid size-6 place-items-center rounded-full hover:bg-surface-2 disabled:opacity-30 pointer-coarse:size-11">
+                        <ArrowUp aria-hidden="true" className="size-3.5" />
+                      </button>
+                      <button type="button" aria-label={`Move ${t.title} down`} disabled={k === u.topics.length - 1} onClick={() => moveTopic(k, 1)} className="grid size-6 place-items-center rounded-full hover:bg-surface-2 disabled:opacity-30 pointer-coarse:size-11">
+                        <ArrowDown aria-hidden="true" className="size-3.5" />
+                      </button>
+                    </div>
                   </div>
-                  {state.available && !state.checking ? (
-                    <span className={cn("w-[104px] shrink-0 text-right text-caption", status === "ready" ? "font-medium text-success" : "text-ink-2")}>{STATUS_LABEL[status]}</span>
-                  ) : (
-                    <span className="w-[104px] shrink-0" aria-hidden="true" />
-                  )}
-                  <button
-                    type="button"
-                    aria-pressed={Boolean(t.known)}
-                    aria-label={`I know ${t.title} already`}
-                    onClick={() => setTopic(k, { known: !t.known })}
-                    className={cn("h-8 shrink-0 rounded-full px-2.5 text-caption pointer-coarse:h-11", t.known ? "bg-ink text-paper" : "text-ink-2 hover:bg-surface-2")}
-                  >
-                    I know this
+                  <button type="button" aria-label={`Remove ${t.title}`} onClick={() => onTopics(u.topics.filter((_, j) => j !== k))} className="grid size-8 shrink-0 place-items-center rounded-full text-ink-2 hover:bg-surface-2 hover:text-danger pointer-coarse:size-11">
+                    <X aria-hidden="true" className="size-3.5" />
                   </button>
-                  <div className="flex shrink-0 items-center">
-                    <button type="button" aria-label={`Move ${t.title} up`} disabled={k === 0} onClick={() => moveTopic(k, -1)} className="grid size-8 place-items-center rounded-full text-ink-2 hover:bg-surface-2 disabled:opacity-30 pointer-coarse:size-11">
-                      <ArrowUp aria-hidden="true" className="size-3.5" />
-                    </button>
-                    <button type="button" aria-label={`Move ${t.title} down`} disabled={k === u.topics.length - 1} onClick={() => moveTopic(k, 1)} className="grid size-8 place-items-center rounded-full text-ink-2 hover:bg-surface-2 disabled:opacity-30 pointer-coarse:size-11">
-                      <ArrowDown aria-hidden="true" className="size-3.5" />
-                    </button>
-                    <button type="button" aria-label={`Remove ${t.title}`} onClick={() => onTopics(u.topics.filter((_, j) => j !== k))} className="grid size-8 place-items-center rounded-full text-ink-2 hover:bg-surface-2 hover:text-danger pointer-coarse:size-11">
-                      <X aria-hidden="true" className="size-3.5" />
-                    </button>
-                  </div>
                 </li>
               );
             })}

@@ -23,7 +23,7 @@ import { OfflineNotice } from "@/components/ui/offline-notice";
 import { isCloudRefusal } from "@/jobs/labels";
 import { getRuntimeState, trackedKernel } from "@/kernel/runtime";
 import { isEnglish } from "@/kernel/tutor/tutorTasks";
-import { detectLanguage, LANGUAGES, languageName } from "@/lib/language";
+import { baseLanguage, detectLanguage, LANGUAGES, languageName } from "@/lib/language";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
 import { classifyStart, draftFromAgent, estimateTokens, findLinks, goalDraftTask, GoalDraftSchema, goalResearchTask, goalToSyllabus, linkOutline, readLinkTask, SyllabusDraftSchema, buildRoadmap, syllabusTask, toCourse, toDraftCourses, type DraftCourse, type StartInput } from "./lib/syllabus";

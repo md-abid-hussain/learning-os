@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { CatalogLevel } from "@learning-os/schema";
+import { baseLanguage } from "@/lib/language";
 import { getCatalog } from "./index";
 import type { TopicMatch } from "./match";
 
@@ -30,7 +31,7 @@ export interface TopicMatches {
 export function useTopicMatches(course: MatchableCourse): TopicMatches {
   const subject = courseSubject(course);
   const level = course.level ?? "beginner";
-  const language = course.language || "en";
+  const language = baseLanguage(course.language || "en");
   const refs = useMemo(() => course.units.flatMap((u) => u.topics.map((t) => ({ ref: topicRef(u.id, t.id), title: t.title.trim() }))).filter((r) => r.title), [course.units]);
   const signature = `${subject}|${level}|${language}|${refs.map((r) => `${r.ref}=${r.title}`).join("|")}`;
   const store = getCatalog();
