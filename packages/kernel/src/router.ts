@@ -13,12 +13,14 @@ const run = (
 
 /**
  * The deep model wins over the tools model, which wins over the smart model. The fast tier stands in for the smart and
- * the deep model when the caller asked for it, never for the tools or the speech model.
+ * the deep model when the caller asked for it, and for a plain Google Search or URL context read (the study agent's
+ * `web_search` and `read_url`), never for function calling, code execution or the speech model.
  */
 function cloudClassFor(needs: CloudNeed[], tier?: "fast"): ModelClass {
   if (needs.includes("speech")) return "tts";
   const tools = needs.some((n) => n.startsWith("tools.") || n === "grounding" || n === "url-context");
-  if (tier === "fast" && !tools) return "cloudFast";
+  const callsOrCode = needs.includes("tools.functions") || needs.includes("tools.code");
+  if (tier === "fast" && !callsOrCode) return "cloudFast";
   if (needs.includes("deep")) return "cloudDeep";
   return tools ? "cloudTools" : "cloudSmart";
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { MAX_TOOL_RESULT_CHARS, createKernel, runAgent, toDeclaration, type AgentStep, type AgentTool } from "./index";
+import { MAX_TOOL_RESULT_CHARS, createKernel, pauseFor, runAgent, toDeclaration, type AgentStep, type AgentTool } from "./index";
 import { createFakeAdapter, httpError, testEnv, type FakeReply } from "./testing";
 
 const input = [{ type: "text" as const, text: "Find the answer." }];
@@ -121,7 +121,25 @@ describe("runAgent", () => {
     const { kernel } = setup([{ functionCalls: [1, 2, 3].map((n) => call("lookup", { q: String(n) })) }, "ok"]);
     const result = await runAgent({ kernel, system: "s", tools: [tool], input, limits: { maxToolCallsPerStep: 2 } });
     expect(ran).toBe(2);
-    expect(result.steps.filter((s) => s.type === "tool").map((s) => (s as { outcome: string }).outcome)).toEqual(["ok", "ok", "refused"]);
+    // Steps are reported as calls finish; the refusal needs no handler, so it can come first.
+    expect(result.steps.filter((s) => s.type === "tool").map((s) => (s as { outcome: string }).outcome).sort()).toEqual(["ok", "ok", "refused"]);
+  });
+
+  it("runs the calls of one turn at the same time and returns their responses in call order", async () => {
+    const order: string[] = [];
+    const slow: AgentTool<{ q: string }> = {
+      ...lookup,
+      handler: async ({ q }) => {
+        order.push(`start:${q}`);
+        await new Promise((r) => setTimeout(r, q === "a" ? 20 : 1));
+        order.push(`end:${q}`);
+        return { q };
+      },
+    };
+    const { kernel, adapter } = setup([{ functionCalls: [call("lookup", { q: "a" }, "1"), call("lookup", { q: "b" }, "2")] }, "ok"]);
+    await runAgent({ kernel, system: "s", tools: [slow], input });
+    expect(order).toEqual(["start:a", "start:b", "end:b", "end:a"]);
+    expect(adapter.calls[1]?.parts.map((p) => (p.type === "functionResponse" ? p.id : ""))).toEqual(["1", "2"]);
   });
 
   it("stops with 'aborted' when the signal fires between turns and when a tool is running", async () => {
@@ -219,6 +237,62 @@ describe("multi-step tool loops", () => {
     expect(result.steps.filter((s) => s.type === "tool").map((s) => (s as { outcome: string }).outcome)).toEqual(["invalid-args", "ok"]);
     expect(JSON.stringify(adapter.calls[1]!.parts)).toContain("Invalid arguments");
     expect(result.text).toBe("3");
+  });
+});
+
+describe("runAgent: streaming, live steps and proposals", () => {
+  const propose: AgentTool<{ title: string }> = {
+    name: "propose_note",
+    description: "Propose a note",
+    parameters: z.object({ title: z.string() }),
+    handler: async ({ title }) => pauseFor({ kind: "note", title }),
+  };
+
+  it("streams each turn's text with its turn number", async () => {
+    const { kernel } = setup([{ text: "Checking.", functionCalls: [call("lookup", { q: "x" })] }, "Final answer."]);
+    const chunks: [string, number][] = [];
+    const result = await runAgent({ kernel, system: "s", tools: [lookup], input, onText: (c, t) => chunks.push([c, t]) });
+    expect(result.status).toBe("done");
+    expect(chunks).toEqual([
+      ["Checking.", 1],
+      ["Final answer.", 2],
+    ]);
+  });
+
+  it("says when a tool starts, before its result", async () => {
+    const { kernel } = setup([{ functionCalls: [call("lookup", { q: "x" })] }, "ok"]);
+    const events: string[] = [];
+    await runAgent({ kernel, system: "s", tools: [lookup], input, onToolStart: (c) => events.push(`start:${c.name}`), onStep: (s) => events.push(s.type) });
+    expect(events).toEqual(["model", "start:lookup", "tool", "model"]);
+  });
+
+  it("stops after a turn that proposed something and returns the proposal, without another model call", async () => {
+    const { kernel, adapter } = setup([{ text: "Here is a draft.", functionCalls: [call("lookup", { q: "x" }), call("propose_note", { title: "Osmosis" })] }, "never"]);
+    const result = await runAgent({ kernel, system: "s", tools: [lookup, propose], input });
+    expect(result.status).toBe("awaiting");
+    expect(result.text).toBe("Here is a draft.");
+    expect(result.proposals).toEqual([{ kind: "note", title: "Osmosis" }]);
+    expect(adapter.calls).toHaveLength(1);
+    // Both calls of the turn ran; the proposal's step tells the model it is with the learner.
+    const tools = result.steps.filter((s) => s.type === "tool");
+    expect(tools.map((s) => (s as { outcome: string }).outcome)).toEqual(["ok", "ok"]);
+    expect(JSON.stringify(tools[1])).toContain("approve");
+  });
+
+  it("starts from earlier turns of a saved conversation", async () => {
+    const { kernel, adapter } = setup(["Yes."]);
+    const history = [
+      { role: "user" as const, parts: [{ type: "text" as const, text: "What is osmosis?" }] },
+      { role: "model" as const, parts: [{ type: "text" as const, text: "Water moving across a membrane." }] },
+    ];
+    await runAgent({ kernel, system: "s", tools: [lookup], input, history });
+    expect(adapter.calls[0]?.history?.map((t) => t.role)).toEqual(["user", "model"]);
+    expect(adapter.calls[0]?.parts).toEqual(input);
+  });
+
+  it("returns no proposals when none were made", async () => {
+    const { kernel } = setup(["plain"]);
+    expect((await runAgent({ kernel, system: "s", tools: [], input })).proposals).toEqual([]);
   });
 });
 

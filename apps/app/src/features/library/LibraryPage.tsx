@@ -1,20 +1,17 @@
 import type { Source } from "@learning-os/schema";
 import { useLiveQuery } from "dexie-react-hooks";
-import { Globe, FileText, Link2, NotebookPen, Plus, Search, Trash2 } from "lucide-react";
-import { Popover } from "radix-ui";
+import { Globe, FileText, Link2, NotebookPen, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { Reveal, ShimmerLines, SpotlightCard, StreamText } from "@/components/fx";
-import { Markdown } from "@/components/content/Markdown";
+import { Reveal, SpotlightCard } from "@/components/fx";
+import { AskBox, Conversation, RecentThreads, useAgent } from "@/agent";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { db } from "@/data/db";
-import { ResultChip } from "@/features/route";
 import { useActiveJobs, useRecentJobs } from "@/jobs/hooks";
 import { jobFraction } from "@/jobs/labels";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
-import { MicButton } from "@/features/voice/MicButton";
 import { AddSourceSheet } from "./AddSourceSheet";
 import { StoredSearchSuggestions } from "@/components/SearchSuggestions";
 import { failedJobBySource, failuresBySource } from "./lib/failure";
@@ -23,12 +20,10 @@ import { isCloudRefusal } from "@/jobs/labels";
 import type { Job } from "@learning-os/schema";
 import { deleteSource } from "./lib/sources";
 import { siteChips } from "./lib/sites";
-import { stripCitationMarks } from "./lib/ask";
 import { CloudUnreachable } from "@/components/ui/cloud-unreachable";
 import { OfflineNotice } from "@/components/ui/offline-notice";
 import { useAnnounceStream } from "@/kernel/live";
 import { useRuntime } from "@/kernel/runtime";
-import { useLibraryAsk } from "./lib/useLibraryAsk";
 
 const KIND_ICON = { note: NotebookPen, file: FileText, url: Link2, search: Globe, capture: Link2, syllabus: FileText } as const;
 const KIND_LABEL = { note: "Note", file: "File", url: "Web page", search: "Web search", capture: "Captured page", syllabus: "Syllabus" } as const;
@@ -181,113 +176,15 @@ function SourceRow({ source, working, progress, failure, failedJob }: { source: 
 }
 
 function AskBar() {
-  const sources = useLiveQuery(() => db.sources.where("status").equals("ready").toArray(), []) ?? [];
-  const { state, run, ask, stop, clear } = useLibraryAsk();
-  const [q, setQ] = useState("");
-  const [scope, setScope] = useState<string>("all");
-  const { device } = useRuntime();
-  const busy = state.phase === "searching" || (state.phase === "answering" && (run.status === "preparing" || run.status === "streaming"));
-  useAnnounceStream(busy, "Looking through your library.");
-
+  const agent = useAgent("library", { web: "auto" });
+  const { online } = useRuntime();
+  useAnnounceStream(agent.busy, "Working on your question.");
   return (
     <div className="flex flex-col gap-4">
-      <form
-        className="flex flex-wrap items-center gap-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void ask(q, scope === "all" ? undefined : [scope]);
-        }}
-      >
-        <label className="relative min-w-[260px] flex-1">
-          <span className="sr-only">Ask your library</span>
-          <Search aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-ink-2" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask across everything you have added" className="h-12 w-full rounded-full border border-line bg-surface pl-12 pr-4 text-body" />
-        </label>
-        <label className="sr-only" htmlFor="scope">
-          Search in
-        </label>
-        <select id="scope" value={scope} onChange={(e) => setScope(e.target.value)} className="h-12 max-w-[220px] rounded-full border border-line bg-surface px-4 text-small">
-          <option value="all">Everything</option>
-          {sources.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.title.slice(0, 40)}
-            </option>
-          ))}
-        </select>
-        <MicButton label="Speak your question" onText={(t) => { setQ(t); void ask(t, scope === "all" ? undefined : [scope]); }} />
-        <Button type="submit" disabled={busy || !q.trim()} className="h-12 px-6">
-          Ask
-        </Button>
-      </form>
-      {/* With a ready model on this device the answer does not need the cloud. */}
-      {device !== "ready" && <OfflineNotice doing="Answering from your library" then="Your question is saved and runs when you are back online." />}
-
-      {state.phase !== "idle" && (
-        <section aria-label="Answer" className="flex flex-col gap-3 rounded-card border border-line bg-surface p-5 shadow-card">
-          <div className="flex items-start justify-between gap-3">
-            <p className="text-small text-ink-2">{state.question}</p>
-            {busy ? (
-              <Button variant="outline" size="sm" className="pointer-coarse:h-11" onClick={stop}>
-                Stop
-              </Button>
-            ) : (
-              <Button variant="ghost" size="sm" className="pointer-coarse:h-11" onClick={clear}>
-                Clear
-              </Button>
-            )}
-          </div>
-          {state.phase === "searching" && <ShimmerLines lines={2} />}
-          {state.phase === "nothing" && <p className="text-body text-ink-2">Nothing in your library matches that. Try other words, or add a source about it.</p>}
-          {state.phase === "answering" && (
-            <>
-              <p className="text-small text-ink-2">
-                {run.status === "preparing" ? `Found ${state.sent.length} passages. ${run.plannedTarget === "device" ? "Thinking on this device…" : "Asking the cloud…"}` : null}
-              </p>
-              {run.status === "preparing" && <ShimmerLines lines={3} />}
-              {(run.status === "streaming" || run.status === "interrupted") && (
-                <div className="whitespace-pre-wrap text-body leading-7">
-                  <StreamText text={run.text} />
-                </div>
-              )}
-              {run.status === "failed" && <CloudUnreachable works="Your sources stay on this device and can still be searched." onRetry={() => void ask(state.question, scope === "all" ? undefined : [scope])} />}
-              {run.status === "queued" && <p className="text-ink-2">Saved for when you are online.</p>}
-            </>
-          )}
-          {state.phase === "done" && (
-            <>
-              <div className="text-body leading-7">
-                <Markdown>{stripCitationMarks(state.answered.text)}</Markdown>
-              </div>
-              {state.answered.citations.length > 0 && (
-                <ul className="flex flex-wrap gap-2" aria-label="Citations">
-                  {state.answered.citations.map((c) => (
-                    <li key={c.passageId}>
-                      <Popover.Root>
-                        <Popover.Trigger className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-small hover:bg-surface-2 pointer-coarse:h-11" aria-label={`Open the passage from ${c.title}`}>
-                          <span className="font-mono text-mono">{c.label}</span> {c.title.slice(0, 28)}
-                        </Popover.Trigger>
-                        <Popover.Portal>
-                          <Popover.Content sideOffset={8} className="z-50 max-w-[420px] rounded-card border border-line bg-surface p-4 text-small shadow-float">
-                            <div className="mb-1 font-medium">{c.title}</div>
-                            <p className="whitespace-pre-wrap text-ink-2">{state.sent.find((s) => s.passage.id === c.passageId)?.passage.text}</p>
-                          </Popover.Content>
-                        </Popover.Portal>
-                      </Popover.Root>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {state.answered.partlyUnverified && <p className="text-small text-warn">Partly unverified: some of this has no citation, or cited something that was not in the passages. Check it against your sources.</p>}
-              <div className="flex flex-wrap items-center gap-3">
-                {run.trace && <ResultChip trace={run.trace} />}
-                <span className="text-small text-ink-2">
-                  Used {state.sent.length} passages from {new Set(state.sent.map((s) => s.source.id)).size} {new Set(state.sent.map((s) => s.source.id)).size === 1 ? "source" : "sources"}
-                </span>
-              </div>
-            </>
-          )}
-        </section>
-      )}
+      <AskBox agent={agent} label="Ask your library" placeholder="Ask anything, or “find sources about…”" />
+      {!online && <OfflineNotice doing="Searching the web" then="Offline, answers come from your units and sources on this device." />}
+      <RecentThreads agent={agent} />
+      <Conversation agent={agent} />
     </div>
   );
 }
