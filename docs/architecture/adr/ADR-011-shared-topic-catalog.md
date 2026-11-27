@@ -28,7 +28,7 @@ Every learner who adds "Software testing" or "Algebra" builds the same units aga
 |-----------|------------|
 | Complexity | Medium: three collections whose rules check each other in one batch |
 | Cost | Free tier. A new course costs one index read per subject; a built unit reads one document per ready topic instead of about 15 cloud calls; publishing a topic is 3 writes |
-| Scalability | An index holds up to 2,500 topics per subject (under 1 MiB); a hot subject's index takes about one write a second |
+| Scalability | An index takes up to 2,500 topics per subject; with long or non-Latin titles the 1 MiB document limit is reached sooner, and then that subject takes no more topics (a follow-up shards the index). A hot subject's index takes about one write a second |
 | Team familiarity | High: the same patterns as the pack store's rules |
 
 **Pros:** works with no server; include and exclude per topic; one read shows what is ready; abuse is bounded per person and every entry is immutable and attributable.
@@ -51,9 +51,10 @@ Every learner who adds "Software testing" or "Algebra" builds the same units aga
 Reuse per topic is what makes the topic picker honest ("Ready now" or "Will be written") and what saves cloud calls. Without a server, the rules have to carry every guarantee, so each write is tied to the others in its batch. The remaining risk is abuse through many anonymous accounts, which a client-only design cannot rule out; it is bounded by the per-person daily cap, immutability, size limits, App Check and reports.
 
 ## Consequences
-- **Capacity** (claim `firestore-limits-capacity`): the catalog adds reads and writes when someone creates a course or builds a unit, not in daily study, so the per-learner daily estimate in [system-design §4.1](../system-design.md) stands. A topic read replaces about 15 cloud calls for the unit it belongs to. Stored topics count against the 1 GiB: at about 40 KB each, 1,000 topics are about 40 MB.
+- **Capacity** (claim `firestore-limits-capacity`): the catalog adds reads and writes when someone creates a course or builds a unit, not in daily study, so the per-learner estimate for a study day in [system-design §4.1](../system-design.md) stands. A building day costs more: 3 writes and 1 read per newly written topic (about 120 writes for a 40-topic course), and one read per reused topic. Abuse through many anonymous accounts is bounded per account (200 topics, 600 writes a day), not per project. A topic read replaces about 15 cloud calls for the unit it belongs to. Stored topics count against the 1 GiB: at about 40 KB each, 1,000 topics are about 40 MB.
 - The rules and indexes have to be deployed before the catalog works on a project; until then lookups find nothing and builds run as before.
-- Removing a bad topic is a console step for the owner. Reports are read there too.
+- Removing a bad topic is a console step for the owner: remove its index entry too. Reports are read there too.
+- The key is permanent once published: the first writer of a key wins, and an entry that fails the device's checks blocks its key until the owner removes it.
 - The topic picker, the builder's catalog provider and the agent's `search_catalog` tool all read through `apps/app/src/catalog/`.
 
 ## Action Items

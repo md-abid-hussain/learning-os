@@ -165,10 +165,14 @@ export function createCatalogStore(io: CatalogIO): CatalogStore {
     if (!block.success) return "skipped";
     const body = JSON.stringify(block.data);
     const title = input.title.trim().slice(0, CATALOG_LIMITS.title);
-    const subject = (input.subjectLabel ?? input.subject).trim().slice(0, CATALOG_LIMITS.subject);
-    if (!title || !subject || body.length > CATALOG_LIMITS.body) return "skipped";
+    const label = (input.subjectLabel ?? input.subject).trim().slice(0, CATALOG_LIMITS.subject);
+    if (!title || !label || body.length > CATALOG_LIMITS.body) return "skipped";
     const key = catalogKey(input);
     const subjectKey = subjectKeyOf(input.subject);
+    // The index's label is fixed by its first publisher (the rules refuse a change): reuse it, so "Software Testing" can add
+    // to the index "Software testing" started.
+    const stored = CatalogIndexDocSchema.safeParse(await io.get(`catalogIndex/${subjectKey}`).catch(() => null));
+    const subject = stored.success ? stored.data.subject : label;
     const day = catalogQuotaDay(new Date());
     const quotaRaw = await io.get(`catalogQuota/${uid}`).catch(() => null);
     const quota = CatalogQuotaDocSchema.safeParse(quotaRaw);

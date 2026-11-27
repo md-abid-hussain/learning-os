@@ -30,7 +30,9 @@ function fakeIO(uid: string | null = "gus", docs = new Map<string, Record<string
       const q = quota as { day: number; count: number };
       if (q.count !== (before && before.day === q.day ? before.count + 1 : 1)) throw new Error("permission-denied");
       docs.set(`catalog/${key}`, entry);
-      const old = (docs.get(`catalogIndex/${subjectKey}`) ?? { entries: {} }) as { entries: Record<string, string> };
+      const old = (docs.get(`catalogIndex/${subjectKey}`) ?? { entries: {} }) as { subject?: string; entries: Record<string, string> };
+      // The rules refuse a merge that changes an existing index's subject label.
+      if (old.subject !== undefined && old.subject !== index.subject) throw new Error("permission-denied");
       docs.set(`catalogIndex/${subjectKey}`, { ...old, ...index, entries: { ...old.entries, ...(index.entries as Record<string, string>) } });
       docs.set(`catalogQuota/${uid}`, quota);
       writes.push(key);
@@ -75,6 +77,15 @@ describe("publish and look up", () => {
     const stored = JSON.parse(String(a.docs.get(`catalog/${catalogKey(ref("T"))}`)?.body));
     expect(stored.concept.prerequisites).toEqual([]);
     expect(stored.concept.sourceRefs).toEqual([]);
+  });
+
+  it("a second person whose subject is written differently adds to the same index, under its first label", async () => {
+    const a = fakeIO("gus");
+    await createCatalogStore(a.io).publish({ ...ref("Black box testing"), block: block(), origin: "outline", model: "m" });
+    const b = createCatalogStore(fakeIO("liam", a.docs).io);
+    expect(await b.publish({ ...ref("White box testing"), subject: "Software Testing", block: block(), origin: "outline", model: "m" })).toBe("published");
+    expect(a.docs.get("catalogIndex/software-testing")).toMatchObject({ subject: "Software testing" });
+    expect(Object.keys((a.docs.get("catalogIndex/software-testing") as { entries: object }).entries)).toHaveLength(2);
   });
 
   it("someone else got there first: the result is 'exists', and it is ready", async () => {

@@ -1419,14 +1419,14 @@ service cloud.firestore {
       allow get: if isAuthenticated();
       allow list: if false;
 
+      // (Without a sign-in the builtBy check fails too; isAuthenticated() says so plainly.)
       allow create: if isAuthenticated() &&
                        isValidCatalogEntry(request.resource.data) &&
                        key == request.resource.data.subjectKey + '~' + request.resource.data.titleKey + '~' +
                               request.resource.data.level + '~' + request.resource.data.language &&
                        request.resource.data.builtBy == request.auth.uid &&
                        isNow(request.resource.data.createdAt) &&
-                       // The same batch adds this key to its subject's index and to the publisher's daily count. (Without a sign-in the
-      // builtBy check fails too; isAuthenticated() states it.)
+                       // The same batch adds this key to its subject's index and to the publisher's daily count.
                        getAfter(catalogIndexPath(request.resource.data.subjectKey)).data.lastKey == key &&
                        getAfter(catalogQuotaPath(request.auth.uid)).data.lastKey == key;
 

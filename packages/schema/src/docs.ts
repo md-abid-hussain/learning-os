@@ -786,19 +786,24 @@ function slugHash(s: string): string {
 
 /**
  * The normalised form of a subject or a topic title: case, accents, punctuation and spacing do not matter, so
- * "Black-box Testing" and "black box testing" are the same topic. A title with no Latin letters or digits gets a hash.
+ * "Black-box Testing" and "black box testing" are the same topic. "+" and "#" are words ("C++" is "c-plus-plus", "C#" is
+ * "c-sharp"). Letters or digits outside a-z and 0-9 (Hindi, Chinese, "ß") are never dropped silently: the slug then ends with
+ * a hash of the whole title, so "Class 10 गणित" and "Class 10 विज्ञान" are different topics.
  */
 export function catalogSlug(text: string, max: number = CATALOG_LIMITS.titleKey): string {
-  const folded = text.normalize("NFKC").trim().toLowerCase();
-  const slug = folded
+  const folded = text.normalize("NFKC").trim().toLowerCase().replace(/\s+/g, " ");
+  const stripped = folded
     .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
+    .replace(/\p{M}/gu, "")
     .replace(/&/g, " and ")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, max)
-    .replace(/-+$/, "");
-  return slug || slugHash(folded.replace(/\s+/g, " "));
+    .replace(/\+/g, " plus ")
+    .replace(/#/g, " sharp ");
+  const latin = stripped.replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  const lost = /[\p{L}\p{N}]/u.test(stripped.replace(/[a-z0-9]/g, ""));
+  if (!lost) return latin.slice(0, max).replace(/-+$/, "") || slugHash(folded);
+  const hash = slugHash(folded);
+  const head = latin.slice(0, Math.max(0, max - hash.length - 1)).replace(/-+$/, "");
+  return head ? `${head}-${hash}` : hash;
 }
 
 export interface CatalogKeyParts {

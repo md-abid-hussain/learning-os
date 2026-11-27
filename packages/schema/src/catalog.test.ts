@@ -24,7 +24,16 @@ describe("catalogSlug", () => {
     expect(catalogSlug("  black box   testing ")).toBe("black-box-testing");
     expect(catalogSlug("BLACK_BOX: testing!")).toBe("black-box-testing");
     expect(catalogSlug("Netzwerksätze")).toBe("netzwerksatze");
-    expect(catalogSlug("C & C++")).toBe("c-and-c");
+    expect(catalogSlug("C & C++")).toBe("c-and-c-plus-plus");
+  });
+
+  it("never drops letters silently: mixed scripts and C++ / C# stay apart", () => {
+    expect(catalogSlug("Class 10 गणित")).not.toBe(catalogSlug("Class 10 विज्ञान"));
+    expect(catalogSlug("Class 10 गणित")).toMatch(/^class-10-h[a-z0-9]+$/);
+    expect(catalogSlug("Chapter 1: बीजगणित")).not.toBe(catalogSlug("Chapter 1: ज्यामिति"));
+    expect(new Set([catalogSlug("C++ basics"), catalogSlug("C# basics"), catalogSlug("C basics")]).size).toBe(3);
+    expect(catalogSlug("C++ basics")).toBe("c-plus-plus-basics");
+    expect(catalogSlug("Straße")).not.toBe(catalogSlug("Strae"));
   });
 
   it("gives a stable hash to a title with no Latin letters, and different titles differ", () => {
