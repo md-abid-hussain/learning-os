@@ -314,6 +314,8 @@ export interface GenerateResult {
   outTokens?: number;
   /** Tokens the model spent thinking, when the SDK reports them. */
   thoughtTokens?: number;
+  /** Set when the adapter had to leave the requested thinking level out (the model rejected it). */
+  thinkingDropped?: boolean;
   totalTokens?: number;
   /** The sampling mode the on-device session actually used; absent for cloud runs. */
   sampling?: SamplingMode;
@@ -355,6 +357,10 @@ export interface Trace {
   retries?: { count: number; waitedMs: number };
   /** Set when a cloud call failed and the device answered instead: what kind of failure it was. */
   cloudError?: CloudErrorClass;
+  /** The thinking level the cloud model was held to, when one was applied. */
+  thinking?: ThinkingEffort;
+  /** Tokens the cloud model spent thinking, when the SDK reported them. */
+  thoughtTokens?: number;
   /** True when the SDK reported no token counts and the numbers above are the Kernel's own estimate. */
   tokensEstimated?: boolean;
   /** Sampling mode of an on-device run, as the session actually used it. */
