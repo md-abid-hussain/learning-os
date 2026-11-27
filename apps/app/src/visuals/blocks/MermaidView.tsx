@@ -19,11 +19,11 @@ export function cleanMermaidSvg(svg: string): string | null {
   });
   let out: string;
   try {
-    out = purify.sanitize(svg, {
-      USE_PROFILES: { svg: true, svgFilters: false },
-      ADD_TAGS: ["style"],
-      FORBID_TAGS: ["script", "foreignObject", "iframe", "image", "a", "animate", "animateTransform", "animateMotion", "set", "mpath", "feImage", "object", "embed", "link", "meta", "base"],
-      ALLOW_DATA_ATTR: false,
+    out = purify.sanitize(svg, {
+      USE_PROFILES: { svg: true, svgFilters: false },
+      ADD_TAGS: ["style"],
+      FORBID_TAGS: ["script", "foreignObject", "iframe", "image", "a", "animate", "animateTransform", "animateMotion", "set", "mpath", "feImage", "object", "embed", "link", "meta", "base"],
+      ALLOW_DATA_ATTR: false,
     });
   } finally {
     purify.removeAllHooks();
@@ -38,6 +38,16 @@ export function cleanMermaidSvg(svg: string): string | null {
   return out;
 }
 
+export const MERMAID_CONFIG = {
+  startOnLoad: false,
+  securityLevel: "strict" as const,
+  theme: "base" as const,
+  // Mermaid 12 reads the top-level setting; with only the flowchart one, labels stay in <foreignObject>, which the cleaner removes (empty boxes).
+  htmlLabels: false,
+  flowchart: { htmlLabels: false },
+  themeVariables: { fontFamily: "Geist Variable, system-ui, sans-serif", primaryColor: "#E4E6FB", primaryBorderColor: "#4338CA", primaryTextColor: "#0E1116", lineColor: "#4B5463" },
+};
+
 export default function MermaidView({ block }: { block: MermaidB }) {
   const id = "mm" + useId().replace(/\W/g, "");
   const [svg, setSvg] = useState<string | null>(null);
@@ -50,13 +60,7 @@ export default function MermaidView({ block }: { block: MermaidB }) {
     (async () => {
       try {
         const { default: mermaid } = await import("mermaid");
-        mermaid.initialize({
-          startOnLoad: false,
-          securityLevel: "strict",
-          theme: "base",
-          flowchart: { htmlLabels: false },
-          themeVariables: { fontFamily: "Geist Variable, system-ui, sans-serif", primaryColor: "#E4E6FB", primaryBorderColor: "#4338CA", primaryTextColor: "#0E1116", lineColor: "#4B5463" },
-        });
+        mermaid.initialize(MERMAID_CONFIG);
         const { svg: raw } = await mermaid.render(id, block.source);
         const clean = cleanMermaidSvg(raw);
         if (live) clean ? setSvg(clean) : setFailed(true);
