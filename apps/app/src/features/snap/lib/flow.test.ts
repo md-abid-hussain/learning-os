@@ -58,13 +58,22 @@ describe("the prompts", () => {
 });
 
 describe("reading the photo", () => {
-  it("runs on the device when its model is ready, and returns the question", async () => {
+  it("reads on the cloud vision model online, with low thinking and room to think", async () => {
     const { adapter, calls } = fake(() => QUESTION);
     const out = await readPhoto(kernelFor(adapter), PHOTO);
     expect(out).toMatchObject({ status: "read", question: QUESTION });
-    if (out.status === "read") expect(out.trace).toMatchObject({ kind: "hint", target: "device" });
-    expect(calls[0]!.mode).toBe("PREFER_ON_DEVICE");
+    if (out.status === "read") expect(out.trace).toMatchObject({ kind: "hint", target: "cloud" });
+    expect(calls[0]!.mode).toBe("ONLY_IN_CLOUD");
+    expect(calls[0]!.thinking).toBe("low");
+    expect(calls[0]!.maxOutputTokens).toBeGreaterThanOrEqual(1024);
     expect(calls[0]!.parts.some((p) => p.type === "image")).toBe(true);
+  });
+
+  it("reads on the device in a device-only workspace with a model, and nothing goes to the cloud", async () => {
+    const { adapter, calls } = fake(() => QUESTION);
+    const out = await readPhoto(kernelFor(adapter, { policyDeviceOnly: true }), PHOTO);
+    expect(out.status === "read" && out.trace.target).toBe("device");
+    expect(calls.every((c) => c.mode === "ONLY_ON_DEVICE")).toBe(true);
   });
 
   it("goes to the cloud on a phone, with no on-device model", async () => {
@@ -73,11 +82,27 @@ describe("reading the photo", () => {
     expect(out.status === "read" && out.trace.target).toBe("cloud");
   });
 
-  it("says a blurry photo could not be read", async () => {
-    const { adapter } = fake(() => "UNREADABLE");
-    expect((await readPhoto(kernelFor(adapter), PHOTO)).status).toBe("unreadable");
-    expect(parseRead(" “Find $2+2$” ")).toBe("Find $2+2$");
-    expect(parseRead("")).toBeNull();
+  it("tells 'no question' (with what it saw) apart from an empty reply", async () => {
+    const { adapter } = fake(() => "NO_QUESTION: a photo of a cat on a sofa");
+    expect(await readPhoto(kernelFor(adapter), PHOTO)).toMatchObject({ status: "no-question", seen: "a photo of a cat on a sofa" });
+    expect(parseRead(" “Find $2+2$” ")).toEqual({ kind: "question", text: "Find $2+2$" });
+    expect(parseRead("")).toEqual({ kind: "empty" });
+    expect(parseRead("UNREADABLE")).toEqual({ kind: "no-question", seen: "" });
+    expect(parseRead("**NO_QUESTION:** a sunset")).toEqual({ kind: "no-question", seen: "a sunset" });
+  });
+
+  it("asks once more after an empty reply, and only then says so", async () => {
+    const once = fake((_req, call) => (call === 0 ? "" : QUESTION));
+    expect(await readPhoto(kernelFor(once.adapter), PHOTO)).toMatchObject({ status: "read", question: QUESTION });
+    expect(once.calls).toHaveLength(2);
+    const twice = fake(() => "");
+    expect((await readPhoto(kernelFor(twice.adapter), PHOTO)).status).toBe("empty");
+    expect(twice.calls).toHaveLength(2);
+  });
+
+  it("a model error is a failure, not 'unclear'", async () => {
+    const { adapter } = fake(() => new Error("500 internal"));
+    expect((await readPhoto(kernelFor(adapter, { device: "unavailable" }), PHOTO)).status).toBe("failed");
   });
 
   it("waits in the queue offline when there is no device model", async () => {

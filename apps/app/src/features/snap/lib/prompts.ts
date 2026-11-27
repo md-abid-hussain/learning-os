@@ -25,7 +25,16 @@ export interface BuiltPrompt {
   system: string;
   parts: Part[];
   maxOutputTokens: number;
+  /** A higher limit for a cloud run, which spends part of it thinking before the first word. */
+  cloudMaxOutputTokens?: number;
+  thinking?: "low";
 }
+
+/**
+ * The reading step's limits. A thinking model spends part of the output limit before it writes; with the old 120-token cap
+ * that was often all of it, the reply came back empty, and the learner was told the photo was not clear.
+ */
+export const READ_LIMITS = { device: 600, cloud: 2_048 } as const;
 
 const system = (file: { system: string }) => `${COMMON.system}\n\n${file.system}`;
 
@@ -34,7 +43,9 @@ export function buildRead(image: { mimeType: "image/png" | "image/jpeg"; base64:
   return {
     system: system(READ),
     parts: [{ type: "text", text: READ.template }, { type: "image", mimeType: image.mimeType, base64: image.base64 }],
-    maxOutputTokens: READ.maxOutputTokens ?? 400,
+    maxOutputTokens: READ.maxOutputTokens ?? READ_LIMITS.device,
+    cloudMaxOutputTokens: READ_LIMITS.cloud,
+    thinking: "low",
   };
 }
 
@@ -51,6 +62,9 @@ export function buildSnapHint(input: { question: string; earlier: readonly strin
       dataPart("EARLIER HINTS", clip(earlier, SNAP_LIMITS.earlier)),
     ],
     maxOutputTokens: HINT.maxOutputTokens ?? 120,
+    // In the cloud the model thinks before it writes, and that counts against the limit: room for both, thinking held low.
+    cloudMaxOutputTokens: 1_024,
+    thinking: "low",
   };
 }
 
