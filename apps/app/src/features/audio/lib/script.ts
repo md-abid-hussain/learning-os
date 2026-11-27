@@ -85,6 +85,10 @@ export function scriptTask(input: ScriptInput): Task {
     system: prompt.system,
     parts: [{ type: "text", text }, dataPart("CONCEPT", source)],
     maxOutputTokens: prompt.maxOutputTokens ?? 900,
+    // The script is written from the text it is given: no reasoning needed, and the model's thinking counts against the output limit (a unit overview ran out of it before the first word).
+    thinking: "low",
+    // In the cloud thinking still takes its share of the limit, and the script itself is about 800 to 1,500 tokens: room for both (4096 with low thinking wrote a unit overview in about 12 s; 900 and 8192 without a cap ran out before the first word).
+    cloudMaxOutputTokens: 4_096,
     // Writing a lesson is not urgent, and offline it waits for the connection rather than failing.
     urgency: "background",
     ...(needs.length ? { needs: [...needs] } : {}),

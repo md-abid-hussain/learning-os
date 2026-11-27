@@ -35,6 +35,7 @@ import type {
   GenerateRequest,
   CloudErrorClass,
   TaskKind,
+  ThinkingEffort,
   GenerateResult,
   AudioOutput,
   SpeechSpec,
@@ -80,6 +81,8 @@ export interface Task extends Omit<TaskSpec, "inputTokensEst"> {
    */
   codeChecks?: CodeChecksSpec;
   maxOutputTokens?: number;
+  /** Cap the cloud model's thinking for a task that writes long text from given material: thinking counts against the output limit, and a long script can spend all of it before the first word (MAX_TOKENS). Cloud only. */
+  thinking?: ThinkingEffort;
   /** A higher limit for a run in the cloud, where the model spends part of the limit on thinking before the answer (a JSON answer cut off midway fails as INVALID_JSON). The device keeps `maxOutputTokens`. */
   cloudMaxOutputTokens?: number;
   /**
@@ -370,6 +373,7 @@ export function createKernel(options: KernelOptions): Kernel {
       speech: task.speech,
       // The kind's profile gives the defaults, and its output ceiling holds on the device.
       maxOutputTokens: outputLimit(task, decision),
+      ...(decision.target === "cloud" && task.thinking ? { thinking: task.thinking } : {}),
       sampling: task.sampling ?? profileOf(task.kind).sampling,
       signal: task.signal,
     };
