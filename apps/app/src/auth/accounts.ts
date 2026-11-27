@@ -69,6 +69,8 @@ export async function copyStudyEvents(guestUid: string, uid: string, packIds: re
 
 export async function deleteDeviceData(owner: DeviceOwner, dbName: string): Promise<void> {
   await Dexie.delete(dbName).catch(() => undefined);
+  // Its saved audio too: it was copied to the account on Yes, and left behind it would be found by whoever takes this database name next.
+  await Dexie.delete(`${dbName}-audio`).catch(() => undefined);
   await learnerStorage(owner.uid).db.delete().catch(() => undefined);
   // The open handle belonged to a database that is gone: the next use opens a fresh one instead of reusing it.
   forgetLearnerStorage(owner.uid);
@@ -128,6 +130,10 @@ async function databaseHasRows(name: string): Promise<boolean> {
     await database.open();
     for (const table of database.tables) if ((await table.count()) > 0) return true;
     return false;
+  } catch (error) {
+    // A browser that cannot list databases and a database that does not exist: there is nothing in it.
+    if ((error as { name?: string }).name === "NoSuchDatabaseError") return false;
+    throw error;
   } finally {
     database.close();
   }

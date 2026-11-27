@@ -512,6 +512,8 @@ describe("Yes also brings the guest's saved audio and drafts", () => {
     expect(Array.from((await target.table("files").get("w~p~l1")).file as Uint8Array)).toEqual([1, 2, 3]);
     target.close();
     expect(localStorage.getItem("learningOs.teachback.v2.acct-yes.pk.c1")).toBe("draft text");
+    // The guest's own copy of the audio is gone (not left for whoever takes the name next).
+    expect((await indexedDB.databases()).map((d) => d.name)).not.toContain(`${guestName}-audio`);
     await Dexie.delete(`${dbNameFor("acct-yes")}-audio`);
     await new LearningOsDB(dbNameFor("acct-yes")).delete();
     await learnerStorage("acct-yes").db.delete();
