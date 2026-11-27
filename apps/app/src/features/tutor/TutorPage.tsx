@@ -17,7 +17,8 @@ import { ResultChip } from "@/features/route";
 import { MicButton } from "@/features/voice/MicButton";
 import { insertDictated } from "@/features/voice/lib/dictation";
 import { reasonSentence } from "@/features/route/model";
-import { detectLanguage, langAttrs } from "@/lib/language";
+import { isEnglish } from "@/kernel/tutor/tutorTasks";
+import { detectConfidently, detectLanguage, langAttrs } from "@/lib/language";
 import { useMotion } from "@/lib/motion";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
@@ -39,9 +40,12 @@ const MORE_ACTIONS: VisualKind[] = ["plot", "geometry", "code", "mermaid", "sim"
 const menuItem = "flex h-9 cursor-pointer select-none items-center rounded-control px-3 text-small outline-none data-[disabled]:opacity-50 data-[highlighted]:bg-surface-2";
 
 /** Lite trace as a Trace-shaped chip input: enough for the route chip on a saved answer. */
-function chipTrace(m: StoredMessage): Trace | null {
+function chipTrace(m: StoredMessage, language?: string): Trace | null {
   if (!m.trace) return null;
-  return { taskId: m.taskId ?? m.id, kind: "tutor.turn", target: m.trace.target, plannedTarget: m.trace.target, mode: "PREFER_ON_DEVICE", modelClass: m.trace.target === "device" ? "device" : "cloudSmart", reason: m.trace.reason as Trace["reason"], chunked: false, fellBack: false, startedAt: m.createdAt, firstChunkMs: null, latencyMs: m.trace.latencyMs ?? 0, inTokensEst: 0, outTokensEst: 0 };
+  // The saved trace does not keep why the cloud was needed. A cloud answer in a course taught in another language needed the cloud
+  // for that language (the turn carries `non-english`), so the reason line says so instead of the generic one.
+  const needs: Trace["needs"] = m.trace.target === "cloud" && m.trace.reason === "needs-cloud-capability" && language && !isEnglish(language) ? ["non-english"] : undefined;
+  return { ...(needs ? { needs } : {}), taskId: m.taskId ?? m.id, kind: "tutor.turn", target: m.trace.target, plannedTarget: m.trace.target, mode: "PREFER_ON_DEVICE", modelClass: m.trace.target === "device" ? "device" : "cloudSmart", reason: m.trace.reason as Trace["reason"], chunked: false, fellBack: false, startedAt: m.createdAt, firstChunkMs: null, latencyMs: m.trace.latencyMs ?? 0, inTokensEst: 0, outTokensEst: 0 };
 }
 
 /** The course tutor: four modes, what it can see, a web switch, cited answers that can be drawn, per-message route and "run the other way". */
@@ -135,7 +139,7 @@ export function Component() {
           </div>
         )}
 
-        {tutor.messages.map((m) => (m.role === "user" ? <UserBubble key={m.id} text={m.text} /> : <TutorMessage key={m.id} message={m} titles={tutor.titles} tutor={tutor} />))}
+        {tutor.messages.map((m) => (m.role === "user" ? <UserBubble key={m.id} text={m.text} /> : <TutorMessage key={m.id} message={m} titles={tutor.titles} tutor={tutor} courseLanguage={course?.course?.language} />))}
 
         {tutor.recorded && !busy && (
           <div className="flex flex-col gap-1 text-caption text-ink-2" aria-live="polite">
@@ -240,8 +244,8 @@ function UserBubble({ text }: { text: string }) {
   return <p className="max-w-[85%] self-end whitespace-pre-wrap rounded-sheet bg-ink px-4 py-2.5 text-body text-paper">{text}</p>;
 }
 
-function TutorMessage({ message, titles, tutor }: { message: StoredMessage; titles: Map<string, string>; tutor: ReturnType<typeof useTutor> }) {
-  const trace = chipTrace(message);
+function TutorMessage({ message, titles, tutor, courseLanguage }: { message: StoredMessage; titles: Map<string, string>; tutor: ReturnType<typeof useTutor>; courseLanguage?: string }) {
+  const trace = chipTrace(message, detectConfidently(message.text) ?? courseLanguage);
   const citations = dedupeCitations(message.citations);
   const [making, setMaking] = useState<VisualKind | null>(null);
   const [failed, setFailed] = useState(false);

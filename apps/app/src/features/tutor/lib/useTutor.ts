@@ -17,7 +17,7 @@ import { indexMaterial, loadMaterial, pinChoices } from "./material";
 import { buildTurnTask, cannotRunReason, planTurn, recentHistory, visualTask, VisualAnswerSchema, type VisualKind } from "./turn";
 import { contextFor, DEVICE_COULD_NOT, isBadReply, isEcho } from "./echo";
 import { deviceSizedTurn, ranWholeOnDevice, retrievesPassages } from "./replan";
-import { detectLanguage } from "@/lib/language";
+import { detectConfidently } from "@/lib/language";
 import { cleanSummary, planSummary, summaryKey, summaryTask, uncovered } from "./summary";
 import { voidEvents } from "@/features/study/lib/learner";
 import { isAnswerTurn } from "./verdict";
@@ -134,8 +134,8 @@ export function useTutor(courseId: string | null) {
       try {
         // The answer is in the language of the question when that is plainly not English, else the course's language.
         const course = courseId ? await db.courses.get(courseId) : undefined;
-        const asked = detectLanguage(question);
-        const language = asked !== "en" ? asked : (course?.course?.language ?? "en");
+        // Only a plain message decides it (a formula-heavy line with a few words in it does not: the course keeps its language).
+        const language = detectConfidently(question) ?? course?.course?.language ?? "en";
         // Nothing to run it on (offline with no on-device model, say): say so now, before any reading or retrieval.
         const early = cannotRunReason(planTurn({ env: getEnv(), mode, web, question, scopeTokens: 0, passageCount: 0, threadTokens: 0, language }), getEnv(), language);
         if (early) return setPending({ phase: "failed", reason: early });
