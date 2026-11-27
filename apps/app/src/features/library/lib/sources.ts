@@ -78,10 +78,10 @@ export const addPdf = (file: File, courseId?: string): Promise<Source> => addImp
 export const addPhoto = (file: File, courseId?: string): Promise<Source> => addImport(file, "photo", courseId);
 
 /** A web page: the cloud reads it with URL context (the only place that can browse), then it is chunked and indexed here. */
-export async function addUrl(raw: string, courseId?: string): Promise<Source> {
+export async function addUrl(raw: string, courseId?: string, title?: string): Promise<Source> {
   const url = normaliseUrl(raw);
   if (!url) throw new Error("That does not look like a web address.");
-  const source = await create({ id: newSourceId(), kind: "url", title: new URL(url).hostname, url, courseId });
+  const source = await create({ id: newSourceId(), kind: "url", title: title?.trim().slice(0, 200) || new URL(url).hostname, url, courseId });
   await getJobs().enqueue({ kind: "web.fetch", where: "cloud", params: { sourceId: source.id, url, title: `Reading ${new URL(url).hostname}` } });
   return source;
 }
