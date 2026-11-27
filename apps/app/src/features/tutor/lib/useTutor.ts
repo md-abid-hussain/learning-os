@@ -5,6 +5,11 @@ import { weakConcepts } from "@learning-os/learner-model";
 import { PackSchema, parseVisualEnvelope, type Message, type Thread } from "@learning-os/schema";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router";
+import { runStudyAgent } from "@/agent/run";
+import { deviceAnswerNow } from "@/agent/device";
+import type { LiveStep } from "@/agent/live";
+import { languageName } from "@/lib/language";
 import { saveSearchEntry } from "@/components/SearchSuggestions";
 import { db } from "@/data/db";
 import { ASK_PASSAGES, labelPassages, readCitations, type Sent } from "@/features/library/lib/ask";
@@ -14,7 +19,7 @@ import { packKeyFor } from "@/features/study/lib/store";
 import { useStudyDeps, useUid } from "@/features/study/lib/useStudyDeps";
 import { getEnv, runOtherWay, runTask, trackedKernel } from "@/kernel/runtime";
 import { indexMaterial, loadMaterial, pinChoices } from "./material";
-import { buildTurnTask, cannotRunReason, planTurn, recentHistory, visualTask, VisualAnswerSchema, type VisualKind } from "./turn";
+import { buildTurnTask, cannotRunReason, MODE_INFO, planTurn, recentHistory, visualTask, VisualAnswerSchema, type VisualKind } from "./turn";
 import { contextFor, DEVICE_COULD_NOT, isBadReply, isEcho } from "./echo";
 import { deviceSizedTurn, ranWholeOnDevice, retrievesPassages } from "./replan";
 import { detectConfidently } from "@/lib/language";
@@ -28,7 +33,7 @@ export type StoredMessage = Message & { threadId: string; taskId?: string };
 
 export type Pending =
   | { phase: "searching" }
-  | { phase: "answering"; target: "device" | "cloud"; text: string; sources: number; fellBack?: boolean }
+  | { phase: "answering"; target: "device" | "cloud"; text: string; sources: number; fellBack?: boolean; /** The study agent's live steps, when the turn runs on the agent. */ steps?: LiveStep[] }
   | { phase: "failed"; reason: string; /** The cloud did not do it: the page shows the shared unreachable state. */ cloud?: boolean };
 
 const newId = (p: string) => `${p}-${crypto.randomUUID().slice(0, 12)}`;
@@ -46,6 +51,7 @@ function webCitations(sources: readonly { uri: string; title?: string }[]): Mess
 export function useTutor(courseId: string | null) {
   const threadId = `tutor-${courseId ?? "all"}`;
   const deps = useStudyDeps();
+  const navigate = useNavigate();
   const uid = useUid();
   const messages = useLiveQuery(async () => (await db.messages.where("threadId").equals(threadId).sortBy("createdAt")) as StoredMessage[], [threadId]);
   // `null` once loaded with no saved thread, `undefined` while loading: the mode pills wait for it, so they never flash the default.
@@ -54,8 +60,9 @@ export function useTutor(courseId: string | null) {
   const choices = useLiveQuery(() => pinChoices(courseId), [courseId]);
   const titles = useLiveQuery(async () => (await loadMaterial(courseId)).titles, [courseId]);
   const [pending, setPending] = useState<Pending | null>(null);
-  const [mode, setModeState] = useState<TutorMode>("guide");
-  const [web, setWeb] = useState(false);
+  // Answer first by default (C9), and the web on "auto": the agent searches it when the course does not cover the question (C4).
+  const [mode, setModeState] = useState<TutorMode>("explain");
+  const [web, setWeb] = useState(true);
   /** What the last Quiz me / Check my work answer wrote to the learner's progress, shown under that message. */
   const [recorded, setRecorded] = useState<{ messageId: string; items: Noted[] } | null>(null);
   const abort = useRef<AbortController | null>(null);
@@ -131,16 +138,89 @@ export function useTutor(courseId: string | null) {
       const history = (await db.messages.where("threadId").equals(threadId).sortBy("createdAt")) as StoredMessage[];
       await db.messages.put({ id: newId("m"), threadId, role: "user", text: question, blocks: [], citations: [], createdAt: Date.now() });
       setPending({ phase: "searching" });
+      const afterAnswer = (messageId: string, reply: string) => {
+        if (isAnswerTurn(mode, history, question) && !controller.signal.aborted) {
+          const asked = [...history].reverse().find((m) => m.role === "tutor")?.text ?? "";
+          // Detached: its own controller, ended only when the learner leaves this thread.
+          const own = new AbortController();
+          verdicts.current.add(own);
+          void recordVerdicts({ kernel: trackedKernel(), courseId, uid, deps, asked, answer: question, reply, signal: own.signal })
+            .then((noted) => {
+              // A newer message may have been sent while this ran: the note is shown only for the latest turn (the marks are written either way).
+              if (noted.length > 0 && turn.current === myTurn && !own.signal.aborted) {
+                setRecorded({ messageId, items: noted });
+                void saveMarks(threadId, { messageId, items: noted });
+              }
+            })
+            .finally(() => verdicts.current.delete(own));
+        }
+        if (!controller.signal.aborted) void summarise(threadId);
+      };
       try {
+        const covered = ((await db.kv.get(summaryKey(threadId)))?.value as number | undefined) ?? 0;
+        const summary = (await db.threads.get(threadId))?.summary ?? "";
         // The answer is in the language of the question when that is plainly not English, else the course's language.
         const course = courseId ? await db.courses.get(courseId) : undefined;
         // Only a plain message decides it (a formula-heavy line with a few words in it does not: the course keeps its language).
         const language = detectConfidently(question) ?? course?.course?.language ?? "en";
+        // Online, the turn is the study agent with this course as its scope (plan 3.4 Tutor). Offline, or with device only on,
+        // the device path below runs exactly as before.
+        const agentKernel = trackedKernel();
+        if (!deviceAnswerNow() && agentKernel) {
+          const weakNow = mode === "quiz" ? await weakTitles(courseId, deps, uid) : [];
+          const extra = [
+            `Tutor mode: ${MODE_INFO[mode].label}. ${MODE_INFO[mode].instruction}`,
+            language !== "en" ? `Write your whole answer in ${languageName(language)}.` : "",
+            weakNow.length ? `Concepts the learner finds hard: ${weakNow.join(", ")}.` : "",
+            summary ? `Earlier in this conversation (summary): ${summary.slice(0, 1200)}` : "",
+          ]
+            .filter(Boolean)
+            .join("\n");
+          setPending({ phase: "answering", target: "cloud", text: "", sources: 0, steps: [] });
+          const answer = await runStudyAgent({
+            question,
+            surface: "tutor",
+            scope: { courseId, sourceIds: pinned, web: web ? "auto" : "off" },
+            kernel: agentKernel,
+            history: recentHistory(history, 8).map((m) => ({ role: m.role, text: m.text })),
+            courseTitle: course?.title,
+            extra,
+            signal: controller.signal,
+            onEvent: (event) =>
+              setPending((p) => {
+                if (p?.phase !== "answering") return p;
+                if (event.type === "text") return { ...p, text: event.text };
+                if (event.type === "step-start") return { ...p, steps: [...(p.steps ?? []), { key: event.key, label: event.label }] };
+                return { ...p, steps: (p.steps ?? []).map((st) => (st.key === event.key ? { ...st, done: event.step } : st)) };
+              }),
+          });
+          if (answer.status === "stopped") return setPending(null);
+          if (answer.status === "failed" && !answer.text) return setPending({ phase: "failed", reason: "The answer did not come through. Check your connection and try again.", cloud: true });
+          const messageId = newId("m");
+          if (answer.searchEntry) await saveSearchEntry(messageId, answer.searchEntry);
+          const reply = answer.text || (answer.proposals.length ? "" : "I could not finish that in the steps I have. Ask a narrower question.");
+          await db.messages.put({
+            id: messageId,
+            threadId,
+            role: "tutor",
+            text: reply,
+            blocks: [],
+            citations: [],
+            steps: answer.steps.slice(-40),
+            refs: answer.refs.slice(0, 40),
+            proposals: answer.proposals.slice(0, 10),
+            trace: { target: "cloud", reason: "agent", latencyMs: answer.latencyMs },
+            createdAt: Date.now(),
+          });
+          await saveThread({ messageCount: history.length + 2, updatedAt: Date.now(), title: thread?.title ?? question.slice(0, 80) });
+          setPending(null);
+          if (answer.opens.length) navigate(answer.opens[answer.opens.length - 1]!.route);
+          afterAnswer(messageId, reply);
+          return;
+        }
         // Nothing to run it on (offline with no on-device model, say): say so now, before any reading or retrieval.
         const early = cannotRunReason(planTurn({ env: getEnv(), mode, web, question, scopeTokens: 0, passageCount: 0, threadTokens: 0, language }), getEnv(), language);
         if (early) return setPending({ phase: "failed", reason: early });
-        const covered = ((await db.kv.get(summaryKey(threadId)))?.value as number | undefined) ?? 0;
-        const summary = (await db.threads.get(threadId))?.summary ?? "";
         const material = await loadMaterial(courseId, pinned);
         await indexMaterial(material);
         const plan = planTurn({
@@ -243,29 +323,14 @@ export function useTutor(courseId: string | null) {
         });
         await saveThread({ messageCount: history.length + 2, updatedAt: Date.now(), title: thread?.title ?? question.slice(0, 80) });
         setPending(null);
-        if (isAnswerTurn(mode, history, question) && !controller.signal.aborted) {
-          const asked = [...history].reverse().find((m) => m.role === "tutor")?.text ?? "";
-          // Detached: its own controller, ended only when the learner leaves this thread.
-          const own = new AbortController();
-          verdicts.current.add(own);
-          void recordVerdicts({ kernel: trackedKernel(), courseId, uid, deps, asked, answer: question, reply: checked.text, signal: own.signal })
-            .then((noted) => {
-              // A newer message may have been sent while this ran: the note is shown only for the latest turn (the marks are written either way).
-              if (noted.length > 0 && turn.current === myTurn && !own.signal.aborted) {
-                setRecorded({ messageId, items: noted });
-                void saveMarks(threadId, { messageId, items: noted });
-              }
-            })
-            .finally(() => verdicts.current.delete(own));
-        }
-        if (!controller.signal.aborted) void summarise(threadId);
+        afterAnswer(messageId, checked.text);
       } catch (error) {
         if (controller.signal.aborted) return setPending(null);
         const text = error instanceof Error ? error.message : "";
         setPending({ phase: "failed", reason: text ? friendlyError(text) : "That did not work.", ...(isCloudRefusal(text) ? { cloud: true } : {}) });
       }
     },
-    [courseId, deps, mode, pending, pinned, saveThread, thread?.title, threadId, uid, web],
+    [courseId, deps, mode, pending, pinned, saveThread, thread?.title, threadId, uid, web, navigate],
   );
 
   /** Turn an answer into one visual (a second, schema-constrained call: tools and a response schema cannot share one request). */
