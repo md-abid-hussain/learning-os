@@ -31,12 +31,30 @@ export const UNIT_STATUSES = ["outline", "queued", "building", "ready", "failed"
 export const UnitStatusSchema = z.enum(UNIT_STATUSES);
 export type UnitStatus = z.infer<typeof UnitStatusSchema>;
 
+/**
+ * One topic of a unit. Absent `included` means included (courses made before the topic picker). A topic the learner marks
+ * `known` is left out of the build and of practice. `catalogKey` is the shared catalog key (ADR-011) the topic was matched to.
+ */
+export const UnitTopicSchema = z.strictObject({
+  id: EntityId,
+  title: Title,
+  included: z.boolean().optional(),
+  known: z.boolean().optional(),
+  catalogKey: z.string().regex(/^[a-z0-9~-]{1,400}$/).optional(),
+});
+export type UnitTopic = z.infer<typeof UnitTopicSchema>;
+
+/** The topics a build writes: included and not already known. */
+export const topicsToBuild = (topics: readonly UnitTopic[]): UnitTopic[] => topics.filter((t) => t.included !== false && !t.known);
+
 export const UnitSchema = z.strictObject({
   id: EntityId,
   title: Title,
   order: z.number().int().nonnegative(),
   weeks: z.string().max(40).optional(),
-  topics: z.array(z.strictObject({ id: EntityId, title: Title })).max(COURSE_LIMITS.topicsPerUnit).default([]),
+  /** Estimated hours of study, when the course was drafted from a goal. */
+  hours: z.number().min(0).max(500).optional(),
+  topics: z.array(UnitTopicSchema).max(COURSE_LIMITS.topicsPerUnit).default([]),
   /** The pack this unit built into, once it has. */
   packId: EntityId.optional(),
   status: UnitStatusSchema.default("outline"),
@@ -66,6 +84,8 @@ export const CourseSchema = z
     term: z.string().max(60).optional(),
     /** The language the course is taught in (a BCP-47 base code, "hi"). Absent means English. Units are built, and the tutor answers, in it. */
     language: z.string().regex(/^[a-z]{2,3}$/).optional(),
+    /** The learner's level for this course: the shared catalog (ADR-011) keys topics by it. Absent means beginner. */
+    level: z.enum(["beginner", "intermediate", "advanced"]).optional(),
     units: z.array(UnitSchema).max(COURSE_LIMITS.units),
     exams: z.array(z.strictObject({ unitIds: z.array(EntityId).min(1).max(COURSE_LIMITS.units), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), label: z.string().max(80).optional() })).max(COURSE_LIMITS.exams).default([]),
     /** A `flow` visual block of units and prerequisites. */
@@ -161,6 +181,55 @@ export const TraceLiteSchema = z.strictObject({
 });
 export type TraceLite = z.infer<typeof TraceLiteSchema>;
 
+// ------------------------------------------------------------------------------------------------ study agent (plan 3.3)
+
+/** Where a saved conversation was asked: each screen lists its own recent threads. Absent on older rows means "tutor". */
+export const THREAD_SURFACES = ["tutor", "library", "omnibar", "notes", "course", "snap"] as const;
+export const ThreadSurfaceSchema = z.enum(THREAD_SURFACES);
+export type ThreadSurface = z.infer<typeof ThreadSurfaceSchema>;
+
+/** One step the agent took for an answer, as the footer shows it ("Searched the web: 5 pages"). */
+export const AgentStepLiteSchema = z.strictObject({
+  tool: z.string().max(64),
+  label: z.string().max(200),
+  outcome: z.enum(["ok", "error", "refused"]),
+});
+export type AgentStepLite = z.infer<typeof AgentStepLiteSchema>;
+
+const HttpsUrl = z.string().max(2000).refine((u) => /^https?:\/\//i.test(u), "http or https only");
+
+/** A citation an agent answer may carry: `P#` for the learner's own material, `W#` for a web page. Only labels the tools returned are kept. */
+export const AgentRefSchema = z.strictObject({
+  label: z.string().regex(/^[PW]\d{1,3}$/),
+  title: z.string().max(200),
+  /** A library source or a unit pack, for `P#`. */
+  sourceId: z.string().max(80).optional(),
+  passageId: z.string().max(120).optional(),
+  url: HttpsUrl.optional(),
+  quote: z.string().max(COURSE_LIMITS.quote).optional(),
+});
+export type AgentRef = z.infer<typeof AgentRefSchema>;
+
+export const PROPOSAL_OUTCOMES = ["pending", "approved", "edited", "dismissed"] as const;
+const ProposalBase = { id: EntityId, outcome: z.enum(PROPOSAL_OUTCOMES).default("pending"), decidedAt: Millis.optional() };
+
+/** Something the agent drafted that saves or spends: shown as a card, and done only on the learner's click. */
+export const ProposalSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ ...ProposalBase, kind: z.literal("source"), title: z.string().min(1).max(200), url: HttpsUrl.optional(), query: z.string().max(300).optional(), why: z.string().max(300).optional() }),
+  z.strictObject({ ...ProposalBase, kind: z.literal("note"), title: z.string().min(1).max(200), markdown: z.string().min(1).max(20_000), courseId: EntityId.optional() }),
+  z.strictObject({
+    ...ProposalBase,
+    kind: z.literal("course"),
+    title: Title,
+    goal: z.string().max(500),
+    level: z.string().max(40),
+    units: z.array(z.strictObject({ title: Title, topics: z.array(Title).max(COURSE_LIMITS.topicsPerUnit) })).min(1).max(COURSE_LIMITS.units),
+    draftId: EntityId,
+  }),
+  z.strictObject({ ...ProposalBase, kind: z.literal("build"), courseId: EntityId, courseTitle: Title, unitIds: z.array(EntityId).min(1).max(COURSE_LIMITS.units), unitTitles: z.array(Title).max(COURSE_LIMITS.units) }),
+]);
+export type Proposal = z.infer<typeof ProposalSchema>;
+
 export const MessageSchema = z.strictObject({
   id: EntityId,
   role: z.enum(["user", "tutor"]),
@@ -172,6 +241,12 @@ export const MessageSchema = z.strictObject({
   /** For a web-grounded answer: Google's own "Search suggestions" markup, kept as given (shown in a sandboxed frame). */
   searchEntry: z.string().max(8000).optional(),
   trace: TraceLiteSchema.optional(),
+  /** The study agent's steps for this answer, in order. */
+  steps: z.array(AgentStepLiteSchema).max(40).optional(),
+  /** The study agent's citations (`P#`, `W#`). */
+  refs: z.array(AgentRefSchema).max(40).optional(),
+  /** Cards the agent proposed with this answer, with what the learner chose. */
+  proposals: z.array(ProposalSchema).max(10).optional(),
   createdAt: Millis,
 });
 export type Message = z.infer<typeof MessageSchema>;
@@ -194,6 +269,8 @@ export const ThreadSchema = z.strictObject({
   summary: z.string().max(4000).default(""),
   messageCount: z.number().int().nonnegative().max(COURSE_LIMITS.threadMessages).default(0),
   title: z.string().max(120).optional(),
+  /** The screen it was asked on. Absent means the Tutor (threads made before agents). */
+  surface: ThreadSurfaceSchema.optional(),
   updatedAt: Millis,
 });
 export type Thread = z.infer<typeof ThreadSchema>;

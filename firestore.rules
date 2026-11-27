@@ -64,6 +64,13 @@ rules_version = '2';
 // workspaces/{wid}/usageByUser/{uid_yyyymm}  uid, month, deviceCalls, cloudCalls, costEstMicros, updatedAt  (learner writes
 //                                   own; the learner and Owner/Admin read)
 //
+// catalog/{key}                     schemaVersion, subject, subjectKey, title, titleKey, level, language, origin (outline|brief|web),
+//                                   model, body (the topic's JSON), builtBy, createdAt. key = subjectKey~titleKey~level~language.
+//                                   Any signed-in user (guests too) reads by key and creates once; never updated or deleted.
+// catalog/{key}/reports/{uid}       reason, note?, createdAt  (one report per person; the reporter reads it back)
+// catalogIndex/{subjectKey}         subject, entries (key -> title), lastKey, updatedAt  (one new entry per new topic)
+// catalogQuota/{uid}                day (UTC yyyymmdd int), count (<= 200), lastKey, updatedAt  (one more per new topic)
+//
 // Rules cannot loop over lists or maps, so list elements and map values are only bounded by the
 // size of the collection and by Firestore's 1 MiB document limit; the element shapes are validated
 // by the client schemas, and readers must treat them as untrusted.
@@ -1345,6 +1352,166 @@ service cloud.firestore {
       allow delete: if isSignedInUser() &&
                        ((resource.data.createdBy == request.auth.uid && isStaff(resource.data.wid)) ||
                         isAdminUp(resource.data.wid));
+    }
+
+    // ===============================================================
+    // Shared topic catalog (ADR-011): built once, reused by everyone
+    // ===============================================================
+    //
+    // catalog/{key}: one built topic, created once by whoever built it first, guests included (decision D2), and then never
+    // changed or removed by a client. Every create goes in one batch with exactly one new key in the subject's index and one
+    // more in the publisher's daily count, so the index is complete and nobody publishes more than the daily cap. Readers
+    // fetch documents by key (no listing) and validate them with CatalogBlockSchema before using them.
+
+    function catalogPath(key) {
+      return /databases/$(database)/documents/catalog/$(key);
+    }
+
+    function catalogIndexPath(subjectKey) {
+      return /databases/$(database)/documents/catalogIndex/$(subjectKey);
+    }
+
+    function catalogQuotaPath(uid) {
+      return /databases/$(database)/documents/catalogQuota/$(uid);
+    }
+
+    // The publisher's day in UTC, as an int (20261127); mirrors catalogQuotaDay in packages/schema.
+    function catalogToday() {
+      return request.time.year() * 10000 + request.time.month() * 100 + request.time.day();
+    }
+
+    // Mirrors CATALOG_LIMITS.perDay.
+    function catalogDailyCap() {
+      return 200;
+    }
+
+    function isCatalogSlug(value, maxLen) {
+      return value is string && value.size() >= 1 && value.size() <= maxLen && value.matches('^[a-z0-9]+(-[a-z0-9]+)*$');
+    }
+
+    function isCatalogKeyStr(value) {
+      return value is string && value.matches('^[a-z0-9~-]{1,400}$');
+    }
+
+    // This request creates the topic `key`: it did not exist before the batch and does after it.
+    function isNewCatalogEntry(key) {
+      return isCatalogKeyStr(key) && !exists(catalogPath(key)) && existsAfter(catalogPath(key));
+    }
+
+    function isValidCatalogEntry(data) {
+      return hasRequiredFields(['schemaVersion', 'subject', 'subjectKey', 'title', 'titleKey', 'level', 'language', 'origin', 'model', 'body', 'builtBy', 'createdAt']) &&
+             hasOnlyAllowedFields(['schemaVersion', 'subject', 'subjectKey', 'title', 'titleKey', 'level', 'language', 'origin', 'model', 'body', 'builtBy', 'createdAt']) &&
+             data.schemaVersion == 1 &&
+             isStr(data.subject, 1, 80) &&
+             isCatalogSlug(data.subjectKey, 60) &&
+             isStr(data.title, 1, 200) &&
+             isCatalogSlug(data.titleKey, 100) &&
+             data.level in ['beginner', 'intermediate', 'advanced'] &&
+             data.language is string && data.language.matches('^[a-z]{2,3}$') &&
+             // Never 'files' or 'library': a topic built from the learner's own material is not published (privacy-stance).
+             data.origin in ['outline', 'brief', 'web'] &&
+             isStr(data.model, 1, 64) &&
+             isStr(data.body, 2, 200000) &&
+             data.createdAt is timestamp;
+    }
+
+    match /catalog/{key} {
+      allow get: if isAuthenticated();
+      allow list: if false;
+
+      // (Without a sign-in the builtBy check fails too; isAuthenticated() says so plainly.)
+      allow create: if isAuthenticated() &&
+                       isValidCatalogEntry(request.resource.data) &&
+                       key == request.resource.data.subjectKey + '~' + request.resource.data.titleKey + '~' +
+                              request.resource.data.level + '~' + request.resource.data.language &&
+                       request.resource.data.builtBy == request.auth.uid &&
+                       isNow(request.resource.data.createdAt) &&
+                       // The same batch adds this key to its subject's index and to the publisher's daily count.
+                       getAfter(catalogIndexPath(request.resource.data.subjectKey)).data.lastKey == key &&
+                       getAfter(catalogQuotaPath(request.auth.uid)).data.lastKey == key;
+
+      // Immutable: a topic is never edited, and only the project owner removes one (in the console).
+      allow update, delete: if false;
+
+      // One report per person per topic. The reporter alone reads it back; the owner reviews reports in the console.
+      match /reports/{uid} {
+        allow get: if isOwner(uid);
+        allow list: if false;
+        allow create: if isOwner(uid) &&
+                         exists(catalogPath(key)) &&
+                         hasRequiredFields(['reason', 'createdAt']) &&
+                         hasOnlyAllowedFields(['reason', 'note', 'createdAt']) &&
+                         request.resource.data.reason in ['wrong', 'unsafe', 'spam', 'other'] &&
+                         (!('note' in request.resource.data) || isStr(request.resource.data.note, 1, 500)) &&
+                         isNow(request.resource.data.createdAt);
+        allow update, delete: if false;
+      }
+    }
+
+    // catalogIndex/{subjectKey}: subject, entries (key -> title), lastKey, updatedAt. Each write adds exactly one entry, for
+    // a topic created in the same batch, so the index can only ever list real topics with their real titles.
+    match /catalogIndex/{subjectKey} {
+      allow get: if isAuthenticated();
+      allow list: if false;
+
+      function isIndexEntryFor(data, k) {
+        return isNewCatalogEntry(k) &&
+               getAfter(catalogPath(k)).data.subjectKey == subjectKey &&
+               data.entries[k] == getAfter(catalogPath(k)).data.title;
+      }
+
+      function isValidCatalogIndex(data) {
+        return hasRequiredFields(['subject', 'entries', 'lastKey', 'updatedAt']) &&
+               hasOnlyAllowedFields(['subject', 'entries', 'lastKey', 'updatedAt']) &&
+               isStr(data.subject, 1, 80) &&
+               isBoundedMap(data.entries, 2500) &&
+               isCatalogKeyStr(data.lastKey) &&
+               isNow(data.updatedAt);
+      }
+
+      allow create: if isAuthenticated() &&
+                       isCatalogSlug(subjectKey, 60) &&
+                       isValidCatalogIndex(request.resource.data) &&
+                       request.resource.data.entries.keys().hasOnly([request.resource.data.lastKey]) &&
+                       isIndexEntryFor(request.resource.data, request.resource.data.lastKey);
+
+      allow update: if isAuthenticated() &&
+                       isValidCatalogIndex(request.resource.data) &&
+                       changedFieldsAreOnly(['entries', 'lastKey', 'updatedAt']) &&
+                       request.resource.data.entries.diff(resource.data.entries).removedKeys().size() == 0 &&
+                       request.resource.data.entries.diff(resource.data.entries).changedKeys().size() == 0 &&
+                       request.resource.data.entries.diff(resource.data.entries).addedKeys().hasOnly([request.resource.data.lastKey]) &&
+                       isIndexEntryFor(request.resource.data, request.resource.data.lastKey);
+
+      allow delete: if false;
+    }
+
+    // catalogQuota/{uid}: day (UTC, 20261127), count, lastKey, updatedAt. Written only together with one new topic; the count
+    // goes up by exactly one a topic, starts again at 1 on a new day, and never passes the cap. It cannot be deleted (that
+    // would reset the count).
+    match /catalogQuota/{uid} {
+      allow get: if isOwner(uid);
+      allow list: if false;
+
+      function isValidCatalogQuota(data) {
+        return hasRequiredFields(['day', 'count', 'lastKey', 'updatedAt']) &&
+               hasOnlyAllowedFields(['day', 'count', 'lastKey', 'updatedAt']) &&
+               data.day == catalogToday() &&
+               isBoundedInt(data.count, 1, catalogDailyCap()) &&
+               // The topic itself checks builtBy == the publisher, whose count this is.
+               isNewCatalogEntry(data.lastKey) &&
+               isNow(data.updatedAt);
+      }
+
+      allow create: if isOwner(uid) &&
+                       isValidCatalogQuota(request.resource.data) &&
+                       request.resource.data.count == 1;
+
+      allow update: if isOwner(uid) &&
+                       isValidCatalogQuota(request.resource.data) &&
+                       request.resource.data.count == (resource.data.day == catalogToday() ? resource.data.count + 1 : 1);
+
+      allow delete: if false;
     }
 
     // Everything else is denied.
