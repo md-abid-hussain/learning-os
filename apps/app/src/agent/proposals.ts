@@ -1,9 +1,8 @@
 import type { AgentRef, Proposal } from "@learning-os/schema";
 import { db } from "@/data/db";
 import { saveNote } from "@/data/notes";
-import { buildJobId } from "@/features/course/lib/jobId";
+import { startUnitBuild } from "@/features/course/lib/unitActions";
 import { addSearch, addUrl } from "@/features/library/lib/sources";
-import { getJobs } from "@/jobs/runtime";
 import { courseDraftRoute, saveCourseDraft } from "./courseDraft";
 
 /** What approving a card did, for the card's own line ("Added to your library") and where to go next, if anywhere. */
@@ -58,9 +57,7 @@ export async function approveProposal(proposal: Proposal, refs: readonly AgentRe
       if (!row?.course) throw new Error("That course is no longer on this device.");
       const units = row.course.units.filter((u) => proposal.unitIds.includes(u.id));
       const now = Date.now();
-      for (const unit of units) {
-        await getJobs().enqueue({ id: buildJobId(row.id, unit.id, now), kind: "unit.build", where: "cloud", params: { courseId: row.id, unitId: unit.id, title: `${row.title}: ${unit.title}` } });
-      }
+      for (const unit of units) await startUnitBuild(row.id, row.title, unit, now);
       return { done: `Building ${units.length === 1 ? "1 unit" : `${units.length} units`}`, navigate: `/course/${row.id}` };
     }
   }
