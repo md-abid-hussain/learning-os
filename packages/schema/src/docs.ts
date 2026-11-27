@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { RoleSchema, WorkspaceTypeSchema } from "./roles";
-import { CHUNK_MAX_BYTES, type ChunkKind } from "./pack";
+import { CHUNK_MAX_BYTES, ConceptSchema, DiagramSchema, QuestionSchema, WorkedExampleSchema, type ChunkKind } from "./pack";
 import { EVENT_SCHEMA_VERSION, StudyEventSchema } from "./events";
 
 /**
@@ -732,3 +732,166 @@ export const UsageByUserDocSchema = z.strictObject({
   updatedAt: TimestampValueSchema,
 });
 export type UsageByUserDoc = z.infer<typeof UsageByUserDocSchema>;
+
+// ---------------------------------------------------------------- shared topic catalog (ADR-011)
+
+/**
+ * The shared catalog: one built topic (a concept with its questions, worked examples and diagrams) per document, written once
+ * by whoever built it first and read by every signed-in person, guests included. Mirrored in `firestore.rules`.
+ *
+ * - `catalog/{key}`: the topic. The key is `subjectKey~titleKey~level~language`, so the same topic of the same subject, level
+ *   and language is the same document for everyone. Never updated and never deleted by a client.
+ * - `catalogIndex/{subjectKey}`: every key of a subject with its title, so one read tells the topic picker what is ready.
+ * - `catalogQuota/{uid}`: how many topics this person published today; the rules cap it at `CATALOG_LIMITS.perDay`.
+ * - `catalog/{key}/reports/{uid}`: one report per person per topic.
+ *
+ * Privacy (claim `privacy-stance`): only topics written from a course outline, a study brief or the web are published, never
+ * a topic built from the learner's own files or library sources. `origin` records which, and the rules accept only those.
+ */
+export const CATALOG_LIMITS = {
+  subject: 80,
+  subjectKey: 60,
+  title: 200,
+  titleKey: 100,
+  model: 64,
+  /** The topic's JSON, in characters. Expected 10 to 40 KB; well under Firestore's 1 MiB document limit. */
+  body: 200_000,
+  /** Topics one person may publish in a (UTC) day. */
+  perDay: 200,
+  /** Keys in one subject's index document (each entry is a key and a title of at most 200 characters). */
+  indexEntries: 2500,
+  reportNote: 500,
+  questions: 30,
+  workedExamples: 10,
+  diagrams: 5,
+} as const;
+
+export const CATALOG_SCHEMA_VERSION = 1;
+export const CATALOG_LEVELS = ["beginner", "intermediate", "advanced"] as const;
+export type CatalogLevel = (typeof CATALOG_LEVELS)[number];
+/** Where a published topic's content came from. A topic built from the learner's own files or library is never published. */
+export const CATALOG_ORIGINS = ["outline", "brief", "web"] as const;
+export type CatalogOrigin = (typeof CATALOG_ORIGINS)[number];
+export const CATALOG_REPORT_REASONS = ["wrong", "unsafe", "spam", "other"] as const;
+export type CatalogReportReason = (typeof CATALOG_REPORT_REASONS)[number];
+
+const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
+/** A short stable hash, for a title with no Latin letters or digits to make a readable slug from. */
+function slugHash(s: string): string {
+  let h = 5381;
+  for (const ch of s) h = ((h << 5) + h + ch.codePointAt(0)!) >>> 0;
+  return `h${h.toString(36)}`;
+}
+
+/**
+ * The normalised form of a subject or a topic title: case, accents, punctuation and spacing do not matter, so
+ * "Black-box Testing" and "black box testing" are the same topic. A title with no Latin letters or digits gets a hash.
+ */
+export function catalogSlug(text: string, max: number = CATALOG_LIMITS.titleKey): string {
+  const folded = text.normalize("NFKC").trim().toLowerCase();
+  const slug = folded
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, max)
+    .replace(/-+$/, "");
+  return slug || slugHash(folded.replace(/\s+/g, " "));
+}
+
+export interface CatalogKeyParts {
+  subject: string;
+  title: string;
+  level: CatalogLevel;
+  /** A BCP-47 base code ("en", "hi"). */
+  language: string;
+}
+
+/** The document id of a topic: the subject plus the normalised title, level and language. */
+export function catalogKey(parts: CatalogKeyParts): string {
+  return `${catalogSlug(parts.subject, CATALOG_LIMITS.subjectKey)}~${catalogSlug(parts.title, CATALOG_LIMITS.titleKey)}~${parts.level}~${parts.language}`;
+}
+
+/** The day a quota count belongs to (UTC, as the rules compute it): 20261127. */
+export function catalogQuotaDay(date: Date): number {
+  return date.getUTCFullYear() * 10000 + (date.getUTCMonth() + 1) * 100 + date.getUTCDate();
+}
+
+/**
+ * What a topic document's `body` holds: one concept and everything that belongs to it alone. Prerequisites and source
+ * references point outside the topic, so a published block has none; the device checks this before it uses an entry.
+ */
+export const CatalogBlockSchema = z
+  .object({
+    concept: ConceptSchema,
+    questions: z.array(QuestionSchema).max(CATALOG_LIMITS.questions).default([]),
+    workedExamples: z.array(WorkedExampleSchema).max(CATALOG_LIMITS.workedExamples).default([]),
+    diagrams: z.array(DiagramSchema).max(CATALOG_LIMITS.diagrams).default([]),
+  })
+  .superRefine((b, ctx) => {
+    const id = b.concept.id;
+    if (b.concept.prerequisites.length > 0) ctx.addIssue({ code: "custom", path: ["concept", "prerequisites"], message: "a catalog topic has no prerequisites" });
+    if (b.concept.sourceRefs.length > 0) ctx.addIssue({ code: "custom", path: ["concept", "sourceRefs"], message: "a catalog topic refers to no source" });
+    b.questions.forEach((q, i) => {
+      if (q.conceptIds.some((c) => c !== id)) ctx.addIssue({ code: "custom", path: ["questions", i, "conceptIds"], message: "a question belongs to the topic's concept only" });
+    });
+    b.workedExamples.forEach((w, i) => {
+      if (w.conceptIds.some((c) => c !== id)) ctx.addIssue({ code: "custom", path: ["workedExamples", i, "conceptIds"], message: "an example belongs to the topic's concept only" });
+    });
+    b.diagrams.forEach((d, i) => {
+      if (d.conceptId !== id) ctx.addIssue({ code: "custom", path: ["diagrams", i, "conceptId"], message: "a diagram belongs to the topic's concept only" });
+    });
+  });
+export type CatalogBlock = z.infer<typeof CatalogBlockSchema>;
+
+const catalogSlugField = (max: number) => z.string().min(1).max(max).regex(SLUG, "normalised slug");
+const catalogKeyField = () => z.string().min(1).max(400);
+
+/** catalog/{key}: one built topic. Created once; never updated or deleted by a client. */
+export const CatalogEntryDocSchema = z.strictObject({
+  schemaVersion: z.literal(CATALOG_SCHEMA_VERSION),
+  subject: z.string().min(1).max(CATALOG_LIMITS.subject),
+  subjectKey: catalogSlugField(CATALOG_LIMITS.subjectKey),
+  title: z.string().min(1).max(CATALOG_LIMITS.title),
+  titleKey: catalogSlugField(CATALOG_LIMITS.titleKey),
+  level: z.enum(CATALOG_LEVELS),
+  language: z.string().regex(/^[a-z]{2,3}$/),
+  origin: z.enum(CATALOG_ORIGINS),
+  model: z.string().min(1).max(CATALOG_LIMITS.model),
+  /** The `CatalogBlock` as JSON (Firestore refuses nested arrays; the rules can bound a string's size). */
+  body: z.string().min(2).max(CATALOG_LIMITS.body),
+  builtBy: uid(),
+  createdAt: TimestampValueSchema,
+});
+export type CatalogEntryDoc = z.infer<typeof CatalogEntryDocSchema>;
+
+/** The key a topic document must have, from its own fields (the rules check the same). */
+export const catalogDocKey = (d: Pick<CatalogEntryDoc, "subjectKey" | "titleKey" | "level" | "language">): string => `${d.subjectKey}~${d.titleKey}~${d.level}~${d.language}`;
+
+/** catalogIndex/{subjectKey}: every topic key of a subject with its title. Each write adds exactly one key (`lastKey`). */
+export const CatalogIndexDocSchema = z.strictObject({
+  subject: z.string().min(1).max(CATALOG_LIMITS.subject),
+  entries: z.record(catalogKeyField(), z.string().min(1).max(CATALOG_LIMITS.title)).refine((e) => Object.keys(e).length <= CATALOG_LIMITS.indexEntries, "too many entries"),
+  lastKey: catalogKeyField(),
+  updatedAt: TimestampValueSchema,
+});
+export type CatalogIndexDoc = z.infer<typeof CatalogIndexDocSchema>;
+
+/** catalogQuota/{uid}: topics published today. Each write goes with exactly one new topic (`lastKey`). */
+export const CatalogQuotaDocSchema = z.strictObject({
+  day: boundedInt(20000101, 99991231),
+  count: boundedInt(1, CATALOG_LIMITS.perDay),
+  lastKey: catalogKeyField(),
+  updatedAt: TimestampValueSchema,
+});
+export type CatalogQuotaDoc = z.infer<typeof CatalogQuotaDocSchema>;
+
+/** catalog/{key}/reports/{uid}: one person's report of a topic. Written once. */
+export const CatalogReportDocSchema = z.strictObject({
+  reason: z.enum(CATALOG_REPORT_REASONS),
+  note: z.string().min(1).max(CATALOG_LIMITS.reportNote).optional(),
+  createdAt: TimestampValueSchema,
+});
+export type CatalogReportDoc = z.infer<typeof CatalogReportDocSchema>;
