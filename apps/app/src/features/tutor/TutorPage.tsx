@@ -91,7 +91,7 @@ export function Component() {
     <div className="touch-44 mx-auto flex min-h-[calc(100dvh-10rem)] max-w-[820px] flex-col gap-5">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-serif text-h2">Tutor</h1>
+          <h1 className="text-h1">Tutor</h1>
           <p className="text-small text-ink-2">
             {courseId ? (
               <>
@@ -325,7 +325,7 @@ function TutorMessage({ message, titles, tutor, courseLanguage }: { message: Sto
               ) : (
                 <Popover.Root>
                   <Popover.Trigger className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line px-3 text-small hover:bg-surface-2">
-                    <span className="font-mono text-mono">{i + 1}</span> {(titles.get(c.sourceId) ?? "Course").slice(0, 28)}
+                    <span className="font-medium">{i + 1}</span> {(titles.get(c.sourceId) ?? "Course").slice(0, 28)}
                     <span className="sr-only">, open the passage</span>
                   </Popover.Trigger>
                   <Popover.Portal>
@@ -405,7 +405,7 @@ function SourcePins({ tutor }: { tutor: ReturnType<typeof useTutor> }) {
         title="Choose what the tutor reads in this conversation"
         className={cn("inline-flex h-10 items-center gap-1.5 rounded-full border px-3.5 text-small font-medium transition-colors", count > 0 ? "border-transparent bg-device-soft text-device" : "border-line text-ink-2 hover:bg-surface-2 hover:text-ink")}
       >
-        <BookMarked aria-hidden="true" className="size-4" /> Sources{count > 0 ? ` · ${count}` : ""}
+        <BookMarked aria-hidden="true" className="size-4" /> Sources{count > 0 ? ` (${count})` : ""}
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content side="top" align="start" sideOffset={8} className="z-50 flex max-h-[320px] w-[320px] flex-col gap-1 overflow-auto rounded-card border border-line bg-surface p-2 text-small shadow-float">

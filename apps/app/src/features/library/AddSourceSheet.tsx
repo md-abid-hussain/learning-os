@@ -87,7 +87,7 @@ export function AddSourceSheet({ open, onOpenChange }: { open: boolean; onOpenCh
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="overflow-y-auto">
-        <SheetTitle className="font-serif text-h3">Add to your library</SheetTitle>
+        <SheetTitle className="text-h3">Add to your library</SheetTitle>
         <SheetDescription className="text-small text-ink-2">Indexed on this device, so you can ask across everything and get citations.</SheetDescription>
         <div role="tablist" aria-label="What to add" className="grid grid-cols-5 gap-1.5">
           {MODES.map((m) => (
