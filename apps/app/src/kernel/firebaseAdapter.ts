@@ -312,8 +312,10 @@ export function createFirebaseAdapter(ai: AI, models: () => ModelNames, options:
         const name = names.find((n) => line.startsWith(n) && /^\s*:/.test(line.slice(n.length)));
         if (name) out.push({ text: line.slice(name.length).replace(/^\s*:\s*/, ""), speech_metadata: { speaker: name } });
         else if (line && out.length) out[out.length - 1]!.text += ` ${line}`;
+        // Text before the first label belongs to no speaker: send the request as it came rather than drop it.
+        else if (line) return [];
       }
-      return out;
+      return out.map((part) => ({ ...part, text: part.text.trim() })).filter((part) => part.text);
     };
     const textOf = req.parts.map((p) => (p.type === "text" ? p.text : "")).join("\n");
     const labelled = voices.length > 1 ? speakerParts(textOf) : [];

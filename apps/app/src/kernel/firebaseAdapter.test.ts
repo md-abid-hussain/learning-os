@@ -522,4 +522,18 @@ describe("how hard the cloud model may think", () => {
     await adapter.generate({ mode: "ONLY_IN_CLOUD", modelClass: "tts", parts: [{ type: "text", text: "Just words." }], speech: { voices: [{ voice: "Kore" }] } } as any, () => {});
     expect(JSON.stringify(lastRequest)).not.toContain("speech_metadata");
   });
+  it("does not drop text that comes before the first speaker label: the request goes as it came", async () => {
+    finalResponse = { candidates: [{ content: { parts: [{ inlineData: { mimeType: "audio/wav", data: "AAAA" } }] } }], usageMetadata: undefined };
+    const adapter = createFirebaseAdapter(defaultAi, () => DEFAULT_MODELS);
+    const text = "An intro line.\nTeacher A: Hello.\nTeacher B:";
+    await adapter.generate({ mode: "ONLY_IN_CLOUD", modelClass: "tts", parts: [{ type: "text", text }], speech: { voices: [{ speaker: "Teacher A", voice: "Kore" }, { speaker: "Teacher B", voice: "Puck" }] } } as any, () => {});
+    expect(JSON.stringify(lastRequest)).toContain("An intro line.");
+    expect(JSON.stringify(lastRequest)).not.toContain("speech_metadata");
+  });
+  it("leaves out a label with no words after it", async () => {
+    finalResponse = { candidates: [{ content: { parts: [{ inlineData: { mimeType: "audio/wav", data: "AAAA" } }] } }], usageMetadata: undefined };
+    const adapter = createFirebaseAdapter(defaultAi, () => DEFAULT_MODELS);
+    await adapter.generate({ mode: "ONLY_IN_CLOUD", modelClass: "tts", parts: [{ type: "text", text: "Teacher A: Hello.\nTeacher B:" }], speech: { voices: [{ speaker: "Teacher A", voice: "Kore" }, { speaker: "Teacher B", voice: "Puck" }] } } as any, () => {});
+    expect(lastRequest).toEqual([{ text: "Hello.", speech_metadata: { speaker: "Teacher A" } }]);
+  });
 });
