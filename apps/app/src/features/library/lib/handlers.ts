@@ -6,6 +6,7 @@ import { publishJobWait } from "@/jobs/waits";
 import { getRuntimeState, runTask, trackedKernel } from "@/kernel/runtime";
 import { saveSearchEntry } from "@/components/SearchSuggestions";
 import { cpu } from "@/workers/cpu";
+import { PAGE_DIGEST_RULES } from "@/agent/web";
 import { ReadError, preparePhoto, readImage, readPdf, type Where } from "./read";
 import { bm25Retriever } from "./retriever";
 import { importFileKey, type StoredImport } from "./sources";
@@ -160,17 +161,35 @@ const MIN_ANSWER = 40;
 const UNREADABLE = /^(COULD NOT READ|I (could not|couldn't|was not able to|was unable to|am unable to|cannot|can't) (open|read|access|browse|retrieve|fetch|load))/i;
 const UNREADABLE_WORDS = "That page could not be read: the AI's page reader was refused, or the page needs a sign-in. Paste its text into a note instead.";
 
+/** Sections a first read covers; a longer page is read in more parts, this many sections each. */
+export const SECTIONS_PER_PART = 10;
+const MAX_PARTS = 5;
+const MORE = /^\s*MORE SECTIONS:\s*(.+)$/im;
+
+/** Split a digest from the line that lists the sections it did not cover. */
+export function splitMore(text: string): { body: string; more: string[] } {
+  const m = MORE.exec(text);
+  if (!m) return { body: text.trim(), more: [] };
+  const more = m[1]!
+    .split("|")
+    .map((h) => h.trim())
+    .filter(Boolean)
+    .slice(0, SECTIONS_PER_PART * (MAX_PARTS - 1));
+  return { body: text.replace(MORE, "").trim(), more };
+}
+
 /**
- * Read a page with the cloud's URL context and keep its text. No output limit is set: a limit shared with the model's own
- * thinking is what made the earlier research come back empty with no error.
+ * Read a page with the cloud's URL context and keep a complete, section-by-section digest of it. A word-for-word copy is
+ * blocked as RECITATION (#337), so the model writes every section in its own words, keeping the facts. A long page is read
+ * in parts: the first read covers the first sections and lists the rest, which are read in groups. No output limit is set:
+ * a limit shared with the model's own thinking is what made the earlier research come back empty with no error.
  */
 export const fetchPage: JobHandler = async (ctx) => {
   const sourceId = str(ctx.job.params.sourceId);
   const url = str(ctx.job.params.url);
   ctx.report({ done: 0, total: 3, label: "reading the page" });
-  let result;
-  try {
-    result = await runTask({
+  const read = (prompt: string) =>
+    runTask({
       kind: "web.fetch",
       urlContext: true,
       urgency: "background",
@@ -178,8 +197,17 @@ export const fetchPage: JobHandler = async (ctx) => {
       queueIfOffline: false,
       signal: ctx.signal,
       system: "You read web pages for a student. Be faithful to the page. Do not add facts it does not contain.",
-      parts: [{ type: "text", text: `Read this page: ${url}\n\nFirst line: the page title. Then write a faithful, detailed digest of the page for a student, in your own words, as plain paragraphs: keep every definition, name, number and step; leave out navigation, ads and commentary; add nothing the page does not say. If you cannot read the page, say exactly: COULD NOT READ.` }],
+      parts: [{ type: "text", text: prompt }],
     });
+  let result;
+  try {
+    result = await read(
+      `Read this page: ${url}
+
+First line: the page title. Then: ${PAGE_DIGEST_RULES}
+If the page has more than ${SECTIONS_PER_PART} sections, cover only the first ${SECTIONS_PER_PART}, then end with one last line: MORE SECTIONS: the remaining headings in order, separated by " | ".
+If you cannot read the page, say exactly: COULD NOT READ.`,
+    );
   } catch (error) {
     const message = error instanceof Error ? error.message : "The page could not be read.";
     // A blocked answer (RECITATION) is the same every time: no second and third call.
@@ -189,13 +217,34 @@ export const fetchPage: JobHandler = async (ctx) => {
   const text = result.text.trim();
   if (text.length < MIN_ANSWER || /COULD NOT READ/i.test(text) || (text.length < 600 && UNREADABLE.test(text))) return fail(ctx, sourceId, UNREADABLE_WORDS, true);
   const [first = "", ...rest] = text.split("\n");
+  const { body, more } = splitMore(rest.join("\n").trim() || text);
+  const parts = [body];
+  let missed = 0;
+  for (let i = 0; i < more.length; i += SECTIONS_PER_PART) {
+    if (ctx.signal.aborted) return "stopped";
+    const group = more.slice(i, i + SECTIONS_PER_PART);
+    ctx.report({ done: 1, total: 3, label: `reading part ${parts.length + 1} of ${1 + Math.ceil(more.length / SECTIONS_PER_PART)}` });
+    try {
+      const next = await read(`Read this page: ${url}
+
+Cover only these sections of it, in order: ${group.join(" | ")}.
+${PAGE_DIGEST_RULES}
+Do not write the page title.`);
+      if (next.status === "done" && next.text.trim().length >= MIN_ANSWER) parts.push(splitMore(next.text).body);
+      else missed += group.length;
+    } catch (error) {
+      if (ctx.signal.aborted) throw error;
+      missed += group.length;
+    }
+  }
+  const digest = parts.join("\n\n") + (missed ? `\n\n(${missed} sections of the page could not be read: ${more.slice(-missed).slice(0, 5).join(", ")}${missed > 5 ? "…" : ""}.)` : "");
   await db.transaction("rw", db.sources, db.sourceTexts, async () => {
-    await db.sourceTexts.put({ sourceId, text: rest.join("\n").trim() || text });
+    await db.sourceTexts.put({ sourceId, text: digest });
     await db.sources.update(sourceId, { title: first.replace(/^#+\s*/, "").slice(0, 200) || new URL(url).hostname });
   });
   await ctx.checkpoint("fetched");
   await ctx.enqueueChild({ kind: "source.ingest", where: "device", params: { sourceId, title: "Reading the page" } });
-  return "fetched";
+  return parts.length > 1 ? `read in ${parts.length} parts` : "fetched";
 };
 
 /** A grounded web search: the answer becomes the source's text and the sources it rests on are kept with it. */
