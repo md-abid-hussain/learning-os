@@ -2,6 +2,7 @@ import { pauseFor, type AnyTool, type Kernel } from "@learning-os/kernel";
 import { ProposalSchema, type Pack, type Passage, type Proposal } from "@learning-os/schema";
 import { z } from "zod";
 import { db, personalDb } from "@/data/db";
+import { activeWorkspaceId } from "@/data/device";
 import { normaliseUrl } from "@/features/library/lib/sources";
 import { rerankingRetriever } from "@/features/library/lib/retriever";
 import { indexMaterial, loadMaterial, type CourseMaterial } from "@/features/tutor/lib/material";
@@ -103,7 +104,9 @@ export function createStudyTools(ctx: ToolContext): AnyTool[] {
           return { label: ctx.refs.passage({ passageId: p.id, sourceId: p.sourceId, title, quote: p.text.slice(0, 200) }), from: title, ...(p.anchor ? { section: p.anchor } : {}), text: clip(p.text, 1400) };
         });
         const terms = words(query);
-        const notes = terms.length
+        // Personal notes are searched only in the personal workspace: in a group workspace's threads their quotes would be
+        // saved outside the personal database (claim notes-private).
+        const notes = terms.length && activeWorkspaceId() === null
           ? (await personalDb.notes.toArray())
               .map((n) => ({ n, score: terms.filter((t) => `${n.text} ${n.quote ?? ""} ${n.conceptTitle ?? ""}`.toLowerCase().includes(t)).length }))
               .filter((x) => x.score >= Math.min(2, terms.length))

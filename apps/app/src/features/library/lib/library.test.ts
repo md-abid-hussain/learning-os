@@ -5,10 +5,13 @@ import { db } from "@/data/db";
 import { cpu } from "@/workers/cpu";
 
 const runTask = vi.fn();
-vi.mock("@/kernel/runtime", () => ({ runTask: (...a: unknown[]) => runTask(...a), trackedKernel: () => null, getRuntimeState: () => ({ device: "unsupported" }) }));
+let kernelStub: unknown = null;
+vi.mock("@/kernel/runtime", () => ({ runTask: (...a: unknown[]) => runTask(...a), trackedKernel: () => kernelStub, getRuntimeState: () => ({ device: "unsupported" }) }));
 
 import { labelPassages, readCitations } from "./ask";
-import { fetchPage, ingest, splitMore, webSearch } from "./handlers";
+import { digest, fetchPage, ingest, splitMore, webSearch } from "./handlers";
+import { createKernel } from "@learning-os/kernel";
+import { createFakeAdapter, testEnv } from "@learning-os/kernel/testing";
 import { NoRetryError } from "@learning-os/jobs";
 import { normaliseUrl } from "./sources";
 
@@ -217,5 +220,22 @@ ${words(60, "beta")}`, trace: {} })
     await expect(webSearch(ctx({ sourceId: "q1", query: "b-trees" }))).rejects.toThrow(/no sources/);
     expect((await db.sourceTexts.get("q1"))?.text).toBeUndefined();
     expect((await db.sources.get("q1"))!.status).toBe("failed");
+  });
+});
+
+describe("source digest without a device model (MD-490)", () => {
+  it("runs in the cloud as background work and says so; offline with no model it is skipped", async () => {
+    await db.sources.put({ id: "d1", kind: "note", title: "Biology", keyTerms: [], passageCount: 1, status: "ready", createdAt: 1 });
+    await db.passages.put({ id: "d1-0", sourceId: "d1", ord: 0, text: "Osmosis is the movement of water across a membrane.", tokens: 12 });
+    const adapter = createFakeAdapter(() => JSON.stringify({ digest: "Notes on osmosis for a biology student.", keyTerms: ["osmosis", "membrane"] }));
+    let online = true;
+    kernelStub = createKernel({ adapter, env: () => testEnv({ device: "unavailable", online }), limits: { buckets: false, retry: false } });
+    expect(await digest(ctx({ sourceId: "d1" }))).toBe("Summarised in the cloud");
+    expect(adapter.calls[0]).toMatchObject({ mode: "ONLY_IN_CLOUD" });
+    expect(await db.sources.get("d1")).toMatchObject({ digest: "Notes on osmosis for a biology student.", keyTerms: ["osmosis", "membrane"] });
+    online = false;
+    expect(await digest(ctx({ sourceId: "d1" }))).toBe("skipped");
+    expect(adapter.calls).toHaveLength(1);
+    kernelStub = null;
   });
 });

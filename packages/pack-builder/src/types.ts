@@ -3,6 +3,7 @@ import type { ModelClass } from "@learning-os/kernel";
 import type { SubjectProfile } from "./profiles";
 import type { OutlineOutput, SectionOutput } from "./schemas";
 import type { ConceptOrigin } from "./concepts";
+import type { ImageCredit, VisualKind } from "./visuals";
 
 /** The steps of system design 3.5 that this package runs. Audio and references slot in before "assemble". */
 export type StepId = "ingest" | "outline" | "sections" | "diagrams" | "verify" | "assemble";
@@ -127,6 +128,10 @@ export interface OutlineConcept {
   sourceRefs: { sourceId: string; page?: number }[];
   /** The units sent with this concept's section. */
   unitIds: string[];
+  /** The visual plan: what picture, if any, helps here (absent on outlines made before it: none). */
+  visual?: VisualKind;
+  visualReason?: string;
+  imageQuery?: string;
 }
 
 export interface SectionRecord {
@@ -146,10 +151,16 @@ export interface SectionRecord {
 export interface DiagramRecord {
   conceptId: string;
   status: "done" | "none" | "rejected" | "failed";
-  format?: "svg" | "mermaid";
+  format?: "svg" | "mermaid" | "image";
   content?: string;
   alt?: string;
   reason?: string;
+  /** For a picture: its author and licence. */
+  credit?: ImageCredit;
+  /** A model call was made to draw it (these count against the cap). */
+  generated?: boolean;
+  /** An `image` concept for which no free picture was found. */
+  noPicture?: boolean;
 }
 
 export interface VerifyRecord {

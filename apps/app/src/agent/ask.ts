@@ -64,7 +64,13 @@ export async function askAgent(o: AskOptions): Promise<Asked> {
         role: "tutor",
         text,
         refs: answer.refs,
-        steps: [{ tool: "device", label: answer.passages ? `Answered on this device from ${answer.passages} ${answer.passages === 1 ? "passage" : "passages"}` : "Searched on this device", outcome: "ok" }],
+        steps: [
+          answer.status === "done"
+            ? { tool: "device", label: `Answered on this device from ${answer.passages} ${answer.passages === 1 ? "passage" : "passages"}`, outcome: "ok" }
+            : answer.passages
+              ? { tool: "device", label: `Found ${answer.passages} ${answer.passages === 1 ? "passage" : "passages"} on this device; no model to answer from them`, outcome: "error" }
+              : { tool: "device", label: "Searched your units and sources on this device", outcome: "ok" },
+        ],
         trace: { target: "device", reason: "device-answer" },
       });
       endRun(threadId, live);
