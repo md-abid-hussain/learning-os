@@ -108,16 +108,16 @@ export function AssignPanel({ cls }: { cls: ClassView }) {
             </label>
             <label className="flex flex-col gap-1 text-caption text-ink-2">
               Due (optional)
-              <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} className="h-10 rounded-control border border-line bg-surface px-3 text-small text-ink" />
+              <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} className="h-8 rounded-[8px] border border-line bg-surface px-3 text-small text-ink" />
             </label>
           </div>
-          <fieldset className="flex flex-wrap gap-2">
+          <fieldset className="flex flex-wrap gap-1.5">
             <legend className="sr-only">Units to assign</legend>
             {units.map((u) => {
               const on = chosen.includes(u.packId);
               const done = assigned.has(u.packId);
               return (
-                <label key={u.packId} className={cn("flex min-h-10 cursor-pointer items-center gap-2 rounded-full border px-4 text-small transition-colors focus-within:outline-2 focus-within:outline-cloud", on ? "border-cloud bg-cloud-soft text-ink" : done ? "border-line text-ink-2 opacity-60" : "border-line hover:bg-surface-2")}>
+                <label key={u.packId} className={cn("flex h-[30px] cursor-pointer items-center gap-1.5 rounded-[7px] border px-2.5 text-small transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink", on ? "border-ink bg-surface-2 text-ink" : done ? "border-line text-ink-2 opacity-60" : "border-line text-ink hover:bg-surface-2")}>
                   <input type="checkbox" disabled={done} checked={on} onChange={(e) => setChosen((c) => (e.target.checked ? [...c, u.packId] : c.filter((x) => x !== u.packId)))} className="sr-only" />
                   {u.unitIndex}. {u.title}{done ? ", assigned" : ""}
                 </label>
@@ -186,7 +186,7 @@ export function MyAssignments({ cls }: { cls: ClassView }) {
     <section aria-labelledby="mine-h" className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
         <h2 id="mine-h" className="text-h3">Assigned to you</h2>
-        {state === "pulling" && <Chip tone="cloud">Getting units</Chip>}
+        {state === "pulling" && <Chip tone="neutral">Getting units</Chip>}
         {state === "failed" && (
           <button type="button" onClick={() => setTick((t) => t + 1)} className="text-small underline">
             Some units did not download. Try again

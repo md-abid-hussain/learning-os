@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
 import { SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
-import { CountUp, ShimmerLines } from "@/components/fx";
+import { ShimmerLines } from "@/components/fx";
 import { prepareDevice, refreshDeviceStatus, rememberedTask, runOtherWay, setRoutePref } from "@/kernel/runtime";
 import { firstWordSentence } from "@/kernel/deviceSpeed";
 import { cn } from "@/lib/utils";
@@ -21,7 +21,7 @@ const PREFS: { value: RoutePref; label: string; hint: string }[] = [
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="flex flex-col gap-3 border-t border-line pt-5">
+    <section className="flex flex-col gap-2.5 border-t border-line pt-[18px]">
       <h3 className="text-small font-semibold text-ink-2">{title}</h3>
       {children}
     </section>
@@ -39,8 +39,10 @@ export function RouteSheet() {
 
   return (
     <SheetContent className="gap-5 overflow-y-auto">
-      <SheetTitle className="text-h3 font-semibold">Device and cloud</SheetTitle>
-      <SheetDescription className="text-ink-2">Where your AI runs, and why. Every answer shows the same chip.</SheetDescription>
+      <div className="flex flex-col gap-1 pr-10">
+        <SheetTitle className="text-h3 font-semibold">Device and cloud</SheetTitle>
+        <SheetDescription className="text-small text-ink-2">Where your AI runs, and why. Every answer shows the same chip.</SheetDescription>
+      </div>
 
       <Section title="Now">
         {last ? (
@@ -58,7 +60,7 @@ export function RouteSheet() {
         )}
       </Section>
 
-      <Link to="/settings/device" className="-mt-1 inline-flex h-10 items-center self-start rounded-full border border-line px-4 text-small font-medium hover:bg-surface-2">
+      <Link to="/settings/device" className="-mt-1 inline-flex h-8 items-center self-start whitespace-nowrap rounded-[8px] border border-line px-3 text-small font-medium hover:bg-surface-2">
         Open device and cloud
       </Link>
 
@@ -91,10 +93,10 @@ export function RouteSheet() {
         {aiConfigured ? (
           <div className="flex flex-col gap-2">
             <div className="flex items-baseline gap-2">
-              <CountUp value={allowance.left} className="text-h2 font-semibold tabular-nums" />
+              <span className="text-h2 font-semibold tabular-nums">{allowance.left}</span>
               <span className="text-ink-2">of {allowance.limit} calls left today</span>
             </div>
-            <div className="h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
+            <div className="h-1 overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
               <div className="h-full rounded-full bg-cloud" style={{ width: `${Math.min(100, (allowance.used / allowance.limit) * 100)}%` }} />
             </div>
             <p className="text-small text-ink-2">Starts again at {resetClock.format(allowance.resetsAt)}. Counted on this device, since the free plan has no server to count for you.</p>
@@ -109,7 +111,7 @@ export function RouteSheet() {
         )}
       </Section>
 
-      <section className="border-t border-line pt-5">
+      <section className="border-t border-line pt-[18px]">
         <details className="group">
           <summary className="flex cursor-pointer list-none items-center justify-between text-small font-semibold text-ink-2 [&::-webkit-details-marker]:hidden">
             <span>Recent calls ({Math.min(20, runtime.traces.length)})</span>

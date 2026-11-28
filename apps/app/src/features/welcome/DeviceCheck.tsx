@@ -21,21 +21,21 @@ export function DeviceCheck({ className }: { className?: string }) {
   return (
     <section aria-label="Gemma 4 on this browser" className={cn("flex flex-col gap-3 text-left", className)}>
       <div role="status" className="flex items-start gap-3">
-        <Icon aria-hidden="true" className={cn("mt-0.5 size-5 shrink-0", verdict.tone === "device" ? "text-device" : verdict.tone === "offline" ? "text-warn" : "text-ink-2")} />
-        <div className="min-w-0">
+        <Icon aria-hidden="true" strokeWidth={1.75} className={cn("mt-px size-[18px] shrink-0", verdict.tone === "device" ? "text-device" : verdict.tone === "offline" ? "text-warn" : "text-ink-2")} />
+        <div className="flex min-w-0 flex-col gap-0.5">
           <p className="text-body font-medium">{verdict.headline}</p>
           <p className="text-small text-ink-2">{verdict.detail}</p>
         </div>
       </div>
       {verdict.steps && (
-        <details className="rounded-control bg-surface-2 px-3 py-2 text-small">
+        <details className="ml-[30px] rounded-[8px] bg-surface-2 px-3.5 pb-3 pt-2.5 text-small leading-5">
           <summary className="cursor-pointer font-medium">How to switch it on</summary>
-          <ol className="mt-2 list-decimal space-y-1 pl-5 text-ink-2">
+          <ol className="mt-2 list-decimal pl-5 text-ink-2">
             {verdict.steps.map((s) => (
               <li key={s}>{s}</li>
             ))}
           </ol>
-          <ul className="mt-2 space-y-0.5 text-small tabular-nums text-ink-2">
+          <ul className="mt-2.5 flex flex-col gap-0.5 font-mono text-caption leading-[18px] text-ink-2">
             {CHROME_FLAGS.map((f) => (
               <li key={f}>{f}</li>
             ))}

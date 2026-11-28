@@ -31,7 +31,7 @@ export function SectionToggle<T extends string>({ label, options, value, onChang
     e.preventDefault();
   };
   return (
-    <div role="tablist" aria-label={label} className="flex flex-wrap gap-1.5">
+    <div role="tablist" aria-label={label} className="flex gap-0.5 overflow-x-auto border-b border-line">
       {options.map((o, i) => (
         <button
           key={o.id}
@@ -47,8 +47,8 @@ export function SectionToggle<T extends string>({ label, options, value, onChang
           onClick={() => onChange(o.id)}
           onKeyDown={(e) => onKeyDown(e, i)}
           className={cn(
-            "h-9 rounded-full border px-3.5 text-small font-medium transition-colors",
-            value === o.id ? "border-cloud bg-cloud-soft text-cloud" : "border-line text-ink-2 hover:bg-surface-2",
+            "-mb-px h-10 shrink-0 border-b-2 px-2.5 text-small font-medium transition-colors",
+            value === o.id ? "border-ink text-ink" : "border-transparent text-ink-2 hover:text-ink",
           )}
         >
           {o.label}
