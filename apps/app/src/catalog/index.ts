@@ -58,7 +58,9 @@ export function installCatalogProvider(): void {
   setConceptProvider(
     createCatalogProvider(store, async (title) => {
       const rows = await db.courses.toArray();
-      return rows.find((r) => r.course?.title === title || r.title === title)?.course;
+      // The builder names the course by its title, or (newer builds) by its subject: either finds it, newest first.
+      const sorted = rows.sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0));
+      return (sorted.find((r) => r.course?.title === title || r.title === title) ?? sorted.find((r) => r.course?.subject === title))?.course;
     }),
   );
 }
