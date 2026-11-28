@@ -1,4 +1,4 @@
-import { planContext, type ContextPlan, type Env, type Task, type TutorMode } from "@learning-os/kernel";
+import { planContext, TUTOR_DEVICE_BUDGET, type ContextPlan, type Env, type Task, type TutorMode } from "@learning-os/kernel";
 import { findCycle, VisualEnvelopeSchema, CardsBlockSchema, CodeBlockSchema, FlowBlockSchema, GeometryBlockSchema, MermaidBlockSchema, PlotBlockSchema, SIM_SPECS, SimBlockSchema, QuizBlockSchema, StepsBlockSchema, TableBlockSchema, ChartBlockSchema, type Passage } from "@learning-os/schema";
 import { z } from "zod";
 import { lightSchema } from "@/features/course/lib/syllabus";
@@ -6,6 +6,7 @@ import { isEnglish } from "@/kernel/tutor/tutorTasks";
 import { languageName } from "@/lib/language";
 import { GENERAL_RULE } from "@/agent/general";
 import type { Sent } from "@/features/library/lib/ask";
+import { COURSE_CARD_CHARS } from "./material";
 
 export const MODE_INFO: Record<TutorMode, { label: string; hint: string; instruction: string }> = {
   explain: {
@@ -61,12 +62,44 @@ export interface TurnInput {
   summary?: string;
   /** The language to answer in (a base code). Absent or English: nothing changes. Another language needs the cloud. */
   language?: string;
+  /** "device": every part is cut to what the planner counted for it, so the prompt stays within the device budget (MD-511). */
+  sizing?: "device";
+}
+
+/** What a device turn may carry of each part, in characters (about 4 a token), from the planner's budget. */
+export const DEVICE_CHARS = {
+  passage: TUTOR_DEVICE_BUDGET.passage * 4,
+  history: TUTOR_DEVICE_BUDGET.recentMax * 4,
+  summary: TUTOR_DEVICE_BUDGET.summaryMax * 4,
+  card: COURSE_CARD_CHARS,
+} as const;
+
+/** The newest messages that fit in `max` characters, oldest first; the oldest that half fits is cut. */
+function recentWithin(history: readonly { role: "user" | "tutor"; text: string }[], max: number): string[] {
+  const lines: string[] = [];
+  let used = 0;
+  for (const h of [...history].reverse()) {
+    const line = `${h.role === "user" ? "Student" : "Tutor"}: ${h.text.slice(0, 1200)}`;
+    if (used + line.length + 1 > max) {
+      const room = max - used - 1;
+      if (room > 80) lines.unshift(`${line.slice(0, room - 1)}…`);
+      break;
+    }
+    lines.unshift(line);
+    used += line.length + 1;
+  }
+  return lines;
 }
 
 export function buildTurnTask(input: TurnInput): Task {
-  const passages = input.sent.map((s) => `[${s.label}] (${s.source.title})\n${s.passage.text}`).join("\n\n");
-  const history = input.history.map((h) => `${h.role === "user" ? "Student" : "Tutor"}: ${h.text.slice(0, 1200)}`).join("\n");
-  const tokens = input.sent.reduce((n, s) => n + s.passage.tokens, 0);
+  const device = input.sizing === "device";
+  // A pack passage runs to about 1,000 tokens; the device planner counts 250 for each, so each is cut to that.
+  const textOf = (s: Sent) => (device && s.passage.text.length > DEVICE_CHARS.passage ? `${s.passage.text.slice(0, DEVICE_CHARS.passage - 1)}…` : s.passage.text);
+  const passages = input.sent.map((s) => `[${s.label}] (${s.source.title})\n${textOf(s)}`).join("\n\n");
+  const history = (device ? recentWithin(input.history, DEVICE_CHARS.history) : input.history.map((h) => `${h.role === "user" ? "Student" : "Tutor"}: ${h.text.slice(0, 1200)}`)).join("\n");
+  const outline = input.outline ? input.outline.slice(0, DEVICE_CHARS.card) : "";
+  const summary = input.summary ? input.summary.slice(0, device ? DEVICE_CHARS.summary : 1200) : "";
+  const tokens = input.sent.reduce((n, s) => n + Math.ceil(textOf(s).length / 4), 0);
   const weak = input.mode === "quiz" && input.weak.length > 0 ? `\nConcepts this student finds hard (quiz these first): ${input.weak.slice(0, 5).join("; ")}.` : "";
   return {
     kind: "tutor.turn",
@@ -80,7 +113,7 @@ export function buildTurnTask(input: TurnInput): Task {
     system: `${BASE}${input.language && !isEnglish(input.language) ? `\nWrite your whole answer in ${languageName(input.language)}, the language of the course.` : ""}\n${MODE_INFO[input.mode].instruction}${input.web ? "\nThe web switch is on: you may use Google Search, and say when a claim comes from the web." : ""}\nCourse: ${input.courseTitle ?? "everything the student has added"}.${weak}`,
     scope: { tokens, kind: input.sent.length > 24 ? "whole" : "passages" },
     scopeTrace: { passageIds: input.sent.map((s) => s.passage.id), sourceIds: [...new Set(input.sent.map((s) => s.source.id))], tokens, kind: input.sent.length > 24 ? "whole" : "passages" },
-    parts: [{ type: "text", text: `${input.outline ? `COURSE OUTLINE\n${input.outline}\n\n` : ""}PASSAGES\n${passages || "(none matched)"}\n\n${input.summary ? `EARLIER IN THIS CONVERSATION (summary)\n${input.summary.slice(0, 1200)}\n\n` : ""}${history ? `CONVERSATION SO FAR\n${history}\n\n` : ""}STUDENT\n${input.question}${input.sent.length > 0 ? "\n\n(Cite the passages you use as [P1], [P2], right after each claim.)" : ""}` }],
+    parts: [{ type: "text", text: `${outline ? `COURSE OUTLINE\n${outline}\n\n` : ""}PASSAGES\n${passages || "(none matched)"}\n\n${summary ? `EARLIER IN THIS CONVERSATION (summary)\n${summary}\n\n` : ""}${history ? `CONVERSATION SO FAR\n${history}\n\n` : ""}STUDENT\n${input.question}${input.sent.length > 0 ? "\n\n(Cite the passages you use as [P1], [P2], right after each claim.)" : ""}` }],
   };
 }
 
@@ -96,6 +129,10 @@ export interface PlanInput {
   summaryTokens?: number;
   /** The language of the answer: another language than English needs the cloud, which changes whether the turn can run. */
   language?: string;
+  /** Tokens of the last two exchanges, which a device turn carries. */
+  recentTokens?: number;
+  /** Tokens of the course card, which every turn carries. */
+  cardTokens?: number;
 }
 
 /**
@@ -127,6 +164,8 @@ export function planTurn(input: PlanInput): ContextPlan {
       questionTokens: Math.ceil(input.question.length / 4),
       threadTokens: input.threadTokens,
       ...(input.summaryTokens ? { summaryTokens: input.summaryTokens } : {}),
+      ...(input.recentTokens ? { recentTokens: input.recentTokens } : {}),
+      ...(input.cardTokens ? { cardTokens: input.cardTokens } : {}),
       web: input.web,
     },
   );

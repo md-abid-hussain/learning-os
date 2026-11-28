@@ -2,6 +2,7 @@ import { createRerankRetriever, type Hit, type Retriever, type Reranker } from "
 import { rerankCandidates, type Kernel } from "@learning-os/kernel";
 import { db } from "@/data/db";
 import { cpu } from "@/workers/cpu";
+import { expandingRetriever } from "@/features/tutor/lib/retrieve";
 
 /** BM25 in the CPU worker: indexing and search never block the UI. Hits carry their passages. */
 export const bm25Retriever: Retriever = {
@@ -30,10 +31,9 @@ export function ensureIndexed(): Promise<number> {
   return loaded;
 }
 
-/** BM25 for candidates, then the Kernel's device rerank of the top few; a failed or refused rerank leaves the BM25 order. */
-export function rerankingRetriever(kernel: Kernel | null): Retriever {
-  if (!kernel) return bm25Retriever;
-  const rerank: Reranker = async (query, hits, signal) => {
+/** The Kernel's device rerank of a few candidates; a failed or refused rerank leaves the BM25 order. */
+function deviceReranker(kernel: Kernel): Reranker {
+  return async (query, hits, signal) => {
     const result = await rerankCandidates(
       kernel,
       query,
@@ -43,5 +43,13 @@ export function rerankingRetriever(kernel: Kernel | null): Retriever {
     const byId = new Map(hits.map((h) => [h.passage.id, h]));
     return result.ids.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : []));
   };
-  return createRerankRetriever(bm25Retriever, rerank);
+}
+
+/**
+ * BM25 for candidates, then the Kernel's device rerank of the top few. With a course's vocabulary, the question is also searched
+ * in the course's own words and the two lists are merged before the one rerank (MD-511).
+ */
+export function rerankingRetriever(kernel: Kernel | null, vocabulary: readonly string[] = []): Retriever {
+  const base = vocabulary.length ? expandingRetriever(bm25Retriever, vocabulary) : bm25Retriever;
+  return kernel ? createRerankRetriever(base, deviceReranker(kernel)) : base;
 }

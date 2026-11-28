@@ -25,6 +25,13 @@ describe("planContext", () => {
     expect(p.inputTokensEst).toBeLessThanOrEqual(6000);
   });
 
+  it("counts the course card in the device budget (MD-511)", () => {
+    const without = planContext(turn, testEnv(), stats({ recentTokens: 800, summaryTokens: 500, questionTokens: 2000 }));
+    const withCard = planContext(turn, testEnv(), stats({ recentTokens: 800, summaryTokens: 500, questionTokens: 2000, cardTokens: 400 }));
+    expect(withCard.inputTokensEst).toBe(without.inputTokensEst + 400 - (without.passages - withCard.passages) * 250);
+    expect(withCard.inputTokensEst).toBeLessThanOrEqual(6000);
+  });
+
   it("takes the whole scope to the cloud on a slow device, and says why", () => {
     const p = planContext(turn, testEnv({ deviceSpeed: "slow" }), stats());
     expect(p).toMatchObject({ shape: "whole", target: "cloud", why: "device-too-slow", passages: 0 });

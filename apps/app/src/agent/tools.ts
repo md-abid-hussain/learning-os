@@ -97,7 +97,7 @@ export function createStudyTools(ctx: ToolContext): AnyTool[] {
       handler: async ({ query, courseId }: { query: string; courseId?: string }) => {
         const m = courseId && courseId !== ctx.scope.courseId ? await loadMaterial(courseId).then(async (x) => (await indexMaterial(x), x)) : await loadScope();
         const scopeIds = [...m.titles.keys()];
-        const hits = scopeIds.length ? await rerankingRetriever(ctx.kernel).search(query, { k: 8, scope: { sourceIds: scopeIds } }) : [];
+        const hits = scopeIds.length ? await rerankingRetriever(ctx.kernel, m.vocabulary).search(query, { k: 8, scope: { sourceIds: scopeIds } }) : [];
         const passages = hits.map((h) => h.passage as Passage);
         const results = passages.map((p) => {
           const title = m.titles.get(p.sourceId) ?? "Source";

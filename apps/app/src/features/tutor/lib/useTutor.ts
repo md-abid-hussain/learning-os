@@ -18,7 +18,8 @@ import { loadStudyState } from "@/features/study/lib/learner";
 import { packKeyFor } from "@/features/study/lib/store";
 import { useStudyDeps, useUid } from "@/features/study/lib/useStudyDeps";
 import { getEnv, runOtherWay, runTask, trackedKernel } from "@/kernel/runtime";
-import { courseOutline, indexMaterial, loadMaterial, OUTLINE_CHARS, pinChoices } from "./material";
+import { courseOutline, indexMaterial, loadMaterial, pinChoices } from "./material";
+import { retrieveForTurn } from "./retrieve";
 import { splitGeneral } from "@/agent/general";
 import { buildTurnTask, cannotRunReason, MODE_INFO, planTurn, recentHistory, visualTask, VisualAnswerSchema, type VisualKind } from "./turn";
 import { contextFor, DEVICE_COULD_NOT, isBadReply, isEcho } from "./echo";
@@ -181,7 +182,7 @@ export function useTutor(courseId: string | null) {
             .filter(Boolean)
             .join("\n");
           setPending({ phase: "answering", target: "cloud", text: "", sources: 0, steps: [] });
-          const outline = await courseOutline(courseId, OUTLINE_CHARS.cloud);
+          const outline = await courseOutline(courseId);
           const answer = await runStudyAgent({
             question,
             surface: "tutor",
@@ -240,21 +241,23 @@ export function useTutor(courseId: string | null) {
           // What the device would carry: the summary and the messages it does not cover, not the whole thread.
           threadTokens: Math.ceil(uncovered(history, covered).reduce((n, m) => n + m.text.length, 0) / 4),
           summaryTokens: Math.ceil(summary.length / 4),
+          // A device turn carries the last two exchanges and the course card: the planner counts both (MD-511).
+          recentTokens: Math.ceil(recentHistory(history, 2).reduce((n, m) => n + Math.min(m.text.length, 1200), 0) / 4),
+          cardTokens: material.card?.tokens ?? 0,
           language,
         });
+        const device = plan.target === "device";
+        // The question and its expansion in the course's words, merged by rank, then one rerank (MD-511).
+        const retriever = rerankingRetriever(trackedKernel(), material.vocabulary);
         // Whole course for a cloud turn that can take it (no ranking, more accurate for broad questions); a few retrieved passages otherwise.
         let chosen = material.passages;
         const retrieved = retrievesPassages(plan.shape, turnMode, web);
-        if (retrieved) {
-          const ids = [...material.titles.keys()];
-          const hits = await rerankingRetriever(trackedKernel()).search(question, { k: Math.max(plan.passages, 1) || ASK_PASSAGES, scope: { sourceIds: ids }, signal: controller.signal });
-          chosen = hits.map((h) => h.passage);
-        } else chosen = material.passages.slice(0, 200);
+        if (retrieved) chosen = await retrieveForTurn({ question, material, k: Math.max(plan.passages, 1) || ASK_PASSAGES, retriever, signal: controller.signal });
+        else chosen = material.passages.slice(0, 200);
         let sent: Sent[] = labelPassages(chosen, new Map([...material.titles].map(([id, title]) => [id, { id, title }])));
         const weak = turnMode === "quiz" ? await weakTitles(courseId, deps, uid) : [];
-        // The course's own outline, so "what is this course about" is answered from it and not from whatever a search returned.
-        const outline = await courseOutline(courseId, plan.target === "device" ? OUTLINE_CHARS.device : OUTLINE_CHARS.cloud);
-        const deviceOutline = outline.length > OUTLINE_CHARS.device ? await courseOutline(courseId, OUTLINE_CHARS.device) : outline;
+        // The course card, in every prompt: "what is this course about" is answered from it, not from whatever a search returned.
+        const outline = material.card?.text ?? "";
         const task = buildTurnTask({
           mode: turnMode,
           question,
@@ -264,8 +267,10 @@ export function useTutor(courseId: string | null) {
           history: recentHistory(history, plan.target === "cloud" ? 8 : 2).map((m) => ({ role: m.role, text: m.text })),
           weak,
           web,
-          summary,
+          // The planner drops the summary from a device turn that would not fit with it.
+          summary: device && !plan.includeSummary ? "" : summary,
           language,
+          ...(device ? { sizing: "device" as const } : {}),
         });
         setPending({ phase: "answering", target: plan.target ?? "cloud", text: "", sources: sent.length });
         const onChunk = (chunk: string) => setPending((p) => (p?.phase === "answering" ? { ...p, text: p.text + chunk } : p));
@@ -277,12 +282,11 @@ export function useTutor(courseId: string | null) {
         }
         // The whole course went to the cloud, which could not take it, and the device answered with it: if that answer is unusable, ask the device again with a prompt it can hold (no cloud retry: the cloud already failed).
         if (ranWholeOnDevice(retrieved ? "retrieve" : "whole", result.trace.target) && isBadReply(result.text, question, contextFor(result.text, sent))) {
-          const ids = [...material.titles.keys()];
           const smaller = await deviceSizedTurn({
-            turn: { mode: turnMode, question, courseTitle: course?.title ?? null, outline: deviceOutline, weak, web, summary, language },
+            turn: { mode: turnMode, question, courseTitle: course?.title ?? null, outline, weak, web, summary, language },
             history: history.map((m) => ({ role: m.role, text: m.text })),
             titles: material.titles,
-            search: async (q, k) => (await rerankingRetriever(trackedKernel()).search(q, { k, scope: { sourceIds: ids }, signal: controller.signal })).map((h) => h.passage),
+            search: (q, k) => retrieveForTurn({ question: q, material, k, retriever, signal: controller.signal }),
           });
           setPending({ phase: "answering", target: "device", text: "", sources: smaller.sent.length });
           try {

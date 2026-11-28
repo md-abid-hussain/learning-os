@@ -24,7 +24,7 @@ vi.mock("./verdictRun", () => ({ recordVerdicts: (...a: unknown[]) => recordVerd
 vi.mock("./replan", async (original) => ({ ...(await original<typeof import("./replan")>()), deviceSizedTurn: (...a: unknown[]) => deviceSizedTurn(...a) }));
 const material = { passages: [] as unknown[], titles: new Map<string, string>(), tokens: 50 };
 const OUTLINE = "Course: Unreal basics (1 unit). 1. Getting started: Editor; Levels";
-vi.mock("./material", () => ({ loadMaterial: async () => material, indexMaterial: async () => {}, pinChoices: async () => [], courseOutline: async () => "Course: Unreal basics (1 unit). 1. Getting started: Editor; Levels", OUTLINE_CHARS: { device: 1200, cloud: 4000 } }));
+vi.mock("./material", () => ({ COURSE_CARD_CHARS: 1600, loadMaterial: async () => material, indexMaterial: async () => {}, pinChoices: async () => [], courseOutline: async () => "Course: Unreal basics (1 unit). 1. Getting started: Editor; Levels" }));
 vi.mock("./summary", async (original) => ({ ...(await original<typeof import("./summary")>()), summaryTask: () => ({}), planSummary: () => null }));
 
 // These tests cover the device path and the verdicts; online turns run on the study agent (one test below).
@@ -130,6 +130,7 @@ describe("useTutor verdicts (hook level)", () => {
     env = { ...env, device: "unavailable" };
     material.tokens = 20_000;
     material.passages = Array.from({ length: 60 }, (_, i) => ({ id: `p${i}`, sourceId: "s", text: "t", tokens: 10 }));
+    material.titles = new Map([["s", "Source"]]);
     runTask.mockResolvedValue(done(REPLY));
     await db.threads.put({ id: "tutor-all", courseId: null, mode: "check", scope: { course: true, sourceIds: [], web: false }, summary: "", messageCount: 0, updatedAt: 1 });
     const hook = renderHook(() => useTutor(null));
@@ -139,6 +140,7 @@ describe("useTutor verdicts (hook level)", () => {
     expect(search).toHaveBeenCalled();
     material.tokens = 50;
     material.passages = [];
+    material.titles = new Map();
     hook.unmount();
   });
 

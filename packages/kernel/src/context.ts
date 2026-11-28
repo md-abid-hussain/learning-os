@@ -50,6 +50,8 @@ export interface ScopeStats {
   threadTokens?: number;
   /** Tokens of attached images. */
   imageTokens?: number;
+  /** Tokens of the course card, which every tutor prompt carries (MD-511). */
+  cardTokens?: number;
   /** The Web switch is on. */
   web?: boolean;
   /** The mode needs to see the whole course (for example a quiz picking weak concepts across every unit). */
@@ -89,6 +91,7 @@ function packedTokens(stats: ScopeStats, passages: number, withSummary: boolean)
     clamp(stats.recentTokens ?? 0, 0, b.recentMax) +
     passages * b.passage +
     stats.questionTokens +
+    (stats.cardTokens ?? 0) +
     b.blockInstructions +
     (stats.imageTokens ?? 0)
   );
