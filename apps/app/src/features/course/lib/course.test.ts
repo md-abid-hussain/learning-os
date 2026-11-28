@@ -137,7 +137,7 @@ describe("unit.build", () => {
     await db.builds.put(savedBuild(packIdFor("c-operating-systems", "u-processes"), 2, 5));
     const again = createUnitBuildHandler({ brief, createBuilder: () => fakeBuilder(outcome({ built: { pack, checksum: "c" } })) });
     await again(reporting({ courseId: "c-operating-systems", unitId: "u-processes" }));
-    expect(labels[0]).toBe("Writing sections · 2 of 5 ready");
+    expect(labels[0]).toBe("Writing sections, 2 of 5 ready");
   });
 
   it("does not mark a cancelled or paused build failed", async () => {
