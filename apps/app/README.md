@@ -1,6 +1,6 @@
 # @learning-os/app
 
-The rebuilt Learning OS app ([docs/redesign/](../../docs/redesign/)).
+The Learning OS web app. Run it, connect Firebase and set up Chrome: [docs/SETUP.md](../../docs/SETUP.md).
 
 ```
 pnpm --filter @learning-os/app dev        # http://localhost:5180 (use 5180+ in parallel sessions)

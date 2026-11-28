@@ -1,8 +1,8 @@
 # Design direction: Ink and Signal
 
 **Date:** 2026-11-23 · **Status:** proposal for owner decision
-**Mockups:** the published Design artifact (link in the PR and in [build-plan.md](build-plan.md)); boards are drawn at **1440 × 900** (laptop), with phone boards at 390 × 844.
-**Related:** [product-spec.md](product-spec.md) · [architecture.md](architecture.md) · the existing [design system](../design/design-system.md), which this replaces for the new app (its accessibility rules stay).
+**Mockups:** the published Design artifact; boards are drawn at **1440 × 900** (laptop), with phone boards at 390 × 844.
+**Related:** [screen specs](screen-specs.md) · [system design](../architecture/system-design.md) · the existing [design system](../design/design-system.md), which this replaces for the new app (its accessibility rules stay).
 
 ## 1. Direction in one line
 
@@ -86,7 +86,7 @@ States and exact content:
 | Offline | `◌ Offline` | grey | "2 queued" |
 | Downloading model | `↓ Setting up 62%` | teal | progress |
 
-Placement: top bar right, always; in the phone top bar as a compact dot with label. Beside every AI result: a chip with route, time and privacy ("Device · 1.2 s · private"; "Cloud · 3.4 s · web sources"). The sheet it opens is specified in [product-spec.md](product-spec.md) §3.8.
+Placement: top bar right, always; in the phone top bar as a compact dot with label. Beside every AI result: a chip with route, time and privacy ("Device · 1.2 s · private"; "Cloud · 3.4 s · web sources"). The sheet it opens is specified in the screen specs (screen-specs.md).
 
 ## 7. Libraries
 
@@ -102,7 +102,7 @@ User brief: build the UI on shadcn/ui and animated component collections, specif
 **Agent tooling for the build sessions (added in P0b: `.mcp.json`, the registries in `apps/app/components.json`, and the `ui-kit` skill at `.claude/skills/ui-kit/SKILL.md`):**
 - Add the official **shadcn MCP server** to the project's `.mcp.json` (`npx shadcn@latest mcp init --client claude`), with both registries in `components.json`: `@react-bits` and `@aceternity`. That gives every build session searchable, installable access to both component sets, locally to the project and with no key.
 - Do **not** install community Aceternity MCP packages: they are unofficial and run third-party code on developers' machines.
-- Add one short project skill, `docs/redesign/ui-kit.md` or a `.claude/skills/ui-kit/SKILL.md`, that lists which component to use for which job (the table in §8), the token names, the reduced-motion wrapper, and the rule "copy a component in, then wrap it; never import effects directly into screens".
+- Add one short project skill, `.claude/skills/ui-kit/SKILL.md`, that lists which component to use for which job (the table in §8), the token names, the reduced-motion wrapper, and the rule "copy a component in, then wrap it; never import effects directly into screens".
 - Every copied component lives in `apps/app/src/components/fx/` with a comment of its source, version and licence. A wrapper `<Motion>` (or the `useMotion()` hook) reads the user's Motion setting and `prefers-reduced-motion` and returns static output when off, so screens never branch on it.
 
 ## 8. Component list and where each is used
@@ -143,7 +143,7 @@ At 1440 × 900 unless noted: **Home**, **Syllabus to course**, **Course view**, 
 
 ## 11. Visual block catalogue and schema
 
-The tutor, the pack builder and the course roadmap return **data**; the app draws it. All blocks share one envelope and one validator (`packages/schema`, rendered by `packages/visuals`; the rules and the safety model are in [architecture.md §8](architecture.md#8-visual-blocks-render-ai-output-safely)).
+The tutor, the pack builder and the course roadmap return **data**; the app draws it. All blocks share one envelope and one validator (`packages/schema`, rendered by `packages/visuals`; the rules and the safety model are in ADR-006 (diagrams as code)).
 
 ### 11.1 Catalogue
 

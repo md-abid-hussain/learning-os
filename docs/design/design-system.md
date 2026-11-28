@@ -1,7 +1,7 @@
 # Learning OS: Product Design Foundations and Design System
 
-**Date:** 2026-11-20 · **Status:** v1.2, designed, with the owner's 22 decisions applied (see [review.md](review.md) › Decisions). Open: final palette confirmation, name and logo.
-**Related:** [System design](../architecture/system-design.md) · [Feature map](../../design/feature-map.html) · [Screen specs](screen-specs.md) · [Design review](review.md)
+**Date:** 2026-11-20 · **Status:** v1.2, designed, with the owner's 22 decisions applied. Open: final palette confirmation, name and logo.
+**Related:** [System design](../architecture/system-design.md) · [Screen specs](screen-specs.md)
 
 **Living artifacts**
 - Design system (tokens, 49 components with every state, usage rules): https://claude.ai/artifact/Lsu1u2puoCpJJJMejVhigG
@@ -58,7 +58,7 @@ Full specs, routes and acceptance criteria: [screen-specs.md](screen-specs.md). 
 
 ## 3. Design tokens
 
-Direction: a calm study desk, built on colour theory rather than taste. One cool neutral ramp carries most of the screen. One ink-indigo primary ramp is reserved for action. Highlighter yellow survives only as the learner's own mark. Every colour is defined in **OKLCH**, so lightness steps are perceptually even and contrast is predictable from L. Tokens use the **shadcn/ui theme** names, plus product tokens (where AI ran, mark, mastery, status). The design system artifact is the source of truth (`tokens.json`, compiled to `tokens.css`); how the values were derived is in [review.md](review.md#colour-system).
+Direction: a calm study desk, built on colour theory rather than taste. One cool neutral ramp carries most of the screen. One ink-indigo primary ramp is reserved for action. Highlighter yellow survives only as the learner's own mark. Every colour is defined in **OKLCH**, so lightness steps are perceptually even and contrast is predictable from L. Tokens use the **shadcn/ui theme** names, plus product tokens (where AI ran, mark, mastery, status). The design system artifact is the source of truth (`tokens.json`, compiled to `tokens.css`).
 
 ### 3.1 Colour
 
@@ -746,7 +746,7 @@ Publishing defaults to "Batches I choose". "Anyone with the link" stays off unle
 
 ## 8. Open questions
 
-The owner decided the 22 questions from the first round; [review.md](review.md) lists them under "Decisions". Still open:
+The owner decided the 22 questions from the first round. Still open:
 
 1. Final palette confirmation (Ink is provisional; Graphite is the alternative and changes only the theme block).
 2. The logo mark. The name "Learning OS" is kept for now; a plain ink square with a highlighter stroke stands in for the logo.
@@ -759,6 +759,6 @@ Designed defaults from v0 that the owner can still change:
 
 ## 9. Next design steps
 
-1. Owner review of both artifacts, this document, [screen-specs.md](screen-specs.md) and the remaining open questions in [review.md](review.md).
+1. Owner review of both artifacts, this document, [screen-specs.md](screen-specs.md).
 2. Build sessions implement one feature area at a time from the specs, loading `tokens.css` and `components/bundle.css` from the design system into `packages/ui`.
 3. Usability check of waves 1–3 with one school learner and one medical student once the study loop runs.

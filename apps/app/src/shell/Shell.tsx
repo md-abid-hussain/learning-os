@@ -21,7 +21,7 @@ import { isOmnibarShortcut, openOmnibar } from "./omnibar";
 /**
  * The app shell: rail (desktop and tablet), top bar, phone bar, and the routed page in `<main>`.
  * Pages render inside a 1200 px centred column (reading pages use `max-w-[720px]` themselves). Shared file: changes go through
- * small PRs flagged "shared" once Wave 1 starts (docs/redesign/build-plan.md §3).
+ * small PRs flagged "shared" once Wave 1 starts.
  */
 export function Shell() {
   useSeed();

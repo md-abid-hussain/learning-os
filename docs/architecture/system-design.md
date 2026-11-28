@@ -1,7 +1,7 @@
 # Learning OS: System Design
 
 **Status:** Proposed · **Date:** 2026-11-19 · **Scope:** #BuildHybridAI 2026 submission, designed to grow into a startup product
-**Related:** [ADRs](adr/) · [Testing strategy](../testing-strategy.md) · [Design system](../design/design-system.md) · [Feature map](../../design/feature-map.html) · [Plan](../../PLAN.md)
+**Related:** [ADRs](adr/) · [Testing strategy](../testing-strategy.md) · [Design system](../design/design-system.md)
 
 Facts marked **[verified]** were checked against the hackathon rules/FAQ and Firebase docs on Nov 18–19, 2026.
 Facts marked **[assumed]** must be confirmed by a validation spike (§9).
