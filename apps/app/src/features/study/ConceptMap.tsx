@@ -40,7 +40,7 @@ export function Component() {
   const map = useMemo(() => layoutMap(rows), [rows]);
 
   return (
-    <div className="mx-auto flex w-full max-w-[1040px] flex-col gap-5">
+    <div className="mx-auto flex w-full max-w-page flex-col gap-5">
       <header className="flex flex-wrap items-end gap-x-6 gap-y-3">
         <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-1">
           <h1 className="text-h1 font-semibold tracking-[-0.02em]">Concept map</h1>

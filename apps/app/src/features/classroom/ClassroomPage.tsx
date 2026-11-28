@@ -203,7 +203,7 @@ export function Component() {
   const select = (id: string) => setParams({ c: id }, { replace: true });
 
   return (
-    <div className="mx-auto flex w-full max-w-[920px] flex-col gap-5">
+    <div className="mx-auto flex w-full max-w-page flex-col gap-5">
       <header className="flex flex-col gap-1">
         <h1 className="text-h1">Classroom</h1>
         <p className="text-small text-ink-2">{current && !isStaff(current.role) ? "Your units and tests from your teacher." : "Share a course as a class, hand out units and tests, and see how everyone is doing."}</p>

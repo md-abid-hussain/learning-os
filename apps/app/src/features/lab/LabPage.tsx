@@ -62,7 +62,7 @@ export function Component() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-[860px] flex-col gap-5">
+    <div className="mx-auto flex w-full max-w-page flex-col gap-5">
       <header className="flex flex-col gap-1">
         <h1 className="text-h1">Lab</h1>
         <p className="text-small text-ink-2">Practise a concept by doing it: run code, change a simulation, read a plot or a figure. Your answer is checked.</p>

@@ -38,7 +38,7 @@ export function Component() {
   const { theme, setTheme } = useTheme();
   const { status, isGuest } = useAuth();
   return (
-    <div className="mx-auto flex w-full max-w-[720px] flex-col gap-5">
+    <div className="mx-auto flex w-full max-w-form flex-col gap-5">
       <h1 className="text-h1">Settings</h1>
       <div className="divide-y divide-line overflow-hidden rounded-[12px] border border-line">
         <Row

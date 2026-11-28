@@ -32,7 +32,7 @@ export function Component() {
 
   if (inputs.length === 0) {
     return (
-      <div className="mx-auto flex w-full max-w-[1040px] flex-col gap-1">
+      <div className="mx-auto flex w-full max-w-page flex-col gap-1">
         <h1 className="text-h1 font-semibold tracking-[-0.02em]">Progress</h1>
         <p className="text-small text-ink-2">Once you add a course and study a concept, your progress shows up here.</p>
       </div>
@@ -47,7 +47,7 @@ export function Component() {
   ];
 
   return (
-    <div className="mx-auto flex w-full max-w-[1040px] flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-page flex-col gap-6">
       <header className="flex flex-col gap-1">
         <h1 className="text-h1 font-semibold tracking-[-0.02em]">Progress</h1>
         <p className="text-small text-ink-2">{view.activity ? "From what you have studied on this device." : "Nothing studied yet. Open a unit and read a concept to begin."}</p>

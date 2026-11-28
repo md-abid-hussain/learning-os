@@ -23,7 +23,7 @@ export function Component() {
 
   if (inputs.length === 0 && courseCount === 0) {
     return (
-      <div className="mx-auto flex w-full max-w-[1100px] flex-col items-start gap-3 pt-2">
+      <div className="mx-auto flex w-full max-w-page flex-col items-start gap-3 pt-2">
         <h1 className="text-h1 font-semibold">Nothing to study yet</h1>
         <p className="text-body text-ink-2">Add a course from your syllabus, or try a ready-made one first.</p>
         <div className="flex flex-wrap gap-3">
@@ -37,7 +37,7 @@ export function Component() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-[1100px] flex-col gap-5">
+    <div className="mx-auto flex w-full max-w-page flex-col gap-5">
       <header className="flex flex-wrap items-center gap-x-2 gap-y-3">
         <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-1">
           <h1 className="text-h1 font-semibold tracking-[-0.02em]">Today’s plan</h1>

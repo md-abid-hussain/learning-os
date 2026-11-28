@@ -38,7 +38,7 @@ export function Component() {
   ];
 
   return (
-    <div className="mx-auto flex w-full max-w-[1040px] flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-page flex-col gap-6">
       <header className="flex flex-col gap-1.5">
         <h1 className="text-h1 font-semibold tracking-[-0.02em]">{pack.title}</h1>
         <p className="flex flex-wrap gap-x-4 gap-y-1 text-small text-ink-2">

@@ -107,7 +107,7 @@ export function Component() {
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-[1040px] flex-col gap-5">
+    <div className="mx-auto flex w-full max-w-page flex-col gap-5">
       <header className="flex flex-col gap-1.5">
         <h1 className="text-h1 font-semibold tracking-[-0.02em]">{chosen ? chosen.title : "Listen"}</h1>
         {chosen && file ? (

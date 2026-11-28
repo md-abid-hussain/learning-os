@@ -80,7 +80,7 @@ export function Component() {
 
   const loading = loaded.status === "loading" || subs.load.status === "loading";
   return (
-    <div className="mx-auto flex w-full max-w-[1000px] flex-col gap-5">
+    <div className="mx-auto flex w-full max-w-page flex-col gap-5">
       <header className="flex flex-col gap-1">
         <h1 className="text-h1">Marks to confirm</h1>
         <p className="text-small text-ink-2">Written answers, with the mark the learner's device suggested when it could. Confirm each before results go out. Multiple choice and numeric answers are marked already.</p>

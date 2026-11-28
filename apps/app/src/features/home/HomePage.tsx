@@ -94,7 +94,7 @@ export function Component() {
   ];
 
   return (
-    <div className="touch-44 mx-auto flex max-w-[960px] flex-col gap-7">
+    <div className="touch-44 mx-auto flex max-w-page flex-col gap-7">
       <section aria-labelledby="ask-h" className="flex flex-col gap-3.5">
         <h1 id="ask-h" className="text-h1 font-semibold tracking-[-0.02em]">
           What do you want to learn?
