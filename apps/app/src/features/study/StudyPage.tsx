@@ -1,11 +1,15 @@
 import { Flame, Headphones } from "lucide-react";
 import { Link } from "react-router";
-import { CountUp, Reveal, SpotlightCard } from "@/components/fx";
+import { CountUp, Reveal } from "@/components/fx";
 import { Chip } from "@/components/ui/chip";
 import { useTitle } from "@/lib/useTitle";
 import { buildToday, DEFAULT_MINUTES } from "./lib/today";
 import { useTodayInputs } from "./lib/useTodayInputs";
-import { MasteryMeter } from "./ui/MasteryMeter";
+import { StudyUnits } from "./ui/StudyUnits";
+import { Button } from "@/components/ui/button";
+import { db } from "@/data/db";
+import { SampleOffer } from "@/features/home/SampleOffer";
+import { useLiveQuery } from "dexie-react-hooks";
 
 /**
  * Study opens on Today's queue: a short ordered list from the learner model (cards due first, then weak concepts, fading
@@ -14,14 +18,21 @@ import { MasteryMeter } from "./ui/MasteryMeter";
 export function Component() {
   useTitle("Study");
   const inputs = useTodayInputs();
-  if (inputs === undefined) return null;
+  const courseCount = useLiveQuery(() => db.courses.count(), []);
+  if (inputs === undefined || courseCount === undefined) return null;
   const plan = buildToday(inputs, Date.now(), DEFAULT_MINUTES);
 
-  if (inputs.length === 0) {
+  if (inputs.length === 0 && courseCount === 0) {
     return (
-      <Reveal className="flex max-w-[720px] flex-col gap-3 pt-6">
+      <Reveal className="flex max-w-[720px] flex-col items-start gap-4 pt-6">
         <h1 className="font-serif text-h2">Nothing to study yet</h1>
-        <p className="text-body text-ink-2">Add a course from Home: paste a syllabus or a link, and your first unit appears here.</p>
+        <p className="text-body text-ink-2">Add a course from your syllabus, or try a ready-made one first.</p>
+        <div className="flex flex-wrap gap-3">
+          <Button asChild>
+            <Link to="/course/new">Add a course</Link>
+          </Button>
+          <SampleOffer />
+        </div>
       </Reveal>
     );
   }
@@ -92,19 +103,7 @@ export function Component() {
 
       <Reveal index={2} as="section" aria-label="Units" className="flex flex-col gap-3">
         <h2 className="text-small font-medium uppercase tracking-wide text-ink-2">Your units</h2>
-        <div className="grid gap-4 sm:grid-cols-2 min-[1100px]:grid-cols-3">
-          {plan.packs.map((p) => (
-            <SpotlightCard key={p.packId} className="flex flex-col gap-3">
-              <Link to={p.base} className="font-serif text-[24px] leading-7 after:absolute after:inset-0">
-                {p.title}
-              </Link>
-              <MasteryMeter level={p.level} started={p.started} />
-              <span className="text-small text-ink-2">
-                {p.secure} of {p.total} concepts secure
-              </span>
-            </SpotlightCard>
-          ))}
-        </div>
+        <StudyUnits packs={plan.packs} />
       </Reveal>
     </div>
   );
