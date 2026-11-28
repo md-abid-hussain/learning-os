@@ -17,7 +17,7 @@ export const primaryNav: readonly NavItem[] = [
   { to: "/classroom", label: "Classroom", short: "Class", icon: GraduationCap },
   // In the rail; on a phone (four slots) it is in the account menu.
   { to: "/notes", label: "Notes", icon: NotebookPen },
-  // Where the hybrid route is shown (usage, compare, benchmark, device). On a phone it is in the account menu, like Notes.
+  // Hands-on exercises on your units (the device and cloud tools are in Settings). On a phone it is in the account menu, like Notes.
   { to: "/lab", label: "Lab", icon: FlaskConical },
 ];
 
