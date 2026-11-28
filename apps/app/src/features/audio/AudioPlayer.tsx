@@ -90,7 +90,7 @@ export function AudioPlayer({ file, title, lines, durationMs, autoPlay, onEnded,
   };
 
   return (
-    <div className={cn("flex flex-col gap-3", className)}>
+    <div className={cn("flex flex-col gap-2.5", className)}>
       <audio
         ref={audio}
         src={url ?? undefined}
@@ -111,10 +111,15 @@ export function AudioPlayer({ file, title, lines, durationMs, autoPlay, onEnded,
         onError={() => setFailed(true)}
       />
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <Button type="button" size="icon" aria-label={playing ? "Pause" : "Play"} aria-pressed={playing} onClick={toggle} disabled={failed || !url}>
+        <Button type="button" size="icon" className="shrink-0" aria-label={playing ? "Pause" : "Play"} aria-pressed={playing} onClick={toggle} disabled={failed || !url}>
           {playing ? <Pause aria-hidden className="size-4" /> : <Play aria-hidden className="size-4" />}
         </Button>
-        <span className="font-mono text-mono tabular-nums text-ink-2" aria-hidden="true">{clock(now)}</span>
+        <span className="shrink-0 text-caption tabular-nums text-ink-2" aria-hidden="true">{clock(now)}</span>
+        <span className="relative flex h-5 min-w-[120px] flex-[1_1_160px] items-center">
+          <span aria-hidden="true" className="relative block h-1 flex-1 rounded-[2px] bg-surface-2">
+            <span className="block h-1 rounded-[2px] bg-ink" style={{ width: `${length > 0 ? Math.min(100, (now / length) * 100) : 0}%` }} />
+            <span className="absolute -top-1 size-3 rounded-full border-2 border-surface bg-ink" style={{ left: `calc(${length > 0 ? Math.min(100, (now / length) * 100) : 0}% - 6px)` }} />
+          </span>
         <input
           type="range"
           aria-label={`Position in ${title}`}
@@ -125,25 +130,28 @@ export function AudioPlayer({ file, title, lines, durationMs, autoPlay, onEnded,
           onChange={(e) => seek(Number(e.target.value))}
           aria-valuetext={`${spoken(now)} of ${spoken(length)}`}
           disabled={failed}
-          className="h-2 min-w-32 flex-1 cursor-pointer accent-[var(--color-ink)]"
+          className="absolute inset-0 m-0 h-full w-full cursor-pointer opacity-0"
         />
-        <span className="font-mono text-mono tabular-nums text-ink-2" aria-hidden="true">{clock(length)}</span>
-        <Button type="button" variant="ghost" size="sm" aria-label="Back 15 seconds" onClick={() => seek(now - 15_000)} disabled={failed}>
-          <RotateCcw aria-hidden className="size-4" /> 15
-        </Button>
-        <Button type="button" variant="outline" size="sm" aria-label={`Speed ${speed} times`} onClick={cycleSpeed} className="min-w-14 tabular-nums">
-          {speed}×
-        </Button>
+        </span>
+        <span className="shrink-0 text-caption tabular-nums text-ink-2" aria-hidden="true">{clock(length)}</span>
+        <span className="flex shrink-0 items-center gap-1">
+          <Button type="button" variant="ghost" size="sm" aria-label="Back 15 seconds" onClick={() => seek(now - 15_000)} disabled={failed} className="gap-1 px-2 tabular-nums">
+            <RotateCcw aria-hidden /> 15
+          </Button>
+          <Button type="button" variant="outline" size="sm" aria-label={`Speed ${speed} times`} onClick={cycleSpeed} className="min-w-11 px-2 tabular-nums">
+            {speed}×
+          </Button>
+        </span>
       </div>
       {failed && (
         <p role="alert" className="text-small text-danger">
           This didn't load. Try again.
         </p>
       )}
-      <button type="button" aria-expanded={showTranscript} aria-controls="transcript-lines" onClick={() => setShowTranscript((v) => !v)} className="self-start text-small text-ink-2 underline underline-offset-2">
+      <button type="button" aria-expanded={showTranscript} aria-controls="transcript-lines" onClick={() => setShowTranscript((v) => !v)} className="self-start text-small text-ink-2 underline decoration-ink-2/50 underline-offset-2 hover:text-ink">
         {showTranscript ? "Hide transcript" : "Transcript"}
       </button>
-      <ol id="transcript-lines" hidden={!showTranscript} className="flex max-h-80 flex-col gap-1 overflow-y-auto">
+      <ol id="transcript-lines" hidden={!showTranscript} className="flex max-h-80 flex-col gap-0.5 overflow-y-auto">
         {lines.map((line, i) => {
           const active = i === current && (playing || now > 0);
           return (
@@ -152,10 +160,10 @@ export function AudioPlayer({ file, title, lines, durationMs, autoPlay, onEnded,
                 type="button"
                 onClick={() => seek(line.startMs)}
                 aria-current={active ? "true" : undefined}
-                className={cn("w-full rounded-[12px] border border-transparent px-3 py-2 text-left text-small outline-none transition-colors hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-ink/40", active && "border-line bg-surface-2")}
+                className={cn("flex w-full flex-col gap-0.5 rounded-[8px] border border-transparent px-3 py-[7px] text-left text-small text-ink outline-none hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-ink/40", active && "border-line bg-surface-2")}
               >
-                <span className="block text-small text-ink-2">{line.speaker}, {clock(line.startMs)}</span>
-                {line.text}
+                <span className="text-caption text-ink-2">{line.speaker}, {clock(line.startMs)}</span>
+                <span>{line.text}</span>
               </button>
             </li>
           );

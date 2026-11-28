@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Join a class</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+@media (max-width: 1099px){.ls-side{display:none !important}.ls-menu{display:inline-flex !important}.ls-panel{margin:0 !important;border-radius:0 !important;border-width:0 !important}}
+@media (max-width: 899px){.ls-ask{display:none !important}}
+</style>
+</helmet>
+<div style="{{vars}} width: 100%; height: 100vh; display: flex; background: var(--bg); color: var(--ink); font-family: 'Geist', system-ui, sans-serif; overflow: hidden;">
+  <dc-import name="Sidebar" active="classroom" dark="{{dark}}" hint-size="248px,100%"></dc-import>
+  <div class="ls-panel" style="flex: 1; min-width: 0; margin: 8px 8px 8px 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); overflow: hidden;">
+    <dc-import name="TopBar" title="Join a class" route="device" jobs="{{two}}" dark="{{dark}}" hint-size="100%,52px"></dc-import>
+    <main style="flex: 1; min-height: 0; overflow-y: auto; padding: clamp(20px, 3.5vw, 32px) clamp(20px, 4vw, 40px);">
+      <div style="max-width: 560px; margin: 0 auto; padding-top: 24px; display: flex; flex-direction: column; gap: 16px;">
+        <h1 style="margin: 0; font-size: 24px; line-height: 32px; font-weight: 600; letter-spacing: -0.02em;">Join a class</h1>
+
+        <section aria-label="Invite" style="border: 1px solid var(--line); border-radius: 12px; overflow: hidden;">
+          <div style="padding: 14px 16px; display: flex; align-items: center; gap: 12px;">
+            <span style="width: 32px; height: 32px; flex-shrink: 0; display: grid; place-items: center; border-radius: 8px; background: var(--sub); color: var(--ink2);">
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M21.42 10.92a1 1 0 0 0-.02-1.84L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.83l8.57 3.91a2 2 0 0 0 1.66 0z"></path><path d="M22 10v6"></path><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"></path></svg>
+            </span>
+            <sc-if value="{{signedIn}}" hint-placeholder-val="{{ true }}">
+              <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px;">
+                <span style="font-size: 12px; line-height: 16px; color: var(--ink2);">You've been invited to</span>
+                <span style="font-size: 15px; line-height: 20px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">ISTQB Foundation prep</span>
+              </span>
+            </sc-if>
+            <sc-if value="{{guest}}" hint-placeholder-val="{{ false }}">
+              <span style="flex: 1; min-width: 0; font-size: 14px; line-height: 20px; font-weight: 500;">You've been invited to join a class.</span>
+            </sc-if>
+          </div>
+
+          <div style="padding: 12px 16px; border-top: 1px solid var(--line); display: flex; align-items: flex-start; gap: 12px;">
+            <span style="width: 32px; flex-shrink: 0; display: flex; justify-content: center; padding-top: 1px; color: var(--ink2);">
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"></path><circle cx="12" cy="12" r="3"></circle></svg>
+            </span>
+            <p style="flex: 1; min-width: 0; margin: 0; font-size: 13px; line-height: 18px; color: var(--ink2);">Teachers of this class can see your progress on its units: mastery and when you last studied.</p>
+          </div>
+
+          <sc-if value="{{guest}}" hint-placeholder-val="{{ false }}">
+            <div style="padding: 12px 16px; border-top: 1px solid var(--line); display: flex; align-items: flex-start; gap: 12px;">
+              <span style="width: 32px; flex-shrink: 0; display: flex; justify-content: center; padding-top: 1px; color: var(--ink2);">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="m10 17 5-5-5-5"></path><path d="M15 12H3"></path><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path></svg>
+              </span>
+              <p style="flex: 1; min-width: 0; margin: 0; font-size: 13px; line-height: 18px; color: var(--ink2);">Joining needs an account. Your work on this device stays, and you come back to this invite after signing in.</p>
+            </div>
+          </sc-if>
+
+          <div style="padding: 12px 16px; border-top: 1px solid var(--line); display: flex; justify-content: flex-end;">
+            <sc-if value="{{signedIn}}" hint-placeholder-val="{{ true }}">
+              <button type="button" style="height: 32px; padding: 0 14px; border: 0; border-radius: 8px; background: var(--primary); color: var(--onprimary); font: 500 13px 'Geist', sans-serif; white-space: nowrap;">Join the class</button>
+            </sc-if>
+            <sc-if value="{{guest}}" hint-placeholder-val="{{ false }}">
+              <a href="SignIn.dc.html" style="height: 32px; padding: 0 14px; display: inline-flex; align-items: center; border-radius: 8px; background: var(--primary); color: var(--onprimary); font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap;">Sign in to join</a>
+            </sc-if>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"guest":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const dark = this.props.dark ?? false;
+    const guest = this.props.guest ?? false;
+    const L = { bg: '#F6F6F7', panel: '#FFFFFF', sub: '#F1F2F4', line: '#E3E4E8', line2: '#EEEFF2', ink: '#18191D', ink2: '#5F636C', ink3: '#9A9DA5', primary: '#18191D', onprimary: '#FFFFFF', device: '#0E7A69', devsoft: '#E2F3EF', cloud: '#4C44E0', cloudsoft: '#EDECFD', warn: '#A35207', warnsoft: '#FCF1E3', ok: '#137A3A', oksoft: '#E5F5EA', shadow: '0 12px 32px rgba(16,17,20,.12), 0 1px 3px rgba(16,17,20,.08)', soft: '0 1px 2px rgba(16,17,20,.05)' };
+    const D = { bg: '#0A0A0C', panel: '#121316', sub: '#1A1B1F', line: '#24252B', line2: '#1D1E23', ink: '#ECEDEF', ink2: '#9B9FA8', ink3: '#5D6069', primary: '#ECEDEF', onprimary: '#121316', device: '#3CCFB2', devsoft: '#0E2924', cloud: '#A3A2FF', cloudsoft: '#1E1D3B', warn: '#F2B25C', warnsoft: '#2E2312', ok: '#57D68A', oksoft: '#10281A', shadow: '0 16px 40px rgba(0,0,0,.5)', soft: 'none' };
+    const t = dark ? D : L;
+    const vars = Object.keys(t).map((k) => '--' + k + ': ' + t[k] + ';').join(' ');
+    return { vars, dark, two: 2, guest, signedIn: !guest };
+  }
+}
+</script>
+</body>
+</html>
