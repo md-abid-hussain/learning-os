@@ -18,7 +18,7 @@ const FlowView = lazy(() => import("@/visuals/blocks/FlowView"));
 
 export function Component() {
   const { pack, base, state } = usePack();
-  useTitle(`Map · ${pack.title}`);
+  useTitle(pack.title, usePack().courseTitle);
   const navigate = useNavigate();
   const rows = useMemo(() => conceptRows(pack, state, Date.now()), [pack, state]);
   // The prerequisite graph as a flow block, drawn by the shared renderer; mastery shading comes from the learner model.

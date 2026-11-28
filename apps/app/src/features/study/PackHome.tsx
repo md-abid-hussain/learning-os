@@ -13,7 +13,7 @@ import { PendingConcepts } from "./ui/PendingConcepts";
 /** A unit's overview: where to continue, every concept with its mastery and next action, and the cards due. All from the pack and the learner model. */
 export function Component() {
   const { pack, base, state, courseId } = usePack();
-  useTitle(pack.title);
+  useTitle(pack.title, usePack().courseTitle);
   const now = Date.now();
   const rows = conceptRows(pack, state, now);
   const target = continueTarget(pack, state, now);

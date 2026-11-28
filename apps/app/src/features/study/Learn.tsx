@@ -1,14 +1,16 @@
 import { cloudDidNotAnswer } from "@/kernel/fallbackNote";
-import { ArrowLeft, ArrowRight, BookmarkPlus, Highlighter, MessageCircleQuestion } from "lucide-react";
+import { BookmarkPlus, Headphones, Highlighter } from "lucide-react";
 import type { VisualEnvelope } from "@learning-os/schema";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
-import { Reveal, ShimmerLines, StreamText } from "@/components/fx";
+import { StreamText } from "@/components/fx";
+import { createPortal } from "react-dom";
+import { ConceptNav } from "./ui/ConceptNav";
+import { Segmented } from "@/components/ui/segmented";
 import { personalKey } from "@/data/device";
 import { PackDiagram } from "./ui/PackDiagram";
 import { Markdown } from "@/components/content/Markdown";
 import { Button } from "@/components/ui/button";
-import { Chip } from "@/components/ui/chip";
 import { ResultChip } from "@/features/route";
 import { findTextRange, paintRanges } from "@/features/notes/lib/highlight";
 import { fitExplanation } from "@/features/notes/lib/fit";
@@ -20,9 +22,8 @@ import { useKernelRun } from "@/kernel/useKernelRun";
 import { storage } from "@/kernel/storage";
 import { langAttrs } from "@/lib/language";
 import { useTitle } from "@/lib/useTitle";
-import { cn } from "@/lib/utils";
 import { AskSheet } from "./AskSheet";
-import { learnPath, listenPath, practicePath, teachBackPath } from "./lib/paths";
+import { learnPath, listenPath, teachBackPath } from "./lib/paths";
 import { usePack } from "./PackLayout";
 import { DrawThis } from "./ui/DrawThis";
 import { WorkedExample } from "./ui/WorkedExample";
@@ -83,10 +84,10 @@ function useSelectionRect(ref: React.RefObject<HTMLElement | null>, active: bool
  */
 export function Component() {
   const { conceptId = "", packId = "" } = useParams();
-  const { pack, base, record } = usePack();
+  const { pack, base, record, tabSlot } = usePack();
   const [params, setParams] = useSearchParams();
   const concept = pack.concepts.find((c) => c.id === conceptId);
-  useTitle(concept ? `${concept.title} · ${pack.title}` : pack.title);
+  useTitle(pack.title, usePack().courseTitle);
   const [level, setLevel] = useState<Level>(savedLevel);
   const readerRef = useRef<HTMLDivElement>(null);
   const selected = useReaderSelection(readerRef);
@@ -174,7 +175,7 @@ export function Component() {
   if (!concept) {
     return (
       <div className="flex max-w-[720px] flex-col items-start gap-4">
-        <h1 className="font-serif text-h2">That concept is not in this unit</h1>
+        <h1 className="text-h1 font-semibold">That concept is not in this unit</h1>
         <Button asChild>
           <Link to={base}>Back to the unit</Link>
         </Button>
@@ -183,61 +184,57 @@ export function Component() {
   }
 
   const index = pack.concepts.findIndex((c) => c.id === concept.id);
-  const previous = pack.concepts[index - 1];
   const next = pack.concepts[index + 1];
   const diagrams = pack.diagrams.filter((d) => d.conceptId === concept.id);
   const examples = pack.workedExamples.filter((w) => w.conceptIds.includes(concept.id));
   const prerequisites = concept.prerequisites.map((id) => pack.concepts.find((c) => c.id === id)).filter((c) => c !== undefined);
   const busy = run.state.status === "preparing" || run.state.status === "streaming";
+  const pending = pack.partial?.pending ?? [];
 
   return (
-    <div className="touch-44 flex flex-col gap-6">
-      <div ref={readerRef} {...langAttrs(pack.language)} className="flex max-w-[720px] flex-col gap-6">
-        <Reveal as="header" className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center gap-2 text-small text-ink-2">
-            <span>
-              Concept {index + 1} of {pack.concepts.length}
-              {pack.partial && pack.partial.pending.length > 0 ? ` ready · ${pack.partial.pending.length} more being written` : ""}
-            </span>
-            {prerequisites.length > 0 && (
-              <span className="inline-flex w-full flex-wrap items-center gap-1.5 sm:w-auto">
-                <span aria-hidden="true" className="max-sm:hidden">·</span> Builds on
-                {prerequisites.map((p) => (
-                  <Link key={p.id} to={learnPath(base, p.id)} className="rounded-full bg-surface-2 px-2.5 py-0.5 hover:bg-line">
-                    {p.title}
-                  </Link>
-                ))}
-              </span>
-            )}
-          </div>
-          <h1 className="font-serif text-h2 sm:text-h1">{concept.title}</h1>
-          <div className="flex flex-wrap items-center gap-1.5">
-          <div role="radiogroup" aria-label="Reading level" className="flex gap-1.5">
-            {LEVELS.map((l) => (
-              <button
-                key={l.value}
-                type="button"
-                role="radio"
-                aria-checked={level === l.value}
-                onClick={() => {
-                  storage.set(levelKey(), l.value);
-                  setLevel(l.value);
-                }}
-                className={cn("h-10 rounded-full px-4 text-small font-medium transition-colors", level === l.value ? "bg-ink text-paper" : "border border-line hover:bg-surface-2")}
-              >
-                {l.label}
-              </button>
-            ))}
-          </div>
-          <Button variant="ghost" size="sm" className="ml-auto" disabled={!unitLinks} onClick={() => saveText(concept.explanations[level])}>
-            <BookmarkPlus aria-hidden="true" className="size-4" /> Save to notes
-          </Button>
-          </div>
-        </Reveal>
+    <div className="flex flex-col gap-6">
+      {tabSlot &&
+        createPortal(
+          <>
+            <ConceptNav pack={pack} base={base} conceptId={concept.id} />
+            <Segmented
+              label="Depth"
+              size="sm"
+              options={LEVELS}
+              value={level}
+              onChange={(v) => {
+                storage.set(levelKey(), v);
+                setLevel(v);
+              }}
+            />
+            <Link to={listenPath(base, concept.id)} aria-label="Listen to this concept" className="grid size-[30px] shrink-0 place-items-center rounded-[7px] border border-line bg-surface text-ink-2 hover:bg-surface-2 hover:text-ink">
+              <Headphones aria-hidden="true" className="size-[15px]" strokeWidth={1.75} />
+            </Link>
+          </>,
+          tabSlot,
+        )}
 
-        <Reveal index={1} className="text-[17px] leading-8">
-          <Markdown>{concept.explanations[level]}</Markdown>
-        </Reveal>
+      <article ref={readerRef} {...langAttrs(pack.language)} className="mx-auto flex w-full max-w-[680px] flex-col gap-4 pt-2">
+        <header className="flex flex-col gap-2">
+          <h1 className="text-[26px] font-semibold leading-[34px] tracking-[-0.02em]">{concept.title}</h1>
+          {(prerequisites.length > 0 || pending.length > 0) && (
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-ink-2">
+              {prerequisites.length > 0 && (
+                <span className="inline-flex flex-wrap items-center gap-1.5">
+                  Builds on
+                  {prerequisites.map((p) => (
+                    <Link key={p.id} to={learnPath(base, p.id)} className="rounded-[6px] bg-surface-2 px-2 py-0.5 text-ink hover:bg-line">
+                      {p.title}
+                    </Link>
+                  ))}
+                </span>
+              )}
+              {pending.length > 0 && <span>{pending.length} more concepts being written</span>}
+            </p>
+          )}
+        </header>
+
+        <Markdown>{concept.explanations[level]}</Markdown>
 
         <DrawThis text={concept.explanations[level]} topic={concept.title} resetKey={`${conceptId}:${level}`} onSave={unitLinks ? saveDrawing : undefined} />
 
@@ -246,99 +243,80 @@ export function Component() {
         ))}
 
         {examples.length > 0 && (
-          <section aria-label="Worked examples" className="flex flex-col gap-4">
-            <h2 className="text-small font-medium uppercase tracking-wide text-ink-2">Worked {examples.length === 1 ? "example" : "examples"}</h2>
+          <section aria-labelledby="worked-heading" className="flex flex-col gap-2.5 rounded-[12px] border border-line px-[18px] py-4">
+            <h2 id="worked-heading" className="text-small font-semibold">
+              Worked {examples.length === 1 ? "example" : "examples"}
+            </h2>
             {examples.map((w) => (
               <WorkedExample key={w.id} example={w} />
             ))}
           </section>
         )}
-      </div>
+
+        <section aria-label="Explain it another way" className="flex flex-col gap-3 rounded-[12px] border border-line bg-surface px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-h3 font-semibold">Not clear yet?</h2>
+            <span className="text-caption text-ink-2">{selected ? "Using your selection" : "Select words to aim it at just those"}</span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {EXPLAIN_VARIANTS.map((v) => (
+              <Button key={v} variant="outline" size="sm" disabled={busy} onClick={() => explain(v)}>
+                {run.state.status === "done" && variant === v ? VARIANT_ANOTHER[v] : VARIANT_LABEL[v]}
+              </Button>
+            ))}
+          </div>
+          {run.state.status === "preparing" && <p className="text-small text-ink-2">{run.state.fellBack ? cloudDidNotAnswer("Thinking") : run.state.plannedTarget === "device" ? "Thinking on this device…" : "Asking the cloud…"}</p>}
+          {(run.state.status === "streaming" || run.state.status === "done") && (
+            <div className="rounded-[8px] bg-surface-2 p-4">{run.state.status === "streaming" ? <StreamText text={run.state.text} /> : <Markdown>{run.state.text}</Markdown>}</div>
+          )}
+          {run.state.status === "failed" && <p className="text-small text-danger">That did not work. Check where answers run in the top bar, then try again.</p>}
+          {run.state.status === "queued" && <p className="text-small text-ink-2">Saved for when you are online.</p>}
+          {(run.state.trace || run.state.status === "done") && (
+            <div className="flex flex-wrap items-center gap-2">
+              {run.state.trace && <ResultChip trace={run.state.trace} />}
+              {run.state.status === "done" && run.state.text && (
+                <Button variant="ghost" size="sm" disabled={!unitLinks} onClick={() => saveText(run.state.text, run.state.trace?.target)}>
+                  <BookmarkPlus aria-hidden="true" strokeWidth={1.75} /> Save to notes
+                </Button>
+              )}
+            </div>
+          )}
+        </section>
+
+        <footer className="mt-2 flex flex-wrap items-center gap-2 border-t border-line pt-4">
+          <Button variant="outline" disabled={!unitLinks} onClick={() => saveText(concept.explanations[level])}>
+            Save to notes
+          </Button>
+          <Button variant="ghost" onClick={() => setAskOpen(true)}>
+            Ask about this
+          </Button>
+          <Button variant="ghost" asChild>
+            <Link to={teachBackPath(base, concept.id)}>Teach it back</Link>
+          </Button>
+          <Button variant="ghost" asChild>
+            <Link to={`/lab?pack=${encodeURIComponent(pack.id)}&concept=${encodeURIComponent(concept.id)}&start=1`}>Try in the Lab</Link>
+          </Button>
+          <div className="ml-auto min-w-0">
+            {next ? (
+              <Button asChild className="max-w-full">
+                <Link to={learnPath(base, next.id)}>
+                  <span className="truncate">Next: {next.title}</span>
+                </Link>
+              </Button>
+            ) : pending.length > 0 ? (
+              <span className="text-small text-ink-2">Next: {pending[0]!.title}, being written</span>
+            ) : null}
+          </div>
+        </footer>
+      </article>
 
       {selected && selectionRect && (
-        <div className="fixed z-40 -translate-x-1/2" style={{ top: Math.max(8, selectionRect.top - 48), left: selectionRect.left + selectionRect.width / 2 }}>
+        <div className="fixed z-40 -translate-x-1/2" style={{ top: Math.max(8, selectionRect.top - 44), left: selectionRect.left + selectionRect.width / 2 }}>
           <Button size="sm" className="shadow-float" disabled={!unitLinks} onMouseDown={(e) => e.preventDefault()} onClick={highlight}>
-            <Highlighter aria-hidden="true" className="size-4" /> Highlight
+            <Highlighter aria-hidden="true" strokeWidth={1.75} /> Highlight
           </Button>
         </div>
       )}
-
-      <section aria-label="Explain it another way" className="flex max-w-[720px] flex-col gap-3 rounded-card border border-line bg-surface p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-body font-medium">Not clear yet?</h2>
-          {selected ? <Chip tone="outline">Using your selection</Chip> : <span className="text-small text-ink-2">Select words above to aim it at just those.</span>}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {EXPLAIN_VARIANTS.map((v) => (
-            <Button key={v} variant="outline" size="sm" disabled={busy} onClick={() => explain(v)}>
-              {run.state.status === "done" && variant === v ? VARIANT_ANOTHER[v] : VARIANT_LABEL[v]}
-            </Button>
-          ))}
-          <Button size="sm" onClick={() => setAskOpen(true)}>
-            <MessageCircleQuestion aria-hidden="true" className="size-4" /> Ask about this
-          </Button>
-        </div>
-        {run.state.status === "preparing" && (
-          <div>
-            <p className="mb-2 text-small text-ink-2">{run.state.fellBack ? cloudDidNotAnswer("Thinking") : run.state.plannedTarget === "device" ? "Thinking on this device…" : "Asking the cloud…"}</p>
-            <ShimmerLines lines={3} />
-          </div>
-        )}
-        {(run.state.status === "streaming" || run.state.status === "done") && (
-          <div className="rounded-control bg-surface-2 p-4 text-body leading-7">
-            {run.state.status === "streaming" ? <StreamText text={run.state.text} /> : <Markdown>{run.state.text}</Markdown>}
-          </div>
-        )}
-        {run.state.status === "failed" && <p className="text-danger">That did not work. Check Device and cloud in the top bar, then try again.</p>}
-        {run.state.status === "queued" && <p className="text-ink-2">Saved for when you are online. It runs by itself.</p>}
-        {(run.state.trace || run.state.status === "done") && (
-          <div className="flex flex-wrap items-center gap-2">
-            {run.state.trace && <ResultChip trace={run.state.trace} />}
-            {run.state.status === "done" && run.state.text && (
-              <Button variant="ghost" size="sm" disabled={!unitLinks} onClick={() => saveText(run.state.text, run.state.trace?.target)}>
-                <BookmarkPlus aria-hidden="true" className="size-4" /> Save to notes
-              </Button>
-            )}
-          </div>
-        )}
-      </section>
-
-      <nav aria-label="Concepts" className="flex max-w-[720px] flex-wrap items-center justify-between gap-3">
-        {previous ? (
-          <Button variant="ghost" asChild className="h-auto min-h-10 max-w-full whitespace-normal py-1.5 text-left">
-            <Link to={learnPath(base, previous.id)}>
-              <ArrowLeft aria-hidden="true" className="size-4" /> {previous.title}
-            </Link>
-          </Button>
-        ) : (
-          <span />
-        )}
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" asChild>
-            <Link to={listenPath(base, concept.id)}>Listen</Link>
-          </Button>
-          <Button variant="outline" asChild>
-            <Link to={teachBackPath(base, concept.id)}>Teach it back</Link>
-          </Button>
-          <Button variant="outline" asChild>
-            <Link to={practicePath(base, concept.id)}>Practise this</Link>
-          </Button>
-          <Button variant="outline" asChild>
-            <Link to={`/lab?pack=${encodeURIComponent(pack.id)}&concept=${encodeURIComponent(concept.id)}&start=1`}>Try it in the Lab</Link>
-          </Button>
-        </div>
-        {next ? (
-          <Button asChild className="h-auto min-h-10 max-w-full whitespace-normal py-1.5 text-left">
-            <Link to={learnPath(base, next.id)}>
-              {next.title} <ArrowRight aria-hidden="true" className="size-4" />
-            </Link>
-          </Button>
-        ) : pack.partial && pack.partial.pending.length > 0 ? (
-          <span className="self-center text-small text-ink-2">Next: {pack.partial.pending[0]!.title}, being written</span>
-        ) : (
-          <span />
-        )}
-      </nav>
 
       <AskSheet open={askOpen} onOpenChange={setAskOpen} conceptTitle={concept.title} passage={selected || concept.explanations[level]} context={concept.explanations[level]} language={pack.language} />
     </div>

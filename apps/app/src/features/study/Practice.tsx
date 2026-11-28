@@ -45,7 +45,7 @@ export function Component() {
 
 function PracticeSession({ setId }: { setId: string | undefined }) {
   const { pack, base, state } = usePack();
-  useTitle(`Practice · ${pack.title}`);
+  useTitle(pack.title, usePack().courseTitle);
   // The set is picked once when the session opens, so it does not reshuffle under the learner as their answers change it.
   const set = useMemo(() => buildSet(pack, state, setId), [pack.id, setId]); // eslint-disable-line react-hooks/exhaustive-deps
   const [at, setAt] = useState(0);
