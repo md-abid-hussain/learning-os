@@ -6,7 +6,8 @@ import { tokenizeLine, type TokenKind } from "../highlight";
 import { runCode, type RunHandle, type RunState } from "../sandbox/runner";
 import type { CodeB } from "./types";
 
-const TONE: Record<TokenKind, string> = { kw: "text-cloud font-medium", str: "text-device", com: "text-ink-2 italic", num: "text-warn", plain: "" };
+/** Ink, weight and grey only: teal and indigo mean device and cloud, and nothing else (design-approved §1). */
+const TONE: Record<TokenKind, string> = { kw: "font-semibold", str: "", com: "text-ink-2", num: "", plain: "" };
 
 /**
  * Highlighted code, never HTML. JavaScript can be run, only when the learner presses Run, in a sandbox with no network
@@ -33,23 +34,23 @@ export default function CodeView({ block }: { block: CodeB }) {
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
-        <span className="rounded-full bg-surface-2 px-2.5 py-0.5 font-mono text-mono text-ink-2">{block.language}</span>
+        <span className="inline-flex h-[22px] items-center rounded-[6px] bg-surface-2 px-2 font-mono text-caption text-ink-2">{block.language}</span>
         {canRun && (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
               aria-pressed={editing}
               onClick={() => setEditing((e) => !e)}
-              className={cn("h-8 rounded-full border px-3 text-small transition-colors", editing ? "border-cloud bg-cloud-soft text-cloud" : "border-line text-ink-2 hover:bg-surface-2")}
+              className={cn("h-7 rounded-[7px] border border-line px-2.5 text-caption font-medium text-ink", editing ? "bg-surface-2" : "bg-surface hover:bg-surface-2")}
             >
               Edit
             </button>
             {running ? (
-              <Button size="sm" variant="outline" onClick={() => handle.current?.stop()} className="h-8">
+              <Button size="sm" variant="outline" onClick={() => handle.current?.stop()}>
                 <Square aria-hidden="true" className="!size-3.5" /> Stop
               </Button>
             ) : (
-              <Button size="sm" onClick={start} className="h-8">
+              <Button size="sm" onClick={start}>
                 <Play aria-hidden="true" className="!size-3.5" /> Run
               </Button>
             )}
@@ -63,14 +64,14 @@ export default function CodeView({ block }: { block: CodeB }) {
           spellCheck={false}
           aria-label="Code you can edit and run"
           rows={Math.min(18, Math.max(4, source.split("\n").length + 1))}
-          className="w-full resize-y rounded-lg border border-line bg-surface-2/60 p-3 font-mono text-mono outline-none focus-visible:border-cloud"
+          className="w-full resize-y rounded-[8px] border border-line bg-surface-2 p-3 font-mono text-[13px] leading-5 text-ink outline-none focus-visible:border-ink"
         />
       ) : (
-        <pre className="overflow-x-auto rounded-lg border border-line bg-surface-2/60 py-3 font-mono text-mono" tabIndex={0} aria-label={`${block.language} code`}>
+        <pre className="overflow-x-auto rounded-[8px] border border-line bg-surface-2 py-3 font-mono text-[13px] leading-5 text-ink" tabIndex={0} aria-label={`${block.language} code`}>
           <code className="grid">
             {lines.map((toks, i) => (
-              <span key={i} className={cn("grid grid-cols-[2.5rem_1fr] pr-3", hl.has(i + 1) && "bg-cloud-soft")}>
-                <span aria-hidden="true" className="select-none pr-3 text-right text-ink-2/70">{i + 1}</span>
+              <span key={i} className={cn("grid grid-cols-[2.5rem_1fr] pr-4", hl.has(i + 1) && "bg-ink/5")}>
+                <span aria-hidden="true" className="select-none pr-3.5 text-right text-ink-2">{i + 1}</span>
                 <span className="whitespace-pre">
                   {toks.length === 0 ? " " : toks.map((t, j) => <span key={j} className={TONE[t.kind]}>{t.text}</span>)}
                 </span>
@@ -81,13 +82,13 @@ export default function CodeView({ block }: { block: CodeB }) {
       )}
       {block.runnable && !canRun && <p className="text-small text-ink-2">Running {block.language} is not available here yet; you can read and copy it.</p>}
       {run && (
-        <div role="log" aria-live="polite" aria-label="Output" className="rounded-lg border border-line bg-ink/95 p-3 font-mono text-mono text-paper">
-          {run.lines.length === 0 && run.status === "running" && <span className="text-paper/60">Running…</span>}
-          {run.lines.length === 0 && run.status === "done" && <span className="text-paper/60">Finished with no output.</span>}
+        <div role="log" aria-live="polite" aria-label="Output" className="rounded-[8px] border border-line bg-surface px-3.5 py-2.5 font-mono text-[13px] leading-5 text-ink">
+          {run.lines.length === 0 && run.status === "running" && <span className="text-ink-2">Running…</span>}
+          {run.lines.length === 0 && run.status === "done" && <span className="text-ink-2">Finished with no output.</span>}
           {run.lines.map((l, i) => (
             <div key={i} className={cn("whitespace-pre-wrap break-words", l.kind === "error" && "text-danger")}>{l.text}</div>
           ))}
-          {run.status !== "running" && <div className="mt-1 text-paper/50">{run.status === "timeout" ? "Time limit reached" : run.status === "limit" ? "Output limit reached" : `Done in ${run.ms} ms`}. No network access.</div>}
+          {run.status !== "running" && <div className="mt-1 text-ink-2">{run.status === "timeout" ? "Time limit reached" : run.status === "limit" ? "Output limit reached" : `Done in ${run.ms} ms`}. No network access.</div>}
         </div>
       )}
     </div>

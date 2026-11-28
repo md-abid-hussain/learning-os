@@ -62,10 +62,10 @@ export function Component() {
   }
 
   return (
-    <div className="flex max-w-[860px] flex-col gap-6">
-      <header className="flex flex-col gap-2">
+    <div className="mx-auto flex w-full max-w-[860px] flex-col gap-5">
+      <header className="flex flex-col gap-1">
         <h1 className="text-h1">Lab</h1>
-        <p className="text-body text-ink-2">Pick a concept from your units. You get an exercise to do with code, a simulation, a plot or a figure, and your answer is checked.</p>
+        <p className="text-small text-ink-2">Practise a concept by doing it: run code, change a simulation, read a plot or a figure. Your answer is checked.</p>
       </header>
 
       {packs === undefined ? null : packs.length === 0 ? (
@@ -90,9 +90,9 @@ export function Component() {
               void start();
             }}
           >
-            <label className="flex flex-col gap-1 text-small font-medium text-ink-2">
+            <label className="flex min-w-0 max-w-[280px] flex-[1_1_200px] flex-col gap-1.5 text-caption font-medium text-ink-2">
               Unit
-              <select className={`${field} max-w-[280px] text-ink`} value={current?.row.id ?? ""} onChange={(e) => setParams({ pack: e.target.value }, { replace: true })}>
+              <select className={`${field} w-full text-ink`} value={current?.row.id ?? ""} onChange={(e) => setParams({ pack: e.target.value }, { replace: true })}>
                 {packs.map((p) => (
                   <option key={p.row.id} value={p.row.id}>
                     {withoutModelTier(p.pack.title)}
@@ -100,9 +100,9 @@ export function Component() {
                 ))}
               </select>
             </label>
-            <label className="flex flex-col gap-1 text-small font-medium text-ink-2">
+            <label className="flex min-w-0 max-w-[320px] flex-[1_1_220px] flex-col gap-1.5 text-caption font-medium text-ink-2">
               Concept
-              <select className={`${field} max-w-[320px] text-ink`} value={concept?.id ?? ""} onChange={(e) => setParams({ pack: current?.row.id ?? "", concept: e.target.value }, { replace: true })}>
+              <select className={`${field} w-full text-ink`} value={concept?.id ?? ""} onChange={(e) => setParams({ pack: current?.row.id ?? "", concept: e.target.value }, { replace: true })}>
                 {(current?.pack.concepts ?? []).map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.title}
@@ -111,7 +111,7 @@ export function Component() {
               </select>
             </label>
             <Button type="submit" disabled={!concept || stage.name === "setting"}>
-              <FlaskConical aria-hidden="true" className="size-4" />
+              <FlaskConical aria-hidden="true" />
               {stage.name === "setting" ? "Setting…" : "Set an exercise"}
             </Button>
           </form>
@@ -151,18 +151,16 @@ function ExerciseCard({ exercise, block, onAnother }: { exercise: Exercise; bloc
 
   const right = result?.status === "checked" && result.correct;
   return (
-    <section aria-label="Exercise" className="flex flex-col gap-4 rounded-[12px] border border-line bg-surface p-5">
+    <section aria-label="Exercise" className="flex flex-col gap-4 rounded-[12px] border border-line p-4 sm:p-5">
       <h2 className="text-h3">{exercise.title}</h2>
-      <div className="text-body [&_ol]:my-1 [&_p]:my-1">
-        <Markdown>{exercise.instructions}</Markdown>
-      </div>
+      <Markdown>{exercise.instructions}</Markdown>
       <VisualBlocks input={blocks} />
       <form onSubmit={(e) => void check(e)} className="flex flex-col gap-2">
         <label htmlFor="lab-answer" className="text-body font-medium">
           <Markdown inline>{exercise.question}</Markdown>
         </label>
         <div className="flex flex-wrap items-center gap-2">
-          <input id="lab-answer" value={answer} onChange={(e) => setAnswer(e.target.value)} disabled={right} className={`${field} min-w-[220px] flex-1`} placeholder="Your answer" autoComplete="off" />
+          <input id="lab-answer" value={answer} onChange={(e) => setAnswer(e.target.value)} disabled={right} className={`${field} min-w-0 flex-[1_1_220px]`} placeholder="Your answer" autoComplete="off" />
           <Button type="submit" disabled={!answer.trim() || checking || right}>
             {checking ? "Checking…" : "Check"}
           </Button>
@@ -174,7 +172,7 @@ function ExerciseCard({ exercise, block, onAnother }: { exercise: Exercise; bloc
         </div>
       </form>
       {hint && !right && (
-        <p className="rounded-control bg-surface-2 p-3 text-small">
+        <p className="rounded-[8px] bg-surface-2 px-3 py-2.5 text-small">
           <Markdown inline>{exercise.hint}</Markdown>
         </p>
       )}
@@ -184,20 +182,18 @@ function ExerciseCard({ exercise, block, onAnother }: { exercise: Exercise; bloc
         </p>
       )}
       {result?.status === "checked" && (
-        <div role="status" className={`flex items-start gap-2 rounded-control p-3 text-small ${result.correct ? "bg-device-soft text-ink" : "bg-offline-soft text-ink"}`}>
-          {result.correct ? <CheckCircle2 aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-device" /> : <XCircle aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-warn" />}
+        <div role="status" className={`flex items-start gap-2 rounded-[8px] px-3 py-2.5 text-small text-ink ${result.correct ? "bg-success-soft" : "bg-warn-soft"}`}>
+          {result.correct ? <CheckCircle2 aria-hidden="true" className="mt-px size-4 shrink-0 text-success" /> : <XCircle aria-hidden="true" className="mt-px size-4 shrink-0 text-warn" />}
           <span>
             <Markdown inline>{result.feedback}</Markdown>
           </span>
         </div>
       )}
       {right && (
-        <div className="text-small leading-6 text-ink-2">
-          <Markdown>{exercise.explanation}</Markdown>
-        </div>
+        <Markdown>{exercise.explanation}</Markdown>
       )}
       <Button variant="outline" size="sm" className="self-start" onClick={onAnother}>
-        <RefreshCw aria-hidden="true" className="size-4" /> Another exercise
+        <RefreshCw aria-hidden="true" /> Another exercise
       </Button>
     </section>
   );
