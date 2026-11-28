@@ -81,7 +81,7 @@ export function AssignPanel({ cls }: { cls: ClassView }) {
 
   return (
     <section aria-labelledby="assign-h" className="flex flex-col gap-4">
-      <h2 id="assign-h" className="font-serif text-h3">Assign units</h2>
+      <h2 id="assign-h" className="text-h3">Assign units</h2>
       {assignable && courses.length === 0 ? (
         <p className="text-small text-ink-2">
           Build a course with units first. <Link to="/course/new" className="underline">Make a course</Link>
@@ -119,7 +119,7 @@ export function AssignPanel({ cls }: { cls: ClassView }) {
               return (
                 <label key={u.packId} className={cn("flex min-h-10 cursor-pointer items-center gap-2 rounded-full border px-4 text-small transition-colors focus-within:outline-2 focus-within:outline-cloud", on ? "border-cloud bg-cloud-soft text-ink" : done ? "border-line text-ink-2 opacity-60" : "border-line hover:bg-surface-2")}>
                   <input type="checkbox" disabled={done} checked={on} onChange={(e) => setChosen((c) => (e.target.checked ? [...c, u.packId] : c.filter((x) => x !== u.packId)))} className="sr-only" />
-                  {u.unitIndex}. {u.title}{done ? " · assigned" : ""}
+                  {u.unitIndex}. {u.title}{done ? ", assigned" : ""}
                 </label>
               );
             })}
@@ -133,7 +133,7 @@ export function AssignPanel({ cls }: { cls: ClassView }) {
         </div>
       )}
       {rows.load.status === "ready" && rows.load.value.length > 0 && (
-        <details className="group rounded-card border border-line bg-surface">
+        <details className="group rounded-[12px] border border-line bg-surface">
           <summary className={SUMMARY}>
             <span className="flex items-center gap-2">
               Assigned <Chip tone="neutral">{oneRowPerUnit(rows.load.value).length}</Chip>
@@ -179,13 +179,13 @@ export function MyAssignments({ cls }: { cls: ClassView }) {
     };
   }, [db, person.uid, membership.id, membership.name, list, tick]);
 
-  if (rows.load.status === "loading") return <div className="h-16 animate-pulse rounded-card bg-surface-2" aria-hidden />;
+  if (rows.load.status === "loading") return <div className="h-16 animate-pulse rounded-[12px] bg-surface-2" aria-hidden />;
   if (rows.load.status === "error") return <p className="text-small text-ink-2">The assignments could not be read. {groupMessage({ code: rows.load.code })}</p>;
   if (rows.load.value.length === 0) return <p className="text-body text-ink-2">Nothing has been assigned yet. Units your teacher assigns appear here.</p>;
   return (
     <section aria-labelledby="mine-h" className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
-        <h2 id="mine-h" className="font-serif text-h3">Assigned to you</h2>
+        <h2 id="mine-h" className="text-h3">Assigned to you</h2>
         {state === "pulling" && <Chip tone="cloud">Getting units</Chip>}
         {state === "failed" && (
           <button type="button" onClick={() => setTick((t) => t + 1)} className="text-small underline">
@@ -194,7 +194,7 @@ export function MyAssignments({ cls }: { cls: ClassView }) {
         )}
       </div>
       <ProgressNotice />
-      <ul className="divide-y divide-line rounded-card border border-line bg-surface">
+      <ul className="divide-y divide-line rounded-[12px] border border-line bg-surface">
         {oneRowPerUnit(rows.load.value).map((a) => (
           <li key={a.id} className="flex items-center justify-between gap-2 px-4 py-3">
             <div className="min-w-0">

@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { useLiveQuery } from "dexie-react-hooks";
 import type { AudioMode } from "@learning-os/schema";
-import { Reveal, ShimmerLines } from "@/components/fx";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { db } from "@/data/db";
@@ -24,7 +23,7 @@ export function Component() {
   const { courseId } = useParams();
   const course = useLiveQuery(async () => (courseId ? ((await db.courses.get(courseId)) ?? null) : null), [courseId]);
   const all = useAllPacks();
-  useTitle(course ? `Audio · ${course.title}` : "Audio");
+  useTitle(course ? `Audio, ${course.title}` : "Audio");
   const units = (all ?? []).filter((u) => !courseId || u.row.courseId === courseId);
   // What "Make overview" makes: two voices or one narrator, about 2 or 4 minutes. Each kind is kept on its own per unit.
   const [mode, setMode] = useState<AudioMode>("discussion");
@@ -59,12 +58,12 @@ export function Component() {
     if (head) setOpenId(head);
   };
 
-  if (all === undefined) return <ShimmerLines lines={4} />;
+  if (all === undefined) return <p className="text-small text-ink-2">Loading…</p>;
   return (
     <div className="mx-auto flex max-w-[820px] flex-col gap-6">
-      <Reveal as="header" className="flex flex-wrap items-end justify-between gap-3">
+      <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-serif text-h2">Audio overview</h1>
+          <h1 className="text-h1">Audio overview</h1>
           <p className="text-small text-ink-2">
             A talk through a whole unit, from what the unit says. {courseId ? <Link to={`/course/${courseId}`} className="underline underline-offset-2">{course?.title ?? "Course"}</Link> : "For one concept, open a unit and choose Listen."}
           </p>
@@ -87,7 +86,7 @@ export function Component() {
             <Headphones aria-hidden className="size-4" /> Play all
           </Button>
         )}
-      </Reveal>
+      </header>
 
       {units.length === 0 ? (
         <p className="text-body text-ink-2">No built units yet. Build a unit first, then come back to listen to it.</p>
@@ -99,12 +98,12 @@ export function Component() {
             const error = overviews.error?.packId === u.pack.id ? overviews.error : null;
             const isOpen = openId === u.pack.id;
             return (
-              <li key={u.pack.id} className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
+              <li key={u.pack.id} className="flex flex-col gap-3 rounded-[12px] border border-line bg-surface p-4">
                 <div className="flex flex-wrap items-center gap-3">
                   <span className="w-6 font-mono text-mono text-ink-2" aria-hidden="true">{i + 1}</span>
                   <div className="min-w-0 flex-1 basis-48">
                     <div className="text-body font-medium">{u.pack.title}</div>
-                    <div className="text-small text-ink-2">{making ? making.step : saved ? `${spoken(saved.durationMs)} · on this device` : "Not made yet"}</div>
+                    <div className="text-small text-ink-2">{making ? making.step : saved ? `${spoken(saved.durationMs)}, on this device` : "Not made yet"}</div>
                   </div>
                   {making ? (
                     <Button variant="outline" size="sm" onClick={overviews.stop}>
@@ -126,7 +125,7 @@ export function Component() {
                   )}
                 </div>
                 {error && (error.cloud ? <CloudUnreachable works="Overviews you already made still play on this device." onRetry={() => void overviews.make(u.pack)} busy={overviews.making !== null} /> : <p role="alert" className="text-small text-danger">{error.message}</p>)}
-                {isOpen && saved && (file?.id === u.pack.id ? <AudioPlayer file={file.bytes} title={saved.title} lines={saved.lines} durationMs={saved.durationMs} autoPlay={queue.length > 0 || undefined} onEnded={next} /> : <ShimmerLines lines={2} />)}
+                {isOpen && saved && (file?.id === u.pack.id ? <AudioPlayer file={file.bytes} title={saved.title} lines={saved.lines} durationMs={saved.durationMs} autoPlay={queue.length > 0 || undefined} onEnded={next} /> : <p className="text-small text-ink-2">Loading…</p>)}
               </li>
             );
           })}

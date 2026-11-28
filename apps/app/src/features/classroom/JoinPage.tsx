@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { Reveal } from "@/components/fx";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/auth/AuthProvider";
 import { forgetJoin, rememberJoin } from "@/auth/pendingJoin";
@@ -40,15 +39,15 @@ export function Component() {
   }, key);
 
   const shell = (body: React.ReactNode) => (
-    <Reveal className="flex max-w-[560px] flex-col gap-3 pt-6">
-      <h1 className="font-serif text-h2">Join a class</h1>
+    <div className="flex max-w-[560px] flex-col gap-3 pt-6">
+      <h1 className="text-h1">Join a class</h1>
       {body}
-    </Reveal>
+    </div>
   );
 
   if (!invite) return shell(<p className="text-body text-ink-2">This doesn't look like an invite link. Ask your teacher to send it again.</p>);
   if (auth.status === "unconfigured") return shell(<p className="text-body text-ink-2">Accounts are not set up in this build, so classes are not available.</p>);
-  if (auth.status !== "ready" || load.status === "loading") return shell(<div className="h-20 animate-pulse rounded-card bg-surface-2" aria-hidden />);
+  if (auth.status !== "ready" || load.status === "loading") return shell(<div className="h-20 animate-pulse rounded-[12px] bg-surface-2" aria-hidden />);
   if (guest) {
     return shell(
       <>

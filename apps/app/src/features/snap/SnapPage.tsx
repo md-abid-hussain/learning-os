@@ -1,7 +1,6 @@
 import { AlertTriangle, Camera, CheckCircle2, Clock, Flag, ImagePlus, Keyboard, Lock, Pencil } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useNavigate, useParams } from "react-router";
-import { Reveal } from "@/components/fx";
 import { Markdown } from "@/components/content/Markdown";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
@@ -18,7 +17,7 @@ import { MAX_HINTS } from "./lib/prompts";
 import type { HintRow, Snap } from "./lib/session";
 
 const LEAD = "Hints stop before the answer. A worked solution uses the cloud, only if you ask.";
-const card = "rounded-card border border-line bg-surface p-4 shadow-card";
+const card = "rounded-[12px] border border-line bg-surface p-4";
 const field = "w-full resize-y rounded-control border border-line bg-paper p-3 text-small outline-none focus-visible:border-cloud";
 
 /** Snap & Solve: photograph, upload or type a question; hints first (on the device where possible), then a checked worked solution on request. */
@@ -28,10 +27,10 @@ export function Component() {
   const snap = useSnap(snapId);
   return (
     <div className="flex max-w-[860px] flex-col gap-5">
-      <Reveal as="header" className="flex flex-col gap-1">
-        <h1 className="font-serif text-h2">Snap &amp; Solve</h1>
+      <header className="flex flex-col gap-1">
+        <h1 className="text-h1">Snap &amp; Solve</h1>
         <p className="text-small text-ink-2">{LEAD}</p>
-      </Reveal>
+      </header>
       {snap ? <Session snap={snap} /> : <Capture />}
     </div>
   );
@@ -216,11 +215,11 @@ function Session({ snap }: { snap: Snap }) {
           Today&apos;s cloud allowance is used up, so worked solutions are paused. Hints on this device still work.
         </p>
       )}
-      <div className="grid gap-5 min-[760px]:grid-cols-2">
-        <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap gap-5">
+        <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-4">
           <Photo snap={snap} />
           <section aria-label={snap.source === "photo" ? "We read this as" : "Your question"} className={`${card} flex flex-col gap-3`}>
-            <p className="text-caption uppercase tracking-[0.08em] text-ink-2">{snap.source === "photo" ? "We read this as" : "Your question"}</p>
+            <p className="text-small font-medium text-ink-2">{snap.source === "photo" ? "We read this as" : "Your question"}</p>
             {editing ? (
               <form onSubmit={save} className="flex flex-col gap-3">
                 <label htmlFor="snap-edit" className="sr-only">
@@ -263,13 +262,13 @@ function Session({ snap }: { snap: Snap }) {
           </Button>
         </div>
 
-        <div className="flex flex-col gap-4">
+        <div className="flex min-w-0 flex-[1_1_360px] flex-col gap-4">
           {solution.status === "done" ? (
             <SolutionCard snap={snap} />
           ) : (
             <>
               <div className="flex items-center justify-between gap-3">
-                <h2 className="font-serif text-h3">Hints</h2>
+                <h2 className="text-h3">Hints</h2>
                 {writing && (
                   <span role="status" className="text-small text-ink-2">
                     {isPhoneDevice || runtime.device !== "ready" ? "Asking the cloud…" : "Writing on this device…"}
@@ -327,16 +326,16 @@ function Photo({ snap }: { snap: Snap }) {
   if (!snap.photoUrl) return null;
   // The preview is a temporary address in this tab; if the browser no longer has it, say so instead of showing a broken image.
   if (gone) return <p className={`${card} text-small text-ink-2`}>The photo is no longer available. The question below is kept.</p>;
-  return <img onError={() => setGone(true)} src={snap.photoUrl} alt={snap.question ? `Photo of a question: ${snap.question.replace(/\$/g, "")}` : "Photo of a question"} className="max-h-64 w-full rounded-card border border-line object-contain" />;
+  return <img onError={() => setGone(true)} src={snap.photoUrl} alt={snap.question ? `Photo of a question: ${snap.question.replace(/\$/g, "")}` : "Photo of a question"} className="max-h-64 w-full rounded-[12px] border border-line object-contain" />;
 }
 
 function Ladder({ snap, newest }: { snap: Snap; newest: React.RefObject<HTMLParagraphElement | null> }) {
   const next = snap.hints.length + 1;
   const busy = snap.hintStatus === "writing" || snap.hintStatus === "queued";
   return (
-    <ol aria-live="polite" className="flex flex-col gap-2">
+    <ol aria-live="polite" className="divide-y divide-line rounded-[12px] border border-line bg-surface">
       {snap.hints.map((hint: HintRow, index) => (
-        <li key={index} className={card}>
+        <li key={index} className="px-4 py-3">
           <p className="flex items-center gap-2 text-caption font-medium text-ink-2">
             Hint {index + 1}
             {hint.trace && <ResultChip trace={hint.trace} />}
@@ -347,7 +346,7 @@ function Ladder({ snap, newest }: { snap: Snap; newest: React.RefObject<HTMLPara
         </li>
       ))}
       {next <= MAX_HINTS && snap.hintStatus !== "writing" && snap.hintStatus !== "queued" && (
-        <li className={card}>
+        <li className="px-4 py-3">
           <p className="text-caption font-medium text-ink-2">Hint {next}</p>
           <div className="mt-1 flex items-center gap-2 text-ink-2">
             <Lock aria-hidden="true" className="size-4" />
@@ -399,7 +398,7 @@ function SolutionCard({ snap }: { snap: Snap }) {
   return (
     <section aria-label="Worked solution" className={`${card} flex flex-col gap-4`}>
       <div className="flex items-center justify-between gap-3">
-        <h2 className="font-serif text-h3">Worked solution</h2>
+        <h2 className="text-h3">Worked solution</h2>
         <ResultChip trace={solution.trace} />
       </div>
       {check.status === "mismatch" && (
