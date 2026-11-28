@@ -127,6 +127,7 @@ export function resolveOptions(input: BuildOptionsInput): BuildOptions {
     ...(input.previous ? { previous: input.previous } : {}),
     limits: { ...DEFAULT_LIMITS, ...input.limits },
     origin: input.origin && CONCEPT_ORIGINS.includes(input.origin) ? input.origin : "learner",
+    ...(input.pictures === false ? { pictures: false } : {}),
   };
 }
 
@@ -364,8 +365,13 @@ export function createPackBuilder(deps: PackBuilderDeps): PackBuilder {
       record.from = "provider";
       delete record.error;
       if (found.diagram && !state.diagrams[concept.id]) {
-        const verdict = validateDiagram(found.diagram.format, found.diagram.content);
-        if (verdict.ok) state.diagrams[concept.id] = { conceptId: concept.id, status: "done", format: found.diagram.format, content: verdict.content, alt: found.diagram.alt };
+        if (found.diagram.format === "image") {
+          // A picture someone already found: reused only when this build uses free pictures.
+          if (state.options.pictures !== false) state.diagrams[concept.id] = { conceptId: concept.id, status: "done", format: "image", content: found.diagram.content, alt: found.diagram.alt, credit: found.diagram.credit };
+        } else if (state.options.steps.diagrams) {
+          const verdict = validateDiagram(found.diagram.format, found.diagram.content);
+          if (verdict.ok) state.diagrams[concept.id] = { conceptId: concept.id, status: "done", format: found.diagram.format, content: verdict.content, alt: found.diagram.alt };
+        }
       }
       return true;
     }
@@ -383,7 +389,17 @@ export function createPackBuilder(deps: PackBuilderDeps): PackBuilder {
         if (Object.values(state.verification).some((v) => v.conceptId === concept.id && v.status === "mismatch")) continue;
         const d = state.diagrams[concept.id];
         // Drawn diagrams travel with the concept; a picture's licence terms stay with the picture's own page.
-        const diagram = d?.status === "done" && (d.format === "svg" || d.format === "mermaid") && d.content && d.alt ? { format: d.format, content: d.content, alt: d.alt } : undefined;
+        // A drawn diagram, or a free picture with its credit: either is found or drawn once and reused by everyone.
+        const diagram =
+          d?.status === "done" && d.content && d.alt
+            ? d.format === "image"
+              ? d.credit
+                ? { format: "image" as const, content: d.content, alt: d.alt, credit: d.credit }
+                : undefined
+              : d.format === "svg" || d.format === "mermaid"
+                ? { format: d.format, content: d.content, alt: d.alt }
+                : undefined
+            : undefined;
         try {
           await provider.publish(keyOf(concept), { section: record.data, ...(diagram ? { diagram } : {}), origin });
           record.published = true;
@@ -535,7 +551,9 @@ export function createPackBuilder(deps: PackBuilderDeps): PackBuilder {
       // 1. Pictures first (C15): a freely licensed one for each `image` concept. No AI call, and only for content that may
       // leave the device (the search words come from the outline of a brief or the web, never from the learner's material).
       const shareable = isShareable(state.options.origin ?? "learner");
-      const lookFor = written.filter((c) => c.visual === "image" && !state.diagrams[c.id]);
+      // Free pictures can be switched off (`options.pictures === false`); then image concepts fall back to drawing, within the cap.
+      const pictures = state.options.pictures !== false;
+      const lookFor = pictures ? written.filter((c) => c.visual === "image" && !state.diagrams[c.id]) : [];
       await runPool(lookFor, state.options.concurrency, async (concept) => {
         const found = deps.images && shareable ? await deps.images.find({ query: concept.imageQuery || concept.title, conceptTitle: concept.title, subject: state.options.subject ?? profile.name }, signal).catch(() => undefined) : undefined;
         if (signal.aborted) throw new Pause("aborted");
@@ -546,10 +564,12 @@ export function createPackBuilder(deps: PackBuilderDeps): PackBuilder {
       });
 
       // 2. Drawn diagrams only for concepts marked diagram or chart, then pictures that were not found, at most 3 a unit.
+      // With drawn diagrams switched off (the course's or unit's "Diagrams: off", or a profile with none), nothing is drawn.
+      const drawing = state.options.steps.diagrams && profile.diagrams !== "none";
       const used = Object.values(state.diagrams).filter((d) => d.generated).length;
-      const noPicture = new Set(Object.values(state.diagrams).filter((d) => d.noPicture).map((d) => d.conceptId));
+      const noPicture = new Set([...Object.values(state.diagrams).filter((d) => d.noPicture).map((d) => d.conceptId), ...(pictures ? [] : written.filter((c) => c.visual === "image").map((c) => c.id))]);
       const candidates = written.filter((c) => !state.diagrams[c.id] || state.diagrams[c.id]!.noPicture);
-      const todo = pickGenerated(candidates, noPicture, MAX_GENERATED_DIAGRAMS - used);
+      const todo = drawing ? pickGenerated(candidates, noPicture, MAX_GENERATED_DIAGRAMS - used) : [];
       for (const concept of written) if (!state.diagrams[concept.id] && !todo.includes(concept)) state.diagrams[concept.id] = { conceptId: concept.id, status: "none", reason: concept.visual && concept.visual !== "none" ? "Over the limit of drawn diagrams for a unit." : "The visual plan asked for none." };
       await runPool(todo, state.options.concurrency, async (concept) => {
         const explanation = state.sections[concept.id]!.data!.explanations.standard;
@@ -591,8 +611,8 @@ export function createPackBuilder(deps: PackBuilderDeps): PackBuilder {
         await checkpoint();
       });
       const kept = Object.values(state.diagrams).filter((d) => d.status === "done");
-      const pictures = kept.filter((d) => d.format === "image").length;
-      state.steps.diagrams.detail = `${kept.length - pictures} diagrams, ${pictures} pictures`;
+      const pictureCount = kept.filter((d) => d.format === "image").length;
+      state.steps.diagrams.detail = `${kept.length - pictureCount} diagrams, ${pictureCount} pictures`;
     }
 
     async function verifyStep() {
@@ -662,7 +682,13 @@ export function createPackBuilder(deps: PackBuilderDeps): PackBuilder {
       ingest: () => undefined,
       outline: () => undefined,
       sections: () => undefined,
-      diagrams: () => (!state.options.steps.diagrams ? "Diagrams are switched off." : profile.diagrams === "none" ? "This subject profile has no diagrams." : undefined),
+      // The step also finds free pictures, so it is skipped only when neither drawing nor pictures is on.
+      diagrams: () =>
+        (!state.options.steps.diagrams || profile.diagrams === "none") && (state.options.pictures === false || !deps.images)
+          ? !state.options.steps.diagrams
+            ? "Diagrams are switched off."
+            : "This subject profile has no diagrams."
+          : undefined,
       verify: () => (!state.options.steps.verify ? "Answer checks are switched off." : !profile.verifyNumeric ? "This subject profile does not check numeric answers." : undefined),
       assemble: () => undefined,
     };

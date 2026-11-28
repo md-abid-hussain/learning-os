@@ -60,6 +60,8 @@ export interface BuildOptions {
   packId?: string;
   previous?: PreviousBuild;
   limits: BuildLimits;
+  /** Free pictures (Wikimedia Commons, Openverse) for `image` concepts. Absent means on; false draws instead, within the cap. */
+  pictures?: boolean;
   /** Where the sources came from. Only `outline`, `brief` or `web` content is ever published to a concept provider. Absent (older checkpoints) means `learner`. */
   origin?: ConceptOrigin;
 }

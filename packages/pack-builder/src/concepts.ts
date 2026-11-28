@@ -1,4 +1,5 @@
 import { DiagramReplySchema, SectionSchema, type SectionOutput } from "./schemas";
+import { checkCredit, isPictureUrl, type ImageCredit } from "./visuals";
 
 /**
  * Where a build's content comes from (plan C6; the privacy boundary of the shared catalog). Only content written from the
@@ -23,11 +24,8 @@ export interface ConceptKey {
   profileId: string;
 }
 
-export interface ProvidedDiagram {
-  format: "svg" | "mermaid";
-  content: string;
-  alt: string;
-}
+/** A drawn diagram, or a free picture (its https address and its credit), so each picture is found once and reused by everyone. */
+export type ProvidedDiagram = { format: "svg" | "mermaid"; content: string; alt: string } | { format: "image"; content: string; alt: string; credit: ImageCredit };
 
 /** A concept another build already wrote: the section the model would return, and its diagram if it had one. */
 export interface ProvidedConcept {
@@ -66,6 +64,17 @@ export function checkProvided(value: unknown): ProvidedConcept | undefined {
   const v = value as { section?: unknown; diagram?: unknown };
   const section = SectionSchema.safeParse(v.section);
   if (!section.success) return undefined;
-  const diagram = v.diagram === undefined || v.diagram === null ? undefined : DiagramReplySchema.safeParse({ diagram: v.diagram });
-  return { section: section.data, ...(diagram?.success && diagram.data.diagram ? { diagram: diagram.data.diagram } : {}) };
+  return { section: section.data, ...(checkDiagram(v.diagram) ? { diagram: checkDiagram(v.diagram)! } : {}) };
+}
+
+function checkDiagram(value: unknown): ProvidedDiagram | undefined {
+  if (value === undefined || value === null) return undefined;
+  const d = value as { format?: unknown; content?: unknown; alt?: unknown; credit?: unknown };
+  if (d.format === "image") {
+    const credit = checkCredit(d.credit);
+    const alt = typeof d.alt === "string" ? d.alt.trim().slice(0, 500) : "";
+    return isPictureUrl(d.content) && credit && alt ? { format: "image", content: d.content, alt, credit } : undefined;
+  }
+  const drawn = DiagramReplySchema.safeParse({ diagram: value });
+  return drawn.success && drawn.data.diagram ? drawn.data.diagram : undefined;
 }
