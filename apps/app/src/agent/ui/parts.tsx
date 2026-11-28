@@ -15,11 +15,6 @@ export function Panel({ className, ...props }: ComponentProps<"div">) {
   return <div className={cn("overflow-hidden rounded-[12px] border border-line bg-surface", className)} {...props} />;
 }
 
-/** A row of a panel: 52 px or more, title and meta on the left, trailing status and actions wrapping below on narrow widths. */
-export function Row({ className, ...props }: ComponentProps<"div">) {
-  return <div className={cn("flex min-h-[52px] flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-3", className)} {...props} />;
-}
-
 /** `text-h3` section heading, 10 px above its panel. */
 export function SectionHeading({ children, action, className }: { children: ReactNode; action?: ReactNode; className?: string }) {
   return (

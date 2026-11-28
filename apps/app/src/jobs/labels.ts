@@ -21,8 +21,6 @@ export function jobTitle(job: Pick<Job, "kind" | "params" | "progress">): string
   return job.progress.label ? `${own} · ${job.progress.label}` : own;
 }
 
-export const jobRoute = (job: Pick<Job, "where">): "device" | "cloud" | "auto" => job.where;
-
 /** 0 to 1 for a progress bar; an unknown total shows as 0. */
 export function jobFraction(job: Pick<Job, "progress" | "state">): number {
   if (job.state === "done") return 1;

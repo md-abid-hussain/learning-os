@@ -8,9 +8,4 @@ export function startUnitBuild(courseId: string, courseTitle: string, unit: Pick
   return getJobs().enqueue({ id: buildJobId(courseId, unit.id, now), kind: "unit.build", where: "cloud", params: { courseId, unitId: unit.id, title: `${courseTitle}: ${unit.title}` } });
 }
 
-/** Stop a build. What it finished is kept and the unit shows "Stopped: n of m ready" (the jobs runtime marks it, see `markUnitStopped`). */
-export function stopUnitBuild(jobId: string) {
-  return getJobs().cancel(jobId);
-}
-
 export { discardUnitBuild };
