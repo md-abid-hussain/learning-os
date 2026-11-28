@@ -70,7 +70,7 @@ describe("Notes page", () => {
     expect(screen.getByRole("heading", { name: "The heart" })).toBeTruthy(); // a unit heading shows when it differs from the course
     expect(screen.getByText("Preload").tagName).toBe("STRONG");
     expect(screen.getByText("Highlight:")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Open Stroke volume" }).getAttribute("href")).toBe("/study/p1/learn/sv?hl=a");
+    expect(screen.getByRole("link", { name: "Open in lesson: Stroke volume" }).getAttribute("href")).toBe("/study/p1/learn/sv?hl=a");
   });
 
   it("search opens matching groups and hides the rest; Escape clears it", async () => {
