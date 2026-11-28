@@ -1,4 +1,4 @@
-import { isAbortError, type GroundingSource, type Task } from "@learning-os/kernel";
+import { classifyCloudError, isAbortError, KernelError, type GroundingSource, type Task } from "@learning-os/kernel";
 import { runTask } from "@/kernel/runtime";
 
 /**
@@ -19,6 +19,9 @@ async function runCloud(task: Task): Promise<Done> {
     return await attempt(true);
   } catch (error) {
     if (isAbortError(error) || task.signal?.aborted) throw error;
+    // Only a refusal of the request itself (the fast model does not take this tool) is worth a second model. A rate limit,
+    // quota, sign-in or network failure would fail the same way there, and would only double the calls.
+    if (classifyCloudError(error) !== "other" || error instanceof KernelError) throw error;
     return attempt(false);
   }
 }

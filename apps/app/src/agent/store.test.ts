@@ -124,6 +124,19 @@ describe("askAgent offline", () => {
     expect(liveRun(thread.id)).toBeUndefined();
   });
 
+  it("offline with no device model: says so at once, never queues an answer that would not come back (MD-481)", async () => {
+    await db.sources.put({ id: "s1", kind: "note", title: "Biology", keyTerms: [], passageCount: 1, status: "ready", createdAt: 1 });
+    await db.passages.put({ id: "s1-0", sourceId: "s1", ord: 0, text: "Osmosis is the movement of water across a membrane.", tokens: 12 });
+    const { KernelError } = await import("@learning-os/kernel");
+    runTask.mockRejectedValue(new KernelError("OFFLINE", { action: "reject", code: "OFFLINE", reason: "offline" }));
+    const thread = await createThread("library", "What is osmosis?");
+    await askAgent({ surface: "library", scope: { web: "auto" }, question: "What is osmosis?", threadId: thread.id });
+    expect(runTask).toHaveBeenCalledWith(expect.objectContaining({ queueIfOffline: false }), expect.any(Function));
+    const rows = await threadMessages(thread.id);
+    expect(rows.map((r) => r.role)).toEqual(["user", "tutor"]);
+    expect(rows[1]?.text).toMatch(/offline, and this browser has no on-device model/);
+  });
+
   it("ends a run that throws with an error the learner can retry, never stuck busy", async () => {
     runTask.mockRejectedValue(new Error("disk full"));
     await db.sources.put({ id: "s1", kind: "note", title: "Biology", keyTerms: [], passageCount: 1, status: "ready", createdAt: 1 });
