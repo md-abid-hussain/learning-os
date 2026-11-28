@@ -261,3 +261,38 @@ describe("key points", () => {
     );
   });
 });
+
+describe("search terms", () => {
+  const build = async (searchTerms?: (title: string) => { questionsAnswered?: string[]; alsoCalled?: string[] }) => {
+    const h = harness(searchTerms ? { searchTerms } : {});
+    const builder = createPackBuilder({ kernel: h.kernel, prompts, newId: () => "b" });
+    const outcome = await builder.start({ sources: [textSource()], options: { title: "T", profile: profiles["medicine"]!, level: "L", language: "en" } });
+    return { outcome, h };
+  };
+
+  it("writes questions each concept answers and its other names, from the section call that already runs", async () => {
+    const { outcome, h } = await build();
+    const pack = PackSchema.parse(outcome.built!.pack);
+    for (const concept of pack.concepts) {
+      expect(concept.searchTerms?.questions.length).toBeGreaterThanOrEqual(3);
+      expect(concept.searchTerms!.questions.every((q) => q.endsWith("?"))).toBe(true);
+      expect(concept.searchTerms!.alsoCalled).toEqual([`${concept.title} rate`]);
+    }
+    expect(h.adapter.calls.filter((c) => c.system?.includes("teaching content")).length).toBe(pack.concepts.length);
+  });
+
+  it("drops repeats, the title itself and empty lines, caps the counts, and leaves the field out when nothing is left", async () => {
+    const { outcome } = await build((title) =>
+      title === "Cardiac output"
+        ? { questionsAnswered: ["  How much blood   does the heart pump? ", "how much blood does the heart pump?", "", ...Array.from({ length: 8 }, (_, i) => `Question ${i}?`)], alsoCalled: [title, "CO", "Q dot", "Q dot"] }
+        : { questionsAnswered: [title], alsoCalled: [] },
+    );
+    const pack = PackSchema.parse(outcome.built!.pack);
+    const co = pack.concepts.find((c) => c.title === "Cardiac output")!;
+    expect(co.searchTerms!.questions[0]).toBe("How much blood does the heart pump?");
+    expect(co.searchTerms!.questions).toHaveLength(6);
+    // "CO" is too short to search by, and the title and the repeat go.
+    expect(co.searchTerms!.alsoCalled).toEqual(["Q dot"]);
+    for (const c of pack.concepts.filter((x) => x.title !== "Cardiac output")) expect(c.searchTerms).toBeUndefined();
+  });
+});

@@ -53,6 +53,10 @@ export const SectionSchema = z.object({
     .default([]),
   /** What a learner should be able to say about the concept. Asked for in the same call as the explanations; cleaned when the pack is assembled. */
   keyPoints: z.array(text).max(12).default([]),
+  /** Questions a learner might ask that this concept answers, for offline search. Cleaned when the pack is assembled. */
+  questionsAnswered: z.array(text).max(12).default([]),
+  /** Other names and phrasings for the concept (synonyms, abbreviations, everyday words), for offline search. */
+  alsoCalled: z.array(text).max(12).default([]),
 });
 export type SectionOutput = z.infer<typeof SectionSchema>;
 

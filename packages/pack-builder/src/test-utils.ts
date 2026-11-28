@@ -50,6 +50,8 @@ export interface FixtureOptions {
   numericAnswer?: string;
   /** The key points the section request returns for a concept. */
   keyPoints?: (title: string) => string[];
+  /** The search terms the section request returns for a concept (questions it answers, other names). */
+  searchTerms?: (title: string) => { questionsAnswered?: string[]; alsoCalled?: string[] };
   /** An error to throw for any request, by request number across the build. */
   fail?: (request: number, req: GenerateRequest) => Error | undefined;
   /** The visual plan the outline returns for a concept (default: a diagram for each, as before the plan existed). */
@@ -111,6 +113,7 @@ export function fixtureReply(options: FixtureOptions = {}) {
           ],
           workedExamples: [{ problem: `Work out ${title} for 2 and 5.`, steps: ["Multiply 2 by 5.", "The result is 10."] }],
           keyPoints: options.keyPoints ? options.keyPoints(title) : [`What ${title} means`, `How ${title} is measured`, `Why ${title} matters in practice`],
+          ...(options.searchTerms ? options.searchTerms(title) : { questionsAnswered: [`What is ${title} for?`, `How do I work out ${title}?`, `Why does ${title} change?`], alsoCalled: [`${title} rate`] }),
         });
       }
       if (system.includes("draw one diagram")) {
