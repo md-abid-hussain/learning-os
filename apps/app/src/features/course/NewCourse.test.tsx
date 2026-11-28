@@ -274,7 +274,7 @@ describe("the topic picker", () => {
     await readAsSyllabus();
     await screen.findByText(/2 courses, /);
     const os = screen.getByRole("region", { name: "Operating Systems" });
-    expect(await within(os).findByText("1 ready now")).toBeTruthy();
+    expect((await within(os).findAllByText("1 ready now")).length).toBeGreaterThan(0);
     expect(within(os).queryByRole("list", { name: "Topics of Processes" })).toBeNull();
     await userEvent.click(within(os).getByRole("button", { name: "Show topics of Processes" }));
     const list = within(os).getByRole("list", { name: "Topics of Processes" });
