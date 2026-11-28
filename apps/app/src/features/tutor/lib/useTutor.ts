@@ -12,7 +12,7 @@ import type { LiveStep } from "@/agent/live";
 import { languageName } from "@/lib/language";
 import { saveSearchEntry } from "@/components/SearchSuggestions";
 import { db } from "@/data/db";
-import { ASK_PASSAGES, labelPassages, readCitations, type Sent } from "@/features/library/lib/ask";
+import { labelPassages, readCitations, type Sent } from "@/features/library/lib/ask";
 import { rerankingRetriever } from "@/features/library/lib/retriever";
 import { loadStudyState } from "@/features/study/lib/learner";
 import { packKeyFor } from "@/features/study/lib/store";
@@ -23,7 +23,7 @@ import { retrieveForTurn } from "./retrieve";
 import { splitGeneral } from "@/agent/general";
 import { buildTurnTask, cannotRunReason, MODE_INFO, planTurn, recentHistory, visualTask, VisualAnswerSchema, type VisualKind } from "./turn";
 import { contextFor, DEVICE_COULD_NOT, isBadReply, isEcho } from "./echo";
-import { deviceSizedTurn, ranWholeOnDevice, retrievesPassages } from "./replan";
+import { deviceSizedTurn, ranWholeOnDevice, retrieveCount, retrievesPassages } from "./replan";
 import { detectConfidently } from "@/lib/language";
 import { cleanSummary, planSummary, summaryKey, summaryTask, uncovered } from "./summary";
 import { voidEvents } from "@/features/study/lib/learner";
@@ -252,7 +252,8 @@ export function useTutor(courseId: string | null) {
         // Whole course for a cloud turn that can take it (no ranking, more accurate for broad questions); a few retrieved passages otherwise.
         let chosen = material.passages;
         const retrieved = retrievesPassages(plan.shape, turnMode, web);
-        if (retrieved) chosen = await retrieveForTurn({ question, material, k: Math.max(plan.passages, 1) || ASK_PASSAGES, retriever, signal: controller.signal });
+        // A whole-course plan that still retrieves (web on, Check my work) plans no passage count: it takes the cloud's, not one.
+        if (retrieved) chosen = await retrieveForTurn({ question, material, k: retrieveCount(plan), retriever, signal: controller.signal });
         else chosen = material.passages.slice(0, 200);
         let sent: Sent[] = labelPassages(chosen, new Map([...material.titles].map(([id, title]) => [id, { id, title }])));
         const weak = turnMode === "quiz" ? await weakTitles(courseId, deps, uid) : [];
