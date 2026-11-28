@@ -45,8 +45,16 @@ describe("tasks", () => {
   });
 
   it("a goal draft becomes one course in the parser's shape", () => {
-    const s = goalToSyllabus({ title: "Games", level: "beginner", units: [{ title: "A", hours: 3, topics: ["x"], dependsOn: [] }] });
+    const s = goalToSyllabus({ courses: [{ title: "Games", level: "beginner", units: [{ title: "A", hours: 3, topics: ["x"], dependsOn: [] }] }] });
+    expect(s.courses).toHaveLength(1);
     expect(s.courses[0]).toMatchObject({ title: "Games", units: [{ title: "A", topics: ["x"], dependsOn: [] }], exams: [] });
+  });
+
+  it("a goal that names several subjects is asked for one course per subject, and each becomes a course", () => {
+    expect(goalDraftTask("Strength of Materials, Structural Analysis and Fluid Mechanics", "notes", "2026-11-28").system).toMatch(/one course per subject/);
+    const unit = { title: "U", hours: 2, topics: ["t"], dependsOn: [] };
+    const s = goalToSyllabus({ courses: [{ title: "Strength of Materials", level: "intermediate", units: [unit] }, { title: "Structural Analysis", level: "intermediate", units: [unit] }, { title: "Fluid Mechanics", level: "beginner", units: [unit] }] });
+    expect(s.courses.map((c) => c.title)).toEqual(["Strength of Materials", "Structural Analysis", "Fluid Mechanics"]);
   });
 });
 
