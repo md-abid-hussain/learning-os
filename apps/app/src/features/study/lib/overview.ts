@@ -91,3 +91,29 @@ export function continueTarget(pack: Pack, state: PackState, now: number): Conti
 export function dueCount(state: PackState, now: number): number {
   return dueCards(state, now).length;
 }
+
+export interface StudyCounts {
+  /** Concepts whose explanation the learner has opened at least once. */
+  read: number;
+  concepts: number;
+  /** Questions answered at least once, of all the unit's questions. */
+  answered: number;
+  questions: number;
+  due: number;
+  cards: number;
+}
+
+/** The unit home's "Ways to study" lines: how much of each way the learner has used. All from the pack and the learner model. */
+export function studyCounts(pack: Pack, state: PackState, now: number): StudyCounts {
+  const rows = conceptRows(pack, state, now);
+  const ids = new Set(pack.questions.map((q) => q.id));
+  const answered = new Set(Object.values(state.concepts).flatMap((c) => Object.keys(c.questions).filter((id) => ids.has(id))));
+  return {
+    read: rows.filter((r) => r.mastery.evidence.explained > 0 || r.mastery.evidence.attempts > 0).length,
+    concepts: rows.length,
+    answered: answered.size,
+    questions: ids.size,
+    due: dueCount(state, now),
+    cards: Object.keys(state.cards).length,
+  };
+}

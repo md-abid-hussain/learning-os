@@ -1,7 +1,7 @@
 import { PackSchema } from "@learning-os/schema";
 import { describe, expect, it } from "vitest";
 import sample from "./fixtures/sample-math-8.json";
-import { actionForLevel, conceptRows, continueTarget, dueCount, packLevel, secureCount } from "./overview";
+import { actionForLevel, conceptRows, continueTarget, dueCount, packLevel, secureCount, studyCounts } from "./overview";
 import { event, stateFrom } from "./testing";
 
 const pack = PackSchema.parse(sample);
@@ -77,5 +77,23 @@ describe("dueCount", () => {
     const state = stateFrom([event({ type: "answered", conceptId: "one-step-equations", questionId: "q-one-add", outcome: "incorrect", ts: at(60 * 24 * 3) })]);
     expect(dueCount(state, NOW + DAY)).toBe(1);
     expect(dueCount(stateFrom([]), NOW)).toBe(0);
+  });
+});
+
+describe("studyCounts", () => {
+  it("is all zero before anything is studied, with the unit's totals", () => {
+    expect(studyCounts(pack, stateFrom([]), NOW)).toEqual({ read: 0, concepts: 5, answered: 0, questions: pack.questions.length, due: 0, cards: 0 });
+  });
+
+  it("counts concepts read, distinct questions answered, and the cards made from them", () => {
+    const events = [
+      event({ type: "explained", conceptId: "variables-expressions", ts: at(60) }),
+      event({ type: "answered", conceptId: "variables-expressions", questionId: "q-expr-evaluate", outcome: "incorrect", ts: at(59) }),
+      event({ type: "answered", conceptId: "variables-expressions", questionId: "q-expr-evaluate", outcome: "correct", ts: at(58) }),
+      event({ type: "answered", conceptId: "one-step-equations", questionId: "q-one-add", outcome: "correct", ts: at(57) }),
+    ];
+    const counts = studyCounts(pack, stateFrom(events), NOW);
+    expect(counts).toMatchObject({ read: 2, answered: 2 });
+    expect(counts.cards).toBeGreaterThanOrEqual(1);
   });
 });

@@ -1,55 +1,89 @@
-import { LEVEL_NAMES } from "@learning-os/learner-model";
+import { LEVEL_NAMES, type MasteryLevel } from "@learning-os/learner-model";
 import { useMemo } from "react";
-import { useNavigate } from "react-router";
-import { Reveal } from "@/components/fx";
-import { ShimmerLines } from "@/components/fx";
+import { Link } from "react-router";
 import { useTitle } from "@/lib/useTitle";
-import { Suspense, lazy } from "react";
-import type { FlowBlock } from "@learning-os/schema";
+import { cn } from "@/lib/utils";
+import { layoutMap, NODE_H, NODE_W } from "./lib/conceptMap";
 import { conceptRows } from "./lib/overview";
 import { learnPath } from "./lib/paths";
 import { usePack } from "./PackLayout";
 
-/**
- * The concept map: the unit's concepts joined by prerequisite links and shaded by the learner's mastery. Everything comes from
- * the pack and the local study log, so it draws the same offline. (P5a renders this through the shared flow block.)
- */
-const FlowView = lazy(() => import("@/visuals/blocks/FlowView"));
+/** How a node looks at each mastery level (approved ConceptMap): the border darkens, then the fill, then it inverts at Mastered. */
+const NODE_STYLE: Record<MasteryLevel, string> = {
+  0: "border-line bg-surface text-ink-2",
+  1: "border-line bg-surface text-ink",
+  2: "border-ink-2 bg-surface text-ink",
+  3: "border-ink-2 bg-surface-2 text-ink",
+  4: "border-ink bg-ink text-paper",
+};
 
-export function Component() {
-  const { pack, base, state } = usePack();
-  useTitle(`Map · ${pack.title}`);
-  const navigate = useNavigate();
-  const rows = useMemo(() => conceptRows(pack, state, Date.now()), [pack, state]);
-  // The prerequisite graph as a flow block, drawn by the shared renderer; mastery shading comes from the learner model.
-  const block = useMemo<FlowBlock>(
-    () => ({
-      type: "flow",
-      layout: "dag",
-      nodes: rows.map((r) => ({ id: r.concept.id, label: r.concept.title, kind: "concept" as const })),
-      edges: rows.flatMap((r) => r.concept.prerequisites.filter((p) => rows.some((x) => x.concept.id === p)).map((p) => ({ from: p, to: r.concept.id }))),
-    }),
-    [rows],
+/** Four short bars filled to the level; on a Mastered node they turn the inverted colour. */
+function Bars({ level, size, inverted = false }: { level: MasteryLevel; size: "node" | "legend"; inverted?: boolean }) {
+  return (
+    <span aria-hidden="true" className="flex gap-[3px]">
+      {[1, 2, 3, 4].map((i) => (
+        <span key={i} className={cn("h-[3px] rounded-[2px]", size === "node" ? "w-3.5" : "w-3", i <= level ? (inverted ? "bg-paper" : "bg-ink") : inverted ? "bg-paper/30" : "bg-surface-2")} />
+      ))}
+    </span>
   );
-  const levels = useMemo(() => Object.fromEntries(rows.map((r) => [r.concept.id, r.mastery.level])), [rows]);
+}
+
+/**
+ * The concept map (approved ConceptMap): columns by depth, what a concept builds on to its left, each node shaded by the
+ * learner's mastery and opening the concept. Plain arithmetic on the pack and the local study log, so it draws the same offline.
+ */
+export function Component() {
+  const { pack, base, state, courseTitle } = usePack();
+  useTitle(pack.title, courseTitle);
+  const rows = useMemo(() => conceptRows(pack, state, Date.now()), [pack, state]);
+  const map = useMemo(() => layoutMap(rows), [rows]);
 
   return (
-    <div className="flex flex-col gap-5">
-      <Reveal as="header" className="flex flex-col gap-1">
-        <h1 className="font-serif text-h2">Map</h1>
-        <p className="text-body text-ink-2">What builds on what in {pack.title}. Select a concept to read it.</p>
-      </Reveal>
-      <ul className="flex flex-wrap gap-x-4 gap-y-2" aria-label="Mastery levels">
-        {([0, 1, 2, 3, 4] as const).map((level) => (
-          <li key={level} className="flex items-center gap-2 text-small">
-            <span aria-hidden="true" className={["bg-surface", "bg-cloud-soft", "bg-device-soft", "bg-device", "bg-ink"][level] + " size-3.5 rounded border border-ink-2"} />
-            {LEVEL_NAMES[level]}
-          </li>
-        ))}
-      </ul>
-      <Suspense fallback={<ShimmerLines lines={4} />}>
-        <FlowView block={block} levels={levels} height={600} onOpen={(id) => navigate(learnPath(base, id))} />
-      </Suspense>
+    <div className="mx-auto flex w-full max-w-[1040px] flex-col gap-5">
+      <header className="flex flex-wrap items-end gap-x-6 gap-y-3">
+        <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-1">
+          <h1 className="text-h1 font-semibold tracking-[-0.02em]">Concept map</h1>
+          <p className="text-small text-ink-2">What builds on what in {pack.title}. Select a concept to read it.</p>
+        </div>
+        <ul aria-label="Mastery levels" className="flex flex-wrap gap-x-4 gap-y-1.5 pb-0.5">
+          {([0, 1, 2, 3, 4] as const).map((level) => (
+            <li key={level} className="flex items-center gap-[7px] whitespace-nowrap text-caption text-ink-2">
+              <Bars level={level} size="legend" />
+              {LEVEL_NAMES[level]}
+            </li>
+          ))}
+        </ul>
+      </header>
+
+      <div className="overflow-auto rounded-[12px] border border-line bg-surface py-4">
+        <div role="group" aria-label={`Concept map of ${pack.title}`} className="relative mx-auto" style={{ width: map.width, height: map.height }}>
+          <svg aria-hidden="true" width={map.width} height={map.height} className="absolute inset-0 overflow-visible fill-none stroke-ink-2" strokeWidth={1.25} strokeLinecap="round" strokeLinejoin="round">
+            {map.edges.map((e) => {
+              const to = map.nodes.find((n) => n.id === e.to)!;
+              const x2 = to.x;
+              const y2 = to.y + NODE_H / 2;
+              return (
+                <g key={`${e.from}>${e.to}`}>
+                  <path d={e.d} />
+                  <path d={`M${x2 - 6} ${y2 - 4} L${x2} ${y2} L${x2 - 6} ${y2 + 4}`} />
+                </g>
+              );
+            })}
+          </svg>
+          {map.nodes.map((n) => (
+            <Link
+              key={n.id}
+              to={learnPath(base, n.id)}
+              aria-label={`${n.title}, ${LEVEL_NAMES[n.level]}`}
+              className={cn("absolute box-border flex flex-col justify-center gap-1.5 rounded-[8px] border px-3 hover:border-ink", NODE_STYLE[n.level])}
+              style={{ left: n.x, top: n.y, width: NODE_W, height: NODE_H }}
+            >
+              <span className="line-clamp-2 text-small leading-4 font-medium">{n.title}</span>
+              <Bars level={n.level} size="node" inverted={n.level === 4} />
+            </Link>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
