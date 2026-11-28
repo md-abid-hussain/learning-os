@@ -57,30 +57,30 @@ function rowFor(input: TodayInput, item: PlanItem, many: boolean): TodayRow {
   const base = `/study/${pack.id}`;
   const conceptId = item.conceptIds[0];
   const concept = pack.concepts.find((c) => c.id === conceptId);
-  const where = many ? `${pack.title}, ` : "";
+  const where = many ? `${pack.title} · ` : "";
   const weak = item.reason.code === "weak_concept";
   const key = `${pack.id}:${item.kind}:${item.conceptIds.join(",")}`;
 
   if (item.kind === "cards") {
     const count = Number(item.reason.params.count ?? item.questionIds.length);
-    return { key, kind: "cards", packId: pack.id, title: `Review ${count} ${count === 1 ? "card" : "cards"}`, meta: `${where}${minutes(item.minutes)}, due now`, to: cardsPath(base), minutes: item.minutes };
+    return { key, kind: "cards", packId: pack.id, title: `Review ${count} ${count === 1 ? "card" : "cards"}`, meta: `${where}${minutes(item.minutes)} · due now`, to: cardsPath(base), minutes: item.minutes };
   }
   const title = concept?.title ?? "";
   const chip = concept ? { title, weak } : undefined;
   if (item.kind === "learn") {
     // Nothing done in this unit yet: say where to start; once something has been, "keep going" is true.
     const reason = state.eventCount === 0 ? "start here" : item.reason.code === "next_new_concept" ? "new concept" : "keep going";
-    return { key, kind: "learn", packId: pack.id, title: `Learn: ${title}`, meta: `${where}${minutes(item.minutes)}, ${reason}`, to: learnPath(base, conceptId!), minutes: item.minutes, concept: chip, ...(concept ? { listenTo: listenPath(base, concept.id) } : {}) };
+    return { key, kind: "learn", packId: pack.id, title: `Learn: ${title}`, meta: `${where}${minutes(item.minutes)} · ${reason}`, to: learnPath(base, conceptId!), minutes: item.minutes, concept: chip, ...(concept ? { listenTo: listenPath(base, concept.id) } : {}) };
   }
   const n = item.questionIds.length;
   const detail = item.kind === "review" ? "fading, so worth a look" : weak ? "needs more work" : "to secure it";
-  const questions = n > 0 ? `${n} ${n === 1 ? "question" : "questions"}, ` : "";
+  const questions = n > 0 ? `${n} ${n === 1 ? "question" : "questions"} · ` : "";
   return {
     key,
     kind: item.kind,
     packId: pack.id,
     title: `${item.kind === "review" ? "Review" : "Practice"}: ${title}`,
-    meta: `${where}${minutes(item.minutes)}, ${questions}${detail}`,
+    meta: `${where}${minutes(item.minutes)} · ${questions}${detail}`,
     to: practicePath(base, conceptId),
     minutes: item.minutes,
     concept: chip,

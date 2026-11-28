@@ -109,9 +109,9 @@ export function Component() {
   return (
     <div className="flex max-w-[760px] flex-col gap-5">
       <Reveal as="header" className="flex flex-col gap-1">
-        <p className="text-small font-medium text-ink-2">{pack.title}</p>
-        <h1 className="text-h2 font-semibold">{chosen ? chosen.title : "Listen"}</h1>
-        {chosen && file && <p className="text-small text-ink-2">On this device, plays offline, {spoken(chosen.durationMs)}</p>}
+        <p className="text-caption uppercase tracking-[0.08em] text-ink-2">{pack.title} · Listen</p>
+        <h1 className="font-serif text-h2">{chosen ? chosen.title : "Listen"}</h1>
+        {chosen && file && <p className="text-small text-ink-2">On this device, plays offline · {spoken(chosen.durationMs)}</p>}
         {!chosen && (
           <p className="text-small text-ink-2">
             One concept at a time. For a talk through a whole unit, open <Link to="/audio" className="underline underline-offset-2">Audio overview</Link>.
@@ -139,7 +139,7 @@ export function Component() {
 
       {rows && rows.length > 1 && (
         <section aria-labelledby="tracks" className="flex flex-col gap-2">
-          <h2 id="tracks" className="text-h3 font-semibold">
+          <h2 id="tracks" className="font-serif text-h3">
             Audio in this unit
           </h2>
           <ul className="divide-y divide-line rounded-card border border-line bg-surface">
@@ -160,7 +160,7 @@ export function Component() {
 
       <section aria-labelledby="make" className={cn(card, "flex flex-col gap-4")}>
         <div>
-          <h2 id="make" className="text-h3 font-semibold">
+          <h2 id="make" className="font-serif text-h3">
             Make an audio lesson
           </h2>
           <p className="text-small text-ink-2">Written from the unit&apos;s own words, spoken once by the cloud, then kept here.</p>

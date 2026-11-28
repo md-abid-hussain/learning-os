@@ -229,7 +229,7 @@ function TeachBackScreen({ conceptId }: { conceptId: string }) {
   if (!concept) {
     return (
       <div className="flex max-w-[720px] flex-col items-start gap-4">
-        <h1 className="text-h2 font-semibold">That concept is not in this unit</h1>
+        <h1 className="font-serif text-h2">That concept is not in this unit</h1>
         <Button asChild>
           <Link to={base}>Back to the unit</Link>
         </Button>
@@ -271,8 +271,8 @@ function TeachBackScreen({ conceptId }: { conceptId: string }) {
         <Link to={back} className="inline-flex items-center gap-1.5 text-small text-ink-2 hover:text-ink">
           <ArrowLeft aria-hidden="true" className="size-4" /> {concept.title}
         </Link>
-        <p className="text-small font-medium text-ink-2">Teach it back</p>
-        <h1 tabIndex={-1} className="text-h3 font-semibold outline-none">
+        <p className="text-caption uppercase tracking-[0.08em] text-ink-2">Teach it back</p>
+        <h1 tabIndex={-1} className="font-serif text-h3 outline-none">
           Explain {concept.title} to a friend who missed the lecture
         </h1>
         <p className="text-small text-ink-2">Your own words. It is checked against the unit&apos;s key points, for ideas only, not style.</p>
@@ -391,7 +391,7 @@ function TeachBackScreen({ conceptId }: { conceptId: string }) {
       {stage.name === "checked" && (
         <>
           <section aria-labelledby="your-explanation" className={cn(card, "flex flex-col gap-2")}>
-            <h2 id="your-explanation" className="text-h3 font-semibold">
+            <h2 id="your-explanation" className="font-serif text-h3">
               Your explanation
             </h2>
             <p className="whitespace-pre-wrap text-small leading-6">{text}</p>
@@ -405,7 +405,7 @@ function TeachBackScreen({ conceptId }: { conceptId: string }) {
 
           <section aria-labelledby="what-you-covered" className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 id="what-you-covered" ref={headingRef} tabIndex={-1} className="inline-flex items-center gap-2 text-h3 font-semibold outline-none">
+              <h2 id="what-you-covered" ref={headingRef} tabIndex={-1} className="inline-flex items-center gap-2 font-serif text-h3 outline-none">
                 {stage.result.allCovered ? (
                   <>
                     <CircleCheck aria-hidden="true" className="size-5 text-success" /> You covered all {stage.result.total} key points
@@ -465,7 +465,7 @@ function TeachBackScreen({ conceptId }: { conceptId: string }) {
 
             {question !== "skipped" && (
               <section aria-labelledby="one-question" className="flex flex-col gap-2 rounded-card bg-surface-2 p-4">
-                <h3 id="one-question" className="text-h3 font-semibold">
+                <h3 id="one-question" className="font-serif text-h3">
                   One question for you
                 </h3>
                 <p className="text-small">{stage.result.followUp}</p>

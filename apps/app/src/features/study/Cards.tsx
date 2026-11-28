@@ -100,7 +100,7 @@ export function Component() {
     const later = Object.values(state.cards).filter((c) => c.due > nowRef.current).length;
     return (
       <Reveal className="flex max-w-[720px] flex-col items-start gap-4 pt-4">
-        <h1 className="text-h2 font-semibold">{done > 0 ? "Session done" : mode === "due" ? "No cards due" : "No cards to review"}</h1>
+        <h1 className="font-serif text-h2">{done > 0 ? "Session done" : mode === "due" ? "No cards due" : "No cards to review"}</h1>
         <p className="text-body text-ink-2">
           {done > 0 ? (
             <>
@@ -137,10 +137,7 @@ export function Component() {
     <div className="flex max-w-[720px] flex-col gap-5">
       <div className="flex items-start justify-between gap-3 text-small text-ink-2">
         <span className="min-w-0">
-          <span>{current.conceptTitle}</span>
-          <span>
-            {at + 1} of {deck.length}
-          </span>
+          {current.conceptTitle} · {at + 1} of {deck.length}
         </span>
         <span className="flex shrink-0 items-center gap-2 whitespace-nowrap">
           <span>{mode === "anyway" ? "Reviewing early" : "Due now"}</span>
@@ -158,7 +155,7 @@ export function Component() {
         <div className="h-full rounded-full bg-ink transition-[width]" style={{ width: `${(at / deck.length) * 100}%` }} />
       </div>
       <section aria-label="Card" {...langAttrs(pack.language)} className="flex min-h-[300px] flex-col justify-center gap-5 rounded-sheet border border-line bg-surface p-7 shadow-card sm:p-10">
-        <div className="text-h2 font-medium">
+        <div className="font-serif text-[26px] leading-9">
           <Markdown>{face.front}</Markdown>
         </div>
         {current.question.type === "mcq" && current.question.options && (
@@ -172,7 +169,7 @@ export function Component() {
         )}
         {flipped && (
           <div className="border-t border-line pt-5 text-body leading-7" aria-live="polite">
-            <div className="mb-1 text-small font-medium text-ink-2">Answer</div>
+            <div className="mb-1 text-small uppercase tracking-wide text-ink-2">Answer</div>
             <Markdown>{face.back}</Markdown>
           </div>
         )}
