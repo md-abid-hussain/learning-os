@@ -23,7 +23,7 @@ export function TestsPanel({ cls }: { cls: ClassView }) {
   return (
     <section aria-labelledby="tests-h" className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2">
-        <h2 id="tests-h" className="font-serif text-h3">Tests</h2>
+        <h2 id="tests-h" className="text-h3">Tests</h2>
         <Button asChild size="sm" variant="outline">
           <Link to={`/classroom/tests/new?c=${membership.id}`}>New test</Link>
         </Button>
@@ -31,12 +31,12 @@ export function TestsPanel({ cls }: { cls: ClassView }) {
       {tests.load.status === "error" && <p className="text-small text-ink-2">The tests could not be read. {groupMessage({ code: tests.load.code })}</p>}
       {tests.load.status === "ready" && tests.load.value.length === 0 && <p className="text-small text-ink-2">No tests yet. Build one from a unit's question bank and schedule it for the class.</p>}
       {tests.load.status === "ready" && tests.load.value.length > 0 && (
-        <ul className="divide-y divide-line rounded-card border border-line bg-surface" aria-label="Tests">
+        <ul className="divide-y divide-line rounded-[12px] border border-line bg-surface" aria-label="Tests">
           {tests.load.value.map((t) => (
             <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
               <div className="min-w-0">
                 <p className="break-words text-small font-medium">{t.title} <span className="font-normal text-ink-2">· {STATE[availability(t, now)]}</span></p>
-                <p className="text-caption text-ink-2">{t.questionIds.length} questions · {t.durationMinutes} minutes · {when(t.opensAt)} to {when(t.closesAt)}</p>
+                <p className="text-caption text-ink-2">{t.questionIds.length} questions, {t.durationMinutes} minutes, {when(t.opensAt)} to {when(t.closesAt)}</p>
               </div>
               <div className="flex gap-1">
                 <Button asChild size="sm" variant="outline">
@@ -94,13 +94,13 @@ export function MyTests({ cls }: { cls: ClassView }) {
   const now = Date.now();
   return (
     <section aria-labelledby="mytests-h" className="flex flex-col gap-3">
-      <h2 id="mytests-h" className="font-serif text-h3">Tests</h2>
-      <ul className="divide-y divide-line rounded-card border border-line bg-surface">
+      <h2 id="mytests-h" className="text-h3">Tests</h2>
+      <ul className="divide-y divide-line rounded-[12px] border border-line bg-surface">
         {list.map((t) => (
           <li key={t.id} className="flex items-center justify-between gap-2 px-4 py-3">
             <div className="min-w-0">
               <p className="truncate text-small font-medium">{t.title}</p>
-              <p className="text-caption text-ink-2">{STATE[availability(t, now)]} · {t.durationMinutes} minutes · {when(t.opensAt)} to {when(t.closesAt)}</p>
+              <p className="text-caption text-ink-2">{STATE[availability(t, now)]}, {t.durationMinutes} minutes, {when(t.opensAt)} to {when(t.closesAt)}</p>
             </div>
             <div className="flex items-center gap-2">
               {ready[t.id] && availability(t, now) !== "closed" && <Chip tone="device">Works offline</Chip>}
