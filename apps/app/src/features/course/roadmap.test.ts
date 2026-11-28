@@ -2,7 +2,8 @@ import type { Course } from "@learning-os/schema";
 import { describe, expect, it } from "vitest";
 import { groupUnits } from "@/features/study/ui/StudyUnits";
 import type { PackProgress } from "@/features/study/lib/today";
-import { realPrerequisites, ringOf } from "./RoadmapTrack";
+import { realPrerequisites } from "./RoadmapTrack";
+import { pillFor } from "./ui/StatusPill";
 import type { UnitEntry } from "./lib/useUnitStates";
 import type { UnitView } from "./lib/unitState";
 
@@ -21,10 +22,12 @@ describe("the roadmap track (C19)", () => {
     expect(Object.fromEntries(realPrerequisites(course))).toEqual({ d: ["a"] });
   });
 
-  it("fills the ring with build progress while building and with secure concepts once ready", () => {
-    expect(ringOf(entry("c1", "a", { phase: "building", ready: 3, total: 12 }))).toBe(0.25);
-    expect(ringOf(entry("c1", "a", { phase: "ready" }), { secure: 2, total: 8 })).toBe(0.25);
-    expect(ringOf(entry("c1", "a", { phase: "not-built" }))).toBe(0);
+  it("names a unit's state in its pill: Ready, Building N of M, Stopped N of M, Queued, Not built", () => {
+    expect(pillFor({ phase: "ready", ready: 0 }).label).toBe("Ready");
+    expect(pillFor({ phase: "building", ready: 3, total: 12 })).toEqual({ label: "Building 3 of 12", tone: "cloud" });
+    expect(pillFor({ phase: "stopped", ready: 8, total: 17 })).toEqual({ label: "Stopped 8 of 17", tone: "warn" });
+    expect(pillFor({ phase: "waiting", ready: 0 }).label).toBe("Queued");
+    expect(pillFor({ phase: "not-built", ready: 0 })).toEqual({ label: "Not built", tone: "outline" });
   });
 });
 
