@@ -82,7 +82,7 @@ export function CatalogCards({ title, headingId, variant = "page" }: { title: st
         <p className="rounded-[12px] border border-line px-4 py-3 text-small text-ink-2">{term.trim() ? "No course in the catalog matches that." : "No courses in the catalog yet."}</p>
       ) : (
         <>
-          <ul aria-label="Catalog courses" className={cn("grid gap-2.5", page ? "[grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr))]" : "[grid-template-columns:repeat(auto-fill,minmax(240px,1fr))]")}>
+          <ul aria-label="Catalog courses" className={cn("grid gap-2.5", page ? "[grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr))]" : "[grid-template-columns:repeat(auto-fill,minmax(240px,1fr))]")}>
             {visible.map((c) => (page ? <PageCard key={c.key} course={c} onPreview={setPreview} onUse={use} /> : <CompactCard key={c.key} course={c} onPreview={setPreview} onUse={use} />))}
           </ul>
           {courses.length > shown && (
