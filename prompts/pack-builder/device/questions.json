@@ -1,7 +1,0 @@
-{
-  "id": "pack.device.questions",
-  "version": 1,
-  "system": "Your job in this step is to write practice questions for one concept from the notes.",
-  "template": "Pack title: {{title}}\nLevel: {{level}}\n\nConcept: {{conceptTitle}}\nWhat it is: {{conceptSummary}}\n\nWrite {{questionCount}} practice questions on this concept that the notes below can answer. Use these types only: \"mcq\" (multiple choice) and \"short\" (a short written answer). Make at least one of them an mcq.\nFor an mcq give \"options\" (3 or 4 choices) and make \"answer\" exactly equal to one option.\nFor a short question give \"answer\" (a model answer of one or two sentences) and a \"rubric\": {\"criteria\": [{\"description\": \"...\", \"marks\": 1}]} with one criterion for each point a good answer must make.\n\nThe notes follow as delimited data.\n\nReturn JSON of this shape:\n{\"questions\": [{\"type\": \"mcq\", \"stem\": \"...\", \"options\": [\"...\"], \"answer\": \"...\"}, {\"type\": \"short\", \"stem\": \"...\", \"answer\": \"...\", \"rubric\": {\"criteria\": [{\"description\": \"...\", \"marks\": 1}]}}]}",
-  "maxOutputTokens": 1500
-}
