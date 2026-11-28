@@ -29,7 +29,7 @@ export function QrImage({ text, className }: { text: string; className?: string 
       alive = false;
     };
   }, [text]);
-  return src ? <img src={src} alt="QR code for the invite link" className={cn("size-44 rounded-control border border-line bg-white p-2", className)} /> : <div className={cn("size-44 animate-pulse rounded-control bg-surface-2", className)} aria-hidden />;
+  return src ? <img src={src} alt="QR code for the invite link" className={cn("size-[132px] rounded-[8px] border border-line bg-white p-1.5", className)} /> : <div className={cn("size-44 animate-pulse rounded-[8px] bg-surface-2", className)} aria-hidden />;
 }
 
 async function copy(text: string) {
@@ -41,7 +41,7 @@ async function copy(text: string) {
   }
 }
 
-const field = "h-10 rounded-control border border-line bg-surface px-3 text-small text-ink";
+const field = "h-8 rounded-[8px] border border-line bg-surface px-2.5 text-small text-ink";
 
 /** Make an invite link for the class, with its QR code, and turn earlier ones on or off. Learners only: teacher invites come with the people list. */
 export function InvitePanel({ cls }: { cls: ClassView }) {

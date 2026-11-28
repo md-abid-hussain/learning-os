@@ -104,7 +104,7 @@ function Body({ cls }: { cls: ClassView }) {
           ) : (
             <>
               {weak.length > 0 && (
-                <p role="status" className="flex items-start gap-2 rounded-control bg-offline-soft p-3 text-small">
+                <p role="status" className="flex items-start gap-2 rounded-[8px] bg-warn-soft px-3 py-2.5 text-small text-ink">
                   <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
                   {weakSentence(weak.map((c) => c.title))}
                 </p>
@@ -141,7 +141,7 @@ function Body({ cls }: { cls: ClassView }) {
 
 function Stat({ label, value, note }: { label: string; value: string; note: string }) {
   return (
-    <div className="flex flex-col gap-0.5 rounded-control border border-line p-3">
+    <div className="flex flex-col gap-0.5 rounded-[10px] border border-line px-3 py-2.5">
       <dt className="text-caption text-ink-2">{label}</dt>
       <dd className="text-h3">{value}</dd>
       <dd className="text-caption text-ink-2">{note}</dd>
@@ -203,8 +203,8 @@ function Heatmap({ insights, caption }: { insights: Insights; caption: string })
                     onFocus={() => setAt([r, c])}
                     onKeyDown={(e) => onKey(e, r, c)}
                     aria-label={level === null ? `${row.name}, ${insights.concepts[c]!.title}, not opened` : `${row.name}, ${insights.concepts[c]!.title}, ${level} ${LEVEL_NAME[level]}`}
-                    className={cn("grid h-9 w-full min-w-10 place-items-center rounded-control border border-line font-semibold focus-visible:outline-2 focus-visible:outline-cloud", level === null && "text-ink-2")}
-                    style={level === null ? undefined : { backgroundColor: `color-mix(in oklab, var(--cloud) ${level * 22}%, transparent)` }}
+                    className={cn("grid h-[30px] w-full min-w-10 place-items-center rounded-[7px] border border-line font-semibold focus-visible:outline-2 focus-visible:outline-ink", level === null && "text-ink-2")}
+                    style={level === null ? undefined : { backgroundColor: `color-mix(in oklab, var(--color-ink) ${level * 18}%, transparent)`, color: level >= 3 ? "var(--color-surface)" : undefined }}
                   >
                     {level === null ? "–" : level}
                   </button>

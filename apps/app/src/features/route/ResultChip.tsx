@@ -1,5 +1,5 @@
 import type { Trace } from "@learning-os/kernel";
-import { Cloud, Cpu } from "lucide-react";
+import { Cloud, Laptop } from "lucide-react";
 import { Chip } from "@/components/ui/chip";
 import { formatMs, reasonSentence } from "./model";
 
@@ -11,7 +11,8 @@ export function resultNote(trace: Pick<Trace, "target" | "needs" | "fellBack">):
 }
 
 /**
- * The chip beside every AI result: route, time, privacy ("Device, 1.2 s, private"), in the body font. No internal names
+ * The chip beside every AI result: route, time, privacy ("On device, 1.2 s, private"), with the same icon and words as the
+ * route pill in the top bar, and commas, never middle dots (design-approved.md §2). No internal names
  * (Firebase project, model tier): the hover text gives the reason. Used by every screen that shows an
  * answer, so a judge learns where each answer ran without opening anything. Hover or focus reveals the reason.
  */
@@ -21,9 +22,9 @@ export function ResultChip({ trace, className }: { trace: Trace; className?: str
   const note = resultNote(trace);
   return (
     <Chip tone={device ? "device" : "cloud"} className={className} title={reasonSentence(trace)}>
-      {device ? <Cpu aria-hidden="true" className="size-3.5" /> : <Cloud aria-hidden="true" className="size-3.5" />}
+      {device ? <Laptop aria-hidden="true" className="size-3.5" /> : <Cloud aria-hidden="true" className="size-3.5" />}
       <span className="tabular-nums">
-        <span>{device ? "Device" : "Cloud"}</span>, {time}
+        <span>{device ? "On device" : "Cloud"}</span>, {time}
         {note ? `, ${note}` : ""}
       </span>
     </Chip>
