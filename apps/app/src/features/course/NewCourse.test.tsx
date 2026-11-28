@@ -365,4 +365,39 @@ describe("catalog courses", () => {
     expect(w.course.origin).toBe("web");
     expect(JSON.parse(w.course.body).units.length).toBeGreaterThan(0);
   });
+
+  it("a course the agent drafted from the learner's own material is not shared", async () => {
+    const { appendMessage } = await import("@/agent/history");
+    agentReply.mockImplementationOnce(async (threadId: string) =>
+      appendMessage(threadId, {
+        role: "tutor",
+        text: "",
+        refs: [{ label: "P1", title: "Onboarding handbook", sourceId: "s1" }],
+        proposals: [{ id: "p1", kind: "course", outcome: "pending", title: "Our onboarding", goal: "onboarding", level: "beginner", units: [{ title: "Week one", topics: ["Tools"] }], draftId: "d9" }],
+      }),
+    );
+    renderIt();
+    await userEvent.type(screen.getByRole("textbox"), "Make me a course from my onboarding handbook");
+    await userEvent.click(screen.getByRole("button", { name: /Make course|Plan the course/ }));
+    await screen.findByText(/1 unit/);
+    await userEvent.click(screen.getByRole("button", { name: "Looks right" }));
+    await userEvent.click(screen.getByRole("radio", { name: /Add the courses only/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Add courses" }));
+    await waitFor(async () => expect(await db.courses.count()).toBe(1));
+    expect(commitCourse).not.toHaveBeenCalled();
+  });
+
+  it("a new course with the title of one already here gets its own id", async () => {
+    await db.courses.put({ id: "c-operating-systems", title: "Operating Systems", tone: "ink", unitIndex: 1, unitCount: 1, unitTitle: "x", cardsDue: 0, weakConcepts: [], updatedAt: 1 } as never);
+    renderIt();
+    await userEvent.type(screen.getByRole("textbox"), "Operating Systems weeks 1-4 processes scheduling" + String.fromCharCode(10) + "Databases SQL");
+    await readAsSyllabus();
+    await screen.findByText(/Found 2 courses/);
+    await userEvent.click(screen.getByRole("button", { name: "Looks right" }));
+    await userEvent.click(screen.getByRole("radio", { name: /Add the courses only/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Add courses" }));
+    await waitFor(async () => expect(await db.courses.count()).toBe(3));
+    expect((await db.courses.get("c-operating-systems"))!.title).toBe("Operating Systems");
+    expect(await db.courses.get("c-operating-systems-2")).toBeTruthy();
+  });
 });

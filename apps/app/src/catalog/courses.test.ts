@@ -56,6 +56,19 @@ describe("publishing a catalog course", () => {
     expect(w.docs.size).toBe(0);
   });
 
+  it("several courses published at once each get their own count (one at a time)", async () => {
+    const w = world();
+    const strict = { ...w.courseIO(), async commitCourse(x: { key: string; course: Record<string, unknown>; quota: Record<string, unknown> }) {
+      const before = w.docs.get("catalogCourseQuota/gus") as { count: number } | undefined;
+      await new Promise((r) => setTimeout(r, 5));
+      if ((x.quota as { count: number }).count !== (before?.count ?? 0) + 1) throw new Error("permission-denied");
+      w.docs.set(`catalogCourses/${x.key}`, x.course);
+      w.docs.set("catalogCourseQuota/gus", x.quota);
+    } };
+    const results = await Promise.all([publishCatalogCourse(strict, input), publishCatalogCourse(strict, { ...input, title: "Linear algebra" })]);
+    expect(results).toEqual(["published", "published"]);
+  });
+
   it("stops at the daily cap", async () => {
     const w = world();
     w.docs.set("catalogCourseQuota/gus", { day: catalogQuotaDay(new Date()), count: CATALOG_COURSE_LIMITS.perDay, lastKey: "x", updatedAt: NOW });
@@ -110,6 +123,11 @@ describe("using a catalog course", () => {
     expect(draft.units.map((u) => u.id)).toEqual(["u-black-box-testing", "u-white-box-testing", "u-black-box-testing-2"]);
     expect(draft.units[0]!.topics.map((t) => t.title)).toEqual(["Equivalence partitioning", "Boundary value analysis"]);
     expect(CourseSchema.safeParse(toCourse(draft, 1, { where: "cloud", auto: true, enrichWithWeb: false })).success).toBe(true);
+  });
+
+  it("unit ids stay unique whatever the titles", () => {
+    const draft = draftFromCatalogCourse({ key: "k~beginner~en", title: "T", level: "beginner", language: "en", unitCount: 3, topicCount: 0, outline: { units: [{ title: "Intro", topics: [] }, { title: "Intro", topics: [] }, { title: "Intro 2", topics: [] }] } });
+    expect(new Set(draft.units.map((u) => u.id)).size).toBe(3);
   });
 
   it("the search words of a title", () => {

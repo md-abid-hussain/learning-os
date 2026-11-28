@@ -59,6 +59,17 @@ async function withCatalogKeys(course: DraftCourse): Promise<DraftCourse> {
   };
 }
 
+/** A new course never replaces one already on this device: a repeated id ("c-software-testing") gets a number. */
+async function uniqueCourseIds(drafts: DraftCourse[]): Promise<DraftCourse[]> {
+  const taken = new Set((await db.courses.toCollection().primaryKeys()).map(String));
+  return drafts.map((d) => {
+    let id = d.id;
+    for (let n = 2; taken.has(id); n++) id = `${d.id.slice(0, 60)}-${n}`;
+    taken.add(id);
+    return id === d.id ? d : { ...d, id };
+  });
+}
+
 /** An error whose message is written for the learner. */
 class UserFacing extends Error {}
 
@@ -181,7 +192,8 @@ export function NewCourse() {
       if (!d || !draft) return setError("That course draft is no longer on this device. Say what you want to learn instead.");
       setText(d.goal);
       setCourses([draft]);
-      setOrigin("web");
+      // Drafted from the learner's own material (a P# citation) is never shared; only a draft from the web is.
+      setOrigin(d.citations.some((r) => r.label.startsWith("P")) ? "pasted" : "web");
       setSources(d.citations.flatMap((r) => (r.url ? [{ uri: r.url, title: r.title }] : [])));
       setStep("review");
     });
@@ -190,7 +202,8 @@ export function NewCourse() {
   // A course from the shared catalog ("Use and pick topics") opens in review with its topics filled in.
   useEffect(() => {
     if (!catalogKeyParam) return;
-    void catalogCourse(catalogKeyParam).then((c) => {
+    if (!/^[a-z0-9~-]{1,400}$/.test(catalogKeyParam)) return setError("That course is not in the catalog any more. Say what you want to learn instead.");
+    void catalogCourse(catalogKeyParam).catch(() => null).then((c) => {
       if (!c) return setError("That course is not in the catalog any more. Say what you want to learn instead.");
       setCourses([draftFromCatalogCourse(c)]);
       setOrigin("catalog");
@@ -259,6 +272,8 @@ export function NewCourse() {
    * propose_course, citing what it read. Its steps show as they happen. Asking here is the learner's approval to see the
    * draft, so the proposal opens straight in review (nothing is saved or built until the last button).
    */
+  /** Set when the agent's draft drew on the learner's own material: such an outline is never shared. */
+  const usedOwnMaterial = useRef(false);
   const fromAgent = async (goal: string, signal: AbortSignal): Promise<DraftCourse[] | null> => {
     const thread = await createThread("course", goal, null);
     setAgentThread(thread.id);
@@ -277,6 +292,7 @@ export function NewCourse() {
     if (!draft) return null;
     await setProposalOutcome(last.id, proposal.id, "approved").catch(() => undefined);
     setSources((last.refs ?? []).flatMap((r) => (r.url ? [{ uri: r.url, title: r.title }] : [])));
+    usedOwnMaterial.current = (last.refs ?? []).some((r) => r.label.startsWith("P")) || last.steps?.some((st) => /library|source|unit/i.test(st.tool ?? "")) === true;
     setAgentSteps(last.steps ?? []);
     return [draft];
   };
@@ -316,6 +332,7 @@ export function NewCourse() {
     setTrace(null);
     setAgentThread(null);
     setAgentSteps([]);
+    usedOwnMaterial.current = false;
     setStep("working");
     const controller = new AbortController();
     abort.current = controller;
@@ -327,7 +344,7 @@ export function NewCourse() {
         return setStep("start");
       }
       setCourses(drafts);
-      setOrigin(input.kind === "syllabus" ? "pasted" : "web");
+      setOrigin(input.kind === "syllabus" || usedOwnMaterial.current ? "pasted" : "web");
       setStep("review");
     } catch (e) {
       if (controller.signal.aborted) return setStep("start");
@@ -343,7 +360,7 @@ export function NewCourse() {
 
   const create = async () => {
     const now = Date.now();
-    const keyed = await Promise.all(courses.map(withCatalogKeys));
+    const keyed = await uniqueCourseIds(await Promise.all(courses.map(withCatalogKeys)));
     const built = keyed.map((c) => toCourse(c, now, { where: "cloud", auto, enrichWithWeb: web }));
     await saveCourses(built, now);
     await db.kv.delete(SYLLABUS_DRAFT_KEY);

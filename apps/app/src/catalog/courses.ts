@@ -123,8 +123,20 @@ export function outlineOf(course: Pick<DraftCourse, "units">): CatalogCourseBody
 
 export type PublishCourseResult = "published" | "exists" | "capped" | "refused" | "skipped";
 
+/** Publishes run one at a time: each reads the daily count and writes the next one, so two at once would refuse the second. */
+let publishing: Promise<unknown> = Promise.resolve();
+
 /** Publish a learner's new course outline, once. Only a web origin is ever published (see the module note). */
-export async function publishCatalogCourse(
+export function publishCatalogCourse(
+  io: CatalogCourseIO,
+  input: Parameters<typeof publishNow>[1],
+): Promise<PublishCourseResult> {
+  const run = publishing.then(() => publishNow(io, input));
+  publishing = run.catch(() => undefined);
+  return run;
+}
+
+async function publishNow(
   io: CatalogCourseIO,
   input: { title: string; level: CatalogLevel; language: string; kind?: string; origin: CatalogOrigin | "pasted" | "file"; outline: CatalogCourseBody },
 ): Promise<PublishCourseResult> {
@@ -177,12 +189,13 @@ export function draftFromCatalogCourse(course: CatalogCourse): DraftCourse {
     const base = `u-${catalogSlug(u.title, 28)}`;
     return { id: base, title: u.title, order: i, topics: u.topics.map((t, k) => ({ id: `t${k + 1}`, title: t })), status: "outline" as const };
   });
-  // Unit ids must be unique: a repeated title gets a number.
-  const seen = new Map<string, number>();
+  // Unit ids must be unique: a repeated title gets the next free number ("Intro", "Intro", "Intro 2" stay apart).
+  const taken = new Set<string>();
   for (const u of units) {
-    const n = (seen.get(u.id) ?? 0) + 1;
-    seen.set(u.id, n);
-    if (n > 1) u.id = `${u.id}-${n}`;
+    let id = u.id;
+    for (let n = 2; taken.has(id); n++) id = `${u.id}-${n}`;
+    taken.add(id);
+    u.id = id;
   }
   return {
     id: `c-${catalogSlug(course.title, 28)}`,

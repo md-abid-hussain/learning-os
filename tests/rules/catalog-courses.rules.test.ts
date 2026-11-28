@@ -106,6 +106,9 @@ describe("publishing a course", () => {
       { topicCount: 2401 },
       { words: Array.from({ length: 25 }, (_, i) => `w${i}`) },
       { words: "testing" },
+      { words: ["software", { a: "b" }] },
+      { words: ["Software"] },
+      { words: ["x".repeat(1001)] },
       { body: "" },
       { body: "x".repeat(CATALOG_COURSE_LIMITS.body + 1) },
     ];
