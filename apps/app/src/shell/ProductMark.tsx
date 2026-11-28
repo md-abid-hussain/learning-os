@@ -1,26 +1,22 @@
 import { cn } from "@/lib/utils";
 
 /**
- * The mark: an "L" on an ink tile, with a highlighter stroke laid under its foot. Studying is reading with a marker in hand;
- * the stroke is the product's one bold colour (Nov 28 redesign §12). It reads the same in light and dark because the tile is
- * ink in both.
+ * The app mark, option A of the approved design (design-approved.md §3): an open book on an ink tile with a teal bookmark,
+ * the one touch of colour (this device, where the studying lives). In dark mode a faint outline keeps the tile visible.
  */
 export function ProductMark({ className }: { className?: string }) {
   return (
-    <svg aria-hidden="true" viewBox="0 0 32 32" className={cn("block size-7 shrink-0 rounded-[8px] dark:ring-1 dark:ring-line", className)}>
-      <rect width="32" height="32" rx="8" fill="#161A2B" />
-      <path d="M8.5 18.6 L25 17.4 L25.4 24.2 L8.8 25.2 Z" fill="#FFE45C" />
-      <path d="M12 7.5 V21.5 H22" fill="none" stroke="#FFFFFF" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+    <svg aria-hidden="true" viewBox="0 0 64 64" className={cn("block size-6 shrink-0", className)}>
+      <rect width="64" height="64" rx="15" fill="#1C1D22" />
+      <rect x="0.5" y="0.5" width="63" height="63" rx="14.5" fill="none" className="stroke-transparent dark:stroke-white/15" />
+      <path d="M14 21.5c5.5-2 11-1.6 16.5 1.6V45c-5.5-3-11-3.4-16.5-1.6Z" fill="#FFFFFF" />
+      <path d="M50 21.5c-5.5-2-11-1.6-16.5 1.6V45c5.5-3 11-3.4 16.5-1.6Z" fill="#FFFFFF" fillOpacity="0.72" />
+      <path d="M40 20.6V31l2.6-2.1 2.6 2.1V20.4Z" fill="#3CCFB2" />
     </svg>
   );
 }
 
-/** The name, set in the interface face: "Learning" in ink, "OS" a step quieter. */
+/** The name in the interface face: 14 px semibold. */
 export function Wordmark({ className }: { className?: string }) {
-  return (
-    <span className={cn("inline-flex items-baseline gap-1 text-[17px] font-semibold leading-none tracking-[-0.02em]", className)}>
-      <span>Learning</span>
-      <span className="text-ink-2 max-[379px]:hidden">OS</span>
-    </span>
-  );
+  return <span className={cn("whitespace-nowrap text-[14px] font-semibold leading-none tracking-[-0.01em]", className)}>Learning OS</span>;
 }

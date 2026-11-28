@@ -1,28 +1,21 @@
 import type { ReactNode } from "react";
-import { m } from "motion/react";
-import { dur, ease, useMotion } from "@/lib/motion";
 
 interface RevealProps {
   children: ReactNode;
   className?: string;
-  /** Kept for existing callers; the reveal no longer staggers (Nov 28 redesign §12). */
+  /** Kept for existing callers; nothing animates (design-approved.md §4: no entrance animations). */
   index?: number;
-  /** Kept for existing callers; the reveal no longer travels. */
+  /** Kept for existing callers. */
   y?: number;
   as?: "div" | "section" | "li" | "ul" | "header";
   "aria-label"?: string;
 }
 
-/**
- * Entrance: a short fade, the same for every section, with no rise and no stagger. A slide-up on every block reads as
- * generated; the page should simply be there. Off: renders at once.
- */
+/** Was an entrance animation. The approved design has none: the content is simply there. The wrapper keeps layouts unchanged. */
 export function Reveal({ children, className, as = "div", "aria-label": ariaLabel }: RevealProps) {
-  const { fades } = useMotion();
-  const Tag = m[as];
-  if (!fades) return <Tag className={className} aria-label={ariaLabel}>{children}</Tag>;
+  const Tag = as;
   return (
-    <Tag className={className} aria-label={ariaLabel} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: dur.base, ease }}>
+    <Tag className={className} aria-label={ariaLabel}>
       {children}
     </Tag>
   );

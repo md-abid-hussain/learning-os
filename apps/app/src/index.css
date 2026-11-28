@@ -7,61 +7,64 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Tokens: docs/redesign/design-direction.md §3 to §5 and the Nov 28 redesign (§12). Keep in step with src/tokens.ts (tokens.test.ts checks). */
+/* Tokens: docs/redesign/design-approved.md §1 and §2 (approved Nov 28). Keep in step with src/tokens.ts (tokens.test.ts checks). */
 :root {
-  --paper: #F5F6F8;
+  --paper: #F6F6F7;
   --surface: #FFFFFF;
-  --surface-2: #ECEEF2;
-  --ink: #161A2B;
-  --ink-2: #535B70;
-  --line: #DEE1E8;
-  /* The highlighter: the one bold colour. A fill under ink text (active, selected, cited), never a text colour. */
+  --surface-2: #F1F2F4;
+  --ink: #18191D;
+  --ink-2: #5F636C;
+  --line: #E3E4E8;
+  /* Saved highlights in lessons only: a reading aid, never an interface accent (design-approved.md). */
   --mark: #FFE45C;
   --mark-soft: #FFF5BF;
-  --device: #0F766E;
-  --device-soft: #D9F2EE;
-  --cloud: #4338CA;
-  --cloud-soft: #E4E6FB;
+  --device: #0E7A69;
+  --device-soft: #E2F3EF;
+  --cloud: #4C44E0;
+  --cloud-soft: #EDECFD;
   --signal: linear-gradient(100deg, #14B8A6, #6366F1);
   --signal-ink: linear-gradient(100deg, #0F766E, #4338CA);
-  --success: #15803D;
-  --warn: #B45309;
+  --success: #137A3A;
+  --success-soft: #E5F5EA;
+  --warn: #A35207;
+  --warn-soft: #FCF1E3;
   --danger: #B42318;
-  --offline: #4B5463;
-  --offline-soft: #ECEEF2;
-  --shadow-1: 0 1px 0 rgb(22 26 43 / 0.04);
-  --shadow-2: 0 16px 48px rgb(22 26 43 / 0.14), 0 2px 6px rgb(22 26 43 / 0.06);
+  --offline: #5F636C;
+  --offline-soft: #F1F2F4;
+  --shadow-1: 0 0 #0000;
+  --shadow-2: 0 12px 32px rgb(16 17 20 / 0.12), 0 1px 3px rgb(16 17 20 / 0.08);
   --dur-fast: 120ms;
   --dur-base: 200ms;
   --dur-slow: 320ms;
   --dur-hero: 600ms;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --rail-w: 88px;
-  --topbar-h: 64px;
+  --rail-w: 248px;
+  --topbar-h: 52px;
 }
 .dark {
-  --paper: #0E1018;
-  --surface: #161926;
-  --surface-2: #1F2333;
-  --ink: #E9EBF2;
-  --ink-2: #A3A9BC;
-  --line: #2B3044;
+  --paper: #0A0A0C;
+  --surface: #121316;
+  --surface-2: #1A1B1F;
+  --ink: #ECEDEF;
+  --ink-2: #9B9FA8;
+  --line: #24252B;
   --mark: #F2D64B;
   --mark-soft: #3A3417;
-  --device: #2DD4BF;
-  --device-soft: #0F2E2B;
-  --cloud: #A5B4FC;
-  --cloud-soft: #1E2250;
+  --device: #3CCFB2;
+  --device-soft: #0E2924;
+  --cloud: #A3A2FF;
+  --cloud-soft: #1E1D3B;
   --signal-ink: linear-gradient(100deg, #2DD4BF, #A5B4FC);
-  --success: #4ADE80;
-  --warn: #FBBF24;
+  --success: #57D68A;
+  --success-soft: #10281A;
+  --warn: #F2B25C;
+  --warn-soft: #2E2312;
   --danger: #F87171;
-  --offline: #A8B0C0;
-  --offline-soft: #1F2333;
-  --shadow-1: 0 1px 0 rgb(0 0 0 / 0.3);
-  --shadow-2: 0 12px 40px rgb(0 0 0 / 0.5);
+  --offline: #9B9FA8;
+  --offline-soft: #1A1B1F;
+  --shadow-1: 0 0 #0000;
+  --shadow-2: 0 16px 40px rgb(0 0 0 / 0.55), 0 0 0 1px #24252B;
 }
-@media (min-width: 1280px) { :root { --rail-w: 240px; } }
 
 @theme inline {
   --color-paper: var(--paper);
@@ -79,6 +82,8 @@
   --color-danger: var(--danger);
   --color-offline: var(--offline);
   --color-offline-soft: var(--offline-soft);
+  --color-success-soft: var(--success-soft);
+  --color-warn-soft: var(--warn-soft);
   --color-mark: var(--mark);
   --color-mark-soft: var(--mark-soft);
   /* shadcn semantic names map onto the Ink and Signal tokens, so shadcn components inherit the look */
@@ -89,7 +94,7 @@
   --color-popover: var(--surface);
   --color-popover-foreground: var(--ink);
   --color-primary: var(--ink);
-  --color-primary-foreground: var(--paper);
+  --color-primary-foreground: var(--surface);
   --color-secondary: var(--surface-2);
   --color-secondary-foreground: var(--ink);
   --color-muted: var(--surface-2);
@@ -110,27 +115,27 @@
 
   --radius-control: 8px;
   --radius-card: 12px;
-  --radius-sheet: 16px;
+  --radius-sheet: 12px;
   --shadow-float: var(--shadow-2);
   --shadow-card: var(--shadow-1);
 
   /* Type scale (redesign §12): a 1.25 modular scale from 16 px. Page titles are 30 px, not 56. */
   --text-caption: 12px;
   --text-caption--line-height: 16px;
-  --text-small: 14px;
-  --text-small--line-height: 20px;
-  --text-body: 16px;
-  --text-body--line-height: 24px;
+  --text-small: 13px;
+  --text-small--line-height: 18px;
+  --text-body: 14px;
+  --text-body--line-height: 20px;
   --text-mono: 13px;
   --text-mono--line-height: 20px;
   --text-reading: 17px;
   --text-reading--line-height: 28px;
-  --text-h3: 20px;
-  --text-h3--line-height: 26px;
-  --text-h2: 24px;
-  --text-h2--line-height: 30px;
-  --text-h1: 30px;
-  --text-h1--line-height: 36px;
+  --text-h3: 15px;
+  --text-h3--line-height: 20px;
+  --text-h2: 18px;
+  --text-h2--line-height: 26px;
+  --text-h1: 24px;
+  --text-h1--line-height: 32px;
 }
 
 @layer base {
@@ -143,8 +148,8 @@
     background: var(--paper);
     color: var(--ink);
     font-family: var(--font-sans);
-    font-size: 16px;
-    line-height: 24px;
+    font-size: 14px;
+    line-height: 20px;
     -webkit-font-smoothing: antialiased;
   }
   :focus-visible {
@@ -152,7 +157,7 @@
     outline-offset: 2px;
     border-radius: 6px;
   }
-  ::selection { background: var(--mark); color: #161A2B; }
+  ::selection { background: var(--cloud-soft); color: var(--ink); }
   /* `font-serif` is the heading style now: semibold Geist with tight tracking. An explicit weight utility still wins. */
   .font-serif { font-weight: 600; letter-spacing: -0.02em; }
   .font-reading { font-feature-settings: "kern", "liga", "onum" 0; }
@@ -206,10 +211,7 @@ html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-
   to { opacity: 1; transform: none; }
 }
 
-/* The page scrollbar is always there. When a menu, sheet or dialog locks scroll the scrollbar would disappear and the whole page would jump sideways; with the track always drawn nothing moves. */
-html {
-  overflow-y: scroll;
-}
+/* The app scrolls inside its panel (design-approved.md §3), so the page itself has no scrollbar to lose when a dialog locks scroll. */
 html body[data-scroll-locked] {
   padding-right: 0 !important;
   margin-right: 0 !important;
