@@ -1,37 +1,21 @@
-import type { ComponentProps, CSSProperties } from "react";
-import Vendor from "./vendor/SpotlightCard";
-import { useMotion } from "@/lib/motion";
-import { useTheme } from "@/lib/theme";
+import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils";
 
 /**
- * Card with a pointer-following spotlight (React Bits SpotlightCard). Full motion: the spotlight. Reduced and off: a plain
- * token-styled card. Same box either way, so layout never changes with the Motion setting.
+ * A card: one bordered surface, no glow (Nov 28 redesign §12: the pointer spotlight and soft-shadow card kit read as a
+ * template). The name stays so screens need no change. A card that holds a link shows a quiet border change on hover; a
+ * card that is only content does not move at all.
  */
 export function SpotlightCard({ className, children, ...props }: ComponentProps<"div">) {
-  const { full } = useMotion();
-  const { theme } = useTheme();
-  if (!full) {
-    return (
-      <div className={cn("rounded-card border border-line bg-surface p-6 shadow-card sm:p-7", className)} {...props}>
-        {children}
-      </div>
-    );
-  }
   return (
-    <Vendor
-      theme={theme}
-      className={cn("!rounded-card !p-6 sm:!p-7", className)}
-      style={
-        {
-          "--spotlight-card-surface": "var(--surface)",
-          "--spotlight-card-border": "var(--line)",
-          "--spotlight-card-shadow": "var(--shadow-1)",
-        } as CSSProperties
-      }
+    <div
+      className={cn(
+        "relative rounded-card border border-line bg-surface p-5 transition-colors duration-150 has-[a]:hover:border-ink-2/45 sm:p-6",
+        className,
+      )}
       {...props}
     >
       {children}
-    </Vendor>
+    </div>
   );
 }

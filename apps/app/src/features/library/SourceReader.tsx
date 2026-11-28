@@ -5,8 +5,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { Markdown } from "@/components/content/Markdown";
 import { StoredSearchSuggestions } from "@/components/SearchSuggestions";
-import { Button } from "@/components/ui/button";
-import { Chip } from "@/components/ui/chip";
+import { Pill } from "@/agent/ui/parts";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { db } from "@/data/db";
@@ -42,15 +41,15 @@ export function SourceReader({ sourceId, onOpenChange }: { sourceId: string | nu
           <>
             <div className="flex flex-col gap-1.5 pr-8">
               <div className="flex flex-wrap items-center gap-2">
-                <Chip tone="outline">{KIND_LABEL[source.kind]}</Chip>
-                {source.status === "ready" ? <Chip tone="device">{source.passageCount} passages</Chip> : <Chip tone="outline">{source.status === "failed" ? "Not read" : "Reading…"}</Chip>}
+                <Pill tone="none">{KIND_LABEL[source.kind]}</Pill>
+                {source.status === "ready" ? <Pill tone="ready">{source.passageCount} passages</Pill> : <Pill tone={source.status === "failed" ? "stopped" : "building"}>{source.status === "failed" ? "Not read" : "Reading"}</Pill>}
               </div>
               <SheetTitle className="text-h3">{source.title}</SheetTitle>
               <SheetDescription className="flex flex-wrap items-center gap-x-3 text-caption text-ink-2">
                 <span>Added {new Date(source.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</span>
                 {source.url && (
                   <>
-                    <a href={source.url} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 text-cloud hover:underline">
+                    <a href={source.url} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 text-ink-2 hover:text-ink hover:underline">
                       {isSearchRedirect(source.url) ? "Open page" : hostOf(source.url)}
                       <ExternalLink aria-hidden="true" className="size-3" />
                     </a>
@@ -63,7 +62,7 @@ export function SourceReader({ sourceId, onOpenChange }: { sourceId: string | nu
             {source.keyTerms.length > 0 && (
               <ul className="flex flex-wrap gap-1.5" aria-label="Key terms">
                 {source.keyTerms.map((t) => (
-                  <li key={t} className="rounded-full bg-surface-2 px-2.5 py-0.5 text-caption">
+                  <li key={t} className="inline-flex h-[22px] items-center rounded-[6px] bg-surface-2 px-2 text-caption">
                     {t}
                   </li>
                 ))}
@@ -75,7 +74,7 @@ export function SourceReader({ sourceId, onOpenChange }: { sourceId: string | nu
                 {usedIn!.map((c, i) => (
                   <span key={c.id}>
                     {i > 0 && ", "}
-                    <Link to={`/course/${c.id}`} className="text-cloud hover:underline">
+                    <Link to={`/course/${c.id}`} className="text-ink underline underline-offset-2">
                       {c.title}
                     </Link>
                   </span>
@@ -86,9 +85,9 @@ export function SourceReader({ sourceId, onOpenChange }: { sourceId: string | nu
 
             <div className="flex flex-wrap gap-2">
               {(source.kind === "url" || source.kind === "search") && (
-                <Button
-                  size="sm"
-                  variant="outline"
+                <button
+                  type="button"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-[8px] border border-line bg-surface px-3 text-small font-medium hover:bg-surface-2 disabled:opacity-50"
                   disabled={rereading || source.status === "pending"}
                   onClick={async () => {
                     setRereading(true);
@@ -100,24 +99,23 @@ export function SourceReader({ sourceId, onOpenChange }: { sourceId: string | nu
                   }}
                 >
                   <RefreshCw aria-hidden="true" className="size-4" /> Re-read
-                </Button>
+                </button>
               )}
-              <Button size="sm" variant="ghost" className="text-danger" onClick={() => setConfirming(true)}>
+              <button type="button" className="inline-flex h-8 items-center gap-1.5 rounded-[8px] px-3 text-small font-medium text-danger hover:bg-surface-2" onClick={() => setConfirming(true)}>
                 <Trash2 aria-hidden="true" className="size-4" /> Delete
-              </Button>
+              </button>
             </div>
 
             <section aria-label="Stored text" className="flex flex-col gap-2 border-t border-line pt-4">
-              <h3 className="text-small font-medium">What was stored</h3>
+              <h3 className="text-h3">What was stored</h3>
               {text ? (
                 <>
-                  <div className={cn("relative text-small leading-6", !all && long && "max-h-[420px] overflow-hidden")}>
+                  <div className={cn(!all && long && "max-h-[420px] overflow-hidden")}>
                     <Markdown>{all || !long ? text : text.slice(0, PREVIEW_CHARS)}</Markdown>
-                    {!all && long && <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-surface" />}
                   </div>
                   {long && (
-                    <button type="button" onClick={() => setAll(!all)} className="inline-flex h-8 items-center gap-1 self-start rounded-full px-2 -mx-2 text-small text-ink-2 hover:bg-surface-2 hover:text-ink pointer-coarse:h-11">
-                      {all ? "Show less" : `Show all (${Math.round(text.length / 1000)}k characters)`}
+                    <button type="button" onClick={() => setAll(!all)} className="-mx-2 inline-flex h-8 items-center gap-1 self-start rounded-[8px] px-2 text-small font-medium text-ink-2 hover:bg-surface-2 hover:text-ink">
+                      {all ? "Show less" : "Show all"}
                       <ChevronDown aria-hidden="true" className={cn("size-3.5", all && "rotate-180")} />
                     </button>
                   )}

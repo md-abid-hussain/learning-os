@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { contrast, dark, light, textPairs, type TokenSet } from "./tokens";
+import { contrast, dark, light, MARK_INK, textPairs, type TokenSet } from "./tokens";
 
 const css = readFileSync(resolve(process.cwd(), "src/index.css"), "utf8");
 
@@ -21,6 +21,15 @@ describe("token contrast (WCAG 2.1 AA, 4.5:1 for text)", () => {
         const ratio = contrast((set as TokenSet)[fg], (set as TokenSet)[bg]);
         expect(ratio, `${name} ${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
       }
+    });
+  }
+});
+
+describe("the highlighter", () => {
+  for (const [name, set] of [["light", light], ["dark", dark]] as const) {
+    it(`${name}: fixed dark ink on the mark, and theme ink on the soft mark, reach 4.5:1`, () => {
+      expect(contrast(MARK_INK, set.mark)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(set.ink, set.markSoft)).toBeGreaterThanOrEqual(4.5);
     });
   }
 });
