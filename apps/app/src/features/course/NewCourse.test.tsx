@@ -167,8 +167,10 @@ describe("the course language", () => {
 
   it("says a syllabus in another language is read in the cloud, before it is read", async () => {
     renderIt();
-    await userEvent.type(screen.getByRole("textbox", { name: "What do you want to learn" }), [HINDI, HINDI, HINDI].join(String.fromCharCode(10)));
-    expect(screen.getByText(/Written in Hindi: read in the cloud/)).toBeTruthy();
+    // Pasted, not typed: typing ~230 characters one key at a time made this test time out on a loaded machine.
+    await userEvent.click(screen.getByRole("textbox", { name: "What do you want to learn" }));
+    await userEvent.paste([HINDI, HINDI, HINDI].join(String.fromCharCode(10)));
+    expect(await screen.findByText(/Written in Hindi: read in the cloud/)).toBeTruthy();
   });
 });
 

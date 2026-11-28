@@ -33,6 +33,8 @@ Write tests with the code. Logic that merges, orders or replays data gets proper
 
 `pnpm install --frozen-lockfile`, `pnpm test`, `pnpm typecheck`, plus `pnpm build` if `apps/app` changed and `pnpm run test:rules` if `firestore.rules`, `tests/rules` or `packages/schema/src/docs.ts` changed.
 
+While GitHub Actions cannot start jobs (account billing, since Nov 28), the owner has asked for CI to run locally: `bash scripts/ci-local.sh` runs every step of `.github/workflows/app.yml` plus the full gate. Run it on the exact merged-with-main commit you will merge, paste its summary into the pull request, and treat `RESULT: PASS` as the passing check in section 4.
+
 ### 3. Review only what is risky, once, then fix
 
 Reviews are the most expensive part of a session. Most pull requests do not need one.
