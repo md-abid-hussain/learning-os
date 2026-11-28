@@ -12,7 +12,8 @@ const kernelRun = vi.fn();
 const agentReply = vi.fn(async (_threadId: string) => undefined as unknown);
 vi.mock("@/agent/ask", () => ({ askAgent: vi.fn(async (o: { threadId: string }) => (await agentReply(o.threadId), { threadId: o.threadId })) }));
 const catalogMatch = vi.fn(async (topics: { title: string }[]) => topics.map((t) => (t.title === "PCB" ? { key: "operating-systems~pcb~beginner~en", title: "PCB", exact: true } : null)));
-vi.mock("@/catalog/index", () => ({ getCatalog: () => ({ match: catalogMatch }) }));
+const catalogGetMany = vi.fn(async (_keys: string[]) => new Map<string, unknown>());
+vi.mock("@/catalog/index", () => ({ getCatalog: () => ({ match: catalogMatch, getMany: catalogGetMany }) }));
 vi.mock("@/jobs/runtime", () => ({ getJobs: () => ({ enqueue }) }));
 vi.mock("@/kernel/runtime", () => ({
   trackedKernel: () => ({ run: kernelRun }),
@@ -66,7 +67,9 @@ beforeEach(async () => {
   enqueue.mockClear();
   kernelRun.mockReset();
   agentReply.mockReset();
-  await Promise.all([db.courses.clear(), db.kv.clear(), db.threads.clear(), db.messages.clear()]);
+  catalogGetMany.mockReset();
+  catalogGetMany.mockResolvedValue(new Map());
+  await Promise.all([db.courses.clear(), db.kv.clear(), db.threads.clear(), db.messages.clear(), db.packs.clear()]);
 });
 
 describe("syllabus to course", () => {
@@ -287,5 +290,22 @@ describe("the topic picker", () => {
       { id: "t1", title: "PCB", known: true, catalogKey: "operating-systems~pcb~beginner~en" },
       { id: expect.stringMatching(/^t-new-/), title: "Threads", included: false },
     ]);
+  });
+
+  it("a unit whose picked topics are all ready is copied from the catalog at once; only the others are built", async () => {
+    const section = { explanations: { simple: "a", standard: "b", deep: "c" }, questions: [{ type: "mcq", stem: "What is a PCB?", options: ["A", "B"], answer: "A", hintLadder: [] }], workedExamples: [], keyPoints: [] };
+    catalogGetMany.mockResolvedValue(new Map([["operating-systems~pcb~beginner~en", { key: "operating-systems~pcb~beginner~en", title: "PCB", model: "m", origin: "brief", body: { title: "PCB", summary: "The process control block.", section } }]]));
+    renderIt();
+    await userEvent.type(screen.getByRole("textbox"), "Operating Systems weeks 1-4 processes scheduling" + String.fromCharCode(10) + "Databases SQL");
+    await readAsSyllabus();
+    await screen.findByText(/Found 2 courses/);
+    await userEvent.click(screen.getByRole("button", { name: "Looks right" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add and build" }));
+    await waitFor(() => expect(enqueue).toHaveBeenCalledTimes(2));
+    expect(enqueue.mock.calls.map((c) => (c[0] as { params: { unitId: string } }).params.unitId)).toEqual(["u-scheduling", "u-sql"]);
+    const course = (await db.courses.get("c-operating-systems"))!.course!;
+    expect(course.units[0]).toMatchObject({ status: "ready", packId: expect.any(String) });
+    const pack = await db.packs.get(course.units[0]!.packId!);
+    expect((pack!.pack as { concepts: { title: string }[] }).concepts.map((c) => c.title)).toEqual(["PCB"]);
   });
 });
