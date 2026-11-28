@@ -26,7 +26,7 @@ export function Component() {
   const tab: TabId = TABS.find((t) => t.id === params.get("tab"))?.id ?? "usage";
   const current = TABS.find((t) => t.id === tab)!;
   return (
-    <div className="touch-44 flex flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-2">
         <Link to="/settings" className="inline-flex w-fit items-center gap-1 text-small text-ink-2 hover:text-ink">
           <ChevronLeft aria-hidden="true" className="size-4" /> Settings
@@ -35,9 +35,9 @@ export function Component() {
         <p className="text-body text-ink-2">{current.blurb}</p>
         <RouteLegend />
       </header>
-      <div role="tablist" aria-label="Device and cloud" className="flex flex-wrap gap-1.5">
+      <div role="tablist" aria-label="Device and cloud" className="inline-flex w-fit flex-wrap rounded-[8px] bg-surface-2 p-0.5">
         {TABS.map((t) => (
-          <button key={t.id} id={`dc-tab-${t.id}`} type="button" role="tab" aria-selected={tab === t.id} aria-controls="dc-panel" tabIndex={tab === t.id ? 0 : -1} onClick={() => setParams({ tab: t.id }, { replace: true })} className={cn("h-10 rounded-full px-4 text-small font-medium transition-colors", tab === t.id ? "bg-ink text-paper" : "border border-line hover:bg-surface-2")}>
+          <button key={t.id} id={`dc-tab-${t.id}`} type="button" role="tab" aria-selected={tab === t.id} aria-controls="dc-panel" tabIndex={tab === t.id ? 0 : -1} onClick={() => setParams({ tab: t.id }, { replace: true })} className={cn("h-7 whitespace-nowrap rounded-[6px] px-3 text-small font-medium", tab === t.id ? "bg-surface text-ink shadow-[0_1px_2px_rgb(16_17_20/.08)]" : "text-ink-2 hover:text-ink")}>
             {t.label}
           </button>
         ))}

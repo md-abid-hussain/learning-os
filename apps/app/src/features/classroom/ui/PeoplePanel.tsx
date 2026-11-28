@@ -26,16 +26,16 @@ export function PeoplePanel({ cls }: { cls: ClassView }) {
     }
   }
 
-  if (load.status === "loading") return <div className="h-11 animate-pulse rounded-card bg-surface-2" aria-hidden />;
+  if (load.status === "loading") return <div className="h-11 animate-pulse rounded-[12px] bg-surface-2" aria-hidden />;
   if (load.status === "error") return <p className="text-small text-ink-2">The people couldn't be read. Try again when you're online.</p>;
   const learners = load.value.filter((m) => m.role === "learner").length;
   return (
     <section aria-labelledby="people-h" className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 id="people-h" className="font-serif text-h3">People</h2>
-        <Chip tone="neutral">{load.value.length} · {learners} {learners === 1 ? "learner" : "learners"}</Chip>
+        <h2 id="people-h" className="text-h3">People</h2>
+        <Chip tone="neutral">{load.value.length} people, {learners} {learners === 1 ? "learner" : "learners"}</Chip>
       </div>
-      <ul className="divide-y divide-line rounded-card border border-line bg-surface">
+      <ul className="divide-y divide-line rounded-[12px] border border-line bg-surface">
         {load.value.map((m) => (
           <li key={m.uid} className="flex items-center justify-between gap-2 px-4 py-2.5">
             <div className="min-w-0">

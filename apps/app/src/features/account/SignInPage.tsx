@@ -1,7 +1,6 @@
 import { Mail } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { Reveal } from "@/components/fx";
 import { Button } from "@/components/ui/button";
 import { AuthError, useAuth } from "@/auth/AuthProvider";
 import { AUTH_WORDS } from "@/auth/errors";
@@ -86,7 +85,7 @@ export function Component() {
       </Button>
 
       {sent ? (
-        <div role="status" className="flex max-w-[420px] flex-col gap-2 rounded-card border border-line p-4">
+        <div role="status" className="flex max-w-[420px] flex-col gap-2 rounded-[12px] border border-line p-4">
           <div className="font-medium">Check your email</div>
           <p className="text-small text-ink-2">We sent a sign-in link to {sent}. Open it on this device.</p>
           <Button variant="ghost" size="sm" className="self-start" onClick={() => setSent(null)}>
@@ -126,9 +125,9 @@ export function Component() {
 
 function Shellless({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <Reveal className="flex flex-col gap-5 pt-4">
-      <h1 className="font-serif text-h2 sm:text-h1">{title}</h1>
+    <div className="flex flex-col gap-5 pt-4">
+      <h1 className="text-h1">{title}</h1>
       {children}
-    </Reveal>
+    </div>
   );
 }
