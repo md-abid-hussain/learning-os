@@ -11,7 +11,6 @@ import type { Membership } from "./groups";
 const ROLES = new Set<Role>(["owner", "admin", "teacher", "learner"]);
 const TYPES = new Set(["personal", "group", "org"]);
 
-const workspaceKey = (uid: string) => `learning-os:workspace:${uid}`;
 const groupsKey = (uid: string) => `learning-os:groups:${uid}`;
 
 function readJson(key: string): unknown {
@@ -37,23 +36,6 @@ function isSummary(value: unknown): value is WorkspaceSummary {
     TYPES.has(row.type) &&
     ROLES.has(row.role)
   );
-}
-
-/** The Personal workspace this browser last opened for this person, or nothing if the cache is missing or for someone else. */
-export function readRememberedPersonal(uid: string): WorkspaceSummary | null {
-  const row = readJson(workspaceKey(uid));
-  if (!isSummary(row) || row.type !== "personal" || row.id !== personalWorkspaceId(uid)) return null;
-  return { id: row.id, name: row.name, type: row.type, role: row.role };
-}
-
-export function rememberPersonal(uid: string, workspace: WorkspaceSummary) {
-  if (workspace.type !== "personal" || workspace.id !== personalWorkspaceId(uid)) return;
-  storage.set(workspaceKey(uid), JSON.stringify({ id: workspace.id, name: workspace.name, type: workspace.type, role: workspace.role }));
-}
-
-/** A denied open must not come back from this browser on the next attempt. */
-export function forgetPersonal(uid: string) {
-  storage.remove(workspaceKey(uid));
 }
 
 /** Group memberships last read for this person. `null` means this browser has never stored a list for them. */

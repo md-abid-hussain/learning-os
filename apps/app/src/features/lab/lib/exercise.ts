@@ -13,7 +13,6 @@ import { VisualAnswerSchema, visualTask } from "@/features/tutor/lib/turn";
  */
 
 export const LAB_KINDS = ["code", "sim", "plot", "geometry"] as const;
-export type LabKind = (typeof LAB_KINDS)[number];
 
 export const ExerciseSchema = z.object({
   kind: z.enum(LAB_KINDS),

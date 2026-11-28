@@ -9,9 +9,6 @@ export type MotionLevel = MotionSetting;
 export const MOTION_SETTINGS: readonly MotionSetting[] = ["full", "reduced", "off"];
 export const MOTION_STORAGE_KEY = "los.motion";
 
-/** Spring and durations from docs/redesign/design-direction.md §5. */
-export const spring = { type: "spring", stiffness: 260, damping: 26 } as const;
-export const ease = [0.2, 0.8, 0.2, 1] as const;
 export const dur = { fast: 0.12, base: 0.2, slow: 0.32, hero: 0.6 } as const;
 
 /**

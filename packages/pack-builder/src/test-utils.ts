@@ -5,7 +5,6 @@ import { createFakeAdapter, testEnv, type FakeAdapter, type FakeReply } from "@l
 import type { Env, GenerateRequest } from "@learning-os/kernel";
 import { parseProfiles, type SubjectProfile } from "./profiles";
 import { parsePromptSet, type PromptSet } from "./prompts";
-import { parseDevicePrompts, type DevicePromptSet } from "./device";
 import type { SourceInput } from "./types";
 
 const root = (path: string) => fileURLToPath(new URL(`../../../${path}`, import.meta.url));
@@ -21,10 +20,6 @@ export function loadPrompts(): PromptSet {
     verify: json("prompts/pack-builder/verify.json"),
     detect: json("prompts/pack-builder/detect.json"),
   });
-}
-
-export function loadDevicePrompts(): DevicePromptSet {
-  return parseDevicePrompts(Object.fromEntries(["common", "outline", "explain", "questions", "hints"].map((key) => [key, json(`prompts/pack-builder/device/${key}.json`)])));
 }
 
 export function loadProfiles(): Record<string, SubjectProfile> {
@@ -50,6 +45,8 @@ export interface FixtureOptions {
   numericAnswer?: string;
   /** The key points the section request returns for a concept. */
   keyPoints?: (title: string) => string[];
+  /** The search terms the section request returns for a concept (questions it answers, other names). */
+  searchTerms?: (title: string) => { questionsAnswered?: string[]; alsoCalled?: string[] };
   /** An error to throw for any request, by request number across the build. */
   fail?: (request: number, req: GenerateRequest) => Error | undefined;
   /** The visual plan the outline returns for a concept (default: a diagram for each, as before the plan existed). */
@@ -111,6 +108,7 @@ export function fixtureReply(options: FixtureOptions = {}) {
           ],
           workedExamples: [{ problem: `Work out ${title} for 2 and 5.`, steps: ["Multiply 2 by 5.", "The result is 10."] }],
           keyPoints: options.keyPoints ? options.keyPoints(title) : [`What ${title} means`, `How ${title} is measured`, `Why ${title} matters in practice`],
+          ...(options.searchTerms ? options.searchTerms(title) : { questionsAnswered: [`What is ${title} for?`, `How do I work out ${title}?`, `Why does ${title} change?`], alsoCalled: [`${title} rate`] }),
         });
       }
       if (system.includes("draw one diagram")) {

@@ -14,12 +14,6 @@ vi.mock("@/features/route/useRoute", () => ({ useRoute: () => ({ allowance: { us
 const trace = (i: number): StoredTrace =>
   ({ taskId: `t${i}`, kind: "hint", target: "device", plannedTarget: "device", startedAt: Date.now() - 1000, firstChunkMs: 800, latencyMs: 1500, inTokensEst: 100, outTokensEst: 50, metered: true, reason: "local-model-ready" }) as unknown as StoredTrace;
 
-// The count-up and spotlight effects need browser APIs jsdom lacks; the numbers are what is under test.
-vi.mock("@/components/fx", () => ({
-  CountUp: ({ value, suffix }: { value: number; suffix?: string }) => <span>{value}{suffix}</span>,
-  SpotlightCard: ({ children, className }: { children: React.ReactNode; className?: string }) => <div className={className}>{children}</div>,
-}));
-
 const Wrap = ({ children }: { children: React.ReactNode }) => <MemoryRouter>{children}</MemoryRouter>;
 
 async function load() {

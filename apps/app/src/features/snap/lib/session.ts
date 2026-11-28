@@ -304,5 +304,3 @@ export function createSnapSession(deps: SessionDeps) {
     discard,
   };
 }
-
-export type SnapSession = ReturnType<typeof createSnapSession>;

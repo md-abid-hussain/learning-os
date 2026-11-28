@@ -12,6 +12,5 @@ export { mergeOutline } from "./outline";
 export { assemblePack } from "./assemble";
 export { previousFromPack, slug, canonicalJson, sha256Hex } from "./ids";
 export { parseNumber, numbersMatch, lastCodeNumber, reconcileWithSandbox } from "./numeric";
-export * from "./device";
 export * from "./concepts";
 export * from "./visuals";

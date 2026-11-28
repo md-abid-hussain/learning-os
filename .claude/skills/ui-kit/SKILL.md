@@ -32,19 +32,16 @@ The highlighter `bg-mark` / `bg-mark-soft` is the one bold colour: a fill under 
 |---|---|
 | Button, chip, sheet, route chip | `components/ui/` (`Button`, `Chip`, `Sheet*`, `RouteChip`) |
 | Dialog, tabs, command, popover, table, form, toast | shadcn: `npx shadcn@latest add <name>` (or the shadcn MCP), then restyle to tokens |
-| Enter animation | `<Reveal>`: a plain fade, no rise, no stagger |
-| Hero word | Not used (redesign §12: one accented word is a template tell) |
-| Numbers that change (mastery, allowance, countdown) | `<CountUp value>` (React Bits CountUp) |
-| Card | `<SpotlightCard>`: a plain bordered surface now, no glow (give it flex and gap classes directly) |
-| Omnibar input | `<OmnibarInput>` (Aceternity Placeholders and Vanish Input) |
-| Primary call to action | `<Button>` (ink). `HoverBorderGradient` is not used |
-| Work in progress label | `<ShinyText>` (React Bits) |
-| Hero background | None. `AuroraBackdrop` is not used (gradient washes are a template tell) |
+| Enter animation | None: the approved design has no entrance animations (design-approved.md §6) |
+| Numbers that change (mastery, allowance, countdown) | Plain text with `tabular-nums`, no count-up |
+| Card | A bordered surface: `rounded-[12px] border border-line bg-surface` with flex and gap classes |
+| Primary call to action | `<Button>` (ink) |
+| Hero background, hero word, glows, gradient borders | None (template tells, design-approved.md) |
 | Streamed answer text | `<StreamText text>` inside `aria-live="polite"` |
 | Thinking state | `<ShimmerLines>` (not a spinner) |
-| Route beam | `<PulseBeam active tone>` (P8 composes the control) |
+| Where an answer ran | `RouteControl` in the top bar and `ResultChip` on the answer (`features/route`) |
 
-Open `/dev/kit` in `pnpm --filter @learning-os/app dev` (development only) to see all of them and switch Motion.
+The copied React Bits and Aceternity effects and the `/dev/kit` page were removed on Nov 28, 2026: nothing in the product used them.
 
 ## Motion rules
 

@@ -35,7 +35,6 @@ export const ExternalMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("inbox.get"), id: z.string().min(1).max(80) }),
   z.object({ type: z.literal("inbox.ack"), id: z.string().min(1).max(80) }),
 ]);
-export type ExternalMessage = z.infer<typeof ExternalMessageSchema>;
 
 export type ExternalReply =
   | { ok: true; items: CaptureMeta[] }
