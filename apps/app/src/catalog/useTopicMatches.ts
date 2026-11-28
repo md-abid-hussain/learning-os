@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { CatalogLevel } from "@learning-os/schema";
 import { baseLanguage } from "@/lib/language";
 import { getCatalog } from "./index";
+import { matchAcross } from "./match";
 import type { TopicMatch } from "./match";
 
 export interface MatchableCourse {
@@ -12,8 +13,13 @@ export interface MatchableCourse {
   units: readonly { id: string; topics: readonly { id: string; title: string }[] }[];
 }
 
-/** The catalog's subject for a course: its subject in a few words, else its title. */
-export const courseSubject = (c: Pick<MatchableCourse, "title" | "subject">): string => c.subject?.trim() || c.title;
+/**
+ * The subjects a course's topics are looked up under: its title first (the same syllabus gives the same title, so the same
+ * course is found for every learner), then its subject in a few words (from the model, which groups differently titled
+ * courses but can vary). Topics are published under the first.
+ */
+export const courseSubjects = (c: Pick<MatchableCourse, "title" | "subject">): string[] => [...new Set([c.title.trim(), c.subject?.trim()].filter((s): s is string => Boolean(s)))];
+export const courseSubject = (c: Pick<MatchableCourse, "title" | "subject">): string => courseSubjects(c)[0] ?? c.title;
 
 /** The key a unit topic's match is kept under. */
 export const topicRef = (unitId: string, topicId: string): string => `${unitId}/${topicId}`;
@@ -29,7 +35,8 @@ export interface TopicMatches {
 
 /** Which of a course's topics are in the shared catalog, asked again (debounced) when the titles, subject, level or language change. */
 export function useTopicMatches(course: MatchableCourse): TopicMatches {
-  const subject = courseSubject(course);
+  const subjects = courseSubjects(course);
+  const subject = subjects.join("|");
   const level = course.level ?? "beginner";
   const language = baseLanguage(course.language || "en");
   const refs = useMemo(() => course.units.flatMap((u) => u.topics.map((t) => ({ ref: topicRef(u.id, t.id), title: t.title.trim() }))).filter((r) => r.title), [course.units]);
@@ -41,8 +48,7 @@ export function useTopicMatches(course: MatchableCourse): TopicMatches {
     if (!store) return;
     let live = true;
     const timer = setTimeout(() => {
-      void store
-        .match(refs.map((r) => ({ subject, title: r.title, level, language })))
+      void matchAcross(store, subjects, refs.map((r) => ({ title: r.title, level, language })))
         .then((found) => {
           if (!live) return;
           const matches = new Map<string, TopicMatch>();

@@ -7,7 +7,7 @@ import { db } from "@/data/db";
 
 vi.mock("@/kernel/runtime", () => ({ getKernel: () => null, getModelRoutes: () => null, runTask: vi.fn() }));
 
-import { createUnitBuildHandler, discardUnitBuild, markUnitStopped, packIdFor, savePartialPack, unitOrigin } from "./build";
+import { createUnitBuildHandler, discardUnitBuild, markUnitStopped, packIdFor, savePartialPack, unitOrigin, writeBrief, courseSubject, courseLevel } from "./build";
 import { readUnitStates } from "./useUnitStates";
 import { savedBuild } from "./testing";
 import { SyllabusDraftSchema, buildRoadmap, lightSchema, syllabusJsonSchema, syllabusTask, toCourse, toDraftCourses, type SyllabusDraft } from "./syllabus";
@@ -118,6 +118,24 @@ describe("unit.build", () => {
     await createUnitBuildHandler({ brief, createBuilder: () => capturing })(ctx({ courseId: "c-operating-systems", unitId: "u-processes" }));
     expect(origins).toEqual(["brief"]);
     expect(unitOrigin({ buildPrefs: { where: "cloud", auto: true, enrichWithWeb: true } })).toBe("web");
+  });
+
+  it("builds only the picked topics, and keys the build by the course's subject and level (topic picker, catalog)", async () => {
+    await updateUnit("c-operating-systems", "u-scheduling", { topics: [{ id: "t-fcfs", title: "FCFS" }, { id: "t-rr", title: "Round robin", included: false }, { id: "t-sjf", title: "SJF", known: true }, { id: "t-mlq", title: "Multilevel queues", catalogKey: "os~mlq~beginner~en" }] });
+    const row = (await db.courses.get("c-operating-systems"))!;
+    await db.courses.put({ ...row, course: { ...row.course!, subject: "Operating systems", level: "intermediate" } });
+    const seen: { options: Record<string, unknown> }[] = [];
+    const capturing = { ...fakeBuilder(outcome({ built: { pack, checksum: "c" } })), start: async (req: { options: Record<string, unknown> }) => (seen.push(req), outcome({ built: { pack, checksum: "c" } })) } as never as PackBuilder;
+    const { runTask } = await import("@/kernel/runtime");
+    vi.mocked(runTask).mockResolvedValue({ status: "done", text: "x".repeat(500) } as never);
+    await createUnitBuildHandler({ brief: writeBrief, createBuilder: () => capturing })(ctx({ courseId: "c-operating-systems", unitId: "u-scheduling" }));
+    const prompt = JSON.stringify(vi.mocked(runTask).mock.calls.at(-1)![0]);
+    expect(prompt).toContain("FCFS");
+    expect(prompt).not.toContain("Round robin");
+    expect(prompt).not.toContain("SJF");
+    expect(seen[0]!.options).toMatchObject({ subject: "Operating systems", level: "intermediate", topics: [{ title: "FCFS" }, { title: "Multilevel queues", catalogKey: "os~mlq~beginner~en" }] });
+    expect(courseSubject({ title: "OS" })).toBe("OS");
+    expect(courseLevel({})).toBe("beginner");
   });
 
   it("resumes an unfinished build instead of starting over", async () => {
