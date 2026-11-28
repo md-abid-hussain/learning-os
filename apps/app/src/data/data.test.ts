@@ -125,6 +125,13 @@ describe("seed", () => {
     expect(await database.courses.get(courses[0]!.id)).toBeTruthy();
     await database.delete();
   });
+  it("ships only learner-facing samples: no course built from this project's own planning documents", () => {
+    // The bundled files, not a test source: what Home's "Try a sample course" offers.
+    const shipped = listSamples();
+    expect(shipped.map((c) => c.title).sort()).toEqual(["Gettysburg Address", "Linear equations"]);
+    const text = JSON.stringify(parseSeedPacks(import.meta.glob("../../../../samples/**/*.pack.json", { eager: true, import: "default" })).map((p) => p.pack));
+    expect(text).not.toMatch(/Learning OS|single builder|11-day|hackathon|the builder/i);
+  });
   it("keeps a sample when it cannot tell whether it was used", async () => {
     const database = new LearningOsDB("seed-unsure-test");
     const { courses, rows } = planSeed(parseSeedPacks(source), NOW);
