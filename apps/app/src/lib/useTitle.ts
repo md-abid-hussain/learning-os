@@ -1,8 +1,39 @@
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
-/** Sets the document title ("Library · Learning OS") so screen readers and the tab strip follow route changes. */
-export function useTitle(title?: string): void {
+export interface PageTitle {
+  title: string;
+  /** The parent shown before the title in the top bar ("Courses" › "QA Engineer"). */
+  crumb?: string;
+}
+
+let current: PageTitle = { title: "" };
+const listeners = new Set<() => void>();
+
+function publish(next: PageTitle): void {
+  if (next.title === current.title && next.crumb === current.crumb) return;
+  current = next;
+  for (const l of listeners) l();
+}
+
+/**
+ * Sets the document title ("Library · Learning OS") so screen readers and the tab strip follow route changes, and the
+ * title (with an optional crumb) the top bar shows (design-approved.md §3).
+ */
+export function useTitle(title?: string, crumb?: string): void {
   useEffect(() => {
     document.title = title ? `${title} · Learning OS` : "Learning OS";
-  }, [title]);
+    publish({ title: title ?? "", crumb });
+  }, [title, crumb]);
+}
+
+/** The current page's title and crumb, for the top bar. */
+export function usePageTitle(): PageTitle {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    () => current,
+    () => current,
+  );
 }

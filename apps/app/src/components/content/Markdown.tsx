@@ -83,7 +83,7 @@ const COMPONENTS: Components = {
         // A numbered source chip names its source for a screen reader: "Source 1: Heart failure overview", not just "1".
         {...(href.startsWith("#source-") && props.title ? { "aria-label": props.title } : {})}
         {...(external ? { target: "_blank", rel: "noopener noreferrer nofollow" } : {})}
-        className="text-cloud underline underline-offset-2"
+        className="text-ink underline decoration-ink-2/50 underline-offset-2 hover:decoration-ink"
       >
         {children}
       </a>
@@ -122,7 +122,7 @@ export const Markdown = memo(function Markdown({ children, className, inline = f
       {body}
     </span>
   ) : (
-    <div lang={lang} className={cn("break-words", shared)}>
+    <div lang={lang} className={cn("break-words font-reading", shared)}>
       {body}
     </div>
   );
