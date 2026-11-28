@@ -3,7 +3,7 @@ import { runStructured } from "@learning-os/kernel";
 import { z } from "zod";
 import { db, getKv } from "@/data/db";
 import { publishJobWait } from "@/jobs/waits";
-import { getRuntimeState, runTask, trackedKernel } from "@/kernel/runtime";
+import { runTask, trackedKernel } from "@/kernel/runtime";
 import { saveSearchEntry } from "@/components/SearchSuggestions";
 import { cpu } from "@/workers/cpu";
 import { PAGE_DIGEST_RULES, THIN_DIGEST_CHARS } from "@/agent/web";
@@ -124,8 +124,9 @@ const writeDigest: JobHandler = async (ctx) => {
   const sourceId = str(ctx.job.params.sourceId);
   const source = await db.sources.get(sourceId);
   const kernel = trackedKernel();
-  // Background work waits for the device model; without it the source simply has no summary (it is still searchable).
-  if (!source || !kernel || getRuntimeState().device !== "ready") return "skipped";
+  // On the device when its model is ready; without one (a guest's browser, say) the Kernel sends it to the cloud as paced
+  // background work (D1). Offline with no model it is skipped: the source is still searchable without a summary.
+  if (!source || !kernel) return "skipped";
   const passages = await db.passages.where("sourceId").equals(sourceId).limit(6).toArray();
   if (passages.length === 0) return "skipped";
   const schema = z.toJSONSchema(DigestSchema) as Record<string, unknown>;
@@ -135,6 +136,7 @@ const writeDigest: JobHandler = async (ctx) => {
     {
       kind: "source.digest",
       urgency: "background",
+      queueIfOffline: false,
       schema,
       maxOutputTokens: 300,
       signal: ctx.signal,
@@ -149,9 +151,9 @@ const writeDigest: JobHandler = async (ctx) => {
     DigestSchema,
     { escalate: false },
   );
-  if (result.status !== "done") return "queued";
+  if (result.status !== "done") return "skipped";
   await db.sources.update(sourceId, { digest: result.value.digest, keyTerms: result.value.keyTerms });
-  return "ok";
+  return result.runs.at(-1)?.trace.target === "cloud" ? "Summarised in the cloud" : "Summarised on this device";
 };
 
 /** The grounded answer must be long enough to be one: an empty or one-line reply is a failed search, said plainly. */
