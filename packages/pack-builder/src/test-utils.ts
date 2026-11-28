@@ -5,7 +5,6 @@ import { createFakeAdapter, testEnv, type FakeAdapter, type FakeReply } from "@l
 import type { Env, GenerateRequest } from "@learning-os/kernel";
 import { parseProfiles, type SubjectProfile } from "./profiles";
 import { parsePromptSet, type PromptSet } from "./prompts";
-import { parseDevicePrompts, type DevicePromptSet } from "./device";
 import type { SourceInput } from "./types";
 
 const root = (path: string) => fileURLToPath(new URL(`../../../${path}`, import.meta.url));
@@ -21,10 +20,6 @@ export function loadPrompts(): PromptSet {
     verify: json("prompts/pack-builder/verify.json"),
     detect: json("prompts/pack-builder/detect.json"),
   });
-}
-
-export function loadDevicePrompts(): DevicePromptSet {
-  return parseDevicePrompts(Object.fromEntries(["common", "outline", "explain", "questions", "hints"].map((key) => [key, json(`prompts/pack-builder/device/${key}.json`)])));
 }
 
 export function loadProfiles(): Record<string, SubjectProfile> {
