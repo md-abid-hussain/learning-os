@@ -75,7 +75,7 @@ export function Omnibar({ autoFocus = false, autoSubmit, voice = false, classNam
       )}
 
       <RecentThreads agent={agent} />
-      <Conversation agent={agent} />
+      <Conversation agent={agent} compact />
     </div>
   );
 }
