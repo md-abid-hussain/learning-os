@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import fc from "fast-check";
 import {
   CATALOG_LIMITS,
-  CatalogBlockSchema,
   CatalogEntryDocSchema,
   CatalogIndexDocSchema,
   CatalogQuotaDocSchema,
@@ -15,8 +14,6 @@ import {
 import { UnitTopicSchema, topicsToBuild } from "./course";
 
 const ts = { toMillis: () => 1 };
-const concept = (over: Record<string, unknown> = {}) => ({ id: "c1", title: "Black box testing", summary: "Testing without the code.", explanations: { simple: "a", standard: "b", deep: "c" }, ...over });
-const block = (over: Record<string, unknown> = {}) => ({ concept: concept(), questions: [{ id: "q1", conceptIds: ["c1"], type: "mcq", stem: "Which?", options: ["A", "B"], answer: "A" }], ...over });
 
 describe("catalogSlug", () => {
   it("ignores case, accents, punctuation and spacing", () => {
@@ -94,26 +91,6 @@ describe("catalogQuotaDay", () => {
   });
 });
 
-describe("CatalogBlockSchema", () => {
-  it("accepts one concept with what belongs to it", () => {
-    expect(CatalogBlockSchema.safeParse(block()).success).toBe(true);
-  });
-
-  it("refuses prerequisites, source references, and parts that belong to another concept", () => {
-    expect(CatalogBlockSchema.safeParse(block({ concept: concept({ prerequisites: ["c0"] }) })).success).toBe(false);
-    expect(CatalogBlockSchema.safeParse(block({ concept: concept({ sourceRefs: [{ sourceId: "my-notes" }] }) })).success).toBe(false);
-    expect(CatalogBlockSchema.safeParse(block({ questions: [{ id: "q1", conceptIds: ["c2"], type: "numeric", stem: "?", answer: "1" }] })).success).toBe(false);
-    expect(CatalogBlockSchema.safeParse(block({ diagrams: [{ id: "d1", conceptId: "c2", format: "mermaid", content: "graph TD; A-->B", alt: "x" }] })).success).toBe(false);
-    expect(CatalogBlockSchema.safeParse(block({ workedExamples: [{ id: "w1", conceptIds: ["c2"], problem: "p", steps: ["s"] }] })).success).toBe(false);
-  });
-
-  it("refuses a broken concept and too many questions", () => {
-    expect(CatalogBlockSchema.safeParse(block({ concept: concept({ explanations: { simple: "a" } }) })).success).toBe(false);
-    const many = Array.from({ length: CATALOG_LIMITS.questions + 1 }, (_, i) => ({ id: `q${i}`, conceptIds: ["c1"], type: "numeric", stem: "?", answer: "1" }));
-    expect(CatalogBlockSchema.safeParse(block({ questions: many })).success).toBe(false);
-  });
-});
-
 describe("catalog documents", () => {
   const entry = (over: Record<string, unknown> = {}) => ({
     schemaVersion: 1,
@@ -125,7 +102,7 @@ describe("catalog documents", () => {
     language: "en",
     origin: "outline",
     model: "gemini",
-    body: JSON.stringify(block()),
+    body: JSON.stringify({ title: "Black box testing", summary: "s", section: {} }),
     builtBy: "u1",
     createdAt: ts,
     ...over,

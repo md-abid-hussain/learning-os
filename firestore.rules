@@ -1361,7 +1361,7 @@ service cloud.firestore {
     // catalog/{key}: one built topic, created once by whoever built it first, guests included (decision D2), and then never
     // changed or removed by a client. Every create goes in one batch with exactly one new key in the subject's index and one
     // more in the publisher's daily count, so the index is complete and nobody publishes more than the daily cap. Readers
-    // fetch documents by key (no listing) and validate them with CatalogBlockSchema before using them.
+    // fetch documents by key (no listing) and validate them (apps/app/src/catalog: the entry schema, then the Pack Builder's section schema and diagram sanitiser) before using them.
 
     function catalogPath(key) {
       return /databases/$(database)/documents/catalog/$(key);

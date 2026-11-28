@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { CATALOG_LIMITS, catalogKey, catalogQuotaDay, type CatalogBlock } from "@learning-os/schema";
+import { CATALOG_LIMITS, catalogKey, catalogQuotaDay } from "@learning-os/schema";
+import type { CatalogBody } from "./body";
 import { createCatalogStore, parseCatalogTopic, type CatalogIO } from "./store";
 
-const block = (id = "c1", title = "Black box testing"): CatalogBlock => ({
-  concept: { id, title, summary: "s", prerequisites: [], explanations: { simple: "a", standard: "b", deep: "c" }, sourceRefs: [] },
-  questions: [{ id: "q1", conceptIds: [id], type: "numeric", stem: "?", answer: "1", hintLadder: [] }],
-  workedExamples: [],
-  diagrams: [],
+const block = (_id = "c1", title = "Black box testing"): CatalogBody => ({
+  title,
+  summary: "Testing a program from the outside.",
+  section: { explanations: { simple: "a", standard: "b", deep: "c" }, questions: [{ type: "numeric", stem: "?", answer: "1", hintLadder: [] }], workedExamples: [], keyPoints: [] },
 });
 
 const NOW = { toMillis: () => Date.now() };
@@ -51,73 +51,71 @@ describe("publish and look up", () => {
   it("a published topic is ready and looks up as the same block, for another person too", async () => {
     const a = fakeIO("gus");
     const store = createCatalogStore(a.io);
-    expect(await store.publish({ ...ref("Black box testing"), block: block(), origin: "outline", model: "m" })).toBe("published");
+    expect(await store.publish({ ...ref("Black box testing"), body: block(), origin: "outline", model: "m" })).toBe("published");
     expect(await store.ready([ref("black-box testing"), ref("White box testing")])).toEqual(new Set([catalogKey(ref("Black box testing"))]));
 
     const other = createCatalogStore(fakeIO("liam", a.docs).io);
     const found = await other.lookup([ref("Black Box Testing")]);
-    expect(found.get(catalogKey(ref("Black box testing")))?.block).toEqual(block());
+    expect(found.get(catalogKey(ref("Black box testing")))?.body).toEqual(block());
   });
 
   it("never publishes a topic built from the learner's own files or library (privacy-stance)", async () => {
     const a = fakeIO();
     const store = createCatalogStore(a.io);
-    expect(await store.publish({ ...ref("Mine"), block: block(), origin: "files", model: "m" })).toBe("skipped");
-    expect(await store.publish({ ...ref("Mine"), block: block(), origin: "library", model: "m" })).toBe("skipped");
+    expect(await store.publish({ ...ref("Mine"), body: block(), origin: "files", model: "m" })).toBe("skipped");
+    expect(await store.publish({ ...ref("Mine"), body: block(), origin: "library", model: "m" })).toBe("skipped");
     expect(a.writes).toEqual([]);
   });
 
-  it("strips prerequisites and source references before publishing", async () => {
+  it("publishes only the topic's own fields, and refuses a body a reader would refuse", async () => {
     const a = fakeIO();
     const store = createCatalogStore(a.io);
-    const b = block();
-    b.concept.prerequisites = ["c0"];
-    b.concept.sourceRefs = [{ sourceId: "lecture-notes" }];
-    expect(await store.publish({ ...ref("T"), block: b, origin: "brief", model: "m" })).toBe("published");
+    const b = { ...block(), sourceId: "lecture-notes", extra: "private" } as CatalogBody;
+    expect(await store.publish({ ...ref("T"), body: b, origin: "brief", model: "m" })).toBe("published");
     const stored = JSON.parse(String(a.docs.get(`catalog/${catalogKey(ref("T"))}`)?.body));
-    expect(stored.concept.prerequisites).toEqual([]);
-    expect(stored.concept.sourceRefs).toEqual([]);
+    expect(Object.keys(stored).sort()).toEqual(["section", "summary", "title"]);
+    expect(await store.publish({ ...ref("U"), body: { ...block(), section: { explanations: { simple: "" } } } as unknown as CatalogBody, origin: "brief", model: "m" })).toBe("skipped");
   });
 
   it("a second person whose subject is written differently adds to the same index, under its first label", async () => {
     const a = fakeIO("gus");
-    await createCatalogStore(a.io).publish({ ...ref("Black box testing"), block: block(), origin: "outline", model: "m" });
+    await createCatalogStore(a.io).publish({ ...ref("Black box testing"), body: block(), origin: "outline", model: "m" });
     const b = createCatalogStore(fakeIO("liam", a.docs).io);
-    expect(await b.publish({ ...ref("White box testing"), subject: "Software Testing", block: block(), origin: "outline", model: "m" })).toBe("published");
+    expect(await b.publish({ ...ref("White box testing"), subject: "Software Testing", body: block(), origin: "outline", model: "m" })).toBe("published");
     expect(a.docs.get("catalogIndex/software-testing")).toMatchObject({ subject: "Software testing" });
     expect(Object.keys((a.docs.get("catalogIndex/software-testing") as { entries: object }).entries)).toHaveLength(2);
   });
 
   it("someone else got there first: the result is 'exists', and it is ready", async () => {
     const a = fakeIO("gus");
-    await createCatalogStore(a.io).publish({ ...ref("T"), block: block(), origin: "web", model: "m" });
+    await createCatalogStore(a.io).publish({ ...ref("T"), body: block(), origin: "web", model: "m" });
     const b = createCatalogStore(fakeIO("liam", a.docs).io);
-    expect(await b.publish({ ...ref("T"), block: block(), origin: "web", model: "m" })).toBe("exists");
+    expect(await b.publish({ ...ref("T"), body: block(), origin: "web", model: "m" })).toBe("exists");
     expect((await b.ready([ref("T")])).size).toBe(1);
   });
 
   it("counts publishes one at a time, even when started together, and stops at the daily cap", async () => {
     const a = fakeIO("gus");
     const store = createCatalogStore(a.io);
-    const results = await Promise.all(Array.from({ length: 5 }, (_, i) => store.publish({ ...ref(`Topic ${i}`), block: block(), origin: "outline", model: "m" })));
+    const results = await Promise.all(Array.from({ length: 5 }, (_, i) => store.publish({ ...ref(`Topic ${i}`), body: block(), origin: "outline", model: "m" })));
     expect(results).toEqual(Array(5).fill("published"));
     expect(a.docs.get("catalogQuota/gus")?.count).toBe(5);
 
     a.docs.set("catalogQuota/gus", { day: catalogQuotaDay(new Date()), count: CATALOG_LIMITS.perDay, lastKey: "x", updatedAt: NOW });
-    expect(await store.publish({ ...ref("One more"), block: block(), origin: "outline", model: "m" })).toBe("capped");
+    expect(await store.publish({ ...ref("One more"), body: block(), origin: "outline", model: "m" })).toBe("capped");
   });
 
   it("a refused write that is not a duplicate reports 'refused', and the next publish still runs", async () => {
     const a = fakeIO();
     const store = createCatalogStore(a.io);
     a.failOnce();
-    expect(await store.publish({ ...ref("A"), block: block(), origin: "outline", model: "m" })).toBe("refused");
-    expect(await store.publish({ ...ref("B"), block: block(), origin: "outline", model: "m" })).toBe("published");
+    expect(await store.publish({ ...ref("A"), body: block(), origin: "outline", model: "m" })).toBe("refused");
+    expect(await store.publish({ ...ref("B"), body: block(), origin: "outline", model: "m" })).toBe("published");
   });
 
   it("not signed in: nothing is published or reported", async () => {
     const store = createCatalogStore(fakeIO(null).io);
-    expect(await store.publish({ ...ref("A"), block: block(), origin: "outline", model: "m" })).toBe("skipped");
+    expect(await store.publish({ ...ref("A"), body: block(), origin: "outline", model: "m" })).toBe("skipped");
     expect(await store.report("k", "wrong")).toBe(false);
   });
 
@@ -149,7 +147,8 @@ describe("untrusted entries", () => {
   it("is used only when the document, its key and its body all validate", () => {
     expect(parseCatalogTopic(key, doc())).not.toBeNull();
     expect(parseCatalogTopic(key, doc({ body: "not json" }))).toBeNull();
-    expect(parseCatalogTopic(key, doc({ body: JSON.stringify({ concept: { id: "c1" } }) }))).toBeNull();
+    expect(parseCatalogTopic(key, doc({ body: JSON.stringify({ title: "x", summary: "y", section: { explanations: {} } }) }))).toBeNull();
+    expect(parseCatalogTopic(key, doc({ body: JSON.stringify({ ...block(), diagram: { format: "svg", content: "<svg><script>alert(1)</script></svg>", alt: "x" } }) }))?.body.diagram?.content ?? "").not.toContain("script");
     expect(parseCatalogTopic(key, doc({ level: "advanced" }))).toBeNull();
     expect(parseCatalogTopic(key, doc({ extra: 1 }))).toBeNull();
     expect(parseCatalogTopic(key, null)).toBeNull();

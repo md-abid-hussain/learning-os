@@ -2,7 +2,6 @@ import {
   CATALOG_LIMITS,
   CATALOG_ORIGINS,
   CATALOG_SCHEMA_VERSION,
-  CatalogBlockSchema,
   CatalogEntryDocSchema,
   CatalogIndexDocSchema,
   CatalogQuotaDocSchema,
@@ -10,11 +9,11 @@ import {
   catalogKey,
   catalogQuotaDay,
   catalogSlug,
-  type CatalogBlock,
   type CatalogKeyParts,
   type CatalogOrigin,
   type CatalogReportReason,
 } from "@learning-os/schema";
+import { parseCatalogBody, type CatalogBody } from "./body";
 import { matchTopic, type TopicMatch } from "./match";
 
 /**
@@ -24,11 +23,11 @@ import { matchTopic, type TopicMatch } from "./match";
  * the web), so a topic built from the learner's own files or library never leaves the device (claim `privacy-stance`).
  */
 
-/** One ready topic: the validated block plus who built it, for the "Ready now" label and the report button. */
+/** One ready topic: the validated body plus who built it, for the "Ready now" label and the report button. */
 export interface CatalogTopic {
   key: string;
   title: string;
-  block: CatalogBlock;
+  body: CatalogBody;
   model: string;
   origin: CatalogOrigin;
 }
@@ -36,7 +35,7 @@ export interface CatalogTopic {
 export type PublishResult = "published" | "exists" | "capped" | "refused" | "skipped";
 
 export interface PublishInput extends CatalogKeyParts {
-  block: CatalogBlock;
+  body: CatalogBody;
   /** Where the content came from. Anything else (the learner's files, their library) is never published. */
   origin: CatalogOrigin | "files" | "library";
   model: string;
@@ -82,15 +81,11 @@ export function parseCatalogTopic(key: string, raw: unknown): CatalogTopic | nul
   } catch {
     return null;
   }
-  const block = CatalogBlockSchema.safeParse(body);
-  if (!block.success) return null;
-  return { key, title: doc.data.title, block: block.data, model: doc.data.model, origin: doc.data.origin };
+  const parsed = parseCatalogBody(body);
+  if (!parsed) return null;
+  return { key, title: doc.data.title, body: parsed, model: doc.data.model, origin: doc.data.origin };
 }
 
-/** A published block is self-contained: no prerequisites and no source references (those point outside the topic). */
-export function shareableBlock(block: CatalogBlock): CatalogBlock {
-  return { ...block, concept: { ...block.concept, prerequisites: [], sourceRefs: [] } };
-}
 
 const subjectKeyOf = (subject: string) => catalogSlug(subject, CATALOG_LIMITS.subjectKey);
 
@@ -192,9 +187,10 @@ export function createCatalogStore(io: CatalogIO, opts: { readTimeoutMs?: number
   const publishNow = async (input: PublishInput): Promise<PublishResult> => {
     const uid = io.uid();
     if (!uid || !isShareable(input.origin)) return "skipped";
-    const block = CatalogBlockSchema.safeParse(shareableBlock(input.block));
-    if (!block.success) return "skipped";
-    const body = JSON.stringify(block.data);
+    // Only the fields a topic has, checked as a reader will check them: nothing else from the build rides along.
+    const checked = parseCatalogBody(input.body);
+    if (!checked) return "skipped";
+    const body = JSON.stringify(checked);
     const title = input.title.trim().slice(0, CATALOG_LIMITS.title);
     const label = (input.subjectLabel ?? input.subject).trim().slice(0, CATALOG_LIMITS.subject);
     if (!title || !label || body.length > CATALOG_LIMITS.body) return "skipped";

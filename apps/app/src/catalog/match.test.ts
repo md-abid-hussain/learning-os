@@ -20,6 +20,13 @@ describe("matching a syllabus topic to the catalog", () => {
     expect(matchTopic(parts("Introduction to unit testing"), index)).toMatchObject({ title: "Unit testing" });
   });
 
+  it("one word more is still the topic, if the shorter title has two words", () => {
+    const idx = new Map([[catalogKey(parts("Equivalence partitioning")), "Equivalence partitioning"]]);
+    expect(matchTopic(parts("Equivalence partitioning techniques"), idx)).toMatchObject({ title: "Equivalence partitioning" });
+    expect(matchTopic(parts("Unit testing frameworks"), new Map([[catalogKey(parts("Unit testing")), "Unit testing"]]))).toMatchObject({ title: "Unit testing" });
+    expect(matchTopic(parts("Selenium WebDriver"), new Map([[catalogKey(parts("Selenium")), "Selenium"]]))).toBeNull();
+  });
+
   it("a different topic, level or language does not", () => {
     expect(matchTopic(parts("Integration testing"), index)).toBeNull();
     expect(matchTopic(parts("Test automation"), index)).toBeNull();
