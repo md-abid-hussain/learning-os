@@ -9,6 +9,7 @@ import { samePage } from "../capture/address";
 import { activeTab, CAPTURE_MESSAGES, captureTab, CaptureError, isNewSite, jumpToPassage } from "../capture/tab";
 import type { Capture } from "../capture/types";
 import { getKernel, refreshDevice, withPrivacy, type DeviceStatus } from "../runtime";
+import { TOOLBAR_KEY } from "../toolbar";
 import { DeviceNote, GetModel, SAFE_MARKDOWN, WEB_APP, Where } from "./shared";
 
 /** The address the app opens for one capture. The app pulls the page text from the extension; nothing travels in the address but the id. */
@@ -28,6 +29,8 @@ function useCurrent(focusId: string | null) {
     refreshInbox();
     const onStorage = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
       if (area === "local" && changes[INBOX_KEY]) refreshInbox();
+      // A click on the toolbar button gives the extension the tab: its address and title can be read now.
+      if (area === "session" && changes[TOOLBAR_KEY]) refreshTab();
     };
     chrome.storage.onChanged.addListener(onStorage);
     chrome.tabs.onActivated.addListener(refreshTab);
@@ -68,7 +71,8 @@ function CaptureCard({ tab, device, onClearFocus }: { tab: chrome.tabs.Tab | und
     setError(null);
     try {
       onClearFocus();
-      await captureTab(tab);
+      // Asked again now: the tab the panel last saw may be from before the toolbar click that let the extension read it.
+      await captureTab((await activeTab()) ?? tab);
     } catch (e) {
       setError(e instanceof CaptureError ? CAPTURE_MESSAGES[e.reason] : "The page could not be read.");
     }

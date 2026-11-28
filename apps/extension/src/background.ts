@@ -4,8 +4,17 @@ import { captureTab } from "./capture/tab";
 import { isSavedMessage } from "./capture/types";
 import { answerSaved, updateSaved } from "./saved";
 import { MENU, PENDING_KEY, actionForMenu, toPending } from "./request";
+import { openFromToolbar } from "./toolbar";
 
 const CAPTURE_MENU = "capture-page";
+
+// The toolbar button is handled below, not by Chrome opening the panel by itself: Chrome gives the extension the tab
+// (activeTab) only for a click the extension handles. Set on every start too, so an installed copy that had the old
+// behaviour switches without a reinstall.
+const takeToolbarClicks = () => void chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false }).catch(() => undefined);
+takeToolbarClicks();
+
+chrome.action.onClicked.addListener((tab) => openFromToolbar(tab, { sidePanel: chrome.sidePanel, session: chrome.storage.session }));
 
 /**
  * The service worker only turns a click on the context menu into a request and opens the side panel. It keeps no state in
@@ -18,8 +27,7 @@ chrome.runtime.onInstalled.addListener(() => {
     }
     chrome.contextMenus.create({ id: CAPTURE_MENU, title: "Capture this page", contexts: ["page"] });
   });
-  // The toolbar button opens the panel too (the panel then says to highlight some text).
-  void chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => undefined);
+  takeToolbarClicks();
 });
 
 chrome.contextMenus.onClicked.addListener((info, tab) => {
