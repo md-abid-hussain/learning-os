@@ -1,60 +1,66 @@
 import type { AgentStepLite } from "@learning-os/schema";
-import { ChevronRight, LoaderCircle } from "lucide-react";
-import { useState } from "react";
+import { ArrowUpRight, ChartLine, Cpu, FileText, Globe, LibraryBig, LoaderCircle, PenLine, Search, X, type LucideIcon } from "lucide-react";
+import { Fragment, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import type { LiveStep } from "../live";
 
-/** One line of the timeline: a small dot on a thin line, the step in `ink-2`. */
-function Line({ label, state }: { label: string; state: "running" | "ok" | "failed" }) {
+const ICONS: Record<string, LucideIcon> = {
+  list_library: LibraryBig,
+  search_library: Search,
+  read_source: FileText,
+  read_unit: FileText,
+  learner_state: ChartLine,
+  web_search: Globe,
+  read_url: Globe,
+  open: ArrowUpRight,
+  device: Cpu,
+};
+const iconFor = (tool?: string): LucideIcon => (tool && ICONS[tool]) || (tool?.startsWith("propose_") ? PenLine : Search);
+
+/** "Searched your library for “x”: 6 passages" as "Searched your library for x, 6 passages", the searched words in `ink`. */
+function Label({ text }: { text: string }) {
+  const parts = text.replace(/: /, ", ").split(/“([^”]*)”/);
   return (
-    <li className="relative flex items-start gap-2.5 pl-0.5">
-      {state === "running" ? (
-        <LoaderCircle aria-hidden="true" className="mt-[3px] size-3 shrink-0 animate-spin text-ink-2" />
-      ) : (
-        <span aria-hidden="true" className={cn("mt-[6px] size-1.5 shrink-0 rounded-full", state === "ok" ? "bg-ink-2" : "border border-ink-2")} />
+    <>
+      {parts.map((p, i) =>
+        i % 2 === 1 ? (
+          <span key={i} className="font-medium text-ink">
+            {p}
+          </span>
+        ) : (
+          <Fragment key={i}>{p}</Fragment>
+        ),
       )}
-      <span className="min-w-0">{label}</span>
+    </>
+  );
+}
+
+function Step({ tool, label, state, last }: { tool?: string; label: string; state: "running" | "ok" | "failed"; last: boolean }): ReactNode {
+  const Icon = state === "running" ? LoaderCircle : state === "failed" ? X : iconFor(tool);
+  return (
+    <li className="flex items-start gap-2.5">
+      <span aria-hidden="true" className="flex w-[18px] shrink-0 flex-col items-center">
+        <Icon className={cn("mt-0.5 size-[15px] text-ink-2", state === "running" && "animate-spin")} strokeWidth={1.75} />
+        {!last && <span className="mt-[3px] h-3 w-px bg-line" />}
+      </span>
+      <span className="min-w-0 pb-2 text-small text-ink-2">
+        <Label text={label} />
+      </span>
     </li>
   );
 }
 
-/**
- * What the agent did, as a quiet timeline (design §5 Tutor): live while it works; under a saved answer, one line that opens
- * to the full list ("4 steps").
- */
+/** What the agent did, as a quiet timeline (design §5 Tutor): an icon per kind of step on a thin line, live while it works. */
 export function StepTrace({ steps, live, className }: { steps?: readonly AgentStepLite[]; live?: readonly LiveStep[]; className?: string }) {
-  const [open, setOpen] = useState(false);
-  if (live) {
-    if (live.length === 0) return null;
-    return (
-      <ol className={cn("flex flex-col gap-1 text-small text-ink-2", className)} aria-label="Steps" aria-live="polite">
-        {live.map((s) => (
-          <Line key={s.key} label={s.done?.label ?? s.label} state={s.done ? (s.done.outcome === "ok" ? "ok" : "failed") : "running"} />
-        ))}
-      </ol>
-    );
-  }
-  if (!steps || steps.length === 0) return null;
-  if (steps.length === 1) {
-    return (
-      <ol className={cn("text-small text-ink-2", className)} aria-label="Steps">
-        <Line label={steps[0]!.label} state={steps[0]!.outcome === "ok" ? "ok" : "failed"} />
-      </ol>
-    );
-  }
+  const items = live
+    ? live.map((s) => ({ key: s.key, tool: s.done?.tool, label: s.done?.label ?? s.label, state: s.done ? (s.done.outcome === "ok" ? "ok" : "failed") : "running" }) as const)
+    : (steps ?? []).map((s, i) => ({ key: String(i), tool: s.tool, label: s.label, state: s.outcome === "ok" ? "ok" : "failed" }) as const);
+  if (items.length === 0) return null;
   return (
-    <div className={cn("text-small text-ink-2", className)}>
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="-mx-1 inline-flex h-6 items-center gap-1 rounded-[6px] px-1 hover:text-ink">
-        <ChevronRight aria-hidden="true" className={cn("size-3.5", open && "rotate-90")} />
-        {steps.length} steps
-      </button>
-      {open && (
-        <ol className="mt-1 flex flex-col gap-1" aria-label="Steps">
-          {steps.map((s, i) => (
-            <Line key={i} label={s.label} state={s.outcome === "ok" ? "ok" : "failed"} />
-          ))}
-        </ol>
-      )}
-    </div>
+    <ol className={cn("flex flex-col", className)} aria-label="What the agent did" {...(live ? { "aria-live": "polite" as const } : {})}>
+      {items.map((s, i) => (
+        <Step key={s.key} tool={s.tool} label={s.label} state={s.state} last={i === items.length - 1} />
+      ))}
+    </ol>
   );
 }
