@@ -1,4 +1,4 @@
-import type { FoundImage, ImageFinder, ImageQuery } from "@learning-os/pack-builder";
+import { PICTURE_HOSTS, type FoundImage, type ImageFinder, type ImageQuery } from "@learning-os/pack-builder";
 import { db } from "@/data/db";
 
 /**
@@ -11,6 +11,11 @@ import { db } from "@/data/db";
 const API = "https://commons.wikimedia.org/w/api.php";
 /** Hosts a picture may be shown from (the page's CSP lists the same). */
 const IMAGE_HOSTS = new Set(["upload.wikimedia.org", "thumb.wikimedia.org"]);
+/** Every host a free picture may come from (Commons, then Openverse thumbnails): the same list as the page's CSP. */
+const PICTURE_HOST_SET = new Set(PICTURE_HOSTS);
+const OPENVERSE = "https://api.openverse.org/v1/images/";
+/** A lookup is kept this long: Openverse allows about 1000 anonymous searches a day, and a picture rarely changes. */
+const LOOKUP_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const TIMEOUT_MS = 8000;
 
 /** Licences learners may see and the app may store: public domain, CC0, CC BY and CC BY-SA. Never NC or ND. */
@@ -101,26 +106,92 @@ export function queryVariants(words: string): string[] {
   return [...new Set(forms)].map((q) => `${q} filetype:bitmap|drawing`);
 }
 
-/** The Commons search, as the Pack Builder's image finder. `fetchImpl` is for tests. */
-export function commonsImageFinder(fetchImpl: typeof fetch = (...args) => fetch(...args)): ImageFinder {
+interface OpenversePicture {
+  title?: string;
+  creator?: string | null;
+  license?: string;
+  license_version?: string | null;
+  license_url?: string | null;
+  foreign_landing_url?: string | null;
+  thumbnail?: string | null;
+}
+
+/** The first Openverse result that is public domain or CC0, shown through Openverse's own thumbnail host. */
+export function pickOpenverse(results: readonly OpenversePicture[], query: ImageQuery): FoundImage | undefined {
+  for (const r of results) {
+    const license = (r.license ?? "").toLowerCase();
+    if (license !== "cc0" && license !== "pdm") continue;
+    if (!r.thumbnail || !r.foreign_landing_url) continue;
+    let thumb: URL;
+    try {
+      thumb = new URL(r.thumbnail);
+    } catch {
+      continue;
+    }
+    if (thumb.protocol !== "https:" || thumb.hostname !== "api.openverse.org" || !/^https:\/\//.test(r.foreign_landing_url)) continue;
+    const licenseUrl = r.license_url && /^https?:\/\//.test(r.license_url) ? r.license_url : undefined;
+    return {
+      url: thumb.toString(),
+      alt: plainText(r.title, 300) || `${query.conceptTitle}: a public-domain picture.`,
+      credit: { author: plainText(r.creator ?? "", 120) || "Unknown author", license: license === "cc0" ? "CC0" : "Public domain", ...(licenseUrl ? { licenseUrl } : {}), source: r.foreign_landing_url },
+    };
+  }
+  return undefined;
+}
+
+export function openverseUrl(words: string): string {
+  return `${OPENVERSE}?${new URLSearchParams({ q: words, license: "cc0,pdm", page_size: "8", mature: "false" })}`;
+}
+
+/** A lookup kept on this device: the picture found, or that none was (`null`), and when. */
+interface CachedLookup {
+  at: number;
+  found: FoundImage | null;
+}
+
+const lookupKey = (words: string) => `picture-lookup.${words.toLowerCase().replace(/\s+/g, " ").slice(0, 120)}`;
+
+/**
+ * Free pictures for the Pack Builder: Wikimedia Commons first (CC0, public domain, CC BY, CC BY-SA, credited), then
+ * Openverse for public domain and CC0. Every lookup, hit or miss, is kept on this device for a week, so the same words never
+ * cost another search (Openverse's anonymous limit is tight). `fetchImpl` and `now` are for tests.
+ */
+export function commonsImageFinder(fetchImpl: typeof fetch = (...args) => fetch(...args), now: () => number = Date.now): ImageFinder {
   return {
     async find(query, signal) {
       const words = query.query.trim().slice(0, 100);
       if (!words) return undefined;
+      const cached = (await db.kv.get(lookupKey(words)))?.value as CachedLookup | undefined;
+      if (cached && now() - cached.at < LOOKUP_TTL_MS) return cached.found ?? undefined;
       const timeout = AbortSignal.timeout(TIMEOUT_MS);
       const both = signal ? AbortSignal.any([signal, timeout]) : timeout;
+      const init = { signal: both, credentials: "omit" as const, referrerPolicy: "no-referrer" as const };
+      let found: FoundImage | undefined;
+      let answered = false;
       try {
         for (const variant of queryVariants(words)) {
-          const response = await fetchImpl(searchUrl(variant), { signal: both, credentials: "omit", referrerPolicy: "no-referrer" });
-          if (!response.ok) return undefined;
+          const response = await fetchImpl(searchUrl(variant), init);
+          if (!response.ok) break;
+          answered = true;
           const body = (await response.json()) as { query?: { pages?: Record<string, CommonsPage> } };
-          const found = pickImage(Object.values(body.query?.pages ?? {}), query);
-          if (found) return found;
+          found = pickImage(Object.values(body.query?.pages ?? {}), query);
+          if (found) break;
         }
-        return undefined;
+        if (!found) {
+          const response = await fetchImpl(openverseUrl(words), init);
+          if (response.ok) {
+            answered = true;
+            const body = (await response.json()) as { results?: OpenversePicture[] };
+            found = pickOpenverse(body.results ?? [], query);
+          }
+        }
       } catch {
+        // Offline, aborted or refused: nothing is remembered, so a later build tries again.
         return undefined;
       }
+      // Only an answer is remembered (a found picture, or a real "none"); a refused or failed search is tried again later.
+      if (answered) await db.kv.put({ key: lookupKey(words), value: { at: now(), found: found ?? null } satisfies CachedLookup, updatedAt: now() }).catch(() => undefined);
+      return found;
     },
   };
 }
@@ -141,7 +212,7 @@ export const imageKey = (url: string) => `image.${url}`;
 export async function cacheImages(urls: readonly string[], fetchImpl: typeof fetch = (...args) => fetch(...args)): Promise<void> {
   for (const url of urls) {
     try {
-      if (!IMAGE_HOSTS.has(new URL(url).hostname)) continue;
+      if (!PICTURE_HOST_SET.has(new URL(url).hostname)) continue;
       if (await db.kv.get(imageKey(url))) continue;
       const response = await fetchImpl(url, { credentials: "omit", referrerPolicy: "no-referrer", signal: AbortSignal.timeout(15_000) });
       if (!response.ok) continue;
