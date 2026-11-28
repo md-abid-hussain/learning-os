@@ -1,22 +1,20 @@
 import { CloudUnreachable } from "@/components/ui/cloud-unreachable";
-import { Headphones, Square, Trash2 } from "lucide-react";
+import { Play, Square, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { useLiveQuery } from "dexie-react-hooks";
 import type { AudioMode } from "@learning-os/schema";
 import { Button } from "@/components/ui/button";
+import { Segmented } from "@/components/ui/segmented";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { db } from "@/data/db";
 import { useAllPacks } from "@/features/study/lib/usePacks";
 import { useTitle } from "@/lib/useTitle";
-import { cn } from "@/lib/utils";
 import { AudioPlayer, spoken } from "./AudioPlayer";
 import { LOCAL_WORKSPACE } from "./lib/overview";
 import { LENGTHS, type LessonLength } from "./lib/script";
 import { getAudioStore } from "./lib/store";
 import { useOverviews } from "./lib/useOverviews";
-
-const pill = (on: boolean) => cn("inline-flex h-9 items-center rounded-full border px-3.5 text-small font-medium transition-colors disabled:opacity-50", on ? "border-cloud bg-cloud-soft text-cloud" : "border-line hover:bg-surface-2");
 
 /** The audio overview of each unit of a course (or of every course): a two-voice conversation, made once, kept on this device. Units are the chapters; "Play all" goes through them in order. */
 export function Component() {
@@ -60,72 +58,105 @@ export function Component() {
 
   if (all === undefined) return <p className="text-small text-ink-2">Loading…</p>;
   return (
-    <div className="mx-auto flex max-w-[820px] flex-col gap-6">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
+    <div className="mx-auto flex max-w-[880px] flex-col gap-5">
+      <header className="flex flex-wrap items-center gap-x-2 gap-y-3">
+        <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-1">
           <h1 className="text-h1">Audio overview</h1>
           <p className="text-small text-ink-2">
-            A talk through a whole unit, from what the unit says. {courseId ? <Link to={`/course/${courseId}`} className="underline underline-offset-2">{course?.title ?? "Course"}</Link> : "For one concept, open a unit and choose Listen."}
+            {courseId ? (
+              <>
+                Talks through each unit of{" "}
+                <Link to={`/course/${courseId}`} className="text-ink underline decoration-ink-2/50 underline-offset-2">
+                  {course?.title ?? "this course"}
+                </Link>
+                , made from what the unit says.
+              </>
+            ) : (
+              "Talks through each unit, made from what the unit says. For one concept, open a unit and choose Listen."
+            )}
           </p>
         </div>
-        <div role="radiogroup" aria-label="Kind and length" className="flex w-full flex-wrap items-center gap-1.5">
-          {([["narration", "Narrated"], ["discussion", "Two voices"]] as const).map(([value, label]) => (
-            <button key={value} type="button" role="radio" aria-checked={mode === value} disabled={overviews.making !== null} onClick={() => { setOpenId(null); setQueue([]); setMode(value); }} className={pill(mode === value)}>
-              {label}
-            </button>
-          ))}
-          <span className="mx-1 h-5 w-px bg-line" aria-hidden="true" />
-          {(Object.keys(LENGTHS) as LessonLength[]).map((l) => (
-            <button key={l} type="button" role="radio" aria-checked={length === l} disabled={overviews.making !== null} onClick={() => setLength(l)} className={pill(length === l)}>
-              About {LENGTHS[l]} min
-            </button>
-          ))}
-        </div>
         {ready.length > 1 && (
-          <Button size="sm" onClick={playAll}>
-            <Headphones aria-hidden className="size-4" /> Play all
+          <Button onClick={playAll}>
+            <Play aria-hidden /> Play all
           </Button>
         )}
       </header>
 
+      <div className={overviews.making !== null ? "pointer-events-none flex flex-wrap items-center gap-2 opacity-50" : "flex flex-wrap items-center gap-2"} aria-disabled={overviews.making !== null}>
+        <Segmented<AudioMode>
+          label="Kind"
+          value={mode}
+          onChange={(value) => {
+            setOpenId(null);
+            setQueue([]);
+            setMode(value);
+          }}
+          options={[
+            { value: "narration", label: "Narrated" },
+            { value: "discussion", label: "Two voices" },
+          ]}
+        />
+        <Segmented<LessonLength> label="Length" value={length} onChange={setLength} options={(Object.keys(LENGTHS) as LessonLength[]).map((l) => ({ value: l, label: `About ${LENGTHS[l]} min` }))} />
+      </div>
+
       {units.length === 0 ? (
         <p className="text-body text-ink-2">No built units yet. Build a unit first, then come back to listen to it.</p>
       ) : (
-        <ol className="flex flex-col gap-2.5">
+        <ol aria-label="Units" className="divide-y divide-line overflow-hidden rounded-[12px] border border-line">
           {units.map((u, i) => {
             const saved = overviews.saved[u.pack.id];
             const making = overviews.making?.packId === u.pack.id ? overviews.making : null;
             const error = overviews.error?.packId === u.pack.id ? overviews.error : null;
             const isOpen = openId === u.pack.id;
             return (
-              <li key={u.pack.id} className="flex flex-col gap-3 rounded-[12px] border border-line bg-surface p-4">
-                <div className="flex flex-wrap items-center gap-3">
-                  <span className="w-6 font-mono text-mono text-ink-2" aria-hidden="true">{i + 1}</span>
-                  <div className="min-w-0 flex-1 basis-48">
-                    <div className="text-body font-medium">{u.pack.title}</div>
-                    <div className="text-small text-ink-2">{making ? making.step : saved ? `${spoken(saved.durationMs)}, on this device` : "Not made yet"}</div>
-                  </div>
+              <li key={u.pack.id} className="flex flex-wrap items-center gap-x-4 gap-y-2.5 py-3 pl-4 pr-3.5">
+                <span className="w-[18px] shrink-0 text-small tabular-nums text-ink-2" aria-hidden="true">
+                  {i + 1}
+                </span>
+                <span className="flex min-w-0 flex-[1_1_220px] flex-col gap-0.5">
+                  <span className="truncate text-body font-medium">{u.pack.title}</span>
+                  <span className="truncate text-caption text-ink-2">{making ? making.step : saved ? `${spoken(saved.durationMs)}, on this device` : "Not made yet"}</span>
+                </span>
+                <span className="ml-auto flex items-center gap-1">
                   {making ? (
                     <Button variant="outline" size="sm" onClick={overviews.stop}>
-                      <Square aria-hidden className="size-4" /> Stop
+                      <Square aria-hidden /> Stop
                     </Button>
                   ) : saved ? (
                     <>
-                      <Button size="sm" variant={isOpen ? "outline" : "default"} onClick={() => { setQueue([]); setOpenId(isOpen ? null : u.pack.id); }}>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        aria-expanded={isOpen}
+                        className={isOpen ? "bg-surface-2" : undefined}
+                        onClick={() => {
+                          setQueue([]);
+                          setOpenId(isOpen ? null : u.pack.id);
+                        }}
+                      >
                         {isOpen ? "Close" : "Listen"}
                       </Button>
-                      <Button size="icon" variant="ghost" aria-label={`Delete the overview of ${u.pack.title}`} onClick={() => setDeleting({ id: u.pack.id, title: u.pack.title })}>
-                        <Trash2 aria-hidden className="size-4" />
+                      <Button size="icon" variant="ghost" className="size-7" aria-label={`Delete the overview of ${u.pack.title}`} onClick={() => setDeleting({ id: u.pack.id, title: u.pack.title })}>
+                        <Trash2 aria-hidden />
                       </Button>
                     </>
                   ) : (
-                    <Button size="sm" disabled={overviews.making !== null} onClick={() => void overviews.make(u.pack)}>
+                    <Button size="sm" variant="outline" disabled={overviews.making !== null} onClick={() => void overviews.make(u.pack)}>
                       Make overview
                     </Button>
                   )}
-                </div>
-                {error && (error.cloud ? <CloudUnreachable works="Overviews you already made still play on this device." onRetry={() => void overviews.make(u.pack)} busy={overviews.making !== null} /> : <p role="alert" className="text-small text-danger">{error.message}</p>)}
-                {isOpen && saved && (file?.id === u.pack.id ? <AudioPlayer file={file.bytes} title={saved.title} lines={saved.lines} durationMs={saved.durationMs} autoPlay={queue.length > 0 || undefined} onEnded={next} /> : <p className="text-small text-ink-2">Loading…</p>)}
+                </span>
+                {error && (
+                  <div className="min-w-0 flex-[1_1_100%] pl-[34px]">
+                    {error.cloud ? <CloudUnreachable works="Overviews you already made still play on this device." onRetry={() => void overviews.make(u.pack)} busy={overviews.making !== null} /> : <p role="alert" className="text-small text-danger">{error.message}</p>}
+                  </div>
+                )}
+                {isOpen && saved && (
+                  <div className="min-w-0 flex-[1_1_100%] border-t border-line pb-0.5 pl-[34px] pt-3">
+                    {file?.id === u.pack.id ? <AudioPlayer file={file.bytes} title={saved.title} lines={saved.lines} durationMs={saved.durationMs} autoPlay={queue.length > 0 || undefined} onEnded={next} /> : <p className="text-small text-ink-2">Loading…</p>}
+                  </div>
+                )}
               </li>
             );
           })}
