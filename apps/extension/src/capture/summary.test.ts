@@ -16,6 +16,9 @@ describe("summaryTask", () => {
     expect(JSON.stringify(task.parts[1])).toContain("DATA PAGE");
     expect(estimateTokens(task.parts, task.system)).toBeLessThanOrEqual(ON_DEVICE_INPUT_BUDGET.web);
   });
+  it("leaves the cloud room to think before it answers (thinking counts against the output limit)", () => {
+    expect(summaryTask("a", "page")).toMatchObject({ thinking: "low", cloudMaxOutputTokens: 4_096, maxOutputTokens: 400 });
+  });
   it("names the scope: a part, or the summaries of the parts", () => {
     expect(JSON.stringify(summaryTask("a", "part").parts[0])).toContain("one part of a longer page");
     expect(JSON.stringify(summaryTask("a", "parts").parts[1])).toContain("DATA SUMMARIES");

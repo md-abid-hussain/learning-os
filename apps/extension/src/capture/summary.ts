@@ -27,6 +27,9 @@ export function summaryTask(text: string, scope: SummaryScope): Task {
     system: `${COMMON.system}\n\n${SUMMARY.system}`,
     parts: [{ type: "text", text: renderTemplate(SUMMARY.template, { label, scope: SUMMARY.scopes[scope], points: POINTS }) }, dataPart(label, clip(text, GROUP_CHARS))],
     maxOutputTokens: SUMMARY.maxOutputTokens ?? 400,
+    // In the cloud, thinking counts against the limit: without these a long page ends in MAX_TOKENS before the first word.
+    thinking: "low",
+    cloudMaxOutputTokens: 4_096,
   };
 }
 
