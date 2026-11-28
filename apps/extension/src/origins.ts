@@ -1,5 +1,4 @@
 /** The addresses the hosted app lives at, and the local one for development. */
-export const DEFAULT_WEB_APP = "https://learning-os-ai.web.app";
 const BASE_MATCHES = ["http://localhost/*", "https://learning-os-ai.web.app/*", "https://learning-os-ai.firebaseapp.com/*"];
 
 /**

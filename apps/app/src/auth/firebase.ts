@@ -98,9 +98,6 @@ export const quotaRouteAll: boolean = import.meta.env.DEV ? import.meta.env.VITE
 /** True when the credits project is configured (development only). */
 export const hasCreditsProject = Boolean(creditsConfig?.apiKey && creditsConfig.projectId && creditsConfig.appId);
 
-/** The project id of the credits project, for the dev page and the build report. Not a secret. */
-export const creditsProjectId: string | undefined = import.meta.env.DEV ? import.meta.env.VITE_QUOTA_FIREBASE_PROJECT_ID : undefined;
-
 let creditsAi: AI | null = null;
 
 /**

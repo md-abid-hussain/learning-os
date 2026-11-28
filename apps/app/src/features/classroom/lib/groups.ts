@@ -305,10 +305,6 @@ export function listMembers(db: Firestore, workspaceId: string): Promise<MemberR
   });
 }
 
-/** Change someone's role or batches. The Owner may change any non-owner; an Admin only between Teacher and Learner. */
-export const updateMember = (db: Firestore, workspaceId: string, uid: string, change: { role: Role; batchIds: string[] }) =>
-  run(() => updateDoc(doc(db, "workspaces", workspaceId, "members", uid), { role: change.role, batchIds: change.batchIds.slice(0, 20) }));
-
 /**
  * Remove someone. The same batch writes a removal marker, so they cannot join again with a link that is still valid until an
  * Owner or Admin clears the marker (`allowRejoin`).
@@ -320,9 +316,6 @@ export const removeMember = (db: Firestore, workspaceId: string, uid: string) =>
     batch.set(doc(db, "workspaces", workspaceId, "removed", uid), { removedAt: serverTimestamp() });
     return batch.commit();
   });
-
-/** Let someone who was removed join again (Owner or Admin). They still need a valid invite. */
-export const allowRejoin = (db: Firestore, workspaceId: string, uid: string) => run(() => deleteDoc(doc(db, "workspaces", workspaceId, "removed", uid)));
 
 /** Leave a workspace you belong to. The Owner cannot: transfer ownership or close the workspace instead. */
 export const leaveWorkspace = (db: Firestore, workspaceId: string, uid: string) => run(() => deleteDoc(doc(db, "workspaces", workspaceId, "members", uid)));
@@ -354,11 +347,6 @@ export function createBatch(db: Firestore, person: Person, workspaceId: string, 
     return { id, name: clean, createdAt: Date.now() };
   });
 }
-
-export const renameBatch = (db: Firestore, workspaceId: string, id: string, name: string) =>
-  run(() => updateDoc(doc(db, "workspaces", workspaceId, "batches", id), { name: name.trim().slice(0, 80) }));
-
-export const deleteBatch = (db: Firestore, workspaceId: string, id: string) => run(() => deleteDoc(doc(db, "workspaces", workspaceId, "batches", id)));
 
 /** Whether the person already belongs to the workspace (a person may always read their own membership document). */
 export const isMemberOf = (db: Firestore, workspaceId: string, uid: string): Promise<boolean> =>
