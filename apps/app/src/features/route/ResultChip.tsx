@@ -23,7 +23,7 @@ export function ResultChip({ trace, className }: { trace: Trace; className?: str
     <Chip tone={device ? "device" : "cloud"} className={className} title={reasonSentence(trace)}>
       {device ? <Cpu aria-hidden="true" className="size-3.5" /> : <Cloud aria-hidden="true" className="size-3.5" />}
       <span className="tabular-nums">
-        {device ? "Device" : "Cloud"}, {time}
+        <span>{device ? "Device" : "Cloud"}</span>, {time}
         {note ? `, ${note}` : ""}
       </span>
     </Chip>
