@@ -39,7 +39,7 @@ export function RouteSheet() {
 
   return (
     <SheetContent className="gap-5 overflow-y-auto">
-      <SheetTitle className="font-serif text-h3">Device and cloud</SheetTitle>
+      <SheetTitle className="text-h3 font-semibold">Device and cloud</SheetTitle>
       <SheetDescription className="text-ink-2">Where your AI runs, and why. Every answer shows the same chip.</SheetDescription>
 
       <Section title="Now">
@@ -91,7 +91,7 @@ export function RouteSheet() {
         {aiConfigured ? (
           <div className="flex flex-col gap-2">
             <div className="flex items-baseline gap-2">
-              <CountUp value={allowance.left} className="font-serif text-h2" />
+              <CountUp value={allowance.left} className="text-h2 font-semibold tabular-nums" />
               <span className="text-ink-2">of {allowance.limit} calls left today</span>
             </div>
             <div className="h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
@@ -193,7 +193,7 @@ function TraceRow({ trace }: { trace: Trace }) {
       {open && (
         <div className="flex flex-col gap-2 px-3 pb-3">
           <p className="text-small text-ink-2">
-            {reasonSentence(trace)} <span className="font-mono text-mono">{trace.inTokensEst + trace.outTokensEst} tokens</span>
+            {reasonSentence(trace)} <span className="tabular-nums">{trace.inTokensEst + trace.outTokensEst} tokens</span>
           </p>
           <div>
             <Button variant="outline" size="sm" disabled={!canRerun || other?.status === "running"} onClick={() => void rerun()} title={canRerun ? undefined : "Only calls from this visit can be run again"}>
