@@ -53,9 +53,5 @@ export async function loadCourseDraft(id: string): Promise<CourseDraft | null> {
   return parsed.success ? parsed.data : null;
 }
 
-export async function deleteCourseDraft(id: string): Promise<void> {
-  await db.kv.delete(key(id));
-}
-
 /** Where New course opens a draft. */
 export const courseDraftRoute = (id: string): string => `/course/new?draft=${encodeURIComponent(id)}`;

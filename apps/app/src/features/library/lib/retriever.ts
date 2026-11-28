@@ -1,6 +1,5 @@
 import { createRerankRetriever, type Hit, type Retriever, type Reranker } from "@learning-os/retrieval";
 import { rerankCandidates, type Kernel } from "@learning-os/kernel";
-import { db } from "@/data/db";
 import { cpu } from "@/workers/cpu";
 import { expandingRetriever } from "@/features/tutor/lib/retrieve";
 
@@ -18,18 +17,6 @@ export const bm25Retriever: Retriever = {
     return hits.map((h): Hit => ({ passage: h.passage, score: h.score }));
   },
 };
-
-let loaded: Promise<number> | null = null;
-
-/** Loads every stored passage into the worker's index, once per page load (later changes are indexed as they happen). */
-export function ensureIndexed(): Promise<number> {
-  loaded ??= (async () => {
-    const all = await db.passages.toArray();
-    await bm25Retriever.index(all);
-    return all.length;
-  })();
-  return loaded;
-}
 
 /** The Kernel's device rerank of a few candidates; a failed or refused rerank leaves the BM25 order. */
 function deviceReranker(kernel: Kernel): Reranker {

@@ -40,6 +40,3 @@ export function packPassages(pack: Pick<Pack, "concepts">, conceptIds?: readonly
   }
   return passages;
 }
-
-/** The passages a question's own concepts hold, which the Kernel searches for the one that bears on the question. */
-export const passagesForQuestion = (pack: Pick<Pack, "concepts">, question: Pick<Question, "conceptIds">): CodePassage[] => packPassages(pack, question.conceptIds);

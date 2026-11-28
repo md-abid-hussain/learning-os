@@ -78,9 +78,6 @@ const MODE: Record<InferenceMode, (typeof FirebaseMode)[keyof typeof FirebaseMod
   ONLY_IN_CLOUD: FirebaseMode.ONLY_IN_CLOUD,
 };
 
-/** Chrome's on-device model only writes these languages; anything else must go to the cloud. */
-export const ON_DEVICE_OUTPUT_LANGUAGES = ["de", "en", "es", "fr", "ja"] as const;
-
 /** One Kernel part as an SDK part. Every part kind the Kernel can carry has a mapping, so none is silently lost. */
 function toFirebasePart(part: KernelPart): FirebasePart {
   switch (part.type) {

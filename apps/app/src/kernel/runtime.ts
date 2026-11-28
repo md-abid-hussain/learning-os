@@ -13,7 +13,6 @@ import {
   type Trace,
 } from "@learning-os/kernel";
 import { getCreditsAI, getServices, quotaRouteAll } from "@/auth/firebase";
-import { setProjectLookup } from "./routeProject";
 import { pinnedTo } from "./otherWay";
 import { announce, dismissNotice, notify } from "./live";
 import { isPhoneDevice } from "./platform";
@@ -394,7 +393,6 @@ async function restoreFromDevice(): Promise<void> {
 
 // The route chip and the Lab say "credits" for a cloud result the credits project served (development only).
 if (import.meta.env.DEV) {
-  setProjectLookup((trace) => (trace.target !== "cloud" || trace.modelClass === "device" ? null : adapter?.routes()[trace.modelClass]?.project === "credits" ? "credits" : null));
 }
 
 /** Which project and model each cloud class uses right now. Null until Firebase is configured. */

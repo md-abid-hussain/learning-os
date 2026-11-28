@@ -5,7 +5,6 @@ import explain from "../../../../../prompts/tutor/explain.json";
 import grade from "../../../../../prompts/tutor/grade.json";
 import ask from "../../../../../prompts/tutor/ask.json";
 import hint from "../../../../../prompts/tutor/hint.json";
-import coach from "../../../../../prompts/tutor/coach.json";
 
 /**
  * Tutor prompts are data (ADR-005): `prompts/tutor/*.json` is the source of truth and nothing here hard-codes prompt text.
@@ -20,7 +19,6 @@ export const PromptFileSchema = z.object({
   template: z.string().min(1).optional(),
   maxOutputTokens: z.number().int().positive().optional(),
 });
-export type PromptFile = z.infer<typeof PromptFileSchema>;
 
 const ExplainFileSchema = PromptFileSchema.extend({
   template: z.string().min(1),
@@ -32,7 +30,6 @@ const ExplainFileSchema = PromptFileSchema.extend({
 export const COMMON = PromptFileSchema.parse(common);
 export const EXPLAIN = ExplainFileSchema.parse(explain);
 export const ASK = PromptFileSchema.extend({ template: z.string().min(1), threadNote: z.string().min(1) }).parse(ask);
-export const COACH = PromptFileSchema.extend({ template: z.string().min(1) }).parse(coach);
 export const HINT = PromptFileSchema.extend({ template: z.string().min(1) }).parse(hint);
 export const GRADE = PromptFileSchema.extend({ template: z.string().min(1) }).parse(grade);
 
@@ -234,21 +231,6 @@ export function threadText(thread: readonly AskTurn[]): string {
   return thread.map((turn, i) => `Q${i + 1}: ${clip(turn.question, ASK_LIMITS.question)}\nA${i + 1}: ${clip(turn.answer, ASK_LIMITS.answer)}`).join("\n\n");
 }
 
-/** Whether a thread is short enough to ride along inside one on-device message. */
-export function threadFitsDevice(thread: readonly AskTurn[]): boolean {
-  return thread.length <= 3 && threadText(thread).length <= ASK_LIMITS.thread;
-}
-
-/** The newest turns of a thread that fit one on-device message: a long thread loses its oldest turns, never its newest. */
-export function newestThatFit(thread: readonly AskTurn[]): AskTurn[] {
-  const kept: AskTurn[] = [];
-  for (const turn of [...thread].reverse()) {
-    if (kept.length >= 3 || threadText([turn, ...kept]).length > ASK_LIMITS.thread) break;
-    kept.unshift(turn);
-  }
-  return kept;
-}
-
 /**
  * One question about a passage as a single message: the passage, the concept's text and the question as data, plus the
  * earlier questions of the thread when there are any. This is what the device answers.
@@ -268,21 +250,5 @@ ${ASK.threadNote}` : text },
       dataPart("QUESTION", clip(input.question, ASK_LIMITS.question)),
     ],
     maxOutputTokens: ASK.maxOutputTokens ?? 320,
-  };
-}
-
-// ------------------------------------------------------------------ study coach (MD-362)
-
-export const COACH_LIMITS = { question: 400, maxWords: 160 } as const;
-
-/** The study coach's instructions and the learner's question as data. The coach reads the pack and progress through tools, not through this prompt. */
-export function buildCoach(question: string): ExplainRequest {
-  return {
-    system: COACH.system,
-    parts: [
-      { type: "text", text: renderTemplate(COACH.template, { maxWords: COACH_LIMITS.maxWords }) },
-      dataPart("QUESTION", clip(question, COACH_LIMITS.question)),
-    ],
-    maxOutputTokens: COACH.maxOutputTokens ?? 700,
   };
 }
