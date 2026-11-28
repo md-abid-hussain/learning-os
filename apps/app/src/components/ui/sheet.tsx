@@ -16,18 +16,21 @@ export function SheetContent({
   side = "right",
   onOpenAutoFocus,
   onCloseAutoFocus,
+  hideClose = false,
   ...props
-}: ComponentProps<typeof Dialog.Content> & { side?: "right" | "bottom" }) {
+}: ComponentProps<typeof Dialog.Content> & { side?: "right" | "bottom" | "left"; /** The content brings its own close button. */ hideClose?: boolean }) {
   // A sheet opened from a button the page controls (no SheetTrigger) would drop focus to the page on close: give it back to whatever opened it.
   const opener = useRef<HTMLElement | null>(null);
   return (
     <Dialog.Portal>
-      <Dialog.Overlay className="fixed inset-0 z-40 bg-ink/30 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0" />
+      <Dialog.Overlay className="fixed inset-0 z-40 bg-[rgb(10_11_13/0.4)] data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0" />
       <Dialog.Content
         className={cn(
           "fixed z-50 flex flex-col gap-4 bg-surface p-6 shadow-float outline-none data-[state=open]:animate-in data-[state=closed]:animate-out",
           side === "right" &&
             "inset-y-0 right-0 w-[min(440px,100vw)] border-l border-line data-[state=open]:slide-in-from-right data-[state=closed]:slide-out-to-right",
+          side === "left" &&
+            "inset-y-0 left-0 w-[min(280px,100vw)] border-r border-line data-[state=open]:slide-in-from-left data-[state=closed]:slide-out-to-left",
           side === "bottom" &&
             "inset-x-0 bottom-0 max-h-[85dvh] rounded-t-sheet border-t border-line data-[state=open]:slide-in-from-bottom data-[state=closed]:slide-out-to-bottom",
           className,
@@ -46,12 +49,12 @@ export function SheetContent({
         {...props}
       >
         {children}
-        <Dialog.Close
+        {!hideClose && <Dialog.Close
           aria-label="Close"
           className="absolute right-4 top-4 grid size-10 place-items-center rounded-full text-ink-2 hover:bg-surface-2 hover:text-ink pointer-coarse:size-11"
         >
           <X aria-hidden="true" className="size-5" />
-        </Dialog.Close>
+        </Dialog.Close>}
       </Dialog.Content>
     </Dialog.Portal>
   );

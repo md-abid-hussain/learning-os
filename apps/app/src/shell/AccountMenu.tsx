@@ -50,9 +50,9 @@ export function AccountMenu() {
     <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger
         aria-label={`Account menu, ${who}`}
-        className="grid size-11 shrink-0 place-items-center rounded-full bg-surface-2 text-ink-2 transition-colors hover:text-ink"
+        className="grid size-8 shrink-0 place-items-center rounded-full bg-surface-2 text-ink-2 transition-colors hover:text-ink"
       >
-        <UserRound aria-hidden="true" className="size-5" />
+        <UserRound aria-hidden="true" className="size-4" />
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content
@@ -68,7 +68,7 @@ export function AccountMenu() {
           </div>
           <DropdownMenu.Separator className="my-1 h-px bg-line" />
           {status === "ready" && user && !isGuest ? <WorkspaceSection onCreate={() => setCreating(true)} /> : null}
-          <DropdownMenu.Label className="px-3 pb-1 pt-2 text-caption font-medium tracking-[0.06em] text-ink-2">
+          <DropdownMenu.Label className="px-3 pb-1 pt-2 text-caption font-medium text-ink-2">
             MOTION{level !== setting ? ` · ${motionLabels[level].toUpperCase()} (SYSTEM)` : ""}
           </DropdownMenu.Label>
           <DropdownMenu.RadioGroup value={setting} onValueChange={(v) => setSetting(v as MotionSetting)}>
