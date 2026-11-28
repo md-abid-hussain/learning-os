@@ -95,6 +95,8 @@ function Form({ cls, saved }: { cls: ClassView; saved: WorkspacePolicy }) {
         void save();
       }}
     >
+      <div className="divide-y divide-line overflow-hidden rounded-[12px] border border-line">
+      <div className="flex flex-col gap-3 px-4 py-3.5">
       <Pill on={deviceOnly} onChange={setDeviceOnly} label="Keep AI on devices" sub="While someone works on this class (its page, its units, its course), nothing they ask goes to the cloud. AI runs on their own device or waits until one is ready. Tasks keep this even if they are queued. Background jobs (building a course, reading a source) are not covered." />
       {deviceOnly && (
         <div role="note" className="rounded-[8px] bg-surface-2 p-3 text-caption">
@@ -106,7 +108,8 @@ function Form({ cls, saved }: { cls: ClassView; saved: WorkspacePolicy }) {
           <p className="mt-2 text-ink-2">Devices without an on-device model cannot run AI for this class at all. It does not apply to anyone's own courses.</p>
         </div>
       )}
-      <div className="flex flex-col gap-2">
+      </div>
+      <div className="flex flex-col gap-3 px-4 py-3.5">
         <Pill on={limited && !deviceOnly} disabled={deviceOnly} onChange={setLimited} label="Limit cloud use per learner" sub="Cloud runs each learner can use in a day while working on this class. On-device help is never limited, and teachers are not held to it. A guide, not a hard cap: each device counts its own runs." />
         {limited && !deviceOnly && (
           <label className="flex flex-wrap items-center gap-2 text-small">
@@ -116,7 +119,7 @@ function Form({ cls, saved }: { cls: ClassView; saved: WorkspacePolicy }) {
           </label>
         )}
       </div>
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-3 px-4 py-3.5">
         <Pill on={sharing} onChange={setSharing} label="Allow sharing by link" sub="A link lets any signed-in person copy a published unit. Turning this off also stops links already shared." />
         {sharing && (
           <div role="radiogroup" aria-label="Who can create a link" className="flex flex-wrap gap-1.5">
@@ -128,9 +131,10 @@ function Form({ cls, saved }: { cls: ClassView; saved: WorkspacePolicy }) {
           </div>
         )}
       </div>
+      </div>
       {error && <p role="alert" className="text-small text-danger">{error}</p>}
       <div>
-        <Button size="sm" type="submit" disabled={!canSave}>{saving ? "Saving" : "Save policy"}</Button>
+        <Button type="submit" disabled={!canSave}>{saving ? "Saving" : "Save policy"}</Button>
       </div>
     </form>
   );
