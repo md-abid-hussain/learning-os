@@ -4,8 +4,7 @@ import { appCheckState, prepareDevice, type DeviceStatus } from "../runtime";
 
 export const WEB_APP = import.meta.env.VITE_WEB_APP_URL || "https://learning-os-ai.web.app";
 
-/** Model output is untrusted: no remote images (a request to a stranger) and no links (a click would navigate the panel). */
-export const SAFE_MARKDOWN = { disallowedElements: ["img"], components: { a: ({ children }: { children?: React.ReactNode }) => <>{children}</> } };
+export { SAFE_MARKDOWN } from "./markdown";
 
 /** Gets Chrome's on-device model (a few gigabytes). Needs a click: Chrome only starts the download from one. */
 export function GetModel({ onDone }: { onDone?: () => void }) {
