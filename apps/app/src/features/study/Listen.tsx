@@ -1,8 +1,9 @@
 import type { AudioMode } from "@learning-os/schema";
-import { Headphones, Trash2 } from "lucide-react";
+import { Cloud, Headphones, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { Reveal, ShimmerLines } from "@/components/fx";
+import { ShimmerLines } from "@/components/fx";
+import { Segmented } from "@/components/ui/segmented";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Chip } from "@/components/ui/chip";
@@ -24,8 +25,7 @@ const KINDS: { value: AudioMode; label: string; hint: string }[] = [
   { value: "discussion", label: "Two voices", hint: "Two teachers talk it through." },
 ];
 
-const pill = (on: boolean) => cn("inline-flex h-9 items-center rounded-full border px-3.5 text-small font-medium transition-colors disabled:opacity-50", on ? "border-cloud bg-cloud-soft text-cloud" : "border-line hover:bg-surface-2");
-const card = "rounded-card border border-line bg-surface p-4 shadow-card";
+const LENGTH_OPTIONS = (Object.keys(LENGTHS) as LessonLength[]).map((l) => ({ value: l, label: `About ${LENGTHS[l]} min` }));
 
 /**
  * Listen: audio lessons for this unit. A lesson is a script the Kernel writes from one concept (on the device for a short
@@ -107,107 +107,133 @@ export function Component() {
   };
 
   return (
-    <div className="flex max-w-[760px] flex-col gap-5">
-      <Reveal as="header" className="flex flex-col gap-1">
-        <p className="text-caption uppercase tracking-[0.08em] text-ink-2">{pack.title} · Listen</p>
-        <h1 className="font-serif text-h2">{chosen ? chosen.title : "Listen"}</h1>
-        {chosen && file && <p className="text-small text-ink-2">On this device, plays offline · {spoken(chosen.durationMs)}</p>}
-        {!chosen && (
-          <p className="text-small text-ink-2">
-            One concept at a time. For a talk through a whole unit, open <Link to="/audio" className="underline underline-offset-2">Audio overview</Link>.
+    <div className="mx-auto flex w-full max-w-[1040px] flex-col gap-5">
+      <header className="flex flex-col gap-1.5">
+        <h1 className="text-h1 font-semibold tracking-[-0.02em]">{chosen ? chosen.title : "Listen"}</h1>
+        {chosen && file ? (
+          <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-small text-ink-2">
+            <span className="inline-flex items-center gap-[7px] whitespace-nowrap">
+              <span aria-hidden="true" className="size-[7px] rounded-full bg-device" />
+              On this device, plays offline
+            </span>
+            <span className="whitespace-nowrap">{spoken(chosen.durationMs)}</span>
           </p>
-        )}
-      </Reveal>
-
-      {rows === null ? (
-        <ShimmerLines lines={3} />
-      ) : chosen ? (
-        file ? (
-          <AudioPlayer file={file.bytes} title={chosen.title} lines={chosen.lines} durationMs={chosen.durationMs} />
         ) : (
-          <ShimmerLines lines={2} />
-        )
-      ) : (
-        <section className={cn(card, "flex items-start gap-3")}>
-          <Headphones aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-ink-2" />
-          <div>
-            <h2 className="text-body font-medium">No audio lessons yet</h2>
-            <p className="text-small text-ink-2">Make one below, with one teacher or two.</p>
-          </div>
-        </section>
-      )}
-
-      {rows && rows.length > 1 && (
-        <section aria-labelledby="tracks" className="flex flex-col gap-2">
-          <h2 id="tracks" className="font-serif text-h3">
-            Audio in this unit
-          </h2>
-          <ul className="divide-y divide-line rounded-card border border-line bg-surface">
-            {rows.map((m) => (
-              <li key={m.lessonId} className="flex items-center gap-2 pr-2">
-                <button type="button" onClick={() => select(m.lessonId)} aria-current={m.lessonId === chosenId ? "true" : undefined} className="flex min-h-11 min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 px-4 py-2 text-left text-small hover:bg-surface-2 aria-[current=true]:font-medium">
-                  <span className="min-w-0">{m.title}</span>
-                  <span className="text-caption text-ink-2">{Math.max(1, Math.round(m.durationMs / 60_000))} min</span>
-                </button>
-                <Button size="icon" variant="ghost" aria-label={`Remove ${m.title}`} onClick={() => setRemoving(m)} className="size-9">
-                  <Trash2 aria-hidden="true" className="size-4" />
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <section aria-labelledby="make" className={cn(card, "flex flex-col gap-4")}>
-        <div>
-          <h2 id="make" className="font-serif text-h3">
-            Make an audio lesson
-          </h2>
-          <p className="text-small text-ink-2">Written from the unit&apos;s own words, spoken once by the cloud, then kept here.</p>
-        </div>
-        <label className="flex flex-col gap-1.5">
-          <span className="text-caption font-medium">Concept</span>
-          <select value={conceptId} onChange={(e) => setConceptId(e.target.value)} disabled={busy} className="h-10 rounded-control border border-line bg-paper px-3 text-small">
-            {pack.concepts.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.title}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div role="radiogroup" aria-label="Kind" className="flex flex-wrap gap-1.5">
-          {KINDS.map((k) => (
-            <button key={k.value} type="button" role="radio" aria-checked={mode === k.value} disabled={busy} title={k.hint} onClick={() => setMode(k.value)} className={pill(mode === k.value)}>
-              {k.label}
-            </button>
-          ))}
-          <span className="mx-1 w-px self-stretch bg-line" aria-hidden="true" />
-          {(Object.keys(LENGTHS) as LessonLength[]).map((l) => (
-            <button key={l} type="button" role="radio" aria-checked={length === l} disabled={busy} onClick={() => setLength(l)} className={pill(length === l)}>
-              About {LENGTHS[l]} min
-            </button>
-          ))}
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <Button size="sm" onClick={() => void make()} disabled={busy || !concept}>
-            <Headphones aria-hidden="true" className="size-4" /> {busy ? "Making…" : "Make audio lesson"}
-          </Button>
-          {busy && (
-            <Button size="sm" variant="ghost" onClick={() => controller.current?.abort()}>
-              Stop
-            </Button>
-          )}
-          <Chip tone="cloud">Cloud</Chip>
-        </div>
-        <p role="status" className="min-h-5 text-small text-ink-2">
-          {step ? STEP_TEXT(step) : null}
-        </p>
-        {message && (
-          <p role={message.kind === "error" ? "alert" : "status"} className={cn("text-small", message.kind === "error" && "text-danger")}>
-            {message.text}
-          </p>
+          !chosen && (
+            <p className="text-small text-ink-2">
+              One concept at a time. For a talk through a whole unit, open{" "}
+              <Link to="/audio" className="underline underline-offset-2">
+                Audio overview
+              </Link>
+              .
+            </p>
+          )
         )}
-      </section>
+      </header>
+
+      <div className="flex flex-wrap items-start gap-6">
+        <div className="flex min-w-0 flex-[999_1_520px] flex-col gap-6">
+          {rows === null ? (
+            <ShimmerLines lines={3} />
+          ) : chosen ? (
+            file ? (
+              <AudioPlayer file={file.bytes} title={chosen.title} lines={chosen.lines} durationMs={chosen.durationMs} />
+            ) : (
+              <ShimmerLines lines={2} />
+            )
+          ) : (
+            <section className="flex items-start gap-3 rounded-[12px] border border-line px-4 py-3.5">
+              <Headphones aria-hidden="true" strokeWidth={1.75} className="mt-0.5 size-4 shrink-0 text-ink-2" />
+              <div className="flex flex-col gap-0.5">
+                <h2 className="text-body font-medium">No audio lessons yet</h2>
+                <p className="text-small text-ink-2">Make one with one teacher or two.</p>
+              </div>
+            </section>
+          )}
+
+          {rows && rows.length > 1 && (
+            <section aria-labelledby="tracks" className="flex flex-col gap-2.5">
+              <h2 id="tracks" className="text-h3 font-semibold">
+                Audio in this unit
+              </h2>
+              <ul className="overflow-hidden rounded-[12px] border border-line">
+                {rows.map((m) => (
+                  <li key={m.lessonId} className="flex items-center gap-1 pr-2 [&+&]:border-t [&+&]:border-line">
+                    <button
+                      type="button"
+                      onClick={() => select(m.lessonId)}
+                      aria-current={m.lessonId === chosenId ? "true" : undefined}
+                      className="flex min-h-12 min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-0.5 py-2 pr-2 pl-4 text-left hover:bg-surface-2 aria-[current=true]:font-semibold"
+                    >
+                      <span className="min-w-0 truncate text-body">{m.title}</span>
+                      <span className="shrink-0 text-caption font-normal text-ink-2">{Math.max(1, Math.round(m.durationMs / 60_000))} min</span>
+                    </button>
+                    <Button size="icon" variant="ghost" aria-label={`Remove ${m.title}`} onClick={() => setRemoving(m)} className="size-7 text-ink-2">
+                      <Trash2 aria-hidden="true" strokeWidth={1.75} className="size-4" />
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
+
+        <aside className="flex min-w-0 flex-[1_1_260px] flex-col gap-2.5">
+          <section aria-labelledby="make" className="flex flex-col gap-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <h2 id="make" className="text-h3 font-semibold">
+                Make an audio lesson
+              </h2>
+              <Chip tone="cloud" className="shrink-0">
+                <Cloud aria-hidden="true" strokeWidth={1.75} className="size-3.5" /> Cloud
+              </Chip>
+            </div>
+            <div className="flex flex-col gap-3.5 rounded-[12px] border border-line px-3.5 pt-3.5 pb-4">
+              <p className="text-caption text-ink-2">Written from the unit, spoken once in the cloud, then kept on this device.</p>
+              <label className="flex flex-col gap-1.5">
+                <span className="text-caption font-medium">Concept</span>
+                <select value={conceptId} onChange={(e) => setConceptId(e.target.value)} disabled={busy} className="h-8 w-full rounded-[8px] border border-line bg-surface px-2.5 text-small">
+                  {pack.concepts.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className="flex flex-col gap-1.5">
+                <span id="listen-voices" className="text-caption font-medium">
+                  Voices
+                </span>
+                <Segmented size="sm" label="Voices" options={KINDS} value={mode} onChange={(v) => !busy && setMode(v)} className="flex w-full [&>button]:flex-1" />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <span className="text-caption font-medium">Length</span>
+                <Segmented size="sm" label="Length" options={LENGTH_OPTIONS} value={length} onChange={(v) => !busy && setLength(v)} className="flex w-full [&>button]:flex-1" />
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button onClick={() => void make()} disabled={busy || !concept}>
+                  <Headphones aria-hidden="true" strokeWidth={1.75} /> {busy ? "Making…" : "Make audio lesson"}
+                </Button>
+                {busy && (
+                  <Button variant="ghost" onClick={() => controller.current?.abort()}>
+                    Stop
+                  </Button>
+                )}
+              </div>
+              {step && (
+                <p role="status" className="text-small text-ink-2">
+                  {STEP_TEXT(step)}
+                </p>
+              )}
+              {message && (
+                <p role={message.kind === "error" ? "alert" : "status"} className={cn("text-small", message.kind === "error" && "text-danger")}>
+                  {message.text}
+                </p>
+              )}
+            </div>
+          </section>
+        </aside>
+      </div>
       <ConfirmDialog
         open={removing !== null}
         onOpenChange={(o) => !o && setRemoving(null)}
