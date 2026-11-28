@@ -62,8 +62,18 @@ export const DiagramSchema = z.object({
   id: Id,
   conceptId: Id,
   format: z.enum(["svg", "mermaid", "image"]),
+  /** The drawing as code, or for `image` the https address of a freely licensed picture. */
   content: z.string().min(1),
   alt: z.string().min(1),
+  /** Who made an `image` and under which licence (shown with it): Wikimedia Commons pictures are CC0, public domain, CC BY or CC BY-SA. */
+  credit: z
+    .strictObject({
+      author: z.string().min(1).max(200),
+      license: z.string().min(1).max(80),
+      licenseUrl: z.string().url().max(300).optional(),
+      source: z.string().url().max(500),
+    })
+    .optional(),
 });
 export type Diagram = z.infer<typeof DiagramSchema>;
 
