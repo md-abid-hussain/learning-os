@@ -191,13 +191,6 @@
   color: transparent;
 }
 
-/* Static CSS gradient that stands in for WebGL backgrounds (Aurora) */
-.bg-aurora-fallback {
-  background:
-    radial-gradient(60% 80% at 15% 0%, rgb(20 184 166 / 0.16), transparent 70%),
-    radial-gradient(60% 80% at 85% 0%, rgb(99 102 241 / 0.16), transparent 70%);
-}
-
 /* Motion setting: MotionProvider sets <html data-motion>; "off" and "reduced" stop CSS animation too. */
 html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="off"] *::after,
 html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-motion="reduced"] *::after {

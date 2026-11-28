@@ -10,7 +10,6 @@ export interface KvRow {
   updatedAt: number;
 }
 
-export type RouteKind = "device" | "cloud";
 export type CourseTone = "device" | "cloud" | "warn";
 
 /**
