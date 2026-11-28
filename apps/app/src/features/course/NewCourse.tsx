@@ -301,15 +301,19 @@ export function NewCourse() {
     }
     if (signal.aborted) throw new Error("stopped");
     const last = (await threadMessages(thread.id)).filter((m) => m.role === "tutor").at(-1);
-    const proposal = last?.proposals?.find((p) => p.kind === "course");
-    if (!last || !proposal || proposal.kind !== "course") return null;
-    const draft = draftFromAgent(proposal);
-    if (!draft) return null;
-    await setProposalOutcome(last.id, proposal.id, "approved").catch(() => undefined);
+    // One proposal per course: a goal that names several subjects (a semester's modules) comes back as several courses.
+    const proposals = (last?.proposals ?? []).flatMap((p) => (p.kind === "course" ? [p] : []));
+    if (!last || proposals.length === 0) return null;
+    const drafts = proposals.flatMap((p) => {
+      const d = draftFromAgent(p);
+      return d ? [d] : [];
+    });
+    if (drafts.length === 0) return null;
+    await Promise.all(proposals.map((p) => setProposalOutcome(last.id, p.id, "approved").catch(() => undefined)));
     setSources((last.refs ?? []).flatMap((r) => (r.url ? [{ uri: r.url, title: r.title }] : [])));
     usedOwnMaterial.current = (last.refs ?? []).some((r) => r.label.startsWith("P")) || last.steps?.some((st) => /library|source|unit/i.test(st.tool ?? "")) === true;
     setAgentSteps(last.steps ?? []);
-    return [draft];
+    return drafts;
   };
 
   /** Without the agent's proposal: Google Search for current, official material, then a drafted course with a level and hours. */
@@ -324,14 +328,20 @@ export function NewCourse() {
     const result = await runStructured(kernel, goalDraftTask(goal, research.text, today(), signal), GoalDraftSchema);
     if (result.status === "queued") return "queued" as const;
     setTrace(result.runs.at(-1)?.trace ?? null);
-    const [draft] = toDraftCourses(goalToSyllabus(result.value), { text: goal, today: today() });
-    if (!draft) throw new Error("empty draft");
-    const units = draft.units.map((u, i) => {
-      const hours = result.value.units[i]?.hours;
-      return hours !== undefined ? { ...u, hours } : u;
+    const drafts = toDraftCourses(goalToSyllabus(result.value), { text: goal, today: today() });
+    if (drafts.length === 0) throw new Error("empty draft");
+    // One course per subject the goal named; each keeps its own level and the hours of its own units.
+    const courses = drafts.map((draft, ci) => {
+      const planned = result.value.courses[ci];
+      const units = draft.units.map((u, i) => {
+        const hours = planned?.units[i]?.hours;
+        return hours !== undefined ? { ...u, hours } : u;
+      });
+      return { ...draft, units, exams: [], level: planned?.level ?? "beginner" };
     });
-    finish("draft", `Drafted ${units.length} ${units.length === 1 ? "unit" : "units"}`);
-    return [{ ...draft, units, exams: [], level: result.value.level }];
+    const unitCount = courses.reduce((n, c) => n + c.units.length, 0);
+    finish("draft", `Drafted ${courses.length > 1 ? `${courses.length} courses, ` : ""}${unitCount} ${unitCount === 1 ? "unit" : "units"}`);
+    return courses;
   };
 
   const start = async () => {
@@ -407,7 +417,7 @@ export function NewCourse() {
     const what = built.length === 1 ? "Course" : `${built.length} courses`;
     const readyLine = copied ? ` ${copied} ${copied === 1 ? "unit is" : "units are"} ready now.` : "";
     toast.success(`${what} added.${readyLine}${queued ? " Building the rest in the background." : ""}`);
-    navigate(built.length === 1 ? `/course/${built[0]!.id}` : "/library?tab=courses");
+    navigate(built.length === 1 ? `/course/${built[0]!.id}` : "/courses");
   };
 
   const totalUnits = courses.reduce((n, c) => n + c.units.length, 0);

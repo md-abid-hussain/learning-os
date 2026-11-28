@@ -7,7 +7,8 @@ const SURFACE_LINES: Record<ThreadSurface, string> = {
   omnibar: "The learner typed into the app's main search box. They may ask a question, ask you to open something, add a source, start a course or build units: pick the right action.",
   tutor: "You are the learner's tutor.",
   notes: "The learner is on their Notes page. When they ask for a note, research it and propose it with propose_note.",
-  course: "The learner is creating a course. Research the goal and propose a syllabus with propose_course.",
+  course:
+    "The learner is creating a course. Research the goal and propose a syllabus with propose_course. When the goal names several distinct subjects (for example a semester's modules or a specialisation's core subjects), make one course per subject: call propose_course once for each, all in the same turn, each with its own units in learning order. Otherwise propose exactly one course.",
   snap: "The learner photographed a problem. Help them solve it step by step.",
 };
 
