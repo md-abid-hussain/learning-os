@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowUp, LoaderCircle } from "lucide-react";
 import { StreamText } from "@/components/fx";
 import { UserMessage } from "@/agent/ui/Conversation";
-import { RouteTag } from "@/agent/ui/parts";
+import { RouteTag, SHEET, SheetHead } from "@/agent/ui/parts";
 import { MicButton } from "@/features/voice/MicButton";
 import { Markdown } from "@/components/content/Markdown";
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { Sheet, SheetContent } from "@/components/ui/sheet";
 import type { Trace } from "@learning-os/kernel";
 import { askSingleTask } from "@/kernel/tutor/tutorTasks";
 import type { AskTurn } from "@/kernel/tutor/tutorPrompts";
@@ -62,21 +62,20 @@ export function AskSheet({ open, onOpenChange, conceptTitle, passage, context, l
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="touch-44 overflow-y-auto" onOpenAutoFocus={(e) => { e.preventDefault(); input.current?.focus(); }}>
-        <SheetTitle className="text-h3">Ask about this</SheetTitle>
-        <SheetDescription className="text-small text-ink-2">About “{conceptTitle}”. It sees this concept and your selection only.</SheetDescription>
+      <SheetContent hideClose className={SHEET} onOpenAutoFocus={(e) => { e.preventDefault(); input.current?.focus(); }}>
+        <SheetHead title="Ask about this" description={`About “${conceptTitle}”. It sees only this concept and your selection.`} />
+        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
         {passage !== context && <blockquote className="line-clamp-4 border-l-2 border-line pl-3 text-small text-ink-2">{passage}</blockquote>}
-        <div className="flex flex-1 flex-col gap-4">
           {thread.map((turn, i) => (
-            <div key={i} className="flex flex-col gap-2">
-              <UserMessage text={turn.question} />
+            <div key={i} className="flex flex-col gap-3">
+              <UserMessage text={turn.question} compact />
               <Markdown>{turn.answer}</Markdown>
               <RouteTag target={turn.trace.target} ms={turn.trace.latencyMs} className="self-start" />
             </div>
           ))}
           {asked && (
-            <div className="flex flex-col gap-2">
-              <UserMessage text={asked} />
+            <div className="flex flex-col gap-3">
+              <UserMessage text={asked} compact />
               {status === "preparing" && (
                 <p className="flex items-center gap-2 text-small text-ink-2">
                   <LoaderCircle aria-hidden="true" className="size-3.5 animate-spin" /> Thinking
@@ -94,7 +93,7 @@ export function AskSheet({ open, onOpenChange, conceptTitle, passage, context, l
           {thread.length === 0 && !asked && <p className="text-small text-ink-2">For example “why does this work?” or “give me a tiny example”.</p>}
         </div>
         <form
-          className="flex flex-col rounded-[10px] border border-line bg-surface focus-within:border-ink-2"
+          className="flex shrink-0 flex-col rounded-[10px] border border-line bg-surface focus-within:border-ink-2"
           onSubmit={(e) => {
             e.preventDefault();
             send();
@@ -120,7 +119,7 @@ export function AskSheet({ open, onOpenChange, conceptTitle, passage, context, l
             className="resize-none bg-transparent px-3 pt-2.5 pb-1 text-body outline-none placeholder:text-ink-2"
           />
           <div className="flex items-center justify-end gap-2 px-2 pb-2">
-            <MicButton label="Speak your question" className="size-8 rounded-[8px]" field={{ value: question, set: setQuestion }} />
+            <MicButton label="Speak your question" className="size-8 rounded-[8px] border border-line" field={{ value: question, set: setQuestion }} />
             <button type="submit" aria-label="Ask" disabled={!question.trim() || status === "preparing" || status === "streaming"} className="grid size-8 place-items-center rounded-[8px] bg-ink text-surface disabled:opacity-40">
               <ArrowUp aria-hidden="true" className="size-4" />
             </button>
