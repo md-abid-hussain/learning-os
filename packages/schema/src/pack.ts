@@ -18,6 +18,17 @@ export const ConceptSchema = z.object({
   prerequisites: z.array(Id).default([]),
   /** What a learner should be able to say about the concept, one short statement each. Teach-back checks an explanation against these. Packs built before they existed have none, and teach-back derives them from the text. */
   keyPoints: z.array(z.string().min(1)).max(8).optional(),
+  /**
+   * Words a learner might search with, written when the cloud builds the unit, so a paraphrased question finds this concept
+   * offline with no model call: questions this concept answers, and other names or phrasings for it. Indexed with the
+   * concept's passages. Packs built before they existed have none.
+   */
+  searchTerms: z
+    .object({
+      questions: z.array(z.string().min(1).max(200)).max(8).default([]),
+      alsoCalled: z.array(z.string().min(1).max(80)).max(8).default([]),
+    })
+    .optional(),
   explanations: z.object({
     simple: z.string().min(1),
     standard: z.string().min(1),

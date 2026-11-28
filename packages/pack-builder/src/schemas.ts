@@ -53,6 +53,10 @@ export const SectionSchema = z.object({
     .default([]),
   /** What a learner should be able to say about the concept. Asked for in the same call as the explanations; cleaned when the pack is assembled. */
   keyPoints: z.array(text).max(12).default([]),
+  /** Questions a learner might ask that this concept answers, for offline search. Cleaned when the pack is assembled. */
+  questionsAnswered: z.array(z.string()).optional().catch(undefined),
+  /** Other names and phrasings for the concept (synonyms, abbreviations, everyday words), for offline search. A malformed list never fails the section: it is only left out. */
+  alsoCalled: z.array(z.string()).optional().catch(undefined),
 });
 export type SectionOutput = z.infer<typeof SectionSchema>;
 

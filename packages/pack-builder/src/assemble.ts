@@ -30,6 +30,28 @@ export function cleanKeyPoints(points: readonly string[] | undefined, summary: s
   return out;
 }
 
+const MAX_SEARCH_QUESTIONS = 6;
+const MAX_ALSO_CALLED = 5;
+
+/**
+ * The model's search terms, cleaned: trimmed, one line, capped in length, no repeats (by their words) and nothing that only
+ * repeats the concept's title. Questions keep their question mark. Absent when nothing useful is left, so old and new packs
+ * read the same way.
+ */
+export function cleanSearchTerms(questions: readonly string[] | undefined, alsoCalled: readonly string[] | undefined, title: string): { questions: string[]; alsoCalled: string[] } | undefined {
+  const seen = new Set([normalizeText(title)]);
+  const keep = (raw: string, max: number) => {
+    const term = raw.replace(/\s+/g, " ").trim().slice(0, max);
+    const key = normalizeText(term);
+    if (key.length < 3 || seen.has(key)) return null;
+    seen.add(key);
+    return term;
+  };
+  const q = (questions ?? []).flatMap((raw) => keep(raw, 200) ?? []).slice(0, MAX_SEARCH_QUESTIONS);
+  const a = (alsoCalled ?? []).flatMap((raw) => keep(raw, 80) ?? []).slice(0, MAX_ALSO_CALLED);
+  return q.length || a.length ? { questions: q, alsoCalled: a } : undefined;
+}
+
 /** Match "B", "b.", "(B)" or "B) text" to the option it points at, so a letter answer still counts as that option. */
 function matchOption(answer: string, options: string[]): string | undefined {
   const norm = (s: string) => normalizeText(s);
@@ -94,6 +116,7 @@ export function assemblePack(state: BuildState): AssembleResult {
       summary: concept.summary,
       prerequisites,
       ...(cleanKeyPoints(section.keyPoints, concept.summary).length >= MIN_KEY_POINTS ? { keyPoints: cleanKeyPoints(section.keyPoints, concept.summary) } : {}),
+      ...(cleanSearchTerms(section.questionsAnswered, section.alsoCalled, concept.title) ? { searchTerms: cleanSearchTerms(section.questionsAnswered, section.alsoCalled, concept.title)! } : {}),
       explanations: section.explanations,
       sourceRefs: concept.sourceRefs,
     };
