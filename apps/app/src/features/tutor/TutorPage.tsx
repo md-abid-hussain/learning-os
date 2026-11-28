@@ -131,7 +131,7 @@ export function Component() {
         {tutor.loaded && tutor.messages.length === 0 && !tutor.pending && (
           <div className="flex flex-col gap-3 rounded-card border border-dashed border-line p-6">
             <p className="text-body text-ink-2">
-              {tutor.titles.size === 0 ? "There is nothing to study from yet. Build a unit or add a source to the Library, then ask here." : "Ask about anything in this course. Answers cite the passages they came from, and you can turn any answer into a diagram, flashcards or a quiz."}
+              {tutor.titles.size === 0 ? "Nothing added yet, so the tutor answers from the web and what it knows. Build a unit or add a source to study from your own material." : "Ask about anything in this course. Answers cite the passages they came from, and you can turn any answer into a diagram, flashcards or a quiz."}
             </p>
             {starters.length > 0 && (
               <div className="flex flex-wrap gap-2">
