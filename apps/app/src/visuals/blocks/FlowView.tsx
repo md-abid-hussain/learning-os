@@ -5,6 +5,7 @@ import { useMemo, useRef } from "react";
 import { useMotion } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { layoutFlow, NODE_H, NODE_W } from "../flowLayout";
+import { boxLabelSize } from "../labels";
 
 /** What the app knows about a node that the model does not say: the learner's mastery level (0 to 4) of a concept or unit. */
 export type NodeLevels = Readonly<Record<string, 0 | 1 | 2 | 3 | 4>>;
@@ -33,7 +34,8 @@ function FlowNode({ data }: NodeProps<Node<FlowNodeData>>) {
       title={data.detail}
       style={{ width: NODE_W, minHeight: NODE_H }}
       className={cn(
-        "flex items-center justify-center border border-line px-3 py-2 text-center text-small font-medium leading-4 shadow-card",
+        "flex items-center justify-center border border-line px-3 py-2 text-center font-medium leading-4 shadow-card",
+        boxLabelSize(data.label),
         shape,
         data.level !== undefined ? LEVEL_STYLE[data.level] : data.kind === "unit" ? "bg-cloud-soft text-cloud" : "bg-surface text-ink",
         data.clickable && "cursor-pointer",
