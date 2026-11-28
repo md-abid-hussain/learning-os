@@ -103,7 +103,7 @@ function Detail({ proposal: p, editing, onChange }: { proposal: Proposal; editin
       return editing ? (
         <label className="mt-2 block">
           <span className="sr-only">Note</span>
-          <textarea value={p.markdown} onChange={(e) => onChange({ ...p, markdown: e.target.value })} rows={10} className="w-full rounded-md border border-line bg-surface p-2 font-mono text-caption leading-5" />
+          <textarea value={p.markdown} onChange={(e) => onChange({ ...p, markdown: e.target.value })} rows={10} className="w-full rounded-md border border-line bg-surface p-2 text-small leading-6" />
         </label>
       ) : (
         <div className="mt-1 max-h-64 overflow-y-auto text-small text-ink-2">
@@ -113,8 +113,10 @@ function Detail({ proposal: p, editing, onChange }: { proposal: Proposal; editin
     case "course":
       return (
         <div className="mt-1 text-caption text-ink-2">
-          <p>
-            {p.level} · {p.units.length} units · {p.units.reduce((n, u) => n + u.topics.length, 0)} topics
+          <p className="flex flex-wrap gap-x-3">
+            <span>{p.level}</span>
+            <span>{p.units.length} units</span>
+            <span>{p.units.reduce((n, u) => n + u.topics.length, 0)} topics</span>
           </p>
           <ol className="mt-1 list-decimal pl-5">
             {p.units.slice(0, 12).map((u, i) => (

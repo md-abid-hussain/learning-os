@@ -290,6 +290,29 @@ describe("runAgent: streaming, live steps and proposals", () => {
     expect(adapter.calls[0]?.parts).toEqual(input);
   });
 
+  it("on the last turn the limits allow, still runs a proposal (a final tool) but not other calls", async () => {
+    let looked = false;
+    const spy: AgentTool<{ q: string }> = { ...lookup, handler: async () => void (looked = true) };
+    const finalPropose: AgentTool<{ title: string }> = { ...propose, final: true };
+    const { kernel, adapter } = setup([{ functionCalls: [call("lookup", { q: "x" })] }, { functionCalls: [call("lookup", { q: "y" }), call("propose_note", { title: "Late" })] }, "never"]);
+    const result = await runAgent({ kernel, system: "s", tools: [spy, finalPropose], input, limits: { maxSteps: 2 } });
+    expect(result.status).toBe("awaiting");
+    expect(result.proposals).toEqual([{ kind: "note", title: "Late" }]);
+    expect(adapter.calls).toHaveLength(2);
+    // The lookup of the first turn ran; the one asked for on the last turn did not.
+    expect(looked).toBe(true);
+    expect(result.steps.filter((s) => s.type === "tool").map((s) => (s as { call: { args: { q?: string } } }).call.args.q ?? "propose")).toEqual(["x", "propose"]);
+  });
+
+  it("at a limit with no final tool asked for, stops without running the calls", async () => {
+    let ran = 0;
+    const counting: AgentTool<{ q: string }> = { ...lookup, handler: async () => void (ran += 1) };
+    const { kernel } = setup([{ functionCalls: [call("lookup", { q: "x" })] }]);
+    const result = await runAgent({ kernel, system: "s", tools: [counting], input, limits: { maxSteps: 1 } });
+    expect(result.status).toBe("max-steps");
+    expect(ran).toBe(0);
+  });
+
   it("returns no proposals when none were made", async () => {
     const { kernel } = setup(["plain"]);
     expect((await runAgent({ kernel, system: "s", tools: [], input })).proposals).toEqual([]);

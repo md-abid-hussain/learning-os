@@ -21,6 +21,11 @@ export interface AgentTool<Args = unknown> {
   /** The parameters the model must supply. Arguments are validated against it before the handler runs. */
   parameters: ZodType<Args>;
   handler: (args: Args, ctx: { signal?: AbortSignal; step: number }) => Promise<unknown>;
+  /**
+   * A tool that ends the loop (a proposal for the learner). It still runs on the last turn the limits allow, so a proposal
+   * made then is not lost; other calls on that turn are not run, since no turn is left to use their results.
+   */
+  final?: boolean;
 }
 
 export interface AgentLimits {
@@ -208,8 +213,10 @@ export async function runAgent(options: AgentOptions): Promise<AgentResult> {
     emit({ type: "model", index, text: result.text, calls, result });
 
     if (calls.length === 0) return finish("done", result.text);
-    if (usage.inTokens + usage.outTokens >= limits.maxTokens) return finish("max-tokens", result.text);
-    if (turn === limits.maxSteps) return finish("max-steps", result.text);
+    const limit: AgentStatus | null = usage.inTokens + usage.outTokens >= limits.maxTokens ? "max-tokens" : turn === limits.maxSteps ? "max-steps" : null;
+    // At a limit only the final tools (proposals) still run: their result is the learner's card, not another model turn.
+    const toRun = limit ? calls.filter((call) => byName.get(call.name)?.final) : calls;
+    if (limit && toRun.length === 0) return finish(limit, result.text);
 
     if (options.signal?.aborted) return finish("aborted", lastText);
     // The calls of one turn are independent (the model asked for them together), so they run at the same time: three page
@@ -258,10 +265,11 @@ export async function runAgent(options: AgentOptions): Promise<AgentResult> {
       }
       return { type: "functionResponse", name: call.name, response, ...(call.id ? { id: call.id } : {}) };
     };
-    const responses = await Promise.all(calls.map((call, position) => runCall(call, position)));
+    const responses = await Promise.all(toRun.map((call) => runCall(call, calls.indexOf(call))));
     if (aborted || options.signal?.aborted) return finish("aborted", lastText);
     // A proposal waits for the learner: the loop ends here, after every call of this turn has run.
     if (paused) return finish("awaiting", result.text);
+    if (limit) return finish(limit, result.text);
 
     history.push({ role: "user", parts: pending });
     history.push({
