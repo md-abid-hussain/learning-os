@@ -3,6 +3,7 @@ import type { PackState } from "@learning-os/learner-model";
 import { topicsToBuild, type Course } from "@learning-os/schema";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useMemo, useState } from "react";
+import { Headphones } from "lucide-react";
 import { Link, useParams } from "react-router";
 import { Button } from "@/components/ui/button";
 import { db } from "@/data/db";
@@ -30,7 +31,7 @@ export function Component() {
   const uid = useUid();
   const entries = useUnitStates(courseId);
   const [states, setStates] = useState<Record<string, PackState>>({});
-  useTitle(row?.title ?? "Course");
+  useTitle(row?.title ?? "Course", "Courses");
   const units = useMemo(() => (packs ?? []).filter((p) => p.row.courseId === courseId), [packs, courseId]);
   const unitKey = units.map((u) => u.pack.id).join(",");
 
@@ -75,17 +76,19 @@ export function Component() {
   ].filter((m): m is string => !!m);
 
   return (
-    <div className="flex flex-col gap-8">
-      <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
-        <div className="flex min-w-0 flex-col gap-1.5">
+    <div className="mx-auto flex w-full max-w-[1040px] flex-col gap-6">
+      <header className="flex flex-wrap items-start gap-x-4 gap-y-3.5">
+        <div className="flex min-w-0 flex-[1_1_280px] flex-col gap-1.5">
           <h1 className="text-h1 font-semibold">{row.title}</h1>
           <p className="flex flex-wrap gap-x-4 gap-y-1 text-small text-ink-2">
             {meta.map((m) => (
-              <span key={m}>{m}</span>
+              <span key={m} className="whitespace-nowrap">
+                {m}
+              </span>
             ))}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           <label className="inline-flex h-8 items-center gap-2 rounded-[8px] border border-line bg-surface px-2.5 text-small text-ink-2 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink">
             Exam
             <input
@@ -100,7 +103,9 @@ export function Component() {
             />
           </label>
           <Button variant="outline" asChild>
-            <Link to={`/course/${courseId}/audio`}>Listen</Link>
+            <Link to={`/course/${courseId}/audio`}>
+              <Headphones aria-hidden="true" strokeWidth={1.75} /> Listen
+            </Link>
           </Button>
           <Button asChild>
             <Link to={`/course/${courseId}/tutor`}>Ask the tutor</Link>
@@ -108,27 +113,13 @@ export function Component() {
         </div>
       </header>
 
-      {course && entries.length > 1 && (
-        <section aria-labelledby="roadmap-heading" className="flex flex-col gap-2.5">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-            <h2 id="roadmap-heading" className="text-h3 font-semibold">
-              Roadmap
-            </h2>
-            {allTopics > 0 && (
-              <span className="text-caption text-ink-2">
-                {pickedTopics} of {allTopics} topics picked
-              </span>
-            )}
-          </div>
-          <RoadmapTrack course={course} entries={entries} />
-        </section>
-      )}
+      {course && entries.length > 1 && <RoadmapTrack course={course} entries={entries} topics={{ picked: pickedTopics, all: allTopics }} />}
 
       <section aria-labelledby="units-heading" className="flex flex-col gap-2.5">
         <h2 id="units-heading" className="text-h3 font-semibold">
           Units
         </h2>
-        <ol className="divide-y divide-line rounded-[12px] border border-line bg-surface">
+        <ol className="divide-y divide-line overflow-hidden rounded-[12px] border border-line">
           {course
             ? entries.map((entry, i) => <UnitRow key={entry.unit.id} entry={entry} index={i} pack={units.find((u) => u.pack.id === entry.packId)?.pack} secure={secure(entry.packId)} />)
             : units.map(({ pack }, i) => <PackRow key={pack.id} pack={pack} index={i} secure={secure(pack.id)} />)}

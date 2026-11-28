@@ -1,9 +1,10 @@
 import type { EventInput, PackState, StudyEvent } from "@learning-os/learner-model";
 import type { Pack } from "@learning-os/schema";
-import { ArrowLeft } from "lucide-react";
 import { createContext, useContext, useState } from "react";
 import { Link, Outlet, useLocation, useParams } from "react-router";
 import { ShimmerLines } from "@/components/fx";
+import { useLiveQuery } from "dexie-react-hooks";
+import { db } from "@/data/db";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { cardsPath, mapPath, packBase, practicePath } from "./lib/paths";
@@ -16,6 +17,8 @@ export interface PackContext {
   pack: Pack;
   /** The course the pack belongs to on this device. */
   courseId: string;
+  /** Its title, shown as the crumb before the unit's title in the top bar. */
+  courseTitle?: string;
   /** `/study/<packId>`: the prefix of every link inside this pack. */
   base: string;
   state: PackState;
@@ -49,6 +52,10 @@ export function Component() {
   const { packId = "" } = useParams();
   const { pathname } = useLocation();
   const [tabSlot, setTabSlot] = useState<HTMLElement | null>(null);
+  const courseTitle = useLiveQuery(async () => {
+    const row = await db.packs.get(packId);
+    return row ? ((await db.courses.get(row.courseId))?.title ?? null) : null;
+  }, [packId]);
   const found = usePackById(packId);
   const deps = useStudyDeps();
   const uid = useUid();
@@ -77,36 +84,27 @@ export function Component() {
   }
 
   const base = packBase(found.pack.id);
-  const value: PackContext = { pack: found.pack, courseId: found.row.courseId, base, state: study.state, record: study.record, removeCard: study.removeCard, tabSlot };
+  const value: PackContext = { pack: found.pack, courseId: found.row.courseId, courseTitle: courseTitle ?? undefined, base, state: study.state, record: study.record, removeCard: study.removeCard, tabSlot };
   return (
     <Ctx.Provider value={value}>
       <div className="flex flex-col gap-6">
-        <div className="flex flex-col gap-3">
-          <div className="flex min-w-0 items-center gap-2 text-small">
-            <Link to="/study" className="inline-flex shrink-0 items-center gap-1 text-ink-2 hover:text-ink">
-              <ArrowLeft aria-hidden="true" className="size-4" strokeWidth={1.75} /> Study
-            </Link>
-            <span aria-hidden="true" className="text-ink-2">/</span>
-            <span className="min-w-0 truncate font-medium text-ink">{found.pack.title}</span>
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line pb-2">
-            <nav aria-label="Unit" className="flex flex-wrap gap-1">
-              {tabs.map((t) => {
-                const active = t.active(pathname, base);
-                return (
-                  <Link
-                    key={t.label}
-                    to={t.to(base)}
-                    aria-current={active ? "page" : undefined}
-                    className={cn("inline-flex h-8 items-center rounded-[8px] px-3 text-small font-medium", active ? "bg-surface-2 text-ink" : "text-ink-2 hover:bg-surface-2 hover:text-ink")}
-                  >
-                    {t.label}
-                  </Link>
-                );
-              })}
-            </nav>
-            <div ref={setTabSlot} className="flex items-center" />
-          </div>
+        <div className="flex flex-wrap items-center gap-x-2 border-b border-line">
+          <nav aria-label="Unit" className="flex overflow-x-auto">
+            {tabs.map((t) => {
+              const active = t.active(pathname, base);
+              return (
+                <Link
+                  key={t.label}
+                  to={t.to(base)}
+                  aria-current={active ? "page" : undefined}
+                  className={cn("box-border inline-flex h-11 shrink-0 items-center border-b-2 px-2.5 text-small font-medium", active ? "border-ink text-ink" : "border-transparent text-ink-2 hover:text-ink")}
+                >
+                  {t.label}
+                </Link>
+              );
+            })}
+          </nav>
+          <div ref={setTabSlot} className="ml-auto flex flex-wrap items-center gap-2 py-1.5" />
         </div>
         <Outlet />
       </div>

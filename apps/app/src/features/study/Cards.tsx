@@ -25,7 +25,7 @@ const RATINGS = [
  */
 export function Component() {
   const { pack, base, state, record, removeCard } = usePack();
-  useTitle(`Cards · ${pack.title}`);
+  useTitle(pack.title, usePack().courseTitle);
   const [params] = useSearchParams();
   const conceptId = params.get("concept") ?? undefined;
   const [mode, setMode] = useState<"due" | "anyway">("due");

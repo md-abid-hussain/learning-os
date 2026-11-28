@@ -1,12 +1,12 @@
 import { cloudDidNotAnswer } from "@/kernel/fallbackNote";
-import { ArrowRight, BookmarkPlus, Headphones, Highlighter, MessageCircleQuestion } from "lucide-react";
+import { BookmarkPlus, Headphones, Highlighter } from "lucide-react";
 import type { VisualEnvelope } from "@learning-os/schema";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { StreamText } from "@/components/fx";
 import { createPortal } from "react-dom";
 import { ConceptNav } from "./ui/ConceptNav";
-import { Segmented } from "./ui/Segmented";
+import { Segmented } from "@/components/ui/segmented";
 import { personalKey } from "@/data/device";
 import { PackDiagram } from "./ui/PackDiagram";
 import { Markdown } from "@/components/content/Markdown";
@@ -23,7 +23,7 @@ import { storage } from "@/kernel/storage";
 import { langAttrs } from "@/lib/language";
 import { useTitle } from "@/lib/useTitle";
 import { AskSheet } from "./AskSheet";
-import { learnPath, listenPath, practicePath, teachBackPath } from "./lib/paths";
+import { learnPath, listenPath, teachBackPath } from "./lib/paths";
 import { usePack } from "./PackLayout";
 import { DrawThis } from "./ui/DrawThis";
 import { WorkedExample } from "./ui/WorkedExample";
@@ -87,7 +87,7 @@ export function Component() {
   const { pack, base, record, tabSlot } = usePack();
   const [params, setParams] = useSearchParams();
   const concept = pack.concepts.find((c) => c.id === conceptId);
-  useTitle(concept ? `${concept.title} · ${pack.title}` : pack.title);
+  useTitle(pack.title, usePack().courseTitle);
   const [level, setLevel] = useState<Level>(savedLevel);
   const readerRef = useRef<HTMLDivElement>(null);
   const selected = useReaderSelection(readerRef);
@@ -193,28 +193,30 @@ export function Component() {
 
   return (
     <div className="flex flex-col gap-6">
-      {tabSlot && createPortal(<ConceptNav pack={pack} base={base} conceptId={concept.id} />, tabSlot)}
+      {tabSlot &&
+        createPortal(
+          <>
+            <ConceptNav pack={pack} base={base} conceptId={concept.id} />
+            <Segmented
+              label="Depth"
+              size="sm"
+              options={LEVELS}
+              value={level}
+              onChange={(v) => {
+                storage.set(levelKey(), v);
+                setLevel(v);
+              }}
+            />
+            <Link to={listenPath(base, concept.id)} aria-label="Listen to this concept" className="grid size-[30px] shrink-0 place-items-center rounded-[7px] border border-line bg-surface text-ink-2 hover:bg-surface-2 hover:text-ink">
+              <Headphones aria-hidden="true" className="size-[15px]" strokeWidth={1.75} />
+            </Link>
+          </>,
+          tabSlot,
+        )}
 
-      <div className="flex flex-wrap items-center gap-2">
-        <Segmented
-          label="Depth"
-          options={LEVELS}
-          value={level}
-          onChange={(v) => {
-            storage.set(levelKey(), v);
-            setLevel(v);
-          }}
-        />
-        <Button variant="outline" asChild>
-          <Link to={listenPath(base, concept.id)}>
-            <Headphones aria-hidden="true" strokeWidth={1.75} /> Listen
-          </Link>
-        </Button>
-      </div>
-
-      <article ref={readerRef} {...langAttrs(pack.language)} className="mx-auto flex w-full max-w-[680px] flex-col gap-6">
+      <article ref={readerRef} {...langAttrs(pack.language)} className="mx-auto flex w-full max-w-[680px] flex-col gap-4 pt-2">
         <header className="flex flex-col gap-2">
-          <h1 className="text-h1 font-semibold">{concept.title}</h1>
+          <h1 className="text-[26px] font-semibold leading-[34px] tracking-[-0.02em]">{concept.title}</h1>
           {(prerequisites.length > 0 || pending.length > 0) && (
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-ink-2">
               {prerequisites.length > 0 && (
@@ -241,17 +243,13 @@ export function Component() {
         ))}
 
         {examples.length > 0 && (
-          <section aria-labelledby="worked-heading" className="flex flex-col gap-2.5">
-            <h2 id="worked-heading" className="text-h3 font-semibold">
+          <section aria-labelledby="worked-heading" className="flex flex-col gap-2.5 rounded-[12px] border border-line px-[18px] py-4">
+            <h2 id="worked-heading" className="text-small font-semibold">
               Worked {examples.length === 1 ? "example" : "examples"}
             </h2>
-            <div className="divide-y divide-line rounded-[12px] border border-line bg-surface">
-              {examples.map((w) => (
-                <div key={w.id} className="px-4 py-3">
-                  <WorkedExample example={w} />
-                </div>
-              ))}
-            </div>
+            {examples.map((w) => (
+              <WorkedExample key={w.id} example={w} />
+            ))}
           </section>
         )}
 
@@ -285,27 +283,24 @@ export function Component() {
           )}
         </section>
 
-        <footer className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
+        <footer className="mt-2 flex flex-wrap items-center gap-2 border-t border-line pt-4">
           <Button variant="outline" disabled={!unitLinks} onClick={() => saveText(concept.explanations[level])}>
-            <BookmarkPlus aria-hidden="true" strokeWidth={1.75} /> Save to notes
+            Save to notes
           </Button>
-          <Button variant="outline" onClick={() => setAskOpen(true)}>
-            <MessageCircleQuestion aria-hidden="true" strokeWidth={1.75} /> Ask about this
+          <Button variant="ghost" onClick={() => setAskOpen(true)}>
+            Ask about this
           </Button>
           <Button variant="ghost" asChild>
             <Link to={teachBackPath(base, concept.id)}>Teach it back</Link>
           </Button>
           <Button variant="ghost" asChild>
-            <Link to={practicePath(base, concept.id)}>Practise</Link>
-          </Button>
-          <Button variant="ghost" asChild>
-            <Link to={`/lab?pack=${encodeURIComponent(pack.id)}&concept=${encodeURIComponent(concept.id)}&start=1`}>Lab</Link>
+            <Link to={`/lab?pack=${encodeURIComponent(pack.id)}&concept=${encodeURIComponent(concept.id)}&start=1`}>Try in the Lab</Link>
           </Button>
           <div className="ml-auto min-w-0">
             {next ? (
               <Button asChild className="max-w-full">
                 <Link to={learnPath(base, next.id)}>
-                  <span className="truncate">Next: {next.title}</span> <ArrowRight aria-hidden="true" strokeWidth={1.75} />
+                  <span className="truncate">Next: {next.title}</span>
                 </Link>
               </Button>
             ) : pending.length > 0 ? (

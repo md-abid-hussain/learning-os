@@ -34,7 +34,7 @@ const card = "rounded-card border border-line bg-surface p-4 shadow-card";
  */
 export function Component() {
   const { pack } = usePack();
-  useTitle(`Listen · ${pack.title}`);
+  useTitle(pack.title, usePack().courseTitle);
   const [params, setParams] = useSearchParams();
   const [rows, setRows] = useState<LessonMeta[] | null>(null);
   const [file, setFile] = useState<{ id: string; bytes: Uint8Array } | null>(null);
