@@ -323,6 +323,9 @@ export function Component() {
           <Button variant="outline" asChild>
             <Link to={practicePath(base, concept.id)}>Practise this</Link>
           </Button>
+          <Button variant="outline" asChild>
+            <Link to={`/lab?pack=${encodeURIComponent(pack.id)}&concept=${encodeURIComponent(concept.id)}&start=1`}>Try it in the Lab</Link>
+          </Button>
         </div>
         {next ? (
           <Button asChild className="h-auto min-h-10 max-w-full whitespace-normal py-1.5 text-left">
