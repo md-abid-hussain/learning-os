@@ -2,6 +2,7 @@ import createDOMPurify from "dompurify";
 import { useEffect, useId, useState } from "react";
 import { ShimmerLines } from "@/components/fx";
 import type { MermaidB } from "./types";
+import { wrappingWidthFor } from "../labels";
 
 /**
  * Mermaid source from the schema (diagram types whitelisted, no click or init directives). Mermaid runs with
@@ -48,6 +49,12 @@ export const MERMAID_CONFIG = {
   themeVariables: { fontFamily: "Geist Variable, system-ui, sans-serif", primaryColor: "#E4E6FB", primaryBorderColor: "#4338CA", primaryTextColor: "#0E1116", lineColor: "#4B5463" },
 };
 
+/** The config for one diagram: labels wrap at spaces within a width that fits the longest word, so no word is split (MD-512). */
+export function mermaidConfigFor(source: string) {
+  const width = wrappingWidthFor(source);
+  return { ...MERMAID_CONFIG, flowchart: { ...MERMAID_CONFIG.flowchart, wrappingWidth: width }, mindmap: { maxNodeWidth: width } };
+}
+
 export default function MermaidView({ block }: { block: MermaidB }) {
   const id = "mm" + useId().replace(/\W/g, "");
   const [svg, setSvg] = useState<string | null>(null);
@@ -60,7 +67,7 @@ export default function MermaidView({ block }: { block: MermaidB }) {
     (async () => {
       try {
         const { default: mermaid } = await import("mermaid");
-        mermaid.initialize(MERMAID_CONFIG);
+        mermaid.initialize(mermaidConfigFor(block.source));
         const { svg: raw } = await mermaid.render(id, block.source);
         const clean = cleanMermaidSvg(raw);
         if (live) clean ? setSvg(clean) : setFailed(true);
