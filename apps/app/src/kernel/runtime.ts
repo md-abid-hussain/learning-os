@@ -14,6 +14,7 @@ import {
 } from "@learning-os/kernel";
 import { getCreditsAI, getServices, quotaRouteAll } from "@/auth/firebase";
 import { setProjectLookup } from "./routeProject";
+import { pinnedTo } from "./otherWay";
 import { announce, dismissNotice, notify } from "./live";
 import { isPhoneDevice } from "./platform";
 import { createFirebaseAdapter, type FirebaseAdapter } from "./firebaseAdapter";
@@ -46,9 +47,6 @@ export function getKernelStore(): KernelStore | null {
  * runs and stops sending work to the cloud at the limit, so the route sheet can show "N left today" honestly.
  */
 export const DAILY_CLOUD_ALLOWANCE = 200;
-
-/** Set for the length of one "run the other way" call, so it does not change the learner's saved preference. */
-let forcedPref: RoutePref | null = null;
 
 const PREF_KEY = "los.routePref";
 function readPref(): RoutePref {
@@ -204,7 +202,7 @@ function currentEnv(): Env {
     deviceSpeed: state.deviceSpeed,
     policyDeviceOnly: (policy?.policyDeviceOnly ?? false) || deviceOnlyScopes > 0,
     cloudBudgetExhausted: cloudRunsToday(Date.now()) >= DAILY_CLOUD_ALLOWANCE || (policy?.cloudBudgetExhausted ?? false),
-    routePref: forcedPref ?? state.routePref,
+    routePref: state.routePref,
     // This browser's switches over Remote Config's over the policy table, already checked against the hard limits.
     starts: currentStarts(),
     pinnedToDevice: currentPinned(),
@@ -717,21 +715,31 @@ export function rememberTask(taskId: string, task: Task): void {
 }
 export const rememberedTask = (taskId: string): Task | undefined => recent.get(taskId);
 
+/** The other side of a trace's answer. */
+const otherSide = (trace: Pick<Trace, "target">): "device" | "cloud" => (trace.target === "device" ? "cloud" : "device");
+
 /**
- * "Run the other way" (route sheet, trace list): run the same task again with the opposite preference, unmetered so it
+ * Whether "Run the other way" can run there now: the task is remembered and the Kernel would run its pinned copy on that side
+ * (a ready device model and a prompt it can hold; or the cloud online and within the allowance, and not a device-only task).
+ */
+export function canRunOtherWay(trace: Pick<Trace, "taskId" | "target">): boolean {
+  const task = recent.get(trace.taskId);
+  const k = getKernel();
+  if (!task || !k) return false;
+  const want = otherSide(trace);
+  const decision = k.plan(pinnedTo(task, want));
+  return decision.action === "run" && decision.target === want;
+}
+
+/**
+ * "Run the other way" (route sheet, trace list, the Tutor): run the same task again pinned to the other side, unmetered so it
  * does not count against the allowance as the learner's own work. Resolves with the new result, or null when the task is
  * no longer remembered (only this session's calls can be re-run).
  */
 export async function runOtherWay(trace: Trace, onChunk?: (text: string) => void) {
   const task = recent.get(trace.taskId);
   if (!task) return null;
-  const pref: RoutePref = trace.target === "device" ? "cloud" : "device";
-  forcedPref = pref;
-  try {
-    return await runUnmetered(() => runTask({ ...task, signal: undefined }, onChunk));
-  } finally {
-    forcedPref = null;
-  }
+  return runUnmetered(() => runTask({ ...pinnedTo(task, otherSide(trace)), signal: undefined }, onChunk));
 }
 
 /** The Kernel with `run` routed through `runTask`, for helpers like `runStructured` that take a Kernel: their calls show on the route control too. */

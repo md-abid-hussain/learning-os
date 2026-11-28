@@ -1,6 +1,6 @@
 import type { AgentRef } from "@learning-os/schema";
 import { KernelError } from "@learning-os/kernel";
-import { getRuntimeState, deviceOnlyNow, runTask } from "@/kernel/runtime";
+import { getEnv, getRuntimeState, deviceOnlyNow, runTask } from "@/kernel/runtime";
 import { askTask, labelPassages, readCitations } from "@/features/library/lib/ask";
 import { bm25Retriever } from "@/features/library/lib/retriever";
 import { indexMaterial, loadMaterial } from "@/features/tutor/lib/material";
@@ -8,15 +8,19 @@ import { expandingRetriever, retrieveForTurn } from "@/features/tutor/lib/retrie
 import { DEVICE_CHARS } from "@/features/tutor/lib/turn";
 import type { AgentScope } from "./tools";
 
-/** Offline, with "device only" on, or with the cloud allowance used up, ask surfaces answer on the device (plan 3.3 Routing). */
+/**
+ * Offline, with "device only" on, or with the cloud allowance used up, ask surfaces answer on the device (plan 3.3 Routing).
+ * The allowance used to be missed here, so a learner past it saw "check your connection" from a refused cloud call (MD-511).
+ */
 export function deviceAnswerNow(): boolean {
   const s = getRuntimeState();
-  return !s.online || s.routePref === "device" || deviceOnlyNow();
+  return !s.online || s.routePref === "device" || deviceOnlyNow() || getEnv().cloudBudgetExhausted;
 }
 
 export interface DeviceAnswer {
-  /** "unavailable": no connection and no on-device model to answer with. */
+  /** "unavailable": no on-device model to answer with, and no cloud either (`why`: offline, or the allowance used up). */
   status: "done" | "nothing" | "unavailable" | "failed" | "stopped";
+  why?: "offline" | "allowance";
   text: string;
   refs: AgentRef[];
   passages: number;
@@ -50,7 +54,10 @@ export async function answerOnDevice(question: string, scope: AgentScope, onText
     return { status: "done", text: answered.text, refs, passages: sent.length };
   } catch (error) {
     if (signal?.aborted) return { status: "stopped", text, refs: [], passages: sent.length };
-    if (error instanceof KernelError) return { status: error.code === "OFFLINE" || error.code === "NEEDS_LOCAL_MODEL" ? "unavailable" : "failed", text: "", refs: [], passages: sent.length };
+    if (error instanceof KernelError) {
+      if (error.code === "CLOUD_LIMIT_REACHED") return { status: "unavailable", why: "allowance", text: "", refs: [], passages: sent.length };
+      return { status: error.code === "OFFLINE" || error.code === "NEEDS_LOCAL_MODEL" ? "unavailable" : "failed", why: "offline", text: "", refs: [], passages: sent.length };
+    }
     return { status: "failed", text, refs: [], passages: sent.length };
   }
 }

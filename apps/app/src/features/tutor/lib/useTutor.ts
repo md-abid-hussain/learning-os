@@ -17,7 +17,7 @@ import { rerankingRetriever } from "@/features/library/lib/retriever";
 import { loadStudyState } from "@/features/study/lib/learner";
 import { packKeyFor } from "@/features/study/lib/store";
 import { useStudyDeps, useUid } from "@/features/study/lib/useStudyDeps";
-import { getEnv, runOtherWay, runTask, trackedKernel } from "@/kernel/runtime";
+import { getEnv, runOtherWay, runTask, trackedKernel, useRuntime } from "@/kernel/runtime";
 import { courseOutline, indexMaterial, loadMaterial, pinChoices } from "./material";
 import { retrieveForTurn } from "./retrieve";
 import { splitGeneral } from "@/agent/general";
@@ -64,7 +64,9 @@ export function useTutor(courseId: string | null) {
   const [pending, setPending] = useState<Pending | null>(null);
   // Answer first by default (C9), and the web on "auto": the agent searches it when the course does not cover the question (C4).
   const [mode, setModeState] = useState<TutorMode>("explain");
-  const [web, setWeb] = useState(true);
+  // The web needs the cloud: with "Prefer this device" chosen it starts off (MD-511); the learner can still turn it on.
+  const { routePref } = useRuntime();
+  const [web, setWeb] = useState(() => routePref !== "device");
   /** What the last Quiz me / Check my work answer wrote to the learner's progress, shown under that message. */
   const [recorded, setRecorded] = useState<{ messageId: string; items: Noted[] } | null>(null);
   const abort = useRef<AbortController | null>(null);
@@ -109,6 +111,12 @@ export function useTutor(courseId: string | null) {
     setWeb(on);
     void saveThread({ scope: { course: true, sourceIds: pinned, web: on } });
   };
+  // Choosing "Prefer this device" turns the web off, once, at the moment it is chosen.
+  const lastPref = useRef(routePref);
+  useEffect(() => {
+    if (routePref === "device" && lastPref.current !== "device" && web) toggleWeb(false);
+    lastPref.current = routePref;
+  }, [routePref]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** "Not right? Undo": take one automatic mark back (and the card a miss made) and show that it is undone. */
   const undo = async (index: number): Promise<boolean> => {

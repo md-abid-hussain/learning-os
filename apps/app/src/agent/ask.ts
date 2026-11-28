@@ -58,7 +58,9 @@ export async function askAgent(o: AskOptions): Promise<Asked> {
           : answer.status === "nothing"
             ? "Nothing in your units or sources on this device matches that. Online, I can search the web for it."
             : answer.status === "unavailable"
-              ? "You are offline, and this browser has no on-device model to answer with. Ask again when you are back online."
+              ? answer.why === "allowance"
+                ? "Cloud answers are paused for today, and this browser has no on-device model to answer with."
+                : "You are offline, and this browser has no on-device model to answer with. Ask again when you are back online."
               : "This device could not answer that. Online, I can search more widely.";
       await appendMessage(threadId, {
         role: "tutor",

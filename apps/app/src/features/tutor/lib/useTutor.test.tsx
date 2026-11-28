@@ -7,11 +7,13 @@ import { memoryStudyDeps } from "@/features/study/lib/testing";
 const runTask = vi.fn();
 const recordVerdicts = vi.fn();
 const deviceSizedTurn = vi.fn();
+let routePref: "auto" | "device" | "cloud" = "auto";
 let env = { platform: "web", online: true, device: "ready", deviceSpeed: "fast", policyDeviceOnly: false, cloudBudgetExhausted: false };
 vi.mock("@/kernel/runtime", () => ({
   getEnv: () => env,
   runTask: (...a: unknown[]) => runTask(...a),
   runOtherWay: async () => null,
+  useRuntime: () => ({ routePref }),
   trackedKernel: () => ({ canEscalate: () => ({ escalate: false }) }),
 }));
 const search = vi.fn(async () => []);
@@ -260,6 +262,25 @@ describe("useTutor verdicts (hook level)", () => {
     await waitFor(() => expect(runTask).toHaveBeenCalledTimes(1));
     expect(runTask.mock.calls[0]![0].system).toContain("Write your whole answer in German");
     hook.unmount();
+  });
+});
+
+describe("the web switch and Prefer this device (MD-511)", () => {
+  it("starts with the web off when the learner prefers this device, and turns it off when they choose that", async () => {
+    routePref = "device";
+    const first = renderHook(() => useTutor("c-web-1"));
+    await waitFor(() => expect(first.result.current.modeReady).toBe(true));
+    expect(first.result.current.web).toBe(false);
+    first.unmount();
+    routePref = "auto";
+    const second = renderHook(() => useTutor("c-web-2"));
+    await waitFor(() => expect(second.result.current.modeReady).toBe(true));
+    expect(second.result.current.web).toBe(true);
+    routePref = "device";
+    second.rerender();
+    await waitFor(() => expect(second.result.current.web).toBe(false));
+    second.unmount();
+    routePref = "auto";
   });
 });
 
