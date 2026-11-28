@@ -1,3 +1,4 @@
+import { LIMITS } from "@learning-os/schema";
 import { z } from "zod";
 
 /**
@@ -67,6 +68,24 @@ export async function inboxList(): Promise<CaptureMeta[]> {
 
 export async function inboxGet(id: string): Promise<CapturedPage> {
   return parse(z.object({ ok: z.literal(true), capture: CapturedPageSchema }), await send({ type: "inbox.get", id })).capture;
+}
+
+/** A passage saved in the extension ("Save to library"), with the note body the extension made for it. */
+export const SavedItemSchema = z.object({ id: z.string().min(1).max(80), body: z.string().min(1).max(LIMITS.noteBody), url: z.string().max(2000), title: z.string().max(500), savedAt: z.number() });
+export type SavedItem = z.infer<typeof SavedItemSchema>;
+
+/** Saved passages the app has not put in Notes yet. */
+export async function savedList(): Promise<SavedItem[]> {
+  return parse(z.object({ ok: z.literal(true), saved: z.array(SavedItemSchema).max(200) }), await send({ type: "saved.list" })).saved;
+}
+
+/** Tells the extension the passage is in Notes, so it is not offered again. Best effort, like `inboxAck`: the note id is fixed, so a second pull never doubles it. */
+export async function savedAck(id: string): Promise<void> {
+  try {
+    await send({ type: "saved.ack", id });
+  } catch {
+    // Offered again next time, and skipped then because the note is already there.
+  }
 }
 
 /** Tells the extension the capture is in the Library now. Best effort: the capture is safe in the Library either way. */

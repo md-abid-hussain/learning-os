@@ -7,7 +7,7 @@ import { getKernel, refreshDevice, withPrivacy, type DeviceStatus } from "../run
 import { PagePanel } from "./PagePanel";
 import { InboxPanel } from "./InboxPanel";
 import { DeviceNote, GetModel, SAFE_MARKDOWN, WEB_APP, Where } from "./shared";
-import { addSaved, loadSaved, noteBody, saveSaved } from "../saved";
+import { addSaved, noteBody, updateSaved } from "../saved";
 import { explainSelection, quizSelection, QuizSchema, type Quiz } from "../tasks";
 
 type Run =
@@ -231,8 +231,7 @@ function Save({ pending }: { pending: PendingRequest }) {
 
   useEffect(() => {
     void (async () => {
-      const list = await loadSaved();
-      await saveSaved(addSaved(list, { id: crypto.randomUUID(), text: pending.text, url: pending.url, title: pending.title, savedAt: pending.at }));
+      await updateSaved((list) => addSaved(list, { id: crypto.randomUUID(), text: pending.text, url: pending.url, title: pending.title, savedAt: pending.at }));
       setSaved(true);
     })();
   }, [pending]);
@@ -246,7 +245,7 @@ function Save({ pending }: { pending: PendingRequest }) {
     <section className="card" aria-live="polite">
       <h2>Save to library</h2>
       <p className="small muted">
-        {saved ? "Kept in this browser. " : ""}Signing in inside the extension is not built yet, so to add it to your Personal workspace, copy the note and paste it into Notes in the web app.
+        {saved ? "Kept in this browser. " : ""}It goes into Notes in your Personal workspace the next time you open Learning OS in this Chrome. You can also copy it.
       </p>
       <div className="row">
         <button className="primary" onClick={() => void copy()}>

@@ -43,6 +43,7 @@ export function answerExternal(raw: unknown, inbox: readonly Capture[], now: num
   const parsed = ExternalMessageSchema.safeParse(raw);
   if (!parsed.success) return { reply: { ok: false, error: "bad-request" }, inbox: [...inbox] };
   const message = parsed.data;
+  if (message.type === "saved.list" || message.type === "saved.ack") return { reply: { ok: false, error: "bad-request" }, inbox: [...inbox] };
   if (message.type === "inbox.list") return { reply: { ok: true, items: inbox.filter((c) => c.handedOffAt === undefined).map(toMeta) }, inbox: [...inbox] };
   const found = inbox.find((c) => c.id === message.id);
   if (!found) return { reply: { ok: false, error: "not-found" }, inbox: [...inbox] };

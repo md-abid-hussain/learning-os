@@ -1,5 +1,8 @@
-/** The addresses the hosted app lives at, and the local one for development. */
-const BASE_MATCHES = ["http://localhost/*", "https://learning-os-ai.web.app/*", "https://learning-os-ai.firebaseapp.com/*"];
+/** The hosted app's test site: the same app, built for the judges' trial, so captures and saved passages reach its Library and Notes too. */
+export const TEST_SITE_MATCHES = ["https://fb-ailogic26vrt-3333.web.app/*", "https://fb-ailogic26vrt-3333.firebaseapp.com/*"];
+
+/** The addresses the hosted app lives at (the live project and its test site), and the local one for development. */
+const BASE_MATCHES = ["http://localhost/*", "https://learning-os-ai.web.app/*", "https://learning-os-ai.firebaseapp.com/*", ...TEST_SITE_MATCHES];
 
 /**
  * The manifest's `externally_connectable.matches`: the defaults, plus the origin of `VITE_WEB_APP_URL` when a build points

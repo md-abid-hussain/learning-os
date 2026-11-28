@@ -70,6 +70,20 @@ export async function saveNote(input: NewNote, database: LearningOsDB = personal
   return row;
 }
 
+/**
+ * Save a note under a fixed id, once: a note that already has this id is left as it is (the person may have edited it).
+ * For notes that arrive from elsewhere and may arrive twice, such as passages saved in the Chrome extension.
+ * Resolves with true when it was added.
+ */
+export async function addNoteOnce(id: string, input: NewNote, database: LearningOsDB = personalDb, now = Date.now()): Promise<boolean> {
+  const row = checked({ ...compact(input), id, createdAt: now, updatedAt: now });
+  return database.transaction("rw", database.notes, async () => {
+    if (await database.notes.get(id)) return false;
+    await database.notes.add(row);
+    return true;
+  });
+}
+
 export async function editNote(id: string, text: string, database: LearningOsDB = personalDb, now = Date.now()): Promise<NoteRow | null> {
   const row = await database.notes.get(id);
   if (!row) return null;

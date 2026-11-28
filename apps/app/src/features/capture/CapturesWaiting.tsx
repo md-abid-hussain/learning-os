@@ -4,9 +4,11 @@ import { useNavigate } from "react-router";
 import { Button } from "@/components/ui/button";
 import { inboxList, type CaptureMeta } from "./lib/bridge";
 import { pullCapture } from "./lib/importCapture";
+import { usePullSavedPassages } from "./useSavedPassages";
 
 /**
- * "3 captures waiting": pages captured in the Chrome extension that are not in the Library yet. It shows only where the
+ * "3 captures waiting": pages captured in the Chrome extension that are not in the Library yet. It also brings passages
+ * saved in the extension into Notes (silently, with a toast when some arrive). It shows only where the
  * extension answers (the same Chrome, extension on); anywhere else it renders nothing and says nothing.
  */
 export function CapturesWaiting() {
@@ -14,6 +16,7 @@ export function CapturesWaiting() {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const navigate = useNavigate();
+  usePullSavedPassages();
 
   useEffect(() => {
     let live = true;

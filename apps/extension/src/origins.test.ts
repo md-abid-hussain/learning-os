@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { connectableMatches, isAllowedSender, productionManifestProblems } from "./origins";
+import { TEST_SITE_MATCHES, connectableMatches, isAllowedSender, productionManifestProblems } from "./origins";
 
 const manifest = JSON.parse(readFileSync(new URL("../public/manifest.json", import.meta.url), "utf8")) as { key: string; externally_connectable: { matches: string[] } };
 
@@ -29,8 +29,24 @@ describe("the extension id the app addresses", () => {
 
 describe("production matches", () => {
   it("leave out localhost unless the app address is local", () => {
-    expect(connectableMatches(undefined, { production: true })).toEqual(["https://learning-os-ai.web.app/*", "https://learning-os-ai.firebaseapp.com/*"]);
+    expect(connectableMatches(undefined, { production: true })).toEqual(["https://learning-os-ai.web.app/*", "https://learning-os-ai.firebaseapp.com/*", ...TEST_SITE_MATCHES]);
     expect(connectableMatches("http://localhost:5173", { production: true })).toContain("http://localhost/*");
+  });
+});
+
+describe("the test site", () => {
+  it("is in the production list whatever the app address is, both its web.app and firebaseapp.com origins", () => {
+    for (const url of [undefined, "https://learning-os-ai.web.app", "https://fb-ailogic26vrt-3333.web.app"]) {
+      const matches = connectableMatches(url, { production: true });
+      expect(matches).toEqual(expect.arrayContaining(["https://learning-os-ai.web.app/*", "https://fb-ailogic26vrt-3333.web.app/*", "https://fb-ailogic26vrt-3333.firebaseapp.com/*"]));
+      expect(new Set(matches).size).toBe(matches.length);
+      expect(productionManifestProblems(matches, url)).toEqual([]);
+    }
+  });
+  it("lets the test site's pages in, and nothing that only looks like it", () => {
+    const matches = connectableMatches(undefined, { production: true });
+    for (const origin of ["https://fb-ailogic26vrt-3333.web.app", "https://fb-ailogic26vrt-3333.firebaseapp.com"]) expect(isAllowedSender({ origin }, matches)).toBe(true);
+    for (const origin of ["http://fb-ailogic26vrt-3333.web.app", "https://fb-ailogic26vrt-3333.web.app.evil.example", "https://evil-fb-ailogic26vrt-3333.web.app"]) expect(isAllowedSender({ origin }, matches)).toBe(false);
   });
 });
 
