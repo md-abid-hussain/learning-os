@@ -74,6 +74,42 @@ describe("runStudyAgent", () => {
     expect(answer.steps[0]?.label).toBe("Searched the web for “Unreal Engine 5.8 new features”: 1 page");
   });
 
+  it("keeps the pages it read with a proposal, even when the run wrote no text to cite them", async () => {
+    runTask.mockResolvedValue({ status: "done", text: "UE 5.8 basics.", groundingSources: [{ uri: "https://dev.epicgames.com/a", title: "Docs" }, { uri: "https://unrealengine.com/b", title: "Blog" }], trace: {}, usage: {} });
+    const { kernel } = kernelWith([
+      { functionCalls: [call("web_search", { query: "UE 5.8 course" })] },
+      { functionCalls: [call("propose_course", { title: "UE 5.8", goal: "make a game", level: "beginner", units: [{ title: "Editor", topics: ["Viewport"] }] })] },
+    ]);
+    const answer = await runStudyAgent({ question: "I want to build a game in UE 5.8", surface: "course", scope: { web: "auto" }, kernel });
+    expect(answer.status).toBe("awaiting");
+    expect(answer.text).toBe("");
+    expect(answer.refs.map((r) => r.url)).toEqual(["https://dev.epicgames.com/a", "https://unrealengine.com/b"]);
+  });
+
+  it("hands a card that does not fit its schema back to the model instead of dropping it", async () => {
+    const { kernel, adapter } = kernelWith([{ functionCalls: [call("propose_source", { title: "Long", url: `https://example.org/${"a b".repeat(600)}` })] }, "Sorry, try a shorter link."]);
+    const answer = await runStudyAgent({ question: "add this", surface: "library", scope: { web: "off" }, kernel });
+    expect(answer.status).toBe("done");
+    expect(answer.proposals).toEqual([]);
+    expect(JSON.stringify(adapter.calls[1]!.parts)).toContain("could not be made");
+  });
+
+  it("gives a refused call its own line in the live steps", async () => {
+    const { kernel } = kernelWith([{ functionCalls: [call("delete_everything")] }, "ok"]);
+    const events: LiveEvent[] = [];
+    await runStudyAgent({ question: "q", surface: "library", scope: { web: "off" }, kernel, onEvent: (e) => events.push(e) });
+    const steps = events.filter((e) => e.type !== "text");
+    expect(steps.map((e) => e.type)).toEqual(["step-start", "step-done"]);
+    expect(steps[0]!.type === "step-start" && steps[1]!.type === "step-done" && steps[0]!.key === steps[1]!.key).toBe(true);
+  });
+
+  it("does not repeat a web search on another model after a quota error", async () => {
+    runTask.mockRejectedValue(Object.assign(new Error("RESOURCE_EXHAUSTED: quota"), { status: 429 }));
+    const { kernel } = kernelWith([{ functionCalls: [call("web_search", { query: "x" })] }, "ok"]);
+    await runStudyAgent({ question: "q", surface: "library", scope: { web: "auto" }, kernel });
+    expect(runTask).toHaveBeenCalledTimes(1);
+  });
+
   it("offers no web tools when the web is off", async () => {
     const { kernel, adapter } = kernelWith(["ok"]);
     await runStudyAgent({ question: "q", surface: "tutor", scope: { web: "off" }, kernel });

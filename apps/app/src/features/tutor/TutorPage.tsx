@@ -5,7 +5,13 @@ import { cloudDidNotAnswer } from "@/kernel/fallbackNote";
 import { ArrowUp, BookMarked, Check, ChevronDown, Globe, Headphones, RotateCw, Square, Trash2 } from "lucide-react";
 import { DropdownMenu, Popover } from "radix-ui";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
+import { toast } from "sonner";
+import type { Proposal } from "@learning-os/schema";
+import { LiveAnswer, ProposalCard, RefChips, StepTrace } from "@/agent";
+import { linkRefs } from "@/agent/ui/Answer";
+import { approveProposal } from "@/agent/proposals";
+import { setProposalOutcome } from "@/agent/history";
 import { ShimmerLines, StreamText } from "@/components/fx";
 import { Markdown } from "@/components/content/Markdown";
 import { StoredSearchSuggestions } from "@/components/SearchSuggestions";
@@ -85,7 +91,7 @@ export function Component() {
     <div className="touch-44 mx-auto flex min-h-[calc(100dvh-10rem)] max-w-[820px] flex-col gap-5">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-serif text-h2">Tutor</h1>
+          <h1 className="text-h1">Tutor</h1>
           <p className="text-small text-ink-2">
             {courseId ? (
               <>
@@ -164,7 +170,8 @@ export function Component() {
             <ShimmerLines lines={2} />
           </div>
         )}
-        {tutor.pending?.phase === "answering" && (
+        {tutor.pending?.phase === "answering" && tutor.pending.steps && <LiveAnswer steps={tutor.pending.steps} text={tutor.pending.text} />}
+        {tutor.pending?.phase === "answering" && !tutor.pending.steps && (
           <div className="flex flex-col gap-2">
             <p className="text-small text-ink-2">
               {tutor.pending.fellBack ? cloudDidNotAnswer("Thinking") : tutor.pending.target === "device" ? "Thinking on this device…" : "Asking the cloud…"} Read {tutor.pending.sources} passages.
@@ -215,10 +222,10 @@ export function Component() {
             type="button"
             aria-pressed={tutor.web}
             onClick={() => tutor.toggleWeb(!tutor.web)}
-            title="Let the tutor search the web for this conversation"
+            title={tutor.web ? "The tutor searches the web when your course does not cover the question" : "The tutor stays with your course and its own knowledge"}
             className={cn("inline-flex h-10 items-center gap-1.5 rounded-full border px-3.5 text-small font-medium transition-colors", tutor.web ? "border-transparent bg-cloud-soft text-cloud" : "border-line text-ink-2 hover:bg-surface-2 hover:text-ink")}
           >
-            <Globe aria-hidden="true" className="size-4" /> Web
+            <Globe aria-hidden="true" className="size-4" /> Web: {tutor.web ? "auto" : "off"}
           </button>
           <SourcePins tutor={tutor} />
           </div>
@@ -246,6 +253,20 @@ function UserBubble({ text }: { text: string }) {
 
 function TutorMessage({ message, titles, tutor, courseLanguage }: { message: StoredMessage; titles: Map<string, string>; tutor: ReturnType<typeof useTutor>; courseLanguage?: string }) {
   const trace = chipTrace(message, detectConfidently(message.text) ?? courseLanguage);
+  // An answer from the study agent: its steps and citations replace the route chip and the passage count (S4).
+  const agent = message.trace?.reason === "agent";
+  const navigate = useNavigate();
+  const decide = async (proposal: Proposal, choice: "approve" | "dismiss", edited?: Proposal) => {
+    if (choice === "dismiss") return setProposalOutcome(message.id, proposal.id, "dismissed");
+    try {
+      const done = await approveProposal(edited ?? proposal, message.refs ?? []);
+      await setProposalOutcome(message.id, proposal.id, edited ? "edited" : "approved", edited ?? {});
+      toast.success(done.done);
+      if (done.navigate) navigate(done.navigate);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "That did not work.");
+    }
+  };
   const citations = dedupeCitations(message.citations);
   const [making, setMaking] = useState<VisualKind | null>(null);
   const [failed, setFailed] = useState(false);
@@ -273,12 +294,27 @@ function TutorMessage({ message, titles, tutor, courseLanguage }: { message: Sto
 
   return (
     <article {...langAttrs(detectLanguage(message.text))} className="flex flex-col gap-3">
-      <div className="text-body leading-7">
-        <Markdown>{stripCitationMarks(message.text)}</Markdown>
-      </div>
+      {agent ? (
+        <>
+          {message.text && (
+            <div className="text-body leading-7">
+              <Markdown>{linkRefs(message.text, message.refs ?? [], `sources-${message.id}`)}</Markdown>
+            </div>
+          )}
+          {(message.proposals ?? []).map((p) => (
+            <ProposalCard key={p.id} proposal={p} onDecide={(choice, edited) => decide(p, choice, edited)} />
+          ))}
+        </>
+      ) : (
+        <div className="text-body leading-7">
+          <Markdown>{stripCitationMarks(message.text)}</Markdown>
+        </div>
+      )}
       {message.blocks.length > 0 && <VisualBlocks input={{ v: 1, blocks: message.blocks }} />}
-      {message.citations.some((c) => c.webUrl) && <StoredSearchSuggestions id={message.id} />}
-      {citations.length > 0 && (
+      {agent && <RefChips refs={message.refs ?? []} messageId={message.id} />}
+      {(message.citations.some((c) => c.webUrl) || (agent && (message.refs ?? []).some((r) => r.url))) && <StoredSearchSuggestions id={message.id} />}
+      {agent && <StepTrace steps={message.steps} latencyMs={message.trace?.latencyMs} />}
+      {!agent && citations.length > 0 && (
         <ul className="flex flex-wrap gap-2" aria-label="Sources">
           {citations.map((c, i) => (
             <li key={c.passageId}>
@@ -289,7 +325,7 @@ function TutorMessage({ message, titles, tutor, courseLanguage }: { message: Sto
               ) : (
                 <Popover.Root>
                   <Popover.Trigger className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line px-3 text-small hover:bg-surface-2">
-                    <span className="font-mono text-mono">{i + 1}</span> {(titles.get(c.sourceId) ?? "Course").slice(0, 28)}
+                    <span className="font-medium">{i + 1}</span> {(titles.get(c.sourceId) ?? "Course").slice(0, 28)}
                     <span className="sr-only">, open the passage</span>
                   </Popover.Trigger>
                   <Popover.Portal>
@@ -305,7 +341,7 @@ function TutorMessage({ message, titles, tutor, courseLanguage }: { message: Sto
         </ul>
       )}
       {message.partlyUnverified && <p className="text-small text-warn">Partly unverified: some of this has no citation, or cited something that was not sent. Check it against your material.</p>}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className={cn("flex flex-wrap items-center gap-2", agent && "hidden")}>
         {trace && <ResultChip trace={trace} />}
         {message.trace?.passageCount !== undefined && message.trace.passageCount > 0 && (
           <span className="text-small text-ink-2" title={reasonSentence({ target: trace?.target ?? "cloud", reason: trace?.reason ?? "set-to-cloud", needs: trace?.needs })}>
@@ -339,9 +375,9 @@ function TutorMessage({ message, titles, tutor, courseLanguage }: { message: Sto
             </DropdownMenu.Content>
           </DropdownMenu.Portal>
         </DropdownMenu.Root>
-        <Button variant="ghost" size="sm" disabled={!message.taskId || other?.running} onClick={() => void rerun()} title={message.taskId ? undefined : "Only answers from this visit can be run again"}>
+        {!agent && <Button variant="ghost" size="sm" disabled={!message.taskId || other?.running} onClick={() => void rerun()} title={message.taskId ? undefined : "Only answers from this visit can be run again"}>
           <RotateCw aria-hidden="true" className={cn("size-3.5", other?.running && "animate-spin")} /> Run on {flip}
-        </Button>
+        </Button>}
       </div>
       {failed && <p className="text-small text-ink-2">That could not be drawn. The written answer still stands. Try again, or a different kind.</p>}
       {other && (other.text || other.running || other.failed) && (
@@ -369,7 +405,7 @@ function SourcePins({ tutor }: { tutor: ReturnType<typeof useTutor> }) {
         title="Choose what the tutor reads in this conversation"
         className={cn("inline-flex h-10 items-center gap-1.5 rounded-full border px-3.5 text-small font-medium transition-colors", count > 0 ? "border-transparent bg-device-soft text-device" : "border-line text-ink-2 hover:bg-surface-2 hover:text-ink")}
       >
-        <BookMarked aria-hidden="true" className="size-4" /> Sources{count > 0 ? ` · ${count}` : ""}
+        <BookMarked aria-hidden="true" className="size-4" /> Sources{count > 0 ? ` (${count})` : ""}
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content side="top" align="start" sideOffset={8} className="z-50 flex max-h-[320px] w-[320px] flex-col gap-1 overflow-auto rounded-card border border-line bg-surface p-2 text-small shadow-float">
