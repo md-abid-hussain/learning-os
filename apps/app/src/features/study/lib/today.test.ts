@@ -36,7 +36,7 @@ describe("buildToday", () => {
     expect(first!.title).toBe("Learn: Variables and expressions");
     // Started but not secure yet, so it is the concept to keep working on.
     expect(first!.concept).toEqual({ title: "Variables and expressions", weak: true });
-    expect(first!.meta).toBe("10 min · keep going");
+    expect(first!.meta).toBe("Linear equations, 10 min, keep going");
   });
 
   it("puts cards due first, with a link to the cards, and counts them", () => {
@@ -57,7 +57,7 @@ describe("buildToday", () => {
     expect(practise).toMatchObject({ to: "/study/sample-math-8/practice/variables-expressions" });
     expect(practise!.concept!.weak).toBe(true);
     expect(practise!.listenTo).toBe("/study/sample-math-8/listen?concept=variables-expressions");
-    expect(practise!.meta).toMatch(/questions? ·/);
+    expect(practise!.meta).toMatch(/questions?, /);
   });
 
   it("fits the minutes, always keeps the top item, and says why each session is there", () => {
@@ -66,7 +66,11 @@ describe("buildToday", () => {
     expect(plan.totalMinutes).toBeLessThanOrEqual(DEFAULT_MINUTES + 10);
     expect(buildToday([input(events)], NOW - DAY, 1).rows).toHaveLength(1);
     expect(plan.reasons.length).toBeGreaterThan(0);
-    for (const reason of plan.reasons) expect(reason.length).toBeGreaterThan(10);
+    for (const reason of plan.reasons) {
+      expect(reason.text.length).toBeGreaterThan(10);
+      expect(reason.unit).toBe("Linear equations");
+    }
+    expect(Number.isInteger(plan.totalMinutes)).toBe(true);
   });
 
   it("is empty, and says it was studied today, once the learner has done what is due", () => {
@@ -81,6 +85,18 @@ describe("buildToday", () => {
     expect(plan.streak.current).toBeGreaterThanOrEqual(1);
   });
 
+  it("names the course and then the unit on each row, with commas", () => {
+    const plan = buildToday([{ ...input([event({ type: "explained", conceptId: "variables-expressions", ts: NOW - DAY })]), courseTitle: "Algebra" }], NOW);
+    expect(plan.rows[0]!.meta).toBe("Algebra, Linear equations, 10 min, keep going");
+    for (const row of plan.rows) expect(row.meta).not.toMatch(/·/);
+  });
+
+  it("says whole minutes, even when half-minute cards make the sum a fraction", () => {
+    const missed = ["q-one-add", "q-one-divide", "q-one-explain"].map((questionId, i) => event({ type: "answered", conceptId: "one-step-equations", questionId, outcome: "incorrect", ts: NOW - 3 * DAY + i }));
+    const plan = buildToday([input([...missed, event({ type: "explained", conceptId: "variables-expressions", ts: NOW - 3 * DAY })])], NOW);
+    expect(Number.isInteger(plan.totalMinutes)).toBe(true);
+  });
+
   it("merges several packs, naming the pack on each row", () => {
     const other = { ...pack, id: "other-pack", title: "Other pack" };
     const plan = buildToday(
@@ -92,7 +108,7 @@ describe("buildToday", () => {
     );
     expect(plan.packs.map((p) => p.title)).toEqual(["Linear equations", "Other pack"]);
     expect(plan.rows.length).toBeGreaterThan(0);
-    for (const row of plan.rows) expect(row.meta).toMatch(/^(Linear equations|Other pack) · /);
+    for (const row of plan.rows) expect(row.meta).toMatch(/^(Linear equations|Other pack), /);
   });
 
   it("reports how many concepts are secure in each pack", () => {

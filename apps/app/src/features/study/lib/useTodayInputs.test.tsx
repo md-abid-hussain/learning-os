@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({ uid: "local", release: null as null | (() => void) }));
 vi.mock("./useStudyDeps", () => ({ useStudyDeps: () => ({}), useUid: () => h.uid }));
-vi.mock("./usePacks", () => ({ useAllPacks: () => [{ pack: { id: "p" } }] }));
+vi.mock("./usePacks", () => ({ useAllPacks: () => [{ pack: { id: "p" }, row: { courseId: "c" } }] }));
 vi.mock("./learner", () => ({
   onStudyEvent: () => () => {},
   loadStudyState: vi.fn(async (key: string) => {

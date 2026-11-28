@@ -8,10 +8,10 @@ import { displayLocale } from "@/lib/locale";
  * on the pack and the learner's state, so the same pack always draws the same map, with no AI and no network.
  */
 
-export const NODE_W = 160;
-export const NODE_H = 44;
+export const NODE_W = 184;
+export const NODE_H = 56;
 const GAP_X = 64;
-const GAP_Y = 20;
+const GAP_Y = 28;
 const PAD = 8;
 
 export interface MapNode {

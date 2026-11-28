@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { CountUp, Reveal } from "@/components/fx";
 import { Markdown } from "@/components/content/Markdown";
 import { Button } from "@/components/ui/button";
 import { langAttrs } from "@/lib/language";
@@ -99,12 +98,12 @@ export function Component() {
     const done = ratings.length;
     const later = Object.values(state.cards).filter((c) => c.due > nowRef.current).length;
     return (
-      <Reveal className="flex max-w-[720px] flex-col items-start gap-4 pt-4">
-        <h1 className="font-serif text-h2">{done > 0 ? "Session done" : mode === "due" ? "No cards due" : "No cards to review"}</h1>
+      <div className="mx-auto flex w-full max-w-[720px] flex-col items-start gap-3">
+        <h1 className="text-h1 font-semibold">{done > 0 ? "Session done" : mode === "due" ? "No cards due" : "No cards to review"}</h1>
         <p className="text-body text-ink-2">
           {done > 0 ? (
             <>
-              You reviewed <CountUp value={done} /> {done === 1 ? "card" : "cards"}. {ratings.filter((r) => r.rating <= 2).length > 0 ? `${ratings.filter((r) => r.rating <= 2).length} came back as hard: they return sooner.` : "None felt hard."}
+              You reviewed {done} {done === 1 ? "card" : "cards"}. {ratings.filter((r) => r.rating <= 2).length > 0 ? `${ratings.filter((r) => r.rating <= 2).length} came back as hard: they return sooner.` : "None felt hard."}
             </>
           ) : Object.keys(state.cards).length === 0 ? (
             "A card is made when you miss a question in Practice. It comes back here when it is due, so nothing is waiting yet."
@@ -112,7 +111,7 @@ export function Component() {
             `Nothing is due right now. ${later} ${later === 1 ? "card is" : "cards are"} scheduled for later.`
           )}
         </p>
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-wrap gap-2">
           {mode === "due" && later > 0 && (
             <Button variant="outline" onClick={() => setMode("anyway")}>
               Review anyway
@@ -127,50 +126,55 @@ export function Component() {
             <Link to={base}>Back to the unit</Link>
           </Button>
         </div>
-      </Reveal>
+      </div>
     );
   }
 
   const face = cardFace(current.question);
   const intervals = intervalLabels(current.card, nowRef.current);
   return (
-    <div className="flex max-w-[720px] flex-col gap-5">
-      <div className="flex items-start justify-between gap-3 text-small text-ink-2">
-        <span className="min-w-0">
-          {current.conceptTitle} · {at + 1} of {deck.length}
-        </span>
-        <span className="flex shrink-0 items-center gap-2 whitespace-nowrap">
-          <span>{mode === "anyway" ? "Reviewing early" : "Due now"}</span>
-          <button
-            type="button"
-            onClick={() => void remove()}
-            aria-label={armed ? "Sure? Remove it" : "Remove card"}
-            className={cn("rounded-control px-2 py-1 transition-colors hover:bg-surface-2", armed ? "text-danger" : "text-ink-2")}
-          >
-            {armed ? "Sure? Remove it" : "Remove"}
-          </button>
+    <div className="mx-auto flex w-full max-w-[720px] flex-col gap-4">
+      <div className="flex flex-col gap-2.5">
+        <h1 className="sr-only">Cards</h1>
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-small text-ink-2">
+          <span className="min-w-0">
+            <span className="font-medium text-ink">{current.conceptTitle}</span>, card {at + 1} of {deck.length}
+          </span>
+          <span className="flex shrink-0 items-center gap-2 whitespace-nowrap">
+            <span>{mode === "anyway" ? "Reviewing early" : "Due now"}</span>
+            <button
+              type="button"
+              onClick={() => void remove()}
+              aria-label={armed ? "Sure? Remove it" : "Remove card"}
+              className={cn("h-7 rounded-[7px] px-2 text-caption font-medium hover:bg-surface-2", armed ? "text-danger" : "text-ink-2")}
+            >
+              {armed ? "Sure? Remove it" : "Remove"}
+            </button>
+          </span>
+        </div>
+        <span aria-hidden="true" className="block h-1 rounded-[2px] bg-surface-2">
+          <span className="block h-1 rounded-[2px] bg-ink" style={{ width: `${(at / deck.length) * 100}%` }} />
         </span>
       </div>
-      <div className="h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
-        <div className="h-full rounded-full bg-ink transition-[width]" style={{ width: `${(at / deck.length) * 100}%` }} />
-      </div>
-      <section aria-label="Card" {...langAttrs(pack.language)} className="flex min-h-[300px] flex-col justify-center gap-5 rounded-sheet border border-line bg-surface p-7 shadow-card sm:p-10">
-        <div className="font-serif text-[26px] leading-9">
+      <section aria-label="Card" {...langAttrs(pack.language)} className="flex min-h-[300px] flex-col justify-center gap-[22px] rounded-[12px] border border-line bg-surface p-[clamp(24px,4vw,40px)]">
+        <div className="font-reading text-[21px] leading-8">
           <Markdown>{face.front}</Markdown>
         </div>
         {current.question.type === "mcq" && current.question.options && (
           <ul className="flex flex-col gap-1.5 text-ink-2">
             {current.question.options.map((o) => (
-              <li key={o} className="rounded-control bg-surface-2 px-3 py-2">
+              <li key={o} className="rounded-[8px] bg-surface-2 px-3 py-2 text-body">
                 <Markdown inline>{o}</Markdown>
               </li>
             ))}
           </ul>
         )}
         {flipped && (
-          <div className="border-t border-line pt-5 text-body leading-7" aria-live="polite">
-            <div className="mb-1 text-small uppercase tracking-wide text-ink-2">Answer</div>
-            <Markdown>{face.back}</Markdown>
+          <div className="flex flex-col gap-1.5 border-t border-line pt-5" aria-live="polite">
+            <span className="text-caption font-semibold text-ink-2">Answer</span>
+            <div className="font-reading text-reading">
+              <Markdown>{face.back}</Markdown>
+            </div>
           </div>
         )}
       </section>
@@ -179,13 +183,22 @@ export function Component() {
           Show answer <kbd className="hidden rounded border border-paper/30 px-1.5 font-mono text-caption [@media(hover:hover)_and_(min-width:640px)]:inline">Space</kbd>
         </Button>
       ) : (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div role="group" aria-label="How well did you know it" className="grid grid-cols-4 gap-2">
           {RATINGS.map(({ rating, key, label }) => (
-            <Button key={rating} variant={rating === 3 ? "default" : "outline"} onClick={() => rate(rating)} className="h-auto min-h-14 flex-col gap-0.5 py-2.5">
-              <span>
-                {label} <kbd className="hidden font-mono text-caption opacity-70 [@media(hover:hover)_and_(min-width:640px)]:inline">{rating}</kbd>
+            <Button
+              key={rating}
+              variant={rating === 3 ? "default" : "outline"}
+              onClick={() => rate(rating)}
+              aria-label={`${label}, back in ${intervals[key]}`}
+              className="h-14 min-w-0 flex-col gap-0.5 px-2"
+            >
+              <span className="flex items-center gap-1.5 text-small">
+                {label}
+                <kbd aria-hidden="true" className="inline-flex h-4 min-w-4 items-center justify-center rounded-[4px] border border-current/30 px-1 font-sans text-[11px] font-medium">
+                  {rating}
+                </kbd>
               </span>
-              <span className="text-caption font-normal opacity-80">{intervals[key]}</span>
+              <span className="max-w-full truncate text-caption font-normal opacity-80">{intervals[key]}</span>
             </Button>
           ))}
         </div>

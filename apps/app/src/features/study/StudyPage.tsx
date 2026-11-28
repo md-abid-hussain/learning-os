@@ -1,6 +1,5 @@
 import { Flame, Headphones } from "lucide-react";
 import { Link } from "react-router";
-import { CountUp, Reveal } from "@/components/fx";
 import { Chip } from "@/components/ui/chip";
 import { useTitle } from "@/lib/useTitle";
 import { buildToday, DEFAULT_MINUTES } from "./lib/today";
@@ -24,8 +23,8 @@ export function Component() {
 
   if (inputs.length === 0 && courseCount === 0) {
     return (
-      <Reveal className="flex max-w-[720px] flex-col items-start gap-4 pt-6">
-        <h1 className="font-serif text-h2">Nothing to study yet</h1>
+      <div className="mx-auto flex w-full max-w-[1100px] flex-col items-start gap-3 pt-2">
+        <h1 className="text-h1 font-semibold">Nothing to study yet</h1>
         <p className="text-body text-ink-2">Add a course from your syllabus, or try a ready-made one first.</p>
         <div className="flex flex-wrap gap-3">
           <Button asChild>
@@ -33,78 +32,99 @@ export function Component() {
           </Button>
           <SampleOffer />
         </div>
-      </Reveal>
+      </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-8">
-      <Reveal as="header" className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="font-serif text-h2 sm:text-h1">Today</h1>
-          <Link to="/study/progress" className="ml-auto inline-flex h-10 items-center [@media(pointer:coarse)]:h-11 rounded-full border border-line px-4 text-small font-medium hover:bg-surface-2">
-            Progress
-          </Link>
-          <Link to="/notes" className="inline-flex h-10 items-center [@media(pointer:coarse)]:h-11 rounded-full border border-line px-4 text-small font-medium hover:bg-surface-2">
-            Notes
-          </Link>
+    <div className="mx-auto flex w-full max-w-[1100px] flex-col gap-5">
+      <header className="flex flex-wrap items-center gap-x-2 gap-y-3">
+        <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-1">
+          <h1 className="text-h1 font-semibold tracking-[-0.02em]">Today’s plan</h1>
+          <p className="text-small text-ink-2">
+            {plan.rows.length > 0
+              ? `About ${plan.totalMinutes} ${plan.totalMinutes === 1 ? "minute" : "minutes"}, from the ${DEFAULT_MINUTES} you have`
+              : plan.studiedToday
+                ? "You have done today’s work. Come back tomorrow, or open a unit below to go on."
+                : "Nothing is scheduled. Open a unit below to start."}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
           {plan.streak.current > 0 && (
             <Chip tone="outline">
-              <Flame aria-hidden="true" className="size-4" /> <CountUp value={plan.streak.current} /> day streak
+              <Flame aria-hidden="true" strokeWidth={1.75} className="size-3.5" /> {plan.streak.current} day streak
             </Chip>
           )}
+          <Button variant="outline" asChild>
+            <Link to="/study/progress">Progress</Link>
+          </Button>
+          <Button variant="outline" asChild>
+            <Link to="/notes">Notes</Link>
+          </Button>
         </div>
-        <p className="text-body text-ink-2">
-          {plan.rows.length > 0
-            ? `About ${plan.totalMinutes} minutes, from the ${DEFAULT_MINUTES} you have.`
-            : plan.studiedToday
-              ? "You have done today's work. Come back tomorrow, or open a unit below to go on."
-              : "Nothing is scheduled. Open a unit below to start."}
-        </p>
+      </header>
+
+      <div className="flex flex-wrap items-start gap-6">
+        <div className="flex min-w-0 flex-[999_1_520px] flex-col gap-6">
+          {plan.rows.length > 0 && (
+            <ol aria-label="Today’s plan, in order" className="overflow-hidden rounded-[12px] border border-line">
+              {plan.rows.map((row, i) => (
+                <li key={row.key} className="flex items-center gap-1 pr-2.5 [&+&]:border-t [&+&]:border-line">
+                  <Link to={row.to} className="flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2.5 pr-2 pl-4 hover:bg-surface-2">
+                    <span aria-hidden="true" className="w-[18px] shrink-0 text-small text-ink-2 tabular-nums">
+                      {i + 1}
+                    </span>
+                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className="truncate text-body font-medium">{row.title}</span>
+                      <span className="truncate text-caption text-ink-2">{row.meta}</span>
+                    </span>
+                    {row.concept?.weak && (
+                      <Chip tone="outline" className="shrink-0">
+                        Weak
+                      </Chip>
+                    )}
+                  </Link>
+                  {row.listenTo ? (
+                    <Link
+                      to={row.listenTo}
+                      aria-label={`Listen to ${row.concept?.title ?? "this concept"}`}
+                      title="Listen"
+                      className="grid size-8 shrink-0 place-items-center rounded-[8px] border border-line text-ink-2 hover:bg-surface-2 hover:text-ink"
+                    >
+                      <Headphones aria-hidden="true" strokeWidth={1.75} className="size-4" />
+                    </Link>
+                  ) : (
+                    <span aria-hidden="true" className="size-8 shrink-0" />
+                  )}
+                </li>
+              ))}
+            </ol>
+          )}
+
+          <section aria-labelledby="units-heading" className="flex flex-col gap-2.5">
+            <h2 id="units-heading" className="text-h3 font-semibold">
+              Your units
+            </h2>
+            <StudyUnits packs={plan.packs} />
+          </section>
+        </div>
+
         {plan.rows.length > 0 && plan.reasons.length > 0 && (
-          <details className="group text-small text-ink-2">
-            <summary className="w-fit cursor-pointer rounded-sm py-1 font-medium text-ink hover:underline [@media(pointer:coarse)]:py-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Why this plan?</summary>
-            <ul className="mt-1 flex list-disc flex-col gap-1 pl-5">
-              {plan.reasons.map((reason) => (
-                <li key={reason}>{reason}</li>
+          <aside aria-labelledby="why-heading" className="flex min-w-0 flex-[1_1_260px] flex-col gap-2.5">
+            <h2 id="why-heading" className="text-h3 font-semibold">
+              Why this plan
+            </h2>
+            <ul className="rounded-[12px] border border-line py-1">
+              {plan.reasons.map((r) => (
+                <li key={`${r.unit}:${r.text}`} className="flex flex-col gap-0.5 px-3.5 py-[9px]">
+                  <span className="text-small text-ink">{r.text}</span>
+                  <span className="text-caption text-ink-2">{r.unit}</span>
+                </li>
               ))}
             </ul>
-          </details>
+          </aside>
         )}
-      </Reveal>
-
-      {plan.rows.length > 0 && (
-        <Reveal index={1} as="section" aria-label="Queue" className="flex flex-col gap-2.5">
-          <ol className="flex flex-col gap-2.5">
-            {plan.rows.map((row, i) => (
-              <li key={row.key} className="flex items-center gap-2 rounded-card border border-line bg-surface transition-colors hover:bg-surface-2">
-                <Link to={row.to} className="flex min-w-0 flex-1 items-start gap-3 p-4 sm:items-center sm:gap-4">
-                  <span aria-hidden="true" className="grid size-8 place-items-center rounded-full bg-surface-2 font-mono text-mono">
-                    {i + 1}
-                  </span>
-                  <span className="flex min-w-0 flex-1 flex-col gap-1">
-                    <span className="block text-body font-medium">{row.title}</span>
-                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-small text-ink-2">
-                      <span>{row.meta}</span>
-                      {row.concept?.weak && <Chip tone="outline">Weak</Chip>}
-                    </span>
-                  </span>
-                </Link>
-                {row.listenTo && (
-                  <Link to={row.listenTo} aria-label={`Listen to ${row.concept?.title ?? "this concept"}`} title="Listen" className="mr-3 mt-3 grid size-10 [@media(pointer:coarse)]:size-11 shrink-0 place-items-center rounded-full border sm:mt-0 border-line text-ink-2 transition-colors hover:bg-surface hover:text-ink">
-                    <Headphones aria-hidden="true" className="size-4" />
-                  </Link>
-                )}
-              </li>
-            ))}
-          </ol>
-        </Reveal>
-      )}
-
-      <Reveal index={2} as="section" aria-label="Units" className="flex flex-col gap-3">
-        <h2 className="text-small font-medium uppercase tracking-wide text-ink-2">Your units</h2>
-        <StudyUnits packs={plan.packs} />
-      </Reveal>
+      </div>
     </div>
   );
 }

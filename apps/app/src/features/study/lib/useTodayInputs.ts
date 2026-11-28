@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { db } from "@/data/db";
 import { loadStudyState, onStudyEvent } from "./learner";
 import { packKeyFor } from "./store";
 import type { TodayInput } from "./today";
@@ -22,7 +23,10 @@ export function useTodayInputs(): TodayInput[] | undefined {
   useEffect(() => {
     if (!packs) return;
     let live = true;
-    void Promise.all(packs.map(async ({ pack }) => ({ pack, state: await loadStudyState(packKeyFor(uid, pack.id), deps) }))).then((all) => {
+    void (async () => {
+      const titles = new Map((await db.courses.toArray()).map((c) => [c.id, c.title]));
+      return Promise.all(packs.map(async ({ pack, row }) => ({ pack, state: await loadStudyState(packKeyFor(uid, pack.id), deps), courseTitle: titles.get(row.courseId) })));
+    })().then((all) => {
       if (live) setRead({ uid, inputs: all });
     });
     return () => {
