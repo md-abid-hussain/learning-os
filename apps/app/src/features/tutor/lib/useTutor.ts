@@ -125,7 +125,10 @@ export function useTutor(courseId: string | null) {
   const setPinned = (ids: string[]) => void saveThread({ scope: { course: true, sourceIds: ids, web } });
 
   const send = useCallback(
-    async (text: string) => {
+    async (text: string, as?: TutorMode) => {
+      // A turn can ask in another mode than the one chosen ("Quiz me on this"), which then becomes the thread's mode.
+      const turnMode = as ?? mode;
+      if (as && as !== mode) setMode(as);
       const question = text.trim();
       if (!question || pending?.phase === "searching" || pending?.phase === "answering") return;
       // A new message ends the previous turn if it is still running. Its verdict is not part of it: that finishes on its own.
@@ -139,7 +142,7 @@ export function useTutor(courseId: string | null) {
       await db.messages.put({ id: newId("m"), threadId, role: "user", text: question, blocks: [], citations: [], createdAt: Date.now() });
       setPending({ phase: "searching" });
       const afterAnswer = (messageId: string, reply: string) => {
-        if (isAnswerTurn(mode, history, question) && !controller.signal.aborted) {
+        if (isAnswerTurn(turnMode, history, question) && !controller.signal.aborted) {
           const asked = [...history].reverse().find((m) => m.role === "tutor")?.text ?? "";
           // Detached: its own controller, ended only when the learner leaves this thread.
           const own = new AbortController();
@@ -167,9 +170,9 @@ export function useTutor(courseId: string | null) {
         // the device path below runs exactly as before.
         const agentKernel = trackedKernel();
         if (!deviceAnswerNow() && agentKernel) {
-          const weakNow = mode === "quiz" ? await weakTitles(courseId, deps, uid) : [];
+          const weakNow = turnMode === "quiz" ? await weakTitles(courseId, deps, uid) : [];
           const extra = [
-            `Tutor mode: ${MODE_INFO[mode].label}. ${MODE_INFO[mode].instruction}`,
+            `Tutor mode: ${MODE_INFO[turnMode].label}. ${MODE_INFO[turnMode].instruction}`,
             language !== "en" ? `Write your whole answer in ${languageName(language)}.` : "",
             weakNow.length ? `Concepts the learner finds hard: ${weakNow.join(", ")}.` : "",
             summary ? `Earlier in this conversation (summary): ${summary.slice(0, 1200)}` : "",
@@ -219,13 +222,13 @@ export function useTutor(courseId: string | null) {
           return;
         }
         // Nothing to run it on (offline with no on-device model, say): say so now, before any reading or retrieval.
-        const early = cannotRunReason(planTurn({ env: getEnv(), mode, web, question, scopeTokens: 0, passageCount: 0, threadTokens: 0, language }), getEnv(), language);
+        const early = cannotRunReason(planTurn({ env: getEnv(), mode: turnMode, web, question, scopeTokens: 0, passageCount: 0, threadTokens: 0, language }), getEnv(), language);
         if (early) return setPending({ phase: "failed", reason: early });
         const material = await loadMaterial(courseId, pinned);
         await indexMaterial(material);
         const plan = planTurn({
           env: getEnv(),
-          mode,
+          mode: turnMode,
           web,
           question,
           scopeTokens: material.tokens,
@@ -237,16 +240,16 @@ export function useTutor(courseId: string | null) {
         });
         // Whole course for a cloud turn that can take it (no ranking, more accurate for broad questions); a few retrieved passages otherwise.
         let chosen = material.passages;
-        const retrieved = retrievesPassages(plan.shape, mode, web);
+        const retrieved = retrievesPassages(plan.shape, turnMode, web);
         if (retrieved) {
           const ids = [...material.titles.keys()];
           const hits = await rerankingRetriever(trackedKernel()).search(question, { k: Math.max(plan.passages, 1) || ASK_PASSAGES, scope: { sourceIds: ids }, signal: controller.signal });
           chosen = hits.map((h) => h.passage);
         } else chosen = material.passages.slice(0, 200);
         let sent: Sent[] = labelPassages(chosen, new Map([...material.titles].map(([id, title]) => [id, { id, title }])));
-        const weak = mode === "quiz" ? await weakTitles(courseId, deps, uid) : [];
+        const weak = turnMode === "quiz" ? await weakTitles(courseId, deps, uid) : [];
         const task = buildTurnTask({
-          mode,
+          mode: turnMode,
           question,
           courseTitle: course?.title ?? null,
           sent,
@@ -268,7 +271,7 @@ export function useTutor(courseId: string | null) {
         if (ranWholeOnDevice(retrieved ? "retrieve" : "whole", result.trace.target) && isBadReply(result.text, question, contextFor(result.text, sent))) {
           const ids = [...material.titles.keys()];
           const smaller = await deviceSizedTurn({
-            turn: { mode, question, courseTitle: course?.title ?? null, weak, web, summary, language },
+            turn: { mode: turnMode, question, courseTitle: course?.title ?? null, weak, web, summary, language },
             history: history.map((m) => ({ role: m.role, text: m.text })),
             titles: material.titles,
             search: async (q, k) => (await rerankingRetriever(trackedKernel()).search(q, { k, scope: { sourceIds: ids }, signal: controller.signal })).map((h) => h.passage),

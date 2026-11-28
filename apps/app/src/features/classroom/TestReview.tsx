@@ -81,19 +81,19 @@ export function Component() {
 
   const loading = loaded.status === "loading" || subs.load.status === "loading";
   return (
-    <div className="touch-44 flex max-w-[980px] flex-col gap-5">
+    <div className="flex max-w-[980px] flex-col gap-5">
       <header className="flex flex-col gap-2">
         <Link to={back} className="text-small text-ink-2 underline-offset-2 hover:underline">Back to the class</Link>
-        <h1 className="font-serif text-h2">Marks to confirm</h1>
+        <h1 className="text-h1">Marks to confirm</h1>
         <p className="text-small text-ink-2">Written answers, with a provisional mark from the learner's device when there is one. Confirm each one before results are released. Multiple-choice and numeric answers are already marked.</p>
       </header>
-      {loading && <div className="h-40 animate-pulse rounded-card bg-surface-2" aria-hidden />}
+      {loading && <div className="h-40 animate-pulse rounded-[12px] bg-surface-2" aria-hidden />}
       {loaded.status !== "loading" && loaded.status !== "ready" && <p className="text-small text-ink-2">The test or its unit is not on this device. Connect to the internet and open this page again.</p>}
       {subs.load.status === "error" && (
         <p className="text-small text-ink-2">The answers could not be read. {groupMessage({ code: subs.load.code })} <button type="button" className="underline" onClick={subs.reload}>Try again</button></p>
       )}
       {queue && queue.length === 0 && (
-        <div className="flex flex-col items-start gap-2 rounded-card border border-line bg-surface p-5">
+        <div className="flex flex-col items-start gap-2 rounded-[12px] border border-line bg-surface p-5">
           <CircleCheck aria-hidden className="size-6 text-success" />
           <p className="font-medium">{initial && initial.length > 0 ? "All marks confirmed" : "Nothing to confirm"}</p>
           <p className="text-small text-ink-2">{initial && initial.length > 0 ? "Learners see their results when the test window closes." : "No written answers are waiting for a mark."}</p>
@@ -102,10 +102,10 @@ export function Component() {
       {queue && item && (
         <div className="grid gap-5 min-[880px]:grid-cols-[240px_1fr]">
           {/* The answer comes first in the page (on a phone it would otherwise sit under the whole queue); on a wide screen the queue is placed on its left. */}
-          <section className="flex flex-col gap-4 rounded-card border border-line bg-surface p-5 min-[880px]:col-start-2 min-[880px]:row-start-1" aria-labelledby="review-h">
-            <p className="text-caption uppercase tracking-wide text-ink-2">Q{item.number} · {item.max} {item.max === 1 ? "mark" : "marks"}</p>
+          <section className="flex flex-col gap-4 rounded-[12px] border border-line bg-surface p-5 min-[880px]:col-start-2 min-[880px]:row-start-1" aria-labelledby="review-h">
+            <p className="text-small font-medium text-ink-2">Q{item.number}, {item.max} {item.max === 1 ? "mark" : "marks"}</p>
             <h2 id="review-h" ref={headingRef} tabIndex={-1} className="sr-only outline-none">{nameOf(item.learnerUid)}, question {item.number}</h2>
-            <div className="font-serif text-body"><Markdown>{item.question.stem}</Markdown></div>
+            <div className="text-body"><Markdown>{item.question.stem}</Markdown></div>
             <div className="rounded-control bg-surface-2 p-3">
               <p className="text-caption font-medium text-ink-2">{first(item.learnerUid)}'s answer</p>
               <p className="whitespace-pre-wrap break-words text-small">{item.answer}</p>
@@ -124,8 +124,8 @@ export function Component() {
             </details>
             {item.provisional ? (
               <div className="flex flex-col gap-1">
-                <p className="text-caption uppercase tracking-wide text-ink-2">Suggested grade</p>
-                <p className="flex items-center gap-2 font-serif text-h3">{item.provisional.earned} of {item.provisional.available} <Chip tone="device">On their device</Chip></p>
+                <p className="text-small font-medium text-ink-2">Suggested grade</p>
+                <p className="flex items-center gap-2 text-h3">{item.provisional.earned} of {item.provisional.available} <Chip tone="device">On their device</Chip></p>
                 {item.provisional.feedback && <p className="text-small text-ink-2">{item.provisional.feedback}</p>}
                 <p className="text-small text-ink-2">A provisional mark never counts until you confirm a mark.</p>
               </div>
@@ -153,7 +153,7 @@ export function Component() {
               <li key={x.id}>
                 <button type="button" aria-current={x.id === item.id ? "true" : undefined} onClick={() => setCurrent(x.id)} className={cn("w-full rounded-control border p-3 text-left", x.id === item.id ? "border-cloud bg-cloud-soft" : "border-line bg-surface")}>
                   <span className="block text-small font-medium">{nameOf(x.learnerUid)}</span>
-                  <span className="block text-caption text-ink-2">Q{x.number} · {x.max} {x.max === 1 ? "mark" : "marks"}</span>
+                  <span className="block text-caption text-ink-2">Q{x.number}, {x.max} {x.max === 1 ? "mark" : "marks"}</span>
                 </button>
               </li>
             ))}

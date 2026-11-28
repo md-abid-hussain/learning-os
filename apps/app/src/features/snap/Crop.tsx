@@ -50,7 +50,7 @@ export function CropStep({ file, busy, onRead, onCancel }: { file: File; busy: b
           onPointerMove={move}
           onPointerUp={up}
           onPointerCancel={up}
-          className="relative w-fit max-w-full cursor-crosshair touch-none select-none self-center overflow-hidden rounded-card border border-line"
+          className="relative w-fit max-w-full cursor-crosshair touch-none select-none self-center overflow-hidden rounded-[12px] border border-line"
         >
           <img src={url} alt="The photo to read" draggable={false} className="block max-h-[420px] max-w-full" />
           {shown && (

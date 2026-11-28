@@ -1,8 +1,9 @@
-import { doc, getDoc, serverTimestamp, setDoc, writeBatch } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, limit, query, serverTimestamp, setDoc, where, writeBatch } from "firebase/firestore";
 import { getServices } from "@/auth/firebase";
 import { db } from "@/data/db";
 import { setConceptProvider } from "@/features/course/lib/build";
 import { createCatalogProvider } from "./provider";
+import { findCatalogCourses, getCatalogCourse, type CatalogCourseIO, type CatalogCourseListing } from "./courses";
 import { createCatalogStore, type CatalogIO, type CatalogStore } from "./store";
 
 export { createCatalogStore, parseCatalogTopic } from "./store";
@@ -64,3 +65,46 @@ export function installCatalogProvider(): void {
     }),
   );
 }
+
+/** Catalog courses on Firestore (guests too). Null when Firebase is not configured. */
+export function getCatalogCourseIO(): CatalogCourseIO | null {
+  const services = getServices();
+  if (!services) return null;
+  const { db, auth } = services;
+  return {
+    uid: () => auth.currentUser?.uid ?? null,
+    async get(path) {
+      const snap = await getDoc(doc(db, path));
+      return snap.exists() ? (snap.data() as Record<string, unknown>) : null;
+    },
+    async find(field, value, max) {
+      const q = query(collection(db, "catalogCourses"), field === "words" ? where("words", "array-contains", value) : where("subjectKey", "==", value), limit(Math.min(max, 50)));
+      return (await getDocs(q)).docs.map((d) => ({ id: d.id, data: d.data() as Record<string, unknown> }));
+    },
+    async commitCourse({ key, course, quota }) {
+      const uid = auth.currentUser?.uid;
+      if (!uid) throw new Error("not signed in");
+      const batch = writeBatch(db);
+      batch.set(doc(db, `catalogCourses/${key}`), course);
+      batch.set(doc(db, `catalogCourseQuota/${uid}`), quota);
+      await batch.commit();
+    },
+    now: () => serverTimestamp(),
+  };
+}
+
+/** Catalog courses for a subject or a search term, with "N of M units ready" (for New course's "Or start from the catalog"). */
+export async function searchCatalogCourses(term: string): Promise<CatalogCourseListing[]> {
+  const io = getCatalogCourseIO();
+  const store = getCatalog();
+  return io && store ? findCatalogCourses(io, store, term) : [];
+}
+
+/** One catalog course with its readiness, or null. */
+export async function catalogCourse(key: string): Promise<CatalogCourseListing | null> {
+  const io = getCatalogCourseIO();
+  const store = getCatalog();
+  return io && store ? getCatalogCourse(io, store, key) : null;
+}
+
+export { catalogCourseRoute, draftFromCatalogCourse, publishCatalogCourse, outlineOf, type CatalogCourse, type CatalogCourseListing } from "./courses";

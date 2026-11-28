@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
-import { CountUp, SpotlightCard } from "@/components/fx";
 import { Button } from "@/components/ui/button";
 import { formatMs } from "@/features/route/model";
 import { getKernelStore, getModelRoutes, useRuntime } from "@/kernel/runtime";
@@ -72,48 +71,54 @@ export function UsageTab() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div role="group" aria-label="Period" className="flex gap-2">
+      <div role="group" aria-label="Period" className="inline-flex w-fit rounded-[8px] bg-surface-2 p-0.5">
         {PERIODS.map((p) => (
-          <Button key={p.days} variant={days === p.days ? "default" : "outline"} size="sm" aria-pressed={days === p.days} onClick={() => setDays(p.days)}>
+          <button
+            key={p.days}
+            type="button"
+            aria-pressed={days === p.days}
+            onClick={() => setDays(p.days)}
+            className={cn("h-7 whitespace-nowrap rounded-[6px] px-3 text-small font-medium", days === p.days ? "bg-surface text-ink shadow-[0_1px_2px_rgb(16_17_20/.08)]" : "text-ink-2 hover:text-ink")}
+          >
             {p.label}
-          </Button>
+          </button>
         ))}
       </div>
 
       {stats.total === 0 ? (
-        <div className="flex flex-col items-start gap-3 rounded-card border border-dashed border-line p-6">
+        <div className="flex flex-col items-start gap-3 rounded-[12px] border border-dashed border-line p-6">
           <p className="text-ink-2">Nothing has run in this period. Ask something on Home and it shows up here, marked Device or Cloud.</p>
           <Button asChild variant="outline" size="sm">
-            <Link to="/lab?tab=compare" replace>Try Compare</Link>
+            <Link to="/settings/device?tab=compare" replace>Try Compare</Link>
           </Button>
         </div>
       ) : (
         <>
           <div className="grid grid-cols-2 gap-4 min-[900px]:grid-cols-4">
-            <SpotlightCard className="flex flex-col gap-1">
+            <div className="flex flex-col gap-1 rounded-[12px] border border-line bg-surface p-4">
               <span className="text-small text-ink-2">AI calls</span>
-              <span className="font-serif text-[40px] leading-10">
-                <CountUp value={stats.total} />
+              <span className="text-h1 tabular-nums">
+                {stats.total}
               </span>
-            </SpotlightCard>
-            <SpotlightCard className="flex flex-col gap-1">
+            </div>
+            <div className="flex flex-col gap-1 rounded-[12px] border border-line bg-surface p-4">
               <span className="text-small text-ink-2">Stayed on this device</span>
-              <span className="font-serif text-[40px] leading-10">
-                <CountUp value={Math.round((stats.share ?? 0) * 100)} suffix="%" />
+              <span className="text-h1 tabular-nums">
+                {Math.round((stats.share ?? 0) * 100)}%
               </span>
               <span className="text-small text-ink-2">{stats.device} of {stats.total}</span>
-            </SpotlightCard>
-            <SpotlightCard className="flex flex-col gap-1">
+            </div>
+            <div className="flex flex-col gap-1 rounded-[12px] border border-line bg-surface p-4">
               <span className="text-small text-ink-2">Cloud calls</span>
-              <span className="font-serif text-[40px] leading-10">
-                <CountUp value={stats.cloud} />
+              <span className="text-h1 tabular-nums">
+                {stats.cloud}
               </span>
-            </SpotlightCard>
-            <SpotlightCard className="flex flex-col gap-1">
+            </div>
+            <div className="flex flex-col gap-1 rounded-[12px] border border-line bg-surface p-4">
               <span className="text-small text-ink-2">Kept off the cloud</span>
-              <span className="whitespace-nowrap font-serif text-[40px] leading-10">{formatMicros(stats.avoidedMicros).replace("less than ", "under ")}</span>
+              <span className="whitespace-nowrap text-h1 tabular-nums">{formatMicros(stats.avoidedMicros).replace("less than ", "under ")}</span>
               <span className="text-small text-ink-2">{stats.deviceTokens.toLocaleString()} tokens</span>
-            </SpotlightCard>
+            </div>
           </div>
 
           <div className="flex h-3 overflow-hidden rounded-full bg-surface-2" role="img" aria-label={`${stats.device} on this device, ${stats.cloud} in the cloud`}>
@@ -122,34 +127,34 @@ export function UsageTab() {
           </div>
 
           <div className="grid gap-4 min-[900px]:grid-cols-2">
-            <section className="flex flex-col gap-2 rounded-card border border-line p-5">
-              <h3 className="text-small font-medium uppercase tracking-wide text-ink-2">Time to the first word</h3>
-              <p className="text-body"><span className="text-device">Device</span> · {speed(stats.firstWord.device)}</p>
-              <p className="text-body"><span className="text-cloud">Cloud</span> · {speed(stats.firstWord.cloud)}</p>
+            <section className="flex flex-col gap-2 rounded-[12px] border border-line p-4">
+              <h3 className="text-h3">Time to the first word</h3>
+              <p className="flex gap-2 text-body"><span className="text-device">Device</span><span>{speed(stats.firstWord.device)}</span></p>
+              <p className="flex gap-2 text-body"><span className="text-cloud">Cloud</span><span>{speed(stats.firstWord.cloud)}</span></p>
             </section>
-            <section className="flex flex-col gap-2 rounded-card border border-line p-5">
-              <h3 className="text-small font-medium uppercase tracking-wide text-ink-2">Time to the whole answer</h3>
-              <p className="text-body"><span className="text-device">Device</span> · {speed(stats.whole.device)}</p>
-              <p className="text-body"><span className="text-cloud">Cloud</span> · {speed(stats.whole.cloud)}</p>
+            <section className="flex flex-col gap-2 rounded-[12px] border border-line p-4">
+              <h3 className="text-h3">Time to the whole answer</h3>
+              <p className="flex gap-2 text-body"><span className="text-device">Device</span><span>{speed(stats.whole.device)}</span></p>
+              <p className="flex gap-2 text-body"><span className="text-cloud">Cloud</span><span>{speed(stats.whole.cloud)}</span></p>
             </section>
           </div>
 
           {stats.cloudReasons.length > 0 && (
-            <section className="flex flex-col gap-2 rounded-card border border-line p-5">
-              <h3 className="text-small font-medium uppercase tracking-wide text-ink-2">Why calls used the cloud</h3>
+            <section className="flex flex-col gap-2 rounded-[12px] border border-line p-4">
+              <h3 className="text-h3">Why calls used the cloud</h3>
               <ul className="flex flex-col gap-1.5">
                 {stats.cloudReasons.map((r) => (
                   <li key={r.reason} className="flex justify-between gap-3 text-body">
                     <span>{r.reason.replace(/-/g, " ")}</span>
-                    <span className="font-mono text-mono text-ink-2">{r.count}</span>
+                    <span className="tabular-nums text-ink-2">{r.count}</span>
                   </li>
                 ))}
               </ul>
             </section>
           )}
 
-          <section className="flex flex-col gap-2 rounded-card border border-line p-5">
-            <h3 className="text-small font-medium uppercase tracking-wide text-ink-2">By kind of task</h3>
+          <section className="flex flex-col gap-2 rounded-[12px] border border-line p-4">
+            <h3 className="text-h3">By kind of task</h3>
             <ul className="flex flex-col gap-1.5">
               {stats.kinds.slice(0, 12).map((k) => (
                 <li key={k.kind} className="flex items-center gap-3 text-body">
@@ -158,7 +163,7 @@ export function UsageTab() {
                     <span className={cn("bg-device")} style={{ width: `${(k.device / Math.max(1, k.device + k.cloud)) * 100}%` }} />
                     <span className="bg-cloud" style={{ width: `${(k.cloud / Math.max(1, k.device + k.cloud)) * 100}%` }} />
                   </span>
-                  <span className="w-16 shrink-0 text-right font-mono text-mono text-ink-2">{k.device + k.cloud}</span>
+                  <span className="w-16 shrink-0 text-right tabular-nums text-ink-2">{k.device + k.cloud}</span>
                 </li>
               ))}
             </ul>
@@ -176,11 +181,11 @@ function CloudRoutes() {
   const routes = getModelRoutes();
   if (!routes) return null;
   return (
-    <section aria-label="Cloud routes" className="flex flex-col gap-1.5 rounded-card border border-dashed border-line p-4 text-small">
+    <section aria-label="Cloud routes" className="flex flex-col gap-1.5 rounded-[12px] border border-dashed border-line p-4 text-small">
       <h2 className="font-medium">Cloud routes (development)</h2>
       <ul className="flex flex-col gap-1">
         {Object.entries(routes).map(([cls, r]) => (
-          <li key={cls} className="flex flex-wrap gap-x-3 font-mono text-mono">
+          <li key={cls} className="flex flex-wrap gap-x-3 tabular-nums">
             <span className="w-24 text-ink-2">{cls}</span>
             <span className={r.project === "credits" ? "text-cloud" : "text-ink-2"}>{r.project}</span>
             <span>{r.model}</span>

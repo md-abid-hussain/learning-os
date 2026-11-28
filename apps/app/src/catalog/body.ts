@@ -28,8 +28,8 @@ export function parseCatalogBody(raw: unknown): CatalogBody | null {
   if (!provided) return null;
   const { diagram, section } = provided;
   if (!diagram) return { title, summary, section };
-  // A free picture is already checked by `checkProvided` (https, a known picture host, a full credit): it has no code to clean.
-  if (diagram.format === "image") return { title, summary, section, diagram };
+  // A picture (a licensed image with its credit) was already checked by `checkProvided`; drawn diagrams are re-sanitised.
+  if (diagram.format !== "svg" && diagram.format !== "mermaid") return { title, summary, section, diagram };
   const verdict = validateDiagram(diagram.format, diagram.content);
   return verdict.ok ? { title, summary, section, diagram: { ...diagram, content: verdict.content } } : { title, summary, section };
 }

@@ -9,14 +9,14 @@ export interface NavItem {
   end?: boolean;
 }
 
-/** The four destinations of docs/redesign/product-spec.md §2.1 that live in the rail. Tutor is a tab on every course, not a destination. */
+/** The sidebar destinations in the approved order (design-approved.md §3): Home, Courses (added with its page), Library, Study, Notes, Classroom, Lab. */
 export const primaryNav: readonly NavItem[] = [
   { to: "/", label: "Home", icon: House, end: true },
   { to: "/library", label: "Library", icon: BookOpen },
   { to: "/study", label: "Study", icon: Clock3 },
-  { to: "/classroom", label: "Classroom", short: "Class", icon: GraduationCap },
   // In the rail; on a phone (four slots) it is in the account menu.
   { to: "/notes", label: "Notes", icon: NotebookPen },
+  { to: "/classroom", label: "Classroom", short: "Class", icon: GraduationCap },
   // Hands-on exercises on your units (the device and cloud tools are in Settings). On a phone it is in the account menu, like Notes.
   { to: "/lab", label: "Lab", icon: FlaskConical },
 ];

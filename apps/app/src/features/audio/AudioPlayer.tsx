@@ -152,9 +152,9 @@ export function AudioPlayer({ file, title, lines, durationMs, autoPlay, onEnded,
                 type="button"
                 onClick={() => seek(line.startMs)}
                 aria-current={active ? "true" : undefined}
-                className={cn("w-full rounded-card border border-transparent px-3 py-2 text-left text-small outline-none transition-colors hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-ink/40", active && "border-line bg-surface-2")}
+                className={cn("w-full rounded-[12px] border border-transparent px-3 py-2 text-left text-small outline-none transition-colors hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-ink/40", active && "border-line bg-surface-2")}
               >
-                <span className="block text-small text-ink-2">{line.speaker} · {clock(line.startMs)}</span>
+                <span className="block text-small text-ink-2">{line.speaker}, {clock(line.startMs)}</span>
                 {line.text}
               </button>
             </li>

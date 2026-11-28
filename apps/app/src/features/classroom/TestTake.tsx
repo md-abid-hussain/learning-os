@@ -98,8 +98,8 @@ function Confirm({ open, onOpenChange, title, body, keep, confirm, onConfirm }: 
     <AlertDialog.Root open={open} onOpenChange={onOpenChange}>
       <AlertDialog.Portal>
         <AlertDialog.Overlay className="fixed inset-0 z-50 bg-ink/40" />
-        <AlertDialog.Content className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 space-y-4 rounded-card border border-line bg-paper p-6 shadow-float">
-          <AlertDialog.Title className="font-serif text-h3">{title}</AlertDialog.Title>
+        <AlertDialog.Content className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 space-y-4 rounded-[12px] border border-line bg-paper p-6">
+          <AlertDialog.Title className="text-h3">{title}</AlertDialog.Title>
           <AlertDialog.Description className="text-small text-ink-2">{body}</AlertDialog.Description>
           <div className="flex flex-wrap justify-end gap-2">
             <AlertDialog.Cancel asChild>
@@ -116,7 +116,7 @@ function Confirm({ open, onOpenChange, title, body, keep, confirm, onConfirm }: 
 }
 
 function Card({ children }: { children: ReactNode }) {
-  return <div className="touch-44 flex flex-col gap-3 rounded-card border border-line bg-surface p-5">{children}</div>;
+  return <div className="flex flex-col gap-3 rounded-[12px] border border-line bg-surface p-5">{children}</div>;
 }
 
 /** Where one written answer's handwriting is kept on this device while the test is open. */
@@ -134,11 +134,11 @@ export function Component() {
   useTitle(load.status === "ready" ? load.test.title : "Test");
   const home = `/classroom?c=${classId}`;
 
-  if (load.status === "loading") return <div role="status" className="h-40 animate-pulse rounded-card bg-surface-2"><span className="sr-only">Opening the test</span></div>;
+  if (load.status === "loading") return <div role="status" className="h-40 animate-pulse rounded-[12px] bg-surface-2"><span className="sr-only">Opening the test</span></div>;
   if (load.status !== "ready") {
     return (
       <Card>
-        <h1 className="font-serif text-h3">{load.status === "missing" ? "This test isn't available" : "This test isn't on this device yet"}</h1>
+        <h1 className="text-h1">{load.status === "missing" ? "This test isn't available" : "This test isn't on this device yet"}</h1>
         <p className="text-small text-ink-2">{load.status === "missing" ? "It may have been removed, or it isn't for you." : "Connect to the internet to download it."}</p>
         <div><Button asChild variant="outline" size="sm"><Link to={home}>Back to the class</Link></Button></div>
       </Card>
@@ -252,18 +252,18 @@ function Run({ test, questions, language, uid, online, home, classId }: { test: 
 
   const left = attempt && attempt.submittedAt === null ? remainingMs(test, attempt.startedAt, now) : 0;
 
-  if (attempt === undefined) return <div className="h-40 animate-pulse rounded-card bg-surface-2" aria-hidden />;
+  if (attempt === undefined) return <div className="h-40 animate-pulse rounded-[12px] bg-surface-2" aria-hidden />;
 
   if (attempt === null) {
     const state = availability(test, now);
     return (
       <Card>
-        <h1 className="font-serif text-h2">{test.title}</h1>
+        <h1 className="text-h1">{test.title}</h1>
         <p className="text-small text-ink-2">
           {state === "before" ? `Opens ${when(test.opensAt)} · ` : state === "closed" ? "This test has closed · " : ""}
           {test.durationMinutes} minutes · {questions.length} questions
         </p>
-        <div><Chip tone="device">Downloaded · works offline</Chip></div>
+        <div><Chip tone="device">Downloaded, works offline</Chip></div>
         <div className="flex gap-2">
           <Button size="sm" disabled={state !== "open"} onClick={async () => setAttempt(await startAttempt(store, test, uid, Date.now()))}>Start test</Button>
           <Button asChild size="sm" variant="ghost"><Link to={home}>Back</Link></Button>
@@ -279,8 +279,8 @@ function Run({ test, questions, language, uid, online, home, classId }: { test: 
       const weakest = weakestConcept(questions, score);
       return (
         <Card>
-          <h1 className="font-serif text-h3">Your result</h1>
-          <p className="font-serif text-h1 tabular-nums" aria-label={`${score.earned} out of ${score.available}`}>{score.earned} <span className="text-body text-ink-2">out of {score.available}</span></p>
+          <h1 className="text-h1">Your result</h1>
+          <p className="text-h1 tabular-nums" aria-label={`${score.earned} out of ${score.available}`}>{score.earned} <span className="text-body text-ink-2">out of {score.available}</span></p>
           <div><Chip tone="outline">{Object.keys(attempt.review).length > 0 ? "Reviewed by your teacher" : "Marked exactly"}</Chip></div>
           {weakest && <p className="text-small">Weakest: {weakest.replace(/-/g, " ")}.</p>}
           <ul className="divide-y divide-line rounded-control border border-line" aria-label="Your answers">
@@ -304,7 +304,7 @@ function Run({ test, questions, language, uid, online, home, classId }: { test: 
     const how = !written ? "They are marked now." : onDevice ? "Multiple-choice answers are marked now. Written ones get a provisional mark here, which your teacher confirms." : "Multiple-choice answers are marked now. Your teacher marks the written ones.";
     return (
       <Card>
-        <h1 className="flex items-center gap-2 font-serif text-h3"><CircleCheck aria-hidden className="size-5 text-success" /> Submitted</h1>
+        <h1 className="flex items-center gap-2 text-h1"><CircleCheck aria-hidden className="size-5 text-success" /> Submitted</h1>
         {marking ? <p role="status" className="text-small text-ink-2">Checking against the rubric on this device</p> : <p className="text-small">{sent} {how}</p>}
         {onDevice && written && !marking && <div><Chip tone="device">Marked on this device</Chip></div>}
         <p className="text-caption text-ink-2">{submittedNote({ now, closesAt: test.closesAt, showResults: test.showResults }, score, when(test.closesAt))}</p>
@@ -331,9 +331,9 @@ function Run({ test, questions, language, uid, online, home, classId }: { test: 
   const field = "w-full rounded-control border border-line bg-surface p-3 text-small text-ink";
 
   return (
-    <div className="touch-44 flex max-w-[820px] flex-col gap-5">
+    <div className="flex max-w-[820px] flex-col gap-5">
       <header className="flex items-center justify-between gap-3">
-        <p className="min-w-0 truncate font-serif text-h3">{test.title}</p>
+        <p className="min-w-0 truncate text-h3">{test.title}</p>
         <div className="flex shrink-0 items-center gap-3">
           <span className="inline-flex items-center gap-1 text-caption text-ink-2" aria-label={online ? "Online" : "Offline. Answers are saved on this device."}>
             {online ? <Wifi aria-hidden className="size-4" /> : <WifiOff aria-hidden className="size-4" />}
@@ -344,7 +344,7 @@ function Run({ test, questions, language, uid, online, home, classId }: { test: 
         </div>
       </header>
       {left > 0 && left <= FIVE_MINUTES && test.durationMinutes * 60_000 > FIVE_MINUTES && <p role="status" className="rounded-control bg-offline-soft p-3 text-small">5 minutes left. Answers save as you go. The test submits itself at 0:00.</p>}
-      <h1 ref={headingRef} tabIndex={-1} className="font-serif text-h3 outline-none">Question {index + 1} of {questions.length}</h1>
+      <h1 ref={headingRef} tabIndex={-1} className="outline-none text-h1">Question {index + 1} of {questions.length}</h1>
       <nav aria-label="Questions">
         <ol className="flex gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible">
           {questions.map((x, i) => (
@@ -362,9 +362,9 @@ function Run({ test, questions, language, uid, online, home, classId }: { test: 
           ))}
         </ol>
       </nav>
-      <section className="flex flex-col gap-4 rounded-card border border-line bg-surface p-5" aria-labelledby="stem">
+      <section className="flex flex-col gap-4 rounded-[12px] border border-line bg-surface p-5" aria-labelledby="stem">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-caption uppercase tracking-wide text-ink-2">{KIND_LABEL[kindOf(q)]} · {marksOf(q)} {marksOf(q) === 1 ? "mark" : "marks"}</p>
+          <p className="text-small font-medium text-ink-2">{KIND_LABEL[kindOf(q)]}, {marksOf(q)} {marksOf(q) === 1 ? "mark" : "marks"}</p>
           <Button variant="ghost" size="sm" aria-pressed={flagged} onClick={async () => {
             const next = await setFlag(store, test, attemptRef.current!, q.id, !flagged, Date.now());
             attemptRef.current = next;
@@ -373,7 +373,7 @@ function Run({ test, questions, language, uid, online, home, classId }: { test: 
             <Flag aria-hidden /> Flag for review
           </Button>
         </div>
-        <div id="stem" className="font-serif text-body"><Markdown>{q.stem}</Markdown></div>
+        <div id="stem" className="text-body"><Markdown>{q.stem}</Markdown></div>
         {q.type === "mcq" && (
           <div role="radiogroup" aria-labelledby="stem" className="flex flex-col gap-2">
             {q.options!.map((option, i) => (
