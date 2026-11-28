@@ -61,7 +61,7 @@ export function Component() {
   const findSources = () => setPrefill({ text: "Find sources about ", key: Date.now() });
 
   return (
-    <div className="mx-auto flex w-full max-w-[1100px] flex-col gap-5">
+    <div className="mx-auto flex w-full max-w-page flex-col gap-5">
       <header className="flex flex-wrap items-center gap-x-2 gap-y-3">
         <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-1">
           <h1 className="text-h1">Library</h1>

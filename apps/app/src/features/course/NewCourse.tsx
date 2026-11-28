@@ -417,7 +417,7 @@ export function NewCourse() {
   );
 
   return (
-    <div className="mx-auto flex w-full max-w-[880px] flex-col gap-7">
+    <div className="mx-auto flex w-full max-w-form flex-col gap-7">
       <header className="flex flex-col gap-1">
         <h1 className="text-h1 font-semibold">New course</h1>
         {step === "review" && (

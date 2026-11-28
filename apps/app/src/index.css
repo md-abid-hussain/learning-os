@@ -67,6 +67,14 @@
 }
 
 @theme inline {
+  /*
+   * Three content widths, so every page sizes the same way (max-w-page, max-w-form, max-w-read):
+   * page: lists, dashboards and two-column tools, which fill the panel up to a 1707 px wide screen;
+   * form: settings and builders; read: lesson, tutor and question text, kept to a readable measure.
+   */
+  --container-page: 1360px;
+  --container-form: 880px;
+  --container-read: 720px;
   --color-paper: var(--paper);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);

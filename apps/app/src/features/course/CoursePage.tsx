@@ -76,7 +76,7 @@ export function Component() {
   ].filter((m): m is string => !!m);
 
   return (
-    <div className="mx-auto flex w-full max-w-[1040px] flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-page flex-col gap-6">
       <header className="flex flex-wrap items-start gap-x-4 gap-y-3.5">
         <div className="flex min-w-0 flex-[1_1_280px] flex-col gap-1.5">
           <h1 className="text-h1 font-semibold">{row.title}</h1>

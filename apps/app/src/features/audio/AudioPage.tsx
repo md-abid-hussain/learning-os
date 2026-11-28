@@ -63,7 +63,7 @@ export function Component() {
 
   if (all === undefined) return <p className="text-small text-ink-2">Loading…</p>;
   return (
-    <div className="mx-auto flex max-w-[880px] flex-col gap-5">
+    <div className="mx-auto flex max-w-form flex-col gap-5">
       <header className="flex flex-wrap items-center gap-x-2 gap-y-3">
         <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-1">
           <h1 className="text-h1">Audio overview</h1>

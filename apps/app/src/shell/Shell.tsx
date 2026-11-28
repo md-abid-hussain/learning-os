@@ -54,7 +54,7 @@ export function Shell() {
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-surface min-[1100px]:my-2 min-[1100px]:mr-2 min-[1100px]:rounded-[12px] min-[1100px]:border min-[1100px]:border-line">
         <TopBar />
         <main id="main" tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(76px+2rem)] pt-6 outline-none sm:px-8 sm:pb-12 sm:pt-8">
-          <div className="mx-auto w-full max-w-[1120px]">
+          <div className="mx-auto w-full max-w-page">
             <Outlet />
           </div>
         </main>
