@@ -1,9 +1,6 @@
 import type { Proposal } from "@learning-os/schema";
 import { BookPlus, Check, GraduationCap, Hammer, NotebookPen, X } from "lucide-react";
 import { useState } from "react";
-import { Markdown } from "@/components/content/Markdown";
-import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 import { hostOf, isSearchRedirect } from "../refs";
 
 const ICON = { source: BookPlus, note: NotebookPen, course: GraduationCap, build: Hammer } as const;
@@ -11,8 +8,8 @@ const APPROVE = { source: "Add", note: "Save note", course: "Open draft", build:
 const DONE: Record<Proposal["kind"], string> = { source: "Added", note: "Saved", course: "Opened", build: "Building" };
 
 /**
- * A card for something the agent proposed (plan 3.2: the agent proposes, you approve). Approve does it, Edit changes it first
- * (notes and course titles), Dismiss drops it. The choice is kept with the message.
+ * A card for something the agent proposed (plan 3.2: the agent proposes, you approve). Design §5: the title, one line, then
+ * Dismiss, Edit and the main action. The choice is kept with the message.
  */
 export function ProposalCard({ proposal, onDecide }: { proposal: Proposal; onDecide: (choice: "approve" | "dismiss", edited?: Proposal) => Promise<unknown> }) {
   const [editing, setEditing] = useState(false);
@@ -30,43 +27,48 @@ export function ProposalCard({ proposal, onDecide }: { proposal: Proposal; onDec
       setWorking(false);
     }
   };
+  const editable = proposal.kind === "note" || proposal.kind === "course";
 
   return (
-    <div className={cn("flex flex-col gap-2 rounded-card border border-line bg-surface p-3", decided && "bg-surface-2/60")}>
-      <div className="flex items-start gap-2.5">
-        <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-cloud" />
-        <div className="min-w-0 flex-1">
-          {editing && (proposal.kind === "note" || proposal.kind === "course") ? (
+    <div className="rounded-[12px] border border-line bg-surface">
+      <div className="flex flex-wrap items-start gap-x-3 gap-y-2 px-4 py-3">
+        <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-[8px] bg-surface-2 text-ink-2">
+          <Icon className="size-4" />
+        </span>
+        <div className="min-w-0 flex-[1_1_240px]">
+          {editing && editable ? (
             <label className="block">
               <span className="sr-only">Title</span>
-              <input value={draft.kind === "note" || draft.kind === "course" ? draft.title : ""} onChange={(e) => setDraft({ ...draft, title: e.target.value } as Proposal)} className="h-9 w-full rounded-md border border-line bg-surface px-2 text-small font-medium" />
+              <input value={draft.kind === "note" || draft.kind === "course" ? draft.title : ""} onChange={(e) => setDraft({ ...draft, title: e.target.value } as Proposal)} className="h-8 w-full rounded-[8px] border border-line bg-surface px-2 text-body font-medium" />
             </label>
           ) : (
-            <p className="text-small font-medium">{titleOf(proposal)}</p>
+            <p className="truncate text-body font-medium">{titleOf(proposal)}</p>
           )}
           <Detail proposal={editing ? draft : proposal} editing={editing} onChange={setDraft} />
         </div>
-      </div>
-      {decided ? (
-        <p className="flex items-center gap-1.5 text-caption text-ink-2">
-          {proposal.outcome === "dismissed" ? <X aria-hidden="true" className="size-3.5" /> : <Check aria-hidden="true" className="size-3.5 text-device" />}
-          {proposal.outcome === "dismissed" ? "Dismissed" : proposal.outcome === "edited" ? `${DONE[proposal.kind]} (edited)` : DONE[proposal.kind]}
-        </p>
-      ) : (
-        <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" disabled={working} onClick={() => void decide("approve")}>
-            {APPROVE[proposal.kind]}
-          </Button>
-          {(proposal.kind === "note" || proposal.kind === "course") && !editing && (
-            <Button size="sm" variant="outline" disabled={working} onClick={() => setEditing(true)}>
-              Edit
-            </Button>
+        <div className="ml-auto flex shrink-0 items-center gap-1.5">
+          {decided ? (
+            <span className="inline-flex h-7 items-center gap-1.5 text-caption text-ink-2">
+              {proposal.outcome === "dismissed" ? <X aria-hidden="true" className="size-3.5" /> : <Check aria-hidden="true" className="size-3.5 text-success" />}
+              {proposal.outcome === "dismissed" ? "Dismissed" : proposal.outcome === "edited" ? `${DONE[proposal.kind]}, edited` : DONE[proposal.kind]}
+            </span>
+          ) : (
+            <>
+              <button type="button" disabled={working} onClick={() => void decide("dismiss")} className="h-8 rounded-[8px] px-3 text-small font-medium text-ink-2 hover:bg-surface-2 hover:text-ink disabled:opacity-50">
+                Dismiss
+              </button>
+              {editable && !editing && (
+                <button type="button" disabled={working} onClick={() => setEditing(true)} className="h-8 rounded-[8px] border border-line bg-surface px-3 text-small font-medium hover:bg-surface-2 disabled:opacity-50">
+                  Edit
+                </button>
+              )}
+              <button type="button" disabled={working} onClick={() => void decide("approve")} className="h-8 rounded-[8px] bg-ink px-3 text-small font-medium text-surface hover:bg-ink/90 disabled:opacity-50">
+                {APPROVE[proposal.kind]}
+              </button>
+            </>
           )}
-          <Button size="sm" variant="ghost" disabled={working} onClick={() => void decide("dismiss")}>
-            Dismiss
-          </Button>
         </div>
-      )}
+      </div>
     </div>
   );
 }
@@ -88,44 +90,33 @@ function Detail({ proposal: p, editing, onChange }: { proposal: Proposal; editin
   switch (p.kind) {
     case "source":
       return (
-        <div className="mt-0.5 flex flex-col gap-0.5 text-caption text-ink-2">
+        <p className="mt-0.5 truncate text-caption text-ink-2">
           {p.url ? (
-            <a href={p.url} target="_blank" rel="noreferrer noopener" className="truncate text-cloud hover:underline">
-              {isSearchRedirect(p.url) ? "Open page" : hostOf(p.url)}
+            <a href={p.url} target="_blank" rel="noreferrer noopener" className="hover:text-ink hover:underline">
+              {isSearchRedirect(p.url) ? "Web page" : hostOf(p.url)}
             </a>
           ) : (
             <span>Web search: {p.query}</span>
           )}
-          {p.why && <span>{p.why}</span>}
-        </div>
+          {p.why && <span>, {p.why}</span>}
+        </p>
       );
     case "note":
       return editing ? (
         <label className="mt-2 block">
           <span className="sr-only">Note</span>
-          <textarea value={p.markdown} onChange={(e) => onChange({ ...p, markdown: e.target.value })} rows={10} className="w-full rounded-md border border-line bg-surface p-2 text-small leading-6" />
+          <textarea value={p.markdown} onChange={(e) => onChange({ ...p, markdown: e.target.value })} rows={10} className="w-full rounded-[8px] border border-line bg-surface p-2 text-small leading-5" />
         </label>
       ) : (
-        <div className="mt-1 max-h-64 overflow-y-auto text-small text-ink-2">
-          <Markdown>{p.markdown.replace(/\s?\[[PW]\d+\]/g, "")}</Markdown>
-        </div>
+        <p className="mt-0.5 line-clamp-2 text-caption text-ink-2">{p.markdown.replace(/\s?\[[PW]\d+\]/g, "").replace(/[#*_`>]/g, "").slice(0, 300)}</p>
       );
     case "course":
       return (
-        <div className="mt-1 text-caption text-ink-2">
-          <p className="flex flex-wrap gap-x-3">
-            <span>{p.level}</span>
-            <span>{p.units.length} units</span>
-            <span>{p.units.reduce((n, u) => n + u.topics.length, 0)} topics</span>
-          </p>
-          <ol className="mt-1 list-decimal pl-5">
-            {p.units.slice(0, 12).map((u, i) => (
-              <li key={i}>{u.title}</li>
-            ))}
-          </ol>
-        </div>
+        <p className="mt-0.5 truncate text-caption text-ink-2">
+          {p.level}, {p.units.length} units, {p.units.reduce((n, u) => n + u.topics.length, 0)} topics: {p.units.map((u) => u.title).join(", ")}
+        </p>
       );
     case "build":
-      return <p className="mt-0.5 text-caption text-ink-2">{p.unitTitles.join(", ")}</p>;
+      return <p className="mt-0.5 truncate text-caption text-ink-2">{p.unitTitles.join(", ")}</p>;
   }
 }
