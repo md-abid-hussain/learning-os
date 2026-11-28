@@ -30,7 +30,9 @@ import { classifyStart, draftFromAgent, estimateTokens, findLinks, goalDraftTask
 import { saveCourses } from "./lib/store";
 import { CatalogSummary, UnitRow } from "./TopicPicker";
 import { getCatalog } from "@/catalog";
-import { courseSubject, useTopicMatches } from "@/catalog/useTopicMatches";
+import { copyReadyUnits } from "@/catalog/fromCatalog";
+import { courseSubjects, useTopicMatches } from "@/catalog/useTopicMatches";
+import { matchAcross } from "@/catalog/match";
 import type { Kernel, Trace } from "@learning-os/kernel";
 
 /**
@@ -40,10 +42,9 @@ import type { Kernel, Trace } from "@learning-os/kernel";
 async function withCatalogKeys(course: DraftCourse): Promise<DraftCourse> {
   const store = getCatalog();
   if (!store) return course;
-  const subject = courseSubject(course);
   const level = course.level ?? "beginner";
-  const flat = course.units.flatMap((u) => u.topics.map((t) => ({ subject, title: t.title.trim() || t.id, level, language: course.language || "en" })));
-  const found = await store.match(flat).catch(() => flat.map(() => null));
+  const flat = course.units.flatMap((u) => u.topics.map((t) => ({ title: t.title.trim() || t.id, level, language: baseLanguage(course.language || "en") })));
+  const found = await matchAcross(store, courseSubjects(course), flat).catch(() => flat.map(() => null));
   let i = 0;
   return {
     ...course,
@@ -330,15 +331,24 @@ export function NewCourse() {
     const built = keyed.map((c) => toCourse(c, now, { where: "cloud", auto, enrichWithWeb: web }));
     await saveCourses(built, now);
     await db.kv.delete(SYLLABUS_DRAFT_KEY);
-    if (auto) {
+    // Units whose picked topics are all in the shared catalog are ready at once: no build, no cloud call.
+    const store = getCatalog();
+    let copied = 0;
+    let queued = 0;
+    for (const course of built) {
+      const ready = store ? await copyReadyUnits(store, course) : new Set<string>();
+      copied += ready.size;
+      if (!auto) continue;
       const jobs = getJobs();
-      for (const course of built) {
-        for (const unit of course.units) {
-          await jobs.enqueue({ id: buildJobId(course.id, unit.id), kind: "unit.build", where: "cloud", params: { courseId: course.id, unitId: unit.id, title: `${course.title}: ${unit.title}` } });
-        }
+      for (const unit of course.units) {
+        if (ready.has(unit.id)) continue;
+        await jobs.enqueue({ id: buildJobId(course.id, unit.id), kind: "unit.build", where: "cloud", params: { courseId: course.id, unitId: unit.id, title: `${course.title}: ${unit.title}` } });
+        queued++;
       }
     }
-    toast.success(auto ? `${built.length === 1 ? "Course" : `${built.length} courses`} added. Building the units in the background.` : `${built.length === 1 ? "Course" : `${built.length} courses`} added.`);
+    const what = built.length === 1 ? "Course" : `${built.length} courses`;
+    const readyLine = copied ? ` ${copied} ${copied === 1 ? "unit is" : "units are"} ready now.` : "";
+    toast.success(`${what} added.${readyLine}${queued ? " Building the rest in the background." : ""}`);
     navigate(built.length === 1 ? `/course/${built[0]!.id}` : "/library?tab=courses");
   };
 
