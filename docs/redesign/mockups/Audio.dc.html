@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Audio overview</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+@media (max-width: 1099px){.ls-side{display:none !important}.ls-menu{display:inline-flex !important}.ls-panel{margin:0 !important;border-radius:0 !important;border-width:0 !important}}
+@media (max-width: 899px){.ls-ask{display:none !important}}
+</style>
+</helmet>
+<div style="{{vars}} width: 100%; height: 100vh; display: flex; background: var(--bg); color: var(--ink); font-family: 'Geist', system-ui, sans-serif; overflow: hidden;">
+  <dc-import name="Sidebar" active="study" dark="{{dark}}" hint-size="248px,100%"></dc-import>
+  <div class="ls-panel" style="flex: 1; min-width: 0; margin: 8px 8px 8px 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); overflow: hidden;">
+    <dc-import name="TopBar" title="Audio, QA Engineer" route="device" jobs="{{two}}" dark="{{dark}}" hint-size="100%,52px"></dc-import>
+    <main style="flex: 1; min-height: 0; overflow-y: auto; padding: clamp(20px, 3.5vw, 32px) clamp(20px, 4vw, 40px);">
+      <div style="max-width: 880px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px;">
+
+        <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px 8px;">
+          <div style="flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 4px;">
+            <h1 style="margin: 0; font-size: 24px; line-height: 32px; font-weight: 600; letter-spacing: -0.02em;">Audio overview</h1>
+            <span style="font-size: 13px; line-height: 18px; color: var(--ink2);">Talks through each unit of <a href="Course.dc.html" style="color: var(--ink); text-decoration: underline; text-underline-offset: 2px; text-decoration-color: var(--ink3);">QA Engineer</a>, made from what the unit says.</span>
+          </div>
+          <button type="button" style="flex-shrink: 0; height: 32px; padding: 0 12px; display: inline-flex; align-items: center; gap: 7px; border: 0; border-radius: 8px; background: var(--primary); color: var(--onprimary); font: 500 13px 'Geist', sans-serif; white-space: nowrap;">
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"></path></svg>Play all</button>
+        </header>
+
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px;">
+          <div role="radiogroup" aria-label="Kind" style="display: inline-flex; padding: 2px; border-radius: 8px; background: var(--sub);">
+            <button type="button" role="radio" aria-checked="false" style="height: 28px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; color: var(--ink2); font: 13px 'Geist', sans-serif; white-space: nowrap;">Narrated</button>
+            <button type="button" role="radio" aria-checked="true" style="height: 28px; padding: 0 12px; border: 0; border-radius: 6px; background: var(--panel); box-shadow: var(--soft); color: var(--ink); font: 500 13px 'Geist', sans-serif; white-space: nowrap;">Two voices</button>
+          </div>
+          <div role="radiogroup" aria-label="Length" style="display: inline-flex; padding: 2px; border-radius: 8px; background: var(--sub);">
+            <button type="button" role="radio" aria-checked="false" style="height: 28px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; color: var(--ink2); font: 13px 'Geist', sans-serif; white-space: nowrap;">About 2 min</button>
+            <button type="button" role="radio" aria-checked="true" style="height: 28px; padding: 0 12px; border: 0; border-radius: 6px; background: var(--panel); box-shadow: var(--soft); color: var(--ink); font: 500 13px 'Geist', sans-serif; white-space: nowrap;">About 4 min</button>
+          </div>
+        </div>
+
+        <ol aria-label="Units" style="margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 12px; overflow: hidden;">
+          <sc-for list="{{units}}" as="u" hint-placeholder-count="5">
+            <li style="padding: 12px 14px 12px 16px; border-top: {{u.border}}; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px;">
+              <span aria-hidden="true" style="width: 18px; flex-shrink: 0; font-size: 13px; color: var(--ink2); font-variant-numeric: tabular-nums;">{{u.n}}</span>
+              <span style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 2px;">
+                <span style="font-size: 14px; line-height: 20px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{u.title}}</span>
+                <span style="font-size: 12px; line-height: 16px; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{u.sub}}</span>
+              </span>
+              <span style="margin-left: auto; display: flex; align-items: center; gap: 4px;">
+                <sc-if value="{{u.make}}" hint-placeholder-val="{{ false }}">
+                  <button type="button" style="height: 28px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink); font: 500 12px 'Geist', sans-serif; white-space: nowrap;">Make overview</button>
+                </sc-if>
+                <sc-if value="{{u.listen}}" hint-placeholder-val="{{ true }}">
+                  <button type="button" style="height: 28px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink); font: 500 12px 'Geist', sans-serif; white-space: nowrap;">Listen</button>
+                </sc-if>
+                <sc-if value="{{u.close}}" hint-placeholder-val="{{ false }}">
+                  <button type="button" aria-expanded="true" style="height: 28px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--sub); color: var(--ink); font: 500 12px 'Geist', sans-serif; white-space: nowrap;">Close</button>
+                </sc-if>
+                <sc-if value="{{u.saved}}" hint-placeholder-val="{{ true }}">
+                  <button type="button" aria-label="{{u.delLabel}}" style="width: 28px; height: 28px; flex-shrink: 0; display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: var(--ink2);">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M3 6h18"></path><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg>
+                  </button>
+                </sc-if>
+              </span>
+
+              <sc-if value="{{u.open}}" hint-placeholder-val="{{ false }}">
+                <div style="flex: 1 1 100%; min-width: 0; padding: 12px 0 2px 34px; box-sizing: border-box; border-top: 1px solid var(--line2); display: flex; flex-direction: column; gap: 10px;">
+                  <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;">
+                    <button type="button" aria-label="Pause" aria-pressed="true" style="width: 32px; height: 32px; flex-shrink: 0; display: grid; place-items: center; border: 0; border-radius: 8px; background: var(--primary); color: var(--onprimary);">
+                      <svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" style="fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;"><rect x="6" y="4" width="4" height="16" rx="1"></rect><rect x="14" y="4" width="4" height="16" rx="1"></rect></svg>
+                    </button>
+                    <span aria-hidden="true" style="flex-shrink: 0; font-size: 12px; color: var(--ink2); font-variant-numeric: tabular-nums;">1:21</span>
+                    <span style="position: relative; flex: 1 1 160px; min-width: 120px; height: 20px; display: flex; align-items: center;">
+                      <span aria-hidden="true" style="position: relative; flex: 1; display: block; height: 4px; border-radius: 2px; background: var(--sub);">
+                        <span style="display: block; width: 32%; height: 4px; border-radius: 2px; background: var(--ink);"></span>
+                        <span style="position: absolute; top: -4px; left: calc(32% - 6px); width: 12px; height: 12px; box-sizing: border-box; border-radius: 6px; border: 2px solid var(--panel); background: var(--ink);"></span>
+                      </span>
+                      <label for="audio-pos" style="position: absolute; left: -9999px;">Position in Fundamentals</label>
+                      <input id="audio-pos" type="range" min="0" max="252" step="1" value="81" aria-valuetext="1 minute 21 seconds of 4 minutes 12 seconds" style="position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer;">
+                    </span>
+                    <span aria-hidden="true" style="flex-shrink: 0; font-size: 12px; color: var(--ink2); font-variant-numeric: tabular-nums;">4:12</span>
+                    <span style="display: flex; align-items: center; gap: 4px; flex-shrink: 0;">
+                      <button type="button" aria-label="Back 15 seconds" style="height: 28px; padding: 0 8px; display: inline-flex; align-items: center; gap: 5px; border: 0; border-radius: 8px; background: transparent; color: var(--ink2); font: 500 12px 'Geist', sans-serif; font-variant-numeric: tabular-nums;">
+                        <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg>15</button>
+                      <button type="button" aria-label="Speed 1 times" style="min-width: 44px; height: 28px; padding: 0 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink); font: 500 12px 'Geist', sans-serif; font-variant-numeric: tabular-nums;">1×</button>
+                    </span>
+                  </div>
+                  <button type="button" aria-expanded="true" aria-controls="transcript" style="align-self: flex-start; height: 24px; padding: 0; border: 0; background: transparent; color: var(--ink2); font: 13px 'Geist', sans-serif; text-decoration: underline; text-underline-offset: 2px; text-decoration-color: var(--ink3);">Hide transcript</button>
+                  <ol id="transcript" style="margin: 0; padding: 0; list-style: none; max-height: 320px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px;">
+                    <sc-for list="{{lines}}" as="l" hint-placeholder-count="4">
+                      <li>
+                        <button type="button" aria-current="{{l.current}}" style="width: 100%; padding: 7px 12px; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px; border: 1px solid {{l.border}}; border-radius: 8px; background: {{l.bg}}; color: var(--ink); font: 13px/18px 'Geist', sans-serif; text-align: left;">
+                          <span style="font-size: 12px; line-height: 16px; color: var(--ink2);">{{l.who}}</span>
+                          <span>{{l.text}}</span>
+                        </button>
+                      </li>
+                    </sc-for>
+                  </ol>
+                </div>
+              </sc-if>
+            </li>
+          </sc-for>
+        </ol>
+      </div>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const dark = this.props.dark ?? false;
+    const L = { bg: '#F6F6F7', panel: '#FFFFFF', sub: '#F1F2F4', line: '#E3E4E8', line2: '#EEEFF2', ink: '#18191D', ink2: '#5F636C', ink3: '#9A9DA5', primary: '#18191D', onprimary: '#FFFFFF', device: '#0E7A69', devsoft: '#E2F3EF', cloud: '#4C44E0', cloudsoft: '#EDECFD', warn: '#A35207', warnsoft: '#FCF1E3', ok: '#137A3A', oksoft: '#E5F5EA', shadow: '0 12px 32px rgba(16,17,20,.12), 0 1px 3px rgba(16,17,20,.08)', soft: '0 1px 2px rgba(16,17,20,.05)' };
+    const D = { bg: '#0A0A0C', panel: '#121316', sub: '#1A1B1F', line: '#24252B', line2: '#1D1E23', ink: '#ECEDEF', ink2: '#9B9FA8', ink3: '#5D6069', primary: '#ECEDEF', onprimary: '#121316', device: '#3CCFB2', devsoft: '#0E2924', cloud: '#A3A2FF', cloudsoft: '#1E1D3B', warn: '#F2B25C', warnsoft: '#2E2312', ok: '#57D68A', oksoft: '#10281A', shadow: '0 16px 40px rgba(0,0,0,.5)', soft: 'none' };
+    const t = dark ? D : L;
+    const vars = Object.keys(t).map((k) => '--' + k + ': ' + t[k] + ';').join(' ');
+    const raw = [
+      { title: 'Fundamentals', sub: '4 minutes 12 seconds, on this device', saved: true, open: true },
+      { title: 'QA Core', sub: '4 minutes 5 seconds, on this device', saved: true, open: false },
+      { title: 'Testing techniques', sub: 'Not made yet', saved: false, open: false },
+      { title: 'Test automation', sub: 'Not made yet', saved: false, open: false },
+      { title: 'Headless testing', sub: '3 minutes 48 seconds, on this device', saved: true, open: false }
+    ];
+    const units = raw.map((u, i) => ({
+      n: String(i + 1),
+      title: u.title,
+      sub: u.sub,
+      border: i === 0 ? '0' : '1px solid var(--line)',
+      saved: u.saved,
+      open: u.open,
+      make: !u.saved,
+      listen: u.saved && !u.open,
+      close: u.open,
+      delLabel: 'Delete the overview of ' + u.title
+    }));
+    const lines = [
+      ['Teacher A, 1:04', 'So testing finds defects. Can it ever prove a program has none?', false],
+      ['Teacher B, 1:09', 'No. Testing shows that defects are present, not that they are absent. That is the first of the seven principles.', false],
+      ['Teacher A, 1:17', 'The second is that exhaustive testing is impossible, apart from trivial cases. So we choose what to test by risk and priority.', true],
+      ['Teacher B, 1:29', 'Which is why testing starts early. A defect caught in the requirements costs far less to fix than one found after release.', false]
+    ].map((x) => ({
+      who: x[0],
+      text: x[1],
+      current: x[2] ? 'true' : 'false',
+      border: x[2] ? 'var(--line)' : 'transparent',
+      bg: x[2] ? 'var(--sub)' : 'transparent'
+    }));
+    return { vars, dark, two: 2, units, lines };
+  }
+}
+</script>
+</body>
+</html>

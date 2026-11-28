@@ -13,19 +13,33 @@ import { StepTrace } from "./StepTrace";
 import { RouteTag, SmallButton } from "./parts";
 
 /**
- * The answer's [P1] and [W2] marks as small in-text links: a web mark opens the page, a library mark jumps to the sources
- * under the answer. Marks side by side get a space ("P1 P10", not "P1P10").
+ * The answer's [P1] and [W2] marks as small numbered links, one number per source (the same number its chip shows): a web
+ * mark opens the page, a library mark jumps to the sources under the answer. Marks side by side become "1 3", each number
+ * once; a mark naming nothing a tool returned is dropped.
  */
 export function linkRefs(text: string, refs: readonly AgentRef[], anchor = "sources"): string {
   const byLabel = new Map(refs.map((r) => [r.label, r]));
-  return text
-    .replace(/\]\[(?=[PW]\d)/g, "] [")
-    .replace(/\[([PW]\d+)\]/g, (_m, label: string) => {
-      const ref = byLabel.get(label);
-      if (!ref) return "";
+  const numbers = numberRefs(refs);
+  return text.replace(/\[[PW]\d+\](?:[ \t]*\[[PW]\d+\])*/g, (run: string) => {
+    const seen = new Set<number>();
+    const links: string[] = [];
+    for (const m of run.matchAll(/\[([PW]\d+)\]/g)) {
+      const ref = byLabel.get(m[1]!);
+      const n = numbers.get(m[1]!);
+      if (!ref || n === undefined || seen.has(n)) continue;
+      seen.add(n);
       const title = ref.title.replace(/["\\]/g, "'");
-      return ref.url ? `[${label}](${ref.url} "${title}")` : `[${label}](#${anchor} "${title}")`;
-    });
+      links.push(ref.url ? `[${n}](${ref.url} "${title}")` : `[${n}](#${anchor} "${title}")`);
+    }
+    return links.join(" ");
+  });
+}
+
+/** Each cited source's number, in the order of its chip: a library source's passages share one. */
+export function numberRefs(refs: readonly AgentRef[]): Map<string, number> {
+  const numbers = new Map<string, number>();
+  groupRefs(refs).forEach((g, i) => g.refs.forEach((r) => numbers.set(r.label, i + 1)));
+  return numbers;
 }
 
 /** Library refs of one source share a chip; its popover lists each cited passage. */
@@ -38,7 +52,8 @@ export function groupRefs(refs: readonly AgentRef[]): { key: string; refs: Agent
   return [...groups].map(([key, list]) => ({ key, refs: list }));
 }
 
-const siteOf = (ref: AgentRef) => (ref.url ? (isSearchRedirect(ref.url) ? "Web" : hostOf(ref.url)) : "Library");
+/** The site in ink-2 before the title; a search result link (a redirect) has no site of its own, so its title (the site) stands alone. */
+const siteOf = (ref: AgentRef) => (ref.url && !isSearchRedirect(ref.url) ? hostOf(ref.url) : null);
 
 /** Source chips (design §5 Tutor): the number, the site, the title. A library source groups its passages under one chip. */
 export function RefChips({ refs, messageId }: { refs: readonly AgentRef[]; messageId: string }) {
@@ -47,22 +62,23 @@ export function RefChips({ refs, messageId }: { refs: readonly AgentRef[]; messa
   const badge = "grid h-4 min-w-4 shrink-0 place-items-center rounded-[4px] bg-surface-2 px-1 text-[10px] font-semibold text-ink-2";
   return (
     <ul id={`sources-${messageId}`} className="flex flex-wrap gap-1.5" aria-label="Sources">
-      {groupRefs(refs).map(({ key, refs: group }) => {
+      {groupRefs(refs).map(({ key, refs: group }, i) => {
         const r = group[0]!;
-        const number = group.length <= 2 ? group.map((g) => g.label).join(" ") : `${group[0]!.label} +${group.length - 1}`;
+        const number = String(i + 1);
+        const site = siteOf(r);
         return (
           <li key={key}>
             {r.url ? (
               <a href={r.url} target="_blank" rel="noreferrer noopener" className={chip}>
                 <span className={badge}>{number}</span>
-                <span className="shrink-0 text-ink-2">{siteOf(r)}</span>
+                {site && site !== r.title && <span className="shrink-0 text-ink-2">{site}</span>}
                 <span className="truncate">{r.title}</span>
               </a>
             ) : (
               <Popover.Root>
                 <Popover.Trigger className={chip} aria-label={`Open the passages from ${r.title}`}>
                   <span className={badge}>{number}</span>
-                  <span className="shrink-0 text-ink-2">Your library</span>
+                  <span className="shrink-0 text-ink-2">Your file</span>
                   <span className="truncate">{r.title}</span>
                 </Popover.Trigger>
                 <Popover.Portal>
@@ -71,7 +87,6 @@ export function RefChips({ refs, messageId }: { refs: readonly AgentRef[]; messa
                     <ol className="flex flex-col gap-2">
                       {group.map((g) => (
                         <li key={g.label} className="flex gap-2">
-                          <span className="shrink-0 text-caption font-medium text-ink-2">{g.label}</span>
                           <p className="whitespace-pre-wrap text-ink-2">{g.quote ? `${g.quote}…` : "From your material."}</p>
                         </li>
                       ))}

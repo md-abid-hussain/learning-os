@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Concept map</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+@media (max-width: 1099px){.ls-side{display:none !important}.ls-menu{display:inline-flex !important}.ls-panel{margin:0 !important;border-radius:0 !important;border-width:0 !important}}
+@media (max-width: 899px){.ls-ask{display:none !important}}
+</style>
+</helmet>
+<div style="{{vars}} width: 100%; height: 100vh; display: flex; background: var(--bg); color: var(--ink); font-family: 'Geist', system-ui, sans-serif; overflow: hidden;">
+  <dc-import name="Sidebar" active="study" dark="{{dark}}" hint-size="248px,100%"></dc-import>
+  <div class="ls-panel" style="flex: 1; min-width: 0; margin: 8px 8px 8px 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); overflow: hidden;">
+    <dc-import name="TopBar" title="Fundamentals" crumb="QA Engineer" route="device" jobs="{{two}}" show-ask="{{yes}}" dark="{{dark}}" hint-size="100%,52px"></dc-import>
+
+    <div style="padding: 0 clamp(12px, 2.5vw, 20px); display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; border-bottom: 1px solid var(--line);">
+      <nav aria-label="Unit" style="display: flex; overflow-x: auto;">
+        <sc-for list="{{tabs}}" as="t" hint-placeholder-count="4">
+          <a href="#{{t.id}}" aria-current="{{t.current}}" style="flex-shrink: 0; height: 44px; padding: 0 10px; box-sizing: border-box; display: inline-flex; align-items: center; border-bottom: 2px solid {{t.under}}; color: {{t.color}}; font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap;">{{t.label}}</a>
+        </sc-for>
+      </nav>
+    </div>
+
+    <main style="flex: 1; min-height: 0; overflow-y: auto; padding: clamp(20px, 3.5vw, 32px) clamp(20px, 4vw, 40px);">
+      <div style="max-width: 1040px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px;">
+        <header style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 24px;">
+          <div style="flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 4px;">
+            <h1 style="margin: 0; font-size: 24px; line-height: 32px; font-weight: 600; letter-spacing: -0.02em;">Concept map</h1>
+            <span style="font-size: 13px; line-height: 18px; color: var(--ink2);">What builds on what in Fundamentals. Select a concept to read it.</span>
+          </div>
+          <ul aria-label="Mastery levels" style="margin: 0; padding: 0 0 2px; list-style: none; display: flex; flex-wrap: wrap; gap: 6px 16px;">
+            <sc-for list="{{legend}}" as="l" hint-placeholder-count="5">
+              <li style="display: flex; align-items: center; gap: 7px; font-size: 12px; line-height: 16px; color: var(--ink2); white-space: nowrap;">
+                <span aria-hidden="true" style="display: flex; gap: 3px;">
+                  <span style="width: 12px; height: 3px; border-radius: 2px; background: {{l.b1}};"></span>
+                  <span style="width: 12px; height: 3px; border-radius: 2px; background: {{l.b2}};"></span>
+                  <span style="width: 12px; height: 3px; border-radius: 2px; background: {{l.b3}};"></span>
+                  <span style="width: 12px; height: 3px; border-radius: 2px; background: {{l.b4}};"></span>
+                </span>
+                {{l.name}}
+              </li>
+            </sc-for>
+          </ul>
+        </header>
+
+        <div style="overflow: auto; padding: 16px 0; border: 1px solid var(--line); border-radius: 12px; background: var(--panel);">
+          <div role="group" aria-label="Concept map of Fundamentals" style="position: relative; width: {{mapW}}; height: {{mapH}}; margin: 0 auto;">
+            <sc-for list="{{edges}}" as="e" hint-placeholder-count="10">
+              <span aria-hidden="true" style="position: absolute; left: 0; top: 0; pointer-events: none;">
+                <svg viewBox="{{e.vb}}" width="{{e.w}}" height="{{e.h}}" style="display: block; overflow: visible; fill: none; stroke: var(--ink2); stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round;"><path d="{{e.d}}"></path><path d="{{e.arrow}}"></path></svg>
+              </span>
+            </sc-for>
+            <sc-for list="{{nodes}}" as="n" hint-placeholder-count="12">
+              <a href="#learn" aria-label="{{n.aria}}" style="position: absolute; left: {{n.x}}; top: {{n.y}}; width: 184px; height: 56px; box-sizing: border-box; padding: 0 12px; display: flex; flex-direction: column; justify-content: center; gap: 6px; border: 1px solid {{n.border}}; border-radius: 8px; background: {{n.bg}}; color: {{n.color}}; text-decoration: none;">
+                <span style="font-size: 13px; line-height: 16px; font-weight: 500; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">{{n.title}}</span>
+                <span aria-hidden="true" style="display: flex; gap: 3px;">
+                  <span style="width: 14px; height: 3px; border-radius: 2px; background: {{n.b1}};"></span>
+                  <span style="width: 14px; height: 3px; border-radius: 2px; background: {{n.b2}};"></span>
+                  <span style="width: 14px; height: 3px; border-radius: 2px; background: {{n.b3}};"></span>
+                  <span style="width: 14px; height: 3px; border-radius: 2px; background: {{n.b4}};"></span>
+                </span>
+              </a>
+            </sc-for>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const dark = this.props.dark ?? false;
+    const L = { bg: '#F6F6F7', panel: '#FFFFFF', sub: '#F1F2F4', line: '#E3E4E8', line2: '#EEEFF2', ink: '#18191D', ink2: '#5F636C', ink3: '#9A9DA5', primary: '#18191D', onprimary: '#FFFFFF', device: '#0E7A69', devsoft: '#E2F3EF', cloud: '#4C44E0', cloudsoft: '#EDECFD', warn: '#A35207', warnsoft: '#FCF1E3', ok: '#137A3A', oksoft: '#E5F5EA', shadow: '0 12px 32px rgba(16,17,20,.12), 0 1px 3px rgba(16,17,20,.08)', soft: '0 1px 2px rgba(16,17,20,.05)' };
+    const D = { bg: '#0A0A0C', panel: '#121316', sub: '#1A1B1F', line: '#24252B', line2: '#1D1E23', ink: '#ECEDEF', ink2: '#9B9FA8', ink3: '#5D6069', primary: '#ECEDEF', onprimary: '#121316', device: '#3CCFB2', devsoft: '#0E2924', cloud: '#A3A2FF', cloudsoft: '#1E1D3B', warn: '#F2B25C', warnsoft: '#2E2312', ok: '#57D68A', oksoft: '#10281A', shadow: '0 16px 40px rgba(0,0,0,.5)', soft: 'none' };
+    const t = dark ? D : L;
+    const vars = Object.keys(t).map((k) => '--' + k + ': ' + t[k] + ';').join(' ');
+
+    const tabs = [['learn', 'Learn'], ['practice', 'Practice'], ['cards', 'Cards'], ['map', 'Map', true]].map((x) => ({ id: x[0], label: x[1], current: x[2] ? 'page' : 'false', under: x[2] ? 'var(--ink)' : 'transparent', color: x[2] ? 'var(--ink)' : 'var(--ink2)' }));
+
+    // Mastery levels 0 to 4, as the learner model names them. Each step adds one mark: text, border, fill, then ink.
+    const LV = [
+      { name: 'Not started', bg: 'var(--panel)', border: 'var(--line)', color: 'var(--ink2)', on: 'var(--ink)' },
+      { name: 'Introduced', bg: 'var(--panel)', border: 'var(--line)', color: 'var(--ink)', on: 'var(--ink)' },
+      { name: 'Practising', bg: 'var(--panel)', border: 'var(--ink2)', color: 'var(--ink)', on: 'var(--ink)' },
+      { name: 'Secure', bg: 'var(--sub)', border: 'var(--ink2)', color: 'var(--ink)', on: 'var(--ink)' },
+      { name: 'Mastered', bg: 'var(--ink)', border: 'var(--ink)', color: 'var(--onprimary)', on: 'var(--onprimary)' }
+    ];
+    const bars = (level, on) => ({ b1: level >= 1 ? on : 'var(--line)', b2: level >= 2 ? on : 'var(--line)', b3: level >= 3 ? on : 'var(--line)', b4: level >= 4 ? on : 'var(--line)' });
+    const legend = LV.map((l, i) => ({ name: l.name, ...bars(i, 'var(--ink)') }));
+
+    // Columns by depth (what a concept builds on sits to its left), 184 x 56 nodes, 64 px between columns, 28 px between rows.
+    const W = 184, H = 56, COL = 248, PAD = 8;
+    const raw = [
+      ['to', 'Test objectives', 0, 92, 4, []],
+      ['err', 'Errors, defects and failures', 0, 218, 4, []],
+      ['act', 'Test activities', 0, 386, 3, []],
+      ['tqa', 'Testing and quality assurance', 1, 8, 3, ['to']],
+      ['prin', 'Seven testing principles', 1, 92, 4, ['to']],
+      ['dbg', 'Testing and debugging', 1, 176, 3, ['to', 'err']],
+      ['root', 'Root causes', 1, 260, 2, ['err']],
+      ['ware', 'Testware', 1, 344, 3, ['act']],
+      ['roles', 'Roles in testing', 1, 428, 2, ['act']],
+      ['trace', 'Traceability', 2, 302, 1, ['ware']],
+      ['team', 'Whole team approach', 2, 386, 0, ['roles']],
+      ['indep', 'Independence of testing', 2, 470, 0, ['roles']]
+    ];
+    const at = {};
+    raw.forEach((r) => { at[r[0]] = { title: r[1], x: PAD + r[2] * COL, y: r[3] }; });
+    const nodes = raw.map((r) => {
+      const lv = LV[r[4]];
+      const p = at[r[0]];
+      const pre = r[5].map((id) => at[id].title);
+      return {
+        title: r[1],
+        x: p.x + 'px', y: p.y + 'px',
+        bg: lv.bg, border: lv.border, color: lv.color,
+        aria: r[1] + '. ' + lv.name + '.' + (pre.length ? ' Builds on ' + pre.join('; ') + '.' : ''),
+        ...bars(r[4], lv.on)
+      };
+    });
+    const mapW = PAD * 2 + 2 * COL + W;
+    const mapH = 470 + H + PAD;
+    const edges = [];
+    raw.forEach((r) => r[5].forEach((id) => {
+      const a = at[id], b = at[r[0]];
+      const x1 = a.x + W, y1 = a.y + H / 2, x2 = b.x, y2 = b.y + H / 2;
+      edges.push({
+        d: 'M' + x1 + ' ' + y1 + ' C' + (x1 + 32) + ' ' + y1 + ' ' + (x2 - 32) + ' ' + y2 + ' ' + x2 + ' ' + y2,
+        arrow: 'M' + (x2 - 6) + ' ' + (y2 - 4) + ' L' + x2 + ' ' + y2 + ' L' + (x2 - 6) + ' ' + (y2 + 4),
+        vb: '0 0 ' + mapW + ' ' + mapH, w: mapW, h: mapH
+      });
+    }));
+
+    return {
+      vars, dark, two: 2, yes: true, tabs, legend, nodes, edges,
+      mapW: mapW + 'px', mapH: mapH + 'px'
+    };
+  }
+}
+</script>
+</body>
+</html>
