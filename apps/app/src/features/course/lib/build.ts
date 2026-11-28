@@ -2,7 +2,7 @@ import type { JobHandler } from "@learning-os/jobs";
 import type { TaskWait } from "@learning-os/kernel";
 import { BuildBusyError, BuildExistsError, buildReport, createPackBuilder, detectByKeywords, type BuildEvent, type BuildOutcome, type CheckpointStore, type PackBuilder, type SourceInput } from "@learning-os/pack-builder";
 import { noConceptProvider, type ConceptOrigin, type ConceptProvider, type SubjectProfile } from "@learning-os/pack-builder";
-import { topicsToBuild, type Course, type Pack, type Unit } from "@learning-os/schema";
+import { topicsToBuild, type Course, type CourseKind, type Pack, type Unit } from "@learning-os/schema";
 import { db } from "@/data/db";
 import { loadProfiles, loadPromptSet } from "@/kernel/packBuilderData";
 import { getKernel, getModelRoutes, runTask } from "@/kernel/runtime";
@@ -65,9 +65,31 @@ export function profileForUnit(course: Course, unit: Unit, brief: string): Subje
   const profiles = loadProfiles();
   const byId = Object.fromEntries(profiles.map((p) => [p.id, p]));
   const text = [course.title, unit.title, ...topicsToBuild(unit.topics).map((t) => t.title), brief.slice(0, 3000)].join("\n");
-  const guess = detectByKeywords(byId, text);
-  return (guess ? byId[guess] : undefined) ?? byId.general ?? profiles[0];
+  // The course kind the learner picked narrows the profiles; the words of the unit choose among them.
+  const kind = course.buildPrefs.kind;
+  const allowed = kind ? KIND_PROFILES[kind] : undefined;
+  const pool = allowed ? Object.fromEntries(Object.entries(byId).filter(([id]) => allowed.includes(id))) : byId;
+  const guess = detectByKeywords(pool, text);
+  return (guess ? pool[guess] : undefined) ?? (allowed ? byId[allowed[0]!] : undefined) ?? byId.general ?? profiles[0];
 }
+
+/**
+ * The subject profiles each course kind may use, the first being its default: Concepts (general reading subjects, history and
+ * law, medicine), Coding, Maths and science (numeric questions, answers checked by running the calculation), Languages, and
+ * Hands-on skills (written like general units, with worked steps; there is no separate profile for them yet).
+ */
+export const KIND_PROFILES: Record<CourseKind, readonly string[]> = {
+  concepts: ["general", "humanities", "medicine"],
+  coding: ["programming"],
+  "maths-science": ["science", "school-maths"],
+  languages: ["languages"],
+  "hands-on": ["general"],
+};
+
+/** Whether a unit's diagrams are drawn: the unit's own choice, else the course's; absent means auto (the visual plan decides). */
+export const diagramsOn = (course: Pick<Course, "buildPrefs">, unit: Pick<Unit, "diagrams">): boolean => (unit.diagrams ?? course.buildPrefs.diagrams ?? "auto") !== "off";
+/** Whether free pictures from the web are used for the course; absent means on. */
+export const picturesOn = (course: Pick<Course, "buildPrefs">): boolean => course.buildPrefs.freePictures !== false;
 
 export interface UnitBuildDeps {
   /** `onEvent` receives the builder's progress (sections finished) so the job can report it. */
@@ -165,7 +187,7 @@ export function createUnitBuildHandler(deps: UnitBuildDeps = defaultUnitBuildDep
       const outcome: BuildOutcome =
         existing && existing.status !== "complete" && existing.status !== "complete-with-flags"
           ? await builder.resume(packId, sources, { signal: ctx.signal, retry: "failed" })
-          : await builder.start({ sources, buildId: packId, signal: ctx.signal, options: { title: unit.title, packId, profile, subject: courseSubject(course), level: courseLevel(course), topics: unitTopics(unit), language: course.language ?? "en", tier: "standard", concurrency: 4, origin: unitOrigin(course), steps: { diagrams: true, verify: profile.verifyNumeric } } });
+          : await builder.start({ sources, buildId: packId, signal: ctx.signal, options: { title: unit.title, packId, profile, subject: courseSubject(course), level: courseLevel(course), topics: unitTopics(unit), language: course.language ?? "en", tier: "standard", concurrency: 4, origin: unitOrigin(course), pictures: picturesOn(course), steps: { diagrams: diagramsOn(course, unit), verify: profile.verifyNumeric } } });
       publishJobWait(ctx.job.id, undefined);
       await partials;
       if (ctx.signal.aborted) return "stopped";
