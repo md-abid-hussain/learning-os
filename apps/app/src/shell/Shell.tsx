@@ -12,6 +12,7 @@ import { useSyncOnStudyExit } from "@/sync/useSyncOnStudyExit";
 import { PhoneBar } from "./PhoneBar";
 import { useLocation } from "react-router";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { TourHost } from "@/components/tour";
 import { setDrawerOpen, useDrawerOpen } from "./drawer";
 import { Rail, SidebarNav } from "./Rail";
 import { TopBar } from "./TopBar";
@@ -59,6 +60,7 @@ export function Shell() {
         </main>
       </div>
       <NavDrawer />
+      <TourHost />
       <PhoneBar />
       <OmnibarOverlay />
       <Toaster />

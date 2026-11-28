@@ -1,4 +1,5 @@
-import { SlidersHorizontal, X } from "lucide-react";
+import { CircleHelp, SlidersHorizontal, X } from "lucide-react";
+import { startTour } from "@/components/tour";
 import { Link, NavLink } from "react-router";
 import { useRuntime } from "@/kernel/runtime";
 import { cn } from "@/lib/utils";
@@ -23,7 +24,7 @@ const row = "flex h-9 items-center gap-[11px] rounded-[7px] px-2.5 text-body fon
 
 /**
  * The sidebar's contents (design-approved.md §3): the mark and name, the destinations with icon and label, and a footer with
- * this device's status and Settings. No course list. The same contents fill the drawer below 1100 px.
+ * this device's status, Tour and Settings. No course list. The same contents fill the drawer below 1100 px.
  */
 export function SidebarNav({ onNavigate, onClose }: { onNavigate?: () => void; onClose?: () => void }) {
   return (
@@ -54,6 +55,18 @@ export function SidebarNav({ onNavigate, onClose }: { onNavigate?: () => void; o
       ))}
       <div className="flex-1" />
       <DeviceStatus />
+      <div className="flex gap-1">
+      <button
+        type="button"
+        onClick={() => {
+          onNavigate?.();
+          startTour();
+        }}
+        className="flex h-8 items-center gap-2 rounded-[7px] px-2.5 text-small text-ink-2 hover:bg-surface-2/70 hover:text-ink"
+      >
+        <CircleHelp aria-hidden="true" className="size-4" strokeWidth={1.75} />
+        Tour
+      </button>
       <NavLink
         to="/settings"
         onClick={onNavigate}
@@ -62,6 +75,7 @@ export function SidebarNav({ onNavigate, onClose }: { onNavigate?: () => void; o
         <SlidersHorizontal aria-hidden="true" className="size-4" strokeWidth={1.75} />
         Settings
       </NavLink>
+      </div>
     </div>
   );
 }
