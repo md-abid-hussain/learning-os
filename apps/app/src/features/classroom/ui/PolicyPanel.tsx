@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { toast } from "sonner";
 import { MAX_CLOUD_CALLS_PER_DAY, type WorkspacePolicy } from "@learning-os/schema";
 import { Button } from "@/components/ui/button";
@@ -11,19 +11,26 @@ import type { ClassView } from "../ClassroomPage";
 const DEFAULT_LIMIT = 20;
 
 /** A toggle drawn as a pill, tinted when on. */
+/** A setting with a switch on the right (mockup Classroom, Policy): ink when on, never a routing colour. */
 function Pill({ on, onChange, label, sub, disabled }: { on: boolean; onChange(next: boolean): void; label: string; sub: string; disabled?: boolean }) {
+  const id = useId();
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
+      <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-0.5">
+        <span id={id} className="text-body font-medium">{label}</span>
+        <span className="text-caption text-ink-2">{sub}</span>
+      </div>
       <button
         type="button"
-        aria-pressed={on}
+        role="switch"
+        aria-checked={on}
+        aria-labelledby={id}
         disabled={disabled}
         onClick={() => onChange(!on)}
-        className={cn("h-10 w-fit rounded-full border px-4 text-small font-medium transition-colors disabled:opacity-50", on ? "border-cloud bg-cloud-soft text-cloud" : "border-line hover:bg-surface-2")}
+        className={cn("relative ml-auto h-5 w-9 shrink-0 rounded-full transition-colors disabled:opacity-50", on ? "bg-ink" : "bg-line")}
       >
-        {label}
+        <span aria-hidden="true" className={cn("absolute top-0.5 size-4 rounded-full bg-surface shadow-[0_1px_2px_rgb(16_17_20/.2)] transition-[left]", on ? "left-[18px]" : "left-0.5")} />
       </button>
-      <p className="text-caption text-ink-2">{sub}</p>
     </div>
   );
 }
@@ -90,7 +97,7 @@ function Form({ cls, saved }: { cls: ClassView; saved: WorkspacePolicy }) {
     >
       <Pill on={deviceOnly} onChange={setDeviceOnly} label="Keep AI on devices" sub="While someone works on this class (its page, its units, its course), nothing they ask goes to the cloud. AI runs on their own device or waits until one is ready. Tasks keep this even if they are queued. Background jobs (building a course, reading a source) are not covered." />
       {deviceOnly && (
-        <div role="note" className="rounded-control bg-surface-2 p-3 text-caption">
+        <div role="note" className="rounded-[8px] bg-surface-2 p-3 text-caption">
           <p className="font-medium text-small">What stops working while this is on</p>
           <ul className="mt-1 list-disc pl-5">
             <li>Building units from long documents or photos (the cloud reads them). Short pasted notes still build on the device.</li>
@@ -104,7 +111,7 @@ function Form({ cls, saved }: { cls: ClassView; saved: WorkspacePolicy }) {
         {limited && !deviceOnly && (
           <label className="flex flex-wrap items-center gap-2 text-small">
             Cloud runs per learner per day
-            <input type="number" inputMode="numeric" min={1} max={MAX_CLOUD_CALLS_PER_DAY} value={limit} onChange={(e) => setLimit(e.target.value)} aria-invalid={!limitValid} className="h-10 w-24 rounded-control border border-line bg-surface px-3" />
+            <input type="number" inputMode="numeric" min={1} max={MAX_CLOUD_CALLS_PER_DAY} value={limit} onChange={(e) => setLimit(e.target.value)} aria-invalid={!limitValid} className="h-8 w-24 rounded-[8px] border border-line bg-surface px-3" />
             {!limitValid && <span role="alert" className="text-caption text-danger">A whole number from 1 to {MAX_CLOUD_CALLS_PER_DAY}.</span>}
           </label>
         )}
@@ -114,7 +121,7 @@ function Form({ cls, saved }: { cls: ClassView; saved: WorkspacePolicy }) {
         {sharing && (
           <div role="radiogroup" aria-label="Who can create a link" className="flex flex-wrap gap-1.5">
             {(["staff", "admins"] as const).map((v) => (
-              <button key={v} type="button" role="radio" aria-checked={by === v} onClick={() => setBy(v)} className={cn("h-10 rounded-full border px-4 text-small", by === v ? "border-cloud bg-cloud-soft text-cloud" : "border-line hover:bg-surface-2")}>
+              <button key={v} type="button" role="radio" aria-checked={by === v} onClick={() => setBy(v)} className={cn("h-8 rounded-[8px] border px-3 text-small", by === v ? "border-ink bg-surface-2 text-ink" : "border-line hover:bg-surface-2")}>
                 {v === "staff" ? "Teachers and up" : "Admins and Owner"}
               </button>
             ))}
@@ -132,10 +139,10 @@ function Form({ cls, saved }: { cls: ClassView; saved: WorkspacePolicy }) {
 /** What the class policy means for this person, in one line: shown to learners and staff on the class page. Null when nothing is restricted. */
 export function PolicyNotice({ classId }: { classId: string }) {
   const view = useClassPolicy(classId);
-  if (view.policy.deviceOnly) return <p role="status" className="rounded-control bg-device-soft p-3 text-small text-device">This class keeps AI on your device. While you work on it, nothing you ask goes to the cloud.</p>;
+  if (view.policy.deviceOnly) return <p role="status" className="rounded-[8px] bg-surface-2 px-3 py-2.5 text-small text-ink">This class keeps AI on your device. While you work on it, nothing you ask goes to the cloud.</p>;
   if (view.runsLeft !== null) {
     return (
-      <p role="status" className={cn("rounded-control p-3 text-small", view.limitReached ? "bg-offline-soft" : "bg-cloud-soft text-cloud")}>
+      <p role="status" className={cn("rounded-[8px] px-3 py-2.5 text-small text-ink", view.limitReached ? "bg-warn-soft" : "bg-surface-2")}>
         {view.limitReached ? "You have used today's cloud runs for this class. On-device help still works." : `${view.runsLeft} cloud ${view.runsLeft === 1 ? "run" : "runs"} left today for this class. On-device help is not limited.`}
       </p>
     );

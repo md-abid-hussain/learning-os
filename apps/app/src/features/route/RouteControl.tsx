@@ -2,7 +2,6 @@ import type { RoutePref } from "@learning-os/kernel";
 import { Cloud, CloudOff, Download, Laptop, LoaderCircle } from "lucide-react";
 import { Popover } from "radix-ui";
 import { useState } from "react";
-import type { RouteState } from "@/components/ui/route-chip";
 import { Segmented } from "@/components/ui/segmented";
 import { Sheet } from "@/components/ui/sheet";
 import { prepareDevice, setRoutePref } from "@/kernel/runtime";
@@ -16,19 +15,6 @@ const tones = {
   offline: "bg-surface-2 text-ink-2",
   downloading: "bg-device-soft text-device",
 } as const;
-
-/**
- * Kept for the welcome page's demonstration of routing. The control itself no longer draws a beam (design-approved.md §3).
- */
-export function RouteBeam({ state }: { state: RouteState }) {
-  const at = state.kind === "cloud" ? 1 : 0;
-  return (
-    <span aria-hidden="true" className="relative hidden h-4 w-14 shrink-0 min-[520px]:block">
-      <span className="absolute inset-x-1 top-1/2 h-px -translate-y-1/2 bg-current opacity-30" />
-      <span className="absolute top-1/2 -mt-1.5 size-3 rounded-full bg-current" style={{ left: `calc(${at * 100}% - ${at * 12}px)` }} />
-    </span>
-  );
-}
 
 const PREFS: readonly { value: RoutePref; label: string }[] = [
   { value: "auto", label: "Auto" },
@@ -55,11 +41,13 @@ export function RouteControl() {
   const [open, setOpen] = useState(false);
   const running = (state.kind === "device" || state.kind === "cloud") && Boolean(state.running);
   const device = runtime.device;
+  // The visible words first; `label` is the suffix that says what the control does (". Where AI runs. Open details").
+  const words = state.kind === "device" ? "On device" : state.kind === "cloud" ? "Cloud" : state.kind === "offline" ? "Offline" : `Setting up ${state.percent}%`;
   return (
     <>
       <Popover.Root open={open} onOpenChange={setOpen}>
         <Popover.Trigger
-          aria-label={label}
+          aria-label={`${words}${label}`}
           className={cn("inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[8px] px-2.5 text-small font-medium transition-colors", tones[state.kind])}
         >
           {running ? (
@@ -73,12 +61,7 @@ export function RouteControl() {
           ) : (
             <Download aria-hidden="true" className="size-3.5" />
           )}
-          <span>
-            {state.kind === "device" && "On device"}
-            {state.kind === "cloud" && "Cloud"}
-            {state.kind === "offline" && "Offline"}
-            {state.kind === "downloading" && `Setting up ${state.percent}%`}
-          </span>
+          <span>{words}</span>
         </Popover.Trigger>
         <Popover.Portal>
           <Popover.Content
