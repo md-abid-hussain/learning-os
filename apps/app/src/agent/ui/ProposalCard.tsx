@@ -1,9 +1,8 @@
 import type { Proposal } from "@learning-os/schema";
-import { BookPlus, Check, GraduationCap, Hammer, NotebookPen, X } from "lucide-react";
+import { Check, X } from "lucide-react";
 import { useState } from "react";
 import { hostOf, isSearchRedirect } from "../refs";
 
-const ICON = { source: BookPlus, note: NotebookPen, course: GraduationCap, build: Hammer } as const;
 const APPROVE = { source: "Add", note: "Save note", course: "Open draft", build: "Build" } as const;
 const DONE: Record<Proposal["kind"], string> = { source: "Added", note: "Saved", course: "Opened", build: "Building" };
 
@@ -15,7 +14,6 @@ export function ProposalCard({ proposal, onDecide }: { proposal: Proposal; onDec
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(proposal);
   const [working, setWorking] = useState(false);
-  const Icon = ICON[proposal.kind];
   const decided = proposal.outcome !== "pending";
   const decide = async (choice: "approve" | "dismiss") => {
     setWorking(true);
@@ -31,11 +29,8 @@ export function ProposalCard({ proposal, onDecide }: { proposal: Proposal; onDec
 
   return (
     <div className="rounded-[12px] border border-line bg-surface">
-      <div className="flex flex-wrap items-start gap-x-3 gap-y-2 px-4 py-3">
-        <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-[8px] bg-surface-2 text-ink-2">
-          <Icon className="size-4" />
-        </span>
-        <div className="min-w-0 flex-[1_1_240px]">
+      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5 px-3.5 py-3">
+        <div className="min-w-0 flex-[1_1_260px]">
           {editing && editable ? (
             <label className="block">
               <span className="sr-only">Title</span>
@@ -54,15 +49,15 @@ export function ProposalCard({ proposal, onDecide }: { proposal: Proposal; onDec
             </span>
           ) : (
             <>
-              <button type="button" disabled={working} onClick={() => void decide("dismiss")} className="h-8 rounded-[8px] px-3 text-small font-medium text-ink-2 hover:bg-surface-2 hover:text-ink disabled:opacity-50">
+              <button type="button" disabled={working} onClick={() => void decide("dismiss")} className="h-[30px] rounded-[8px] px-2.5 text-small text-ink-2 hover:bg-surface-2 hover:text-ink disabled:opacity-50">
                 Dismiss
               </button>
               {editable && !editing && (
-                <button type="button" disabled={working} onClick={() => setEditing(true)} className="h-8 rounded-[8px] border border-line bg-surface px-3 text-small font-medium hover:bg-surface-2 disabled:opacity-50">
+                <button type="button" disabled={working} onClick={() => setEditing(true)} className="h-[30px] rounded-[8px] border border-line bg-surface px-2.5 text-small font-medium hover:bg-surface-2 disabled:opacity-50">
                   Edit
                 </button>
               )}
-              <button type="button" disabled={working} onClick={() => void decide("approve")} className="h-8 rounded-[8px] bg-ink px-3 text-small font-medium text-surface hover:bg-ink/90 disabled:opacity-50">
+              <button type="button" disabled={working} onClick={() => void decide("approve")} className="h-[30px] rounded-[8px] bg-ink px-3 text-small font-medium text-surface hover:bg-ink/90 disabled:opacity-50">
                 {APPROVE[proposal.kind]}
               </button>
             </>

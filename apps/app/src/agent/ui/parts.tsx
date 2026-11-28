@@ -1,5 +1,6 @@
 import { Cloud, Cpu } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
+import { Chip } from "@/components/ui/chip";
 import { cn } from "@/lib/utils";
 
 /**
@@ -28,17 +29,15 @@ export function SectionHeading({ children, action, className }: { children: Reac
 }
 
 export type PillTone = "ready" | "building" | "stopped" | "queued" | "none";
-const PILL: Record<PillTone, string> = {
-  ready: "bg-success-soft text-success",
-  building: "bg-cloud-soft text-cloud",
-  stopped: "bg-warn-soft text-warn",
-  queued: "bg-surface-2 text-ink-2",
-  none: "border border-line text-ink-2",
-};
+const TONE = { ready: "success", building: "cloud", stopped: "warn", queued: "neutral", none: "outline" } as const;
 
-/** Status pill: 22 px, 12 px medium, never wrapping. */
+/** Status pill: the foundation's `Chip` with the design's status names (Ready, Building, Stopped, Queued, Not built). */
 export function Pill({ tone, children, className }: { tone: PillTone; children: ReactNode; className?: string }) {
-  return <span className={cn("inline-flex h-[22px] shrink-0 items-center whitespace-nowrap rounded-[6px] px-2 text-caption font-medium", PILL[tone], className)}>{children}</span>;
+  return (
+    <Chip tone={TONE[tone]} className={cn("shrink-0", className)}>
+      {children}
+    </Chip>
+  );
 }
 
 /** Where an answer ran and how long it took: "Cloud, 3.8 s". Teal is this device, indigo the cloud. */
@@ -54,26 +53,8 @@ export function RouteTag({ target, ms, className }: { target: "device" | "cloud"
   );
 }
 
-/** Segmented control: a `surface-2` track, the chosen segment on `surface`; 28 px, labels on one line. */
-export function Segmented<T extends string>({ value, options, onChange, label, className }: { value: T; options: readonly { value: T; label: string; hint?: string }[]; onChange: (value: T) => void; label: string; className?: string }) {
-  return (
-    <div role="radiogroup" aria-label={label} className={cn("inline-flex max-w-full shrink-0 overflow-x-auto rounded-[8px] bg-surface-2 p-0.5", className)}>
-      {options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          role="radio"
-          aria-checked={value === o.value}
-          title={o.hint}
-          onClick={() => onChange(o.value)}
-          className={cn("h-7 whitespace-nowrap rounded-[6px] px-3 text-small font-medium transition-colors", value === o.value ? "bg-surface text-ink shadow-[0_1px_2px_rgb(16_17_20/0.08)]" : "text-ink-2 hover:text-ink")}
-        >
-          {o.label}
-        </button>
-      ))}
-    </div>
-  );
-}
+/** The foundation's segmented control (design §4). */
+export { Segmented } from "@/components/ui/segmented";
 
 /** A 32 px icon button with a label for screen readers (the shared Button is restyled by the foundation; this one matches §4 now). */
 export function IconButton({ label, className, children, ...props }: ComponentProps<"button"> & { label: string }) {
@@ -84,7 +65,7 @@ export function IconButton({ label, className, children, ...props }: ComponentPr
   );
 }
 
-/** Small text buttons in a footer (Copy, Draw this): 28 px, 12 px. */
+/** A footer action as quiet text (Copy, Draw this, Quiz me on this), 12 px `ink-2`. */
 export function SmallButton({ className, ...props }: ComponentProps<"button">) {
-  return <button type="button" className={cn("inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[8px] px-2 text-caption font-medium text-ink-2 hover:bg-surface-2 hover:text-ink disabled:opacity-50 [&_svg]:size-3.5", className)} {...props} />;
+  return <button type="button" className={cn("inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-[4px] text-caption text-ink-2 hover:text-ink disabled:opacity-50 [&_svg]:size-3", className)} {...props} />;
 }
