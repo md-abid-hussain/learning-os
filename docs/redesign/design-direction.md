@@ -199,3 +199,58 @@ The same definition is converted to JSON Schema for the model's constrained outp
 
 ### 11.3 Motion for visuals
 `flow` nodes appear in a stagger along the edges (topological order) and a selected path pulses; charts draw in over 600 ms; `steps` fade and collapse as mastery rises; `sim` runs only while visible. All off or instant when motion is reduced.
+
+## 12. Redesign, Nov 28: from template to tool
+
+**Why.** On Nov 27 the owner called the UI poor. Measured against Anthropic's frontend-design checklist of generated-design defaults, the app matched almost all of them:
+- a warm cream background with a high-contrast serif display;
+- one word picked out in a different style in the hero ("What are we *learning* today?");
+- ALL-CAPS tracked labels above every section;
+- "A · B · C" meta strings;
+- monospace for small data labels;
+- every block in an identical rounded card with a soft shadow and a pointer glow;
+- gradient washes behind heroes;
+- a slide-up reveal on every section.
+
+This section replaces §3 and §4 wherever they disagree.
+
+**Subject, audience, job.** A study tool for students and self-learners. Its main job: ask, learn and practise while an agent does visible work. It should feel like a precise study instrument, not an editorial magazine and not a SaaS dashboard.
+
+**Palette.** Four base colours and one bold one:
+
+| Token | Light | Dark | Role |
+|---|---|---|---|
+| `--paper` | `#F5F6F8` | `#0E1018` | app background: cool paper, not cream |
+| `--surface` / `--surface-2` | `#FFFFFF` / `#ECEEF2` | `#161926` / `#1F2333` | panels / wells and hovers |
+| `--ink` / `--ink-2` | `#161A2B` / `#535B70` | `#E9EBF2` / `#A3A9BC` | blue-black fountain-pen ink; secondary text |
+| `--line` | `#DEE1E8` | `#2B3044` | borders and dividers |
+| `--mark` / `--mark-soft` | `#FFE45C` / `#FFF5BF` | `#F2D64B` / `#3A3417` | **the highlighter**: the one bold colour |
+
+- The highlighter marks what is active (the nav row), selected (text selection) and saved (Learn highlights), and it is the stroke in the product mark.
+- It is a fill under dark ink (`#161A2B` in both themes) or a soft fill under theme ink. It is never a text colour. `tokens.test.ts` checks both pairs.
+- Teal and indigo keep exactly one meaning, device and cloud, and appear only on route UI.
+- Focus rings and links are ink, not indigo.
+
+**Type.**
+- **Geist** for the interface. Headings are semibold, sentence case, tracking -0.02em, on a 1.25 scale: `text-h1` 30/36 (page title), `text-h2` 24/30, `text-h3` 20/26, then body 16, small 14, caption 12.
+- **Literata**, a face drawn for long reading on screens, for lesson, answer and note text. It is applied by the shared `Markdown` block (`font-reading`), so lessons read like a good textbook and the chrome stays quiet.
+- Instrument Serif is removed. `font-serif` remains only as an alias for the heading style, so older screens keep working until their pass.
+- Monospace only for code, ids, keys and timings.
+
+**Layout.**
+- A dense tool shell: a 240 px sidebar with 36 px rows, a sentence-case "Courses" group with monogram tiles, and device status as one line. A 56 px top bar with "Ask anything" and the keyboard shortcut.
+- Pages: title, then actions on the same line, then content. Groups of items are **rows in one bordered panel** (`divide-y`), not a card per item. Cards are for separate objects such as units.
+- Radii by hierarchy: 8 for controls, 12 for panels and cards, 16 for sheets. No card shadows (border only); a float shadow only for menus and sheets.
+
+**Motion.** Movement only where something is happening: the agent's steps, streaming text, the route beam, build progress, and responses to what the learner did.
+- `Reveal` is a plain 200 ms fade with no rise and no stagger; `InView` renders immediately.
+- No pointer spotlights, gradient borders or aurora washes.
+
+**Writing.** Sentence case everywhere. No eyebrow labels unless they carry information. Meta goes in separate spans with a gap, or plain commas, never mid-dots. Buttons say exactly what happens.
+
+**Rules for every screen pass** (sessions apply these to their own screens):
+1. Delete `font-serif` and display sizes (`text-[26px]` and the like); use `text-h1`, `text-h2` or `text-h3` with `font-semibold`.
+2. Delete `uppercase tracking-*` labels. Until each screen is cleaned up, a global rule renders them as sentence-case labels.
+3. Replace "A · B · C" strings.
+4. Turn card-per-item lists into one panel of rows.
+5. Remove decorative motion.

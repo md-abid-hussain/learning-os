@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { ShimmerLines, StreamText } from "@/components/fx";
+import { ArrowUp, LoaderCircle } from "lucide-react";
+import { StreamText } from "@/components/fx";
+import { UserMessage } from "@/agent/ui/Conversation";
+import { RouteTag } from "@/agent/ui/parts";
+import { MicButton } from "@/features/voice/MicButton";
 import { Markdown } from "@/components/content/Markdown";
-import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
-import { ResultChip } from "@/features/route";
 import type { Trace } from "@learning-os/kernel";
 import { askSingleTask } from "@/kernel/tutor/tutorTasks";
 import type { AskTurn } from "@/kernel/tutor/tutorPrompts";
@@ -61,36 +63,38 @@ export function AskSheet({ open, onOpenChange, conceptTitle, passage, context, l
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="touch-44 overflow-y-auto" onOpenAutoFocus={(e) => { e.preventDefault(); input.current?.focus(); }}>
-        <SheetTitle className="font-serif text-h3">Ask about this</SheetTitle>
-        <SheetDescription className="text-ink-2">About “{conceptTitle}”. It sees this concept and your selection, nothing else.</SheetDescription>
-        {passage !== context && <blockquote className="line-clamp-4 rounded-control border-l-2 border-line bg-surface-2 p-3 text-small text-ink-2">{passage}</blockquote>}
+        <SheetTitle className="text-h3">Ask about this</SheetTitle>
+        <SheetDescription className="text-small text-ink-2">About “{conceptTitle}”. It sees this concept and your selection only.</SheetDescription>
+        {passage !== context && <blockquote className="line-clamp-4 border-l-2 border-line pl-3 text-small text-ink-2">{passage}</blockquote>}
         <div className="flex flex-1 flex-col gap-4">
           {thread.map((turn, i) => (
             <div key={i} className="flex flex-col gap-2">
-              <p className="self-end rounded-card bg-ink px-4 py-2.5 text-small text-paper">{turn.question}</p>
-              <div className="rounded-card bg-surface-2 p-4 text-small leading-6">
-                <Markdown>{turn.answer}</Markdown>
-              </div>
-              <ResultChip trace={turn.trace} className="self-start" />
+              <UserMessage text={turn.question} />
+              <Markdown>{turn.answer}</Markdown>
+              <RouteTag target={turn.trace.target} ms={turn.trace.latencyMs} className="self-start" />
             </div>
           ))}
           {asked && (
             <div className="flex flex-col gap-2">
-              <p className="self-end rounded-card bg-ink px-4 py-2.5 text-small text-paper">{asked}</p>
-              {status === "preparing" && <ShimmerLines lines={3} />}
+              <UserMessage text={asked} />
+              {status === "preparing" && (
+                <p className="flex items-center gap-2 text-small text-ink-2">
+                  <LoaderCircle aria-hidden="true" className="size-3.5 animate-spin" /> Thinking
+                </p>
+              )}
               {status === "streaming" && (
-                <div className="rounded-card bg-surface-2 p-4 text-small leading-6">
+                <div className="whitespace-pre-wrap text-body leading-6">
                   <StreamText text={text} />
                 </div>
               )}
-              {status === "failed" && <p className="text-small text-danger">That did not work. Check Device and cloud in the top bar.</p>}
+              {status === "failed" && <p className="text-small text-danger">That did not work. Check where answers run in the top bar.</p>}
               {status === "queued" && <p className="text-small text-ink-2">Saved for when you are online.</p>}
             </div>
           )}
-          {thread.length === 0 && !asked && <p className="text-ink-2">Ask in your own words, for example “why does this work?” or “give me a tiny example”.</p>}
+          {thread.length === 0 && !asked && <p className="text-small text-ink-2">For example “why does this work?” or “give me a tiny example”.</p>}
         </div>
         <form
-          className="flex flex-col gap-2"
+          className="flex flex-col rounded-[10px] border border-line bg-surface focus-within:border-ink-2"
           onSubmit={(e) => {
             e.preventDefault();
             send();
@@ -110,14 +114,17 @@ export function AskSheet({ open, onOpenChange, conceptTitle, passage, context, l
                 send();
               }
             }}
-            rows={3}
+            rows={2}
             maxLength={600}
             placeholder="Ask a question"
-            className="resize-none rounded-control border border-line bg-surface p-3 text-body"
+            className="resize-none bg-transparent px-3 pt-2.5 pb-1 text-body outline-none placeholder:text-ink-2"
           />
-          <Button type="submit" disabled={!question.trim() || status === "preparing" || status === "streaming"}>
-            Ask
-          </Button>
+          <div className="flex items-center justify-end gap-2 px-2 pb-2">
+            <MicButton label="Speak your question" className="size-8 rounded-[8px]" field={{ value: question, set: setQuestion }} />
+            <button type="submit" aria-label="Ask" disabled={!question.trim() || status === "preparing" || status === "streaming"} className="grid size-8 place-items-center rounded-[8px] bg-ink text-surface disabled:opacity-40">
+              <ArrowUp aria-hidden="true" className="size-4" />
+            </button>
+          </div>
         </form>
       </SheetContent>
     </Sheet>

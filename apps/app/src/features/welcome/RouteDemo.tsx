@@ -47,10 +47,10 @@ export function RouteDemo({ className }: { className?: string }) {
   const s = STOPS[i]!;
   return (
     <figure className={cn("flex flex-col gap-3", className)} aria-label="How a question is routed">
-      <div className="flex items-center gap-3 font-mono text-mono text-ink-2">
-        <span className="shrink-0">DEVICE</span>
+      <div className="flex items-center gap-3 text-caption font-medium text-ink-2">
+        <span className="shrink-0">Device</span>
         <PulseBeam active={moving} tone={s.tone} />
-        <span className="shrink-0">CLOUD</span>
+        <span className="shrink-0">Cloud</span>
       </div>
       <div className="flex flex-wrap items-center gap-3" aria-live="off">
         <span className={cn("inline-flex h-9 items-center gap-2 rounded-full px-3.5 text-small font-medium transition-colors duration-300", chip[s.tone])}>

@@ -35,7 +35,7 @@ export function DeviceCheck({ className }: { className?: string }) {
               <li key={s}>{s}</li>
             ))}
           </ol>
-          <ul className="mt-2 space-y-0.5 font-mono text-mono text-ink-2">
+          <ul className="mt-2 space-y-0.5 text-small tabular-nums text-ink-2">
             {CHROME_FLAGS.map((f) => (
               <li key={f}>{f}</li>
             ))}
