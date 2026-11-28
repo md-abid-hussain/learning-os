@@ -59,7 +59,7 @@ export function WrittenAnswer({ inkKey, rows, value, onChange, className }: { in
             aria-checked={mode === id}
             tabIndex={mode === id ? 0 : -1}
             onClick={() => setMode(id)}
-            className={cn("inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-small font-medium transition-colors", mode === id ? "border-device bg-device-soft text-device" : "border-line hover:bg-surface-2")}
+            className={cn("inline-flex h-7 items-center gap-1.5 rounded-[7px] border px-2.5 text-small font-medium transition-colors", mode === id ? "border-ink bg-surface-2 text-ink" : "border-line text-ink-2 hover:bg-surface-2 hover:text-ink")}
           >
             <Icon aria-hidden="true" className="size-3.5" /> {label}
           </button>
@@ -260,8 +260,8 @@ function Run({ test, questions, language, uid, online, home, classId }: { test: 
       <Card>
         <h1 className="text-h1">{test.title}</h1>
         <p className="text-small text-ink-2">
-          {state === "before" ? `Opens ${when(test.opensAt)} · ` : state === "closed" ? "This test has closed · " : ""}
-          {test.durationMinutes} minutes · {questions.length} questions
+          {state === "before" ? `Opens ${when(test.opensAt)}, ` : state === "closed" ? "This test has closed, " : ""}
+          {test.durationMinutes} minutes, {questions.length} questions
         </p>
         <div><Chip tone="device">Downloaded, works offline</Chip></div>
         <div className="flex gap-2">

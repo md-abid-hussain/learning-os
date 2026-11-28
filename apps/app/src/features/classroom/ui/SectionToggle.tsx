@@ -31,7 +31,7 @@ export function SectionToggle<T extends string>({ label, options, value, onChang
     e.preventDefault();
   };
   return (
-    <div role="tablist" aria-label={label} className="flex gap-0.5 overflow-x-auto border-b border-line">
+    <div role="tablist" aria-label={label} className="flex gap-0.5 overflow-x-auto overflow-y-hidden border-b border-line">
       {options.map((o, i) => (
         <button
           key={o.id}
