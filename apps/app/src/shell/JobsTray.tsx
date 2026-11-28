@@ -41,7 +41,7 @@ function JobItem({ job, view }: { job: Job; view?: UnitView }) {
         <div className="min-w-0 [overflow-wrap:anywhere]">
           <div className="text-body">{title}</div>
           <div className="text-small text-ink-2" role={waiting ? "status" : undefined}>
-            {waiting ? `${waitLine(waiting, now)}${own?.total !== undefined ? ` · ${own.ready} of ${own.total} ready` : ""}` : lineFor(job, view)}
+            {waiting ? `${waitLine(waiting, now)}${own?.total !== undefined ? `, ${own.ready} of ${own.total} ready` : ""}` : lineFor(job, view)}
           </div>
         </div>
         <Chip tone={job.where === "auto" ? "neutral" : job.where}>{job.where === "cloud" ? "Cloud" : job.where === "device" ? "Device" : "Auto"}</Chip>

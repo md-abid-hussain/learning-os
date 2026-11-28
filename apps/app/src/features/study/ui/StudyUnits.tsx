@@ -66,11 +66,11 @@ function UnitTile({ tile }: { tile: Tile }) {
     <SpotlightCard className="flex flex-col gap-2.5">
       <div className="flex items-start justify-between gap-3">
         {opens && to ? (
-          <Link to={to} className="font-serif text-[20px] leading-6 after:absolute after:inset-0">
+          <Link to={to} className="text-h3 font-semibold after:absolute after:inset-0">
             {tile.title}
           </Link>
         ) : (
-          <span className="font-serif text-[20px] leading-6">{tile.title}</span>
+          <span className="text-h3 font-semibold">{tile.title}</span>
         )}
         {view && phase !== "ready" && <Chip tone={TONE[phase]}>{view.chip}</Chip>}
       </div>
@@ -140,7 +140,7 @@ export function StudyUnits({ packs }: { packs: readonly PackProgress[] }) {
       {groups.map((g) => (
         <section key={g.id || "other"} aria-label={g.title} className="flex flex-col gap-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h3 className="text-body font-medium">{g.title}</h3>
+            <h3 className="text-body font-semibold">{g.title}</h3>
             {g.id && (
               <Link to={`/course/${g.id}`} className="text-small text-ink-2 underline-offset-2 hover:text-ink hover:underline">
                 Course
