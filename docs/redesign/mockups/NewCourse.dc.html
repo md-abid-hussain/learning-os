@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>New course</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+@media (max-width: 1099px){.ls-side{display:none !important}.ls-menu{display:inline-flex !important}.ls-panel{margin:0 !important;border-radius:0 !important;border-width:0 !important}}
+@media (max-width: 899px){.ls-ask{display:none !important}}
+</style>
+</helmet>
+<div style="{{vars}} width: 100%; height: 100vh; display: flex; background: var(--bg); color: var(--ink); font-family: 'Geist', system-ui, sans-serif; overflow: hidden;">
+  <dc-import name="Sidebar" active="courses" dark="{{dark}}" hint-size="248px,100%"></dc-import>
+  <div class="ls-panel" style="flex: 1; min-width: 0; margin: 8px 8px 8px 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); overflow: hidden;">
+    <dc-import name="TopBar" title="New course" crumb="Courses" route="device" jobs="{{zero}}" dark="{{dark}}" hint-size="100%,52px"></dc-import>
+    <main style="flex: 1; min-height: 0; overflow-y: auto; padding: clamp(20px, 3.5vw, 32px) clamp(20px, 4vw, 40px);">
+      <div style="max-width: 880px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px;">
+
+        <section aria-labelledby="new-h" style="display: flex; flex-direction: column; gap: 14px;">
+          <h1 id="new-h" style="margin: 0; font-size: 24px; line-height: 32px; font-weight: 600; letter-spacing: -0.02em;">New course</h1>
+          <div style="border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--soft);">
+            <label for="goal" style="position: absolute; left: -9999px;">What do you want to learn</label>
+            <textarea id="goal" rows="3" placeholder="Describe a goal, paste a syllabus, or add links and files" style="display: block; width: 100%; box-sizing: border-box; resize: none; border: 0; outline: 0; padding: 14px 16px 4px; background: transparent; color: var(--ink); font: 15px/22px 'Geist', sans-serif;">I want to build a small multiplayer game in Unreal Engine 5.8</textarea>
+            <div style="padding: 8px 10px 10px 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px;">
+              <button type="button" style="height: 30px; padding: 0 10px; display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); color: var(--ink2); font: 13px 'Geist', sans-serif; white-space: nowrap;">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>Add link</button>
+              <button type="button" style="height: 30px; padding: 0 10px; display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); color: var(--ink2); font: 13px 'Geist', sans-serif; white-space: nowrap;">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg>Add file</button>
+              <div style="flex: 1;"></div>
+              <button type="button" style="height: 32px; padding: 0 14px; border: 0; border-radius: 8px; background: var(--primary); color: var(--onprimary); font: 500 13px 'Geist', sans-serif; white-space: nowrap;">Plan the course</button>
+            </div>
+          </div>
+        </section>
+
+        <section aria-labelledby="opt-h" style="display: flex; flex-direction: column; gap: 14px;">
+          <h2 id="opt-h" style="margin: 0; font-size: 15px; line-height: 20px; font-weight: 600;">How it is built</h2>
+          <div style="border: 1px solid var(--line); border-radius: 12px; overflow: hidden;">
+            <div style="padding: 14px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px;">
+              <div style="flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 2px;">
+                <span style="font-size: 14px; font-weight: 500;">Kind of course</span>
+                <span style="font-size: 12px; line-height: 16px; color: var(--ink2);">Sets the practice: code to run, worked maths, speaking, or steps to do.</span>
+              </div>
+              <div role="radiogroup" aria-label="Kind of course" style="display: flex; flex-wrap: wrap; gap: 6px;">
+                <sc-for list="{{kinds}}" as="k" hint-placeholder-count="5">
+                  <span role="radio" aria-checked="{{k.on}}" style="height: 30px; padding: 0 10px; display: inline-flex; align-items: center; border: 1px solid {{k.border}}; border-radius: 7px; background: {{k.bg}}; color: {{k.color}}; font-size: 13px; font-weight: 500; white-space: nowrap;">{{k.label}}</span>
+                </sc-for>
+              </div>
+            </div>
+            <div style="padding: 14px 16px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px;">
+              <div style="flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 2px;">
+                <span style="font-size: 14px; font-weight: 500;">Level</span>
+                <span style="font-size: 12px; line-height: 16px; color: var(--ink2);">You can change it for each unit later.</span>
+              </div>
+              <div role="radiogroup" aria-label="Level" style="display: inline-flex; padding: 2px; border-radius: 8px; background: var(--sub);">
+                <span role="radio" aria-checked="true" style="height: 28px; padding: 0 12px; display: flex; align-items: center; border-radius: 6px; background: var(--panel); box-shadow: var(--soft); font-size: 13px; font-weight: 500; white-space: nowrap;">Beginner</span>
+                <span role="radio" aria-checked="false" style="height: 28px; padding: 0 12px; display: flex; align-items: center; font-size: 13px; color: var(--ink2); white-space: nowrap;">Intermediate</span>
+                <span role="radio" aria-checked="false" style="height: 28px; padding: 0 12px; display: flex; align-items: center; font-size: 13px; color: var(--ink2); white-space: nowrap;">Advanced</span>
+              </div>
+            </div>
+            <div style="padding: 14px 16px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px;">
+              <div style="flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 2px;">
+                <span style="font-size: 14px; font-weight: 500;">Diagrams</span>
+                <span style="font-size: 12px; line-height: 16px; color: var(--ink2);">Auto draws one only where a picture explains it faster, at most 3 a unit.</span>
+              </div>
+              <div role="radiogroup" aria-label="Diagrams" style="display: inline-flex; padding: 2px; border-radius: 8px; background: var(--sub);">
+                <span role="radio" aria-checked="true" style="height: 28px; padding: 0 12px; display: flex; align-items: center; border-radius: 6px; background: var(--panel); box-shadow: var(--soft); font-size: 13px; font-weight: 500;">Auto</span>
+                <span role="radio" aria-checked="false" style="height: 28px; padding: 0 12px; display: flex; align-items: center; font-size: 13px; color: var(--ink2);">Off</span>
+              </div>
+            </div>
+            <div style="padding: 14px 16px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px;">
+              <div style="flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 2px;">
+                <span style="font-size: 14px; font-weight: 500;">Pictures from free sources</span>
+                <span style="font-size: 12px; line-height: 16px; color: var(--ink2);">Public domain and openly licensed images from Wikimedia Commons and Openverse, credited, kept for offline.</span>
+              </div>
+              <button type="button" role="switch" aria-checked="true" aria-label="Pictures from free sources" style="width: 40px; height: 24px; flex-shrink: 0; padding: 2px; border: 0; border-radius: 12px; background: var(--ink); display: flex; justify-content: flex-end;"><span style="width: 20px; height: 20px; border-radius: 10px; background: var(--panel);"></span></button>
+            </div>
+          </div>
+        </section>
+
+        <section aria-labelledby="cat-h" style="display: flex; flex-direction: column; gap: 12px;">
+          <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;">
+            <div style="display: flex; flex-direction: column; gap: 2px;">
+              <h2 id="cat-h" style="margin: 0; font-size: 15px; line-height: 20px; font-weight: 600;">Or start from the catalog</h2>
+              <span style="font-size: 12px; color: var(--ink2);">Courses other learners built. Ready units open at once, at no build cost.</span>
+            </div>
+            <div style="flex: 0 1 260px; min-width: 180px; height: 32px; padding: 0 10px; box-sizing: border-box; display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 8px;">
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" style="flex-shrink: 0; fill: none; stroke: var(--ink2); stroke-width: 1.75; stroke-linecap: round;"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+              <label for="cat-q" style="position: absolute; left: -9999px;">Search the catalog</label>
+              <input id="cat-q" placeholder="Search the catalog" style="flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--ink); font: 13px 'Geist', sans-serif;">
+            </div>
+          </div>
+          <ul style="margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px;">
+            <sc-for list="{{catalog}}" as="c" hint-placeholder-count="6">
+              <li style="border: 1px solid var(--line); border-radius: 12px; padding: 14px 14px 12px; display: flex; flex-direction: column; gap: 8px;">
+                <span style="font-size: 14px; line-height: 20px; font-weight: 500;">{{c.title}}</span>
+                <span style="font-size: 12px; line-height: 16px; color: var(--ink2);">{{c.meta}}</span>
+                <span style="margin-top: 2px; display: flex; align-items: center; gap: 8px;">
+                  <span style="flex: 1; display: block; height: 4px; border-radius: 2px; background: var(--sub);"><span style="display: block; height: 4px; border-radius: 2px; background: var(--ok); width: {{c.pct}};"></span></span>
+                  <span style="font-size: 12px; color: var(--ink2); white-space: nowrap;">{{c.ready}}</span>
+                </span>
+                <span style="display: flex; gap: 6px; margin-top: 2px;">
+                  <a href="#preview" style="height: 28px; padding: 0 10px; display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 7px; color: var(--ink); font-size: 12px; font-weight: 500; text-decoration: none;">Preview</a>
+                  <a href="#use" style="height: 28px; padding: 0 10px; display: inline-flex; align-items: center; border-radius: 7px; background: var(--primary); color: var(--onprimary); font-size: 12px; font-weight: 500; text-decoration: none;">Use and pick topics</a>
+                </span>
+              </li>
+            </sc-for>
+          </ul>
+        </section>
+      </div>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const dark = this.props.dark ?? false;
+    const L = { bg: '#F6F6F7', panel: '#FFFFFF', sub: '#F1F2F4', line: '#E3E4E8', ink: '#18191D', ink2: '#5F636C', primary: '#18191D', onprimary: '#FFFFFF', ok: '#137A3A', soft: '0 1px 2px rgba(16,17,20,.05)' };
+    const D = { bg: '#0A0A0C', panel: '#121316', sub: '#1A1B1F', line: '#24252B', ink: '#ECEDEF', ink2: '#9B9FA8', primary: '#ECEDEF', onprimary: '#121316', ok: '#57D68A', soft: 'none' };
+    const t = dark ? D : L;
+    const vars = Object.keys(t).map((k) => '--' + k + ': ' + t[k] + ';').join(' ');
+    const kinds = ['Concepts', 'Coding', 'Maths and science', 'Languages', 'Hands-on skills'].map((label, i) => ({
+      label, on: i === 1 ? 'true' : 'false',
+      border: i === 1 ? 'var(--ink)' : 'var(--line)',
+      bg: i === 1 ? 'var(--ink)' : 'var(--panel)',
+      color: i === 1 ? 'var(--panel)' : 'var(--ink)'
+    }));
+    const cat = (title, meta, ready, total) => ({ title, meta, ready: ready + ' of ' + total + ' units ready', pct: Math.round((ready / total) * 100) + '%' });
+    return {
+      vars, dark, zero: 0, kinds,
+      catalog: [
+        cat('Unreal Engine basics', 'Coding, beginner, 38 topics', 2, 5),
+        cat('Game networking fundamentals', 'Coding, intermediate, 24 topics', 3, 4),
+        cat('Software testing', 'Concepts, beginner, 31 topics', 4, 4),
+        cat('Introduction to Python', 'Coding, beginner, 52 topics', 8, 8),
+        cat('Algebra I', 'Maths and science, beginner, 44 topics', 5, 6),
+        cat('Organic chemistry', 'Maths and science, intermediate, 47 topics', 3, 7)
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

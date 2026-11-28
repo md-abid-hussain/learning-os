@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Snap and Solve</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0}
+@media (max-width: 1099px){.ls-side{display:none !important}.ls-menu{display:inline-flex !important}.ls-panel{margin:0 !important;border-radius:0 !important;border-width:0 !important}}
+@media (max-width: 899px){.ls-ask{display:none !important}}
+</style>
+</helmet>
+<div style="{{vars}} width: 100%; height: 100vh; display: flex; background: var(--bg); color: var(--ink); font-family: 'Geist', system-ui, sans-serif; overflow: hidden;">
+  <dc-import name="Sidebar" active="home" dark="{{dark}}" hint-size="248px,100%"></dc-import>
+  <div class="ls-panel" style="flex: 1; min-width: 0; margin: 8px 8px 8px 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); overflow: hidden;">
+    <dc-import name="TopBar" title="Snap &amp; Solve" route="cloud" jobs="{{two}}" dark="{{dark}}" hint-size="100%,52px"></dc-import>
+    <main style="flex: 1; min-height: 0; overflow-y: auto; padding: clamp(20px, 3.5vw, 32px) clamp(20px, 4vw, 40px);">
+      <div style="max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px;">
+
+        <header style="display: flex; flex-direction: column; gap: 4px;">
+          <h1 style="margin: 0; font-size: 24px; line-height: 32px; font-weight: 600; letter-spacing: -0.02em;">Snap &amp; Solve</h1>
+          <span style="font-size: 13px; line-height: 18px; color: var(--ink2);">Hints stop before the answer. The worked solution uses the cloud, only when you ask.</span>
+        </header>
+
+        <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start;">
+
+          <div style="flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 12px;">
+            <figure role="img" aria-label="Photo of a question: solve for x, 2x plus 3 over 5 equals x minus 3" style="margin: 0; height: 200px; box-sizing: border-box; padding: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--sub); color: var(--ink2); text-align: center;">
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><rect x="3" y="3" width="18" height="18" rx="2"></rect><circle cx="9" cy="9" r="2"></circle><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"></path></svg>
+              <span style="font-size: 13px; line-height: 18px; font-weight: 500; color: var(--ink);">Photo of a worksheet, question 4</span>
+              <span style="font-size: 12px; line-height: 16px;">Handwritten, cropped to the question</span>
+            </figure>
+
+            <section aria-labelledby="read-h" style="border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;">
+              <h2 id="read-h" style="margin: 0; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--ink2);">We read this as</h2>
+              <p style="margin: 0; font-family: 'Literata', Georgia, serif; font-size: 16px; line-height: 26px;">Solve for <i>x</i>:
+                <span style="white-space: nowrap;"><span style="display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; font-size: 15px; line-height: 20px;"><span style="padding: 0 3px;">2<i>x</i> + 3</span><span style="padding: 0 3px; border-top: 1px solid currentColor;">5</span></span> = <i>x</i> − 3</span></p>
+              <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;">
+                <span style="height: 22px; padding: 0 8px; display: inline-flex; align-items: center; gap: 5px; border-radius: 6px; background: var(--cloudsoft); color: var(--cloud); font-size: 12px; font-weight: 500; white-space: nowrap;">
+                  <svg aria-hidden="true" viewBox="0 0 24 24" width="12" height="12" style="fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path></svg>Cloud, 2.4 s</span>
+                <button type="button" style="height: 28px; padding: 0 6px; display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 7px; background: transparent; color: var(--ink2); font: 13px 'Geist', sans-serif; white-space: nowrap;">
+                  <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M21.17 6.81a1 1 0 0 0-3.98-3.98L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5Z"></path><path d="m15 5 4 4"></path></svg>Not right? Edit</button>
+              </div>
+            </section>
+
+            <a href="#new" style="align-self: flex-start; height: 28px; padding: 0 10px; display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 7px; color: var(--ink); font-size: 12px; font-weight: 500; text-decoration: none; white-space: nowrap;">
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3Z"></path><circle cx="12" cy="13" r="3"></circle></svg>New question</a>
+          </div>
+
+          <section aria-labelledby="sol-h" style="flex: 999 1 520px; min-width: 0; border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; display: flex; flex-direction: column; gap: 14px;">
+            <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px;">
+              <h2 id="sol-h" style="margin: 0; font-size: 15px; line-height: 20px; font-weight: 600;">Worked solution</h2>
+              <span style="height: 22px; padding: 0 8px; display: inline-flex; align-items: center; gap: 5px; border-radius: 6px; background: var(--cloudsoft); color: var(--cloud); font-size: 12px; font-weight: 500; white-space: nowrap;">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="12" height="12" style="fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path></svg>Cloud, 6.1 s</span>
+            </div>
+
+            <div style="font-family: 'Literata', Georgia, serif; font-size: 16px; line-height: 26px;">
+              <ol style="margin: -8px 0 0; padding-left: 24px;">
+                <li style="margin-top: 8px; padding-left: 4px;">Multiply both sides by 5 to clear the fraction: <span style="white-space: nowrap;">2<i>x</i> + 3 = 5(<i>x</i> − 3)</span></li>
+                <li style="margin-top: 8px; padding-left: 4px;">Expand the bracket on the right: <span style="white-space: nowrap;">2<i>x</i> + 3 = 5<i>x</i> − 15</span></li>
+                <li style="margin-top: 8px; padding-left: 4px;">Subtract 2<i>x</i> and add 15 on both sides, so <i>x</i> is on one side only: <span style="white-space: nowrap;">18 = 3<i>x</i></span></li>
+                <li style="margin-top: 8px; padding-left: 4px;">Divide both sides by 3: <span style="white-space: nowrap;"><i>x</i> = 6</span></li>
+                <li style="margin-top: 8px; padding-left: 4px;">Check in the original equation. The left side is
+                  <span style="white-space: nowrap;"><span style="display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; font-size: 15px; line-height: 20px;"><span style="padding: 0 3px;">2(6) + 3</span><span style="padding: 0 3px; border-top: 1px solid currentColor;">5</span></span> = <span style="display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; font-size: 15px; line-height: 20px;"><span style="padding: 0 3px;">15</span><span style="padding: 0 3px; border-top: 1px solid currentColor;">5</span></span> = 3</span>,
+                  and the right side is <span style="white-space: nowrap;">6 − 3 = 3</span>. They agree.</li>
+              </ol>
+              <p style="margin: 14px 0 0;"><strong style="font-weight: 600;">Answer:</strong> <i>x</i> = 6</p>
+            </div>
+
+            <div style="padding-top: 12px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; gap: 8px;">
+              <span style="height: 22px; padding: 0 8px; display: inline-flex; align-items: center; gap: 5px; border-radius: 6px; background: var(--oksoft); color: var(--ok); font-size: 12px; font-weight: 500; white-space: nowrap;">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="13" height="13" style="fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg>Checked by running the calculation</span>
+              <span style="height: 22px; padding: 0 8px; display: inline-flex; align-items: center; gap: 5px; border-radius: 6px; background: var(--cloudsoft); color: var(--cloud); font-size: 12px; font-weight: 500; white-space: nowrap;">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="12" height="12" style="fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path></svg>Cloud, 3.2 s</span>
+              <span style="margin-left: auto; font-size: 12px; line-height: 16px; color: var(--ink2);">Hints end once you have seen the solution.</span>
+            </div>
+          </section>
+
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const dark = this.props.dark ?? false;
+    const L = { bg: '#F6F6F7', panel: '#FFFFFF', sub: '#F1F2F4', line: '#E3E4E8', line2: '#EEEFF2', ink: '#18191D', ink2: '#5F636C', ink3: '#9A9DA5', primary: '#18191D', onprimary: '#FFFFFF', device: '#0E7A69', devsoft: '#E2F3EF', cloud: '#4C44E0', cloudsoft: '#EDECFD', warn: '#A35207', warnsoft: '#FCF1E3', ok: '#137A3A', oksoft: '#E5F5EA', shadow: '0 12px 32px rgba(16,17,20,.12), 0 1px 3px rgba(16,17,20,.08)', soft: '0 1px 2px rgba(16,17,20,.05)' };
+    const D = { bg: '#0A0A0C', panel: '#121316', sub: '#1A1B1F', line: '#24252B', line2: '#1D1E23', ink: '#ECEDEF', ink2: '#9B9FA8', ink3: '#5D6069', primary: '#ECEDEF', onprimary: '#121316', device: '#3CCFB2', devsoft: '#0E2924', cloud: '#A3A2FF', cloudsoft: '#1E1D3B', warn: '#F2B25C', warnsoft: '#2E2312', ok: '#57D68A', oksoft: '#10281A', shadow: '0 16px 40px rgba(0,0,0,.5)', soft: 'none' };
+    const t = dark ? D : L;
+    const vars = Object.keys(t).map((k) => '--' + k + ': ' + t[k] + ';').join(' ');
+    return { vars, dark, two: 2 };
+  }
+}
+</script>
+</body>
+</html>

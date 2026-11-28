@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Teach it back</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+@media (max-width: 1099px){.ls-side{display:none !important}.ls-menu{display:inline-flex !important}.ls-panel{margin:0 !important;border-radius:0 !important;border-width:0 !important}}
+@media (max-width: 899px){.ls-ask{display:none !important}}
+.ls-sum{list-style:none}.ls-sum::-webkit-details-marker{display:none}
+details[open] > .ls-sum .ls-chev{transform:rotate(90deg)}
+</style>
+</helmet>
+<div style="{{vars}} width: 100%; height: 100vh; display: flex; background: var(--bg); color: var(--ink); font-family: 'Geist', system-ui, sans-serif; overflow: hidden;">
+  <dc-import name="Sidebar" active="study" dark="{{dark}}" hint-size="248px,100%"></dc-import>
+  <div class="ls-panel" style="flex: 1; min-width: 0; margin: 8px 8px 8px 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); overflow: hidden;">
+    <dc-import name="TopBar" title="QA Core" crumb="QA Engineer" route="device" jobs="{{two}}" show-ask="{{yes}}" dark="{{dark}}" hint-size="100%,52px"></dc-import>
+
+    <div style="padding: 0 clamp(12px, 2.5vw, 20px); display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; border-bottom: 1px solid var(--line);">
+      <nav aria-label="Unit" style="display: flex; overflow-x: auto;">
+        <sc-for list="{{tabs}}" as="t" hint-placeholder-count="4">
+          <a href="#{{t.id}}" aria-current="{{t.current}}" style="flex-shrink: 0; height: 44px; padding: 0 10px; box-sizing: border-box; display: inline-flex; align-items: center; border-bottom: 2px solid {{t.under}}; color: {{t.color}}; font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap;">{{t.label}}</a>
+        </sc-for>
+      </nav>
+    </div>
+
+    <main style="flex: 1; min-height: 0; overflow-y: auto; padding: clamp(20px, 3.5vw, 32px) clamp(20px, 4vw, 40px);">
+      <div style="max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px;">
+        <header style="display: flex; flex-direction: column; gap: 6px;">
+          <a href="#learn" style="align-self: flex-start; height: 24px; display: inline-flex; align-items: center; gap: 6px; color: var(--ink2); font-size: 13px; text-decoration: none; white-space: nowrap;">
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="m12 19-7-7 7-7"></path><path d="M19 12H5"></path></svg>Equivalence partitioning</a>
+          <h1 style="margin: 0; font-size: 24px; line-height: 32px; font-weight: 600; letter-spacing: -0.02em;">Teach it back</h1>
+          <span style="font-size: 13px; line-height: 18px; color: var(--ink2);">Explain equivalence partitioning to a friend who missed the lecture. It is checked for ideas, not style.</span>
+        </header>
+
+        <section aria-labelledby="exp-h" style="padding: 14px 16px 10px; border: 1px solid var(--line); border-radius: 12px; display: flex; flex-direction: column; gap: 8px;">
+          <h2 id="exp-h" style="margin: 0; font-size: 15px; line-height: 20px; font-weight: 600;">Your explanation</h2>
+          <p style="margin: 0; font-size: 14px; line-height: 22px; white-space: pre-wrap;">{{explanation}}</p>
+          <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px;">
+            <span style="font-size: 12px; line-height: 16px; color: var(--ink2);">Typed</span>
+            <button type="button" style="height: 28px; padding: 0 10px; border: 0; border-radius: 7px; background: transparent; color: var(--ink2); font: 500 12px 'Geist', sans-serif;">Edit</button>
+          </div>
+        </section>
+
+        <section aria-labelledby="cov-h" style="display: flex; flex-direction: column; gap: 10px;">
+          <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px;">
+            <h2 id="cov-h" style="margin: 0; font-size: 15px; line-height: 20px; font-weight: 600;">What you covered</h2>
+            <span style="height: 22px; padding: 0 8px; display: inline-flex; align-items: center; gap: 5px; border-radius: 6px; background: var(--devsoft); color: var(--device); font-size: 12px; font-weight: 500; white-space: nowrap;">
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="12" height="12" style="fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;"><rect x="3" y="4" width="18" height="12" rx="2"></rect><path d="M2 20h20"></path></svg>On device, 2.4 s, private</span>
+          </div>
+          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; font-size: 13px; line-height: 18px; color: var(--ink2);">
+            <span role="img" aria-label="Mastery: Introduced" style="display: inline-flex; align-items: center; gap: 8px;">
+              <span aria-hidden="true" style="display: flex; gap: 3px;">
+                <span style="width: 16px; height: 4px; border-radius: 2px; background: var(--ink);"></span>
+                <span style="width: 16px; height: 4px; border-radius: 2px; background: var(--sub);"></span>
+                <span style="width: 16px; height: 4px; border-radius: 2px; background: var(--sub);"></span>
+                <span style="width: 16px; height: 4px; border-radius: 2px; background: var(--sub);"></span>
+              </span>
+              <span aria-hidden="true" style="white-space: nowrap;">Introduced</span>
+            </span>
+            <span style="white-space: nowrap;">2 of 4 key points covered</span>
+          </div>
+
+          <ul style="margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 12px; overflow: hidden;">
+            <sc-for list="{{points}}" as="p" hint-placeholder-count="4">
+              <li style="padding: 12px 16px; border-top: {{p.border}}; display: flex; align-items: flex-start; gap: 12px;">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" style="flex-shrink: 0; margin-top: 2px; fill: none; stroke: {{p.tone}}; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;"><circle cx="12" cy="12" r="10"></circle><path d="{{p.mark}}"></path></svg>
+                <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;">
+                  <span style="font-size: 14px; line-height: 20px; font-weight: 500;">{{p.title}}</span>
+                  <span style="font-size: 13px; line-height: 19px;"><span style="font-weight: 600; color: {{p.tone}};">{{p.status}}</span> {{p.reason}}</span>
+                  <sc-if value="{{p.hidden}}" hint-placeholder-val="{{ false }}">
+                    <details style="margin-top: 4px;">
+                      <summary class="ls-sum" style="width: fit-content; height: 24px; display: flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 500; color: var(--ink2); cursor: pointer;">
+                        <svg class="ls-chev" aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" style="fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;"><path d="m9 18 6-6-6-6"></path></svg>Show this key point</summary>
+                      <p style="margin: 4px 0 0 18px; font-size: 13px; line-height: 19px;">{{p.point}}</p>
+                    </details>
+                  </sc-if>
+                </div>
+              </li>
+            </sc-for>
+          </ul>
+
+          <section aria-labelledby="q-h" style="padding: 14px 16px; border-radius: 12px; background: var(--sub); display: flex; flex-direction: column; gap: 6px;">
+            <h3 id="q-h" style="margin: 0; font-size: 15px; line-height: 20px; font-weight: 600;">One question for you</h3>
+            <p style="margin: 0; font-size: 14px; line-height: 21px;">Your age field accepts 18 to 65. Which other values would you test, and why?</p>
+            <div style="margin-top: 6px; display: flex; flex-wrap: wrap; gap: 6px;">
+              <button type="button" style="height: 32px; padding: 0 14px; border: 0; border-radius: 8px; background: var(--primary); color: var(--onprimary); font: 500 13px 'Geist', sans-serif; white-space: nowrap;">Answer it</button>
+              <button type="button" style="height: 32px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: var(--ink2); font: 500 13px 'Geist', sans-serif; white-space: nowrap;">Skip</button>
+            </div>
+          </section>
+        </section>
+
+        <footer style="padding-top: 14px; border-top: 1px solid var(--line); display: flex;">
+          <a href="#learn" style="height: 32px; padding: 0 10px 0 6px; display: inline-flex; align-items: center; gap: 6px; border-radius: 8px; color: var(--ink2); font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap;">
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="m12 19-7-7 7-7"></path><path d="M19 12H5"></path></svg>Back to Equivalence partitioning</a>
+        </footer>
+      </div>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const dark = this.props.dark ?? false;
+    const L = { bg: '#F6F6F7', panel: '#FFFFFF', sub: '#F1F2F4', line: '#E3E4E8', line2: '#EEEFF2', ink: '#18191D', ink2: '#5F636C', ink3: '#9A9DA5', primary: '#18191D', onprimary: '#FFFFFF', device: '#0E7A69', devsoft: '#E2F3EF', cloud: '#4C44E0', cloudsoft: '#EDECFD', warn: '#A35207', warnsoft: '#FCF1E3', ok: '#137A3A', oksoft: '#E5F5EA', shadow: '0 12px 32px rgba(16,17,20,.12), 0 1px 3px rgba(16,17,20,.08)', soft: '0 1px 2px rgba(16,17,20,.05)' };
+    const D = { bg: '#0A0A0C', panel: '#121316', sub: '#1A1B1F', line: '#24252B', line2: '#1D1E23', ink: '#ECEDEF', ink2: '#9B9FA8', ink3: '#5D6069', primary: '#ECEDEF', onprimary: '#121316', device: '#3CCFB2', devsoft: '#0E2924', cloud: '#A3A2FF', cloudsoft: '#1E1D3B', warn: '#F2B25C', warnsoft: '#2E2312', ok: '#57D68A', oksoft: '#10281A', shadow: '0 16px 40px rgba(0,0,0,.5)', soft: 'none' };
+    const t = dark ? D : L;
+    const vars = Object.keys(t).map((k) => '--' + k + ': ' + t[k] + ';').join(' ');
+
+    // Teach-back is part of learning a concept, so the Learn tab is current.
+    const tabs = [['learn', 'Learn', true], ['practice', 'Practice'], ['cards', 'Cards'], ['map', 'Map']].map((x) => ({ id: x[0], label: x[1], current: x[2] ? 'page' : 'false', under: x[2] ? 'var(--ink)' : 'transparent', color: x[2] ? 'var(--ink)' : 'var(--ink2)' }));
+
+    const explanation = 'Equivalence partitioning is when you split all the possible inputs into groups, where the program should treat every value in a group the same way. Then you only test one value from each group, because if one works the others should too.\n\nFor an age field that accepts 18 to 65 you could test 30. Testing more values from the same group gives you better coverage, so add a few more if you have time.';
+
+    // A covered point shows the pack's key point. A missed or wrong one shows only its number and a nudge; the point itself is behind "Show this key point".
+    const CHECK = 'm8.5 12 2.5 2.5 4.5-5';
+    const CROSS = 'm15 9-6 6M9 9l6 6';
+    const points = [
+      { status: 'covered', point: 'Inputs are split into partitions whose values should all be handled the same way.', reason: 'You split the inputs into groups the program treats alike.' },
+      { status: 'covered', point: 'One value from a partition stands for every value in it.', reason: 'You test one value per group and say why that is enough.' },
+      { status: 'missed', point: 'Invalid partitions need tests too, one value from each.', reason: 'Your age example stops at 30. What about the values the field should reject?' },
+      { status: 'wrong', point: 'Coverage counts the partitions tested, not the number of values.', reason: 'You said more values from one group improve coverage. Check what coverage counts here.' }
+    ].map((p, i) => {
+      const covered = p.status === 'covered';
+      return {
+        title: covered ? p.point : 'Key point ' + (i + 1),
+        status: covered ? 'Covered.' : p.status === 'wrong' ? 'Not quite.' : 'Missed.',
+        reason: p.reason,
+        point: p.point,
+        hidden: !covered,
+        tone: covered ? 'var(--ok)' : 'var(--warn)',
+        mark: covered ? CHECK : CROSS,
+        border: i === 0 ? '0' : '1px solid var(--line)'
+      };
+    });
+
+    return { vars, dark, two: 2, yes: true, tabs, explanation, points };
+  }
+}
+</script>
+</body>
+</html>
