@@ -8,7 +8,7 @@ const blockType = (schema: Record<string, unknown>): unknown =>
 
 describe("Plot it", () => {
   it("tells the model the block type as an enum, which the cloud model honours (it ignored const)", () => {
-    expect(blockType(visualTask("plot", "answer", "question").schema!)).toEqual({ type: "string", enum: ["plot"] });
+    expect(blockType(visualTask("plot", "answer", "question").schema as Record<string, unknown>)).toEqual({ type: "string", enum: ["plot"] });
     expect(lightSchema({ const: "flow", type: "string", maxLength: 3 })).toEqual({ enum: ["flow"], type: "string" });
     expect(lightSchema({ enum: ["a"], const: "a" })).toEqual({ enum: ["a"] });
   });
