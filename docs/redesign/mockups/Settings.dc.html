@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+@media (max-width: 1099px){.ls-side{display:none !important}.ls-menu{display:inline-flex !important}.ls-panel{margin:0 !important;border-radius:0 !important;border-width:0 !important}}
+@media (max-width: 899px){.ls-ask{display:none !important}}
+</style>
+</helmet>
+<div style="{{vars}} width: 100%; height: 100vh; display: flex; background: var(--bg); color: var(--ink); font-family: 'Geist', system-ui, sans-serif; overflow: hidden;">
+  <dc-import name="Sidebar" active="home" dark="{{dark}}" hint-size="248px,100%"></dc-import>
+  <div class="ls-panel" style="flex: 1; min-width: 0; margin: 8px 8px 8px 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); overflow: hidden;">
+    <dc-import name="TopBar" title="Settings" route="device" jobs="{{two}}" dark="{{dark}}" hint-size="100%,52px"></dc-import>
+    <main style="flex: 1; min-height: 0; overflow-y: auto; padding: clamp(20px, 3.5vw, 32px) clamp(20px, 4vw, 40px);">
+      <div style="max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px;">
+        <h1 style="margin: 0; font-size: 24px; line-height: 32px; font-weight: 600; letter-spacing: -0.02em;">Settings</h1>
+
+        <div style="border: 1px solid var(--line); border-radius: 12px; overflow: hidden;">
+
+          <section aria-labelledby="motion-h" style="min-height: 56px; box-sizing: border-box; padding: 12px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px;">
+            <div style="flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 2px;">
+              <h2 id="motion-h" style="margin: 0; font-size: 14px; line-height: 20px; font-weight: 500;">Motion</h2>
+              <p style="margin: 0; font-size: 12px; line-height: 16px; color: var(--ink2);">Short fades, the drawer sliding in, and streamed text.</p>
+            </div>
+            <div role="radiogroup" aria-label="Motion" style="margin-left: auto; flex-shrink: 0; display: inline-flex; padding: 2px; border-radius: 8px; background: var(--sub);">
+              <button type="button" role="radio" aria-checked="true" style="height: 28px; padding: 0 12px; border: 0; border-radius: 6px; background: var(--panel); box-shadow: var(--soft); color: var(--ink); font: 500 13px 'Geist', sans-serif; white-space: nowrap;">Full</button>
+              <button type="button" role="radio" aria-checked="false" style="height: 28px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; color: var(--ink2); font: 500 13px 'Geist', sans-serif; white-space: nowrap;">Reduced</button>
+              <button type="button" role="radio" aria-checked="false" style="height: 28px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; color: var(--ink2); font: 500 13px 'Geist', sans-serif; white-space: nowrap;">Off</button>
+            </div>
+          </section>
+
+          <section aria-labelledby="theme-h" style="min-height: 56px; box-sizing: border-box; padding: 12px 16px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px;">
+            <div style="flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 2px;">
+              <h2 id="theme-h" style="margin: 0; font-size: 14px; line-height: 20px; font-weight: 500;">Theme</h2>
+              <p style="margin: 0; font-size: 12px; line-height: 16px; color: var(--ink2);">Saved in this browser.</p>
+            </div>
+            <div role="radiogroup" aria-label="Theme" style="margin-left: auto; flex-shrink: 0; display: inline-flex; padding: 2px; border-radius: 8px; background: var(--sub);">
+              <button type="button" role="radio" aria-checked="{{light.checked}}" style="height: 28px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 6px; background: {{light.bg}}; box-shadow: {{light.shadow}}; color: {{light.color}}; font: 500 13px 'Geist', sans-serif; white-space: nowrap;">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg>Light</button>
+              <button type="button" role="radio" aria-checked="{{darkSeg.checked}}" style="height: 28px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 6px; background: {{darkSeg.bg}}; box-shadow: {{darkSeg.shadow}}; color: {{darkSeg.color}}; font: 500 13px 'Geist', sans-serif; white-space: nowrap;">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg>Dark</button>
+            </div>
+          </section>
+
+          <section aria-labelledby="dc-h" style="min-height: 56px; box-sizing: border-box; padding: 12px 16px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px;">
+            <div style="flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 2px;">
+              <h2 id="dc-h" style="margin: 0; font-size: 14px; line-height: 20px; font-weight: 500;">Device and cloud</h2>
+              <p style="margin: 0; font-size: 12px; line-height: 16px; color: var(--ink2);">Where your AI ran, side-by-side runs, a benchmark, and offline readiness.</p>
+            </div>
+            <a href="DeviceCloud.dc.html" aria-label="Open device and cloud" style="margin-left: auto; flex-shrink: 0; height: 32px; padding: 0 10px 0 12px; display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink); font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap;">Open
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" style="fill: none; stroke: var(--ink2); stroke-width: 2; stroke-linecap: round;"><path d="m9 18 6-6-6-6"></path></svg></a>
+          </section>
+
+          <section aria-labelledby="acct-h" style="min-height: 56px; box-sizing: border-box; padding: 12px 16px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px;">
+            <div style="flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 2px;">
+              <h2 id="acct-h" style="margin: 0; font-size: 14px; line-height: 20px; font-weight: 500;">Account</h2>
+              <p style="margin: 0; font-size: 12px; line-height: 16px; color: var(--ink2);">Guest session. Your work stays on this device.</p>
+            </div>
+            <a href="#sign-in" style="margin-left: auto; flex-shrink: 0; height: 32px; padding: 0 12px; display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink); font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap;">Sign in to keep it</a>
+          </section>
+
+          <section aria-labelledby="about-h" style="min-height: 56px; box-sizing: border-box; padding: 12px 16px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px;">
+            <div style="flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 2px;">
+              <h2 id="about-h" style="margin: 0; font-size: 14px; line-height: 20px; font-weight: 500;">About</h2>
+              <p style="margin: 0; font-size: 12px; line-height: 16px; color: var(--ink2);">The page new visitors see first.</p>
+            </div>
+            <a href="#welcome" style="margin-left: auto; flex-shrink: 0; height: 32px; padding: 0 12px; display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink); font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap;">Welcome page</a>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const dark = this.props.dark ?? false;
+    const L = { bg: '#F6F6F7', panel: '#FFFFFF', sub: '#F1F2F4', line: '#E3E4E8', line2: '#EEEFF2', ink: '#18191D', ink2: '#5F636C', ink3: '#9A9DA5', primary: '#18191D', onprimary: '#FFFFFF', device: '#0E7A69', devsoft: '#E2F3EF', cloud: '#4C44E0', cloudsoft: '#EDECFD', warn: '#A35207', warnsoft: '#FCF1E3', ok: '#137A3A', oksoft: '#E5F5EA', shadow: '0 12px 32px rgba(16,17,20,.12), 0 1px 3px rgba(16,17,20,.08)', soft: '0 1px 2px rgba(16,17,20,.05)' };
+    const D = { bg: '#0A0A0C', panel: '#121316', sub: '#1A1B1F', line: '#24252B', line2: '#1D1E23', ink: '#ECEDEF', ink2: '#9B9FA8', ink3: '#5D6069', primary: '#ECEDEF', onprimary: '#121316', device: '#3CCFB2', devsoft: '#0E2924', cloud: '#A3A2FF', cloudsoft: '#1E1D3B', warn: '#F2B25C', warnsoft: '#2E2312', ok: '#57D68A', oksoft: '#10281A', shadow: '0 16px 40px rgba(0,0,0,.5)', soft: 'none' };
+    const t = dark ? D : L;
+    const vars = Object.keys(t).map((k) => '--' + k + ': ' + t[k] + ';').join(' ');
+    const seg = (on) => ({ checked: on ? 'true' : 'false', bg: on ? 'var(--panel)' : 'transparent', shadow: on ? 'var(--soft)' : 'none', color: on ? 'var(--ink)' : 'var(--ink2)' });
+    return { vars, dark, two: 2, light: seg(!dark), darkSeg: seg(dark) };
+  }
+}
+</script>
+</body>
+</html>

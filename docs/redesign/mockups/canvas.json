@@ -1,0 +1,526 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-11-28T04:40:00Z"
+  },
+  "title": "Learning OS redesign: screens for approval",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 1700,
+      "title": "Foundations: colour, type, controls, app icon"
+    },
+    "Sidebar.dc.html": {
+      "x": 1520,
+      "y": 0,
+      "w": 248,
+      "h": 900,
+      "title": "Sidebar"
+    },
+    "TopBar.dc.html": {
+      "x": 1848,
+      "y": 0,
+      "w": 1176,
+      "h": 52,
+      "title": "Top bar"
+    },
+    "Home.dc.html": {
+      "x": 0,
+      "y": 2080,
+      "w": 1440,
+      "h": 900,
+      "title": "Home, light",
+      "expand": "fill"
+    },
+    "HomeDark.dc.html": {
+      "x": 1520,
+      "y": 2080,
+      "w": 1440,
+      "h": 900,
+      "title": "Home, dark",
+      "expand": "fill"
+    },
+    "Course.dc.html": {
+      "x": 0,
+      "y": 3360,
+      "w": 1440,
+      "h": 900,
+      "title": "Course with Jobs open, light",
+      "expand": "fill"
+    },
+    "CourseDark.dc.html": {
+      "x": 1520,
+      "y": 3360,
+      "w": 1440,
+      "h": 900,
+      "title": "Course, dark",
+      "expand": "fill"
+    },
+    "Tutor.dc.html": {
+      "x": 0,
+      "y": 4640,
+      "w": 1440,
+      "h": 900,
+      "title": "Tutor answer, light",
+      "expand": "fill"
+    },
+    "TutorDark.dc.html": {
+      "x": 1520,
+      "y": 4640,
+      "w": 1440,
+      "h": 900,
+      "title": "Tutor answer, dark",
+      "expand": "fill"
+    },
+    "Library.dc.html": {
+      "x": 0,
+      "y": 5920,
+      "w": 1440,
+      "h": 900,
+      "title": "Library, light",
+      "expand": "fill"
+    },
+    "Learn.dc.html": {
+      "x": 1520,
+      "y": 5920,
+      "w": 1440,
+      "h": 900,
+      "title": "Lesson, light",
+      "expand": "fill"
+    },
+    "NewCourse.dc.html": {
+      "x": 3040,
+      "y": 5920,
+      "w": 1440,
+      "h": 900,
+      "title": "New course: kind, level, diagrams, free pictures, catalog",
+      "expand": "fill"
+    },
+    "Tour.dc.html": {
+      "x": 0,
+      "y": 7200,
+      "w": 1440,
+      "h": 900,
+      "title": "Onboarding tour, step 1 of 5"
+    },
+    "TourSteps.dc.html": {
+      "x": 1520,
+      "y": 7200,
+      "w": 1440,
+      "h": 420,
+      "title": "Onboarding tour, all five steps"
+    },
+    "HomeTablet.dc.html": {
+      "x": 0,
+      "y": 8480,
+      "w": 1024,
+      "h": 768,
+      "title": "Home, tablet 1024: menu in a drawer",
+      "expand": "fill"
+    },
+    "CourseTablet.dc.html": {
+      "x": 1104,
+      "y": 8480,
+      "w": 1024,
+      "h": 768,
+      "title": "Course, tablet 1024",
+      "expand": "fill"
+    },
+    "TabletDrawer.dc.html": {
+      "x": 2208,
+      "y": 8480,
+      "w": 1024,
+      "h": 768,
+      "title": "Tablet, menu drawer open",
+      "expand": "fill"
+    },
+    "StudyToday.dc.html": {
+      "x": 0,
+      "y": 9840,
+      "w": 1440,
+      "h": 900,
+      "title": "Study, today's plan",
+      "expand": "fill"
+    },
+    "UnitHome.dc.html": {
+      "x": 1520,
+      "y": 9840,
+      "w": 1440,
+      "h": 900,
+      "title": "Unit home, QA Core",
+      "expand": "fill"
+    },
+    "Practice.dc.html": {
+      "x": 3040,
+      "y": 9840,
+      "w": 1440,
+      "h": 900,
+      "title": "Practice, graded written answer",
+      "expand": "fill"
+    },
+    "Cards.dc.html": {
+      "x": 4560,
+      "y": 9840,
+      "w": 1440,
+      "h": 900,
+      "title": "Cards, answer shown",
+      "expand": "fill"
+    },
+    "ConceptMap.dc.html": {
+      "x": 0,
+      "y": 11120,
+      "w": 1440,
+      "h": 900,
+      "title": "Concept map, Fundamentals",
+      "expand": "fill"
+    },
+    "Progress.dc.html": {
+      "x": 1520,
+      "y": 11120,
+      "w": 1440,
+      "h": 900,
+      "title": "Progress across courses",
+      "expand": "fill"
+    },
+    "Listen.dc.html": {
+      "x": 3040,
+      "y": 11120,
+      "w": 1440,
+      "h": 900,
+      "title": "Listen, lesson playing",
+      "expand": "fill"
+    },
+    "TeachBack.dc.html": {
+      "x": 4560,
+      "y": 11120,
+      "w": 1440,
+      "h": 900,
+      "title": "Teach it back, feedback",
+      "expand": "fill"
+    },
+    "Courses.dc.html": {
+      "x": 0,
+      "y": 12400,
+      "w": 1440,
+      "h": 900,
+      "title": "Courses and the shared catalog",
+      "expand": "fill"
+    },
+    "AskAnything.dc.html": {
+      "x": 1520,
+      "y": 12400,
+      "w": 1440,
+      "h": 900,
+      "title": "Ask anything, cloud answer",
+      "expand": "fill"
+    },
+    "AskAbout.dc.html": {
+      "x": 3040,
+      "y": 12400,
+      "w": 1440,
+      "h": 900,
+      "title": "Ask about this, on device",
+      "expand": "fill"
+    },
+    "AddSource.dc.html": {
+      "x": 4560,
+      "y": 12400,
+      "w": 1440,
+      "h": 900,
+      "title": "Add source, link pasted",
+      "expand": "fill"
+    },
+    "Notes.dc.html": {
+      "x": 0,
+      "y": 13680,
+      "w": 1440,
+      "h": 900,
+      "title": "Notes, one course open",
+      "expand": "fill"
+    },
+    "Lab.dc.html": {
+      "x": 1520,
+      "y": 13680,
+      "w": 1440,
+      "h": 900,
+      "title": "Lab, exercise checked",
+      "expand": "fill"
+    },
+    "Settings.dc.html": {
+      "x": 3040,
+      "y": 13680,
+      "w": 1440,
+      "h": 900,
+      "title": "Settings",
+      "expand": "fill"
+    },
+    "DeviceCloud.dc.html": {
+      "x": 4560,
+      "y": 13680,
+      "w": 1440,
+      "h": 900,
+      "title": "Device and cloud, usage",
+      "expand": "fill"
+    },
+    "Snap.dc.html": {
+      "x": 0,
+      "y": 14960,
+      "w": 1440,
+      "h": 900,
+      "title": "Snap & Solve, solved",
+      "expand": "fill"
+    },
+    "Classroom.dc.html": {
+      "x": 1520,
+      "y": 14960,
+      "w": 1440,
+      "h": 900,
+      "title": "Classroom, teacher view",
+      "expand": "fill"
+    },
+    "TestBuilder.dc.html": {
+      "x": 3040,
+      "y": 14960,
+      "w": 1440,
+      "h": 900,
+      "title": "New test",
+      "expand": "fill"
+    },
+    "TestReview.dc.html": {
+      "x": 4560,
+      "y": 14960,
+      "w": 1440,
+      "h": 900,
+      "title": "Marks to confirm",
+      "expand": "fill"
+    },
+    "TestTake.dc.html": {
+      "x": 0,
+      "y": 16240,
+      "w": 1440,
+      "h": 900,
+      "title": "Test in progress",
+      "expand": "fill"
+    },
+    "JoinClass.dc.html": {
+      "x": 1520,
+      "y": 16240,
+      "w": 1440,
+      "h": 900,
+      "title": "Join a class",
+      "expand": "fill"
+    },
+    "SignIn.dc.html": {
+      "x": 3040,
+      "y": 16240,
+      "w": 1440,
+      "h": 900,
+      "title": "Sign in, keep your work",
+      "expand": "fill"
+    },
+    "Audio.dc.html": {
+      "x": 4560,
+      "y": 16240,
+      "w": 1440,
+      "h": 900,
+      "title": "Audio overview",
+      "expand": "fill"
+    },
+    "Capture.dc.html": {
+      "x": 6080,
+      "y": 16240,
+      "w": 1440,
+      "h": 900,
+      "title": "Captured page",
+      "expand": "fill"
+    },
+    "NotFound.dc.html": {
+      "x": 7600,
+      "y": 16240,
+      "w": 1440,
+      "h": 900,
+      "title": "Not found",
+      "expand": "fill"
+    },
+    "RoutePopover.dc.html": {
+      "x": 0,
+      "y": 17520,
+      "w": 1440,
+      "h": 900,
+      "title": "Where answers run, popover open",
+      "expand": "fill"
+    },
+    "RouteDetails.dc.html": {
+      "x": 1520,
+      "y": 17520,
+      "w": 1440,
+      "h": 900,
+      "title": "Device and cloud sheet",
+      "expand": "fill"
+    },
+    "Welcome.dc.html": {
+      "x": 3040,
+      "y": 17520,
+      "w": 1440,
+      "h": 3980,
+      "title": "Welcome, first visit",
+      "expand": "fill"
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Sidebar.dc.html",
+    "TopBar.dc.html",
+    "Home.dc.html",
+    "HomeDark.dc.html",
+    "Course.dc.html",
+    "CourseDark.dc.html",
+    "Tutor.dc.html",
+    "TutorDark.dc.html",
+    "Library.dc.html",
+    "Learn.dc.html",
+    "NewCourse.dc.html",
+    "Tour.dc.html",
+    "TourSteps.dc.html",
+    "HomeTablet.dc.html",
+    "CourseTablet.dc.html",
+    "TabletDrawer.dc.html",
+    "StudyToday.dc.html",
+    "UnitHome.dc.html",
+    "Practice.dc.html",
+    "Cards.dc.html",
+    "ConceptMap.dc.html",
+    "Progress.dc.html",
+    "Listen.dc.html",
+    "TeachBack.dc.html",
+    "Courses.dc.html",
+    "AskAnything.dc.html",
+    "AskAbout.dc.html",
+    "AddSource.dc.html",
+    "Notes.dc.html",
+    "Lab.dc.html",
+    "Settings.dc.html",
+    "DeviceCloud.dc.html",
+    "Snap.dc.html",
+    "Classroom.dc.html",
+    "TestBuilder.dc.html",
+    "TestReview.dc.html",
+    "TestTake.dc.html",
+    "JoinClass.dc.html",
+    "SignIn.dc.html",
+    "Audio.dc.html",
+    "Capture.dc.html",
+    "NotFound.dc.html",
+    "RoutePopover.dc.html",
+    "RouteDetails.dc.html",
+    "Welcome.dc.html"
+  ],
+  "notes": {
+    "rowFoundations": {
+      "x": 0,
+      "y": -300,
+      "text": "Foundations and parts",
+      "kind": "title1",
+      "maxW": 3024
+    },
+    "rowHome": {
+      "x": 0,
+      "y": 1780,
+      "text": "Home",
+      "kind": "title1",
+      "maxW": 2960
+    },
+    "rowCourse": {
+      "x": 0,
+      "y": 3060,
+      "text": "Course and Jobs",
+      "kind": "title1",
+      "maxW": 2960
+    },
+    "rowTutor": {
+      "x": 0,
+      "y": 4340,
+      "text": "Tutor",
+      "kind": "title1",
+      "maxW": 2960
+    },
+    "rowLibrary": {
+      "x": 0,
+      "y": 5620,
+      "text": "Library, lesson and New course",
+      "kind": "title1",
+      "maxW": 4480
+    },
+    "rowTour": {
+      "x": 0,
+      "y": 6900,
+      "text": "Onboarding tour",
+      "kind": "title1",
+      "maxW": 2960
+    },
+    "rowTablet": {
+      "x": 0,
+      "y": 8180,
+      "text": "Tablet: the menu folds into a drawer",
+      "kind": "title1",
+      "maxW": 3232
+    },
+    "rowStudy": {
+      "x": 0,
+      "y": 9540,
+      "text": "Study: today, unit, practice, cards",
+      "kind": "title1",
+      "maxW": 6000
+    },
+    "rowStudy2": {
+      "x": 0,
+      "y": 10820,
+      "text": "Study: map, progress, listen, teach back",
+      "kind": "title1",
+      "maxW": 6000
+    },
+    "rowAsk": {
+      "x": 0,
+      "y": 12100,
+      "text": "Courses, asking and adding",
+      "kind": "title1",
+      "maxW": 6000
+    },
+    "rowNotes": {
+      "x": 0,
+      "y": 13380,
+      "text": "Notes, Lab and Settings",
+      "kind": "title1",
+      "maxW": 6000
+    },
+    "rowClass": {
+      "x": 0,
+      "y": 14660,
+      "text": "Snap and Classroom",
+      "kind": "title1",
+      "maxW": 6000
+    },
+    "rowMore": {
+      "x": 0,
+      "y": 15940,
+      "text": "Tests, account, audio, capture",
+      "kind": "title1",
+      "maxW": 9040
+    },
+    "rowWelcome": {
+      "x": 0,
+      "y": 17220,
+      "text": "Route control and Welcome",
+      "kind": "title1",
+      "maxW": 4480
+    }
+  },
+  "designSystems": []
+}

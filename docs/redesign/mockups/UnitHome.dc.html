@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Unit home</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+@media (max-width: 1099px){.ls-side{display:none !important}.ls-menu{display:inline-flex !important}.ls-panel{margin:0 !important;border-radius:0 !important;border-width:0 !important}}
+@media (max-width: 899px){.ls-ask{display:none !important}}
+</style>
+</helmet>
+<div style="{{vars}} width: 100%; height: 100vh; display: flex; background: var(--bg); color: var(--ink); font-family: 'Geist', system-ui, sans-serif; overflow: hidden;">
+  <dc-import name="Sidebar" active="study" dark="{{dark}}" hint-size="248px,100%"></dc-import>
+  <div class="ls-panel" style="flex: 1; min-width: 0; margin: 8px 8px 8px 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); overflow: hidden;">
+    <dc-import name="TopBar" title="QA Core" crumb="QA Engineer" route="device" jobs="{{two}}" dark="{{dark}}" hint-size="100%,52px"></dc-import>
+    <main style="flex: 1; min-height: 0; overflow-y: auto; padding: clamp(20px, 3.5vw, 36px) clamp(20px, 4vw, 40px);">
+      <div style="max-width: 1040px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px;">
+
+        <header style="display: flex; flex-direction: column; gap: 6px;">
+          <h1 style="margin: 0; font-size: 24px; line-height: 32px; font-weight: 600; letter-spacing: -0.02em;">QA Core</h1>
+          <div style="display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; line-height: 18px; color: var(--ink2);">
+            <span style="white-space: nowrap;">Software testing</span><span style="white-space: nowrap;">Beginner</span><span style="white-space: nowrap;">2 of 8 concepts secure</span><span style="white-space: nowrap;">9 more being written</span>
+          </div>
+        </header>
+
+        <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start;">
+          <div style="flex: 999 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 24px;">
+
+            <section aria-labelledby="cont-h" style="display: flex; flex-direction: column; gap: 10px;">
+              <h2 id="cont-h" style="margin: 0; font-size: 15px; line-height: 20px; font-weight: 600;">Continue</h2>
+              <div style="border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px;">
+                <div style="flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 4px;">
+                  <span style="font-size: 16px; line-height: 22px; font-weight: 600;">Equivalence partitioning</span>
+                  <span style="font-size: 13px; line-height: 18px; color: var(--ink2);">Split an input’s values into groups that behave the same, then test one value from each.</span>
+                </div>
+                <div style="display: flex; gap: 8px; flex-shrink: 0;">
+                  <a href="#cards" style="height: 32px; padding: 0 12px; display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap;">Review 6 cards</a>
+                  <a href="#learn" style="height: 32px; padding: 0 14px; display: inline-flex; align-items: center; border-radius: 8px; background: var(--primary); color: var(--onprimary); font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap;">Learn</a>
+                </div>
+              </div>
+            </section>
+
+            <section aria-labelledby="concepts-h" style="display: flex; flex-direction: column; gap: 10px;">
+              <div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px;">
+                <h2 id="concepts-h" style="margin: 0; font-size: 15px; line-height: 20px; font-weight: 600;">Concepts</h2>
+                <span style="font-size: 13px; line-height: 18px; color: var(--ink2); white-space: nowrap;">Overall: Introduced</span>
+              </div>
+              <ul aria-label="Concepts" style="margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 12px; overflow: hidden;">
+                <sc-for list="{{concepts}}" as="c" hint-placeholder-count="8">
+                  <li style="min-height: 52px; padding: 10px 14px 10px 16px; box-sizing: border-box; border-top: {{c.border}}; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px;">
+                    <span style="width: 18px; flex-shrink: 0; font-size: 13px; color: var(--ink2); font-variant-numeric: tabular-nums;">{{c.n}}</span>
+                    <span style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 2px;">
+                      <span style="font-size: 14px; line-height: 20px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{c.title}}</span>
+                      <sc-if value="{{c.blocked}}" hint-placeholder-val="{{ false }}">
+                        <span style="font-size: 12px; line-height: 16px; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{c.sub}}</span>
+                      </sc-if>
+                    </span>
+                    <span style="margin-left: auto; display: flex; align-items: center; gap: 16px;">
+                      <span role="img" aria-label="Mastery: {{c.level}}" style="width: 156px; display: flex; align-items: center; gap: 8px;">
+                        <span aria-hidden="true" style="display: flex; gap: 3px;">
+                          <span style="width: 16px; height: 4px; border-radius: 2px; background: {{c.b1}};"></span>
+                          <span style="width: 16px; height: 4px; border-radius: 2px; background: {{c.b2}};"></span>
+                          <span style="width: 16px; height: 4px; border-radius: 2px; background: {{c.b3}};"></span>
+                          <span style="width: 16px; height: 4px; border-radius: 2px; background: {{c.b4}};"></span>
+                        </span>
+                        <span aria-hidden="true" style="font-size: 12px; line-height: 16px; color: var(--ink2); white-space: nowrap;">{{c.level}}</span>
+                      </span>
+                      <span style="width: 84px; display: flex; justify-content: flex-end;">
+                        <a href="#{{c.go}}" aria-label="{{c.action}}: {{c.title}}" style="height: 28px; padding: 0 10px; display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 7px; color: var(--ink); font-size: 12px; font-weight: 500; text-decoration: none; white-space: nowrap;">{{c.action}}</a>
+                      </span>
+                    </span>
+                  </li>
+                </sc-for>
+              </ul>
+              <ul aria-label="Being written" style="margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 12px; overflow: hidden;">
+                <sc-for list="{{pending}}" as="p" hint-placeholder-count="9">
+                  <li style="min-height: 44px; padding: 8px 14px 8px 16px; box-sizing: border-box; border-top: {{p.border}}; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px;">
+                    <span style="width: 18px; flex-shrink: 0; font-size: 13px; color: var(--ink2); font-variant-numeric: tabular-nums;">{{p.n}}</span>
+                    <span style="flex: 1 1 220px; min-width: 0; font-size: 14px; line-height: 20px; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{p.title}}</span>
+                    <span style="margin-left: auto; height: 22px; padding: 0 8px; display: inline-flex; align-items: center; gap: 6px; border-radius: 6px; background: var(--cloudsoft); color: var(--cloud); font-size: 12px; font-weight: 500; white-space: nowrap;">
+                      <svg aria-hidden="true" viewBox="0 0 16 16" width="11" height="11" style="fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round;"><path d="M8 2a6 6 0 1 0 6 6"></path></svg>Being written</span>
+                  </li>
+                </sc-for>
+              </ul>
+            </section>
+          </div>
+
+          <aside aria-labelledby="ways-h" style="flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 10px;">
+            <h2 id="ways-h" style="margin: 0; font-size: 15px; line-height: 20px; font-weight: 600;">Ways to study</h2>
+            <ul style="margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 12px; overflow: hidden;">
+              <li>
+                <a href="#learn" style="min-height: 52px; padding: 8px 12px 8px 14px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; color: var(--ink); text-decoration: none;">
+                  <span style="width: 28px; height: 28px; flex-shrink: 0; display: grid; place-items: center; border-radius: 7px; background: var(--sub); color: var(--ink2);"><svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M12 7v14"></path><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"></path></svg></span>
+                  <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px;">
+                    <span style="font-size: 14px; line-height: 20px; font-weight: 500;">Learn</span>
+                    <span style="font-size: 12px; line-height: 16px; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">5 of 8 concepts read</span>
+                  </span>
+                  <svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" style="flex-shrink: 0; fill: none; stroke: var(--ink2); stroke-width: 2; stroke-linecap: round;"><path d="m9 18 6-6-6-6"></path></svg>
+                </a>
+              </li>
+              <li style="border-top: 1px solid var(--line);">
+                <a href="#practice" style="min-height: 52px; padding: 8px 12px 8px 14px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; color: var(--ink); text-decoration: none;">
+                  <span style="width: 28px; height: 28px; flex-shrink: 0; display: grid; place-items: center; border-radius: 7px; background: var(--sub); color: var(--ink2);"><svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M12 20h9"></path><path d="M16.38 3.62a1 1 0 0 1 3 3L7.37 18.64a2 2 0 0 1-.86.5l-2.87.84a.5.5 0 0 1-.62-.62l.84-2.87a2 2 0 0 1 .5-.86z"></path></svg></span>
+                  <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px;">
+                    <span style="font-size: 14px; line-height: 20px; font-weight: 500;">Practice</span>
+                    <span style="font-size: 12px; line-height: 16px; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">11 of 32 questions answered</span>
+                  </span>
+                  <svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" style="flex-shrink: 0; fill: none; stroke: var(--ink2); stroke-width: 2; stroke-linecap: round;"><path d="m9 18 6-6-6-6"></path></svg>
+                </a>
+              </li>
+              <li style="border-top: 1px solid var(--line);">
+                <a href="#cards" style="min-height: 52px; padding: 8px 12px 8px 14px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; color: var(--ink); text-decoration: none;">
+                  <span style="width: 28px; height: 28px; flex-shrink: 0; display: grid; place-items: center; border-radius: 7px; background: var(--sub); color: var(--ink2);"><svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><rect x="8" y="8" width="14" height="14" rx="2"></rect><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path></svg></span>
+                  <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px;">
+                    <span style="font-size: 14px; line-height: 20px; font-weight: 500;">Cards</span>
+                    <span style="font-size: 12px; line-height: 16px; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">6 due now, 14 in all</span>
+                  </span>
+                  <svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" style="flex-shrink: 0; fill: none; stroke: var(--ink2); stroke-width: 2; stroke-linecap: round;"><path d="m9 18 6-6-6-6"></path></svg>
+                </a>
+              </li>
+              <li style="border-top: 1px solid var(--line);">
+                <a href="#map" style="min-height: 52px; padding: 8px 12px 8px 14px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; color: var(--ink); text-decoration: none;">
+                  <span style="width: 28px; height: 28px; flex-shrink: 0; display: grid; place-items: center; border-radius: 7px; background: var(--sub); color: var(--ink2);"><svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><rect x="16" y="16" width="6" height="6" rx="1"></rect><rect x="2" y="16" width="6" height="6" rx="1"></rect><rect x="9" y="2" width="6" height="6" rx="1"></rect><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"></path><path d="M12 12V8"></path></svg></span>
+                  <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px;">
+                    <span style="font-size: 14px; line-height: 20px; font-weight: 500;">Map</span>
+                    <span style="font-size: 12px; line-height: 16px; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">What builds on what, by mastery</span>
+                  </span>
+                  <svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" style="flex-shrink: 0; fill: none; stroke: var(--ink2); stroke-width: 2; stroke-linecap: round;"><path d="m9 18 6-6-6-6"></path></svg>
+                </a>
+              </li>
+              <li style="border-top: 1px solid var(--line);">
+                <a href="#listen" style="min-height: 52px; padding: 8px 12px 8px 14px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; color: var(--ink); text-decoration: none;">
+                  <span style="width: 28px; height: 28px; flex-shrink: 0; display: grid; place-items: center; border-radius: 7px; background: var(--sub); color: var(--ink2);"><svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"></path></svg></span>
+                  <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px;">
+                    <span style="font-size: 14px; line-height: 20px; font-weight: 500;">Listen</span>
+                    <span style="font-size: 12px; line-height: 16px; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">2 lessons saved, play offline</span>
+                  </span>
+                  <svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" style="flex-shrink: 0; fill: none; stroke: var(--ink2); stroke-width: 2; stroke-linecap: round;"><path d="m9 18 6-6-6-6"></path></svg>
+                </a>
+              </li>
+            </ul>
+          </aside>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const dark = this.props.dark ?? false;
+    const L = { bg: '#F6F6F7', panel: '#FFFFFF', sub: '#F1F2F4', line: '#E3E4E8', line2: '#EEEFF2', ink: '#18191D', ink2: '#5F636C', ink3: '#9A9DA5', primary: '#18191D', onprimary: '#FFFFFF', device: '#0E7A69', devsoft: '#E2F3EF', cloud: '#4C44E0', cloudsoft: '#EDECFD', warn: '#A35207', warnsoft: '#FCF1E3', ok: '#137A3A', oksoft: '#E5F5EA', shadow: '0 12px 32px rgba(16,17,20,.12), 0 1px 3px rgba(16,17,20,.08)', soft: '0 1px 2px rgba(16,17,20,.05)' };
+    const D = { bg: '#0A0A0C', panel: '#121316', sub: '#1A1B1F', line: '#24252B', line2: '#1D1E23', ink: '#ECEDEF', ink2: '#9B9FA8', ink3: '#5D6069', primary: '#ECEDEF', onprimary: '#121316', device: '#3CCFB2', devsoft: '#0E2924', cloud: '#A3A2FF', cloudsoft: '#1E1D3B', warn: '#F2B25C', warnsoft: '#2E2312', ok: '#57D68A', oksoft: '#10281A', shadow: '0 16px 40px rgba(0,0,0,.5)', soft: 'none' };
+    const t = dark ? D : L;
+    const vars = Object.keys(t).map((k) => '--' + k + ': ' + t[k] + ';').join(' ');
+    const names = ['Not started', 'Introduced', 'Practising', 'Secure', 'Mastered'];
+    const actions = ['Learn', 'Learn', 'Practise', 'Review', 'Review'];
+    const go = ['learn', 'learn', 'practice', 'cards', 'cards'];
+    const raw = [
+      ['Test levels', 3, ''],
+      ['Test types', 3, ''],
+      ['Black-box and white-box testing', 2, ''],
+      ['Equivalence partitioning', 1, ''],
+      ['Boundary value analysis', 1, 'Builds on Equivalence partitioning'],
+      ['Decision table testing', 0, 'Builds on Equivalence partitioning'],
+      ['State transition testing', 0, ''],
+      ['Statement and branch coverage', 0, '']
+    ];
+    const concepts = raw.map((r, i) => ({
+      n: String(i + 1),
+      title: r[0],
+      sub: r[2],
+      blocked: r[2] !== '',
+      level: names[r[1]],
+      action: actions[r[1]],
+      go: go[r[1]],
+      b1: r[1] >= 1 ? 'var(--ink)' : 'var(--sub)',
+      b2: r[1] >= 2 ? 'var(--ink)' : 'var(--sub)',
+      b3: r[1] >= 3 ? 'var(--ink)' : 'var(--sub)',
+      b4: r[1] >= 4 ? 'var(--ink)' : 'var(--sub)',
+      border: i === 0 ? '0' : '1px solid var(--line)'
+    }));
+    const pending = ['Error guessing', 'Exploratory testing', 'Checklist-based testing', 'Reviews and static testing', 'Acceptance criteria', 'Test planning', 'Risk-based testing', 'Defect reports', 'Confirmation and regression testing']
+      .map((title, i) => ({ n: String(raw.length + i + 1), title, border: i === 0 ? '0' : '1px solid var(--line)' }));
+    return { vars, dark, two: 2, concepts, pending };
+  }
+}
+</script>
+</body>
+</html>

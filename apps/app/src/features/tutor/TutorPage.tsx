@@ -318,7 +318,7 @@ function TutorMessage({ message, titles, tutor }: { message: StoredMessage; titl
                 <Popover.Root>
                   <Popover.Trigger className="inline-flex h-7 max-w-full items-center gap-[7px] rounded-[7px] border border-line pl-1.5 pr-2.5 text-caption hover:bg-surface-2">
                     <span className="grid size-4 shrink-0 place-items-center rounded-[4px] bg-surface-2 text-[10px] font-semibold text-ink-2">{i + 1}</span>
-                    <span className="text-ink-2">Your library</span>
+                    <span className="text-ink-2">Your file</span>
                     <span className="truncate">{titles.get(c.sourceId) ?? "Course"}</span>
                   </Popover.Trigger>
                   <Popover.Portal>
