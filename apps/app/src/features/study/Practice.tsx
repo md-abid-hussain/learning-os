@@ -1,10 +1,11 @@
 import type { Trace } from "@learning-os/kernel";
 import type { Question } from "@learning-os/schema";
 import { cloudDidNotAnswer, isFallback } from "@/kernel/fallbackNote";
-import { CircleCheck, CircleDashed, CircleX, Keyboard, Lightbulb, PenLine } from "lucide-react";
+import { ChevronDown, CircleCheck, CircleDashed, CircleX, Lightbulb } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
-import { CountUp, Reveal, ShimmerLines } from "@/components/fx";
+import { ShimmerLines } from "@/components/fx";
+import { Segmented } from "@/components/ui/segmented";
 import { Markdown } from "@/components/content/Markdown";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
@@ -53,8 +54,8 @@ function PracticeSession({ setId }: { setId: string | undefined }) {
 
   if (!set || set.questions.length === 0) {
     return (
-      <div className="flex max-w-[720px] flex-col items-start gap-4">
-        <h1 className="font-serif text-h2">No questions here</h1>
+      <div className="mx-auto flex w-full max-w-[720px] flex-col items-start gap-3">
+        <h1 className="text-h1 font-semibold">No questions here</h1>
         <p className="text-ink-2">This concept has no practice questions yet.</p>
         <Button asChild>
           <Link to={base}>Back to the unit</Link>
@@ -65,14 +66,17 @@ function PracticeSession({ setId }: { setId: string | undefined }) {
   const question = set.questions[at];
   if (!question) return <Summary title={set.title} results={results} base={base} />;
   return (
-    <div className="flex max-w-[720px] flex-col gap-5">
-      <div className="flex items-center justify-between text-small text-ink-2">
-        <h1 className="font-sans text-small font-normal">
-          {set.title} · question {at + 1} of {set.questions.length}
-        </h1>
-      </div>
-      <div className="h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
-        <div className="h-full rounded-full bg-ink transition-[width]" style={{ width: `${(at / set.questions.length) * 100}%` }} />
+    <div className="mx-auto flex w-full max-w-[720px] flex-col gap-4">
+      <div className="flex flex-col gap-2.5">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h1 className="text-h3 font-semibold">{set.title}</h1>
+          <span className="whitespace-nowrap text-small text-ink-2">
+            Question {at + 1} of {set.questions.length}
+          </span>
+        </div>
+        <span aria-hidden="true" className="block h-1 rounded-[2px] bg-surface-2">
+          <span className="block h-1 rounded-[2px] bg-ink" style={{ width: `${(at / set.questions.length) * 100}%` }} />
+        </span>
       </div>
       <QuestionCard
         key={question.id}
@@ -90,12 +94,12 @@ function PracticeSession({ setId }: { setId: string | undefined }) {
 function Summary({ title, results, base }: { title: string; results: Outcome[]; base: string }) {
   const correct = results.filter((r) => r === "correct").length;
   return (
-    <Reveal className="flex max-w-[720px] flex-col items-start gap-4 pt-4">
-      <h1 className="font-serif text-h2">{title}: done</h1>
+    <div className="mx-auto flex w-full max-w-[720px] flex-col items-start gap-3">
+      <h1 className="text-h1 font-semibold">{title}: done</h1>
       <p className="text-body text-ink-2">
-        <CountUp value={correct} /> of {results.length} right. Every answer is saved: the questions you missed come back as cards, and your map updates.
+        {correct} of {results.length} right. Every answer is saved: the questions you missed come back as cards, and your map updates.
       </p>
-      <div className="flex gap-3">
+      <div className="flex flex-wrap gap-2">
         <Button asChild>
           <Link to={cardsPath(base)}>Review cards</Link>
         </Button>
@@ -103,12 +107,17 @@ function Summary({ title, results, base }: { title: string; results: Outcome[]; 
           <Link to={base}>Back to the unit</Link>
         </Button>
       </div>
-    </Reveal>
+    </div>
   );
 }
 
 const STATUS_ICON: Record<CriterionStatus, typeof CircleCheck> = { met: CircleCheck, partly: CircleDashed, missed: CircleX };
 const STATUS_WORD: Record<CriterionStatus, string> = { met: "Met", partly: "Partly", missed: "Missed" };
+const STATUS_TONE: Record<CriterionStatus, string> = { met: "text-success", partly: "text-ink", missed: "text-warn" };
+const ANSWER_MODES = [
+  { value: "type", label: "Type" },
+  { value: "ink", label: "Write" },
+] as const;
 
 function QuestionCard({ question, last, onNext }: { question: Question; last: boolean; onNext: (o: Outcome) => void }) {
   const { pack, record } = usePack();
@@ -262,12 +271,12 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
 
   const grading = grader.ui;
   return (
-    <section aria-label="Question" className="flex flex-col gap-5">
-      <div {...langAttrs(pack.language)} className="rounded-sheet border border-line bg-surface p-6 shadow-card sm:p-8">
-        <div className="mb-3 flex items-center gap-2">
-          <Chip tone="outline">{question.type === "mcq" ? "Choose one" : question.type === "numeric" ? "Number" : "Written"}</Chip>
-        </div>
-        <div className="font-serif text-[24px] leading-9">
+    <div className="flex flex-col gap-4">
+      <section aria-label="Question" {...langAttrs(pack.language)} className="flex flex-col gap-3.5 rounded-[12px] border border-line p-[clamp(18px,3vw,24px)]">
+        <Chip tone="outline" className="self-start">
+          {question.type === "mcq" ? "Choose one" : question.type === "numeric" ? "Number" : "Written"}
+        </Chip>
+        <div className="font-reading text-reading">
           <Markdown>{question.stem}</Markdown>
         </div>
 
@@ -275,7 +284,7 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
           <div
             role="radiogroup"
             aria-label="Answers"
-            className="mt-5 flex flex-col gap-2"
+            className="flex flex-col gap-2"
             onKeyDown={(e) => {
               // The radio-group pattern (S3.5): one tab stop, arrows move and choose, A to D choose directly, Enter checks.
               if (locked || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -308,13 +317,13 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
                   disabled={locked}
                   onClick={() => setChoice(o)}
                   className={cn(
-                    "flex items-start gap-3 rounded-card border p-3.5 text-left transition-colors disabled:cursor-default",
+                    "flex items-start gap-3 rounded-[10px] border p-3 text-left text-body disabled:cursor-default",
                     choice === o ? "border-ink bg-surface-2" : "border-line hover:bg-surface-2",
                     right && "border-success bg-surface-2",
                     wrong && "border-danger",
                   )}
                 >
-                  <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-full bg-surface-2 font-mono text-mono">{optionLetter(i)}</span>
+                  <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-[6px] bg-surface-2 text-caption font-medium">{optionLetter(i)}</span>
                   <span className="min-w-0 flex-1">
                     <Markdown inline>{o}</Markdown>
                   </span>
@@ -327,27 +336,13 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
         )}
 
         {question.type !== "mcq" && (
-          <div className="mt-5 flex flex-col gap-2">
-            <label htmlFor="answer" className="text-small text-ink-2">
-              {written ? "Your answer, in your own words" : "Your answer"}
-            </label>
-            {written && (
-              <div role="radiogroup" aria-label="How to answer" className="flex gap-1.5">
-                {([["type", "Type", Keyboard], ["ink", "Write", PenLine]] as const).map(([id, label, Icon]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    role="radio"
-                    aria-checked={mode === id}
-                    disabled={locked || grading.status === "checking"}
-                    onClick={() => setMode(id)}
-                    className={cn("inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-small font-medium transition-colors disabled:opacity-50", mode === id ? "border-device bg-device-soft text-device" : "border-line hover:bg-surface-2")}
-                  >
-                    <Icon aria-hidden="true" className="size-3.5" /> {label}
-                  </button>
-                ))}
-              </div>
-            )}
+          <div className="flex flex-col gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+              <label htmlFor="answer" className="text-small text-ink-2">
+                {written ? "Your answer, in your own words" : "Your answer"}
+              </label>
+              {written && !locked && grading.status !== "checking" && <Segmented size="sm" label="How to answer" options={ANSWER_MODES} value={mode} onChange={setMode} />}
+            </div>
             {written && mode === "ink" ? (
               <InkAnswer
                 storageKey={personalKey("learningOs.ink.v2", pack.id, question.id)}
@@ -360,21 +355,21 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
                 }}
               />
             ) : written ? (
-              <textarea id="answer" value={text} onChange={(e) => setText(e.target.value)} disabled={locked || grading.status === "checking"} rows={5} className="resize-y rounded-control border border-line bg-paper p-3 text-body" />
+              <textarea id="answer" value={text} onChange={(e) => setText(e.target.value)} disabled={locked || grading.status === "checking"} rows={3} className="block w-full resize-y rounded-[10px] border border-line bg-paper px-3 py-2.5 text-body" />
             ) : (
-              <input id="answer" value={text} onChange={(e) => { setText(e.target.value); setWrongNumber(false); }} disabled={locked} inputMode="decimal" autoComplete="off" onKeyDown={(e) => e.key === "Enter" && void check()} className="h-12 rounded-control border border-line bg-paper px-3 text-body" />
+              <input id="answer" value={text} onChange={(e) => { setText(e.target.value); setWrongNumber(false); }} disabled={locked} inputMode="decimal" autoComplete="off" onKeyDown={(e) => e.key === "Enter" && void check()} className="h-10 rounded-[10px] border border-line bg-paper px-3 text-body" />
             )}
           </div>
         )}
         {error && (
-          <p role="alert" className="mt-3 text-small text-danger">
+          <p role="alert" className="text-small text-danger">
             {error}
           </p>
         )}
-      </div>
+      </section>
 
       {!locked && (
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           <Button onClick={() => void check()} disabled={grading.status === "checking"}>
             {grading.status === "checking" ? "Checking…" : "Check"}
           </Button>
@@ -421,7 +416,7 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
       {revealed > 0 && !settledRight && (
         <ol aria-label="Hints" className="flex flex-col gap-2">
           {ladder.slice(0, revealed).map((h, i) => (
-            <li key={i} className="rounded-card bg-surface-2 p-3.5 text-small">
+            <li key={i} className="rounded-[10px] bg-surface-2 px-3.5 py-3 text-small">
               <span className="mr-2 font-medium">Hint {i + 1}</span>
               <Markdown inline>{h}</Markdown>
             </li>
@@ -429,7 +424,7 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
         </ol>
       )}
       {deviceHint && !settledRight && (
-        <div aria-live="polite" className="rounded-card bg-surface-2 p-3.5 text-small">
+        <div aria-live="polite" className="rounded-[10px] bg-surface-2 px-3.5 py-3 text-small">
           {deviceHint === "none" ? (
             "There are no more hints for this one. Try again, or show the answer."
           ) : (
@@ -442,28 +437,39 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
       )}
 
       {grading.status === "graded" && (
-        <div aria-live="polite" className="flex flex-col gap-3 rounded-sheet border border-line bg-surface p-5">
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="font-serif text-[28px]">
+        <section aria-label="Marks" aria-live="polite" className="flex flex-col gap-3 rounded-[12px] border border-line px-[18px] py-4">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <span className="text-h1 font-semibold tracking-[-0.02em] tabular-nums">
               {grading.grade.earned} / {grading.grade.available}
             </span>
             <ResultChip trace={grading.trace} />
             {grading.grade.lowConfidence && <Chip tone="outline">The device was not sure</Chip>}
           </div>
           <p className="text-body">{grading.grade.feedback}</p>
-          <ul className="flex flex-col gap-2">
+          <ul aria-label="Marks by part" className="flex flex-col">
             {grading.grade.criteria.map((c) => {
               const Icon = STATUS_ICON[c.status];
               return (
-                <li key={c.id} className="flex gap-3 text-small">
-                  <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-                  <span>
-                    <span className="font-medium">{STATUS_WORD[c.status]}</span> · <Markdown inline>{c.description}</Markdown> ({c.marks}/{c.available}).{" "}
-                    {restatesCriterion(c.reason, c.description) ? null : (
-                      <span className="text-ink-2">
-                        <Markdown inline>{c.reason}</Markdown>
+                <li key={c.id} className="flex items-start gap-2.5 border-t border-line py-2.5">
+                  <Icon aria-hidden="true" strokeWidth={1.75} className={cn("mt-0.5 size-4 shrink-0", STATUS_TONE[c.status])} />
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="flex justify-between gap-3 text-body">
+                      <span className="min-w-0 font-medium">
+                        <Markdown inline>{c.description}</Markdown>
                       </span>
-                    )}
+                      <span className="shrink-0 text-caption text-ink-2 tabular-nums">
+                        {c.marks}/{c.available}
+                      </span>
+                    </span>
+                    <span className="text-small text-ink-2">
+                      <span className={cn("font-medium", STATUS_TONE[c.status])}>{STATUS_WORD[c.status]}.</span>
+                      {restatesCriterion(c.reason, c.description) ? null : (
+                        <>
+                          {" "}
+                          <Markdown inline>{c.reason}</Markdown>
+                        </>
+                      )}
+                    </span>
                   </span>
                 </li>
               );
@@ -481,16 +487,18 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
           )}
           {grading.cloud === "unavailable" && <p className="text-small text-ink-2">The cloud is not reachable right now. The device's marks stand.</p>}
           {grading.cloud === "failed" && <p className="text-small text-danger">The cloud check did not work. The device's marks stand.</p>}
-        </div>
+        </section>
       )}
 
       {locked && (
         <div aria-live="polite" className="flex flex-col gap-4">
           {question.type !== "mcq" || shown || (outcome !== "correct" && !why) ? (
-            <div className="rounded-card border border-line bg-surface p-4">
-              <div className="mb-1 text-small uppercase tracking-wide text-ink-2">{written ? "A good answer" : "The answer"}</div>
-              <Markdown>{question.answer}</Markdown>
-            </div>
+            <section aria-label={written ? "A good answer" : "The answer"} className="flex flex-col gap-2 rounded-[12px] border border-line px-[18px] py-4">
+              <h2 className="text-small font-semibold">{written ? "A good answer" : "The answer"}</h2>
+              <div className="font-reading text-[16px] leading-[26px]">
+                <Markdown>{question.answer}</Markdown>
+              </div>
+            </section>
           ) : null}
           {outcome && !written && (
             <p className={cn("text-body font-medium", outcome === "correct" ? "text-success" : "text-danger")}>
@@ -499,9 +507,12 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
             </p>
           )}
           {outcome !== "correct" && why && (
-            <details className="rounded-card border border-line bg-surface p-4">
-              <summary className="cursor-pointer text-small font-medium">Why: a worked example</summary>
-              <div className="mt-3 flex flex-col gap-2 text-small">
+            <details className="group rounded-[12px] border border-line">
+              <summary className="flex h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 text-small font-medium [&::-webkit-details-marker]:hidden">
+                <span>Why: a worked example</span>
+                <ChevronDown aria-hidden="true" strokeWidth={1.75} className="size-4 text-ink-2 group-open:rotate-180" />
+              </summary>
+              <div className="flex flex-col gap-2 border-t border-line px-4 py-3 text-small">
                 <Markdown>{why.problem}</Markdown>
                 <ol className="flex list-decimal flex-col gap-1.5 pl-5">
                   {why.steps.map((step, i) => (
@@ -514,7 +525,7 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
             </details>
           )}
           <Button
-            className="self-start"
+            className="mt-1 self-start"
             autoFocus
             onClick={() => {
               flush();
@@ -525,7 +536,7 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
           </Button>
         </div>
       )}
-    </section>
+    </div>
   );
 }
 
