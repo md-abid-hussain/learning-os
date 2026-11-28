@@ -130,7 +130,7 @@ const counted = (ready: number, total: number | undefined) => (total !== undefin
 export function buildProgress(build: BuildSummary | undefined): { done: number; total: number; label: string } {
   const steps = stepsOf(build);
   const current = steps.find((s) => s.state === "current");
-  return { done: Math.round(fractionOf(steps, build) * 100), total: 100, label: [current ? DOING[current.id] : "Saving", counted(build?.ready ?? 0, build?.total)].filter(Boolean).join(" · ") };
+  return { done: Math.round(fractionOf(steps, build) * 100), total: 100, label: [current ? DOING[current.id] : "Saving", counted(build?.ready ?? 0, build?.total)].filter(Boolean).join(", ") };
 }
 
 /** The unit's latest build job: an active one if there is one, else the most recently changed. */
@@ -153,20 +153,20 @@ export function unitState({ unit, build, jobs, hasPack, hasPartial = false }: Un
     const steps = stepsOf(unfinished);
     const current = steps.find((s) => s.state === "current");
     const fraction = fractionOf(steps, unfinished);
-    if (active.state === "paused") return { ...base, phase: "paused", chip: "Paused", line: ["Paused", count].filter(Boolean).join(" · "), steps, fraction, job: active };
+    if (active.state === "paused") return { ...base, phase: "paused", chip: "Paused", line: ["Paused", count].filter(Boolean).join(", "), steps, fraction, job: active };
     if (active.state === "queued") {
-      const line = active.error ? `Trying again soon: ${friendlyError(active.error)}` : unfinished ? ["Waiting to carry on", count].filter(Boolean).join(" · ") : "Waiting to build";
+      const line = active.error ? `Trying again soon: ${friendlyError(active.error)}` : unfinished ? ["Waiting to carry on", count].filter(Boolean).join(", ") : "Waiting to build";
       return { ...base, phase: "waiting", chip: "Waiting", line, steps, fraction, job: active };
     }
     const doing = current ? DOING[current.id] : "Building";
-    return { ...base, phase: "building", chip: "Building", line: [doing, count].filter(Boolean).join(" · "), steps, fraction, job: active };
+    return { ...base, phase: "building", chip: "Building", line: [doing, count].filter(Boolean).join(", "), steps, fraction, job: active };
   }
 
   if (hasPack && unit.status !== "stopped") return { ...base, ready: 0, resumable: false, phase: "ready", chip: "Ready", line: "Ready", steps: [], fraction: 1 };
 
   if (unit.status === "failed" || (job?.state === "failed" && unit.status !== "stopped")) {
     const error = friendlyError(unit.error ?? job?.error ?? "");
-    return { ...base, phase: "failed", chip: "Didn't finish", line: count ? `Didn't finish · ${count}` : "Didn't finish", steps: [], fraction: 0, error };
+    return { ...base, phase: "failed", chip: "Didn't finish", line: count ? `Didn't finish, ${count}` : "Didn't finish", steps: [], fraction: 0, error };
   }
 
   // Cancelled, or left "building" by a tab that closed without a job to carry it on: what it finished is kept.
