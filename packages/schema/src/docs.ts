@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { RoleSchema, WorkspaceTypeSchema } from "./roles";
-import { CHUNK_MAX_BYTES, ConceptSchema, DiagramSchema, QuestionSchema, WorkedExampleSchema, type ChunkKind } from "./pack";
+import { CHUNK_MAX_BYTES, type ChunkKind } from "./pack";
 import { EVENT_SCHEMA_VERSION, StudyEventSchema } from "./events";
 
 /**
@@ -736,7 +736,7 @@ export type UsageByUserDoc = z.infer<typeof UsageByUserDocSchema>;
 // ---------------------------------------------------------------- shared topic catalog (ADR-011)
 
 /**
- * The shared catalog: one built topic (a concept with its questions, worked examples and diagrams) per document, written once
+ * The shared catalog: one built topic (a concept's explanations, questions, worked examples, key points and diagram) per document, written once
  * by whoever built it first and read by every signed-in person, guests included. Mirrored in `firestore.rules`.
  *
  * - `catalog/{key}`: the topic. The key is `subjectKey~titleKey~level~language`, so the same topic of the same subject, level
@@ -761,9 +761,6 @@ export const CATALOG_LIMITS = {
   /** Keys in one subject's index document (each entry is a key and a title of at most 200 characters). */
   indexEntries: 2500,
   reportNote: 500,
-  questions: 30,
-  workedExamples: 10,
-  diagrams: 5,
 } as const;
 
 export const CATALOG_SCHEMA_VERSION = 1;
@@ -824,33 +821,6 @@ export function catalogQuotaDay(date: Date): number {
   return date.getUTCFullYear() * 10000 + (date.getUTCMonth() + 1) * 100 + date.getUTCDate();
 }
 
-/**
- * What a topic document's `body` holds: one concept and everything that belongs to it alone. Prerequisites and source
- * references point outside the topic, so a published block has none; the device checks this before it uses an entry.
- */
-export const CatalogBlockSchema = z
-  .object({
-    concept: ConceptSchema,
-    questions: z.array(QuestionSchema).max(CATALOG_LIMITS.questions).default([]),
-    workedExamples: z.array(WorkedExampleSchema).max(CATALOG_LIMITS.workedExamples).default([]),
-    diagrams: z.array(DiagramSchema).max(CATALOG_LIMITS.diagrams).default([]),
-  })
-  .superRefine((b, ctx) => {
-    const id = b.concept.id;
-    if (b.concept.prerequisites.length > 0) ctx.addIssue({ code: "custom", path: ["concept", "prerequisites"], message: "a catalog topic has no prerequisites" });
-    if (b.concept.sourceRefs.length > 0) ctx.addIssue({ code: "custom", path: ["concept", "sourceRefs"], message: "a catalog topic refers to no source" });
-    b.questions.forEach((q, i) => {
-      if (q.conceptIds.some((c) => c !== id)) ctx.addIssue({ code: "custom", path: ["questions", i, "conceptIds"], message: "a question belongs to the topic's concept only" });
-    });
-    b.workedExamples.forEach((w, i) => {
-      if (w.conceptIds.some((c) => c !== id)) ctx.addIssue({ code: "custom", path: ["workedExamples", i, "conceptIds"], message: "an example belongs to the topic's concept only" });
-    });
-    b.diagrams.forEach((d, i) => {
-      if (d.conceptId !== id) ctx.addIssue({ code: "custom", path: ["diagrams", i, "conceptId"], message: "a diagram belongs to the topic's concept only" });
-    });
-  });
-export type CatalogBlock = z.infer<typeof CatalogBlockSchema>;
-
 const catalogSlugField = (max: number) => z.string().min(1).max(max).regex(SLUG, "normalised slug");
 const catalogKeyField = () => z.string().min(1).max(400);
 
@@ -865,7 +835,7 @@ export const CatalogEntryDocSchema = z.strictObject({
   language: z.string().regex(/^[a-z]{2,3}$/),
   origin: z.enum(CATALOG_ORIGINS),
   model: z.string().min(1).max(CATALOG_LIMITS.model),
-  /** The `CatalogBlock` as JSON (Firestore refuses nested arrays; the rules can bound a string's size). */
+  /** The topic as JSON: its title, summary and the Pack Builder's section (apps/app/src/catalog/body.ts). Firestore refuses nested arrays, and the rules can bound a string's size. Readers validate it. */
   body: z.string().min(2).max(CATALOG_LIMITS.body),
   builtBy: uid(),
   createdAt: TimestampValueSchema,

@@ -40,6 +40,15 @@ export function Component() {
   // A new concept clears the exercise of the old one.
   useEffect(() => setStage({ name: "idle" }), [current?.row.id, concept?.id]);
 
+  // Opened from a unit ("Try it in the Lab", `&start=1`): set the exercise at once, then drop the flag so a reload does not repeat it.
+  const autoStart = params.get("start") === "1";
+  useEffect(() => {
+    if (!autoStart || !current || !concept) return;
+    setParams({ pack: current.row.id, concept: concept.id }, { replace: true });
+    void start();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoStart, current?.row.id, concept?.id]);
+
   if (oldTab) return <Navigate to={`/settings/device?tab=${encodeURIComponent(oldTab)}`} replace />;
 
   async function start(avoid?: string) {
