@@ -1,5 +1,5 @@
 import type { AgentRef, Proposal } from "@learning-os/schema";
-import { Check, Copy as CopyIcon, LoaderCircle } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Popover } from "radix-ui";
 import { Markdown } from "@/components/content/Markdown";
@@ -43,7 +43,8 @@ const siteOf = (ref: AgentRef) => (ref.url ? (isSearchRedirect(ref.url) ? "Web" 
 /** Source chips (design §5 Tutor): the number, the site, the title. A library source groups its passages under one chip. */
 export function RefChips({ refs, messageId }: { refs: readonly AgentRef[]; messageId: string }) {
   if (refs.length === 0) return null;
-  const chip = "inline-flex h-7 max-w-[300px] items-center gap-1.5 rounded-[8px] border border-line bg-surface px-2 text-caption hover:bg-surface-2";
+  const chip = "inline-flex h-7 max-w-full items-center gap-[7px] rounded-[7px] border border-line bg-surface pl-1.5 pr-2.5 text-caption hover:bg-surface-2";
+  const badge = "grid h-4 min-w-4 shrink-0 place-items-center rounded-[4px] bg-surface-2 px-1 text-[10px] font-semibold text-ink-2";
   return (
     <ul id={`sources-${messageId}`} className="flex flex-wrap gap-1.5" aria-label="Sources">
       {groupRefs(refs).map(({ key, refs: group }) => {
@@ -53,15 +54,15 @@ export function RefChips({ refs, messageId }: { refs: readonly AgentRef[]; messa
           <li key={key}>
             {r.url ? (
               <a href={r.url} target="_blank" rel="noreferrer noopener" className={chip}>
-                <span className="shrink-0 font-medium text-cloud">{number}</span>
+                <span className={badge}>{number}</span>
                 <span className="shrink-0 text-ink-2">{siteOf(r)}</span>
                 <span className="truncate">{r.title}</span>
               </a>
             ) : (
               <Popover.Root>
                 <Popover.Trigger className={chip} aria-label={`Open the passages from ${r.title}`}>
-                  <span className="shrink-0 font-medium text-device">{number}</span>
-                  <span className="shrink-0 text-ink-2">Library</span>
+                  <span className={badge}>{number}</span>
+                  <span className="shrink-0 text-ink-2">Your library</span>
                   <span className="truncate">{r.title}</span>
                 </Popover.Trigger>
                 <Popover.Portal>
@@ -98,7 +99,6 @@ export function CopyButton({ text }: { text: string }) {
         });
       }}
     >
-      {done ? <Check aria-hidden="true" /> : <CopyIcon aria-hidden="true" />}
       {done ? "Copied" : "Copy"}
     </SmallButton>
   );
@@ -134,8 +134,8 @@ export function AgentAnswer({ message, onDecide, actions }: { message: StoredMes
       )}
       <RefChips refs={refs} messageId={message.id} />
       {web && <StoredSearchSuggestions id={message.id} className="h-14 w-full max-w-md border-0" />}
-      <div className="flex flex-wrap items-center gap-1">
-        {message.trace && <RouteTag target={target} ms={message.trace.latencyMs} className="mr-1" />}
+      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
+        {message.trace && <RouteTag target={target} ms={message.trace.latencyMs} />}
         {message.text && <CopyButton text={message.text} />}
         {actions}
       </div>

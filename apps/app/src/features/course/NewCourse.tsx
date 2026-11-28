@@ -29,7 +29,7 @@ import { cn } from "@/lib/utils";
 import { classifyStart, draftFromAgent, estimateTokens, findLinks, goalDraftTask, GoalDraftSchema, goalResearchTask, goalToSyllabus, linkOutline, readLinkTask, SyllabusDraftSchema, buildRoadmap, syllabusTask, toCourse, toDraftCourses, type DraftCourse, type StartInput } from "./lib/syllabus";
 import { saveCourses } from "./lib/store";
 import { CatalogSummary, UnitRow } from "./TopicPicker";
-import { getCatalog } from "@/catalog";
+import { catalogCourse, draftFromCatalogCourse, getCatalog, getCatalogCourseIO, outlineOf, publishCatalogCourse } from "@/catalog";
 import { copyReadyUnits } from "@/catalog/fromCatalog";
 import { courseSubjects, useTopicMatches } from "@/catalog/useTopicMatches";
 import { matchAcross } from "@/catalog/match";
@@ -57,6 +57,17 @@ async function withCatalogKeys(course: DraftCourse): Promise<DraftCourse> {
       }),
     })),
   };
+}
+
+/** A new course never replaces one already on this device: a repeated id ("c-software-testing") gets a number. */
+async function uniqueCourseIds(drafts: DraftCourse[]): Promise<DraftCourse[]> {
+  const taken = new Set((await db.courses.toCollection().primaryKeys()).map(String));
+  return drafts.map((d) => {
+    let id = d.id;
+    for (let n = 2; taken.has(id); n++) id = `${d.id.slice(0, 60)}-${n}`;
+    taken.add(id);
+    return id === d.id ? d : { ...d, id };
+  });
 }
 
 /** An error whose message is written for the learner. */
@@ -116,6 +127,9 @@ export function NewCourse() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const draftId = params.get("draft");
+  const catalogKeyParam = params.get("catalog");
+  /** Where the draft came from: only a web outline (a goal researched online, a public page) is shared as a catalog course. */
+  const [origin, setOrigin] = useState<"web" | "pasted" | "catalog" | null>(null);
   /** The study agent's thread while it researches a goal, for its live steps. */
   const [agentThread, setAgentThread] = useState<string | null>(null);
   const agentRun = useLiveRun(agentThread);
@@ -178,10 +192,24 @@ export function NewCourse() {
       if (!d || !draft) return setError("That course draft is no longer on this device. Say what you want to learn instead.");
       setText(d.goal);
       setCourses([draft]);
+      // Drafted from the learner's own material (a P# citation) is never shared; only a draft from the web is.
+      setOrigin(d.citations.some((r) => r.label.startsWith("P")) ? "pasted" : "web");
       setSources(d.citations.flatMap((r) => (r.url ? [{ uri: r.url, title: r.title }] : [])));
       setStep("review");
     });
   }, [draftId]);
+
+  // A course from the shared catalog ("Use and pick topics") opens in review with its topics filled in.
+  useEffect(() => {
+    if (!catalogKeyParam) return;
+    if (!/^[a-z0-9~-]{1,400}$/.test(catalogKeyParam)) return setError("That course is not in the catalog any more. Say what you want to learn instead.");
+    void catalogCourse(catalogKeyParam).catch(() => null).then((c) => {
+      if (!c) return setError("That course is not in the catalog any more. Say what you want to learn instead.");
+      setCourses([draftFromCatalogCourse(c)]);
+      setOrigin("catalog");
+      setStep("review");
+    });
+  }, [catalogKeyParam]);
 
   // Text sent from the omnibar.
   useEffect(() => {
@@ -244,6 +272,8 @@ export function NewCourse() {
    * propose_course, citing what it read. Its steps show as they happen. Asking here is the learner's approval to see the
    * draft, so the proposal opens straight in review (nothing is saved or built until the last button).
    */
+  /** Set when the agent's draft drew on the learner's own material: such an outline is never shared. */
+  const usedOwnMaterial = useRef(false);
   const fromAgent = async (goal: string, signal: AbortSignal): Promise<DraftCourse[] | null> => {
     const thread = await createThread("course", goal, null);
     setAgentThread(thread.id);
@@ -262,6 +292,7 @@ export function NewCourse() {
     if (!draft) return null;
     await setProposalOutcome(last.id, proposal.id, "approved").catch(() => undefined);
     setSources((last.refs ?? []).flatMap((r) => (r.url ? [{ uri: r.url, title: r.title }] : [])));
+    usedOwnMaterial.current = (last.refs ?? []).some((r) => r.label.startsWith("P")) || last.steps?.some((st) => /library|source|unit/i.test(st.tool ?? "")) === true;
     setAgentSteps(last.steps ?? []);
     return [draft];
   };
@@ -301,6 +332,7 @@ export function NewCourse() {
     setTrace(null);
     setAgentThread(null);
     setAgentSteps([]);
+    usedOwnMaterial.current = false;
     setStep("working");
     const controller = new AbortController();
     abort.current = controller;
@@ -312,6 +344,7 @@ export function NewCourse() {
         return setStep("start");
       }
       setCourses(drafts);
+      setOrigin(input.kind === "syllabus" || usedOwnMaterial.current ? "pasted" : "web");
       setStep("review");
     } catch (e) {
       if (controller.signal.aborted) return setStep("start");
@@ -327,7 +360,7 @@ export function NewCourse() {
 
   const create = async () => {
     const now = Date.now();
-    const keyed = await Promise.all(courses.map(withCatalogKeys));
+    const keyed = await uniqueCourseIds(await Promise.all(courses.map(withCatalogKeys)));
     const built = keyed.map((c) => toCourse(c, now, { where: "cloud", auto, enrichWithWeb: web }));
     await saveCourses(built, now);
     await db.kv.delete(SYLLABUS_DRAFT_KEY);
@@ -344,6 +377,14 @@ export function NewCourse() {
         if (ready.has(unit.id)) continue;
         await jobs.enqueue({ id: buildJobId(course.id, unit.id), kind: "unit.build", where: "cloud", params: { courseId: course.id, unitId: unit.id, title: `${course.title}: ${unit.title}` } });
         queued++;
+      }
+    }
+    // A course drafted from the web is shared as a catalog course, so others can start from it (titles only; best effort).
+    const courseIO = origin === "web" ? getCatalogCourseIO() : null;
+    if (courseIO) {
+      for (const [i, c] of built.entries()) {
+        const outline = outlineOf(keyed[i]!);
+        if (outline) void publishCatalogCourse(courseIO, { title: c.title, level: c.level ?? "beginner", language: baseLanguage(c.language ?? "en") || "en", origin: "web", outline }).catch(() => undefined);
       }
     }
     const what = built.length === 1 ? "Course" : `${built.length} courses`;

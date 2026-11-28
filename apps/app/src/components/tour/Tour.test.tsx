@@ -89,3 +89,22 @@ describe("placeCard", () => {
     expect(placeCard(null, { width: 300, height: 600 }, card).width).toBe(276);
   });
 });
+
+describe("tourTarget", () => {
+  const box = (el: HTMLElement, w: number) => (el.getBoundingClientRect = () => ({ top: 0, left: 0, width: w, height: w ? 20 : 0, right: w, bottom: w ? 20 : 0, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect);
+  it("uses the target on screen, else the menu button for a sidebar step, else Home's Courses section", async () => {
+    const { tourTarget } = await import("./Tour");
+    document.body.innerHTML = `<button aria-label="Open menu">≡</button><nav><a data-tour="library">Library</a></nav><main><section id="c"><h2>Courses</h2></section></main>`;
+    const lib = document.querySelector<HTMLElement>('[data-tour="library"]')!;
+    const menu = document.querySelector<HTMLElement>('button[aria-label="Open menu"]')!;
+    const courses = document.querySelector<HTMLElement>("#c")!;
+    box(lib, 100);
+    box(menu, 32);
+    box(courses, 600);
+    expect(tourTarget("library")).toBe(lib);
+    box(lib, 0); // the sidebar is in a closed drawer
+    expect(tourTarget("library")).toBe(menu);
+    expect(tourTarget("courses")).toBe(courses);
+    expect(tourTarget("route")).toBeNull();
+  });
+});
