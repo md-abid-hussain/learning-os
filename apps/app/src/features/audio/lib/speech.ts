@@ -33,11 +33,14 @@ export interface Segment {
 }
 
 const NARRATION_DIRECTION = "Read this aloud as a warm, clear teacher, at an unhurried pace, with natural pauses between paragraphs:";
-const DISCUSSION_DIRECTION = "Read this conversation between two teachers aloud, in a warm, natural voice, at an unhurried pace:";
-
+/**
+ * What one stretch of speech sends. Narration leads with a short direction. A conversation does not: the two-voice model needs
+ * every text part to name its speaker (the adapter sends one part per "Teacher A: …" line), and a direction line before the
+ * first speaker has none, so the whole request was refused with a 400 (MD-510). The voices themselves carry the delivery.
+ */
 export function segmentText(lines: readonly ScriptLine[], mode: AudioMode): string {
-  const body = mode === "discussion" ? lines.map((l) => `${l.speaker}: ${l.text}`).join("\n") : lines.map((l) => l.text).join("\n\n");
-  return `${mode === "discussion" ? DISCUSSION_DIRECTION : NARRATION_DIRECTION}\n\n${body}`;
+  if (mode === "discussion") return lines.map((l) => `${l.speaker}: ${l.text}`).join("\n");
+  return `${NARRATION_DIRECTION}\n\n${lines.map((l) => l.text).join("\n\n")}`;
 }
 
 /** Cut a script into stretches of whole lines that stay under `maxChars` each. A line is never split across two stretches. */

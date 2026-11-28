@@ -27,6 +27,11 @@ export function Component() {
   const [mode, setMode] = useState<AudioMode>("discussion");
   const [length, setLength] = useState<LessonLength>("standard");
   const overviews = useOverviews(units.map((u) => u.pack), mode, length);
+  // Two voices did not work and the overview was made narrated: show that kind, where it now is.
+  const fellBackTo = overviews.fellBack?.packId ?? null;
+  useEffect(() => {
+    if (fellBackTo) setMode("narration");
+  }, [fellBackTo]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [queue, setQueue] = useState<string[]>([]);
   const [deleting, setDeleting] = useState<{ id: string; title: string } | null>(null);
@@ -149,8 +154,24 @@ export function Component() {
                 </span>
                 {error && (
                   <div className="min-w-0 flex-[1_1_100%] pl-[34px]">
-                    {error.cloud ? <CloudUnreachable works="Overviews you already made still play on this device." onRetry={() => void overviews.make(u.pack)} busy={overviews.making !== null} /> : <p role="alert" className="text-small text-danger">{error.message}</p>}
+                    {error.cloud ? (
+                      <CloudUnreachable works="Overviews you already made still play on this device." onRetry={() => void overviews.make(u.pack)} busy={overviews.making !== null} />
+                    ) : (
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                        <p role="alert" className="text-small text-danger">{error.message}</p>
+                        {error.tryNarrated && (
+                          <Button size="sm" variant="outline" onClick={() => setMode("narration")}>
+                            Try narrated
+                          </Button>
+                        )}
+                      </div>
+                    )}
                   </div>
+                )}
+                {overviews.fellBack?.packId === u.pack.id && !making && (
+                  <p role="status" className="min-w-0 flex-[1_1_100%] pl-[34px] text-caption text-ink-2">
+                    Two voices didn't work for this unit, so it is narrated.
+                  </p>
                 )}
                 {isOpen && saved && (
                   <div className="min-w-0 flex-[1_1_100%] border-t border-line pb-0.5 pl-[34px] pt-3">
