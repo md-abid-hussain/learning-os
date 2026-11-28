@@ -7,8 +7,8 @@ import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
 
 const motionHelp: Record<MotionSetting, string> = {
-  full: "Springs, reveals, the route beam and streamed text.",
-  reduced: "Short fades only. No movement, blur or loops.",
+  full: "Short fades, the menu sliding in, and streamed text.",
+  reduced: "Short fades only. No sliding.",
   off: "Everything appears at once.",
 };
 const motionLabel: Record<MotionSetting, string> = { full: "Full", reduced: "Reduced", off: "Off" };

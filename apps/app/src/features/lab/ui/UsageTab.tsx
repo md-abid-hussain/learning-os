@@ -71,11 +71,17 @@ export function UsageTab() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div role="group" aria-label="Period" className="flex gap-2">
+      <div role="group" aria-label="Period" className="inline-flex w-fit rounded-[8px] bg-surface-2 p-0.5">
         {PERIODS.map((p) => (
-          <Button key={p.days} variant={days === p.days ? "default" : "outline"} size="sm" aria-pressed={days === p.days} onClick={() => setDays(p.days)}>
+          <button
+            key={p.days}
+            type="button"
+            aria-pressed={days === p.days}
+            onClick={() => setDays(p.days)}
+            className={cn("h-7 whitespace-nowrap rounded-[6px] px-3 text-small font-medium", days === p.days ? "bg-surface text-ink shadow-[0_1px_2px_rgb(16_17_20/.08)]" : "text-ink-2 hover:text-ink")}
+          >
             {p.label}
-          </Button>
+          </button>
         ))}
       </div>
 
