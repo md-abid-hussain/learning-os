@@ -223,7 +223,7 @@ const TYPE_ALIASES: Record<string, string> = {
 /** One block of any kind: a flow, a chart or a geometry figure has its own safe fixes; every other kind is left to the schema. */
 function tidyBlock(raw: unknown): unknown {
   const named = typeof raw === "object" && raw !== null ? (raw as { type?: unknown }).type : undefined;
-  const alias = typeof named === "string" ? TYPE_ALIASES[named.toLowerCase()] : undefined;
+  const alias = typeof named === "string" && Object.hasOwn(TYPE_ALIASES, named.toLowerCase()) ? TYPE_ALIASES[named.toLowerCase()] : undefined;
   const b = alias ? { ...(raw as Record<string, unknown>), type: alias } : raw;
   const type = alias ?? named;
   return type === "chart" ? tidyChartBlock(b) : type === "geometry" ? tidyGeometryBlock(b) : tidyFlowBlock(b);

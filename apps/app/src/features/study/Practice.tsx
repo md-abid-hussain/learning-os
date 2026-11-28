@@ -179,6 +179,7 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
       if (marked.outcome === "correct") return finish("correct");
       // The same wrong number again is nothing new to count.
       if (lastWrong.current === answerText.trim()) {
+        setWrongNumber(true);
         announce("Not quite.");
         return;
       }

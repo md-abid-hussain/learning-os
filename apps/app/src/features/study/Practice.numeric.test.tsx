@@ -42,5 +42,9 @@ describe("a wrong number", () => {
     expect(await screen.findByText(/Not quite\. Try again, ask for a hint, or show the answer\./)).toBeTruthy();
     fireEvent.change(input, { target: { value: "98765" } });
     expect(screen.queryByText(/Not quite\. Try again/)).toBeNull();
+    // The same wrong number again: the message comes back.
+    fireEvent.change(input, { target: { value: "987654" } });
+    fireEvent.click(screen.getByRole("button", { name: "Check" }));
+    expect(await screen.findByText(/Not quite\. Try again, ask for a hint, or show the answer\./)).toBeTruthy();
   });
 });

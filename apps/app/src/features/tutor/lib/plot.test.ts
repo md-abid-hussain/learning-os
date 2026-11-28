@@ -27,6 +27,12 @@ describe("Plot it", () => {
     expect((tidyFlows({ v: 1, blocks: [{ type: "Flowchart", nodes: [], edges: [] }]}) as { blocks: { type: string }[] }).blocks[0]!.type).toBe("flow");
   });
 
+  it("still refuses a block type that is neither a schema type nor a known alias", () => {
+    for (const type of ["function_plotter", "constructor", "__proto__", "toString"]) {
+      expect(VisualAnswerSchema.safeParse({ v: 1, blocks: [{ type, x: { min: 0, max: 1 }, functions: [{ expr: "x" }] }] }).success, type).toBe(false);
+    }
+  });
+
   it("validates the shear and moment plot the cloud model now returns", () => {
     const now = { v: 1, blocks: [{ type: "plot", title: "Internal Shear Force V and Bending Moment M (L = 6 m, P = 10 kN at x = 3 m)", x: { min: 0, max: 6 }, functions: [{ expr: "5 - 10*step(x - 3)", label: "Shear force V (kN)" }, { expr: "5*x - 10*(x - 3)*step(x - 3)", label: "Bending moment M (kN*m)" }] }] };
     expect(VisualAnswerSchema.safeParse(now).success).toBe(true);
