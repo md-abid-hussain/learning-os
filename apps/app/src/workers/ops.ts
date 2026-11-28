@@ -5,8 +5,9 @@ import { chunkText, htmlToText } from "./text";
 
 /** The BM25 index lives in whichever thread runs the ops (the worker, or the main thread as a fallback). It holds passages, not the learner's own data. */
 const store = new Map<string, Passage>();
-let index: Bm25Index<{ id: string; text: string }> | null = null;
-const built = () => (index ??= new Bm25Index([...store.values()].map((p) => ({ id: p.id, text: p.text }))));
+let index: Bm25Index<{ id: string; text: string; label?: string }> | null = null;
+// The anchor (a concept's title, a heading) is the label: the index counts a word in it twice (MD-511).
+const built = () => (index ??= new Bm25Index([...store.values()].map((p) => ({ id: p.id, text: p.text, ...(p.anchor ? { label: p.anchor } : {}) }))));
 
 export interface SearchInput {
   query: string;

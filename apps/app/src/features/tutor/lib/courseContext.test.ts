@@ -4,7 +4,7 @@ import type { Course, Pack } from "@learning-os/schema";
 import { beforeEach, describe, expect, it } from "vitest";
 import { liveText, splitGeneral } from "@/agent/general";
 import { db } from "@/data/db";
-import { courseOutline, formatOutline, OUTLINE_CHARS } from "./material";
+import { COURSE_CARD_CHARS, courseOutline, formatOutline, loadMaterial } from "./material";
 import { canRunOther, otherRunText, runOtherLabel } from "./otherRun";
 import { buildTurnTask } from "./turn";
 
@@ -49,8 +49,8 @@ describe("the tutor knows its own course (MD-511)", () => {
     expect(await courseOutline("c-sts")).toBe(
       [
         "Course: Software testing strategy (2 units). The learner is on unit 1.",
-        "1. Testing Strategy Goal and Priorities: Project Testing Pyramid; Risk-based priorities",
-        "2. Ports, Adapters, and Contract Checks (not built yet; planned topics): Fake adapters",
+        "Unit 1. Testing Strategy Goal and Priorities: Project Testing Pyramid; Risk-based priorities",
+        "Unit 2. Ports, Adapters, and Contract Checks (not built yet; planned topics): Fake adapters",
       ].join("\n"),
     );
     expect(await courseOutline(null)).toBe("");
@@ -59,10 +59,32 @@ describe("the tutor knows its own course (MD-511)", () => {
   it("falls back to the packs for a course with no syllabus, and keeps the outline within its size", async () => {
     await db.courses.put({ id: "c-seed", title: "Seed", tone: "cloud", unitIndex: 0, unitCount: 1, unitTitle: "", cardsDue: 0, weakConcepts: [], updatedAt: 1 });
     await db.packs.put({ id: "p1", courseId: "c-seed", unitIndex: 1, title: "Only unit", pack: pack("p1", ["A"]), updatedAt: 1 });
-    expect(await courseOutline("c-seed")).toBe("Course: Seed (1 unit).\n1. Only unit: A");
-    const long = formatOutline("Long", [{ title: "U", built: true, concepts: Array.from({ length: 400 }, (_, i) => `Concept ${i}`) }], null, OUTLINE_CHARS.device);
-    expect(long.length).toBe(OUTLINE_CHARS.device);
+    expect(await courseOutline("c-seed")).toBe("Course: Seed (1 unit).\nUnit 1. Only unit: A");
+    const long = formatOutline("Long", [{ title: "U", built: true, concepts: Array.from({ length: 400 }, (_, i) => `Concept ${i}`) }], null, COURSE_CARD_CHARS);
+    expect(long.length).toBe(COURSE_CARD_CHARS);
     expect(long.endsWith("…")).toBe(true);
+  });
+
+  it("reads the sources added to the course and its card, and keeps the card when the thread pins a source", async () => {
+    await db.sources.clear();
+    await db.passages.clear();
+    await db.courses.put({ id: "c-sts", title: "Software testing strategy", tone: "cloud", unitIndex: 1, unitCount: 2, unitTitle: "", cardsDue: 0, weakConcepts: [], updatedAt: 1, course });
+    await db.packs.put({ id: "sts-1", courseId: "c-sts", unitIndex: 1, title: "Testing Strategy Goal and Priorities", pack: pack("sts-1", ["Project Testing Pyramid"]), updatedAt: 1 });
+    await db.sources.bulkPut([
+      { id: "src-in", kind: "url", title: "Martin Fowler on test pyramids", courseId: "c-sts", status: "ready", createdAt: 1 },
+      { id: "src-other", kind: "url", title: "Elsewhere", status: "ready", createdAt: 1 },
+    ] as never);
+    await db.passages.bulkPut([
+      { id: "pin", sourceId: "src-in", ord: 0, text: "The pyramid keeps slow tests few.", tokens: 8 },
+      { id: "pout", sourceId: "src-other", ord: 0, text: "Not this course.", tokens: 4 },
+    ]);
+    const m = await loadMaterial("c-sts");
+    expect([...m.titles.values()]).toEqual(expect.arrayContaining(["Testing Strategy Goal and Priorities", "Martin Fowler on test pyramids", "Course outline"]));
+    expect(m.passages.some((p) => p.id === "pout")).toBe(false);
+    expect(m.card?.text).toContain("Unit 1. Testing Strategy Goal and Priorities: Project Testing Pyramid");
+    expect(m.vocabulary).toEqual(expect.arrayContaining(["Project Testing Pyramid", "Fake adapters", "Ports, Adapters, and Contract Checks"]));
+    const pinned = await loadMaterial("c-sts", ["src-in"]);
+    expect(pinned.passages.map((p) => p.sourceId)).toEqual(["src-in", pinned.card!.sourceId]);
   });
 
   it("sends the outline with a tutor turn, so a question about the course is answered from it", async () => {

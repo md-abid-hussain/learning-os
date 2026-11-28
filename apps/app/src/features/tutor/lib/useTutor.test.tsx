@@ -7,11 +7,13 @@ import { memoryStudyDeps } from "@/features/study/lib/testing";
 const runTask = vi.fn();
 const recordVerdicts = vi.fn();
 const deviceSizedTurn = vi.fn();
+let routePref: "auto" | "device" | "cloud" = "auto";
 let env = { platform: "web", online: true, device: "ready", deviceSpeed: "fast", policyDeviceOnly: false, cloudBudgetExhausted: false };
 vi.mock("@/kernel/runtime", () => ({
   getEnv: () => env,
   runTask: (...a: unknown[]) => runTask(...a),
   runOtherWay: async () => null,
+  useRuntime: () => ({ routePref }),
   trackedKernel: () => ({ canEscalate: () => ({ escalate: false }) }),
 }));
 const search = vi.fn(async () => []);
@@ -24,7 +26,7 @@ vi.mock("./verdictRun", () => ({ recordVerdicts: (...a: unknown[]) => recordVerd
 vi.mock("./replan", async (original) => ({ ...(await original<typeof import("./replan")>()), deviceSizedTurn: (...a: unknown[]) => deviceSizedTurn(...a) }));
 const material = { passages: [] as unknown[], titles: new Map<string, string>(), tokens: 50 };
 const OUTLINE = "Course: Unreal basics (1 unit). 1. Getting started: Editor; Levels";
-vi.mock("./material", () => ({ loadMaterial: async () => material, indexMaterial: async () => {}, pinChoices: async () => [], courseOutline: async () => "Course: Unreal basics (1 unit). 1. Getting started: Editor; Levels", OUTLINE_CHARS: { device: 1200, cloud: 4000 } }));
+vi.mock("./material", () => ({ COURSE_CARD_CHARS: 1600, loadMaterial: async () => material, indexMaterial: async () => {}, pinChoices: async () => [], courseOutline: async () => "Course: Unreal basics (1 unit). 1. Getting started: Editor; Levels" }));
 vi.mock("./summary", async (original) => ({ ...(await original<typeof import("./summary")>()), summaryTask: () => ({}), planSummary: () => null }));
 
 // These tests cover the device path and the verdicts; online turns run on the study agent (one test below).
@@ -130,6 +132,7 @@ describe("useTutor verdicts (hook level)", () => {
     env = { ...env, device: "unavailable" };
     material.tokens = 20_000;
     material.passages = Array.from({ length: 60 }, (_, i) => ({ id: `p${i}`, sourceId: "s", text: "t", tokens: 10 }));
+    material.titles = new Map([["s", "Source"]]);
     runTask.mockResolvedValue(done(REPLY));
     await db.threads.put({ id: "tutor-all", courseId: null, mode: "check", scope: { course: true, sourceIds: [], web: false }, summary: "", messageCount: 0, updatedAt: 1 });
     const hook = renderHook(() => useTutor(null));
@@ -139,6 +142,7 @@ describe("useTutor verdicts (hook level)", () => {
     expect(search).toHaveBeenCalled();
     material.tokens = 50;
     material.passages = [];
+    material.titles = new Map();
     hook.unmount();
   });
 
@@ -258,6 +262,42 @@ describe("useTutor verdicts (hook level)", () => {
     await waitFor(() => expect(runTask).toHaveBeenCalledTimes(1));
     expect(runTask.mock.calls[0]![0].system).toContain("Write your whole answer in German");
     hook.unmount();
+  });
+});
+
+describe("the web switch and Prefer this device (MD-511)", () => {
+  it("starts with the web off when the learner prefers this device, and turns it off when they choose that", async () => {
+    routePref = "device";
+    const first = renderHook(() => useTutor("c-web-1"));
+    await waitFor(() => expect(first.result.current.modeReady).toBe(true));
+    expect(first.result.current.web).toBe(false);
+    first.unmount();
+    routePref = "auto";
+    const second = renderHook(() => useTutor("c-web-2"));
+    await waitFor(() => expect(second.result.current.modeReady).toBe(true));
+    expect(second.result.current.web).toBe(true);
+    routePref = "device";
+    second.rerender();
+    await waitFor(() => expect(second.result.current.web).toBe(false));
+    second.unmount();
+    routePref = "auto";
+  });
+
+  it("answers on a ready device when the cloud allowance is used up, even with the web switch on", async () => {
+    env = { ...env, device: "ready", online: true, cloudBudgetExhausted: true };
+    runTask.mockResolvedValue(done(REPLY, "device"));
+    const hook = renderHook(() => useTutor("c-allowance"));
+    await waitFor(() => expect(hook.result.current.modeReady).toBe(true));
+    expect(hook.result.current.web).toBe(true);
+    await act(async () => hook.result.current.send("How do I solve x + 3 = 7 by subtracting from both sides?"));
+    await settle();
+    // The turn went to the Kernel without Google Search, so the planner could put it on the device, not refuse it.
+    expect(runTask).toHaveBeenCalledTimes(1);
+    expect(runTask.mock.calls[0]![0].searchGrounding).toBeUndefined();
+    expect(hook.result.current.pending).toBeNull();
+    expect(hook.result.current.messages.some((m) => m.role === "tutor")).toBe(true);
+    hook.unmount();
+    env = { ...env, cloudBudgetExhausted: false };
   });
 });
 

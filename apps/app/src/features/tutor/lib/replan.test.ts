@@ -34,4 +34,11 @@ describe("which turns retrieve passages", () => {
     expect(retrievesPassages("retrieve", "guide", false)).toBe(true);
     for (const mode of ["guide", "explain", "quiz"]) expect(retrievesPassages("whole", mode, false)).toBe(false);
   });
+
+  it("takes the cloud's passage count for a whole-course plan that retrieves anyway, not one passage (MD-511)", async () => {
+    const { retrieveCount } = await import("./replan");
+    expect(retrieveCount({ shape: "whole", target: "cloud", passages: 0 })).toBe(12);
+    expect(retrieveCount({ shape: "retrieve", target: "device", passages: 4 })).toBe(4);
+    expect(retrieveCount({ shape: "retrieve", target: "device", passages: 0 })).toBe(6);
+  });
 });

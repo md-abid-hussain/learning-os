@@ -23,7 +23,7 @@ import { dedupeCitations, stripCitationMarks } from "@/features/library/lib/ask"
 import { MicButton } from "@/features/voice/MicButton";
 import { cloudDidNotAnswer } from "@/kernel/fallbackNote";
 import { useAnnounceStream } from "@/kernel/live";
-import { useRuntime } from "@/kernel/runtime";
+import { canRunOtherWay, useRuntime } from "@/kernel/runtime";
 import { detectLanguage, langAttrs } from "@/lib/language";
 import { useMotion } from "@/lib/motion";
 import { useTitle } from "@/lib/useTitle";
@@ -274,6 +274,9 @@ function TutorMessage({ message, titles, tutor }: { message: StoredMessage; titl
   const { device, online } = useRuntime();
   // Where the second answer ran, from its own trace (MD-511): the Kernel falls back to the cloud when the device has no model.
   const otherText = otherRunText(asked, other?.trace?.target);
+  // Offered only when it can run there now: the device model ready and the prompt within what it holds, or the cloud in reach;
+  // and only for an answer from this visit (the Kernel remembers the task to re-run).
+  const offerOther = Boolean(message.taskId) && canRunOther(answered, device, online) && canRunOtherWay({ taskId: message.taskId!, target: answered });
   // The second answer streams in, so it is not a live region; its start and end are spoken once.
   useAnnounceStream(other?.running === true, `${runOtherLabel(answered).replace(/^Run/, "Running it")}.`, "The second answer is ready.");
 
@@ -373,8 +376,8 @@ function TutorMessage({ message, titles, tutor }: { message: StoredMessage; titl
             </DropdownMenu.Content>
           </DropdownMenu.Portal>
         </DropdownMenu.Root>
-        {!agent && message.trace && (canRunOther(answered, device, online) || other) && (
-          <SmallButton disabled={!message.taskId || other?.running || !canRunOther(answered, device, online)} onClick={() => void rerun()} title={message.taskId ? undefined : "Only answers from this visit can be run again"}>
+        {!agent && message.trace && (offerOther || other) && (
+          <SmallButton disabled={other?.running || !offerOther} onClick={() => void rerun()}>
             {other?.running ? "Running" : runOtherLabel(answered)}
           </SmallButton>
         )}

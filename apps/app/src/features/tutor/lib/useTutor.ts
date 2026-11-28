@@ -12,17 +12,18 @@ import type { LiveStep } from "@/agent/live";
 import { languageName } from "@/lib/language";
 import { saveSearchEntry } from "@/components/SearchSuggestions";
 import { db } from "@/data/db";
-import { ASK_PASSAGES, labelPassages, readCitations, type Sent } from "@/features/library/lib/ask";
+import { labelPassages, readCitations, type Sent } from "@/features/library/lib/ask";
 import { rerankingRetriever } from "@/features/library/lib/retriever";
 import { loadStudyState } from "@/features/study/lib/learner";
 import { packKeyFor } from "@/features/study/lib/store";
 import { useStudyDeps, useUid } from "@/features/study/lib/useStudyDeps";
-import { getEnv, runOtherWay, runTask, trackedKernel } from "@/kernel/runtime";
-import { courseOutline, indexMaterial, loadMaterial, OUTLINE_CHARS, pinChoices } from "./material";
+import { getEnv, runOtherWay, runTask, trackedKernel, useRuntime } from "@/kernel/runtime";
+import { courseOutline, indexMaterial, loadMaterial, pinChoices } from "./material";
+import { retrieveForTurn } from "./retrieve";
 import { splitGeneral } from "@/agent/general";
 import { buildTurnTask, cannotRunReason, MODE_INFO, planTurn, recentHistory, visualTask, VisualAnswerSchema, type VisualKind } from "./turn";
 import { contextFor, DEVICE_COULD_NOT, isBadReply, isEcho } from "./echo";
-import { deviceSizedTurn, ranWholeOnDevice, retrievesPassages } from "./replan";
+import { deviceSizedTurn, ranWholeOnDevice, retrieveCount, retrievesPassages } from "./replan";
 import { detectConfidently } from "@/lib/language";
 import { cleanSummary, planSummary, summaryKey, summaryTask, uncovered } from "./summary";
 import { voidEvents } from "@/features/study/lib/learner";
@@ -63,7 +64,9 @@ export function useTutor(courseId: string | null) {
   const [pending, setPending] = useState<Pending | null>(null);
   // Answer first by default (C9), and the web on "auto": the agent searches it when the course does not cover the question (C4).
   const [mode, setModeState] = useState<TutorMode>("explain");
-  const [web, setWeb] = useState(true);
+  // The web needs the cloud: with "Prefer this device" chosen it starts off (MD-511); the learner can still turn it on.
+  const { routePref } = useRuntime();
+  const [web, setWeb] = useState(() => routePref !== "device");
   /** What the last Quiz me / Check my work answer wrote to the learner's progress, shown under that message. */
   const [recorded, setRecorded] = useState<{ messageId: string; items: Noted[] } | null>(null);
   const abort = useRef<AbortController | null>(null);
@@ -108,6 +111,16 @@ export function useTutor(courseId: string | null) {
     setWeb(on);
     void saveThread({ scope: { course: true, sourceIds: pinned, web: on } });
   };
+  // Choosing "Prefer this device" turns the web off, once, at the moment it is chosen.
+  const lastPref = useRef(routePref);
+  useEffect(() => {
+    // Saved only into a thread that exists: no empty thread row is written for a Tutor nobody has asked yet.
+    if (routePref === "device" && lastPref.current !== "device" && web) {
+      if (thread) toggleWeb(false);
+      else setWeb(false);
+    }
+    lastPref.current = routePref;
+  }, [routePref]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** "Not right? Undo": take one automatic mark back (and the card a miss made) and show that it is undone. */
   const undo = async (index: number): Promise<boolean> => {
@@ -181,7 +194,7 @@ export function useTutor(courseId: string | null) {
             .filter(Boolean)
             .join("\n");
           setPending({ phase: "answering", target: "cloud", text: "", sources: 0, steps: [] });
-          const outline = await courseOutline(courseId, OUTLINE_CHARS.cloud);
+          const outline = await courseOutline(courseId);
           const answer = await runStudyAgent({
             question,
             surface: "tutor",
@@ -225,36 +238,43 @@ export function useTutor(courseId: string | null) {
           afterAnswer(messageId, reply);
           return;
         }
+        // The web needs the cloud: offline, or with the daily allowance used up, this turn runs without it so the device can
+        // answer (MD-511). With it, the plan wanted grounding, the cloud was refused, and a ready device never ran.
+        const runEnv = getEnv();
+        const webNow = web && runEnv.online && !runEnv.cloudBudgetExhausted;
         // Nothing to run it on (offline with no on-device model, say): say so now, before any reading or retrieval.
-        const early = cannotRunReason(planTurn({ env: getEnv(), mode: turnMode, web, question, scopeTokens: 0, passageCount: 0, threadTokens: 0, language }), getEnv(), language);
+        const early = cannotRunReason(planTurn({ env: runEnv, mode: turnMode, web: webNow, question, scopeTokens: 0, passageCount: 0, threadTokens: 0, language }), getEnv(), language);
         if (early) return setPending({ phase: "failed", reason: early });
         const material = await loadMaterial(courseId, pinned);
         await indexMaterial(material);
         const plan = planTurn({
           env: getEnv(),
           mode: turnMode,
-          web,
+          web: webNow,
           question,
           scopeTokens: material.tokens,
           passageCount: material.passages.length,
           // What the device would carry: the summary and the messages it does not cover, not the whole thread.
           threadTokens: Math.ceil(uncovered(history, covered).reduce((n, m) => n + m.text.length, 0) / 4),
           summaryTokens: Math.ceil(summary.length / 4),
+          // A device turn carries the last two exchanges and the course card: the planner counts both (MD-511).
+          recentTokens: Math.ceil(recentHistory(history, 2).reduce((n, m) => n + Math.min(m.text.length, 1200), 0) / 4),
+          cardTokens: material.card?.tokens ?? 0,
           language,
         });
+        const device = plan.target === "device";
+        // The question and its expansion in the course's words, merged by rank, then one rerank (MD-511).
+        const retriever = rerankingRetriever(trackedKernel(), material.vocabulary);
         // Whole course for a cloud turn that can take it (no ranking, more accurate for broad questions); a few retrieved passages otherwise.
         let chosen = material.passages;
-        const retrieved = retrievesPassages(plan.shape, turnMode, web);
-        if (retrieved) {
-          const ids = [...material.titles.keys()];
-          const hits = await rerankingRetriever(trackedKernel()).search(question, { k: Math.max(plan.passages, 1) || ASK_PASSAGES, scope: { sourceIds: ids }, signal: controller.signal });
-          chosen = hits.map((h) => h.passage);
-        } else chosen = material.passages.slice(0, 200);
+        const retrieved = retrievesPassages(plan.shape, turnMode, webNow);
+        // A whole-course plan that still retrieves (web on, Check my work) plans no passage count: it takes the cloud's, not one.
+        if (retrieved) chosen = await retrieveForTurn({ question, material, k: retrieveCount(plan), retriever, signal: controller.signal });
+        else chosen = material.passages.slice(0, 200);
         let sent: Sent[] = labelPassages(chosen, new Map([...material.titles].map(([id, title]) => [id, { id, title }])));
         const weak = turnMode === "quiz" ? await weakTitles(courseId, deps, uid) : [];
-        // The course's own outline, so "what is this course about" is answered from it and not from whatever a search returned.
-        const outline = await courseOutline(courseId, plan.target === "device" ? OUTLINE_CHARS.device : OUTLINE_CHARS.cloud);
-        const deviceOutline = outline.length > OUTLINE_CHARS.device ? await courseOutline(courseId, OUTLINE_CHARS.device) : outline;
+        // The course card, in every prompt: "what is this course about" is answered from it, not from whatever a search returned.
+        const outline = material.card?.text ?? "";
         const task = buildTurnTask({
           mode: turnMode,
           question,
@@ -263,9 +283,11 @@ export function useTutor(courseId: string | null) {
           sent,
           history: recentHistory(history, plan.target === "cloud" ? 8 : 2).map((m) => ({ role: m.role, text: m.text })),
           weak,
-          web,
-          summary,
+          web: webNow,
+          // The planner drops the summary from a device turn that would not fit with it.
+          summary: device && !plan.includeSummary ? "" : summary,
           language,
+          ...(device ? { sizing: "device" as const } : {}),
         });
         setPending({ phase: "answering", target: plan.target ?? "cloud", text: "", sources: sent.length });
         const onChunk = (chunk: string) => setPending((p) => (p?.phase === "answering" ? { ...p, text: p.text + chunk } : p));
@@ -277,12 +299,11 @@ export function useTutor(courseId: string | null) {
         }
         // The whole course went to the cloud, which could not take it, and the device answered with it: if that answer is unusable, ask the device again with a prompt it can hold (no cloud retry: the cloud already failed).
         if (ranWholeOnDevice(retrieved ? "retrieve" : "whole", result.trace.target) && isBadReply(result.text, question, contextFor(result.text, sent))) {
-          const ids = [...material.titles.keys()];
           const smaller = await deviceSizedTurn({
-            turn: { mode: turnMode, question, courseTitle: course?.title ?? null, outline: deviceOutline, weak, web, summary, language },
+            turn: { mode: turnMode, question, courseTitle: course?.title ?? null, outline, weak, web: webNow, summary, language },
             history: history.map((m) => ({ role: m.role, text: m.text })),
             titles: material.titles,
-            search: async (q, k) => (await rerankingRetriever(trackedKernel()).search(q, { k, scope: { sourceIds: ids }, signal: controller.signal })).map((h) => h.passage),
+            search: (q, k) => retrieveForTurn({ question: q, material, k, retriever, signal: controller.signal }),
           });
           setPending({ phase: "answering", target: "device", text: "", sources: smaller.sent.length });
           try {
@@ -317,10 +338,10 @@ export function useTutor(courseId: string | null) {
         }
         const marked = splitGeneral(result.text);
         const checked = readCitations(marked.text, sent);
-        const citations = web && (result.groundingSources?.length ?? 0) > 0 ? [...checked.citations.map(({ passageId, sourceId, quote }) => ({ passageId, sourceId, quote })), ...webCitations(result.groundingSources ?? [])] : checked.citations.map(({ passageId, sourceId, quote }) => ({ passageId, sourceId, quote }));
+        const citations = webNow && (result.groundingSources?.length ?? 0) > 0 ? [...checked.citations.map(({ passageId, sourceId, quote }) => ({ passageId, sourceId, quote })), ...webCitations(result.groundingSources ?? [])] : checked.citations.map(({ passageId, sourceId, quote }) => ({ passageId, sourceId, quote }));
         const t = result.trace;
         const messageId = newId("m");
-        if (web) await saveSearchEntry(messageId, result.searchEntryPoint);
+        if (webNow) await saveSearchEntry(messageId, result.searchEntryPoint);
         await db.messages.put({
           id: messageId,
           threadId,
@@ -329,7 +350,7 @@ export function useTutor(courseId: string | null) {
           text: checked.text,
           blocks: [],
           citations,
-          partlyUnverified: web ? undefined : checked.partlyUnverified || undefined,
+          partlyUnverified: webNow ? undefined : checked.partlyUnverified || undefined,
           ...(marked.general ? { offMaterial: true } : {}),
           trace: { target: t.target, reason: t.reason, passageCount: sent.length, sourceTitles: [...new Set(sent.map((s) => s.source.title))].slice(0, 10), latencyMs: t.latencyMs },
           createdAt: Date.now(),
