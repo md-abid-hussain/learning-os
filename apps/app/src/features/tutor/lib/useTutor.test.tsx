@@ -282,6 +282,23 @@ describe("the web switch and Prefer this device (MD-511)", () => {
     second.unmount();
     routePref = "auto";
   });
+
+  it("answers on a ready device when the cloud allowance is used up, even with the web switch on", async () => {
+    env = { ...env, device: "ready", online: true, cloudBudgetExhausted: true };
+    runTask.mockResolvedValue(done(REPLY, "device"));
+    const hook = renderHook(() => useTutor("c-allowance"));
+    await waitFor(() => expect(hook.result.current.modeReady).toBe(true));
+    expect(hook.result.current.web).toBe(true);
+    await act(async () => hook.result.current.send("How do I solve x + 3 = 7 by subtracting from both sides?"));
+    await settle();
+    // The turn went to the Kernel without Google Search, so the planner could put it on the device, not refuse it.
+    expect(runTask).toHaveBeenCalledTimes(1);
+    expect(runTask.mock.calls[0]![0].searchGrounding).toBeUndefined();
+    expect(hook.result.current.pending).toBeNull();
+    expect(hook.result.current.messages.some((m) => m.role === "tutor")).toBe(true);
+    hook.unmount();
+    env = { ...env, cloudBudgetExhausted: false };
+  });
 });
 
 describe("useTutor on the study agent", () => {

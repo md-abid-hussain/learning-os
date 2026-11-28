@@ -1,5 +1,5 @@
 import type { ThreadSurface } from "@learning-os/schema";
-import { trackedKernel } from "@/kernel/runtime";
+import { getEnv, trackedKernel } from "@/kernel/runtime";
 import { answerOnDevice, deviceAnswerNow } from "./device";
 import { appendMessage, createThread, threadMessages } from "./history";
 import { endRun, startRun, updateRun } from "./live";
@@ -56,7 +56,9 @@ export async function askAgent(o: AskOptions): Promise<Asked> {
         answer.status === "done"
           ? answer.text
           : answer.status === "nothing"
-            ? "Nothing in your units or sources on this device matches that. Online, I can search the web for it."
+            ? getEnv().cloudBudgetExhausted && getEnv().online
+              ? "Nothing in your units or sources on this device matches that, and cloud answers are paused for today."
+              : "Nothing in your units or sources on this device matches that. Online, I can search the web for it."
             : answer.status === "unavailable"
               ? answer.why === "allowance"
                 ? "Cloud answers are paused for today, and this browser has no on-device model to answer with."

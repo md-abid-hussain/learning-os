@@ -114,7 +114,11 @@ export function useTutor(courseId: string | null) {
   // Choosing "Prefer this device" turns the web off, once, at the moment it is chosen.
   const lastPref = useRef(routePref);
   useEffect(() => {
-    if (routePref === "device" && lastPref.current !== "device" && web) toggleWeb(false);
+    // Saved only into a thread that exists: no empty thread row is written for a Tutor nobody has asked yet.
+    if (routePref === "device" && lastPref.current !== "device" && web) {
+      if (thread) toggleWeb(false);
+      else setWeb(false);
+    }
     lastPref.current = routePref;
   }, [routePref]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -234,15 +238,19 @@ export function useTutor(courseId: string | null) {
           afterAnswer(messageId, reply);
           return;
         }
+        // The web needs the cloud: offline, or with the daily allowance used up, this turn runs without it so the device can
+        // answer (MD-511). With it, the plan wanted grounding, the cloud was refused, and a ready device never ran.
+        const runEnv = getEnv();
+        const webNow = web && runEnv.online && !runEnv.cloudBudgetExhausted;
         // Nothing to run it on (offline with no on-device model, say): say so now, before any reading or retrieval.
-        const early = cannotRunReason(planTurn({ env: getEnv(), mode: turnMode, web, question, scopeTokens: 0, passageCount: 0, threadTokens: 0, language }), getEnv(), language);
+        const early = cannotRunReason(planTurn({ env: runEnv, mode: turnMode, web: webNow, question, scopeTokens: 0, passageCount: 0, threadTokens: 0, language }), getEnv(), language);
         if (early) return setPending({ phase: "failed", reason: early });
         const material = await loadMaterial(courseId, pinned);
         await indexMaterial(material);
         const plan = planTurn({
           env: getEnv(),
           mode: turnMode,
-          web,
+          web: webNow,
           question,
           scopeTokens: material.tokens,
           passageCount: material.passages.length,
@@ -259,7 +267,7 @@ export function useTutor(courseId: string | null) {
         const retriever = rerankingRetriever(trackedKernel(), material.vocabulary);
         // Whole course for a cloud turn that can take it (no ranking, more accurate for broad questions); a few retrieved passages otherwise.
         let chosen = material.passages;
-        const retrieved = retrievesPassages(plan.shape, turnMode, web);
+        const retrieved = retrievesPassages(plan.shape, turnMode, webNow);
         // A whole-course plan that still retrieves (web on, Check my work) plans no passage count: it takes the cloud's, not one.
         if (retrieved) chosen = await retrieveForTurn({ question, material, k: retrieveCount(plan), retriever, signal: controller.signal });
         else chosen = material.passages.slice(0, 200);
@@ -275,7 +283,7 @@ export function useTutor(courseId: string | null) {
           sent,
           history: recentHistory(history, plan.target === "cloud" ? 8 : 2).map((m) => ({ role: m.role, text: m.text })),
           weak,
-          web,
+          web: webNow,
           // The planner drops the summary from a device turn that would not fit with it.
           summary: device && !plan.includeSummary ? "" : summary,
           language,
@@ -292,7 +300,7 @@ export function useTutor(courseId: string | null) {
         // The whole course went to the cloud, which could not take it, and the device answered with it: if that answer is unusable, ask the device again with a prompt it can hold (no cloud retry: the cloud already failed).
         if (ranWholeOnDevice(retrieved ? "retrieve" : "whole", result.trace.target) && isBadReply(result.text, question, contextFor(result.text, sent))) {
           const smaller = await deviceSizedTurn({
-            turn: { mode: turnMode, question, courseTitle: course?.title ?? null, outline, weak, web, summary, language },
+            turn: { mode: turnMode, question, courseTitle: course?.title ?? null, outline, weak, web: webNow, summary, language },
             history: history.map((m) => ({ role: m.role, text: m.text })),
             titles: material.titles,
             search: (q, k) => retrieveForTurn({ question: q, material, k, retriever, signal: controller.signal }),
@@ -330,10 +338,10 @@ export function useTutor(courseId: string | null) {
         }
         const marked = splitGeneral(result.text);
         const checked = readCitations(marked.text, sent);
-        const citations = web && (result.groundingSources?.length ?? 0) > 0 ? [...checked.citations.map(({ passageId, sourceId, quote }) => ({ passageId, sourceId, quote })), ...webCitations(result.groundingSources ?? [])] : checked.citations.map(({ passageId, sourceId, quote }) => ({ passageId, sourceId, quote }));
+        const citations = webNow && (result.groundingSources?.length ?? 0) > 0 ? [...checked.citations.map(({ passageId, sourceId, quote }) => ({ passageId, sourceId, quote })), ...webCitations(result.groundingSources ?? [])] : checked.citations.map(({ passageId, sourceId, quote }) => ({ passageId, sourceId, quote }));
         const t = result.trace;
         const messageId = newId("m");
-        if (web) await saveSearchEntry(messageId, result.searchEntryPoint);
+        if (webNow) await saveSearchEntry(messageId, result.searchEntryPoint);
         await db.messages.put({
           id: messageId,
           threadId,
@@ -342,7 +350,7 @@ export function useTutor(courseId: string | null) {
           text: checked.text,
           blocks: [],
           citations,
-          partlyUnverified: web ? undefined : checked.partlyUnverified || undefined,
+          partlyUnverified: webNow ? undefined : checked.partlyUnverified || undefined,
           ...(marked.general ? { offMaterial: true } : {}),
           trace: { target: t.target, reason: t.reason, passageCount: sent.length, sourceTitles: [...new Set(sent.map((s) => s.source.title))].slice(0, 10), latencyMs: t.latencyMs },
           createdAt: Date.now(),
