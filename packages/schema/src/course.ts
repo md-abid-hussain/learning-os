@@ -69,12 +69,20 @@ export const UnitSchema = z.strictObject({
 });
 export type Unit = z.infer<typeof UnitSchema>;
 
+/**
+ * Where units build. Units always build in the cloud, once (the Kernel still runs each step where its policy says), so every
+ * stored value reads as "cloud". "device" and "mix" are kept only so courses saved before stay readable: nothing ever honoured
+ * them, and the device pack builder they pointed at was never wired to a screen (removed, MD-502 audit).
+ */
 export const BUILD_WHERE = ["cloud", "device", "mix"] as const;
 /** Course kinds the learner can pick; each maps onto subject profiles (`features/course/lib/build.ts`). */
 export const COURSE_KINDS = ["concepts", "coding", "maths-science", "languages", "hands-on"] as const;
 export type CourseKind = (typeof COURSE_KINDS)[number];
 export const BuildPrefsSchema = z.strictObject({
-  where: z.enum(BUILD_WHERE).default("mix"),
+  where: z
+    .enum(BUILD_WHERE)
+    .default("cloud")
+    .transform((): "cloud" => "cloud"),
   /** Build each unit as soon as the outline is approved. */
   auto: z.boolean().default(true),
   /** Add web sources to each unit (the user's switch). */
@@ -106,7 +114,7 @@ export const CourseSchema = z
     exams: z.array(z.strictObject({ unitIds: z.array(EntityId).min(1).max(COURSE_LIMITS.units), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), label: z.string().max(80).optional() })).max(COURSE_LIMITS.exams).default([]),
     /** A `flow` visual block of units and prerequisites. */
     roadmap: VisualBlockSchema.optional(),
-    buildPrefs: BuildPrefsSchema.default({ where: "mix", auto: true, enrichWithWeb: false }),
+    buildPrefs: BuildPrefsSchema.default({ where: "cloud", auto: true, enrichWithWeb: false }),
     createdFromSourceId: EntityId.optional(),
     createdAt: Millis,
     updatedAt: Millis,

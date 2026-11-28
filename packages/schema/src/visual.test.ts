@@ -288,7 +288,14 @@ describe("course, thread, message, job and citation records", () => {
   it("fills course defaults", () => {
     const c = CourseSchema.parse(course());
     expect(c.units[0]).toMatchObject({ status: "outline", topics: [] });
-    expect(c.buildPrefs).toEqual({ where: "mix", auto: true, enrichWithWeb: false });
+    expect(c.buildPrefs).toEqual({ where: "cloud", auto: true, enrichWithWeb: false });
+  });
+
+  it("reads every stored build location as the cloud, where units really build", () => {
+    for (const where of ["cloud", "device", "mix"] as const) {
+      expect(CourseSchema.parse({ ...course(), buildPrefs: { where, auto: true, enrichWithWeb: false } }).buildPrefs.where).toBe("cloud");
+    }
+    expect(CourseSchema.parse({ ...course(), buildPrefs: { auto: false, enrichWithWeb: false } }).buildPrefs.where).toBe("cloud");
   });
 
   it("rejects duplicate units, exams on unknown units, a non-flow roadmap and too many units", () => {
