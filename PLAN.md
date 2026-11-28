@@ -210,15 +210,16 @@ Results are published in the README as charts. This is the unit-economics proof 
 
 ```
 learning-os/
-  packages/kernel/         # scheduler, routing policy, job queue, traces, cost model (unit-tested)
+  apps/app/                # React + Vite PWA: the learner app, classroom and console (roles)
+  apps/extension/          # Chrome MV3 extension: capture, summarize and ask on the device
+  packages/kernel/         # routing policy, inference modes, job queue, traces, cost model (unit-tested)
   packages/schema/         # Zod schemas + types for packs, roles, study events
   packages/learner-model/  # mastery, spaced repetition, aggregation
-  packages/ui/             # shared design system
-  apps/web/                # React + Vite PWA: learner app + console (roles)
-  apps/extension/          # Chrome MV3 "Learn anywhere"
-  apps/android/            # Kotlin + Compose learner app
-  prompts/                 # source of truth → synced to Remote Config / server templates
-  lab/                     # corpus + benchmark runner
+  packages/pack-builder/   # builds a unit's Learning Pack in the cloud
+  packages/jobs/           # background job runtime (builds that survive reloads)
+  packages/retrieval/      # search over a course's passages
+  prompts/                 # versioned prompt files
+  tests/rules/             # Firestore security rules tests (emulator)
   firebase.json, firestore.rules, firestore.indexes.json, remoteconfig.template.json
   LICENSE (Apache-2.0), README.md
 ```

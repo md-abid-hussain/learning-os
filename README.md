@@ -1,4 +1,14 @@
+<p align="center">
+  <img src="docs/images/hero.png" alt="Learning OS: any course, built once, tutored on your device. A tutor answer marked 'Answered on device, Gemma 4 in Chrome, 2.0 s' with no internet." width="100%">
+</p>
+
 # Learning OS
+
+![Licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-121316?style=flat-square)
+![Firebase AI Logic](https://img.shields.io/badge/Firebase_AI_Logic-hybrid_inference-121316?style=flat-square)
+![Gemma 4 on device](https://img.shields.io/badge/Gemma_4-on_device-3CCFB2?style=flat-square)
+![Gemini in the cloud](https://img.shields.io/badge/Gemini-in_the_cloud-A3A2FF?style=flat-square)
+![Web and Chrome extension](https://img.shields.io/badge/platform-Web_%2B_Chrome_extension-121316?style=flat-square)
 
 A learning workspace for any subject and level. The cloud turns each piece of course material into a study pack once. Capable devices then tutor for free and offline; other devices use the cloud automatically.
 
@@ -6,8 +16,21 @@ AI cost grows mainly with the amount of content, not the number of students.
 
 Built for the #BuildHybridAI 2026 hackathon (Web/Chrome) on Firebase AI Logic hybrid inference: Gemma 4 in Chrome on the device, Gemini in the cloud.
 
-- **Try it:** https://learning-os-ai.web.app in desktop Chrome. Continue as a guest; no account needed. Judges: the [5-minute tour](docs/JUDGES.md).
-- **Demo video (under 3 minutes):** _link added at submission_
+- **Demo video (2:50):** _link added at submission_
+- **Run it:** `pnpm install` then `pnpm dev`, in desktop Chrome ([setup](docs/SETUP.md)). Judges: the [5-minute tour](docs/JUDGES.md).
+
+<table>
+  <tr>
+    <td><img src="apps/app/public/landing/new-course-dark.webp" alt="New course: describe what you need to learn"></td>
+    <td><img src="apps/app/public/landing/lesson-dark.webp" alt="A lesson with depths, worked examples and formulas"></td>
+    <td><img src="apps/app/public/landing/practice-dark.webp" alt="Practice with grading and hints"></td>
+  </tr>
+  <tr>
+    <td align="center">Plan a course from one sentence</td>
+    <td align="center">Lessons at three depths</td>
+    <td align="center">Practice with hints and checks</td>
+  </tr>
+</table>
 
 ## What it does
 
@@ -43,7 +66,7 @@ Checks: `pnpm test`, `pnpm typecheck`, `pnpm build`, `pnpm run test:rules` (Fire
 | [Setup](docs/SETUP.md) | Firebase project, environment, Chrome flags, extension, emulators |
 | [Features](docs/FEATURES.md) | Everything the app and extension do |
 | [How it works](docs/HOW-IT-WORKS.md) | The Kernel, inference modes, fallbacks, measured numbers, limits |
-| [Judges' tour](docs/JUDGES.md) | Five minutes through hybrid inference in the hosted app |
+| [Judges' tour](docs/JUDGES.md) | Five minutes through hybrid inference |
 | [Hackathon notes](docs/HACKATHON.md) | Rules checklist, what was built when, third-party code and tools |
 | [Architecture](docs/README.md) | System design, decision records, design system, testing strategy |
 
