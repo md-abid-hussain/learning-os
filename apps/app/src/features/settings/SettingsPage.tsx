@@ -79,6 +79,14 @@ export function Component() {
         />
       </section>
 
+      <section aria-labelledby="dc-h" className="flex flex-col gap-2">
+        <h2 id="dc-h" className="text-[20px] font-semibold">Device and cloud</h2>
+        <p className="text-ink-2">Where your AI ran and how fast, the same prompt both ways, a benchmark, and whether this device can tutor offline.</p>
+        <Link to="/settings/device" className="inline-flex h-10 w-fit items-center rounded-full border border-line px-4 text-small font-medium hover:bg-surface-2">
+          Open device and cloud
+        </Link>
+      </section>
+
       <section aria-labelledby="acct-h" className="flex flex-col gap-2">
         <h2 id="acct-h" className="text-[20px] font-semibold">Account</h2>
         <p className="text-ink-2">

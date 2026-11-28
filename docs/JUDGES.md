@@ -20,7 +20,7 @@ The on-device half needs a laptop or desktop with Chrome 158 or later, about 3 G
    | `decisions-api` | Default |
 
 2. Restart Chrome (the **Relaunch** button at the bottom of the flags page).
-3. Open the app, then **Lab** (in the left rail; on a phone, in the account menu at the top right), then its **Device** tab. Choose **Set up offline tutoring**: the model downloads once (a few gigabytes; keep the tab open until it says ready).
+3. Open the app, then **Settings** (in the account menu at the top right), then **Device and cloud**, then its **Device** tab. Choose **Set up offline tutoring**: the model downloads once (a few gigabytes; keep the tab open until it says ready).
 4. Optional, for speed: start Chrome with the switch `--disable-features=OnDeviceModelForceCpuBackend` so the model uses the GPU.
 
 When the top-bar control says the device is ready, step 3 and the offline step below run on your machine.
@@ -29,11 +29,11 @@ When the top-bar control says the device is ready, step 3 and the offline step b
 
 ## The tour
 
-The first on-device answer after opening the app can take 10 to 20 seconds while the model warms up (the top-bar chip counts up while it works); later answers are faster. Lab, Device shows the typical first word on your machine and, separately, the first answer after opening the app. Open the course **Linear equations** for the steps below that need a course.
+The first on-device answer after opening the app can take 10 to 20 seconds while the model warms up (the top-bar chip counts up while it works); later answers are faster. Settings, Device and cloud, Device shows the typical first word on your machine and, separately, the first answer after opening the app. Open the course **Linear equations** for the steps below that need a course.
 
 **1. Home and the route control (30 s).** Open the app. A guest workspace opens with three built courses (Gettysburg Address, Linear equations, Software testing strategy) in the left rail. In the top bar, the route control shows the current state (device ready, cloud, or offline). Open it: **Device and cloud** shows the device status, today's cloud allowance, a preference (Automatic, Prefer this device, Prefer the cloud) and the last calls.
 
-**2. Lab, Compare (90 s).** Open **Lab, Compare**, keep the default prompt and press **Run both ways**. The same prompt runs on this device and then in the cloud. Each side shows its answer, a chip saying where it ran and why, and a table with first word, whole answer and tokens per second. This is the Kernel using different inference modes for one task.
+**2. Device and cloud, Compare (90 s).** Open **Settings, Device and cloud, Compare**, keep the default prompt and press **Run both ways**. The same prompt runs on this device and then in the cloud. Each side shows its answer, a chip saying where it ran and why, and a table with first word, whole answer and tokens per second. This is the Kernel using different inference modes for one task.
 
 **3. The route chip in real use (60 s).** Open the course **Tutor** (Ask) and ask a question about the sample course. The tutor starts in **Guide me**, which asks you a question back and gives hints; choose **Explain** for a direct answer. The answer streams with a chip showing where it ran and a one-line reason (hover or focus the chip). Ask a second question: the chip can differ between two messages in the same chat when something changes between them (the device is busy, you set a preference in the route control, or you turn on **Web**).
 
@@ -47,7 +47,7 @@ The first on-device answer after opening the app can take 10 to 20 seconds while
 
 - Every result says where it ran and why; nothing runs on a path you cannot see.
 - The Kernel, not each screen, makes the decision. The policy in step 6 changes behaviour on every screen at once.
-- The speed numbers are in the README with their method. Lab, Benchmark reruns a fixed set of marking, explaining, hint and search tasks on both paths if you want your own numbers (it takes a few minutes and uses the cloud).
+- The speed numbers are in the README with their method. Settings, Device and cloud, Benchmark reruns a fixed set of marking, explaining, hint and search tasks on both paths if you want your own numbers (it takes a few minutes and uses the cloud).
 
 ## If something does not work
 
@@ -55,5 +55,5 @@ The first on-device answer after opening the app can take 10 to 20 seconds while
 - The cloud does not answer in the tutor, Learn, Practice marking or hints, or Teach-back (blocked, or no first word within about 20 seconds): with the device model ready, the screen says the cloud did not answer and the device answers instead, with a Device chip. Work only the cloud can do shows its error.
 - Sign-in: guests need nothing. To keep work across devices, sign in with Google or an email link from **Account**.
 - The on-device model cannot start or is busy with another window (for example two tabs asking at once): the app retries once and, where the task may leave the device, the cloud answers and the route sheet says why; in a device-only class, or offline, it says the model could not start and to try again, and nothing goes to the cloud.
-- The device arm says it was skipped: the model is not ready; see Lab, Device.
+- The device arm says it was skipped: the model is not ready; see Settings, Device and cloud, Device.
 - On-device answers are in English only; other languages go to the cloud and the app says so.

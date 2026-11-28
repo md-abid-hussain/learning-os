@@ -58,8 +58,8 @@ export function RouteSheet() {
         )}
       </Section>
 
-      <Link to="/lab" className="-mt-1 inline-flex h-10 items-center self-start rounded-full border border-line px-4 text-small font-medium hover:bg-surface-2">
-        Open the Lab
+      <Link to="/settings/device" className="-mt-1 inline-flex h-10 items-center self-start rounded-full border border-line px-4 text-small font-medium hover:bg-surface-2">
+        Open device and cloud
       </Link>
 
       <Section title="Preference">
