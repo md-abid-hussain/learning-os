@@ -5,18 +5,18 @@
  */
 
 export const STEPS = [
-  { title: "Paste your syllabus", body: "Paste it, or just say what you need to learn. Learning OS reads it and plans the course." },
-  { title: "Get a course", body: "Lessons, cards and practice built from your material. The cloud builds the course once." },
+  { title: "Paste your syllabus", body: "Paste it, or say what you need to learn. Learning OS reads it and plans the course." },
+  { title: "Get a course", body: "Lessons, cards and practice from your material. The cloud builds the course once." },
   { title: "Study with a tutor", body: "Ask anything. Answers come from your sources, on your device when it can and in the cloud when it can't." },
 ] as const;
 
 export const FEATURES = [
   { title: "A tutor that cites", body: "Answers point back to your own material, so you can check them." },
-  { title: "Drawn answers", body: "Diagrams, flows and worked steps appear in the answer when a picture explains it faster." },
+  { title: "Drawn answers", body: "Diagrams, flows and worked steps, when a picture explains it faster." },
   { title: "Tutoring offline", body: "On a capable device the tutor runs without a connection and without cloud cost." },
-  { title: "Cards and practice", body: "Flashcards and graded practice from the same course, with hints that do not give the answer away." },
+  { title: "Cards and practice", body: "Flashcards and graded practice, with hints that do not give the answer away." },
   { title: "Talk instead of type", body: "Dictate a question with the mic beside send." },
-  { title: "See where it ran", body: "Every answer shows whether it came from your device or the cloud, and the Lab lets you compare them." },
+  { title: "See where it ran", body: "Every answer shows whether it came from your device or the cloud. The Lab compares them." },
 ] as const;
 
 export const FAQ = [
