@@ -20,7 +20,7 @@ const examDate = (at: number) => new Intl.DateTimeFormat(displayLocale(), { week
  * seven days and the exams. Everything from the learner model's read functions, on this device.
  */
 export function Component() {
-  useTitle("Progress");
+  useTitle("Progress", "Study", "/study");
   const inputs = useTodayInputs();
   const courses = useLiveQuery(() => db.courses.toArray(), []);
   if (!inputs || !courses) return null;

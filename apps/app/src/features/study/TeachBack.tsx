@@ -84,7 +84,7 @@ function TeachBackScreen({ conceptId }: { conceptId: string }) {
   const { pack, base, state, record } = usePack();
   const { online } = useRuntime();
   const concept = pack.concepts.find((c) => c.id === conceptId);
-  useTitle(concept ? `Teach it back: ${concept.title} · ${pack.title}` : pack.title);
+  useTitle(pack.title, usePack().courseTitle);
 
   const packId = pack.id;
   const queuedKey = queuedCheckKey(pack.id, conceptId);
