@@ -6,6 +6,7 @@ import { ResultChip } from "@/features/route";
 import { formatMs, reasonSentence } from "@/features/route/model";
 import { getRuntimeState, runTask, runUnmetered } from "@/kernel/runtime";
 import { cn } from "@/lib/utils";
+import { streamRate } from "../lib/streamRate";
 
 type Arm = "device" | "cloud";
 interface ArmState {
@@ -28,7 +29,10 @@ function taskFor(arm: Arm, prompt: string, signal: AbortSignal): Task {
   };
 }
 
-const tokensPerSecond = (t: Trace): string => (t.firstChunkMs === null || t.latencyMs <= t.firstChunkMs ? "n/a" : (t.outTokensEst / ((t.latencyMs - t.firstChunkMs) / 1000)).toFixed(1));
+const tokensPerSecond = (t: Trace): string => {
+  const rate = streamRate(t);
+  return rate === null ? "n/a" : rate.toFixed(1);
+};
 
 /**
  * Kernel lab: send one prompt both ways and see where each ran and how fast. Not counted in the usage totals (a lab run is a
