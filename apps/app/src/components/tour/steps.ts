@@ -54,12 +54,13 @@ export function tourSeen(): boolean {
 }
 
 /** Where the card goes: under the target when it fits, else above, else centred; always inside the viewport. */
-export function placeCard(target: { top: number; left: number; width: number; height: number } | null, view: { width: number; height: number }, card: { width: number; height: number }, gap = 12, margin = 12) {
+export function placeCard(target: { top: number; left: number; width: number; height: number } | null, view: { width: number; height: number }, card: { width: number; height: number }, gap = 12, margin = 12, inset = 8) {
   const width = Math.min(card.width, view.width - margin * 2);
   if (!target) return { top: Math.max(margin, (view.height - card.height) / 2), left: Math.max(margin, (view.width - width) / 2), width };
   const below = target.top + target.height + gap;
   const above = target.top - gap - card.height;
   const top = below + card.height <= view.height - margin ? below : above >= margin ? above : Math.max(margin, view.height - margin - card.height);
-  const left = Math.min(Math.max(margin, target.left), view.width - margin - width);
+  // A little in from the ring's left edge, as on the artboard.
+  const left = Math.min(Math.max(margin, target.left + inset), view.width - margin - width);
   return { top, left, width };
 }
