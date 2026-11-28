@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Practice</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Literata:opsz,wght@7..72,400;7..72,600&amp;display=swap">
+<style>
+body{margin:0}
+@media (max-width: 1099px){.ls-side{display:none !important}.ls-menu{display:inline-flex !important}.ls-panel{margin:0 !important;border-radius:0 !important;border-width:0 !important}}
+@media (max-width: 899px){.ls-ask{display:none !important}}
+</style>
+</helmet>
+<div style="{{vars}} width: 100%; height: 100vh; display: flex; background: var(--bg); color: var(--ink); font-family: 'Geist', system-ui, sans-serif; overflow: hidden;">
+  <dc-import name="Sidebar" active="study" dark="{{dark}}" hint-size="248px,100%"></dc-import>
+  <div class="ls-panel" style="flex: 1; min-width: 0; margin: 8px 8px 8px 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); overflow: hidden;">
+    <dc-import name="TopBar" title="QA Core" crumb="QA Engineer" route="device" jobs="{{two}}" dark="{{dark}}" hint-size="100%,52px"></dc-import>
+
+    <div style="padding: 0 clamp(12px, 2.5vw, 20px); display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; border-bottom: 1px solid var(--line);">
+      <nav aria-label="Unit" style="display: flex; overflow-x: auto;">
+        <sc-for list="{{tabs}}" as="t" hint-placeholder-count="4">
+          <a href="#{{t.id}}" aria-current="{{t.current}}" style="flex-shrink: 0; height: 44px; padding: 0 10px; box-sizing: border-box; display: inline-flex; align-items: center; border-bottom: 2px solid {{t.under}}; color: {{t.color}}; font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap;">{{t.label}}</a>
+        </sc-for>
+      </nav>
+    </div>
+
+    <main style="flex: 1; min-height: 0; overflow-y: auto; padding: clamp(24px, 4vw, 40px) clamp(20px, 4vw, 48px);">
+      <div style="max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px;">
+        <div style="display: flex; flex-direction: column; gap: 10px;">
+          <div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px;">
+            <h1 style="margin: 0; font-size: 15px; line-height: 20px; font-weight: 600;">Boundary value analysis</h1>
+            <span style="font-size: 13px; line-height: 18px; color: var(--ink2); white-space: nowrap;">Question 2 of 4</span>
+          </div>
+          <span aria-hidden="true" style="display: block; height: 4px; border-radius: 2px; background: var(--sub);"><span style="display: block; width: 25%; height: 4px; border-radius: 2px; background: var(--ink);"></span></span>
+        </div>
+
+        <section aria-label="Question" style="border: 1px solid var(--line); border-radius: 12px; padding: clamp(18px, 3vw, 24px); display: flex; flex-direction: column; gap: 14px;">
+          <span style="align-self: flex-start; height: 22px; padding: 0 8px; display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 6px; color: var(--ink2); font-size: 12px; font-weight: 500; white-space: nowrap;">Written</span>
+          <p style="margin: 0; font-family: 'Literata', Georgia, serif; font-size: 17px; line-height: 28px;">An order form accepts a quantity from <strong style="font-weight: 600;">1 to 99</strong>. Using two-value boundary value analysis, which quantities would you test, and why?</p>
+          <div style="display: flex; flex-direction: column; gap: 8px;">
+            <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px;">
+              <label for="answer" style="font-size: 13px; line-height: 18px; color: var(--ink2);">Your answer, in your own words</label>
+              <div role="radiogroup" aria-label="How to answer" style="display: inline-flex; padding: 2px; border-radius: 8px; background: var(--sub);">
+                <button type="button" role="radio" aria-checked="true" disabled style="height: 28px; padding: 0 10px; display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 6px; background: var(--panel); box-shadow: var(--soft); color: var(--ink); font: 500 13px 'Geist', sans-serif; white-space: nowrap;">
+                  <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><rect x="2" y="4" width="20" height="16" rx="2"></rect><path d="M6 8h.01"></path><path d="M10 8h.01"></path><path d="M14 8h.01"></path><path d="M18 8h.01"></path><path d="M8 12h.01"></path><path d="M12 12h.01"></path><path d="M16 12h.01"></path><path d="M7 16h10"></path></svg>Type</button>
+                <button type="button" role="radio" aria-checked="false" disabled style="height: 28px; padding: 0 10px; display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 6px; background: transparent; color: var(--ink2); font: 500 13px 'Geist', sans-serif; white-space: nowrap;">
+                  <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M12 20h9"></path><path d="M16.38 3.62a1 1 0 0 1 3 3L7.37 18.64a2 2 0 0 1-.86.5l-2.87.84a.5.5 0 0 1-.62-.62l.84-2.87a2 2 0 0 1 .5-.86z"></path></svg>Write</button>
+              </div>
+            </div>
+            <textarea id="answer" readonly rows="3" style="display: block; width: 100%; box-sizing: border-box; resize: none; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; outline: 0; background: var(--bg); color: var(--ink); font: 14px/21px 'Geist', sans-serif;">1 and 99, because they are the edges of the valid range and bugs often hide at the edges. I would also try 50 as a normal value.</textarea>
+          </div>
+        </section>
+
+        <section aria-label="Marks" aria-live="polite" style="border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px;">
+          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;">
+            <span style="font-size: 24px; line-height: 32px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums;">2 / 5</span>
+            <span style="height: 22px; padding: 0 8px; display: inline-flex; align-items: center; gap: 5px; border-radius: 6px; background: var(--devsoft); color: var(--device); font-size: 12px; font-weight: 500; white-space: nowrap;">
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="12" height="12" style="fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;"><rect x="3" y="4" width="18" height="12" rx="2"></rect><path d="M2 20h20"></path></svg>On device, 2.4 s</span>
+          </div>
+          <p style="margin: 0; font-size: 14px; line-height: 20px;">Add 0 and 100. Two-value analysis tests each boundary and its closest value on the other side.</p>
+          <ul aria-label="Marks by part" style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column;">
+            <li style="padding: 10px 0; border-top: 1px solid var(--line); display: flex; gap: 10px; align-items: flex-start;">
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" style="flex-shrink: 0; margin-top: 2px; fill: none; stroke: var(--ok); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg>
+              <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;">
+                <span style="display: flex; justify-content: space-between; gap: 12px; font-size: 14px; line-height: 20px;"><span style="min-width: 0; font-weight: 500;">Tests both valid boundaries, 1 and 99</span><span style="flex-shrink: 0; font-size: 12px; color: var(--ink2); font-variant-numeric: tabular-nums;">1/1</span></span>
+                <span style="font-size: 13px; line-height: 18px; color: var(--ink2);"><span style="color: var(--ok); font-weight: 500;">Met.</span> These are the edges of the valid partition.</span>
+              </span>
+            </li>
+            <li style="padding: 10px 0; border-top: 1px solid var(--line); display: flex; gap: 10px; align-items: flex-start;">
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" style="flex-shrink: 0; margin-top: 2px; fill: none; stroke: var(--warn); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><circle cx="12" cy="12" r="10"></circle><path d="m15 9-6 6"></path><path d="m9 9 6 6"></path></svg>
+              <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;">
+                <span style="display: flex; justify-content: space-between; gap: 12px; font-size: 14px; line-height: 20px;"><span style="min-width: 0; font-weight: 500;">Tests the nearest invalid values, 0 and 100</span><span style="flex-shrink: 0; font-size: 12px; color: var(--ink2); font-variant-numeric: tabular-nums;">0/2</span></span>
+                <span style="font-size: 13px; line-height: 18px; color: var(--ink2);"><span style="color: var(--warn); font-weight: 500;">Missed.</span> Each boundary also needs its closest neighbour outside the range.</span>
+              </span>
+            </li>
+            <li style="padding: 10px 0; border-top: 1px solid var(--line); display: flex; gap: 10px; align-items: flex-start;">
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" style="flex-shrink: 0; margin-top: 2px; fill: none; stroke: var(--ink2); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M10.1 2.18a10 10 0 0 1 3.8 0"></path><path d="M13.9 21.82a10 10 0 0 1-3.8 0"></path><path d="M17.61 3.72a10 10 0 0 1 2.69 2.7"></path><path d="M2.18 13.9a10 10 0 0 1 0-3.8"></path><path d="M20.28 17.61a10 10 0 0 1-2.7 2.69"></path><path d="M21.82 10.1a10 10 0 0 1 0 3.8"></path><path d="M3.72 6.39a10 10 0 0 1 2.7-2.69"></path><path d="M6.39 20.28a10 10 0 0 1-2.69-2.7"></path></svg>
+              <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;">
+                <span style="display: flex; justify-content: space-between; gap: 12px; font-size: 14px; line-height: 20px;"><span style="min-width: 0; font-weight: 500;">Says why boundaries find defects</span><span style="flex-shrink: 0; font-size: 12px; color: var(--ink2); font-variant-numeric: tabular-nums;">1/2</span></span>
+                <span style="font-size: 13px; line-height: 18px; color: var(--ink2);"><span style="color: var(--ink); font-weight: 500;">Partly.</span> Name the cause: a comparison such as <code style="font-family: ui-monospace, monospace; font-size: 12px; padding: 1px 4px; border-radius: 4px; background: var(--sub); color: var(--ink);">&lt;</code> written for <code style="font-family: ui-monospace, monospace; font-size: 12px; padding: 1px 4px; border-radius: 4px; background: var(--sub); color: var(--ink);">&lt;=</code> fails only at the edge.</span>
+              </span>
+            </li>
+          </ul>
+          <button type="button" style="align-self: flex-start; height: 28px; padding: 0 10px; display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); color: var(--ink); font: 500 12px 'Geist', sans-serif; white-space: nowrap;">
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="13" height="13" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"></path><path d="M9 18h6"></path><path d="M10 22h4"></path></svg>Hint for my answer</button>
+        </section>
+
+        <section aria-labelledby="good-h" style="border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px;">
+          <h2 id="good-h" style="margin: 0; font-size: 13px; line-height: 18px; font-weight: 600;">A good answer</h2>
+          <div style="font-family: 'Literata', Georgia, serif; font-size: 16px; line-height: 26px; display: flex; flex-direction: column; gap: 10px;">
+            <p style="margin: 0;">Test <strong style="font-weight: 600;">0, 1, 99 and 100</strong>. 1 and 99 are the boundaries of the valid partition; 0 and 100 are their closest neighbours in the invalid partitions.</p>
+            <p style="margin: 0;">Defects gather at boundaries because a check like <code style="font-family: ui-monospace, monospace; font-size: 14px; padding: 1px 5px; border-radius: 4px; background: var(--sub);">quantity &lt; 99</code> is easy to write where <code style="font-family: ui-monospace, monospace; font-size: 14px; padding: 1px 5px; border-radius: 4px; background: var(--sub);">quantity &lt;= 99</code> was meant. A middle value such as 50 belongs to equivalence partitioning, not to this technique.</p>
+          </div>
+        </section>
+
+        <button type="button" aria-expanded="false" style="height: 44px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink); font: 500 13px 'Geist', sans-serif; text-align: left;">
+          <span>Why: a worked example</span>
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" style="flex-shrink: 0; fill: none; stroke: var(--ink2); stroke-width: 2; stroke-linecap: round;"><path d="m6 9 6 6 6-6"></path></svg>
+        </button>
+
+        <div style="padding-top: 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;">
+          <button type="button" style="height: 32px; padding: 0 14px; border: 0; border-radius: 8px; background: var(--primary); color: var(--onprimary); font: 500 13px 'Geist', sans-serif; white-space: nowrap;">Next question</button>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const dark = this.props.dark ?? false;
+    const L = { bg: '#F6F6F7', panel: '#FFFFFF', sub: '#F1F2F4', line: '#E3E4E8', line2: '#EEEFF2', ink: '#18191D', ink2: '#5F636C', ink3: '#9A9DA5', primary: '#18191D', onprimary: '#FFFFFF', device: '#0E7A69', devsoft: '#E2F3EF', cloud: '#4C44E0', cloudsoft: '#EDECFD', warn: '#A35207', warnsoft: '#FCF1E3', ok: '#137A3A', oksoft: '#E5F5EA', shadow: '0 12px 32px rgba(16,17,20,.12), 0 1px 3px rgba(16,17,20,.08)', soft: '0 1px 2px rgba(16,17,20,.05)' };
+    const D = { bg: '#0A0A0C', panel: '#121316', sub: '#1A1B1F', line: '#24252B', line2: '#1D1E23', ink: '#ECEDEF', ink2: '#9B9FA8', ink3: '#5D6069', primary: '#ECEDEF', onprimary: '#121316', device: '#3CCFB2', devsoft: '#0E2924', cloud: '#A3A2FF', cloudsoft: '#1E1D3B', warn: '#F2B25C', warnsoft: '#2E2312', ok: '#57D68A', oksoft: '#10281A', shadow: '0 16px 40px rgba(0,0,0,.5)', soft: 'none' };
+    const t = dark ? D : L;
+    const vars = Object.keys(t).map((k) => '--' + k + ': ' + t[k] + ';').join(' ');
+    const tabs = [['learn', 'Learn'], ['practice', 'Practice', true], ['cards', 'Cards'], ['map', 'Map']].map((x) => ({ id: x[0], label: x[1], current: x[2] ? 'page' : 'false', under: x[2] ? 'var(--ink)' : 'transparent', color: x[2] ? 'var(--ink)' : 'var(--ink2)' }));
+    return { vars, dark, two: 2, tabs };
+  }
+}
+</script>
+</body>
+</html>

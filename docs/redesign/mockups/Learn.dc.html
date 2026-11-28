@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lesson</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Literata:opsz,wght@7..72,400;7..72,600&amp;display=swap">
+<style>
+body{margin:0}
+@media (max-width: 1099px){.ls-side{display:none !important}.ls-menu{display:inline-flex !important}.ls-panel{margin:0 !important;border-radius:0 !important;border-width:0 !important}}
+@media (max-width: 899px){.ls-ask{display:none !important}}
+</style>
+</helmet>
+<div style="{{vars}} width: 100%; height: 100vh; display: flex; background: var(--bg); color: var(--ink); font-family: 'Geist', system-ui, sans-serif; overflow: hidden;">
+  <dc-import name="Sidebar" active="study" dark="{{dark}}" hint-size="248px,100%"></dc-import>
+  <div class="ls-panel" style="flex: 1; min-width: 0; margin: 8px 8px 8px 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); overflow: hidden;">
+    <dc-import name="TopBar" title="QA Core" crumb="QA Engineer" route="device" jobs="{{two}}" dark="{{dark}}" hint-size="100%,52px"></dc-import>
+
+    <div style="padding: 0 clamp(12px, 2.5vw, 20px); display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; border-bottom: 1px solid var(--line);">
+      <nav aria-label="Unit" style="display: flex; overflow-x: auto;">
+        <sc-for list="{{tabs}}" as="t" hint-placeholder-count="4">
+          <a href="#{{t.id}}" aria-current="{{t.current}}" style="flex-shrink: 0; height: 44px; padding: 0 10px; box-sizing: border-box; display: inline-flex; align-items: center; border-bottom: 2px solid {{t.under}}; color: {{t.color}}; font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap;">{{t.label}}</a>
+        </sc-for>
+      </nav>
+      <div style="margin-left: auto; padding: 6px 0; display: flex; align-items: center; gap: 8px;">
+        <button type="button" aria-label="Previous concept" style="width: 30px; height: 30px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); color: var(--ink2);"><svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" style="fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round;"><path d="m15 18-6-6 6-6"></path></svg></button>
+        <button type="button" aria-haspopup="dialog" style="height: 30px; padding: 0 10px; display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); color: var(--ink); font: 500 13px 'Geist', sans-serif; white-space: nowrap;">
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round;"><path d="M8 6h13"></path><path d="M8 12h13"></path><path d="M8 18h13"></path><path d="M3 6h.01"></path><path d="M3 12h.01"></path><path d="M3 18h.01"></path></svg>
+          Concept 4 of 13</button>
+        <button type="button" aria-label="Next concept" style="width: 30px; height: 30px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); color: var(--ink2);"><svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" style="fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round;"><path d="m9 18 6-6-6-6"></path></svg></button>
+        <div role="radiogroup" aria-label="Depth" style="display: inline-flex; padding: 2px; border-radius: 8px; background: var(--sub);">
+          <span role="radio" aria-checked="false" style="height: 26px; padding: 0 10px; display: flex; align-items: center; font-size: 12px; color: var(--ink2); white-space: nowrap;">Simple</span>
+          <span role="radio" aria-checked="true" style="height: 26px; padding: 0 10px; display: flex; align-items: center; border-radius: 6px; background: var(--panel); box-shadow: var(--soft); font-size: 12px; font-weight: 500; white-space: nowrap;">Standard</span>
+          <span role="radio" aria-checked="false" style="height: 26px; padding: 0 10px; display: flex; align-items: center; font-size: 12px; color: var(--ink2); white-space: nowrap;">Deep</span>
+        </div>
+        <button type="button" aria-label="Listen to this concept" style="width: 30px; height: 30px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); color: var(--ink2);">
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"></path></svg></button>
+      </div>
+    </div>
+
+    <main style="flex: 1; min-height: 0; overflow-y: auto; padding: clamp(24px, 4vw, 40px) clamp(20px, 4vw, 48px);">
+      <article style="max-width: 680px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px;">
+        <h1 style="margin: 0; font-size: 26px; line-height: 34px; font-weight: 600; letter-spacing: -0.02em;">Equivalence partitioning</h1>
+        <div style="font-family: 'Literata', Georgia, serif; font-size: 17px; line-height: 28px; display: flex; flex-direction: column; gap: 14px;">
+          <p style="margin: 0;">Most inputs have far more possible values than you could ever test. Equivalence partitioning splits them into groups, called <strong style="font-weight: 600;">partitions</strong>, where every value should make the program behave the same way. You then test one value from each partition instead of all of them.</p>
+          <p style="margin: 0;">Partitions come in two kinds: <em>valid</em> ones, which the program should accept, and <em>invalid</em> ones, which it should reject with a clear message.</p>
+        </div>
+        <div style="border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px;">
+          <span style="font-size: 13px; font-weight: 600;">Worked example</span>
+          <p style="margin: 0; font-family: 'Literata', Georgia, serif; font-size: 16px; line-height: 26px;">An age field accepts 18 to 65. That gives three partitions: under 18, 18 to 65, and over 65.</p>
+          <div style="overflow-x: auto; border: 1px solid var(--line); border-radius: 8px;">
+            <table style="width: 100%; min-width: 420px; border-collapse: collapse; font-size: 13px; line-height: 18px;">
+              <thead><tr style="background: var(--sub); text-align: left; color: var(--ink2);"><th style="padding: 8px 12px; font-weight: 500;">Partition</th><th style="padding: 8px 12px; font-weight: 500;">Test value</th><th style="padding: 8px 12px; font-weight: 500;">Expected</th></tr></thead>
+              <tbody>
+                <tr><td style="padding: 8px 12px; border-top: 1px solid var(--line);">Under 18</td><td style="padding: 8px 12px; border-top: 1px solid var(--line);">10</td><td style="padding: 8px 12px; border-top: 1px solid var(--line);">Rejected</td></tr>
+                <tr><td style="padding: 8px 12px; border-top: 1px solid var(--line);">18 to 65</td><td style="padding: 8px 12px; border-top: 1px solid var(--line);">30</td><td style="padding: 8px 12px; border-top: 1px solid var(--line);">Accepted</td></tr>
+                <tr><td style="padding: 8px 12px; border-top: 1px solid var(--line);">Over 65</td><td style="padding: 8px 12px; border-top: 1px solid var(--line);">70</td><td style="padding: 8px 12px; border-top: 1px solid var(--line);">Rejected</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <p style="margin: 0; font-family: 'Literata', Georgia, serif; font-size: 17px; line-height: 28px;">A common mistake is testing many values from the same partition. Ten values between 18 and 65 find no more bugs than one.</p>
+        <div style="margin-top: 8px; padding-top: 16px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; gap: 8px;">
+          <a href="#save" style="height: 32px; padding: 0 12px; display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap;">Save to notes</a>
+          <a href="#ask" style="height: 32px; padding: 0 12px; display: inline-flex; align-items: center; border-radius: 8px; color: var(--ink2); font-size: 13px; text-decoration: none; white-space: nowrap;">Ask about this</a>
+          <a href="#next" style="margin-left: auto; height: 32px; padding: 0 14px; display: inline-flex; align-items: center; border-radius: 8px; background: var(--primary); color: var(--onprimary); font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap;">Next: Boundary values</a>
+        </div>
+      </article>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const dark = this.props.dark ?? false;
+    const L = { bg: '#F6F6F7', panel: '#FFFFFF', sub: '#F1F2F4', line: '#E3E4E8', ink: '#18191D', ink2: '#5F636C', primary: '#18191D', onprimary: '#FFFFFF', soft: '0 1px 2px rgba(16,17,20,.08)' };
+    const D = { bg: '#0A0A0C', panel: '#121316', sub: '#1A1B1F', line: '#24252B', ink: '#ECEDEF', ink2: '#9B9FA8', primary: '#ECEDEF', onprimary: '#121316', soft: 'none' };
+    const t = dark ? D : L;
+    const vars = Object.keys(t).map((k) => '--' + k + ': ' + t[k] + ';').join(' ');
+    const tabs = [['learn', 'Learn', true], ['practice', 'Practice'], ['cards', 'Cards'], ['map', 'Map']].map((x) => ({ id: x[0], label: x[1], current: x[2] ? 'page' : 'false', under: x[2] ? 'var(--ink)' : 'transparent', color: x[2] ? 'var(--ink)' : 'var(--ink2)' }));
+    return { vars, dark, two: 2, tabs };
+  }
+}
+</script>
+</body>
+</html>

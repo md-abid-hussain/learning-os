@@ -1,13 +1,13 @@
 import { Camera, FileText, Globe, Link2, NotebookPen } from "lucide-react";
 import { useRef, useState } from "react";
-import { Segmented } from "@/agent/ui/parts";
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { Segmented, SheetHead } from "@/agent/ui/parts";
+import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { CloudUnreachable } from "@/components/ui/cloud-unreachable";
 import { OfflineNotice } from "@/components/ui/offline-notice";
 import { isCloudRefusal } from "@/jobs/labels";
 import { useRuntime } from "@/kernel/runtime";
 import { cn } from "@/lib/utils";
-import { addFile, addNote, addPdf, addPhoto, addSearch, addUrl } from "./lib/sources";
+import { addFile, addNote, addPdf, addPhoto, addSearch, addUrl, normaliseUrl } from "./lib/sources";
 
 type Mode = "note" | "file" | "photo" | "link" | "search";
 const MODES: { value: Mode; label: string; icon: typeof FileText; where: string }[] = [
@@ -87,8 +87,7 @@ export function AddSourceSheet({ open, onOpenChange }: { open: boolean; onOpenCh
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="overflow-y-auto">
-        <SheetTitle className="text-h3">Add to your library</SheetTitle>
-        <SheetDescription className="text-small text-ink-2">Kept on this device. Ask across everything, with citations.</SheetDescription>
+        <SheetHead title="Add to your library" description="Kept on this device. Ask across everything, with citations." />
         <Segmented
           label="What to add"
           value={mode}
@@ -126,10 +125,13 @@ export function AddSourceSheet({ open, onOpenChange }: { open: boolean; onOpenCh
           </>
         )}
         {mode === "link" && (
-          <label className="flex flex-col gap-1.5 text-small text-ink-2">
-            Web address
-            <input value={text} onChange={(e) => setText(e.target.value)} inputMode="url" placeholder="https://" className="h-10 rounded-[8px] border border-line bg-surface px-3 text-body text-ink" />
-          </label>
+          <>
+            <label className="flex flex-col gap-1.5 text-small text-ink-2">
+              Web address
+              <input value={text} onChange={(e) => setText(e.target.value)} inputMode="url" placeholder="https://" className="h-10 min-w-0 rounded-[8px] border border-line bg-surface px-3 text-body text-ink" />
+            </label>
+            <LinkPreview address={text} />
+          </>
         )}
         {mode === "search" && (
           <label className="flex flex-col gap-1.5 text-small text-ink-2">
@@ -173,5 +175,27 @@ export function AddSourceSheet({ open, onOpenChange }: { open: boolean; onOpenCh
         </div>
       </SheetContent>
     </Sheet>
+  );
+}
+
+/** What the address points at, read from the address alone: nothing is fetched until Add. */
+function LinkPreview({ address }: { address: string }) {
+  const url = normaliseUrl(address);
+  if (!url) return null;
+  const { hostname, pathname, search } = new URL(url);
+  const path = `${pathname}${search}`;
+  return (
+    <div role="group" aria-label="Link preview" className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1.5 rounded-[12px] border border-line px-4 py-3">
+      <span className="flex min-w-0 flex-[1_1_220px] items-center gap-3">
+        <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-[8px] bg-surface-2 text-ink-2">
+          <Globe className="size-4" strokeWidth={1.75} />
+        </span>
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate text-body font-medium">{hostname.replace(/^www\./, "")}</span>
+          {path !== "/" && <span className="truncate text-caption text-ink-2">{path}</span>}
+        </span>
+      </span>
+      <span className="ml-auto whitespace-nowrap text-caption text-ink-2">Web page</span>
+    </div>
   );
 }

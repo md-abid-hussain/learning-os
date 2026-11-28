@@ -2,6 +2,7 @@ import type { Diagram } from "@learning-os/schema";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useMemo } from "react";
 import { db } from "@/data/db";
+import { isPictureUrl } from "@learning-os/pack-builder";
 import { imageKey, isSavedImage } from "@/features/course/lib/commons";
 
 /**
@@ -10,17 +11,11 @@ import { imageKey, isSavedImage } from "@/features/course/lib/commons";
  */
 /** Only https links, and pictures only from Commons' image hosts: a pack can come from an import or another device. */
 const safeLink = (url: string | undefined) => (url && /^https:\/\//.test(url) ? url : undefined);
-export const isCommonsImage = (url: string) => {
-  try {
-    const u = new URL(url);
-    return u.protocol === "https:" && (u.hostname === "upload.wikimedia.org" || u.hostname === "thumb.wikimedia.org");
-  } catch {
-    return false;
-  }
-};
+/** Where a picture came from, named in its credit line. */
+const sourceName = (url: string) => (new URL(url).hostname === "api.openverse.org" ? "Openverse" : "Wikimedia Commons");
 
 export function ImageFigure({ diagram }: { diagram: Diagram }) {
-  const allowed = isCommonsImage(diagram.content);
+  const allowed = isPictureUrl(diagram.content);
   const saved = useLiveQuery(async () => (await db.kv.get(imageKey(diagram.content)))?.value, [diagram.content]);
   const local = useMemo(() => (isSavedImage(saved) ? URL.createObjectURL(new Blob([saved.bytes], { type: saved.type })) : undefined), [saved]);
   useEffect(() => () => (local ? URL.revokeObjectURL(local) : undefined), [local]);
@@ -53,7 +48,7 @@ export function ImageFigure({ diagram }: { diagram: Diagram }) {
         ) : (
           credit.license
         )}
-        <span>Wikimedia Commons</span>
+        <span>{sourceName(diagram.content)}</span>
       </figcaption>
     </figure>
   );

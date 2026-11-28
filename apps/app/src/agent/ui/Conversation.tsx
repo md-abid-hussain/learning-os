@@ -118,20 +118,28 @@ export function AskBox({
       <div className="flex flex-wrap items-center gap-2 px-2 pb-2">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">{children}</div>
         {hint && <span className="text-caption text-ink-2 max-[900px]:hidden">{hint}</span>}
-        <MicButton label="Speak" autoStart={mic?.autoStart} className={cn("size-8 rounded-[8px]", mic?.className)} field={{ value: q, set: setQ }} />
-        {send}
+        <MicButton label="Speak" autoStart={mic?.autoStart} className={cn("size-8 rounded-[8px] border border-line", mic?.className)} field={{ value: q, set: setQ }} />
+        {agent.busy ? (
+          <button type="button" aria-label="Stop" onClick={() => agent.stop()} className="grid size-8 shrink-0 place-items-center rounded-[8px] border border-line bg-surface text-ink hover:bg-surface-2">
+            <Square aria-hidden="true" className="size-3.5" />
+          </button>
+        ) : (
+          <button type="submit" aria-label="Send" disabled={!q.trim()} className="grid size-8 shrink-0 place-items-center rounded-[8px] bg-ink text-surface disabled:opacity-40">
+            <ArrowUp aria-hidden="true" className="size-4" />
+          </button>
+        )}
       </div>
     </form>
   );
 }
 
-/** The learner's own message: right-aligned on `surface-2`. */
-export function UserMessage({ text }: { text: string }) {
-  return <p className="max-w-[min(560px,90%)] self-end whitespace-pre-wrap rounded-[12px] bg-surface-2 px-3.5 py-2.5 text-body leading-[21px]">{text}</p>;
+/** The learner's own message: right-aligned on `surface-2`. `compact` in a dialog or a sheet. */
+export function UserMessage({ text, compact = false }: { text: string; compact?: boolean }) {
+  return <p className={cn("self-end whitespace-pre-wrap bg-surface-2 text-body", compact ? "max-w-[85%] rounded-[10px] px-3 py-2" : "max-w-[min(560px,90%)] rounded-[12px] px-3.5 py-2.5 leading-[21px]")}>{text}</p>;
 }
 
 /** The open thread: each question and its answer, then the one being written. */
-export function Conversation({ agent, empty, className }: { agent: AgentController; empty?: ReactNode; className?: string }) {
+export function Conversation({ agent, empty, className, compact = false }: { agent: AgentController; empty?: ReactNode; className?: string; /** Smaller message bubbles (in a dialog). */ compact?: boolean }) {
   const end = useRef<HTMLDivElement>(null);
   const count = agent.messages.length + (agent.live ? 1 : 0);
   useEffect(() => {
@@ -144,14 +152,14 @@ export function Conversation({ agent, empty, className }: { agent: AgentControll
       {agent.messages.map((m) =>
         m.role === "user" ? (
           // While the answer to the last question streams, the question shows once, above it.
-          agent.live && m.id === lastUser?.id ? null : <UserMessage key={m.id} text={m.text} />
+          agent.live && m.id === lastUser?.id ? null : <UserMessage key={m.id} text={m.text} compact={compact} />
         ) : (
           <AgentAnswer key={m.id} message={m} onDecide={(p, choice, edited, silent) => agent.decide(m, p, choice, edited, silent)} />
         ),
       )}
       {agent.live && (
         <>
-          <UserMessage text={agent.live.question} />
+          <UserMessage text={agent.live.question} compact={compact} />
           {agent.live.error ? (
             <div className="flex flex-wrap items-center gap-2 text-small">
               <span className="text-ink-2">{agent.live.error}</span>

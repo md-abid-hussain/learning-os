@@ -1,5 +1,5 @@
 import { AlertDialog } from "radix-ui";
-import { CircleCheck, Flag, Keyboard, PenLine, Wifi, WifiOff } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, CircleCheck, Flag, Keyboard, PenLine, Wifi, WifiOff } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import type { Question } from "@learning-os/schema";
@@ -331,22 +331,23 @@ function Run({ test, questions, language, uid, online, home, classId }: { test: 
   const field = "w-full rounded-control border border-line bg-surface p-3 text-small text-ink";
 
   return (
-    <div className="flex max-w-[820px] flex-col gap-5">
-      <header className="flex items-center justify-between gap-3">
-        <p className="min-w-0 truncate text-h3">{test.title}</p>
-        <div className="flex shrink-0 items-center gap-3">
-          <span className="inline-flex items-center gap-1 text-caption text-ink-2" aria-label={online ? "Online" : "Offline. Answers are saved on this device."}>
+    <div className="mx-auto flex w-full max-w-[820px] flex-col gap-5">
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <p className="min-w-0 flex-[1_1_200px] truncate text-h3">{test.title}</p>
+        <div className="flex shrink-0 items-center gap-3.5">
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-caption text-ink-2" aria-label={online ? "Online" : "Offline. Answers are saved on this device."}>
             {online ? <Wifi aria-hidden className="size-4" /> : <WifiOff aria-hidden className="size-4" />}
             {online ? "Online" : "Offline"}
           </span>
-          <span className="inline-flex items-baseline gap-1"><span role="timer" aria-label={clockName(left)} className="font-mono text-body font-semibold tabular-nums">{clock(left)}</span><span aria-hidden="true" className="text-caption text-ink-2">left</span></span>
-          <Button variant="ghost" size="sm" onClick={() => setDialog("exit")}>Exit test</Button>
+          <span className="inline-flex items-baseline gap-[5px] whitespace-nowrap"><span role="timer" aria-label={clockName(left)} className="text-[15px] font-semibold leading-5 tabular-nums">{clock(left)}</span><span aria-hidden="true" className="text-caption text-ink-2">left</span></span>
+          <Button variant="outline" onClick={() => setDialog("exit")}>Exit test</Button>
         </div>
       </header>
-      {left > 0 && left <= FIVE_MINUTES && test.durationMinutes * 60_000 > FIVE_MINUTES && <p role="status" className="rounded-control bg-offline-soft p-3 text-small">5 minutes left. Answers save as you go. The test submits itself at 0:00.</p>}
+      {left > 0 && left <= FIVE_MINUTES && test.durationMinutes * 60_000 > FIVE_MINUTES && <p role="status" className="rounded-[8px] bg-warn-soft px-3 py-2 text-small text-ink">5 minutes left. Answers save as you go. The test submits itself at 0:00.</p>}
+      <div className="flex flex-col gap-3">
       <h1 ref={headingRef} tabIndex={-1} className="outline-none text-h1">Question {index + 1} of {questions.length}</h1>
       <nav aria-label="Questions">
-        <ol className="flex gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible">
+        <ol className="flex flex-wrap gap-1.5">
           {questions.map((x, i) => (
             <li key={x.id} className="shrink-0">
               <button
@@ -354,7 +355,7 @@ function Run({ test, questions, language, uid, online, home, classId }: { test: 
                 onClick={() => go(i)}
                 aria-current={i === index ? "step" : undefined}
                 aria-label={`Question ${i + 1}${answered(x.id) ? ", answered" : ""}${attempt.flags.includes(x.id) ? ", flagged" : ""}`}
-                className={cn("grid size-10 place-items-center rounded-control border text-small font-medium", answered(x.id) ? "bg-surface-2" : "bg-surface", i === index ? "border-2 border-cloud" : "border-line")}
+                className={cn("grid size-8 place-items-center rounded-[8px] text-small font-medium tabular-nums", answered(x.id) ? "bg-surface-2 text-ink" : "bg-surface text-ink-2", i === index ? "border-2 border-ink" : "border border-line")}
               >
                 {attempt.flags.includes(x.id) ? <Flag aria-hidden className="size-4" /> : i + 1}
               </button>
@@ -362,10 +363,11 @@ function Run({ test, questions, language, uid, online, home, classId }: { test: 
           ))}
         </ol>
       </nav>
-      <section className="flex flex-col gap-4 rounded-[12px] border border-line bg-surface p-5" aria-labelledby="stem">
+      </div>
+      <section className="flex flex-col gap-4 rounded-[12px] border border-line bg-surface px-5 pb-4 pt-[18px]" aria-labelledby="stem">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-small font-medium text-ink-2">{KIND_LABEL[kindOf(q)]}, {marksOf(q)} {marksOf(q) === 1 ? "mark" : "marks"}</p>
-          <Button variant="ghost" size="sm" aria-pressed={flagged} onClick={async () => {
+          <Button variant="ghost" size="sm" aria-pressed={flagged} className={flagged ? "text-ink" : undefined} onClick={async () => {
             const next = await setFlag(store, test, attemptRef.current!, q.id, !flagged, Date.now());
             attemptRef.current = next;
             setAttempt(next);
@@ -377,10 +379,10 @@ function Run({ test, questions, language, uid, online, home, classId }: { test: 
         {q.type === "mcq" && (
           <div role="radiogroup" aria-labelledby="stem" className="flex flex-col gap-2">
             {q.options!.map((option, i) => (
-              <label key={option} className={cn("flex min-h-11 cursor-pointer items-center gap-3 rounded-control border p-3 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-cloud", option === value ? "border-cloud bg-cloud-soft" : "border-line")}>
-                <input type="radio" name={`q-${q.id}`} checked={option === value} onChange={() => void setAnswer(option)} aria-label={`${optionLetter(i)}. ${option.replace(/[$*]/g, "")}`} />
-                <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-sm border border-line text-caption font-medium">{optionLetter(i)}</span>
-                <span className="min-w-0 flex-1"><Markdown inline>{option}</Markdown></span>
+              <label key={option} className={cn("relative flex min-h-11 cursor-pointer items-center gap-3 rounded-[8px] border px-3 py-[9px] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink", option === value ? "border-ink bg-surface-2" : "border-line bg-surface hover:bg-surface-2")}>
+                <input type="radio" name={`q-${q.id}`} checked={option === value} onChange={() => void setAnswer(option)} aria-label={`${optionLetter(i)}. ${option.replace(/[$*]/g, "")}`} className="absolute size-px opacity-0" />
+                <span aria-hidden className={cn("grid size-6 shrink-0 place-items-center rounded-[6px] border text-caption font-semibold", option === value ? "border-ink bg-ink text-surface" : "border-line bg-surface text-ink-2")}>{optionLetter(i)}</span>
+                <span className="min-w-0 flex-1 text-[14px] leading-5"><Markdown inline>{option}</Markdown></span>
               </label>
             ))}
           </div>
@@ -393,11 +395,11 @@ function Run({ test, questions, language, uid, online, home, classId }: { test: 
         {(q.type === "short" || q.type === "long") && (
           <WrittenAnswer key={q.id} inkKey={inkKeyOf(attempt.key, q.id)} rows={q.type === "long" ? 8 : 4} value={value} onChange={(v) => void setAnswer(v)} className={field} />
         )}
-        <p className="text-caption text-ink-2">Saved on this device</p>
+        <p className="inline-flex items-center gap-1.5 text-caption text-ink-2"><Check aria-hidden className="size-3.5" />Saved on this device</p>
       </section>
-      <div className="flex justify-between gap-2">
-        <Button variant="ghost" size="sm" disabled={index === 0} onClick={() => go(index - 1)}>Previous</Button>
-        {last ? <Button size="sm" onClick={() => setDialog("submit")}>Submit test</Button> : <Button size="sm" onClick={() => go(index + 1)}>Next</Button>}
+      <div className="flex flex-wrap justify-between gap-2">
+        <Button variant="ghost" disabled={index === 0} onClick={() => go(index - 1)}><ChevronLeft aria-hidden />Previous</Button>
+        {last ? <Button onClick={() => setDialog("submit")}>Submit test</Button> : <Button onClick={() => go(index + 1)}>Next<ChevronRight aria-hidden /></Button>}
       </div>
       <Confirm open={dialog === "submit"} onOpenChange={(o) => !o && setDialog(null)} title="Submit your test?" body={`You answered ${answeredCount} of ${questions.length}.${attempt.flags.length > 0 ? ` ${attempt.flags.length} flagged.` : ""} You cannot change answers after submitting.`} keep="Keep working" confirm="Submit test" onConfirm={() => void submit()} />
       <Confirm open={dialog === "exit"} onOpenChange={(o) => !o && setDialog(null)} title="Exit the test?" body="Your answers so far are saved on this device. The timer keeps running while you are away, and the test submits itself at 0:00." keep="Keep working" confirm="Exit test" onConfirm={() => navigate(home)} />

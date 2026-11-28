@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Onboarding tour steps</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 1440px; height: 420px; box-sizing: border-box; padding: 40px 48px; background: #F6F6F7; color: #18191D; font-family: 'Geist', system-ui, sans-serif; display: flex; flex-direction: column; gap: 20px;">
+  <div style="display: flex; flex-direction: column; gap: 6px;">
+    <h1 style="margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; letter-spacing: -0.01em;">Five steps, shown once after "Continue as guest"</h1>
+    <p style="margin: 0; font-size: 14px; line-height: 21px; color: #5F636C;">Each step dims the page, outlines one part and explains it in a sentence or two. Skip ends it. Tour in the sidebar replays it. Escape closes it, and keyboard focus moves into the card.</p>
+  </div>
+  <ol style="margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px;">
+    <sc-for list="{{steps}}" as="s" hint-placeholder-count="5">
+      <li style="background: #FFFFFF; border: 1px solid #E3E4E8; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 8px;">
+        <span style="font-size: 12px; color: #5F636C;">{{s.n}} of 5, points at {{s.target}}</span>
+        <span style="font-size: 15px; line-height: 20px; font-weight: 600;">{{s.title}}</span>
+        <span style="font-size: 13px; line-height: 19px; color: #5F636C;">{{s.body}}</span>
+      </li>
+    </sc-for>
+  </ol>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":420}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      steps: [
+        { n: '1', target: 'the ask box', title: 'Ask anything', body: 'A question, a link, a file or a goal. The agent works out what to do and shows each step.' },
+        { n: '2', target: 'Library', title: 'Your library', body: 'Everything you add lands here, searchable and cited. Ask across all of it.' },
+        { n: '3', target: 'Courses', title: 'Courses', body: 'Say what you want to learn and pick the topics. Units build while you study.' },
+        { n: '4', target: 'Study', title: 'Study', body: 'Today’s plan, practice and cards, from what you have learned so far.' },
+        { n: '5', target: 'the route button', title: 'Where answers run', body: 'Teal is this device: free and offline. Indigo is the cloud. Click it for details.' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

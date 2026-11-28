@@ -37,17 +37,20 @@ describe("Wikimedia Commons pictures", () => {
   });
 
   it("asks Commons for files only, with no cookies or referrer, and a failure is just no picture", async () => {
+    await db.kv.clear();
     expect(searchUrl("cell membrane")).toContain("gsrnamespace=6");
     const seen: RequestInit[] = [];
     const finder = commonsImageFinder((async (_url: string, init: RequestInit) => (seen.push(init), new Response(JSON.stringify({ query: { pages: { "1": page() } } })))) as never);
     expect((await finder.find(query))?.credit.license).toBe("CC BY-SA 4.0");
     expect(seen[0]).toMatchObject({ credentials: "omit", referrerPolicy: "no-referrer" });
+    await db.kv.clear(); // the lookup above is remembered; these cases must search again
     const broken = commonsImageFinder((async () => { throw new TypeError("Failed to fetch"); }) as never);
     expect(await broken.find(query)).toBeUndefined();
     expect(await commonsImageFinder((async () => new Response("nope", { status: 500 })) as never).find(query)).toBeUndefined();
   });
 
   it("tries the full search words, then fewer, always filtered to pictures", async () => {
+    await db.kv.clear();
     const { queryVariants } = await import("./commons");
     expect(queryVariants("normal electrocardiogram ECG waveform")).toEqual(["normal electrocardiogram ECG waveform filetype:bitmap|drawing", "normal electrocardiogram ECG filetype:bitmap|drawing", "normal electrocardiogram filetype:bitmap|drawing"]);
     expect(queryVariants("heart")).toEqual(["heart filetype:bitmap|drawing"]);
