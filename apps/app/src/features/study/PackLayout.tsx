@@ -62,7 +62,7 @@ export function Component() {
   if (found === null || study.status === "error") {
     return (
       <div className="flex max-w-[720px] flex-col items-start gap-4 pt-6">
-        <h1 className="font-serif text-h2">{found === null ? "That unit is not on this device" : "Could not read your study history"}</h1>
+        <h1 className="text-h2 font-semibold">{found === null ? "That unit is not on this device" : "Could not read your study history"}</h1>
         <p className="text-ink-2">{found === null ? "It may have been removed, or it was never built here." : "Your history on this device could not be opened. Reload the page to try again."}</p>
         <Button asChild>
           <Link to="/study">Back to Study</Link>

@@ -174,7 +174,7 @@ export function Component() {
   if (!concept) {
     return (
       <div className="flex max-w-[720px] flex-col items-start gap-4">
-        <h1 className="font-serif text-h2">That concept is not in this unit</h1>
+        <h1 className="text-h2 font-semibold">That concept is not in this unit</h1>
         <Button asChild>
           <Link to={base}>Back to the unit</Link>
         </Button>
@@ -197,7 +197,7 @@ export function Component() {
           <div className="flex flex-wrap items-center gap-2 text-small text-ink-2">
             <span>
               Concept {index + 1} of {pack.concepts.length}
-              {pack.partial && pack.partial.pending.length > 0 ? ` ready · ${pack.partial.pending.length} more being written` : ""}
+              {pack.partial && pack.partial.pending.length > 0 ? ` ready, ${pack.partial.pending.length} more being written` : ""}
             </span>
             {prerequisites.length > 0 && (
               <span className="inline-flex w-full flex-wrap items-center gap-1.5 sm:w-auto">
@@ -210,7 +210,7 @@ export function Component() {
               </span>
             )}
           </div>
-          <h1 className="font-serif text-h2 sm:text-h1">{concept.title}</h1>
+          <h1 className="text-h1 font-semibold">{concept.title}</h1>
           <div className="flex flex-wrap items-center gap-1.5">
           <div role="radiogroup" aria-label="Reading level" className="flex gap-1.5">
             {LEVELS.map((l) => (
@@ -235,7 +235,7 @@ export function Component() {
           </div>
         </Reveal>
 
-        <Reveal index={1} className="text-[17px] leading-8">
+        <Reveal className="text-[17px] leading-8">
           <Markdown>{concept.explanations[level]}</Markdown>
         </Reveal>
 
@@ -247,7 +247,7 @@ export function Component() {
 
         {examples.length > 0 && (
           <section aria-label="Worked examples" className="flex flex-col gap-4">
-            <h2 className="text-small font-medium uppercase tracking-wide text-ink-2">Worked {examples.length === 1 ? "example" : "examples"}</h2>
+            <h2 className="text-h3 font-semibold">Worked {examples.length === 1 ? "example" : "examples"}</h2>
             {examples.map((w) => (
               <WorkedExample key={w.id} example={w} />
             ))}

@@ -29,18 +29,18 @@ export function Component() {
           <Chip>{pack.subject}</Chip>
           <Chip>{pack.level}</Chip>
         </div>
-        <h1 className="font-serif text-h2 sm:text-h1">{pack.title}</h1>
+        <h1 className="text-h1 font-semibold">{pack.title}</h1>
         <p className="text-body text-ink-2">
           <CountUp value={secure} /> of {rows.length} concepts secure
-          {pending.length > 0 ? ` · ${pending.length} more being written` : ""}
+          {pending.length > 0 ? `, ${pending.length} more being written` : ""}
         </p>
       </Reveal>
 
-      <Reveal index={1}>
+      <Reveal>
         <SpotlightCard className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-col gap-1">
-            <div className="text-small tracking-[0.04em] text-ink-2">{target.fresh ? "START HERE" : "CONTINUE"}</div>
-            <div className="font-serif text-[28px] leading-8">{targetConcept.title}</div>
+            <div className="text-small font-medium text-ink-2">{target.fresh ? "Start here" : "Continue"}</div>
+            <div className="text-h2 font-semibold">{targetConcept.title}</div>
             <div className="text-small text-ink-2">{target.partWayThroughLearn ? "You read this but did not answer a question yet." : <Markdown inline>{targetConcept.summary}</Markdown>}</div>
           </div>
           <div className="flex flex-wrap gap-3">
@@ -58,12 +58,15 @@ export function Component() {
         </SpotlightCard>
       </Reveal>
 
-      <Reveal index={2} as="section" aria-label="Concepts" className="flex flex-col gap-3">
-        <h2 className="text-small font-medium uppercase tracking-wide text-ink-2">Concepts · overall {packLevelName(rows)}</h2>
-        <ul className="flex flex-col gap-2.5">
+      <Reveal as="section" aria-label="Concepts" className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-baseline gap-x-3">
+          <h2 className="text-h3 font-semibold">Concepts</h2>
+          <span className="text-small text-ink-2">Overall {packLevelName(rows)}</span>
+        </div>
+        <ul className="flex flex-col divide-y divide-line rounded-card border border-line bg-surface">
           {rows.map((row, i) => (
-            <li key={row.concept.id} className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-card border border-line bg-surface p-4">
-              <span className="w-6 font-mono text-mono text-ink-2" aria-hidden="true">{i + 1}</span>
+            <li key={row.concept.id} className="flex flex-wrap items-center gap-x-5 gap-y-2 p-4">
+              <span className="w-6 text-small tabular-nums text-ink-2" aria-hidden="true">{i + 1}</span>
               <div className="min-w-0 flex-1 basis-56">
                 <div className="text-body font-medium">{row.concept.title}</div>
                 {row.blockedBy.length > 0 && (

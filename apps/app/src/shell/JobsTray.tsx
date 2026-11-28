@@ -110,7 +110,7 @@ export function JobsTray() {
         )}
       </SheetTrigger>
       <SheetContent className="overflow-y-auto overflow-x-hidden">
-        <SheetTitle className="font-serif text-h3">Jobs</SheetTitle>
+        <SheetTitle className="text-h3 font-semibold">Jobs</SheetTitle>
         <SheetDescription className="text-small text-ink-2">Runs while a Learning OS tab is open. Close it and it carries on from where it stopped next time.</SheetDescription>
         {active.length === 0 && recent.length === 0 ? (
           <div className="rounded-card border border-dashed border-line p-5 text-center text-small text-ink-2">Nothing running. Builds and imports show up here.</div>
@@ -125,7 +125,7 @@ export function JobsTray() {
             )}
             {stopped.length > 0 && (
               <section className="flex flex-col gap-3">
-                <h3 className="text-caption font-medium uppercase tracking-wide text-ink-2">Stopped</h3>
+                <h3 className="text-small font-medium text-ink-2">Stopped</h3>
                 <ul className="flex flex-col gap-3">
                   {stopped.map((j) => (
                     <JobItem key={j.id} job={j} view={viewOf(j)} />
@@ -135,9 +135,9 @@ export function JobsTray() {
             )}
             {finished.length > 0 && (
               <details className="group flex flex-col gap-3">
-                <summary className="flex cursor-pointer list-none items-center gap-2 pointer-coarse:min-h-11 text-caption font-medium uppercase tracking-wide text-ink-2 [&::-webkit-details-marker]:hidden">
+                <summary className="flex cursor-pointer list-none items-center gap-2 pointer-coarse:min-h-11 text-small font-medium text-ink-2 [&::-webkit-details-marker]:hidden">
                   <ChevronRight aria-hidden="true" className="size-3.5 transition-transform group-open:rotate-90" />
-                  Finished, last 24 h ({finished.length})
+                  Finished in the last 24 hours ({finished.length})
                 </summary>
                 <ul className="mt-3 flex flex-col gap-3">
                   {finished.map((j) => (

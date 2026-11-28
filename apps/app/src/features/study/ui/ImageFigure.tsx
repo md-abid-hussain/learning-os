@@ -38,7 +38,7 @@ export function ImageFigure({ diagram }: { diagram: Diagram }) {
   return (
     <figure className="my-4 space-y-2 rounded-card border border-line bg-surface p-4">
       <img src={local ?? diagram.content} alt={diagram.alt} loading="lazy" referrerPolicy="no-referrer" className="mx-auto max-h-[420px] w-auto max-w-full rounded-control bg-white object-contain" />
-      <figcaption className="text-caption text-ink-2">
+      <figcaption className="flex flex-wrap gap-x-3 text-caption text-ink-2">
         {source ? (
           <a href={source} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-ink">
             {credit.author}
@@ -46,7 +46,6 @@ export function ImageFigure({ diagram }: { diagram: Diagram }) {
         ) : (
           credit.author
         )}
-        {" · "}
         {licenseUrl ? (
           <a href={licenseUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-ink">
             {credit.license}
@@ -54,7 +53,7 @@ export function ImageFigure({ diagram }: { diagram: Diagram }) {
         ) : (
           credit.license
         )}
-        {" · Wikimedia Commons"}
+        <span>Wikimedia Commons</span>
       </figcaption>
     </figure>
   );

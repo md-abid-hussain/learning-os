@@ -36,7 +36,7 @@ describe("buildToday", () => {
     expect(first!.title).toBe("Learn: Variables and expressions");
     // Started but not secure yet, so it is the concept to keep working on.
     expect(first!.concept).toEqual({ title: "Variables and expressions", weak: true });
-    expect(first!.meta).toBe("10 min · keep going");
+    expect(first!.meta).toBe("10 min, keep going");
   });
 
   it("puts cards due first, with a link to the cards, and counts them", () => {
@@ -57,7 +57,7 @@ describe("buildToday", () => {
     expect(practise).toMatchObject({ to: "/study/sample-math-8/practice/variables-expressions" });
     expect(practise!.concept!.weak).toBe(true);
     expect(practise!.listenTo).toBe("/study/sample-math-8/listen?concept=variables-expressions");
-    expect(practise!.meta).toMatch(/questions? ·/);
+    expect(practise!.meta).toMatch(/questions?,/);
   });
 
   it("fits the minutes, always keeps the top item, and says why each session is there", () => {
@@ -92,7 +92,7 @@ describe("buildToday", () => {
     );
     expect(plan.packs.map((p) => p.title)).toEqual(["Linear equations", "Other pack"]);
     expect(plan.rows.length).toBeGreaterThan(0);
-    for (const row of plan.rows) expect(row.meta).toMatch(/^(Linear equations|Other pack) · /);
+    for (const row of plan.rows) expect(row.meta).toMatch(/^(Linear equations|Other pack), /);
   });
 
   it("reports how many concepts are secure in each pack", () => {

@@ -75,9 +75,9 @@ export function Component() {
 
       {plan.rows.length > 0 && (
         <Reveal as="section" aria-label="Queue" className="flex flex-col gap-2.5">
-          <ol className="flex flex-col gap-2.5">
+          <ol className="flex flex-col divide-y divide-line rounded-card border border-line bg-surface">
             {plan.rows.map((row, i) => (
-              <li key={row.key} className="flex items-center gap-2 rounded-card border border-line bg-surface transition-colors hover:bg-surface-2">
+              <li key={row.key} className="flex items-center gap-2 transition-colors first:rounded-t-card last:rounded-b-card hover:bg-surface-2">
                 <Link to={row.to} className="flex min-w-0 flex-1 items-start gap-3 p-4 sm:items-center sm:gap-4">
                   <span aria-hidden="true" className="grid size-8 place-items-center rounded-full bg-surface-2 text-small">
                     {i + 1}
