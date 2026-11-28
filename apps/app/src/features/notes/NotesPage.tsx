@@ -16,6 +16,7 @@ import { deleteWithUndo, saveWithUndo, useAllNotes, useCourseTitles } from "./li
 import { IMPORT_ACCEPT, importFile } from "./lib/importFile";
 import { AskBox, Conversation, RecentThreads, useAgent } from "@/agent";
 import { displayLocale } from "@/lib/locale";
+import { usePullSavedPassages } from "@/features/capture/useSavedPassages";
 
 const dateFmt = new Intl.DateTimeFormat(displayLocale(), { day: "numeric", month: "short" });
 
@@ -33,6 +34,7 @@ function sourcePath(note: NoteRow): string | null {
  */
 export function Component() {
   useTitle("Notes");
+  usePullSavedPassages();
   const notes = useAllNotes();
   const titles = useCourseTitles();
   const [query, setQuery] = useState("");

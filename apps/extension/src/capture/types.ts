@@ -34,7 +34,16 @@ export const ExternalMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("inbox.list") }),
   z.object({ type: z.literal("inbox.get"), id: z.string().min(1).max(80) }),
   z.object({ type: z.literal("inbox.ack"), id: z.string().min(1).max(80) }),
+  /** Saved passages the app has not put in Notes yet, each with its note body. */
+  z.object({ type: z.literal("saved.list") }),
+  z.object({ type: z.literal("saved.ack"), id: z.string().min(1).max(80) }),
 ]);
+
+/** True for the messages that read or acknowledge saved passages (the rest are the inbox's). */
+export const isSavedMessage = (raw: unknown): boolean => {
+  const type = typeof raw === "object" && raw !== null ? (raw as { type?: unknown }).type : undefined;
+  return type === "saved.list" || type === "saved.ack";
+};
 
 export type ExternalReply =
   | { ok: true; items: CaptureMeta[] }

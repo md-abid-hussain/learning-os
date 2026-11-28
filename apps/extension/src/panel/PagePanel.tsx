@@ -3,6 +3,7 @@ import { plainError } from "./plainError";
 import Markdown from "react-markdown";
 import { KernelError, type DoneResult } from "@learning-os/kernel";
 import { INBOX_KEY, loadInbox } from "../capture/inbox";
+import { SummaryOfflineError, routeLabel, summarizePage, type PageSummary } from "../capture/summary";
 import { askTask, excerptOf, indexPage, labelPassages, passagesOf, readCitations, retrieve, snippetOf, type Answered, type Sent } from "../capture/pageAsk";
 import { samePage } from "../capture/address";
 import { activeTab, CAPTURE_MESSAGES, captureTab, CaptureError, isNewSite, jumpToPassage } from "../capture/tab";
@@ -199,6 +200,8 @@ function CapturedPage({ capture, tab, device, onDevice, onRecapture }: { capture
         </div>
       </section>
 
+      <Summary passages={passages} device={device} onDevice={onDevice} />
+
       <section className="card">
         <label className="small muted" htmlFor="page-search">
           Search this page
@@ -296,5 +299,94 @@ function CapturedPage({ capture, tab, device, onDevice, onRecapture }: { capture
         <DeviceNote device={device} />
       </section>
     </div>
+  );
+}
+
+type SummaryRun =
+  | { state: "idle" }
+  | { state: "working"; note: string }
+  | { state: "done"; summary: PageSummary }
+  | { state: "needs-cloud" }
+  | { state: "error"; message: string };
+
+/** "Summarize this page": on this device, or in the cloud only when the learner presses "Use the cloud for this". */
+function Summary({ passages, device, onDevice }: { passages: readonly { text: string }[]; device: DeviceStatus; onDevice: (d: DeviceStatus) => void }) {
+  const [run, setRun] = useState<SummaryRun>({ state: "idle" });
+  const abort = useRef<AbortController | null>(null);
+  useEffect(() => () => abort.current?.abort(), []);
+
+  const start = async (cloud: boolean) => {
+    abort.current?.abort();
+    const controller = new AbortController();
+    abort.current = controller;
+    const kernel = getKernel();
+    if (!kernel) return setRun({ state: "error", message: "The extension has no Firebase configuration built in. See apps/extension/README.md." });
+    const where = cloud ? "in the cloud" : "on this device";
+    setRun({ state: "working", note: `Summarizing ${where}…` });
+    try {
+      onDevice(await refreshDevice());
+      const summary = await summarizePage(kernel, passages, {
+        cloud,
+        signal: controller.signal,
+        onStep: (s) => setRun({ state: "working", note: s.of === 1 ? (s.combining ? `Putting the parts together ${where}…` : `Summarizing ${where}…`) : `Summarizing part ${s.done + 1} of ${s.of} ${where}…` }),
+      });
+      setRun({ state: "done", summary });
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      if (error instanceof SummaryOfflineError) return setRun({ state: "error", message: error.message });
+      const code = error instanceof KernelError ? error.code : "";
+      if (!cloud && (code === "NEEDS_CLOUD_BUT_DEVICE_ONLY" || code === "NEEDS_LOCAL_MODEL")) return setRun({ state: "needs-cloud" });
+      setRun({ state: "error", message: plainError(error) });
+    }
+  };
+
+  return (
+    <section className="card" aria-live="polite">
+      <div className="row" style={{ justifyContent: "space-between" }}>
+        <strong>Summary</strong>
+        {run.state === "done" && <span className="chip">{routeLabel(run.summary)}</span>}
+      </div>
+      {run.state === "idle" && (
+        <div className="row">
+          <button className="primary" onClick={() => void start(false)}>
+            Summarize this page
+          </button>
+        </div>
+      )}
+      {run.state === "working" && <p className="status">{run.note}</p>}
+      {run.state === "done" && (
+        <>
+          <div className="answer">
+            <Markdown {...SAFE_MARKDOWN}>{run.summary.text}</Markdown>
+          </div>
+          <div className="row">
+            <button onClick={() => void start(run.summary.target === "cloud")}>Summarize again</button>
+          </div>
+        </>
+      )}
+      {run.state === "needs-cloud" && (
+        <>
+          <p className="small muted">
+            {device === "ready" ? "The on-device model could not summarize this page." : device === "downloadable" || device === "downloading" ? "This browser has not got the on-device model yet." : "This browser can't run the on-device model."} The cloud can do it, and the page text would be sent to Google Gemini through Firebase AI Logic.
+          </p>
+          {(device === "downloadable" || device === "downloading") && <GetModel onDone={() => void start(false)} />}
+          <div className="row">
+            <button className="primary" onClick={() => void start(true)}>
+              Use the cloud for this
+            </button>
+          </div>
+        </>
+      )}
+      {run.state === "error" && (
+        <>
+          <p role="alert" className="error">
+            {run.message}
+          </p>
+          <div className="row">
+            <button onClick={() => void start(false)}>Try again</button>
+          </div>
+        </>
+      )}
+    </section>
   );
 }
