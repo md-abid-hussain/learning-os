@@ -10,12 +10,39 @@ const RING_PAD = 6;
 
 type Rect = { top: number; left: number; width: number; height: number };
 
-/** The visible box of a step's target, or null when it is not on screen (for example the sidebar inside a closed drawer). */
+const visible = (el: Element | null | undefined): el is HTMLElement => {
+  if (!el) return false;
+  const r = el.getBoundingClientRect();
+  return r.width > 0 && r.height > 0;
+};
+
+/** Sidebar steps: below 1100 px the sidebar is a closed drawer, so the step points at the button that opens it. */
+const SIDEBAR = new Set(["library", "courses", "study"]);
+
+/**
+ * The element a step points at: its `data-tour` target when it is on screen; else, for a sidebar step, the menu button; else,
+ * for Courses (before the sidebar has a Courses row), Home's Courses section. Null: the card is centred.
+ */
+export function tourTarget(name: string, root: ParentNode = document): HTMLElement | null {
+  const direct = root.querySelector<HTMLElement>(`[data-tour="${name}"]`);
+  if (visible(direct)) return direct;
+  if (name === "courses") {
+    const heading = [...root.querySelectorAll<HTMLElement>("main h2, main h3")].find((h) => h.textContent?.trim() === "Courses");
+    const section = heading?.closest<HTMLElement>("section") ?? heading;
+    if (visible(section)) return section;
+  }
+  if (SIDEBAR.has(name)) {
+    const menu = root.querySelector<HTMLElement>('button[aria-label="Open menu"]');
+    if (visible(menu)) return menu;
+  }
+  return null;
+}
+
+/** The visible box of a step's target, or null when nothing fits. */
 function targetRect(name: string): Rect | null {
-  const el = document.querySelector<HTMLElement>(`[data-tour="${name}"]`);
+  const el = tourTarget(name);
   if (!el) return null;
   const r = el.getBoundingClientRect();
-  if (r.width === 0 || r.height === 0) return null;
   return { top: r.top, left: r.left, width: r.width, height: r.height };
 }
 
@@ -53,7 +80,7 @@ export function TourOverlay({ onClose }: { onClose: () => void }) {
   const measure = useCallback(() => setRect(targetRect(step.target)), [step.target]);
 
   useLayoutEffect(() => {
-    document.querySelector<HTMLElement>(`[data-tour="${step.target}"]`)?.scrollIntoView({ block: "nearest" });
+    tourTarget(step.target)?.scrollIntoView({ block: "nearest" });
     measure();
   }, [measure, step.target]);
 
