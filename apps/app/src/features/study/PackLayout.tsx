@@ -7,7 +7,8 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "@/data/db";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { cardsPath, mapPath, packBase, practicePath } from "./lib/paths";
+import { continueTarget } from "./lib/overview";
+import { cardsPath, learnPath, mapPath, packBase, practicePath } from "./lib/paths";
 import { usePackById } from "./lib/usePacks";
 import { usePackState } from "./lib/usePackState";
 import { packKeyFor } from "./lib/store";
@@ -39,12 +40,12 @@ export function usePack(): PackContext {
   return ctx;
 }
 
-/** The unit's tabs (approved design §5): Learn covers the overview and every concept page. */
+/** The unit's tabs (approved design §5): Learn, Practice, Cards and Map. The unit home is the overview and has no tab row; Learn opens where to continue. */
 const tabs = [
-  { label: "Learn", to: (b: string) => b, active: (path: string, b: string) => path === b || path.startsWith(`${b}/learn`) },
+  { label: "Learn", to: (_b: string, learn: string) => learn, active: (path: string, b: string) => path.startsWith(`${b}/learn`) },
   { label: "Practice", to: (b: string) => practicePath(b), active: (path: string, b: string) => path.startsWith(`${b}/practice`) },
-  { label: "Cards", to: cardsPath, active: (path: string, b: string) => path.startsWith(`${b}/cards`) },
-  { label: "Map", to: mapPath, active: (path: string, b: string) => path.startsWith(`${b}/map`) },
+  { label: "Cards", to: (b: string) => cardsPath(b), active: (path: string, b: string) => path.startsWith(`${b}/cards`) },
+  { label: "Map", to: (b: string) => mapPath(b), active: (path: string, b: string) => path.startsWith(`${b}/map`) },
 ] as const;
 
 /** The frame of one unit's study screens: a way back, the unit's title and its tabs, and the pack's learner state for every child. */
@@ -84,10 +85,13 @@ export function Component() {
   }
 
   const base = packBase(found.pack.id);
+  const home = pathname.replace(/\/+$/, "") === base;
+  const learnTo = learnPath(base, continueTarget(found.pack, study.state, Date.now()).conceptId);
   const value: PackContext = { pack: found.pack, courseId: found.row.courseId, courseTitle: courseTitle ?? undefined, base, state: study.state, record: study.record, removeCard: study.removeCard, tabSlot };
   return (
     <Ctx.Provider value={value}>
       <div className="flex flex-col gap-6">
+        {!home && (
         <div className="flex flex-wrap items-center gap-x-2 border-b border-line">
           <nav aria-label="Unit" className="flex overflow-x-auto">
             {tabs.map((t) => {
@@ -95,7 +99,7 @@ export function Component() {
               return (
                 <Link
                   key={t.label}
-                  to={t.to(base)}
+                  to={t.to(base, learnTo)}
                   aria-current={active ? "page" : undefined}
                   className={cn("box-border inline-flex h-11 shrink-0 items-center border-b-2 px-2.5 text-small font-medium", active ? "border-ink text-ink" : "border-transparent text-ink-2 hover:text-ink")}
                 >
@@ -106,6 +110,7 @@ export function Component() {
           </nav>
           <div ref={setTabSlot} className="ml-auto flex flex-wrap items-center gap-2 py-1.5" />
         </div>
+        )}
         <Outlet />
       </div>
     </Ctx.Provider>
