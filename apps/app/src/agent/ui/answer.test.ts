@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupRefs, linkRefs } from "./Answer";
+import { groupRefs, linkRefs, numberRefs } from "./Answer";
 
 const refs = [
   { label: "P1", title: "Turing Post", sourceId: "s1", quote: "a" },
@@ -9,8 +9,19 @@ const refs = [
 ];
 
 describe("answer citations", () => {
-  it("links marks, keeps side-by-side marks apart, and drops unknown ones", () => {
-    expect(linkRefs("Fast [P1][P2]. New [W1]. Made up [P9].", refs, "sources-m1")).toBe('Fast [P1](#sources-m1 "Turing Post") [P2](#sources-m1 "Turing Post"). New [W1](https://dev.epicgames.com/ue58 "UE 5.8"). Made up .');
+  it("numbers each source once, in chip order", () => {
+    expect([...numberRefs(refs)]).toEqual([
+      ["P1", 1],
+      ["P2", 1],
+      ["P3", 2],
+      ["W1", 3],
+    ]);
+  });
+
+  it("links marks as numbers, each number once in a run, and drops unknown ones", () => {
+    expect(linkRefs("Fast [P1][P2]. Notes [P3] [W1]. New [W1]. Made up [P9].", refs, "sources-m1")).toBe(
+      'Fast [1](#sources-m1 "Turing Post"). Notes [2](#sources-m1 "My notes") [3](https://dev.epicgames.com/ue58 "UE 5.8"). New [3](https://dev.epicgames.com/ue58 "UE 5.8"). Made up .',
+    );
   });
 
   it("gives one chip per library source and one per web page", () => {
