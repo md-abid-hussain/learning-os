@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Not found</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+@media (max-width: 1099px){.ls-side{display:none !important}.ls-menu{display:inline-flex !important}.ls-panel{margin:0 !important;border-radius:0 !important;border-width:0 !important}}
+@media (max-width: 899px){.ls-ask{display:none !important}}
+</style>
+</helmet>
+<div style="{{vars}} width: 100%; height: 100vh; display: flex; background: var(--bg); color: var(--ink); font-family: 'Geist', system-ui, sans-serif; overflow: hidden;">
+  <dc-import name="Sidebar" active="home" dark="{{dark}}" hint-size="248px,100%"></dc-import>
+  <div class="ls-panel" style="flex: 1; min-width: 0; margin: 8px 8px 8px 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); overflow: hidden;">
+    <dc-import name="TopBar" title="Not found" route="device" jobs="{{two}}" dark="{{dark}}" hint-size="100%,52px"></dc-import>
+    <main style="flex: 1; min-height: 0; overflow-y: auto; padding: clamp(20px, 3.5vw, 32px) clamp(20px, 4vw, 40px); display: flex; align-items: center; justify-content: center;">
+      <div style="max-width: 400px; margin: 0 auto 80px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center;">
+        <h1 style="margin: 0; font-size: 15px; line-height: 20px; font-weight: 600;">We couldn't find that page</h1>
+        <a href="Home.dc.html" style="font-size: 13px; line-height: 18px; color: var(--ink2); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--ink3);">Go to Home</a>
+      </div>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const dark = this.props.dark ?? false;
+    const L = { bg: '#F6F6F7', panel: '#FFFFFF', sub: '#F1F2F4', line: '#E3E4E8', line2: '#EEEFF2', ink: '#18191D', ink2: '#5F636C', ink3: '#9A9DA5', primary: '#18191D', onprimary: '#FFFFFF', device: '#0E7A69', devsoft: '#E2F3EF', cloud: '#4C44E0', cloudsoft: '#EDECFD', warn: '#A35207', warnsoft: '#FCF1E3', ok: '#137A3A', oksoft: '#E5F5EA', shadow: '0 12px 32px rgba(16,17,20,.12), 0 1px 3px rgba(16,17,20,.08)', soft: '0 1px 2px rgba(16,17,20,.05)' };
+    const D = { bg: '#0A0A0C', panel: '#121316', sub: '#1A1B1F', line: '#24252B', line2: '#1D1E23', ink: '#ECEDEF', ink2: '#9B9FA8', ink3: '#5D6069', primary: '#ECEDEF', onprimary: '#121316', device: '#3CCFB2', devsoft: '#0E2924', cloud: '#A3A2FF', cloudsoft: '#1E1D3B', warn: '#F2B25C', warnsoft: '#2E2312', ok: '#57D68A', oksoft: '#10281A', shadow: '0 16px 40px rgba(0,0,0,.5)', soft: 'none' };
+    const t = dark ? D : L;
+    const vars = Object.keys(t).map((k) => '--' + k + ': ' + t[k] + ';').join(' ');
+    return { vars, dark, two: 2 };
+  }
+}
+</script>
+</body>
+</html>

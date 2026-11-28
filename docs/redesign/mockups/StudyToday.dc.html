@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Study</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+@media (max-width: 1099px){.ls-side{display:none !important}.ls-menu{display:inline-flex !important}.ls-panel{margin:0 !important;border-radius:0 !important;border-width:0 !important}}
+@media (max-width: 899px){.ls-ask{display:none !important}}
+</style>
+</helmet>
+<div style="{{vars}} width: 100%; height: 100vh; display: flex; background: var(--bg); color: var(--ink); font-family: 'Geist', system-ui, sans-serif; overflow: hidden;">
+  <dc-import name="Sidebar" active="study" dark="{{dark}}" hint-size="248px,100%"></dc-import>
+  <div class="ls-panel" style="flex: 1; min-width: 0; margin: 8px 8px 8px 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); overflow: hidden;">
+    <dc-import name="TopBar" title="Study" route="device" jobs="{{two}}" dark="{{dark}}" hint-size="100%,52px"></dc-import>
+    <main style="flex: 1; min-height: 0; overflow-y: auto; padding: clamp(20px, 3.5vw, 32px) clamp(20px, 4vw, 40px);">
+      <div style="max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px;">
+        <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px 8px;">
+          <div style="flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 4px;">
+            <h1 style="margin: 0; font-size: 24px; line-height: 32px; font-weight: 600; letter-spacing: -0.02em;">Today’s plan</h1>
+            <span style="font-size: 13px; line-height: 18px; color: var(--ink2);">About 23 minutes, from the 25 you have</span>
+          </div>
+          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px;">
+            <span style="height: 22px; padding: 0 8px; display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--line); border-radius: 6px; color: var(--ink2); font-size: 12px; font-weight: 500; white-space: nowrap;">
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="13" height="13" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path></svg>5 day streak</span>
+            <a href="#progress" style="height: 32px; padding: 0 12px; display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap;">Progress</a>
+            <a href="#notes" style="height: 32px; padding: 0 12px; display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap;">Notes</a>
+          </div>
+        </header>
+
+        <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start;">
+          <div style="flex: 999 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 24px;">
+            <ol aria-label="Today’s plan, in order" style="margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 12px; overflow: hidden;">
+              <sc-for list="{{queue}}" as="q" hint-placeholder-count="4">
+                <li style="border-top: {{q.border}}; display: flex; align-items: center; gap: 4px; padding-right: 10px;">
+                  <a href="#{{q.id}}" style="flex: 1; min-width: 0; min-height: 56px; padding: 10px 8px 10px 16px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; color: var(--ink); text-decoration: none;">
+                    <span style="width: 18px; flex-shrink: 0; font-size: 13px; color: var(--ink2); font-variant-numeric: tabular-nums;">{{q.n}}</span>
+                    <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;">
+                      <span style="font-size: 14px; line-height: 20px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{q.title}}</span>
+                      <span style="font-size: 12px; line-height: 16px; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{q.meta}}</span>
+                    </span>
+                    <sc-if value="{{q.weak}}" hint-placeholder-val="{{ false }}">
+                      <span style="flex-shrink: 0; height: 22px; padding: 0 8px; display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 6px; color: var(--ink2); font-size: 12px; font-weight: 500; white-space: nowrap;">Weak</span>
+                    </sc-if>
+                  </a>
+                  <sc-if value="{{q.listen}}" hint-placeholder-val="{{ false }}">
+                    <a href="#listen" aria-label="Listen to {{q.concept}}" style="width: 32px; height: 32px; flex-shrink: 0; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 8px; color: var(--ink2);">
+                      <svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"></path></svg></a>
+                  </sc-if>
+                  <sc-if value="{{q.noListen}}" hint-placeholder-val="{{ true }}">
+                    <span aria-hidden="true" style="width: 32px; height: 32px; flex-shrink: 0;"></span>
+                  </sc-if>
+                </li>
+              </sc-for>
+            </ol>
+
+            <section aria-labelledby="units-h" style="display: flex; flex-direction: column; gap: 10px;">
+              <h2 id="units-h" style="margin: 0; font-size: 15px; line-height: 20px; font-weight: 600;">Your units</h2>
+              <div style="border: 1px solid var(--line); border-radius: 12px; overflow: hidden;">
+                <sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+                  <div style="border-top: {{g.border}};">
+                    <h3 style="margin: 0; height: 32px; padding: 0 16px; box-sizing: border-box; display: flex; align-items: center; background: var(--sub); color: var(--ink2); font-size: 12px; line-height: 16px; font-weight: 500;">{{g.course}}</h3>
+                    <ul aria-label="{{g.course}} units" style="margin: 0; padding: 0; list-style: none;">
+                      <sc-for list="{{g.units}}" as="u" hint-placeholder-count="4">
+                        <li style="border-top: 1px solid var(--line);">
+                          <a href="#unit" style="min-height: 52px; padding: 8px 16px; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; color: var(--ink); text-decoration: none;">
+                            <span style="flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 1px;">
+                              <span style="font-size: 14px; line-height: 20px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{u.title}}</span>
+                              <span style="font-size: 12px; line-height: 16px; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{u.meta}}</span>
+                            </span>
+                            <span role="img" aria-label="Mastery: {{u.level}}" style="margin-left: auto; width: 156px; display: flex; align-items: center; gap: 8px;">
+                              <span aria-hidden="true" style="display: flex; gap: 3px;">
+                                <span style="width: 16px; height: 4px; border-radius: 2px; background: {{u.b1}};"></span>
+                                <span style="width: 16px; height: 4px; border-radius: 2px; background: {{u.b2}};"></span>
+                                <span style="width: 16px; height: 4px; border-radius: 2px; background: {{u.b3}};"></span>
+                                <span style="width: 16px; height: 4px; border-radius: 2px; background: {{u.b4}};"></span>
+                              </span>
+                              <span aria-hidden="true" style="font-size: 12px; line-height: 16px; color: var(--ink2); white-space: nowrap;">{{u.level}}</span>
+                            </span>
+                          </a>
+                        </li>
+                      </sc-for>
+                    </ul>
+                  </div>
+                </sc-for>
+              </div>
+            </section>
+          </div>
+
+          <aside aria-labelledby="why-h" style="flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 10px;">
+            <h2 id="why-h" style="margin: 0; font-size: 15px; line-height: 20px; font-weight: 600;">Why this plan</h2>
+            <ul style="margin: 0; padding: 4px 0; list-style: none; border: 1px solid var(--line); border-radius: 12px;">
+              <sc-for list="{{reasons}}" as="r" hint-placeholder-count="4">
+                <li style="padding: 9px 14px; display: flex; flex-direction: column; gap: 2px;">
+                  <span style="font-size: 13px; line-height: 18px;">{{r.text}}</span>
+                  <span style="font-size: 12px; line-height: 16px; color: var(--ink2);">{{r.unit}}</span>
+                </li>
+              </sc-for>
+            </ul>
+          </aside>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const dark = this.props.dark ?? false;
+    const L = { bg: '#F6F6F7', panel: '#FFFFFF', sub: '#F1F2F4', line: '#E3E4E8', line2: '#EEEFF2', ink: '#18191D', ink2: '#5F636C', ink3: '#9A9DA5', primary: '#18191D', onprimary: '#FFFFFF', device: '#0E7A69', devsoft: '#E2F3EF', cloud: '#4C44E0', cloudsoft: '#EDECFD', warn: '#A35207', warnsoft: '#FCF1E3', ok: '#137A3A', oksoft: '#E5F5EA', shadow: '0 12px 32px rgba(16,17,20,.12), 0 1px 3px rgba(16,17,20,.08)', soft: '0 1px 2px rgba(16,17,20,.05)' };
+    const D = { bg: '#0A0A0C', panel: '#121316', sub: '#1A1B1F', line: '#24252B', line2: '#1D1E23', ink: '#ECEDEF', ink2: '#9B9FA8', ink3: '#5D6069', primary: '#ECEDEF', onprimary: '#121316', device: '#3CCFB2', devsoft: '#0E2924', cloud: '#A3A2FF', cloudsoft: '#1E1D3B', warn: '#F2B25C', warnsoft: '#2E2312', ok: '#57D68A', oksoft: '#10281A', shadow: '0 16px 40px rgba(0,0,0,.5)', soft: 'none' };
+    const t = dark ? D : L;
+    const vars = Object.keys(t).map((k) => '--' + k + ': ' + t[k] + ';').join(' ');
+    const queue = [
+      { id: 'cards', title: 'Review 6 cards', meta: 'QA Engineer, QA Core, 3 min, due now', weak: false, concept: '' },
+      { id: 'cards', title: 'Review 3 cards', meta: 'Linear equations, Two-step equations, 2 min, due now', weak: false, concept: '' },
+      { id: 'learn', title: 'Learn: Equivalence partitioning', meta: 'QA Engineer, QA Core, 10 min, keep going', weak: true, concept: 'Equivalence partitioning' },
+      { id: 'practice', title: 'Practise: Seven testing principles', meta: 'QA Engineer, Fundamentals, 8 min, 4 questions, needs more work', weak: true, concept: 'Seven testing principles' }
+    ].map((q, i) => ({ ...q, n: String(i + 1), listen: q.concept !== '', noListen: q.concept === '', border: i === 0 ? '0' : '1px solid var(--line)' }));
+    const names = ['Not started', 'Introduced', 'Practising', 'Secure', 'Mastered'];
+    const unit = (title, secure, total, level, started) => ({
+      title,
+      meta: secure + ' of ' + total + ' concepts secure',
+      level: level === 0 && started ? 'Just started' : names[level],
+      b1: level >= 1 ? 'var(--ink)' : 'var(--sub)',
+      b2: level >= 2 ? 'var(--ink)' : 'var(--sub)',
+      b3: level >= 3 ? 'var(--ink)' : 'var(--sub)',
+      b4: level >= 4 ? 'var(--ink)' : 'var(--sub)'
+    });
+    const groups = [
+      { course: 'QA Engineer', units: [unit('Fundamentals', 9, 12, 3, true), unit('QA Core', 2, 8, 1, true), unit('Testing techniques', 0, 8, 0, false), unit('Headless testing', 0, 9, 0, false)] },
+      { course: 'Linear equations', units: [unit('One-step equations', 6, 6, 4, true), unit('Two-step equations', 4, 6, 3, true), unit('Equations with brackets', 2, 6, 2, true), unit('Unknowns on both sides', 0, 5, 0, true)] },
+      { course: 'Organic chemistry', units: [unit('Naming organic compounds', 7, 10, 3, true), unit('Alkanes and alkenes', 3, 9, 2, true), unit('Functional groups', 0, 8, 1, true)] }
+    ].map((g, i) => ({ ...g, border: i === 0 ? '0' : '1px solid var(--line)' }));
+    return {
+      vars, dark, two: 2, queue, groups,
+      reasons: [
+        { text: '6 flashcards are due for review.', unit: 'QA Core' },
+        { text: '3 flashcards are due for review.', unit: 'Two-step equations' },
+        { text: 'You’ve only just started Equivalence partitioning, so it needs more work.', unit: 'QA Core' },
+        { text: 'You’re getting there with Seven testing principles, but it isn’t secure yet.', unit: 'Fundamentals' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

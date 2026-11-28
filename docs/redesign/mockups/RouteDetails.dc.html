@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Device and cloud</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+@media (max-width: 1099px){.ls-side{display:none !important}.ls-menu{display:inline-flex !important}.ls-panel{margin:0 !important;border-radius:0 !important;border-width:0 !important}}
+@media (max-width: 899px){.ls-ask{display:none !important}}
+</style>
+</helmet>
+<div style="{{vars}} position: relative; width: 100%; height: 100vh; overflow: hidden; background: var(--bg); color: var(--ink); font-family: 'Geist', system-ui, sans-serif;">
+  <div style="position: absolute; inset: 0;">
+    <dc-import name="Home" dark="{{dark}}" hint-size="100%,100vh"></dc-import>
+  </div>
+  <div aria-hidden="true" style="position: absolute; inset: 0; z-index: 20; background: rgba(10,11,13,0.4);"></div>
+
+  <div role="dialog" aria-modal="true" aria-labelledby="rs-title" aria-describedby="rs-desc" style="position: absolute; top: 8px; right: 8px; bottom: 8px; z-index: 30; width: min(440px, calc(100vw - 16px)); box-sizing: border-box; padding: 22px 24px 24px; overflow-y: auto; display: flex; flex-direction: column; gap: 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); box-shadow: var(--shadow);">
+    <button type="button" aria-label="Close" style="position: absolute; top: 16px; right: 16px; width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: var(--ink2);">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" style="fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round;"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+
+    <div style="padding-right: 40px; display: flex; flex-direction: column; gap: 4px;">
+      <h2 id="rs-title" style="margin: 0; font-size: 15px; line-height: 20px; font-weight: 600;">Device and cloud</h2>
+      <p id="rs-desc" style="margin: 0; font-size: 13px; line-height: 18px; color: var(--ink2);">Where your AI runs, and why. Every answer shows the same chip.</p>
+    </div>
+
+    <section aria-labelledby="rs-now" style="padding-top: 18px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px;">
+      <h3 id="rs-now" style="margin: 0; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--ink2);">Now</h3>
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px;">
+        <span style="height: 22px; padding: 0 8px; display: inline-flex; align-items: center; gap: 5px; border-radius: 6px; background: var(--cloudsoft); color: var(--cloud); font-size: 12px; font-weight: 500; white-space: nowrap;">
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="13" height="13" style="fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path></svg>Cloud<span style="font-weight: 400; font-variant-numeric: tabular-nums;">, 3.8 s, web sources</span></span>
+        <span style="font-size: 13px; line-height: 18px; color: var(--ink2);">Tutor reply</span>
+      </div>
+      <p style="margin: 0; font-size: 14px; line-height: 20px;">Ran in the cloud because it needed to search the web, which this device cannot do.</p>
+    </section>
+
+    <a href="#settings-device" style="align-self: flex-start; margin-top: -4px; height: 32px; padding: 0 12px; display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap;">Open device and cloud</a>
+
+    <section aria-labelledby="rs-pref" style="padding-top: 18px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px;">
+      <h3 id="rs-pref" style="margin: 0; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--ink2);">Preference</h3>
+      <div role="radiogroup" aria-labelledby="rs-pref" style="display: flex; flex-direction: column; gap: 8px;">
+        <button type="button" role="radio" aria-checked="true" style="padding: 11px 14px; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; border: 1px solid var(--ink); border-radius: 12px; background: var(--sub); color: var(--ink); font-family: 'Geist', sans-serif; text-align: left;">
+          <span style="font-size: 14px; line-height: 20px; font-weight: 500;">Automatic</span>
+          <span style="font-size: 13px; line-height: 18px; color: var(--ink2);">Recommended. Learning OS picks per task and says why.</span>
+        </button>
+        <button type="button" role="radio" aria-checked="false" style="padding: 11px 14px; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink); font-family: 'Geist', sans-serif; text-align: left;">
+          <span style="font-size: 14px; line-height: 20px; font-weight: 500;">Prefer this device</span>
+          <span style="font-size: 13px; line-height: 18px; color: var(--ink2);">Private and free. Tasks only the cloud can do still go there.</span>
+        </button>
+        <button type="button" role="radio" aria-checked="false" style="padding: 11px 14px; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink); font-family: 'Geist', sans-serif; text-align: left;">
+          <span style="font-size: 14px; line-height: 20px; font-weight: 500;">Prefer the cloud</span>
+          <span style="font-size: 13px; line-height: 18px; color: var(--ink2);">Fastest on a slow device. Uses today's allowance.</span>
+        </button>
+      </div>
+    </section>
+
+    <section aria-labelledby="rs-dev" style="padding-top: 18px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px;">
+      <h3 id="rs-dev" style="margin: 0; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--ink2);">This device</h3>
+      <p style="margin: 0; font-size: 14px; line-height: 20px;">Ready. On-device tutoring works offline.</p>
+      <p style="margin: 0; font-size: 13px; line-height: 18px; color: var(--ink2);">Typical first word about 1.4 s on this device</p>
+    </section>
+
+    <section aria-labelledby="rs-allow" style="padding-top: 18px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px;">
+      <h3 id="rs-allow" style="margin: 0; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--ink2);">Cloud allowance</h3>
+      <div style="display: flex; align-items: baseline; gap: 8px;">
+        <span style="font-size: 18px; line-height: 26px; font-weight: 600; font-variant-numeric: tabular-nums;">194</span>
+        <span style="font-size: 14px; line-height: 20px; color: var(--ink2);">of 200 calls left today</span>
+      </div>
+      <span aria-hidden="true" style="display: block; height: 4px; border-radius: 2px; background: var(--sub);"><span style="display: block; width: 3%; height: 4px; border-radius: 2px; background: var(--cloud);"></span></span>
+      <p style="margin: 0; font-size: 13px; line-height: 18px; color: var(--ink2);">Starts again at 00:00. Counted on this device, since the free plan has no server to count for you.</p>
+      <p style="margin: 0; font-size: 13px; line-height: 18px; color: var(--ink2);">14 of 20 calls this week stayed on this device (70%), so they cost nothing and left nothing.</p>
+    </section>
+
+    <section style="padding-top: 18px; border-top: 1px solid var(--line);">
+      <details open>
+        <summary style="display: flex; align-items: center; justify-content: space-between; gap: 12px; list-style: none; cursor: pointer; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--ink2);">
+          <span>Recent calls (6)</span>
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" style="flex-shrink: 0; transform: rotate(180deg); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;"><path d="m6 9 6 6 6-6"></path></svg>
+        </summary>
+        <ul style="margin: 12px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px;">
+          <sc-for list="{{calls}}" as="c" hint-placeholder-count="6">
+            <li style="border: 1px solid var(--line); border-radius: 12px;">
+              <button type="button" aria-expanded="{{c.expanded}}" style="width: 100%; padding: 10px 12px; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border: 0; border-radius: 12px; background: transparent; color: var(--ink); font-family: 'Geist', sans-serif; text-align: left;">
+                <span style="font-size: 13px; line-height: 18px; font-weight: 500;">{{c.kind}}</span>
+                <span style="height: 22px; padding: 0 8px; display: inline-flex; align-items: center; gap: 5px; border-radius: 6px; background: {{c.chipBg}}; color: {{c.chipColor}}; font-size: 12px; font-weight: 500; white-space: nowrap;">
+                  <sc-if value="{{c.device}}" hint-placeholder-val="{{ true }}">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" width="13" height="13" style="fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;"><rect x="4" y="4" width="16" height="16" rx="2"></rect><rect x="9" y="9" width="6" height="6" rx="1"></rect><path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2"></path></svg>
+                  </sc-if>
+                  <sc-if value="{{c.cloud}}" hint-placeholder-val="{{ false }}">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" width="13" height="13" style="fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path></svg>
+                  </sc-if>
+                  {{c.where}}<span style="font-weight: 400; font-variant-numeric: tabular-nums;">{{c.rest}}</span></span>
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" style="margin-left: auto; flex-shrink: 0; transform: {{c.chev}}; fill: none; stroke: var(--ink2); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;"><path d="m6 9 6 6 6-6"></path></svg>
+              </button>
+              <sc-if value="{{c.open}}" hint-placeholder-val="{{ false }}">
+                <div style="padding: 0 12px 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px;">
+                  <p style="margin: 0; font-size: 13px; line-height: 18px; color: var(--ink2);">{{c.reason}} <span style="font-variant-numeric: tabular-nums;">{{c.tokens}}</span></p>
+                  <button type="button" style="height: 28px; padding: 0 10px; display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); color: var(--ink); font: 500 12px 'Geist', sans-serif; white-space: nowrap;">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" width="13" height="13" style="fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path></svg>{{c.flip}}</button>
+                </div>
+              </sc-if>
+            </li>
+          </sc-for>
+        </ul>
+      </details>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const dark = this.props.dark ?? false;
+    const L = { bg: '#F6F6F7', panel: '#FFFFFF', sub: '#F1F2F4', line: '#E3E4E8', line2: '#EEEFF2', ink: '#18191D', ink2: '#5F636C', ink3: '#9A9DA5', primary: '#18191D', onprimary: '#FFFFFF', device: '#0E7A69', devsoft: '#E2F3EF', cloud: '#4C44E0', cloudsoft: '#EDECFD', warn: '#A35207', warnsoft: '#FCF1E3', ok: '#137A3A', oksoft: '#E5F5EA', shadow: '0 12px 32px rgba(16,17,20,.12), 0 1px 3px rgba(16,17,20,.08)', soft: '0 1px 2px rgba(16,17,20,.05)' };
+    const D = { bg: '#0A0A0C', panel: '#121316', sub: '#1A1B1F', line: '#24252B', line2: '#1D1E23', ink: '#ECEDEF', ink2: '#9B9FA8', ink3: '#5D6069', primary: '#ECEDEF', onprimary: '#121316', device: '#3CCFB2', devsoft: '#0E2924', cloud: '#A3A2FF', cloudsoft: '#1E1D3B', warn: '#F2B25C', warnsoft: '#2E2312', ok: '#57D68A', oksoft: '#10281A', shadow: '0 16px 40px rgba(0,0,0,.5)', soft: 'none' };
+    const t = dark ? D : L;
+    const vars = Object.keys(t).map((k) => '--' + k + ': ' + t[k] + ';').join(' ');
+    const call = (kind, target, time, note, open, reason, tokens) => ({
+      kind,
+      device: target === 'device',
+      cloud: target === 'cloud',
+      where: target === 'device' ? 'Device' : 'Cloud',
+      rest: ', ' + time + (note ? ', ' + note : ''),
+      chipBg: target === 'device' ? 'var(--devsoft)' : 'var(--cloudsoft)',
+      chipColor: target === 'device' ? 'var(--device)' : 'var(--cloud)',
+      open,
+      expanded: open ? 'true' : 'false',
+      chev: open ? 'rotate(180deg)' : 'none',
+      reason,
+      tokens: tokens + ' tokens',
+      flip: target === 'device' ? 'Run on cloud' : 'Run on this device'
+    });
+    return {
+      vars, dark,
+      calls: [
+        call('Tutor reply', 'cloud', '3.8 s', 'web sources', true, 'Ran in the cloud because it needed to search the web, which this device cannot do.', 2140),
+        call('Hint', 'device', '0.9 s', 'private', false, 'Ran on this device because the answer is short, private and the on-device model is ready.', 310),
+        call('Explanation', 'device', '1.4 s', 'private', false, 'Ran on this device because the answer is short, private and the on-device model is ready.', 860),
+        call('Marking', 'device', '1.1 s', 'private', false, 'Ran on this device because the answer is short, private and the on-device model is ready.', 540),
+        call('Flashcards', 'device', '1.6 s', 'private', false, 'Ran on this device because the answer is short, private and the on-device model is ready.', 1020),
+        call('Unit section', 'cloud', '6.2 s', '', false, 'Ran in the cloud because this kind of task is set to start there.', 3480)
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

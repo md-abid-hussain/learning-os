@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Library</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+@media (max-width: 1099px){.ls-side{display:none !important}.ls-menu{display:inline-flex !important}.ls-panel{margin:0 !important;border-radius:0 !important;border-width:0 !important}}
+@media (max-width: 899px){.ls-ask{display:none !important}}
+</style>
+</helmet>
+<div style="{{vars}} width: 100%; height: 100vh; display: flex; background: var(--bg); color: var(--ink); font-family: 'Geist', system-ui, sans-serif; overflow: hidden;">
+  <dc-import name="Sidebar" active="library" dark="{{dark}}" hint-size="248px,100%"></dc-import>
+  <div class="ls-panel" style="flex: 1; min-width: 0; margin: 8px 8px 8px 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); overflow: hidden;">
+    <dc-import name="TopBar" title="Library" route="device" jobs="{{one}}" dark="{{dark}}" hint-size="100%,52px"></dc-import>
+    <main style="flex: 1; min-height: 0; overflow-y: auto; padding: clamp(20px, 3.5vw, 32px) clamp(20px, 4vw, 40px);">
+      <div style="max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px;">
+        <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px 8px;">
+          <div style="flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 4px;">
+            <h1 style="margin: 0; font-size: 24px; line-height: 32px; font-weight: 600; letter-spacing: -0.02em;">Library</h1>
+            <span style="font-size: 13px; color: var(--ink2);">12 sources, 214 passages, searchable offline</span>
+          </div>
+          <div style="display: flex; gap: 8px; flex-shrink: 0;">
+            <a href="#find" style="height: 32px; padding: 0 12px; display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap;">
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><circle cx="12" cy="12" r="10"></circle><path d="M2 12h20"></path><path d="M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20"></path></svg>Find sources</a>
+            <a href="#add" style="height: 32px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; border-radius: 8px; background: var(--primary); color: var(--onprimary); font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap;">
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" style="fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round;"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>Add source</a>
+          </div>
+        </header>
+
+        <div style="height: 44px; padding: 0 6px 0 14px; display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--soft);">
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" style="flex-shrink: 0; fill: none; stroke: var(--ink2); stroke-width: 1.75; stroke-linecap: round;"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+          <label for="lib-ask" style="position: absolute; left: -9999px;">Ask your library</label>
+          <input id="lib-ask" placeholder="Ask your library" style="flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: var(--ink); font: 14px 'Geist', sans-serif;">
+          <button type="button" style="flex-shrink: 0; height: 30px; padding: 0 10px; display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); color: var(--ink); font: 13px 'Geist', sans-serif; white-space: nowrap;">Everything
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="13" height="13" style="fill: none; stroke: var(--ink2); stroke-width: 2; stroke-linecap: round;"><path d="m6 9 6 6 6-6"></path></svg></button>
+          <button type="button" aria-label="Speak" style="flex-shrink: 0; width: 30px; height: 30px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); color: var(--ink2);">
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><path d="M12 19v3"></path></svg></button>
+          <button type="button" aria-label="Ask" style="flex-shrink: 0; width: 30px; height: 30px; display: grid; place-items: center; border: 0; border-radius: 7px; background: var(--primary); color: var(--onprimary);">
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" style="fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;"><path d="m5 12 7-7 7 7"></path><path d="M12 19V5"></path></svg></button>
+        </div>
+
+        <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start;">
+          <div style="flex: 999 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 12px;">
+            <div role="tablist" aria-label="Kind" style="display: flex; gap: 4px; overflow-x: auto;">
+              <sc-for list="{{tabs}}" as="t" hint-placeholder-count="5">
+                <span role="tab" aria-selected="{{t.on}}" style="flex-shrink: 0; height: 28px; padding: 0 10px; display: inline-flex; align-items: center; gap: 6px; border-radius: 7px; background: {{t.bg}}; color: {{t.color}}; font-size: 13px; font-weight: 500; white-space: nowrap;">{{t.label}}<span style="color: var(--ink2); font-weight: 400;">{{t.n}}</span></span>
+              </sc-for>
+            </div>
+            <ul aria-label="Sources" style="margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 12px; overflow: hidden;">
+              <sc-for list="{{sources}}" as="s" hint-placeholder-count="6">
+                <li style="padding: 10px 16px; border-top: {{s.border}}; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px;">
+                  <span style="flex: 1 1 240px; min-width: 0; display: flex; align-items: center; gap: 10px;">
+                    <span style="width: 28px; height: 28px; flex-shrink: 0; display: grid; place-items: center; border-radius: 7px; background: var(--sub); color: var(--ink2);"><svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="{{s.d1}}"></path><path d="{{s.d2}}"></path></svg></span>
+                    <span style="min-width: 0; display: flex; flex-direction: column;">
+                      <span style="font-size: 14px; line-height: 20px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{s.title}}</span>
+                      <span style="font-size: 12px; line-height: 16px; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{s.sub}}</span>
+                    </span>
+                  </span>
+                  <span style="margin-left: auto; display: flex; align-items: center; gap: 16px; font-size: 12px; color: var(--ink2); white-space: nowrap;">
+                    <span style="width: 64px;">{{s.kind}}</span>
+                    <span style="width: 84px; color: {{s.pColor}};">{{s.passages}}</span>
+                    <span style="width: 110px; overflow: hidden; text-overflow: ellipsis;">{{s.used}}</span>
+                    <span style="width: 64px; text-align: right;">{{s.added}}</span>
+                  </span>
+                </li>
+              </sc-for>
+            </ul>
+          </div>
+
+          <aside aria-labelledby="hist-h" style="flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 10px;">
+            <h2 id="hist-h" style="margin: 0; padding-top: 4px; font-size: 15px; line-height: 20px; font-weight: 600;">Recent questions</h2>
+            <ul style="margin: 0; padding: 4px 0; list-style: none; border: 1px solid var(--line); border-radius: 12px;">
+              <sc-for list="{{recent}}" as="r" hint-placeholder-count="4">
+                <li><a href="#thread" style="padding: 9px 14px; display: flex; flex-direction: column; gap: 2px; color: var(--ink); text-decoration: none;">
+                  <span style="font-size: 13px; line-height: 18px;">{{r.q}}</span>
+                  <span style="font-size: 12px; line-height: 16px; color: var(--ink2);">{{r.meta}}</span>
+                </a></li>
+              </sc-for>
+            </ul>
+          </aside>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const dark = this.props.dark ?? false;
+    const L = { bg: '#F6F6F7', panel: '#FFFFFF', sub: '#F1F2F4', line: '#E3E4E8', ink: '#18191D', ink2: '#5F636C', primary: '#18191D', onprimary: '#FFFFFF', cloud: '#4C44E0', soft: '0 1px 2px rgba(16,17,20,.05)' };
+    const D = { bg: '#0A0A0C', panel: '#121316', sub: '#1A1B1F', line: '#24252B', ink: '#ECEDEF', ink2: '#9B9FA8', primary: '#ECEDEF', onprimary: '#121316', cloud: '#A3A2FF', soft: 'none' };
+    const t = dark ? D : L;
+    const vars = Object.keys(t).map((k) => '--' + k + ': ' + t[k] + ';').join(' ');
+    const globe = ['M2 12h20', 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 0c2.5 2.7 4 6.2 4 10s-1.5 7.3-4 10c-2.5-2.7-4-6.2-4-10s1.5-7.3 4-10Z'];
+    const file = ['M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z', 'M14 2v5h5M8 13h8M8 17h6'];
+    const note = ['M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4', 'M18.4 2.6a2 2 0 1 1 3 3L12 15l-4 1 1-4Z'];
+    const search = ['M21 21l-4.3-4.3', 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Z'];
+    const tabs = [['All', '12', true], ['Web pages', '5'], ['Files', '4'], ['Notes', '2'], ['Searches', '1']].map((x) => ({ label: x[0], n: x[1], on: x[2] ? 'true' : 'false', bg: x[2] ? 'var(--sub)' : 'transparent', color: x[2] ? 'var(--ink)' : 'var(--ink2)' }));
+    const rows = [
+      [globe, 'BuildHybridAI 2026', 'firebasehybridaihackathon.devpost.com', 'Web page', '38 passages', 'Everything', 'Today'],
+      [file, 'ISTQB Foundation syllabus 2024', 'PDF, 92 pages', 'File', '164 passages', 'QA Engineer', 'Yesterday'],
+      [globe, 'Learning, Unreal Engine', 'dev.epicgames.com', 'Web page', 'Reading', 'Unreal Engine 5.8', 'Today', true],
+      [search, 'Hybrid inference on the web', '6 sites', 'Search', '22 passages', 'Everything', '2 days'],
+      [note, 'Boundary values cheat sheet', 'Your note', 'Note', '4 passages', 'QA Engineer', '3 days'],
+      [file, 'Week 3 lecture slides', 'PDF, 41 pages', 'File', '58 passages', 'QA Engineer', '1 week']
+    ];
+    return {
+      vars, dark, one: 1, tabs,
+      sources: rows.map((r, i) => ({ d1: r[0][0], d2: r[0][1], title: r[1], sub: r[2], kind: r[3], passages: r[4], used: r[5], added: r[6], pColor: r[7] ? 'var(--cloud)' : 'var(--ink2)', border: i === 0 ? '0' : '1px solid var(--line)' })),
+      recent: [
+        { q: 'What have I added about hybrid AI?', meta: 'Today, 3 sources' },
+        { q: 'Summarise the ISTQB test levels', meta: 'Yesterday, 1 source' },
+        { q: 'What is equivalence partitioning?', meta: 'Yesterday, saved to notes' },
+        { q: 'Find sources about headless testing', meta: '2 days ago, 4 added' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>
