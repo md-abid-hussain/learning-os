@@ -47,7 +47,7 @@ export function Component() {
   if (row === null) {
     return (
       <div className="flex max-w-[720px] flex-col items-start gap-4 pt-6">
-        <h1 className="text-h1 font-semibold">That course is not on this device</h1>
+        <h1 className="font-serif text-h2">That course is not on this device</h1>
         <Button asChild>
           <Link to="/">Back to Home</Link>
         </Button>
@@ -61,12 +61,10 @@ export function Component() {
     <div className="flex flex-col gap-8">
       <Reveal as="header" className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
         <div className="flex flex-col gap-2">
-          <h1 className="text-h1 font-semibold">{row.title}</h1>
-          <p className="flex flex-wrap gap-x-3 text-body text-ink-2">
-            <span>
-              {count} {count === 1 ? "unit" : "units"}
-            </span>
-            {course?.term && !sameText(course.term, row.title) ? <span>{course.term}</span> : null}
+          <h1 className="font-serif text-h2 sm:text-h1">{row.title}</h1>
+          <p className="text-body text-ink-2">
+            {count} {count === 1 ? "unit" : "units"}
+            {course?.term && !sameText(course.term, row.title) ? ` · ${course.term}` : ""}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -93,8 +91,8 @@ export function Component() {
       </Reveal>
 
       {course && entries.length > 1 && (
-        <section aria-label="Roadmap" className="flex flex-col gap-3">
-          <h2 className="text-h3 font-semibold">Roadmap</h2>
+        <Reveal index={1} as="section" aria-label="Roadmap" className="flex flex-col gap-3">
+          <h2 className="text-small font-medium uppercase tracking-wide text-ink-2">Roadmap</h2>
           <RoadmapTrack
             course={course}
             entries={entries}
@@ -106,7 +104,7 @@ export function Component() {
               return { secure: secureCount(rows), total: rows.length };
             }}
           />
-        </section>
+        </Reveal>
       )}
 
       <div className="grid gap-4 sm:grid-cols-2">
@@ -130,7 +128,7 @@ function SeededUnitCard({ pack, state }: { pack: Pack; state?: PackState }) {
   const rows = state ? conceptRows(pack, state, Date.now()) : [];
   return (
     <SpotlightCard className="flex flex-col gap-3">
-      <h2 className="text-h3 font-semibold">{pack.title}</h2>
+      <h2 className="font-serif text-[22px] leading-7">{pack.title}</h2>
       {state && (
         <>
           <MasteryMeter level={packLevel(rows)} />

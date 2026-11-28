@@ -11,7 +11,7 @@ const build = (ready: number, total: number) => summarizeBuild(savedBuild("p", r
 describe("unitState", () => {
   it("shows the step and the counts from the checkpoint while a build runs", () => {
     const view = unitState({ unit: { status: "building" }, build: build(7, 17), jobs: [job("running")], hasPack: false });
-    expect(view).toMatchObject({ phase: "building", chip: "Building", line: "Writing sections, 7 of 17 ready", ready: 7, total: 17 });
+    expect(view).toMatchObject({ phase: "building", chip: "Building", line: "Writing sections · 7 of 17 ready", ready: 7, total: 17 });
     expect(view.steps.map((s) => [s.id, s.state])).toEqual([
       ["brief", "done"],
       ["outline", "done"],
@@ -28,13 +28,13 @@ describe("unitState", () => {
     const input = { unit: { status: "building" as const }, build: build(8, 17), jobs: [job("running")], hasPack: false };
     expect(unitState(input)).toEqual(unitState(structuredClone(input)));
     // The job's own progress label plays no part: an old or missing label changes nothing.
-    expect(unitState({ ...input, jobs: [job("running", { progress: { done: 1, total: 4, label: "picking up where it stopped" } })] }).line).toBe("Writing sections, 8 of 17 ready");
+    expect(unitState({ ...input, jobs: [job("running", { progress: { done: 1, total: 4, label: "picking up where it stopped" } })] }).line).toBe("Writing sections · 8 of 17 ready");
   });
 
   it("is on the study brief before any checkpoint, and waiting before the job starts", () => {
     expect(unitState({ unit: { status: "building" }, jobs: [job("running")], hasPack: false })).toMatchObject({ phase: "building", line: "Writing the study brief" });
     expect(unitState({ unit: { status: "outline" }, jobs: [job("queued")], hasPack: false })).toMatchObject({ phase: "waiting", line: "Waiting to build" });
-    expect(unitState({ unit: { status: "building" }, build: build(3, 9), jobs: [job("queued")], hasPack: false }).line).toBe("Waiting to carry on, 3 of 9 ready");
+    expect(unitState({ unit: { status: "building" }, build: build(3, 9), jobs: [job("queued")], hasPack: false }).line).toBe("Waiting to carry on · 3 of 9 ready");
     expect(unitState({ unit: { status: "failed", error: "x" }, build: build(3, 9), jobs: [job("queued", { error: "HTTP status: 503" })], hasPack: false }).line).toMatch(/^Trying again soon: The cloud is busy/);
   });
 
@@ -55,7 +55,7 @@ describe("unitState", () => {
   it("an active job wins over an older cancelled one, and paused says so", () => {
     const resumed = unitState({ unit: { status: "stopped" }, build: build(8, 17), jobs: [job("cancelled", { updatedAt: 9 }), job("running", { updatedAt: 1 })], hasPack: false });
     expect(resumed.phase).toBe("building");
-    expect(unitState({ unit: { status: "building" }, build: build(8, 17), jobs: [job("paused")], hasPack: false })).toMatchObject({ phase: "paused", line: "Paused, 8 of 17 ready" });
+    expect(unitState({ unit: { status: "building" }, build: build(8, 17), jobs: [job("paused")], hasPack: false })).toMatchObject({ phase: "paused", line: "Paused · 8 of 17 ready" });
   });
 
   it("a building or stopped unit with a partial pack can be opened; a finished one is just ready (C16)", () => {
@@ -79,7 +79,7 @@ describe("unitState", () => {
     const base = savedBuild("p", 2, 4);
     const withChecks = summarizeBuild({ ...base, options: { ...base.options, steps: { diagrams: false, verify: true }, profile: { ...base.options.profile, verifyNumeric: true } }, steps: { ...base.steps, verify: { status: "pending" } } });
     expect(stepsOf(withChecks).map((s) => s.id)).toEqual(["brief", "outline", "sections", "checks", "saving"]);
-    expect(buildProgress(build(7, 17)).label).toBe("Writing sections, 7 of 17 ready");
+    expect(buildProgress(build(7, 17)).label).toBe("Writing sections · 7 of 17 ready");
     expect(buildProgress(undefined)).toMatchObject({ done: 0, total: 100, label: "Writing the study brief" });
   });
 });

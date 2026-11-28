@@ -44,7 +44,7 @@ export function UnitCard({ entry, pack, state }: { entry: UnitEntry; pack?: Pack
   return (
     <SpotlightCard className="flex flex-col gap-3">
       <div className="flex items-start justify-between gap-3">
-        <h2 className="text-h3 font-semibold">{unit.title}</h2>
+        <h2 className="font-serif text-[22px] leading-7">{unit.title}</h2>
         <Chip tone={TONE[view.phase]}>{view.chip}</Chip>
       </div>
       {unit.weeks && <p className="text-small text-ink-2">{unit.weeks}</p>}
@@ -60,7 +60,7 @@ export function UnitCard({ entry, pack, state }: { entry: UnitEntry; pack?: Pack
 
       {view.phase !== "ready" && view.phase !== "not-built" && (
         <p className="text-small text-ink-2" role={building ? "status" : undefined}>
-          {waiting ? `${waitLine(waiting, now)}${view.total !== undefined ? `, ${view.ready} of ${view.total} ready` : ""}` : view.line}
+          {waiting ? `${waitLine(waiting, now)}${view.total !== undefined ? ` · ${view.ready} of ${view.total} ready` : ""}` : view.line}
         </p>
       )}
 
@@ -137,7 +137,7 @@ export function Steps({ steps, paused }: { steps: BuildStep[]; paused: boolean }
         <li key={s.id} aria-current={s.state === "current" ? "step" : undefined} className={s.state === "current" ? "font-medium text-ink" : s.state === "done" ? "text-ink-2" : "text-ink-2 opacity-60"}>
           <span aria-hidden="true">{s.state === "done" ? "✓ " : s.state === "current" ? "● " : "○ "}</span>
           {s.label}
-          {s.detail ? <span className="ml-1.5 text-ink-2">{s.detail}</span> : null}
+          {s.detail ? ` · ${s.detail}` : ""}
           <span className="sr-only">{s.state === "done" ? ", done" : s.state === "current" ? (paused ? ", stopped here" : ", in progress") : ", waiting"}</span>
         </li>
       ))}
