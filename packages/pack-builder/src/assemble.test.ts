@@ -295,4 +295,11 @@ describe("search terms", () => {
     expect(co.searchTerms!.alsoCalled).toEqual(["Q dot"]);
     for (const c of pack.concepts.filter((x) => x.title !== "Cardiac output")) expect(c.searchTerms).toBeUndefined();
   });
+
+  it("never loses a concept to malformed terms: they are only left out", async () => {
+    const { outcome } = await build(() => ({ questionsAnswered: 42, alsoCalled: [7, null] }) as unknown as { questionsAnswered?: string[]; alsoCalled?: string[] });
+    const pack = PackSchema.parse(outcome.built!.pack);
+    expect(pack.concepts.length).toBeGreaterThan(0);
+    for (const c of pack.concepts) expect(c.searchTerms).toBeUndefined();
+  });
 });
