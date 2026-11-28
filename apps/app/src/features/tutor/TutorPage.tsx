@@ -1,10 +1,10 @@
 import type { Trace, TutorMode } from "@learning-os/kernel";
 import type { Proposal } from "@learning-os/schema";
 import { useLiveQuery } from "dexie-react-hooks";
-import { ArrowUp, Check, ChevronDown, Globe, Headphones, ListChecks, LoaderCircle, PenLine, Plus, RotateCw, Square } from "lucide-react";
+import { ArrowUp, Check, ChevronDown, Globe, LoaderCircle, Square } from "lucide-react";
 import { DropdownMenu, Popover } from "radix-ui";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
 import { LiveAnswer, ProposalCard, RefChips, StepTrace } from "@/agent";
 import { setProposalOutcome } from "@/agent/history";
@@ -32,7 +32,7 @@ import { showOfflineNotice } from "./lib/notice";
 import { MODE_INFO, VISUAL_KINDS, type VisualKind } from "./lib/turn";
 import { useTutor, type StoredMessage } from "./lib/useTutor";
 
-const MODES = (Object.keys(MODE_INFO) as TutorMode[]).map((m) => ({ value: m, label: MODE_INFO[m].label, hint: MODE_INFO[m].hint }));
+const MODES = (Object.keys(MODE_INFO) as TutorMode[]).map((m) => ({ value: m, label: MODE_INFO[m].label }));
 /** The one action shown on every answer; everything else is in the "Make" menu. */
 const PRIMARY: VisualKind = "diagram";
 const MENU_ACTIONS: VisualKind[] = ["cards", "quiz", "table", "steps"];
@@ -49,7 +49,7 @@ export function Component() {
   const course = useLiveQuery(async () => (courseId ? ((await db.courses.get(courseId)) ?? null) : null), [courseId]);
   const tutor = useTutor(courseId);
   const { device } = useRuntime();
-  useTitle(course ? `Tutor, ${course.title}` : "Tutor");
+  useTitle("Tutor", course?.title);
   const [draft, setDraft] = useState("");
   const [armed, setArmed] = useState(false);
   const end = useRef<HTMLDivElement>(null);
@@ -74,123 +74,118 @@ export function Component() {
   };
 
   return (
-    <div className="mx-auto flex min-h-[calc(100dvh-10rem)] w-full max-w-[720px] flex-col gap-4">
-      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <h1 className="text-h1">Tutor</h1>
-        <div className="flex items-center gap-1">
-          <Link to={courseId ? `/course/${courseId}/audio` : "/audio"} className="inline-flex h-8 items-center gap-1.5 rounded-[8px] px-2.5 text-small font-medium text-ink-2 hover:bg-surface-2 hover:text-ink">
-            <Headphones aria-hidden="true" className="size-4" /> Listen
-          </Link>
-          {tutor.messages.length > 0 && (
-            // Starting over deletes this conversation, so it asks twice.
-            <button
-              type="button"
-              onClick={() => (armed ? (setArmed(false), void tutor.clear()) : setArmed(true))}
-              onBlur={() => setArmed(false)}
-              className={cn("inline-flex h-8 items-center gap-1.5 rounded-[8px] border border-line bg-surface px-3 text-small font-medium hover:bg-surface-2", armed && "text-danger")}
-            >
-              <Plus aria-hidden="true" className="size-4" /> {armed ? "Clear this chat?" : "New chat"}
-            </button>
-          )}
-        </div>
-      </header>
-
-      <div className={cn("flex flex-wrap items-center gap-2", !tutor.modeReady && "invisible")}>
-        <Segmented label="Tutor mode" value={tutor.mode} options={MODES} onChange={(m) => tutor.setMode(m)} />
+    // Full bleed inside the panel: the toolbar runs under the top bar and the composer sits at the bottom (design §5 Tutor).
+    <div className="-mx-4 -mb-[calc(76px+2rem)] -mt-6 flex min-h-[calc(100dvh-52px)] flex-col sm:-mx-8 sm:-mb-12 sm:-mt-8 min-[1100px]:min-h-[calc(100dvh-68px)]">
+      <div className={cn("sticky -top-6 z-10 flex flex-wrap items-center gap-x-2.5 gap-y-2 border-b border-line bg-surface px-4 py-2.5 sm:-top-8 sm:px-6", !tutor.modeReady && "invisible")}>
+        <Segmented label="How the tutor helps" value={tutor.mode} options={MODES} onChange={(m) => tutor.setMode(m)} />
         <ScopeMenu tutor={tutor} courseTitle={course?.title} />
+        {tutor.messages.length > 0 && (
+          // Starting over deletes this conversation, so it asks twice.
+          <button
+            type="button"
+            onClick={() => (armed ? (setArmed(false), void tutor.clear()) : setArmed(true))}
+            onBlur={() => setArmed(false)}
+            className={cn("ml-auto inline-flex h-8 items-center whitespace-nowrap rounded-[8px] px-2.5 text-small text-ink-2 hover:bg-surface-2 hover:text-ink", armed && "text-danger hover:text-danger")}
+          >
+            {armed ? "Clear this chat?" : "New chat"}
+          </button>
+        )}
       </div>
 
-      <section aria-label="Conversation" className="flex flex-1 flex-col gap-5 pb-2">
-        {tutor.loaded && tutor.messages.length === 0 && !tutor.pending && (
-          <div className="flex flex-col gap-3 py-2">
-            <p className="text-body text-ink-2">{tutor.titles.size === 0 ? "Nothing added yet, so the tutor answers from the web and what it knows." : MODE_INFO[tutor.mode].hint + "."}</p>
-            {starters.length > 0 && (
-              <div className="flex flex-wrap gap-2">
-                {starters.map((s) => (
-                  <button key={s} type="button" onClick={() => void tutor.send(s)} className="h-8 rounded-[8px] border border-line bg-surface px-3 text-small hover:bg-surface-2">
-                    {s}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
+      <div className="flex-1 px-4 pb-2 pt-6 sm:px-6">
+        <section aria-label="Conversation" className="mx-auto flex w-full max-w-[720px] flex-col gap-[18px]">
+          {tutor.loaded && tutor.messages.length === 0 && !tutor.pending && (
+            <div className="flex flex-col gap-3">
+              <p className="text-body text-ink-2">{tutor.titles.size === 0 ? "Nothing added yet, so the tutor answers from the web and what it knows." : MODE_INFO[tutor.mode].hint + "."}</p>
+              {starters.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {starters.map((s) => (
+                    <button key={s} type="button" onClick={() => void tutor.send(s)} className="h-8 rounded-[8px] border border-line bg-surface px-3 text-small hover:bg-surface-2">
+                      {s}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
-        {tutor.messages.map((m) => (m.role === "user" ? <UserMessage key={m.id} text={m.text} /> : <TutorMessage key={m.id} message={m} titles={tutor.titles} tutor={tutor} />))}
+          {tutor.messages.map((m) => (m.role === "user" ? <UserMessage key={m.id} text={m.text} /> : <TutorMessage key={m.id} message={m} titles={tutor.titles} tutor={tutor} />))}
 
-        {tutor.recorded && !busy && (
-          <div className="flex flex-col gap-1 text-caption text-ink-2" aria-live="polite">
-            {tutor.recorded.items.map((i, n) => (
-              <p key={i.eventId} className="flex flex-wrap items-center gap-x-2">
-                <span>
-                  {i.undone ? "Undone" : "Saved to your progress"}: {i.title}, {i.undone ? "not counted" : i.correct ? "right" : "missed, now a card"}
-                </span>
-                {!i.undone && (
-                  <button type="button" onClick={() => void tutor.undo(n)} className="rounded-[6px] px-1.5 py-0.5 text-ink underline underline-offset-2 hover:bg-surface-2">
-                    Undo
-                  </button>
-                )}
-              </p>
-            ))}
-          </div>
-        )}
+          {tutor.recorded && !busy && (
+            <div className="flex flex-col gap-1 text-caption text-ink-2" aria-live="polite">
+              {tutor.recorded.items.map((i, n) => (
+                <p key={i.eventId} className="flex flex-wrap items-center gap-x-2">
+                  <span>
+                    {i.undone ? "Undone" : "Saved to your progress"}: {i.title}, {i.undone ? "not counted" : i.correct ? "right" : "missed, now a card"}
+                  </span>
+                  {!i.undone && (
+                    <button type="button" onClick={() => void tutor.undo(n)} className="rounded-[4px] text-ink underline underline-offset-2">
+                      Undo
+                    </button>
+                  )}
+                </p>
+              ))}
+            </div>
+          )}
 
-        {tutor.pending?.phase === "searching" && <Working text="Looking through the course" />}
-        {tutor.pending?.phase === "answering" && tutor.pending.steps && <LiveAnswer steps={tutor.pending.steps} text={tutor.pending.text} />}
-        {tutor.pending?.phase === "answering" && !tutor.pending.steps && (
-          <div className="flex flex-col gap-2">
-            <Working text={tutor.pending.fellBack ? cloudDidNotAnswer("Thinking") : tutor.pending.target === "device" ? "Thinking on this device" : "Asking the cloud"} />
-            {tutor.pending.text && (
-              <div className="whitespace-pre-wrap text-body leading-6">
-                <StreamText text={tutor.pending.text} />
-              </div>
-            )}
-          </div>
-        )}
-        {tutor.pending?.phase === "failed" && (tutor.pending.cloud ? <CloudUnreachable works="Your library and the on-device tutor still work. Ask again when you like." /> : <p className="rounded-[10px] border border-line px-3 py-2 text-small text-danger">{tutor.pending.reason}</p>)}
-        {/* The composer is sticky: stop scrolling above it, so the last answer and its actions are not hidden behind it. */}
-        <div ref={end} className="scroll-mb-44" />
-      </section>
+          {tutor.pending?.phase === "searching" && <Working text="Looking through the course" />}
+          {tutor.pending?.phase === "answering" && tutor.pending.steps && <LiveAnswer steps={tutor.pending.steps} text={tutor.pending.text} />}
+          {tutor.pending?.phase === "answering" && !tutor.pending.steps && (
+            <div className="flex flex-col gap-2">
+              <Working text={tutor.pending.fellBack ? cloudDidNotAnswer("Thinking") : tutor.pending.target === "device" ? "Thinking on this device" : "Asking the cloud"} />
+              {tutor.pending.text && (
+                <div className="whitespace-pre-wrap text-body leading-6">
+                  <StreamText text={tutor.pending.text} />
+                </div>
+              )}
+            </div>
+          )}
+          {tutor.pending?.phase === "failed" && (tutor.pending.cloud ? <CloudUnreachable works="Your library and the on-device tutor still work. Ask again when you like." /> : <p className="rounded-[10px] border border-line px-3 py-2 text-small text-danger">{tutor.pending.reason}</p>)}
+          <div ref={end} className="scroll-mb-24" />
+        </section>
+      </div>
 
-      <form
-        className="sticky bottom-3 flex flex-col rounded-[10px] border border-line bg-surface focus-within:border-ink-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          submit();
-        }}
-      >
-        {showOfflineNotice(device, tutor.pending?.phase) && <OfflineNotice className="m-2 mb-0" doing="Answering from the cloud" then="Ask again when you are back online." />}
-        <label htmlFor="tutor-q" className="sr-only">
-          Message the tutor
-        </label>
-        <textarea
-          id="tutor-q"
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
+      <div className="sticky -bottom-[calc(76px+2rem)] bg-surface px-4 pb-3.5 pt-2.5 sm:-bottom-12 sm:px-6">
+        <div className="mx-auto flex w-full max-w-[720px] flex-col gap-2">
+          {showOfflineNotice(device, tutor.pending?.phase) && <OfflineNotice doing="Answering from the cloud" then="Ask again when you are back online." />}
+          <form
+            className="flex items-center gap-1.5 rounded-[12px] border border-line bg-surface py-1.5 pl-3.5 pr-1.5 shadow-[0_1px_2px_rgb(16_17_20/0.06)] focus-within:border-ink-2 dark:shadow-none"
+            onSubmit={(e) => {
               e.preventDefault();
               submit();
-            }
-          }}
-          rows={2}
-          maxLength={4000}
-          placeholder={tutor.mode === "check" ? "Paste or type your working" : tutor.mode === "quiz" ? "Say what to be quizzed on, or just say go" : "Ask the tutor"}
-          className="resize-none bg-transparent px-3 pt-2.5 pb-1 text-body outline-none placeholder:text-ink-2"
-        />
-        <div className="flex items-center justify-end gap-2 px-2 pb-2">
-          <MicButton label="Speak to the tutor" language={course?.course?.language} className="size-8 rounded-[8px]" field={{ value: draft, set: setDraft }} />
-          {busy ? (
-            <button type="button" onClick={tutor.stop} aria-label="Stop" className="grid size-8 place-items-center rounded-[8px] border border-line bg-surface hover:bg-surface-2">
-              <Square aria-hidden="true" className="size-3.5" />
-            </button>
-          ) : (
-            <button type="submit" disabled={!draft.trim()} aria-label="Send" className="grid size-8 place-items-center rounded-[8px] bg-ink text-surface disabled:opacity-40">
-              <ArrowUp aria-hidden="true" className="size-4" />
-            </button>
-          )}
+            }}
+          >
+            <label htmlFor="tutor-q" className="sr-only">
+              Message the tutor
+            </label>
+            <textarea
+              id="tutor-q"
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  submit();
+                }
+              }}
+              rows={1}
+              maxLength={4000}
+              placeholder={tutor.mode === "check" ? "Paste or type your working" : tutor.mode === "quiz" ? "Say what to be quizzed on, or just say go" : tutor.messages.length > 0 ? "Ask a follow-up" : "Ask the tutor"}
+              className="field-sizing-content max-h-40 min-h-8 min-w-0 flex-1 resize-none bg-transparent py-1.5 text-body outline-none placeholder:text-ink-2"
+            />
+            <MicButton label="Speak to the tutor" language={course?.course?.language} className="size-8 shrink-0 self-end rounded-[8px] border border-line" field={{ value: draft, set: setDraft }} />
+            {busy ? (
+              <button type="button" onClick={tutor.stop} aria-label="Stop" className="grid size-8 shrink-0 place-items-center self-end rounded-[8px] border border-line bg-surface hover:bg-surface-2">
+                <Square aria-hidden="true" className="size-3.5" />
+              </button>
+            ) : (
+              <button type="submit" disabled={!draft.trim()} aria-label="Send" className="grid size-8 shrink-0 place-items-center self-end rounded-[8px] bg-ink text-surface disabled:opacity-40">
+                <ArrowUp aria-hidden="true" className="size-4" />
+              </button>
+            )}
+          </form>
         </div>
-      </form>
+      </div>
     </div>
   );
 }
@@ -313,17 +308,17 @@ function TutorMessage({ message, titles, tutor }: { message: StoredMessage; titl
           {citations.map((c, i) =>
             c.webUrl ? (
               <li key={c.passageId}>
-                <a href={c.webUrl} target="_blank" rel="noreferrer noopener" className="inline-flex h-7 max-w-[300px] items-center gap-1.5 rounded-[8px] border border-line px-2 text-caption hover:bg-surface-2">
-                  <span className="font-medium text-cloud">{i + 1}</span>
+                <a href={c.webUrl} target="_blank" rel="noreferrer noopener" className="inline-flex h-7 max-w-full items-center gap-[7px] rounded-[7px] border border-line pl-1.5 pr-2.5 text-caption hover:bg-surface-2">
+                  <span className="grid size-4 shrink-0 place-items-center rounded-[4px] bg-surface-2 text-[10px] font-semibold text-ink-2">{i + 1}</span>
                   <span className="truncate">{c.quote.slice(0, 48)}</span>
                 </a>
               </li>
             ) : (
               <li key={c.passageId}>
                 <Popover.Root>
-                  <Popover.Trigger className="inline-flex h-7 max-w-[300px] items-center gap-1.5 rounded-[8px] border border-line px-2 text-caption hover:bg-surface-2">
-                    <span className="font-medium text-device">{i + 1}</span>
-                    <span className="text-ink-2">Library</span>
+                  <Popover.Trigger className="inline-flex h-7 max-w-full items-center gap-[7px] rounded-[7px] border border-line pl-1.5 pr-2.5 text-caption hover:bg-surface-2">
+                    <span className="grid size-4 shrink-0 place-items-center rounded-[4px] bg-surface-2 text-[10px] font-semibold text-ink-2">{i + 1}</span>
+                    <span className="text-ink-2">Your library</span>
                     <span className="truncate">{titles.get(c.sourceId) ?? "Course"}</span>
                   </Popover.Trigger>
                   <Popover.Portal>
@@ -339,20 +334,20 @@ function TutorMessage({ message, titles, tutor }: { message: StoredMessage; titl
         </ul>
       )}
       {web && <StoredSearchSuggestions id={message.id} />}
-      <div className="flex flex-wrap items-center gap-1">
-        {message.trace && <RouteTag target={message.trace.target} ms={message.trace.latencyMs} className="mr-1" />}
-        {!agent && message.trace?.passageCount ? <span className="mr-1 text-caption text-ink-2">from {message.trace.passageCount} passages</span> : null}
+      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
+        {message.trace && <RouteTag target={message.trace.target} ms={message.trace.latencyMs} />}
+        {!agent && message.trace?.passageCount ? <span className="text-caption text-ink-2">from {message.trace.passageCount} passages</span> : null}
         {message.text && <CopyButton text={message.text} />}
         <SmallButton disabled={making !== null} onClick={() => void draw(PRIMARY)}>
-          <PenLine aria-hidden="true" /> {making === PRIMARY ? "Drawing" : VISUAL_KINDS[PRIMARY].label}
+          {making === PRIMARY ? "Drawing" : VISUAL_KINDS[PRIMARY].label}
         </SmallButton>
         <SmallButton disabled={tutor.pending?.phase === "answering"} onClick={() => void tutor.send("Quiz me on what you just explained.", "quiz")}>
-          <ListChecks aria-hidden="true" /> Quiz me on this
+          Quiz me on this
         </SmallButton>
         <DropdownMenu.Root modal={false}>
           <DropdownMenu.Trigger asChild>
             <SmallButton disabled={making !== null} aria-label="Make something else from this answer">
-              {making !== null && making !== PRIMARY ? "Making" : "Make"} <ChevronDown aria-hidden="true" />
+              {making !== null && making !== PRIMARY ? "Making" : "Make"}
             </SmallButton>
           </DropdownMenu.Trigger>
           <DropdownMenu.Portal>
@@ -373,7 +368,7 @@ function TutorMessage({ message, titles, tutor }: { message: StoredMessage; titl
         </DropdownMenu.Root>
         {!agent && (
           <SmallButton disabled={!message.taskId || other?.running} onClick={() => void rerun()} title={message.taskId ? undefined : "Only answers from this visit can be run again"}>
-            <RotateCw aria-hidden="true" className={cn(other?.running && "animate-spin")} /> Run on {flip}
+            {other?.running ? "Running" : `Run on ${flip}`}
           </SmallButton>
         )}
       </div>

@@ -1,4 +1,4 @@
-import { ArrowUp, ChevronDown, History, Plus, Square, Trash2 } from "lucide-react";
+import { ArrowUp, ChevronDown, History, Plus, Search, Square, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { MicButton } from "@/features/voice/MicButton";
 import { cn } from "@/lib/utils";
@@ -27,6 +27,7 @@ export function AskBox({
   rows = 1,
   prefill,
   hint,
+  layout = "stacked",
 }: {
   agent: AgentController;
   placeholder: string;
@@ -42,9 +43,11 @@ export function AskBox({
   prefill?: Prefill;
   /** A short line before the mic ("Uses your library and the web"). */
   hint?: string;
+  /** "inline": one 44 px row with a search icon (Library, the Tutor's composer); "stacked": text area above the controls. */
+  layout?: "stacked" | "inline";
 }) {
   const [q, setQ] = useState("");
-  const box = useRef<HTMLTextAreaElement>(null);
+  const box = useRef<HTMLTextAreaElement & HTMLInputElement>(null);
   useEffect(() => {
     if (!prefill) return;
     setQ(prefill.text);
@@ -57,6 +60,35 @@ export function AskBox({
     if (onSubmit) onSubmit(text);
     else void agent.ask(text);
   };
+  const send = agent.busy ? (
+    <button type="button" aria-label="Stop" onClick={() => agent.stop()} className="grid size-[30px] shrink-0 place-items-center rounded-[7px] border border-line bg-surface text-ink hover:bg-surface-2">
+      <Square aria-hidden="true" className="size-3.5" />
+    </button>
+  ) : (
+    <button type="submit" aria-label="Send" disabled={!q.trim()} className="grid size-[30px] shrink-0 place-items-center rounded-[7px] bg-ink text-surface disabled:opacity-40">
+      <ArrowUp aria-hidden="true" className="size-[15px]" />
+    </button>
+  );
+  if (layout === "inline") {
+    return (
+      <form
+        className="flex h-11 items-center gap-2 rounded-[10px] border border-line bg-surface pl-3.5 pr-1.5 shadow-[0_1px_2px_rgb(16_17_20/0.05)] focus-within:border-ink-2 dark:shadow-none"
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit();
+        }}
+      >
+        <Search aria-hidden="true" className="size-4 shrink-0 text-ink-2" strokeWidth={1.75} />
+        <label className="min-w-0 flex-1">
+          <span className="sr-only">{label}</span>
+          <input ref={box} value={q} autoFocus={autoFocus} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} className="h-10 w-full bg-transparent text-body outline-none placeholder:text-ink-2" />
+        </label>
+        {children}
+        <MicButton label="Speak" autoStart={mic?.autoStart} className={cn("size-[30px] shrink-0 rounded-[7px] border border-line", mic?.className)} field={{ value: q, set: setQ }} />
+        {send}
+      </form>
+    );
+  }
   return (
     <form
       className="flex flex-col rounded-[10px] border border-line bg-surface focus-within:border-ink-2"
@@ -87,15 +119,7 @@ export function AskBox({
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">{children}</div>
         {hint && <span className="text-caption text-ink-2 max-[900px]:hidden">{hint}</span>}
         <MicButton label="Speak" autoStart={mic?.autoStart} className={cn("size-8 rounded-[8px]", mic?.className)} field={{ value: q, set: setQ }} />
-        {agent.busy ? (
-          <button type="button" aria-label="Stop" onClick={() => agent.stop()} className="grid size-8 place-items-center rounded-[8px] border border-line bg-surface text-ink hover:bg-surface-2">
-            <Square aria-hidden="true" className="size-3.5" />
-          </button>
-        ) : (
-          <button type="submit" aria-label="Send" disabled={!q.trim()} className="grid size-8 place-items-center rounded-[8px] bg-ink text-surface disabled:opacity-40">
-            <ArrowUp aria-hidden="true" className="size-4" />
-          </button>
-        )}
+        {send}
       </div>
     </form>
   );
@@ -103,7 +127,7 @@ export function AskBox({
 
 /** The learner's own message: right-aligned on `surface-2`. */
 export function UserMessage({ text }: { text: string }) {
-  return <p className="max-w-[85%] self-end whitespace-pre-wrap rounded-[10px] bg-surface-2 px-3 py-2 text-body">{text}</p>;
+  return <p className="max-w-[min(560px,90%)] self-end whitespace-pre-wrap rounded-[12px] bg-surface-2 px-3.5 py-2.5 text-body leading-[21px]">{text}</p>;
 }
 
 /** The open thread: each question and its answer, then the one being written. */
@@ -166,12 +190,12 @@ export function RecentPanel({ agent, limit = 8, className }: { agent: AgentContr
       {agent.recent.length === 0 ? (
         <p className="text-small text-ink-2">Questions you ask here are kept here.</p>
       ) : (
-        <Panel className="divide-y divide-line">
+        <Panel className="py-1">
           {agent.recent.slice(0, limit).map((t) => (
-            <div key={t.id} className={cn("group flex items-center gap-1 pr-2", t.id === agent.threadId && "bg-surface-2")}>
-              <button type="button" onClick={() => agent.open(t.id)} className="min-w-0 flex-1 px-4 py-2.5 text-left">
-                <span className="block truncate text-body font-medium">{t.title ?? "Question"}</span>
-                <span className="block text-caption text-ink-2">{when(t.updatedAt)}</span>
+            <div key={t.id} className={cn("group flex items-center gap-1 pr-1.5 hover:bg-surface-2", t.id === agent.threadId && "bg-surface-2")}>
+              <button type="button" onClick={() => agent.open(t.id)} className="flex min-w-0 flex-1 flex-col gap-0.5 py-[9px] pl-3.5 text-left">
+                <span className="truncate text-small">{t.title ?? "Question"}</span>
+                <span className="text-caption text-ink-2">{when(t.updatedAt)}</span>
               </button>
               <IconButton label={`Delete “${t.title ?? "Question"}”`} onClick={() => void agent.remove(t.id)} className="opacity-0 focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
                 <Trash2 aria-hidden="true" className="size-3.5" />
