@@ -211,7 +211,7 @@ export function createStudyTools(ctx: ToolContext): AnyTool[] {
       name: "propose_course",
       final: true,
       description:
-        "Propose a new course for a goal: units in order, each with its topics. Research it first (web_search, read_url) so it is current. Opens in New course for the learner to review; nothing is built until they do.",
+        "Propose a new course for a goal: units in order, each with its topics. Research it first (web_search, read_url) so it is current. One call is one course: when the goal names several subjects, call it once per subject in the same turn. Opens in New course for the learner to review; nothing is built until they do.",
       parameters: z.object({
         title: z.string().min(1).max(120),
         goal: z.string().min(1).max(500),

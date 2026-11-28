@@ -197,6 +197,26 @@ describe("from the study agent", () => {
     expect(message!.proposals![0]!.outcome).toBe("approved");
   });
 
+  it("a goal that names several subjects comes back as one course per subject, all approved and all in review", async () => {
+    const { appendMessage } = await import("@/agent/history");
+    const course = (id: string, title: string, unit: string) => ({ id, kind: "course" as const, outcome: "pending" as const, title, goal: "2nd-year civil engineering", level: "Intermediate", units: [{ title: unit, topics: ["Basics"] }], draftId: `d${id}` });
+    agentReply.mockImplementationOnce(async (threadId: string) =>
+      appendMessage(threadId, {
+        role: "tutor",
+        text: "",
+        proposals: [course("p1", "Strength of Materials", "Simple stresses"), course("p2", "Structural Analysis", "Determinacy"), course("p3", "Fluid Mechanics", "Fluid statics")],
+      }),
+    );
+    renderIt();
+    await userEvent.click(screen.getByRole("textbox", { name: "What do you want to learn" }));
+    await userEvent.paste("I'm a 2nd-year civil engineering student: Strength of Materials, Structural Analysis and Fluid Mechanics this semester.");
+    await userEvent.click(screen.getByRole("button", { name: "Plan the course" }));
+    await screen.findByText(/^3 courses, /);
+    for (const title of ["Strength of Materials", "Structural Analysis", "Fluid Mechanics"]) expect(screen.getByRole("region", { name: title })).toBeTruthy();
+    const [message] = (await db.messages.toArray()).filter((m) => m.role === "tutor");
+    expect(message!.proposals!.map((p) => p.outcome)).toEqual(["approved", "approved", "approved"]);
+  });
+
   it("a draft the agent made elsewhere opens straight in review", async () => {
     const { saveCourseDraft } = await import("@/agent/courseDraft");
     await saveCourseDraft({ id: "dabc", title: "Statistics for data science", goal: "statistics", level: "beginner", units: [{ title: "Distributions", topics: ["Normal"] }, { title: "Tests", topics: [] }], citations: [], createdAt: 1 });
@@ -226,7 +246,7 @@ describe("from a goal or a link", () => {
       repaired: false,
       usage: { inTokens: 1, outTokens: 1, calls: 1 },
       runs: [],
-      value: { title: "Multiplayer games in Unreal Engine 5.8", level: "intermediate", units: [{ title: "Networking basics", hours: 6, topics: ["Replication", "RPCs"], dependsOn: [] }, { title: "Sessions", hours: 4, topics: [], dependsOn: [] }] },
+      value: { courses: [{ title: "Multiplayer games in Unreal Engine 5.8", level: "intermediate", units: [{ title: "Networking basics", hours: 6, topics: ["Replication", "RPCs"], dependsOn: [] }, { title: "Sessions", hours: 4, topics: [], dependsOn: [] }] }] },
     } as never);
     renderIt();
     await userEvent.type(screen.getByRole("textbox", { name: "What do you want to learn" }), "I want to build a multiplayer game in Unreal Engine 5.8");
