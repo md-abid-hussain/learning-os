@@ -89,7 +89,7 @@ export function InvitePanel({ cls }: { cls: ClassView }) {
   const now = Date.now();
   return (
     <section aria-labelledby="invite-h" className="flex flex-col gap-4">
-      <h2 id="invite-h" className="font-serif text-h3">Invite learners</h2>
+      <h2 id="invite-h" className="text-h3">Invite learners</h2>
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1 text-caption text-ink-2">
           Expires in
@@ -111,7 +111,7 @@ export function InvitePanel({ cls }: { cls: ClassView }) {
       </div>
       {problem && <p role="alert" className="text-small text-danger">{problem}</p>}
       {link && (
-        <div className="flex flex-col items-start gap-3 rounded-card border border-line bg-surface p-4 sm:flex-row sm:items-center">
+        <div className="flex flex-col items-start gap-3 rounded-[12px] border border-line bg-surface p-4 sm:flex-row sm:items-center">
           <QrImage text={link} />
           <div className="flex min-w-0 flex-1 flex-col gap-2">
             <p className="text-small text-ink-2">Anyone with this link who signs in joins {membership.name}. There are no codes to type.</p>
@@ -125,7 +125,7 @@ export function InvitePanel({ cls }: { cls: ClassView }) {
         </div>
       )}
       {load.status === "ready" && load.value.length > 0 && (
-        <details className="group rounded-card border border-line bg-surface">
+        <details className="group rounded-[12px] border border-line bg-surface">
           <summary className={SUMMARY}>
             <span className="flex items-center gap-2">
               Earlier links <Chip tone="neutral">{load.value.length}</Chip>
@@ -139,7 +139,7 @@ export function InvitePanel({ cls }: { cls: ClassView }) {
                 <li key={invite.code} className="flex flex-wrap items-center justify-between gap-2 p-3">
                   <div className="min-w-0">
                     <p className="text-small font-medium">
-                      {state} · {invite.uses} of {invite.maxUses} used
+                      {state}, {invite.uses} of {invite.maxUses} used
                     </p>
                     <p className="text-caption text-ink-2">Expires {new Date(invite.expiresAt).toLocaleDateString(displayLocale(), { day: "numeric", month: "short" })}</p>
                   </div>

@@ -75,7 +75,7 @@ export function GradingMeasure() {
         </p>
       )}
       {markdown && (
-        <pre tabIndex={0} aria-label="Measurement as Markdown" className="max-h-[360px] overflow-auto rounded-card bg-surface-2 p-3 font-mono text-mono">
+        <pre tabIndex={0} aria-label="Measurement as Markdown" className="max-h-[360px] overflow-auto rounded-[12px] bg-surface-2 p-3 font-mono text-caption">
           {markdown}
         </pre>
       )}

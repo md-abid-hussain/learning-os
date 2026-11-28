@@ -35,7 +35,7 @@ export function weakSentence(titles: readonly string[]): string {
 export function InsightsPanel({ cls }: { cls: ClassView }) {
   return (
     <section aria-labelledby="insights-h" className="flex flex-col gap-4">
-      <h2 id="insights-h" className="font-serif text-h3">Insights</h2>
+      <h2 id="insights-h" className="text-h3">Insights</h2>
       <Body cls={cls} />
     </section>
   );
@@ -65,7 +65,7 @@ function Body({ cls }: { cls: ClassView }) {
     [concepts.load, progress.load, members.load.status, learners],
   );
 
-  if (units.load.status === "loading") return <div className="h-16 animate-pulse rounded-card bg-surface-2" aria-hidden />;
+  if (units.load.status === "loading") return <div className="h-16 animate-pulse rounded-[12px] bg-surface-2" aria-hidden />;
   if (list.length === 0) return <p className="text-small text-ink-2">Assign a unit first. Insights show how the class is doing on the units you assign.</p>;
   const failed = [members.load, progress.load].find((l) => l.status === "error");
   const weak = insights?.concepts.filter((c) => c.weak) ?? [];
@@ -87,7 +87,7 @@ function Body({ cls }: { cls: ClassView }) {
           <button type="button" className="underline" onClick={() => (members.reload(), progress.reload())}>Try again</button>
         </p>
       )}
-      {!insights && !failed && <div className="h-32 animate-pulse rounded-card bg-surface-2" aria-hidden />}
+      {!insights && !failed && <div className="h-32 animate-pulse rounded-[12px] bg-surface-2" aria-hidden />}
       {insights && concepts.load.status === "ready" && concepts.load.value.length === 0 && <p className="text-small text-ink-2">This unit is not on this device, so its concepts cannot be listed. Open the course it came from on this device.</p>}
       {insights && insights.learners === 0 && <p className="text-small text-ink-2">No learners have joined yet. Share the invite link.</p>}
       {insights && insights.learners > 0 && concepts.load.status === "ready" && concepts.load.value.length > 0 && (
@@ -97,7 +97,7 @@ function Body({ cls }: { cls: ClassView }) {
             <Stat label="Active this week" value={`${insights.activeThisWeek}/${insights.learners}`} note={`Last ${ACTIVE_WINDOW_MS / 86_400_000} days`} />
             <Stat label="Average mastery" value={insights.averageLevel === null ? "–" : insights.averageLevel.toFixed(1)} note={insights.averageLevel === null ? "Nobody has started" : (LEVEL_NAME[Math.round(insights.averageLevel)] ?? "")} />
             <Stat label="AI on devices" value={insights.ai.share === null ? "–" : `${Math.round(insights.ai.share * 100)}%`} note={insights.ai.share === null ? "Not enough activity yet" : `${insights.ai.onDevice} of ${insights.ai.onDevice + insights.ai.inCloud} steps`} />
-            <Stat label="Weak concepts" value={insights.started === 0 ? "–" : String(weak.length)} note={insights.started === 0 ? "Nobody has practised yet" : `Half of those who started are below Practising${insights.notStarted > 0 ? ` · ${insights.notStarted} ${insights.notStarted === 1 ? "hasn't" : "haven't"} started` : ""}`} />
+            <Stat label="Weak concepts" value={insights.started === 0 ? "–" : String(weak.length)} note={insights.started === 0 ? "Nobody has practised yet" : `Half of those who started are below Practising${insights.notStarted > 0 ? `, ${insights.notStarted} ${insights.notStarted === 1 ? "hasn't" : "haven't"} started` : ""}`} />
           </dl>
           {insights.started === 0 ? (
             <p className="text-small text-ink-2">Nobody has practised yet. Mastery appears here after learners start this unit.</p>
@@ -110,14 +110,14 @@ function Body({ cls }: { cls: ClassView }) {
                 </p>
               )}
               <div className="flex items-center justify-between gap-2">
-                <p className="text-caption text-ink-2">{LEVEL_NAME.map((n, i) => `${i} ${n}`).join(" · ")} · – not opened</p>
+                <p className="text-caption text-ink-2">{LEVEL_NAME.map((n, i) => `${i} ${n}`).join(", ")}, – not opened</p>
                 <Button variant="ghost" size="sm" onClick={() => download(`${membership.name}-mastery.csv`, insightsCsv(insights))}>Export</Button>
               </div>
               <Heatmap key={packId + insights.rows.length} insights={insights} caption={`${membership.name} mastery by concept. Numbers are mastery levels from 0 to 4.`} />
             </>
           )}
           {insights.inactive.length > 0 && (
-            <details className="group rounded-card border border-line">
+            <details className="group rounded-[12px] border border-line">
               <summary className={SUMMARY}>
                 Not active this week ({insights.inactive.length})
                 <SummaryChevron />
@@ -143,7 +143,7 @@ function Stat({ label, value, note }: { label: string; value: string; note: stri
   return (
     <div className="flex flex-col gap-0.5 rounded-control border border-line p-3">
       <dt className="text-caption text-ink-2">{label}</dt>
-      <dd className="font-serif text-h3">{value}</dd>
+      <dd className="text-h3">{value}</dd>
       <dd className="text-caption text-ink-2">{note}</dd>
     </div>
   );

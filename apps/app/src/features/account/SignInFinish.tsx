@@ -51,7 +51,7 @@ export function Component() {
 
   return (
     <div className="flex max-w-[520px] flex-col gap-5 pt-4">
-      <h1 className="font-serif text-h2">{view === "checking" ? "Signing you in…" : view === "ask-email" ? "Confirm your email" : "That link did not work"}</h1>
+      <h1 className="text-h1">{view === "checking" ? "Signing you in…" : view === "ask-email" ? "Confirm your email" : "That link did not work"}</h1>
       {view === "ask-email" && (
         <form
           className="flex flex-col gap-3"
