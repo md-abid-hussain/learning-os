@@ -1,5 +1,5 @@
-import { Cloud, Laptop, X } from "lucide-react";
-import { SheetClose, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { Cloud, Laptop } from "lucide-react";
+import { SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import type { ComponentProps, ReactNode } from "react";
 import { Chip } from "@/components/ui/chip";
 import { cn } from "@/lib/utils";
@@ -71,20 +71,12 @@ export function SmallButton({ className, ...props }: ComponentProps<"button">) {
   return <button type="button" className={cn("inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-[4px] text-caption text-ink-2 hover:text-ink disabled:opacity-50 [&_svg]:size-3", className)} {...props} />;
 }
 
-/** Classes for a right sheet in the approved design: inset 8 px, 12 px radius. Pass with `hideClose` and use `SheetHead`. */
-export const SHEET = "inset-y-2 right-2 w-[min(440px,calc(100vw-16px))] rounded-[12px] border border-line p-6 data-[state=open]:duration-200";
-
-/** A sheet's header: the title, one line under it, and a 32 px close button. */
+/** A sheet's header: the title and one line under it. The shared sheet supplies the frame and the close button. */
 export function SheetHead({ title, description }: { title: string; description: ReactNode }) {
   return (
-    <div className="flex shrink-0 items-start gap-3">
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <SheetTitle className="text-h3">{title}</SheetTitle>
-        <SheetDescription className="text-small text-ink-2">{description}</SheetDescription>
-      </div>
-      <SheetClose aria-label="Close" className="-mr-2 -mt-1.5 grid size-8 shrink-0 place-items-center rounded-[8px] text-ink-2 hover:bg-surface-2 hover:text-ink">
-        <X aria-hidden="true" className="size-4" />
-      </SheetClose>
+    <div className="flex shrink-0 flex-col gap-1 pr-8">
+      <SheetTitle className="text-h3">{title}</SheetTitle>
+      <SheetDescription className="text-small text-ink-2">{description}</SheetDescription>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { Camera, FileText, Globe, Link2, NotebookPen } from "lucide-react";
 import { useRef, useState } from "react";
-import { SHEET, Segmented, SheetHead } from "@/agent/ui/parts";
+import { Segmented, SheetHead } from "@/agent/ui/parts";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { CloudUnreachable } from "@/components/ui/cloud-unreachable";
 import { OfflineNotice } from "@/components/ui/offline-notice";
@@ -86,7 +86,7 @@ export function AddSourceSheet({ open, onOpenChange }: { open: boolean; onOpenCh
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent hideClose className={cn(SHEET, "overflow-y-auto")}>
+      <SheetContent className="overflow-y-auto">
         <SheetHead title="Add to your library" description="Kept on this device. Ask across everything, with citations." />
         <Segmented
           label="What to add"

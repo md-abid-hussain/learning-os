@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowUp, LoaderCircle } from "lucide-react";
 import { StreamText } from "@/components/fx";
 import { UserMessage } from "@/agent/ui/Conversation";
-import { RouteTag, SHEET, SheetHead } from "@/agent/ui/parts";
+import { RouteTag, SheetHead } from "@/agent/ui/parts";
 import { MicButton } from "@/features/voice/MicButton";
 import { Markdown } from "@/components/content/Markdown";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
@@ -62,7 +62,7 @@ export function AskSheet({ open, onOpenChange, conceptTitle, passage, context, l
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent hideClose className={SHEET} onOpenAutoFocus={(e) => { e.preventDefault(); input.current?.focus(); }}>
+      <SheetContent onOpenAutoFocus={(e) => { e.preventDefault(); input.current?.focus(); }}>
         <SheetHead title="Ask about this" description={`About “${conceptTitle}”. It sees only this concept and your selection.`} />
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
         {passage !== context && <blockquote className="line-clamp-4 border-l-2 border-line pl-3 text-small text-ink-2">{passage}</blockquote>}
