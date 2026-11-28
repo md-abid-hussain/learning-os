@@ -30,6 +30,12 @@ export function useAgent(surface: ThreadSurface, scope: AgentScope, options: Use
   const scopeKey = `${scope.courseId ?? "all"}`;
   const remember = options.remember ?? true;
   const [threadId, setThreadId] = useState<string | null>(() => (remember ? sessionStorage.getItem(openKey(surface, scopeKey)) : null));
+  // Another scope (the Tutor opened on another course) opens that scope's own thread, not the previous one.
+  const [shownScope, setShownScope] = useState(scopeKey);
+  if (shownScope !== scopeKey) {
+    setShownScope(scopeKey);
+    setThreadId(remember ? sessionStorage.getItem(openKey(surface, scopeKey)) : null);
+  }
   const scopeJson = JSON.stringify(scope);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const stableScope = useMemo(() => scope, [scopeJson]);
