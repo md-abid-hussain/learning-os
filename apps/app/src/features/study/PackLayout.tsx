@@ -1,8 +1,8 @@
 import type { EventInput, PackState, StudyEvent } from "@learning-os/learner-model";
 import type { Pack } from "@learning-os/schema";
 import { ArrowLeft } from "lucide-react";
-import { createContext, useContext } from "react";
-import { Link, NavLink, Outlet, useParams } from "react-router";
+import { createContext, useContext, useState } from "react";
+import { Link, Outlet, useLocation, useParams } from "react-router";
 import { ShimmerLines } from "@/components/fx";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -21,6 +21,8 @@ export interface PackContext {
   state: PackState;
   /** Write one study event to the local log and fold it into `state`. */
   record: (input: Omit<EventInput, "packId">) => Promise<StudyEvent>;
+  /** The right end of the tab row, where a screen can put its own controls (Learn puts ‹ Concept N of M › there). */
+  tabSlot: HTMLElement | null;
   /** Remove a question's card (its answers and reviews stay). Resolves with the event written, or null when there was no card. */
   removeCard: (questionId: string) => Promise<StudyEvent | null>;
 }
@@ -34,16 +36,19 @@ export function usePack(): PackContext {
   return ctx;
 }
 
+/** The unit's tabs (approved design §5): Learn covers the overview and every concept page. */
 const tabs = [
-  { label: "Overview", to: (b: string) => b, end: true },
-  { label: "Cards", to: cardsPath },
-  { label: "Map", to: mapPath },
-  { label: "Practice", to: (b: string) => practicePath(b) },
+  { label: "Learn", to: (b: string) => b, active: (path: string, b: string) => path === b || path.startsWith(`${b}/learn`) },
+  { label: "Practice", to: (b: string) => practicePath(b), active: (path: string, b: string) => path.startsWith(`${b}/practice`) },
+  { label: "Cards", to: cardsPath, active: (path: string, b: string) => path.startsWith(`${b}/cards`) },
+  { label: "Map", to: mapPath, active: (path: string, b: string) => path.startsWith(`${b}/map`) },
 ] as const;
 
 /** The frame of one unit's study screens: a way back, the unit's title and its tabs, and the pack's learner state for every child. */
 export function Component() {
   const { packId = "" } = useParams();
+  const { pathname } = useLocation();
+  const [tabSlot, setTabSlot] = useState<HTMLElement | null>(null);
   const found = usePackById(packId);
   const deps = useStudyDeps();
   const uid = useUid();
@@ -62,7 +67,7 @@ export function Component() {
   if (found === null || study.status === "error") {
     return (
       <div className="flex max-w-[720px] flex-col items-start gap-4 pt-6">
-        <h1 className="font-serif text-h2">{found === null ? "That unit is not on this device" : "Could not read your study history"}</h1>
+        <h1 className="text-h1 font-semibold">{found === null ? "That unit is not on this device" : "Could not read your study history"}</h1>
         <p className="text-ink-2">{found === null ? "It may have been removed, or it was never built here." : "Your history on this device could not be opened. Reload the page to try again."}</p>
         <Button asChild>
           <Link to="/study">Back to Study</Link>
@@ -72,29 +77,36 @@ export function Component() {
   }
 
   const base = packBase(found.pack.id);
-  const value: PackContext = { pack: found.pack, courseId: found.row.courseId, base, state: study.state, record: study.record, removeCard: study.removeCard };
+  const value: PackContext = { pack: found.pack, courseId: found.row.courseId, base, state: study.state, record: study.record, removeCard: study.removeCard, tabSlot };
   return (
     <Ctx.Provider value={value}>
       <div className="flex flex-col gap-6">
-        <div className="touch-44 flex flex-wrap items-center gap-x-6 gap-y-3">
-          <Link to="/study" className="inline-flex min-h-10 items-center gap-1.5 text-small text-ink-2 hover:text-ink [@media(pointer:coarse)]:min-h-11">
-            <ArrowLeft aria-hidden="true" className="size-4" /> Study
-          </Link>
-          <span className="text-small font-medium">{found.pack.title}</span>
-          <nav aria-label="Unit" className="touch-44 flex flex-wrap gap-1 sm:ml-auto">
-            {tabs.map((t) => (
-              <NavLink
-                key={t.label}
-                to={t.to(base)}
-                end={"end" in t ? t.end : false}
-                className={({ isActive }) =>
-                  cn("inline-flex h-10 items-center rounded-full px-4 [@media(pointer:coarse)]:h-11 text-small font-medium transition-colors", isActive ? "bg-ink text-paper" : "text-ink-2 hover:bg-surface-2 hover:text-ink")
-                }
-              >
-                {t.label}
-              </NavLink>
-            ))}
-          </nav>
+        <div className="flex flex-col gap-3">
+          <div className="flex min-w-0 items-center gap-2 text-small">
+            <Link to="/study" className="inline-flex shrink-0 items-center gap-1 text-ink-2 hover:text-ink">
+              <ArrowLeft aria-hidden="true" className="size-4" strokeWidth={1.75} /> Study
+            </Link>
+            <span aria-hidden="true" className="text-ink-2">/</span>
+            <span className="min-w-0 truncate font-medium text-ink">{found.pack.title}</span>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line pb-2">
+            <nav aria-label="Unit" className="flex flex-wrap gap-1">
+              {tabs.map((t) => {
+                const active = t.active(pathname, base);
+                return (
+                  <Link
+                    key={t.label}
+                    to={t.to(base)}
+                    aria-current={active ? "page" : undefined}
+                    className={cn("inline-flex h-8 items-center rounded-[8px] px-3 text-small font-medium", active ? "bg-surface-2 text-ink" : "text-ink-2 hover:bg-surface-2 hover:text-ink")}
+                  >
+                    {t.label}
+                  </Link>
+                );
+              })}
+            </nav>
+            <div ref={setTabSlot} className="flex items-center" />
+          </div>
         </div>
         <Outlet />
       </div>

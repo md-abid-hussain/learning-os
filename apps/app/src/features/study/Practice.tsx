@@ -54,7 +54,7 @@ function PracticeSession({ setId }: { setId: string | undefined }) {
   if (!set || set.questions.length === 0) {
     return (
       <div className="flex max-w-[720px] flex-col items-start gap-4">
-        <h1 className="font-serif text-h2">No questions here</h1>
+        <h1 className="text-h2 font-semibold">No questions here</h1>
         <p className="text-ink-2">This concept has no practice questions yet.</p>
         <Button asChild>
           <Link to={base}>Back to the unit</Link>
@@ -68,7 +68,10 @@ function PracticeSession({ setId }: { setId: string | undefined }) {
     <div className="flex max-w-[720px] flex-col gap-5">
       <div className="flex items-center justify-between text-small text-ink-2">
         <h1 className="font-sans text-small font-normal">
-          {set.title} · question {at + 1} of {set.questions.length}
+          <span>{set.title}</span>
+          <span>
+            Question {at + 1} of {set.questions.length}
+          </span>
         </h1>
       </div>
       <div className="h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
@@ -91,7 +94,7 @@ function Summary({ title, results, base }: { title: string; results: Outcome[]; 
   const correct = results.filter((r) => r === "correct").length;
   return (
     <Reveal className="flex max-w-[720px] flex-col items-start gap-4 pt-4">
-      <h1 className="font-serif text-h2">{title}: done</h1>
+      <h1 className="text-h2 font-semibold">{title}: done</h1>
       <p className="text-body text-ink-2">
         <CountUp value={correct} /> of {results.length} right. Every answer is saved: the questions you missed come back as cards, and your map updates.
       </p>
@@ -267,7 +270,7 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
         <div className="mb-3 flex items-center gap-2">
           <Chip tone="outline">{question.type === "mcq" ? "Choose one" : question.type === "numeric" ? "Number" : "Written"}</Chip>
         </div>
-        <div className="font-serif text-[24px] leading-9">
+        <div className="text-h3 font-medium leading-8">
           <Markdown>{question.stem}</Markdown>
         </div>
 
@@ -314,7 +317,7 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
                     wrong && "border-danger",
                   )}
                 >
-                  <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-full bg-surface-2 font-mono text-mono">{optionLetter(i)}</span>
+                  <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-full bg-surface-2 text-small font-medium">{optionLetter(i)}</span>
                   <span className="min-w-0 flex-1">
                     <Markdown inline>{o}</Markdown>
                   </span>
@@ -444,7 +447,7 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
       {grading.status === "graded" && (
         <div aria-live="polite" className="flex flex-col gap-3 rounded-sheet border border-line bg-surface p-5">
           <div className="flex flex-wrap items-center gap-3">
-            <span className="font-serif text-[28px]">
+            <span className="text-h2 font-semibold tabular-nums">
               {grading.grade.earned} / {grading.grade.available}
             </span>
             <ResultChip trace={grading.trace} />
@@ -458,7 +461,7 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
                 <li key={c.id} className="flex gap-3 text-small">
                   <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
                   <span>
-                    <span className="font-medium">{STATUS_WORD[c.status]}</span> · <Markdown inline>{c.description}</Markdown> ({c.marks}/{c.available}).{" "}
+                    <span className="font-medium">{STATUS_WORD[c.status]}:</span> <Markdown inline>{c.description}</Markdown> ({c.marks}/{c.available}).{" "}
                     {restatesCriterion(c.reason, c.description) ? null : (
                       <span className="text-ink-2">
                         <Markdown inline>{c.reason}</Markdown>
@@ -488,7 +491,7 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
         <div aria-live="polite" className="flex flex-col gap-4">
           {question.type !== "mcq" || shown || (outcome !== "correct" && !why) ? (
             <div className="rounded-card border border-line bg-surface p-4">
-              <div className="mb-1 text-small uppercase tracking-wide text-ink-2">{written ? "A good answer" : "The answer"}</div>
+              <div className="mb-1 text-small font-medium text-ink-2">{written ? "A good answer" : "The answer"}</div>
               <Markdown>{question.answer}</Markdown>
             </div>
           ) : null}

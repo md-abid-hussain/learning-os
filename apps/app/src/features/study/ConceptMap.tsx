@@ -36,7 +36,7 @@ export function Component() {
   return (
     <div className="flex flex-col gap-5">
       <Reveal as="header" className="flex flex-col gap-1">
-        <h1 className="font-serif text-h2">Map</h1>
+        <h1 className="text-h2 font-semibold">Map</h1>
         <p className="text-body text-ink-2">What builds on what in {pack.title}. Select a concept to read it.</p>
       </Reveal>
       <ul className="flex flex-wrap gap-x-4 gap-y-2" aria-label="Mastery levels">

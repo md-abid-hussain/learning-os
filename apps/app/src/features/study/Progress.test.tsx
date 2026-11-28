@@ -53,7 +53,7 @@ describe("Progress", () => {
     const now = Date.now();
     inputs = [{ pack, state: stateFrom([event({ type: "answered", conceptId, questionId: pack.questions[0]!.id, outcome: "incorrect", ts: now - 1000 })]) }];
     view();
-    const summary = screen.getByText(/^Needs work · \d/);
+    const summary = screen.getByText(/^Needs work \(\d\)/);
     const details = summary.closest("details")!;
     expect(details.open).toBe(false);
   });

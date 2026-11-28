@@ -25,7 +25,7 @@ export function Component() {
   if (inputs.length === 0 && courseCount === 0) {
     return (
       <Reveal className="flex max-w-[720px] flex-col items-start gap-4 pt-6">
-        <h1 className="font-serif text-h2">Nothing to study yet</h1>
+        <h1 className="text-h1 font-semibold">Nothing to study yet</h1>
         <p className="text-body text-ink-2">Add a course from your syllabus, or try a ready-made one first.</p>
         <div className="flex flex-wrap gap-3">
           <Button asChild>
@@ -41,11 +41,11 @@ export function Component() {
     <div className="flex flex-col gap-8">
       <Reveal as="header" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="font-serif text-h2 sm:text-h1">Today</h1>
-          <Link to="/study/progress" className="ml-auto inline-flex h-10 items-center [@media(pointer:coarse)]:h-11 rounded-full border border-line px-4 text-small font-medium hover:bg-surface-2">
+          <h1 className="text-h1 font-semibold">Today</h1>
+          <Link to="/study/progress" className="ml-auto inline-flex h-8 items-center rounded-[8px] border border-line bg-surface px-3 text-small font-medium hover:bg-surface-2">
             Progress
           </Link>
-          <Link to="/notes" className="inline-flex h-10 items-center [@media(pointer:coarse)]:h-11 rounded-full border border-line px-4 text-small font-medium hover:bg-surface-2">
+          <Link to="/notes" className="inline-flex h-8 items-center rounded-[8px] border border-line bg-surface px-3 text-small font-medium hover:bg-surface-2">
             Notes
           </Link>
           {plan.streak.current > 0 && (
@@ -74,10 +74,10 @@ export function Component() {
       </Reveal>
 
       {plan.rows.length > 0 && (
-        <Reveal index={1} as="section" aria-label="Queue" className="flex flex-col gap-2.5">
-          <ol className="flex flex-col gap-2.5">
+        <Reveal as="section" aria-label="Queue" className="flex flex-col gap-2.5">
+          <ol className="flex flex-col divide-y divide-line rounded-card border border-line bg-surface">
             {plan.rows.map((row, i) => (
-              <li key={row.key} className="flex items-center gap-2 rounded-card border border-line bg-surface transition-colors hover:bg-surface-2">
+              <li key={row.key} className="flex items-center gap-2 transition-colors first:rounded-t-card last:rounded-b-card hover:bg-surface-2">
                 <Link to={row.to} className="flex min-w-0 flex-1 items-start gap-3 p-4 sm:items-center sm:gap-4">
                   <span aria-hidden="true" className="grid size-8 place-items-center rounded-full bg-surface-2 font-mono text-mono">
                     {i + 1}
@@ -101,8 +101,8 @@ export function Component() {
         </Reveal>
       )}
 
-      <Reveal index={2} as="section" aria-label="Units" className="flex flex-col gap-3">
-        <h2 className="text-small font-medium uppercase tracking-wide text-ink-2">Your units</h2>
+      <Reveal as="section" aria-label="Units" className="flex flex-col gap-4">
+        <h2 className="text-h3 font-semibold">Your units</h2>
         <StudyUnits packs={plan.packs} />
       </Reveal>
     </div>

@@ -20,10 +20,10 @@ export function PendingConcepts({ courseId, packId, pending, from }: { courseId:
           </Link>
         </p>
       )}
-      <ul aria-label={running ? "Being written" : "Not written yet"} className="flex flex-col gap-2.5">
+      <ul aria-label={running ? "Being written" : "Not written yet"} className="flex flex-col divide-y divide-line rounded-card border border-dashed border-line">
         {pending.map((c, i) => (
-          <li key={`${i}-${c.title}`} className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-card border border-dashed border-line p-4 text-ink-2">
-            <span className="w-6 font-mono text-mono" aria-hidden="true">
+          <li key={`${i}-${c.title}`} className="flex flex-wrap items-center gap-x-5 gap-y-2 p-4 text-ink-2">
+            <span className="w-6 text-small tabular-nums" aria-hidden="true">
               {from + i}
             </span>
             <span className="min-w-0 flex-1 basis-56 text-body">{c.title}</span>

@@ -137,7 +137,7 @@ export function InkAnswer({ storageKey, disabled = false, onConfirmed, onTypeIns
 
       {stage.name === "writing" && (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-caption text-ink-2">Autosaved · write with a pen, finger or mouse</p>
+          <p className="text-caption text-ink-2">Autosaved. Write with a pen, finger or mouse.</p>
           <div className="flex flex-col items-end gap-1">
             <Button type="button" size="sm" disabled={disabled || blank} onClick={() => void read(false)}>
               Check my working
@@ -174,7 +174,7 @@ export function InkAnswer({ storageKey, disabled = false, onConfirmed, onTypeIns
       {stage.name === "readback" && (
         <section aria-labelledby={`readback-${storageKey}`} className="space-y-3 rounded-card border border-line bg-surface p-4 shadow-card">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 id={`readback-${storageKey}`} ref={headingRef} tabIndex={-1} className="font-serif text-h3 outline-none">
+            <h3 id={`readback-${storageKey}`} ref={headingRef} tabIndex={-1} className="text-h3 font-semibold outline-none">
               Is this what you wrote?
             </h3>
             <ResultChip trace={stage.trace} />
