@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cards</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Literata:opsz,wght@7..72,400;7..72,600&amp;display=swap">
+<style>
+body{margin:0}
+@media (max-width: 1099px){.ls-side{display:none !important}.ls-menu{display:inline-flex !important}.ls-panel{margin:0 !important;border-radius:0 !important;border-width:0 !important}}
+@media (max-width: 899px){.ls-ask{display:none !important}}
+</style>
+</helmet>
+<div style="{{vars}} width: 100%; height: 100vh; display: flex; background: var(--bg); color: var(--ink); font-family: 'Geist', system-ui, sans-serif; overflow: hidden;">
+  <dc-import name="Sidebar" active="study" dark="{{dark}}" hint-size="248px,100%"></dc-import>
+  <div class="ls-panel" style="flex: 1; min-width: 0; margin: 8px 8px 8px 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); overflow: hidden;">
+    <dc-import name="TopBar" title="QA Core" crumb="QA Engineer" route="device" jobs="{{two}}" dark="{{dark}}" hint-size="100%,52px"></dc-import>
+
+    <div style="padding: 0 clamp(12px, 2.5vw, 20px); display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; border-bottom: 1px solid var(--line);">
+      <nav aria-label="Unit" style="display: flex; overflow-x: auto;">
+        <sc-for list="{{tabs}}" as="t" hint-placeholder-count="4">
+          <a href="#{{t.id}}" aria-current="{{t.current}}" style="flex-shrink: 0; height: 44px; padding: 0 10px; box-sizing: border-box; display: inline-flex; align-items: center; border-bottom: 2px solid {{t.under}}; color: {{t.color}}; font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap;">{{t.label}}</a>
+        </sc-for>
+      </nav>
+    </div>
+
+    <main style="flex: 1; min-height: 0; overflow-y: auto; padding: clamp(24px, 4vw, 40px) clamp(20px, 4vw, 48px);">
+      <div style="max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px;">
+        <div style="display: flex; flex-direction: column; gap: 10px;">
+          <h1 style="position: absolute; left: -9999px; margin: 0;">Cards</h1>
+          <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px;">
+            <span style="min-width: 0; font-size: 13px; line-height: 18px; color: var(--ink2);"><span style="color: var(--ink); font-weight: 500;">Boundary value analysis</span>, card 3 of 6</span>
+            <span style="display: flex; align-items: center; gap: 8px; font-size: 13px; line-height: 18px; color: var(--ink2); white-space: nowrap;">
+              <span>Due now</span>
+              <button type="button" aria-label="Remove card" style="height: 28px; padding: 0 8px; border: 0; border-radius: 7px; background: transparent; color: var(--ink2); font: 500 12px 'Geist', sans-serif; white-space: nowrap;">Remove</button>
+            </span>
+          </div>
+          <span aria-hidden="true" style="display: block; height: 4px; border-radius: 2px; background: var(--sub);"><span style="display: block; width: 33.3%; height: 4px; border-radius: 2px; background: var(--ink);"></span></span>
+        </div>
+
+        <section aria-label="Card" style="min-height: 300px; box-sizing: border-box; padding: clamp(24px, 4vw, 40px); display: flex; flex-direction: column; justify-content: center; gap: 22px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel);">
+          <p style="margin: 0; font-family: 'Literata', Georgia, serif; font-size: 21px; line-height: 32px;">With three-value boundary value analysis, which values do you test at the lower boundary of a field that accepts <strong style="font-weight: 600;">1 to 99</strong>?</p>
+          <div aria-live="polite" style="padding-top: 20px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px;">
+            <span style="font-size: 12px; line-height: 16px; font-weight: 600; color: var(--ink2);">Answer</span>
+            <p style="margin: 0; font-family: 'Literata', Georgia, serif; font-size: 17px; line-height: 28px;"><strong style="font-weight: 600;">0, 1 and 2</strong>: the boundary value itself and both of its neighbours.</p>
+          </div>
+        </section>
+
+        <div role="group" aria-label="How well did you know it" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px;">
+          <sc-for list="{{ratings}}" as="r" hint-placeholder-count="4">
+            <button type="button" aria-label="{{r.label}}, back in {{r.when}}" style="min-width: 0; height: 56px; padding: 0 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: {{r.border}}; border-radius: 8px; background: {{r.bg}}; color: {{r.color}}; font-family: 'Geist', sans-serif;">
+              <span style="display: flex; align-items: center; gap: 6px; font-size: 13px; line-height: 18px; font-weight: 500; white-space: nowrap;">{{r.label}}<span aria-hidden="true" style="min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; border: 1px solid {{r.keyBorder}}; border-radius: 4px; font-size: 11px; font-weight: 500;">{{r.key}}</span></span>
+              <span style="max-width: 100%; font-size: 12px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: {{r.dim}};">{{r.when}}</span>
+            </button>
+          </sc-for>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const dark = this.props.dark ?? false;
+    const L = { bg: '#F6F6F7', panel: '#FFFFFF', sub: '#F1F2F4', line: '#E3E4E8', line2: '#EEEFF2', ink: '#18191D', ink2: '#5F636C', ink3: '#9A9DA5', primary: '#18191D', onprimary: '#FFFFFF', device: '#0E7A69', devsoft: '#E2F3EF', cloud: '#4C44E0', cloudsoft: '#EDECFD', warn: '#A35207', warnsoft: '#FCF1E3', ok: '#137A3A', oksoft: '#E5F5EA', shadow: '0 12px 32px rgba(16,17,20,.12), 0 1px 3px rgba(16,17,20,.08)', soft: '0 1px 2px rgba(16,17,20,.05)' };
+    const D = { bg: '#0A0A0C', panel: '#121316', sub: '#1A1B1F', line: '#24252B', line2: '#1D1E23', ink: '#ECEDEF', ink2: '#9B9FA8', ink3: '#5D6069', primary: '#ECEDEF', onprimary: '#121316', device: '#3CCFB2', devsoft: '#0E2924', cloud: '#A3A2FF', cloudsoft: '#1E1D3B', warn: '#F2B25C', warnsoft: '#2E2312', ok: '#57D68A', oksoft: '#10281A', shadow: '0 16px 40px rgba(0,0,0,.5)', soft: 'none' };
+    const t = dark ? D : L;
+    const vars = Object.keys(t).map((k) => '--' + k + ': ' + t[k] + ';').join(' ');
+    const tabs = [['learn', 'Learn'], ['practice', 'Practice'], ['cards', 'Cards', true], ['map', 'Map']].map((x) => ({ id: x[0], label: x[1], current: x[2] ? 'page' : 'false', under: x[2] ? 'var(--ink)' : 'transparent', color: x[2] ? 'var(--ink)' : 'var(--ink2)' }));
+    const ratings = [['Again', '1', '10 minutes'], ['Hard', '2', '1 day'], ['Good', '3', '3 days', true], ['Easy', '4', '8 days']].map((x) => ({
+      label: x[0], key: x[1], when: x[2],
+      bg: x[3] ? 'var(--primary)' : 'var(--panel)',
+      color: x[3] ? 'var(--onprimary)' : 'var(--ink)',
+      border: x[3] ? '1px solid var(--primary)' : '1px solid var(--line)',
+      keyBorder: x[3] ? 'var(--onprimary)' : 'var(--line)',
+      dim: '0.8'
+    }));
+    return { vars, dark, two: 2, tabs, ratings };
+  }
+}
+</script>
+</body>
+</html>

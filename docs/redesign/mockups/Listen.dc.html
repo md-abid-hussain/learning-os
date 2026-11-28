@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Listen</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+@media (max-width: 1099px){.ls-side{display:none !important}.ls-menu{display:inline-flex !important}.ls-panel{margin:0 !important;border-radius:0 !important;border-width:0 !important}}
+@media (max-width: 899px){.ls-ask{display:none !important}}
+</style>
+</helmet>
+<div style="{{vars}} width: 100%; height: 100vh; display: flex; background: var(--bg); color: var(--ink); font-family: 'Geist', system-ui, sans-serif; overflow: hidden;">
+  <dc-import name="Sidebar" active="study" dark="{{dark}}" hint-size="248px,100%"></dc-import>
+  <div class="ls-panel" style="flex: 1; min-width: 0; margin: 8px 8px 8px 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); overflow: hidden;">
+    <dc-import name="TopBar" title="QA Core" crumb="QA Engineer" route="device" jobs="{{two}}" show-ask="{{yes}}" dark="{{dark}}" hint-size="100%,52px"></dc-import>
+
+    <div style="padding: 0 clamp(12px, 2.5vw, 20px); display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; border-bottom: 1px solid var(--line);">
+      <nav aria-label="Unit" style="display: flex; overflow-x: auto;">
+        <sc-for list="{{tabs}}" as="t" hint-placeholder-count="4">
+          <a href="#{{t.id}}" style="flex-shrink: 0; height: 44px; padding: 0 10px; box-sizing: border-box; display: inline-flex; align-items: center; border-bottom: 2px solid transparent; color: var(--ink2); font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap;">{{t.label}}</a>
+        </sc-for>
+      </nav>
+    </div>
+
+    <main style="flex: 1; min-height: 0; overflow-y: auto; padding: clamp(20px, 3.5vw, 32px) clamp(20px, 4vw, 40px);">
+      <div style="max-width: 1040px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px;">
+        <header style="display: flex; flex-direction: column; gap: 6px;">
+          <h1 style="margin: 0; font-size: 24px; line-height: 32px; font-weight: 600; letter-spacing: -0.02em;">Equivalence partitioning: a two-teacher discussion</h1>
+          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; font-size: 13px; line-height: 18px; color: var(--ink2);">
+            <span style="display: inline-flex; align-items: center; gap: 7px; white-space: nowrap;"><span aria-hidden="true" style="width: 7px; height: 7px; border-radius: 4px; background: var(--device);"></span>On this device, plays offline</span>
+            <span style="white-space: nowrap;">2 minutes 31 seconds</span>
+          </div>
+        </header>
+
+        <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start;">
+          <div style="flex: 999 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 24px;">
+            <section aria-label="Player" style="border: 1px solid var(--line); border-radius: 12px; overflow: hidden;">
+              <div style="padding: 14px 14px 14px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px;">
+                <button type="button" aria-label="Pause" aria-pressed="true" style="width: 32px; height: 32px; flex-shrink: 0; display: grid; place-items: center; border: 0; border-radius: 8px; background: var(--primary); color: var(--onprimary);">
+                  <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" style="fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round;"><path d="M9 5v14"></path><path d="M15 5v14"></path></svg></button>
+                <span aria-hidden="true" style="width: 34px; flex-shrink: 0; font-size: 12px; line-height: 16px; color: var(--ink2); font-variant-numeric: tabular-nums;">0:27</span>
+                <span style="position: relative; flex: 1 1 160px; min-width: 120px; height: 20px;">
+                  <span aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 8px; height: 4px; border-radius: 2px; background: var(--sub);"></span>
+                  <span aria-hidden="true" style="position: absolute; left: 0; top: 8px; width: 18%; height: 4px; border-radius: 2px; background: var(--ink);"></span>
+                  <span aria-hidden="true" style="position: absolute; left: 18%; top: 4px; width: 12px; height: 12px; margin-left: -6px; border-radius: 6px; background: var(--ink); box-shadow: 0 0 0 2px var(--panel);"></span>
+                  <label for="ls-pos" style="position: absolute; left: -9999px;">Position in Equivalence partitioning: a two-teacher discussion</label>
+                  <input id="ls-pos" type="range" min="0" max="151000" step="1000" value="27000" aria-valuetext="27 seconds of 2 minutes 31 seconds" style="position: absolute; left: 0; top: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer;">
+                </span>
+                <span aria-hidden="true" style="width: 34px; flex-shrink: 0; font-size: 12px; line-height: 16px; color: var(--ink2); text-align: right; font-variant-numeric: tabular-nums;">2:31</span>
+                <span style="display: flex; gap: 6px; flex-shrink: 0;">
+                  <button type="button" aria-label="Back 15 seconds" style="height: 28px; padding: 0 8px; display: inline-flex; align-items: center; gap: 5px; border: 0; border-radius: 7px; background: transparent; color: var(--ink2); font: 500 12px 'Geist', sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap;">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg>15</button>
+                  <button type="button" aria-label="Speed 1 times" style="min-width: 44px; height: 28px; padding: 0 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); color: var(--ink); font: 500 12px 'Geist', sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap;">1×</button>
+                </span>
+              </div>
+              <div style="padding: 8px 10px 6px 16px; border-top: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+                <h2 style="margin: 0; font-size: 13px; line-height: 18px; font-weight: 600;">Transcript</h2>
+                <button type="button" aria-expanded="true" aria-controls="transcript-lines" style="height: 28px; padding: 0 8px; border: 0; border-radius: 7px; background: transparent; color: var(--ink2); font: 12px 'Geist', sans-serif; white-space: nowrap;">Hide transcript</button>
+              </div>
+              <ol id="transcript-lines" style="margin: 0; padding: 0 8px 8px; list-style: none; max-height: 320px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px;">
+                <sc-for list="{{lines}}" as="l" hint-placeholder-count="8">
+                  <li><button type="button" aria-current="{{l.current}}" style="width: 100%; padding: 7px 10px; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px; border: 1px solid {{l.border}}; border-radius: 8px; background: {{l.bg}}; color: var(--ink); font: 14px/21px 'Geist', sans-serif; text-align: left; cursor: pointer;">
+                    <span style="font-size: 12px; line-height: 16px; color: var(--ink2); font-variant-numeric: tabular-nums;">{{l.speaker}}, {{l.time}}</span>
+                    <span>{{l.text}}</span>
+                  </button></li>
+                </sc-for>
+              </ol>
+            </section>
+
+            <section aria-labelledby="tracks-h" style="display: flex; flex-direction: column; gap: 10px;">
+              <h2 id="tracks-h" style="margin: 0; font-size: 15px; line-height: 20px; font-weight: 600;">Audio in this unit</h2>
+              <ul style="margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 12px; overflow: hidden;">
+                <sc-for list="{{lessons}}" as="m" hint-placeholder-count="3">
+                  <li style="padding-right: 8px; border-top: {{m.border}}; display: flex; align-items: center; gap: 4px;">
+                    <button type="button" aria-current="{{m.current}}" style="flex: 1; min-width: 0; min-height: 48px; padding: 8px 8px 8px 16px; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 16px; border: 0; background: transparent; color: var(--ink); font-family: 'Geist', sans-serif; text-align: left; cursor: pointer;">
+                      <span style="min-width: 0; font-size: 14px; line-height: 20px; font-weight: {{m.weight}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{m.title}}</span>
+                      <span style="flex-shrink: 0; font-size: 12px; line-height: 16px; color: var(--ink2); white-space: nowrap;">{{m.min}}</span>
+                    </button>
+                    <button type="button" aria-label="Remove {{m.title}}" style="width: 28px; height: 28px; flex-shrink: 0; display: grid; place-items: center; border: 0; border-radius: 7px; background: transparent; color: var(--ink2);">
+                      <svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M3 6h18"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg></button>
+                  </li>
+                </sc-for>
+              </ul>
+            </section>
+          </div>
+
+          <aside style="flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 10px;">
+            <section aria-labelledby="make-h" style="display: flex; flex-direction: column; gap: 10px;">
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                <h2 id="make-h" style="margin: 0; font-size: 15px; line-height: 20px; font-weight: 600;">Make an audio lesson</h2>
+                <span style="flex-shrink: 0; height: 22px; padding: 0 8px; display: inline-flex; align-items: center; gap: 5px; border-radius: 6px; background: var(--cloudsoft); color: var(--cloud); font-size: 12px; font-weight: 500; white-space: nowrap;">
+                  <svg aria-hidden="true" viewBox="0 0 24 24" width="12" height="12" style="fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path></svg>Cloud</span>
+              </div>
+              <div style="padding: 14px 14px 16px; border: 1px solid var(--line); border-radius: 12px; display: flex; flex-direction: column; gap: 14px;">
+                <p style="margin: 0; font-size: 12px; line-height: 16px; color: var(--ink2);">Written from the unit, spoken once in the cloud, then kept on this device.</p>
+                <div style="display: flex; flex-direction: column; gap: 6px;">
+                  <label for="ls-concept" style="font-size: 12px; line-height: 16px; font-weight: 500;">Concept</label>
+                  <span style="position: relative; display: block;">
+                    <select id="ls-concept" style="width: 100%; height: 32px; padding: 0 30px 0 10px; box-sizing: border-box; appearance: none; -webkit-appearance: none; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink); font: 13px 'Geist', sans-serif;">
+                      <option value="levels">Test levels</option>
+                      <option value="types">Test types</option>
+                      <option value="boxes">Black-box and white-box testing</option>
+                      <option value="ep" selected="selected">Equivalence partitioning</option>
+                      <option value="bva">Boundary values</option>
+                      <option value="tables">Decision tables</option>
+                      <option value="states">State transition testing</option>
+                      <option value="coverage">Statement and branch coverage</option>
+                    </select>
+                    <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" style="position: absolute; right: 10px; top: 9px; pointer-events: none; fill: none; stroke: var(--ink2); stroke-width: 2; stroke-linecap: round;"><path d="m6 9 6 6 6-6"></path></svg>
+                  </span>
+                </div>
+                <div style="display: flex; flex-direction: column; gap: 6px;">
+                  <span id="ls-kind" style="font-size: 12px; line-height: 16px; font-weight: 500;">Voices</span>
+                  <div role="radiogroup" aria-labelledby="ls-kind" style="display: flex; padding: 2px; border-radius: 8px; background: var(--sub);">
+                    <button type="button" role="radio" aria-checked="true" title="One teacher explains it." style="flex: 1; min-width: 0; height: 28px; padding: 0 10px; border: 0; border-radius: 6px; background: var(--panel); box-shadow: var(--soft); color: var(--ink); font: 500 13px 'Geist', sans-serif; white-space: nowrap;">Narrated</button>
+                    <button type="button" role="radio" aria-checked="false" title="Two teachers talk it through." style="flex: 1; min-width: 0; height: 28px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--ink2); font: 13px 'Geist', sans-serif; white-space: nowrap;">Two voices</button>
+                  </div>
+                </div>
+                <div style="display: flex; flex-direction: column; gap: 6px;">
+                  <span id="ls-length" style="font-size: 12px; line-height: 16px; font-weight: 500;">Length</span>
+                  <div role="radiogroup" aria-labelledby="ls-length" style="display: flex; padding: 2px; border-radius: 8px; background: var(--sub);">
+                    <button type="button" role="radio" aria-checked="true" style="flex: 1; min-width: 0; height: 28px; padding: 0 10px; border: 0; border-radius: 6px; background: var(--panel); box-shadow: var(--soft); color: var(--ink); font: 500 13px 'Geist', sans-serif; white-space: nowrap;">About 2 min</button>
+                    <button type="button" role="radio" aria-checked="false" style="flex: 1; min-width: 0; height: 28px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--ink2); font: 13px 'Geist', sans-serif; white-space: nowrap;">About 4 min</button>
+                  </div>
+                </div>
+                <button type="button" style="align-self: flex-start; height: 32px; padding: 0 12px; display: inline-flex; align-items: center; gap: 7px; border: 0; border-radius: 8px; background: var(--primary); color: var(--onprimary); font: 500 13px 'Geist', sans-serif; white-space: nowrap;">
+                  <svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"></path></svg>Make audio lesson</button>
+              </div>
+            </section>
+          </aside>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const dark = this.props.dark ?? false;
+    const L = { bg: '#F6F6F7', panel: '#FFFFFF', sub: '#F1F2F4', line: '#E3E4E8', line2: '#EEEFF2', ink: '#18191D', ink2: '#5F636C', ink3: '#9A9DA5', primary: '#18191D', onprimary: '#FFFFFF', device: '#0E7A69', devsoft: '#E2F3EF', cloud: '#4C44E0', cloudsoft: '#EDECFD', warn: '#A35207', warnsoft: '#FCF1E3', ok: '#137A3A', oksoft: '#E5F5EA', shadow: '0 12px 32px rgba(16,17,20,.12), 0 1px 3px rgba(16,17,20,.08)', soft: '0 1px 2px rgba(16,17,20,.05)' };
+    const D = { bg: '#0A0A0C', panel: '#121316', sub: '#1A1B1F', line: '#24252B', line2: '#1D1E23', ink: '#ECEDEF', ink2: '#9B9FA8', ink3: '#5D6069', primary: '#ECEDEF', onprimary: '#121316', device: '#3CCFB2', devsoft: '#0E2924', cloud: '#A3A2FF', cloudsoft: '#1E1D3B', warn: '#F2B25C', warnsoft: '#2E2312', ok: '#57D68A', oksoft: '#10281A', shadow: '0 16px 40px rgba(0,0,0,.5)', soft: 'none' };
+    const t = dark ? D : L;
+    const vars = Object.keys(t).map((k) => '--' + k + ': ' + t[k] + ';').join(' ');
+    const line = (i) => (i === 0 ? '0' : '1px solid var(--line)');
+
+    // Listen sits inside the unit, so the unit's tabs show, none of them current.
+    const tabs = [['learn', 'Learn'], ['practice', 'Practice'], ['cards', 'Cards'], ['map', 'Map']].map((x) => ({ id: x[0], label: x[1] }));
+
+    // The transcript of the playing lesson. The line under the playhead (0:27) is marked; pressing a line jumps to it.
+    const now = 27;
+    const script = [
+      ['Teacher A', 0, 'Today we’re looking at equivalence partitioning, one of the first black-box techniques most testers learn.'],
+      ['Teacher B', 8, 'The problem it solves is simple. Most inputs accept far more values than you could ever test.'],
+      ['Teacher A', 15, 'So you split the values into groups, called partitions, where the program should treat every value the same way.'],
+      ['Teacher B', 24, 'Then you test one value from each partition. If one value in it works, the others should too.'],
+      ['Teacher A', 32, 'Take an age field that accepts 18 to 65. How many partitions does it have?'],
+      ['Teacher B', 38, 'Three. Under 18, 18 to 65, and over 65. One valid partition and two invalid ones.'],
+      ['Teacher A', 46, 'So you could test 10, 30 and 70, one value from each.'],
+      ['Teacher B', 52, 'And adding 31 or 40 finds nothing new. They sit in the same partition as 30.'],
+      ['Teacher A', 59, 'Coverage works the same way. You count the partitions you tested, not the values.'],
+      ['Teacher B', 66, 'Three tests in three partitions is full coverage. Three tests between 18 and 65 cover one partition of three.'],
+      ['Teacher A', 75, 'One trap: don’t put two invalid values in the same test.'],
+      ['Teacher B', 80, 'If a test has an age of 10 and an empty name, one error can hide the other. That’s called defect masking.'],
+      ['Teacher A', 90, 'So each invalid partition gets its own test, with valid values everywhere else.'],
+      ['Teacher B', 97, 'Partitions aren’t only number ranges. A list of countries, file types or payment methods can be split too.'],
+      ['Teacher A', 106, 'And you can partition outputs as well as inputs.'],
+      ['Teacher B', 111, 'Where it falls short is the edges. Code can handle 30 and still get 18 wrong, with a greater-than where it needed greater-or-equal.'],
+      ['Teacher A', 122, 'That’s why it’s paired with boundary value analysis, which tests the edges of each partition.'],
+      ['Teacher B', 130, 'We’ll cover boundary values next. Before that, one exercise.'],
+      ['Teacher A', 135, 'A discount field accepts 0 to 50 per cent. Write down its partitions and one test value for each.'],
+      ['Teacher B', 143, 'You should find one valid partition and at least two invalid ones.']
+    ];
+    const clock = (s) => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+    const lines = script.map((l, i) => {
+      const next = script[i + 1] ? script[i + 1][1] : 151;
+      const on = now >= l[1] && now < next;
+      return { speaker: l[0], time: clock(l[1]), text: l[2], current: on ? 'true' : 'false', border: on ? 'var(--line)' : 'transparent', bg: on ? 'var(--sub)' : 'transparent' };
+    });
+
+    const lessons = [
+      ['Equivalence partitioning: a two-teacher discussion', '3 min', true],
+      ['Black-box and white-box testing: a narrated lesson', '2 min'],
+      ['Test levels: a narrated lesson', '4 min']
+    ].map((m, i) => ({ title: m[0], min: m[1], current: m[2] ? 'true' : 'false', weight: m[2] ? '500' : '400', border: line(i) }));
+
+    return { vars, dark, two: 2, yes: true, tabs, lines, lessons };
+  }
+}
+</script>
+</body>
+</html>
