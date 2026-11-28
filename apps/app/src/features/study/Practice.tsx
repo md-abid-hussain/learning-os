@@ -179,6 +179,7 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
       if (marked.outcome === "correct") return finish("correct");
       // The same wrong number again is nothing new to count.
       if (lastWrong.current === answerText.trim()) {
+        setWrongNumber(true);
         announce("Not quite.");
         return;
       }
@@ -366,6 +367,8 @@ function QuestionCard({ question, last, onNext }: { question: Question; last: bo
             {error}
           </p>
         )}
+        {/* A wrong number keeps the question open; without this line nothing on screen changed. Spoken by `announce`, so no live role. */}
+        {wrongNumber && !locked && <p className="text-small text-danger">Not quite. Try again, ask for a hint, or show the answer.</p>}
       </section>
 
       {!locked && (

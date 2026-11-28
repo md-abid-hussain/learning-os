@@ -1,7 +1,7 @@
 import { PackSchema } from "@learning-os/schema";
 import { describe, expect, it } from "vitest";
 import sample from "./fixtures/sample-math-8.json";
-import { markMcq, markNumeric, numbersMatch, optionLetter, parseAnswerNumber } from "./marking";
+import { markMcq, markNumeric, numbersMatch, optionLetter, parseAnswer, parseAnswerNumber } from "./marking";
 
 const pack = PackSchema.parse(sample);
 
@@ -47,9 +47,53 @@ describe("units", () => {
     expect(markNumeric({ answer: "3.5 m/s" }, "3.5 km/s").outcome).toBe("incorrect");
   });
   it("does not take a plain word after the number for a unit", () => {
-    for (const text of ["5 or", "5 and", "5 nor", "5 or 6", "5 is"]) expect(parseAnswerNumber(text), text).toBeNull();
+    for (const text of ["5 or", "5 and", "5 nor", "5 or 6", "5 is", "5 and so", "12 apples and pears", "5 m or 6"]) expect(parseAnswerNumber(text), text).toBeNull();
     expect(markNumeric({ answer: "5" }, "5 or").outcome).toBe("incorrect");
     expect(markNumeric({ answer: "5" }, "5 cm").outcome).toBe("correct");
+  });
+
+  it("reads compound units however they are joined, as keys and as answers", () => {
+    for (const text of ["24 kN·m", "24 kN⋅m", "24 kN m", "24 kN*m", "24 kN.m", "24 kN-m", "24 kNm", "24kN·m", "$24\\,\\text{kN}\\cdot\\text{m}$", "$24\\ \\mathrm{kN\\cdot m}$", "24 \\text{ kN·m}"]) {
+      expect(parseAnswer(text), text).toEqual({ value: 24, unit: "knm" });
+    }
+    expect(parseAnswer("9.81 m/s^2")).toEqual({ value: 9.81, unit: "m/s^2" });
+    expect(parseAnswer("9.81 m/s²")).toEqual({ value: 9.81, unit: "m/s²" });
+    expect(parseAnswer("1.2 kg·m/s^2")).toEqual({ value: 1.2, unit: "kgm/s^2" });
+    expect(parseAnswer("-6 kN/m")).toEqual({ value: -6, unit: "kn/m" });
+    expect(parseAnswer("$3\\times 10^{8}$ m/s")).toEqual({ value: 3e8, unit: "m/s" });
+    expect(parseAnswer("9.81 m s^-2")).toEqual({ value: 9.81, unit: "ms^-2" });
+  });
+
+  it("still reads a LaTeX thousands separator, and single or a/b units with A or in, as before", () => {
+    expect(parseAnswer("$1\\,200$")).toEqual({ value: 1200, unit: null });
+    expect(parseAnswer("$12\\,500$ N")).toEqual({ value: 12500, unit: "n" });
+    expect(markNumeric({ answer: "$1\\,200$" }, "1,200").outcome).toBe("correct");
+    expect(parseAnswer("3 A/m")).toEqual({ value: 3, unit: "a/m" });
+    expect(parseAnswer("2 in^2")).toEqual({ value: 2, unit: "in^2" });
+  });
+
+  it("does not read words or an expression after a number as a compound unit", () => {
+    for (const text of ["5 maybe six", "5 plus x", "5 because gravity pulls", "3x-5", "3x-y", "2x \\cdot y", "2x · y", "5 m and 6"]) {
+      expect(parseAnswer(text), text).toBeNull();
+      expect(markNumeric({ answer: text.startsWith("2") ? "2" : text.startsWith("3") ? "3" : "5" }, text).outcome, text).toBe("incorrect");
+    }
+  });
+
+  it("marks a kN·m key right for the number, or the number with the unit written any way, and wrong for another unit", () => {
+    const key = { answer: "24 kN·m" };
+    for (const right of ["24", "24 kN·m", "24 kN m", "24 kNm", "24 kN*m", "24 KN.M", "24.0 kN-m", "24 kN - m"]) expect(markNumeric(key, right).outcome, right).toBe("correct");
+    for (const wrong of ["24 kN", "24 N·m", "24 kN/m", "20 kN·m", "-24 kN·m"]) expect(markNumeric(key, wrong).outcome, wrong).toBe("incorrect");
+    expect(markNumeric(key, "24 kN·m or 25").detail).toBe("no-number");
+  });
+
+  it("reads every key of a real structures unit, so each is marked right for itself and for its bare number", () => {
+    const keys = ["13 kN", "24 kN·m", "-15 kN", "6 kN", "-6 kN/m", "20 kN·m", "16.67 kN", "-12 kN·m", "3.75 m", "4 m", "5 kN·m", "8.8 kN"];
+    for (const answer of keys) {
+      const parsed = parseAnswer(answer);
+      expect(parsed, answer).not.toBeNull();
+      expect(markNumeric({ answer }, answer).outcome, answer).toBe("correct");
+      expect(markNumeric({ answer }, String(parsed!.value)).outcome, answer).toBe("correct");
+    }
   });
 });
 

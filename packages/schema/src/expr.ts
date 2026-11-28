@@ -29,6 +29,9 @@ export const EXPR_FUNCTIONS: Record<string, (n: number) => number> = {
   sinh: Math.sinh,
   cosh: Math.cosh,
   tanh: Math.tanh,
+  // The unit step (Heaviside, Macaulay brackets): 0 before 0 and 1 from 0 on, so a shear force or bending moment that changes
+  // at a load can be written as one expression, for example 10 - 20*step(x - 2).
+  step: (n: number) => (n >= 0 ? 1 : 0),
 };
 const CONSTANTS: Record<string, number> = { pi: Math.PI, e: Math.E };
 

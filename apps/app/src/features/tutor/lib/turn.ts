@@ -185,7 +185,7 @@ export const VISUAL_KINDS = {
   cards: { label: "Make flashcards", schema: CardsBlockSchema, ask: "up to 6 flashcards (front: a question; back: a short answer) on the key points" },
   quiz: { label: "Quiz me on this", schema: QuizBlockSchema, ask: "a quiz of up to 3 multiple-choice questions with 3 or 4 choices each, the index of the right choice, and a one-line explanation" },
   chart: { label: "Chart it", schema: ChartBlockSchema, ask: "a chart of the numbers the answer talks about; only use numbers that are in the answer" },
-  plot: { label: "Plot it", schema: PlotBlockSchema, ask: "a plot of the function or functions the answer talks about, using only x, numbers, pi, e, + - * / ^, parentheses and sin cos tan sqrt abs ln log exp; pick an x range where every function is defined" },
+  plot: { label: "Plot it", schema: PlotBlockSchema, ask: "a plot (type \"plot\") of the function or functions the answer talks about, using only x, numbers, pi, e, + - * / ^, parentheses and sin cos tan sqrt abs ln log exp step; step(x - a) is 0 before a and 1 from a on, so write a function that changes at a point with it (for example, on a 4 m beam with a 20 kN load at its middle, shear force 10 - 20*step(x - 2) and bending moment 10*x - 20*(x - 2)*step(x - 2), with x from 0 to 4); where the answer uses symbols such as L, w or P, pick example numbers and name them in the title; set x over exactly the range the functions describe (a beam: from one end to the other) and leave y out so the plot fits every function" },
   geometry: { label: "Draw the figure", schema: GeometryBlockSchema, ask: "the geometric figure the answer describes: points with coordinates first, then segments, circles, polygons or angles that refer to those point ids" },
   code: { label: "Show the code", schema: CodeBlockSchema, ask: "a short, complete example program of the idea (at most 25 lines); prefer javascript with runnable true and console.log output, so the student can run it" },
   mermaid: { label: "Sequence or ER diagram", schema: MermaidBlockSchema, ask: "a Mermaid diagram as source text, only for a sequence, state, class or ER diagram: it must start with sequenceDiagram, stateDiagram-v2, classDiagram, erDiagram or flowchart; short labels, no click lines, no HTML" },
@@ -213,9 +213,19 @@ export function tidyFlows(value: unknown): unknown {
 const NODE_KINDS = ["step", "decision", "concept", "unit", "start", "end"];
 const only = (o: Record<string, unknown>, keys: string[]): Record<string, unknown> => Object.fromEntries(keys.filter((k) => k in o).map((k) => [k, o[k]]));
 
+/** Names a model gives a block type instead of the schema's own (seen: "function_plot" for a plot). */
+const TYPE_ALIASES: Record<string, string> = {
+  function_plot: "plot", functionplot: "plot", function_graph: "plot", plot2d: "plot", plot_2d: "plot", line_plot: "plot", graph: "plot",
+  flowchart: "flow", flow_chart: "flow", flow_diagram: "flow",
+  bar_chart: "chart", line_chart: "chart", pie_chart: "chart",
+};
+
 /** One block of any kind: a flow, a chart or a geometry figure has its own safe fixes; every other kind is left to the schema. */
-function tidyBlock(b: unknown): unknown {
-  const type = typeof b === "object" && b !== null ? (b as { type?: unknown }).type : undefined;
+function tidyBlock(raw: unknown): unknown {
+  const named = typeof raw === "object" && raw !== null ? (raw as { type?: unknown }).type : undefined;
+  const alias = typeof named === "string" && Object.hasOwn(TYPE_ALIASES, named.toLowerCase()) ? TYPE_ALIASES[named.toLowerCase()] : undefined;
+  const b = alias ? { ...(raw as Record<string, unknown>), type: alias } : raw;
+  const type = alias ?? named;
   return type === "chart" ? tidyChartBlock(b) : type === "geometry" ? tidyGeometryBlock(b) : tidyFlowBlock(b);
 }
 

@@ -45,10 +45,20 @@ export type SyllabusDraft = z.infer<typeof SyllabusDraftSchema>;
 /** Limits that make a schema too heavy for the serving side ("too many states"): the app checks them itself after the answer. */
 const HEAVY = new Set(["maxItems", "minItems", "maxLength", "minLength", "pattern", "minimum", "maximum", "format", "default", "$schema"]);
 
-/** The JSON Schema without length, range and pattern limits: structure and field names only. The model then returns it, and `SyllabusDraftSchema` enforces every limit. */
+/**
+ * The JSON Schema without length, range and pattern limits: structure and field names only. The model then returns it, and the
+ * Zod schema enforces every limit. A fixed value (`const`, from a Zod literal) is written as a one-value `enum`: the cloud model
+ * ignores `const` and wrote `"type": "function_plot"` where the schema said "plot", while both models honour `enum`.
+ */
 export function lightSchema(node: unknown): unknown {
   if (Array.isArray(node)) return node.map(lightSchema);
-  if (node && typeof node === "object") return Object.fromEntries(Object.entries(node).filter(([k]) => !HEAVY.has(k)).map(([k, v]) => [k, lightSchema(v)]));
+  if (node && typeof node === "object") {
+    return Object.fromEntries(
+      Object.entries(node)
+        .filter(([k]) => !HEAVY.has(k) && !(k === "const" && "enum" in node))
+        .map(([k, v]) => (k === "const" ? ["enum", [v]] : [k, lightSchema(v)])),
+    );
+  }
   return node;
 }
 

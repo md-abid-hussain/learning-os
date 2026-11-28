@@ -17,6 +17,10 @@ describe("numbersIn", () => {
 
 describe("leaksAnswer: numbers with units and LaTeX fractions", () => {
   const numeric = (answer: string) => ({ type: "numeric" as const, answer, options: undefined });
+  it("catches a hint that gives a compound-unit key away (the key could not be read before)", () => {
+    expect(leaksAnswer("So M at the cut is 24 kN·m.", numeric("24 kN·m"))).toBe(true);
+    expect(leaksAnswer("Multiply 8 kN by the 3 m arm.", numeric("24 kN·m"))).toBe(false);
+  });
   it("catches the number glued to a unit, or written as a LaTeX fraction", () => {
     expect(leaksAnswer("It comes to 8km", numeric("8"))).toBe(true);
     expect(leaksAnswer("That's 12.5m", numeric("12.5 m"))).toBe(true);

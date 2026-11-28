@@ -102,6 +102,18 @@ describe("expressions and plot blocks", () => {
     expect(at("x^2 - 4", 3)).toBe(5);
   });
 
+  it("step() writes a function that changes at a point: a shear force and bending moment under a point load", () => {
+    const at = (s: string, x: number) => evalExpr(parseExpr(s), x);
+    expect(at("step(x - 2)", 1.99)).toBe(0);
+    expect(at("step(x - 2)", 2)).toBe(1);
+    // A 4 m beam with 20 kN at its middle: shear 10 then -10, moment rising to 20 kN·m at the load and back to 0 at the end.
+    const shear = "10 - 20*step(x - 2)";
+    const moment = "10*x - 20*(x - 2)*step(x - 2)";
+    expect([at(shear, 1), at(shear, 3)]).toEqual([10, -10]);
+    expect([at(moment, 0), at(moment, 2), at(moment, 4)]).toEqual([0, 20, 0]);
+    expect(PlotBlockSchema.safeParse({ type: "plot", x: { min: 0, max: 4 }, functions: [{ expr: shear }, { expr: moment }] }).success).toBe(true);
+  });
+
   it("accepts ordinary functions and rejects anything else", () => {
     for (const ok of ["x^2", "sin(x)", "abs(x)-1", "exp(-x^2)", "0.5*x+2"]) expect(PlotBlockSchema.safeParse(plot(ok)).success, ok).toBe(true);
     for (const bad of ["x +", "((x)", "foo(x)", "x; alert(1)", "constructor", "process.exit()", "x.y", "__proto__", "x[0]", "`x`", "eval(x)", "sin x", "1 2 )"]) {

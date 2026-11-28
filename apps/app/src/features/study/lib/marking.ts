@@ -23,15 +23,40 @@ const NOT_UNITS = new Set(["or", "and", "nor", "is", "are", "the", "a", "an", "t
 
 export interface ParsedAnswer {
   value: number;
-  /** The unit written after the number, lower case with spaces removed ("m/s", "cm"), or null. */
+  /**
+   * The unit written after the number, or null. Lower case, with spaces and the marks between the parts of a compound unit
+   * removed, so "kN\u00b7m", "kN m", "kN*m", "kN.m" and "kNm" are all "knm"; a division stays ("m/s"). "m\u00b7s" and "ms" (a
+   * millisecond) both become "ms": a learner who writes either for the other is not marked down.
+   */
   unit: string | null;
 }
 
-const cleanUnit = (raw: string | undefined): string | null | undefined => {
-  if (raw === undefined || raw === "") return null;
-  const unit = raw.toLowerCase().replace(/\s+/g, "");
-  // A plain word after the number is not a unit: the answer says more than one thing.
-  return /^[a-z]+$/.test(unit) && NOT_UNITS.has(unit) ? undefined : unit;
+/** Marks a learner or a key may put between the parts of a compound unit: middle dot, dot operator, star, full stop. */
+const UNIT_JOINERS = "\u00b7\u22c5*.";
+
+/**
+ * One part of a compound unit: an SI or common unit symbol with an optional prefix and a square or cube, matched without
+ * regard to case ("kN", "m", "s^2", "kg", "MPa", "Hz", "in"). A compound unit is accepted only when every part is one of
+ * these, so "5 maybe six" or "2x \u00b7 y" is not read as 5 or 2 with a unit.
+ */
+const KNOWN_UNIT = /^(?:(?:da|[yzafpnumcdhkgtpezy\u00b5\u03bc])?(?:m|g|s|n|pa|j|w|v|a|c|k|hz|l|\u03c9|ohm|mol|cd|rad|sr|t|wb|f|h|bar|ev|cal)|min|hr|deg|\u00b0c|\u00b0f|\u00b0|lbf?|ft|in|yd|mi|psi|atm|rpm|kwh|%)(?:\^?-?[23\u00b2\u00b3])?$/i;
+
+/** A hyphen between two unit parts ("kN-m"), not the minus of an exponent ("s^-2", "m-2"). */
+const UNIT_HYPHEN = String.raw`(?<!\^)-(?=[A-Za-z\u00b0%\u00b5\u03a9\u03c9])`;
+
+const cleanUnit = (written: string | undefined): string | null | undefined => {
+  if (written === undefined || written === "") return null;
+  // "kN - m" is "kN-m".
+  const raw = written.replace(new RegExp(String.raw`(?<!\^)\s*-\s*(?=[A-Za-z°%µΩω])`, "g"), "-");
+  if (new RegExp(`[\\s${UNIT_JOINERS}]|${UNIT_HYPHEN}`).test(raw)) {
+    // Parts joined by a space or a mark: every part must be a unit ("kN m", "kg\u00b7m/s^2"), not words ("5 maybe six").
+    if (!raw.split(new RegExp(`[\\s/${UNIT_JOINERS}]+|${UNIT_HYPHEN}`)).every((part) => KNOWN_UNIT.test(part))) return undefined;
+  } else {
+    // One unit, or a/b ("m/s"): as before. A plain word after the number is not a unit: the answer says more than one thing.
+    const unit = raw.toLowerCase();
+    if (/^[a-z]+$/.test(unit) && NOT_UNITS.has(unit)) return undefined;
+  }
+  return raw.replace(new RegExp(`[\\s${UNIT_JOINERS}]+|${UNIT_HYPHEN}`, "g"), "").toLowerCase();
 };
 
 const MICRO = "\u00b5";
@@ -40,27 +65,38 @@ const SUPERS = "\u00b2\u00b3";
 /**
  * The one number an answer states, with its unit if it has one, or null when it states none or more than one thing. Accepts
  * what a learner types for a numeric answer: "5", "-3", "2.5", "1/3", "x = 5", "1,200", "0,25", "3.5 m/s", "$x = 5$",
- * "6.02e23", "3 x 10^8". Refuses an expression ("3x + 5") or an answer that says two things ("5 or 6").
+ * "6.02e23", "3 x 10^8", and compound units however they are joined: "24 kN\u00b7m", "24 kN m", "24 kNm", "9.81 m/s^2",
+ * "$24\,\text{kN}\cdot\text{m}$". Refuses an expression ("3x + 5") or an answer that says two things ("5 or 6").
  */
 export function parseAnswer(input: string): ParsedAnswer | null {
   let t = input
     .replace(MINUS, "-")
     .replace(/[\u00a0\u202f]/g, " ")
     .replace(/\$/g, "")
-    .replace(/\\(?:left|right|,|;|!|text|mathrm)\b/g, "")
+    // LaTeX: \cdot joins units, \times is multiplication, the spacing commands are spaces, and text and roman wrappers go.
+    .replace(/\\cdot\b/g, "\u00b7")
+    .replace(/\\times\b/g, "\u00d7")
+    // Between digits a thin space is a thousands separator ("1\,200"); elsewhere it separates a number from its unit.
+    .replace(/(?<=\d)\\[,;:!]\s*(?=\d)/g, "")
+    .replace(/\\[,;:]|\\ /g, " ")
+    .replace(/\\!/g, "")
+    .replace(/\\(?:left|right|text|mathrm|rm|operatorname)\b/g, "")
+    .replace(/[{}]/g, "")
     .trim();
   // "x = 5", "y=-2", "answer: 5". One short word and then = or :
   t = t.replace(/^[A-Za-z][A-Za-z0-9_]{0,12}\s*[=:]\s*/, "").trim();
   t = t.replace(/[.\s]+$/, "");
 
-  const unitPattern = String.raw`([A-Za-z\u00b0%${MICRO}]+(?:/[A-Za-z]+)?(?:\^?-?[23${SUPERS}])?)`;
+  // A unit is one or more parts ("kN", "m", "s^2"), joined by a mark, a space or a division: "kN\u00b7m", "kg m/s\u00b2", "m/s".
+  const part = String.raw`[A-Za-z\u00b0%${MICRO}\u03a9\u03c9]+(?:\^?-?[23${SUPERS}])?`;
+  const unitPattern = String.raw`(${part}(?:(?:\s*[/${UNIT_JOINERS}-]\s*|\s+)${part})*)`;
   const finish = (value: number | null, rawUnit: string | undefined): ParsedAnswer | null => {
     if (value === null || !Number.isFinite(value)) return null;
     const unit = cleanUnit(rawUnit);
     return unit === undefined ? null : { value, unit };
   };
 
-  // 3 x 10^8, 3 * 10^8, then optional units
+  // 3 x 10^8, 3 × 10^8, 3 * 10^8, then optional units
   const sci = new RegExp(String.raw`^(-?\d+(?:\.\d+)?)\s*(?:[x\u00d7*\u00b7])\s*10\s*(?:\^|\*\*)\s*\{?\s*(-?\d+)\s*\}?(?:\s*${unitPattern})?$`, "i").exec(t);
   if (sci) return finish(Number(sci[1]) * 10 ** Number(sci[2]), sci[3]);
 
