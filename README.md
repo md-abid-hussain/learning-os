@@ -16,8 +16,9 @@ AI cost grows mainly with the amount of content, not the number of students.
 
 Built for the #BuildHybridAI 2026 hackathon (Web/Chrome) on Firebase AI Logic hybrid inference: Gemma 4 in Chrome on the device, Gemini in the cloud.
 
+- **Try it:** https://learning-os-ai.web.app in desktop Chrome. Continue as a guest; no account needed. Judges: the [5-minute tour](docs/JUDGES.md).
 - **Demo video (2:50):** _link added at submission_
-- **Run it:** `pnpm install` then `pnpm dev`, in desktop Chrome ([setup](docs/SETUP.md)). Judges: the [5-minute tour](docs/JUDGES.md).
+- **Run it yourself:** `pnpm install` then `pnpm dev` ([setup](docs/SETUP.md)).
 
 <table>
   <tr>

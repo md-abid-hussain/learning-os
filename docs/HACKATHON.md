@@ -11,7 +11,7 @@ How this repository meets the [official rules](https://firebasehybridaihackathon
 | Firebase AI Logic imported and called at runtime, not just named | [`apps/app/src/kernel/firebaseAdapter.ts`](../apps/app/src/kernel/firebaseAdapter.ts) imports `firebase/ai` and calls `getGenerativeModel`; the Kernel (`packages/kernel`) routes every call through it. The extension builds the same adapter. |
 | Public repository with an open-source licence shown on the repo page | Apache-2.0 in [`LICENSE`](../LICENSE), detected by GitHub. The repository must be switched to public before submitting. |
 | Source, assets and instructions to run it | Everything is in this repository; [Setup](SETUP.md) covers Firebase, the Chrome flags and the extension. |
-| Testing access | Run from this repository ([Setup](SETUP.md), about five minutes; guest mode needs no account), the [judges' tour](JUDGES.md), and the demo video. The rules allow judging from the video and description alone. |
+| Testing access | Hosted app: https://learning-os-ai.web.app (guest mode, no account needed), the [judges' tour](JUDGES.md), and the demo video. It also runs from this repository ([Setup](SETUP.md), about five minutes). |
 | Demo video, at most 3 minutes, public on YouTube, in English | Recorded in the app, English voiceover; the link goes in the submission form. |
 | No production API keys, project secrets or personal data in the repo | Only `apps/app/.env.example` is committed; `.env.local` files and App Check debug tokens are git-ignored. A Firebase web config is an identifier, not a secret, and is not committed either. |
 | English | The app, documents and video are in English. |
