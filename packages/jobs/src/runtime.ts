@@ -225,7 +225,9 @@ export function createJobRuntime(options: RuntimeOptions): JobRuntime {
       return (await store.list()).filter((j) => matches(j, filter)).sort((a, b) => a.createdAt - b.createdAt);
     },
     async pause(id) {
-      const job = await move(id, "paused");
+      // A run the learner paused did not fail: its attempt is given back, so pausing never uses up the retries.
+      const before = await store.get(id);
+      const job = await move(id, "paused", before?.state === "running" ? { attempts: Math.max(0, before.attempts - 1) } : {});
       if (job?.state === "paused") running.get(id)?.abort.abort();
       return job;
     },
