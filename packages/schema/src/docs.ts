@@ -870,3 +870,69 @@ export const CatalogReportDocSchema = z.strictObject({
   createdAt: TimestampValueSchema,
 });
 export type CatalogReportDoc = z.infer<typeof CatalogReportDocSchema>;
+
+// ---------------------------------------------------------------- catalog courses (ADR-011)
+
+/**
+ * `catalogCourses/{key}`: a course outline others can start from (units and their topic titles, no content). The key is the
+ * course title's slug (the subject its topics are published under), the level and the language, so the same course is one
+ * document. Created once, never changed. Search uses `words` (the title's slugs). `catalogCourseQuota/{uid}` caps how many a
+ * person publishes a day. Only outlines from the web (a goal researched online, or a public page) are published; a syllabus
+ * the learner pasted or uploaded is not.
+ */
+export const CATALOG_COURSE_LIMITS = {
+  title: 120,
+  kind: 40,
+  units: 60,
+  topics: 2400,
+  topicsPerUnit: 40,
+  words: 24,
+  word: 40,
+  /** The outline's JSON, in characters. */
+  body: 100_000,
+  perDay: 20,
+} as const;
+
+/** The document id of a catalog course. */
+export function catalogCourseKey(parts: { title: string; level: CatalogLevel; language: string }): string {
+  return `${catalogSlug(parts.title, CATALOG_LIMITS.subjectKey)}~${parts.level}~${parts.language}`;
+}
+
+/** The searchable words of a title: its slug's parts of two letters or more, without repeats. */
+export function catalogCourseWords(title: string): string[] {
+  return [...new Set(catalogSlug(title, 200).split("-").filter((w) => w.length >= 2 && w.length <= CATALOG_COURSE_LIMITS.word))].slice(0, CATALOG_COURSE_LIMITS.words);
+}
+
+/** What a catalog course's `body` holds: its units in order, each with its topic titles. */
+export const CatalogCourseBodySchema = z.object({
+  units: z
+    .array(z.object({ title: z.string().trim().min(1).max(120), topics: z.array(z.string().trim().min(1).max(120)).max(CATALOG_COURSE_LIMITS.topicsPerUnit) }))
+    .min(1)
+    .max(CATALOG_COURSE_LIMITS.units),
+});
+export type CatalogCourseBody = z.infer<typeof CatalogCourseBodySchema>;
+
+export const CatalogCourseDocSchema = z.strictObject({
+  schemaVersion: z.literal(1),
+  title: z.string().min(1).max(CATALOG_COURSE_LIMITS.title),
+  subjectKey: catalogSlugField(CATALOG_LIMITS.subjectKey),
+  level: z.enum(CATALOG_LEVELS),
+  language: z.string().regex(/^[a-z]{2,3}$/),
+  kind: z.string().min(1).max(CATALOG_COURSE_LIMITS.kind).optional(),
+  origin: z.enum(CATALOG_ORIGINS),
+  unitCount: boundedInt(1, CATALOG_COURSE_LIMITS.units),
+  topicCount: boundedInt(0, CATALOG_COURSE_LIMITS.topics),
+  words: z.array(z.string().regex(/^[a-z0-9]{2,40}$/)).max(CATALOG_COURSE_LIMITS.words),
+  body: z.string().min(2).max(CATALOG_COURSE_LIMITS.body),
+  builtBy: uid(),
+  createdAt: TimestampValueSchema,
+});
+export type CatalogCourseDoc = z.infer<typeof CatalogCourseDocSchema>;
+
+/** catalogCourseQuota/{uid}: courses published today; each write goes with exactly one new course (`lastKey`). */
+export const CatalogCourseQuotaDocSchema = z.strictObject({
+  day: boundedInt(20000101, 99991231),
+  count: boundedInt(1, CATALOG_COURSE_LIMITS.perDay),
+  lastKey: catalogKeyField(),
+  updatedAt: TimestampValueSchema,
+});
