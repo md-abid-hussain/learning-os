@@ -17,7 +17,7 @@ const base =
  * this: it owns `features/route`. Colour is never the only signal: each state also has its own icon and label.
  */
 export function RouteChip({ state, className, ...props }: { state: RouteState } & ComponentProps<"button">) {
-  const detail = <span className="hidden font-mono text-mono font-normal opacity-90 min-[1100px]:inline">{state.detail}</span>;
+  const detail = <span className="hidden font-normal tabular-nums opacity-90 min-[1100px]:inline">{state.detail}</span>;
   let content;
   let tone: string;
   switch (state.kind) {
