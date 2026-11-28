@@ -23,9 +23,10 @@ export function ResultChip({ trace, className }: { trace: Trace; className?: str
   return (
     <Chip tone={device ? "device" : "cloud"} className={className} title={reasonSentence(trace)}>
       {device ? <Laptop aria-hidden="true" className="size-3.5" /> : <Cloud aria-hidden="true" className="size-3.5" />}
-      <span>{device ? "On device" : "Cloud"}</span>
-      <span className="-ml-1.5 font-normal tabular-nums">, {time}</span>
-      {note && <span className="-ml-1.5 font-normal">, {note}</span>}
+      <span className="tabular-nums">
+        <span>{device ? "On device" : "Cloud"}</span>, {time}
+        {note ? `, ${note}` : ""}
+      </span>
     </Chip>
   );
 }

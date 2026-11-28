@@ -1,4 +1,4 @@
-import { ChevronRight, Cloud, Cpu, ExternalLink, FileUp, Lock, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { BookOpen, ChevronRight, Cloud, FileUp, Laptop, Lock, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { Markdown } from "@/components/content/Markdown";
@@ -78,21 +78,21 @@ export function Component() {
         void takeFile(e.dataTransfer.files[0]);
       }}
     >
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex flex-col gap-1.5">
+      <header className="flex flex-wrap items-center gap-x-2 gap-y-3">
+        <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-1">
           <h1 className="text-h1">Notes</h1>
           <p className="inline-flex items-center gap-1.5 text-small text-ink-2">
             <Lock aria-hidden="true" className="size-3.5" />
             Only you can see these, not teachers or admins.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <input ref={picker} type="file" accept={IMPORT_ACCEPT} className="sr-only" tabIndex={-1} aria-label="Choose a file to import" onChange={(e) => (void takeFile(e.target.files?.[0]), (e.target.value = ""))} />
-          <Button size="sm" variant="outline" disabled={importing !== null} onClick={() => picker.current?.click()}>
-            <FileUp aria-hidden="true" className="size-4" /> Import
+          <Button variant="outline" disabled={importing !== null} onClick={() => picker.current?.click()}>
+            <FileUp aria-hidden="true" /> Import
           </Button>
-          <Button ref={newNote} size="sm" onClick={() => setComposing({ text: "", key: Date.now() })} aria-expanded={composing !== null}>
-            <Plus aria-hidden="true" className="size-4" /> New note
+          <Button ref={newNote} onClick={() => setComposing({ text: "", key: Date.now() })} aria-expanded={composing !== null}>
+            <Plus aria-hidden="true" /> New note
           </Button>
         </div>
       </header>
@@ -122,7 +122,10 @@ export function Component() {
         !composing && !importing && <Empty onImport={() => picker.current?.click()} />
       ) : (
         <>
-          <SearchField value={query} onChange={setQuery} />
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <SearchField value={query} onChange={setQuery} />
+            <span className="ml-auto text-caption text-ink-2">Drop a file here to import it</span>
+          </div>
           <p aria-live="polite" className="sr-only">
             {searching ? `${shown} ${shown === 1 ? "note matches" : "notes match"}` : ""}
           </p>
@@ -150,7 +153,9 @@ function AskForNote() {
   const agent = useAgent("notes", { web: "auto" });
   return (
     <section aria-label="Ask for a note" className="flex flex-col gap-3">
-      <AskBox agent={agent} label="Ask for a note" placeholder="Ask for a note: “CPU scheduling, with an example”" />
+      <AskBox agent={agent} label="Ask for a note" placeholder="Ask for a note: “CPU scheduling, with an example”">
+        <span className="min-w-0 truncate px-1 text-caption text-ink-2">Uses your library and the web. Nothing is saved until you save it.</span>
+      </AskBox>
       <RecentThreads agent={agent} />
       <Conversation agent={agent} />
     </section>
@@ -159,9 +164,9 @@ function AskForNote() {
 
 function SearchField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
-    <label className="relative flex w-full max-w-[320px] items-center">
+    <label className="relative flex min-w-[200px] flex-[0_1_320px] items-center">
       <span className="sr-only">Search notes</span>
-      <Search aria-hidden="true" className="pointer-events-none absolute left-3 size-4 text-ink-2" />
+      <Search aria-hidden="true" className="pointer-events-none absolute left-2.5 size-4 text-ink-2" />
       <input
         type="search"
         value={value}
@@ -170,7 +175,7 @@ function SearchField({ value, onChange }: { value: string; onChange: (v: string)
         onKeyDown={(e) => {
           if (e.key === "Escape") onChange("");
         }}
-        className="h-10 w-full rounded-control border border-line bg-surface pl-9 pr-3 text-small placeholder:text-ink-2"
+        className="h-8 w-full rounded-[8px] border border-line bg-surface pl-8 pr-2.5 text-small placeholder:text-ink-2"
       />
     </label>
   );
@@ -219,7 +224,7 @@ function CourseSection({ group, forceOpen }: { group: NoteCourseGroup; forceOpen
               {(group.units.length > 1 || u.title !== group.title) && <h3 className="bg-surface-2 px-4 py-1.5 text-small font-medium text-ink-2">{u.title}</h3>}
               <ul className="divide-y divide-line">
                 {u.notes.map((n) => (
-                  <li key={n.id} className="px-4 py-3">
+                  <li key={n.id} className="px-4 pb-3 pt-4">
                     <NoteCard note={n} />
                   </li>
                 ))}
@@ -236,46 +241,44 @@ function NoteCard({ note }: { note: NoteRow }) {
   const [editing, setEditing] = useState(false);
   const to = sourcePath(note);
   return (
-    <article className="flex flex-col gap-2">
+    <article className="flex flex-col gap-2.5">
       {note.quote && (
-        <blockquote className="rounded-control border-l-2 border-device bg-device-soft px-3 py-2 text-body text-ink">
+        <blockquote className="rounded-[8px] bg-surface-2 px-3 py-2 text-ink">
           <span className="sr-only">Highlight: </span>
-          {note.quote}
+          <Markdown inline>{note.quote}</Markdown>
         </blockquote>
       )}
       {editing ? (
         <Editor note={note} onDone={() => setEditing(false)} />
       ) : (
         note.text && (
-          <div className="text-small leading-6 [&_p]:my-1">
-            <Markdown>{note.text}</Markdown>
-          </div>
+          <Markdown>{note.text}</Markdown>
         )
       )}
       {note.visual != null && <VisualBlocks input={note.visual} />}
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-ink-2">
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-caption text-ink-2">
         {note.conceptTitle && <span className="font-medium text-ink">{note.conceptTitle}</span>}
         <span>{dateFmt.format(note.createdAt)}</span>
         {note.ranOn && (
-          <Chip tone={note.ranOn} className="px-2 py-0.5 text-caption">
-            {note.ranOn === "device" ? <Cpu aria-hidden="true" className="size-3" /> : <Cloud aria-hidden="true" className="size-3" />}
-            {note.ranOn === "device" ? "Device" : "Cloud"}
+          <Chip tone={note.ranOn}>
+            {note.ranOn === "device" ? <Laptop aria-hidden="true" className="size-3.5" /> : <Cloud aria-hidden="true" className="size-3.5" />}
+            {note.ranOn === "device" ? "On device" : "Cloud"}
           </Chip>
         )}
         <span className="ml-auto flex items-center gap-0.5">
           {to && (
-            <Button asChild variant="ghost" size="sm" className="h-8 px-2">
-              <Link to={to} aria-label={`Open ${note.conceptTitle ?? "the source"}`}>
-                <ExternalLink aria-hidden="true" className="size-3.5" /> Open
+            <Button asChild variant="ghost" size="sm" className="px-2">
+              <Link to={to} aria-label={`Open in lesson: ${note.conceptTitle ?? "the source"}`}>
+                <BookOpen aria-hidden="true" className="!size-3.5" /> Open in lesson
               </Link>
             </Button>
           )}
           {!editing && (
-            <Button variant="ghost" size="sm" className="h-8 px-2" aria-label="Edit note" onClick={() => setEditing(true)}>
+            <Button variant="ghost" size="icon" className="size-7" aria-label="Edit note" onClick={() => setEditing(true)}>
               <Pencil aria-hidden="true" className="size-3.5" />
             </Button>
           )}
-          <Button variant="ghost" size="sm" className="h-8 px-2" aria-label="Delete note" onClick={() => void deleteWithUndo(note.id)}>
+          <Button variant="ghost" size="icon" className="size-7" aria-label="Delete note" onClick={() => void deleteWithUndo(note.id)}>
             <Trash2 aria-hidden="true" className="size-3.5" />
           </Button>
         </span>
@@ -300,7 +303,7 @@ function NoteText({ value, onChange, onSave, onCancel, label }: { value: string;
         if (e.key === "Escape") onCancel();
         if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) onSave();
       }}
-      className="w-full resize-y rounded-control border border-line bg-surface p-3 text-small leading-6"
+      className="w-full resize-y rounded-[8px] border border-line bg-surface p-3 text-small leading-6"
     />
   );
 }
@@ -350,7 +353,7 @@ function Composer({ onDone, initial = "" }: { onDone: () => void; initial?: stri
       <div className="flex flex-wrap items-center gap-2">
         <label className="flex items-center gap-2 text-small text-ink-2">
           Unit
-          <select value={packId} onChange={(e) => setPackId(e.target.value)} className="h-10 max-w-[240px] rounded-control border border-line bg-surface px-2 text-small text-ink">
+          <select value={packId} onChange={(e) => setPackId(e.target.value)} className="h-8 max-w-[240px] rounded-[8px] border border-line bg-surface px-2 text-small text-ink">
             <option value="">None</option>
             {(packs ?? []).map((p) => (
               <option key={p.row.id} value={p.row.id}>
