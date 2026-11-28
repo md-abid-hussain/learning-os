@@ -104,7 +104,7 @@ export function Component() {
 
   if (!classId) return <div className="pt-6"><h1 className="sr-only">New test</h1><p className="text-body text-ink-2">Open a class first. <Link to="/classroom" className="underline">Classroom</Link></p></div>;
   return (
-    <div className="mx-auto flex w-full max-w-[880px] flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-form flex-col gap-6">
       <header className="flex flex-col gap-4">
         <h1 className="text-h1">{effectiveTitle}</h1>
         {assignable && assignable.length === 0 && <p className="text-body text-ink-2">A test is built from a unit of one of your courses. <Link to="/course/new" className="underline">Make a course</Link> first.</p>}

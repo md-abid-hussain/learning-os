@@ -33,7 +33,7 @@ export function CoursesPage() {
   const courses = rows ? [...rows].sort((a, b) => b.updatedAt - a.updatedAt) : undefined;
 
   return (
-    <div className="mx-auto flex w-full max-w-[1040px] flex-col gap-7">
+    <div className="mx-auto flex w-full max-w-page flex-col gap-7">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-h1 font-semibold">Courses</h1>
         <Button asChild>

@@ -37,7 +37,7 @@ describe("front door", { timeout: 30_000 }, () => {
         </MotionProvider>
       </ThemeProvider>,
     );
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("Paste your syllabus.");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("Turn what you need to learn");
     expect(screen.getAllByRole("button", { name: "Sign in" }).length).toBeGreaterThan(0);
     await userEvent.click(screen.getAllByRole("button", { name: "Continue as guest" })[0]!);
     expect(await screen.findByText("home")).toBeTruthy();

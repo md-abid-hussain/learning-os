@@ -1,22 +1,54 @@
 /**
  * Every product statement on the welcome page lives here so it can be checked against the tracked claims in one place
- * (on-device-offline, privacy-stance, kernel-hybrid, cost-scales-with-content, on-device-languages, spark-no-server).
- * No reviews, no usage numbers: the only figures are device requirements.
+ * (on-device-offline, privacy-stance, kernel-hybrid, cost-scales-with-content, on-device-languages, spark-no-server,
+ * any-subject-level, practice-mistakes-become-cards, notes-private). No reviews, no usage numbers: the only figures are
+ * device requirements. The screenshots under public/landing are of the real app with the bundled Linear equations sample.
  */
 
+/** The three-line answer to "what is this?", right under the hero. */
+export const PILLARS = [
+  { title: "Bring anything", body: "A syllabus, a PDF, a photo, a web page or a one-line goal. Any subject, any level." },
+  { title: "Get a whole course", body: "Units in order, lessons at three depths, diagrams where they help, practice, flashcards and audio." },
+  { title: "Study anywhere", body: "On a capable device the tutor runs without a connection and without cloud cost." },
+] as const;
+
+/** How it works: one row per step, each with a screenshot of that screen. */
 export const STEPS = [
-  { title: "Paste your syllabus", body: "Paste it, or say what you need to learn. Learning OS reads it and plans the course." },
-  { title: "Get a course", body: "Lessons, cards and practice from your material. The cloud builds the course once." },
-  { title: "Study with a tutor", body: "Ask anything. Answers come from your sources, on your device when it can and in the cloud when it can't." },
+  {
+    title: "Say what you want to learn",
+    body: "Type a goal, paste a syllabus, or add links and files. Pick the kind of course and your level, and Learning OS plans the units. Or start from a course another learner already built: its ready units open at once.",
+    shot: "new-course",
+    alt: "The New course screen: a box for a goal or syllabus, then kind of course, level, diagrams and free pictures, and courses from the catalog.",
+  },
+  {
+    title: "Read lessons written for you",
+    body: "Each concept comes at three depths, Simple, Standard and Deep. A diagram is drawn when a picture explains it faster, and you can listen instead of reading.",
+    shot: "lesson",
+    alt: "A lesson on variables and algebraic expressions, with a diagram labelling the parts of 3a minus 4.",
+  },
+  {
+    title: "Practise until it sticks",
+    body: "Questions are checked as you answer, with hints that do not give the answer away. A wrong answer becomes a flashcard that comes back when it is due.",
+    shot: "practice",
+    alt: "A practice question with four choices, a Check button and the first of two hints.",
+  },
+  {
+    title: "Ask a tutor that cites your material",
+    body: "Answers come from your own files first, and from the web when you allow it. Each line points to its source, and the chip under the answer says where it ran.",
+    shot: "tutor",
+    alt: "A tutor answer comparing expressions and equations in a table, with citations to the learner's file and a Cloud chip.",
+  },
 ] as const;
 
 export const FEATURES = [
-  { title: "A tutor that cites", body: "Answers point back to your own material, so you can check them." },
-  { title: "Drawn answers", body: "Diagrams, flows and worked steps, when a picture explains it faster." },
-  { title: "Tutoring offline", body: "On a capable device the tutor runs without a connection and without cloud cost." },
-  { title: "Cards and practice", body: "Flashcards and graded practice, with hints that do not give the answer away." },
+  { title: "Ask anything", body: "One box for questions, links and files. It searches your library and the web, and shows each step." },
+  { title: "Snap & Solve", body: "Photograph a problem and get worked steps, checked by running the calculation." },
+  { title: "Listen", body: "Turn a course into an audio overview, narrated or as two voices." },
+  { title: "Teach it back", body: "Explain a concept in your own words and see what you covered and what you missed." },
+  { title: "Library", body: "Pages, files, notes and searches in one place. Ask across all of them, with citations." },
+  { title: "Notes", body: "Save an answer or a highlight. Your notes are visible only to you." },
+  { title: "Classroom", body: "Make a class, share an invite link, set tests and confirm the marks the AI suggests." },
   { title: "Talk instead of type", body: "Dictate a question with the mic beside send." },
-  { title: "See where it ran", body: "Every answer shows whether it came from your device or the cloud. The Lab compares them." },
 ] as const;
 
 export const FAQ = [
