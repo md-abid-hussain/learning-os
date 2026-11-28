@@ -7,7 +7,7 @@ How this repository meets the [official rules](https://firebasehybridaihackathon
 | Rule | How it is met |
 |---|---|
 | Gen AI app on Firebase AI Logic with supported Firebase products | Firebase AI Logic hybrid inference for every AI call, with App Check, Remote Config (model names, pacing), Firestore (with security rules and emulator tests) and Authentication (Google, Anonymous, Email link). |
-| Platform: Web (Chrome) with Gemini Nano 4 via Firebase AI Logic; web app or Chrome extension | Both: the web app (`apps/app`, installable from Chrome) and a Chrome extension (`apps/extension`). On-device inference is Chrome's built-in Gemma 4 model through the Firebase AI Logic hybrid SDK. |
+| Platform: Web (Chrome) with Gemini Nano 4 via Firebase AI Logic; web app or Chrome extension | Both: the web app (`apps/app`, installable from Chrome) and a Chrome extension (`apps/extension`). On-device inference is Gemini Nano 4 (Chrome's built-in Gemma 4 model, labelled "Gemma 4 in Chrome" in the app) through the Firebase AI Logic hybrid SDK. |
 | Firebase AI Logic imported and called at runtime, not just named | [`apps/app/src/kernel/firebaseAdapter.ts`](../apps/app/src/kernel/firebaseAdapter.ts) imports `firebase/ai` and calls `getGenerativeModel`; the Kernel (`packages/kernel`) routes every call through it. The extension builds the same adapter. |
 | Public repository with an open-source licence shown on the repo page | Apache-2.0 in [`LICENSE`](../LICENSE), detected by GitHub. The repository must be switched to public before submitting. |
 | Source, assets and instructions to run it | Everything is in this repository; [Setup](SETUP.md) covers Firebase, the Chrome flags and the extension. |

@@ -6,7 +6,7 @@
 
 ![Licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-121316?style=flat-square)
 ![Firebase AI Logic](https://img.shields.io/badge/Firebase_AI_Logic-hybrid_inference-121316?style=flat-square)
-![Gemma 4 on device](https://img.shields.io/badge/Gemma_4-on_device-3CCFB2?style=flat-square)
+![Gemini Nano 4 on device](https://img.shields.io/badge/Gemini_Nano_4-on_device-3CCFB2?style=flat-square)
 ![Gemini in the cloud](https://img.shields.io/badge/Gemini-in_the_cloud-A3A2FF?style=flat-square)
 ![Web and Chrome extension](https://img.shields.io/badge/platform-Web_%2B_Chrome_extension-121316?style=flat-square)
 
@@ -14,7 +14,7 @@ A learning workspace for any subject and level. The cloud turns each piece of co
 
 AI cost grows mainly with the amount of content, not the number of students.
 
-Built for the #BuildHybridAI 2026 hackathon (Web/Chrome) on Firebase AI Logic hybrid inference: Gemma 4 in Chrome on the device, Gemini in the cloud.
+Built for the #BuildHybridAI 2026 hackathon (Web/Chrome) on Firebase AI Logic hybrid inference: Gemini Nano 4 on the device, Gemini in the cloud. Chrome's built-in model is Gemma 4, so the app labels on-device answers "Gemma 4 in Chrome".
 
 - **Try it:** https://learning-os-ai.web.app in desktop Chrome. Continue as a guest; no account needed. Judges: the [5-minute tour](docs/JUDGES.md).
 - **Demo video (2:50):** _link added at submission_
@@ -37,7 +37,7 @@ Built for the #BuildHybridAI 2026 hackathon (Web/Chrome) on Firebase AI Logic hy
 
 1. **Describe what you need to learn.** One sentence, a syllabus or a link becomes a planned course; a goal that names several subjects becomes one course per subject.
 2. **The cloud builds each unit once.** Lessons at three depths, worked examples, diagrams, practice and flashcards.
-3. **Study on your device.** Gemma 4 grades written answers, draws diagrams and answers the tutor's questions on the device, also offline. A wrong practice answer becomes a flashcard.
+3. **Study on your device.** Gemini Nano 4 grades written answers, draws diagrams and answers the tutor's questions on the device, also offline. A wrong practice answer becomes a flashcard.
 4. **Every AI result shows where it ran** (this device or the cloud) and why, and can be run the other way.
 5. **The Chrome extension** captures any web page, then summarizes it, answers questions about it and explains a selection on the device, and saves passages to Notes.
 

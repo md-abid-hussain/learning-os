@@ -8,7 +8,7 @@ This tour shows the one thing the product is built around: hybrid inference. Eve
 
 **Open the hosted app:** https://learning-os-ai.web.app in desktop Chrome 158 or later. Or run it yourself: clone the repository, then `pnpm install` and `pnpm dev`, and open http://localhost:5180 (for the cloud half, connect a Firebase project with AI Logic as described in [Setup](SETUP.md)). No account is needed: choose **Continue as guest**. To have something to study at once, choose **Try a sample course** on Home and add one of two real, built courses (Linear equations, the Gettysburg Address). A guest's work stays on this device and is not uploaded.
 
-### Turn on the on-device model (Gemma 4 in Chrome)
+### Turn on the on-device model (Gemini Nano 4: Chrome's built-in Gemma 4)
 
 The on-device half needs a laptop or desktop with Chrome 158 or later, about 3 GB of GPU memory and room on disk for the model. The app's front page, **/welcome**, tells you whether your browser can run it and lists these steps if not.
 
