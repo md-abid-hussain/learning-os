@@ -29,7 +29,7 @@ import { cn } from "@/lib/utils";
 import { classifyStart, draftFromAgent, estimateTokens, findLinks, goalDraftTask, GoalDraftSchema, goalResearchTask, goalToSyllabus, linkOutline, readLinkTask, SyllabusDraftSchema, buildRoadmap, syllabusTask, toCourse, toDraftCourses, type DraftCourse, type StartInput } from "./lib/syllabus";
 import { saveCourses } from "./lib/store";
 import { CatalogSummary, UnitRow } from "./TopicPicker";
-import { getCatalog } from "@/catalog";
+import { catalogCourse, draftFromCatalogCourse, getCatalog, getCatalogCourseIO, outlineOf, publishCatalogCourse } from "@/catalog";
 import { copyReadyUnits } from "@/catalog/fromCatalog";
 import { courseSubjects, useTopicMatches } from "@/catalog/useTopicMatches";
 import { matchAcross } from "@/catalog/match";
@@ -116,6 +116,9 @@ export function NewCourse() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const draftId = params.get("draft");
+  const catalogKeyParam = params.get("catalog");
+  /** Where the draft came from: only a web outline (a goal researched online, a public page) is shared as a catalog course. */
+  const [origin, setOrigin] = useState<"web" | "pasted" | "catalog" | null>(null);
   /** The study agent's thread while it researches a goal, for its live steps. */
   const [agentThread, setAgentThread] = useState<string | null>(null);
   const agentRun = useLiveRun(agentThread);
@@ -178,10 +181,22 @@ export function NewCourse() {
       if (!d || !draft) return setError("That course draft is no longer on this device. Say what you want to learn instead.");
       setText(d.goal);
       setCourses([draft]);
+      setOrigin("web");
       setSources(d.citations.flatMap((r) => (r.url ? [{ uri: r.url, title: r.title }] : [])));
       setStep("review");
     });
   }, [draftId]);
+
+  // A course from the shared catalog ("Use and pick topics") opens in review with its topics filled in.
+  useEffect(() => {
+    if (!catalogKeyParam) return;
+    void catalogCourse(catalogKeyParam).then((c) => {
+      if (!c) return setError("That course is not in the catalog any more. Say what you want to learn instead.");
+      setCourses([draftFromCatalogCourse(c)]);
+      setOrigin("catalog");
+      setStep("review");
+    });
+  }, [catalogKeyParam]);
 
   // Text sent from the omnibar.
   useEffect(() => {
@@ -312,6 +327,7 @@ export function NewCourse() {
         return setStep("start");
       }
       setCourses(drafts);
+      setOrigin(input.kind === "syllabus" ? "pasted" : "web");
       setStep("review");
     } catch (e) {
       if (controller.signal.aborted) return setStep("start");
@@ -344,6 +360,14 @@ export function NewCourse() {
         if (ready.has(unit.id)) continue;
         await jobs.enqueue({ id: buildJobId(course.id, unit.id), kind: "unit.build", where: "cloud", params: { courseId: course.id, unitId: unit.id, title: `${course.title}: ${unit.title}` } });
         queued++;
+      }
+    }
+    // A course drafted from the web is shared as a catalog course, so others can start from it (titles only; best effort).
+    const courseIO = origin === "web" ? getCatalogCourseIO() : null;
+    if (courseIO) {
+      for (const [i, c] of built.entries()) {
+        const outline = outlineOf(keyed[i]!);
+        if (outline) void publishCatalogCourse(courseIO, { title: c.title, level: c.level ?? "beginner", language: baseLanguage(c.language ?? "en") || "en", origin: "web", outline }).catch(() => undefined);
       }
     }
     const what = built.length === 1 ? "Course" : `${built.length} courses`;

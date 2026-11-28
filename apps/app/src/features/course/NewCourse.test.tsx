@@ -13,7 +13,14 @@ const agentReply = vi.fn(async (_threadId: string) => undefined as unknown);
 vi.mock("@/agent/ask", () => ({ askAgent: vi.fn(async (o: { threadId: string }) => (await agentReply(o.threadId), { threadId: o.threadId })) }));
 const catalogMatch = vi.fn(async (topics: { title: string }[]) => topics.map((t) => (t.title === "PCB" ? { key: "operating-systems~pcb~beginner~en", title: "PCB", exact: true } : null)));
 const catalogGetMany = vi.fn(async (_keys: string[]) => new Map<string, unknown>());
-vi.mock("@/catalog/index", () => ({ getCatalog: () => ({ match: catalogMatch, getMany: catalogGetMany }) }));
+const commitCourse = vi.fn(async (_w: unknown) => undefined);
+const catalogCourseFn = vi.fn(async (_key: string) => null as unknown);
+vi.mock("@/catalog/index", async (orig) => ({
+  ...(await orig<typeof import("@/catalog/index")>()),
+  getCatalog: () => ({ match: catalogMatch, getMany: catalogGetMany }),
+  getCatalogCourseIO: () => ({ uid: () => "gus", get: async () => null, find: async () => [], commitCourse: (w: unknown) => commitCourse(w), now: () => ({ toMillis: () => 1 }) }),
+  catalogCourse: (key: string) => catalogCourseFn(key),
+}));
 vi.mock("@/jobs/runtime", () => ({ getJobs: () => ({ enqueue }) }));
 vi.mock("@/kernel/runtime", () => ({
   trackedKernel: () => ({ run: kernelRun }),
@@ -68,6 +75,8 @@ beforeEach(async () => {
   kernelRun.mockReset();
   agentReply.mockReset();
   catalogGetMany.mockReset();
+  commitCourse.mockClear();
+  catalogCourseFn.mockReset();
   catalogGetMany.mockResolvedValue(new Map());
   await Promise.all([db.courses.clear(), db.kv.clear(), db.threads.clear(), db.messages.clear(), db.packs.clear()]);
 });
@@ -307,5 +316,53 @@ describe("the topic picker", () => {
     expect(course.units[0]).toMatchObject({ status: "ready", packId: expect.any(String) });
     const pack = await db.packs.get(course.units[0]!.packId!);
     expect((pack!.pack as { concepts: { title: string }[] }).concepts.map((c) => c.title)).toEqual(["PCB"]);
+  });
+});
+
+describe("catalog courses", () => {
+  it("a course from the catalog opens in the topic picker with its topics filled in", async () => {
+    catalogCourseFn.mockResolvedValueOnce({ key: "software-testing~beginner~en", title: "Software testing", level: "beginner", language: "en", unitCount: 1, topicCount: 2, readyUnits: 1, readyTopics: 2, outline: { units: [{ title: "Black-box testing", topics: ["Equivalence partitioning", "Boundary value analysis"] }] } });
+    render(
+      <ThemeProvider>
+        <MotionProvider initial="off">
+          <MemoryRouter initialEntries={["/course/new?catalog=software-testing~beginner~en"]}>
+            <Routes>
+              <Route path="/course/new" element={<NewCourse />} />
+            </Routes>
+          </MemoryRouter>
+        </MotionProvider>
+      </ThemeProvider>,
+    );
+    await screen.findByText(/Found 1 course and 1 unit/);
+    await userEvent.click(screen.getByRole("button", { name: "Show topics of Black-box testing" }));
+    expect(screen.getByRole("checkbox", { name: "Include Equivalence partitioning" })).toBeTruthy();
+    expect(catalogCourseFn).toHaveBeenCalledWith("software-testing~beginner~en");
+  });
+
+  it("a pasted syllabus is not shared as a catalog course", async () => {
+    renderIt();
+    await userEvent.type(screen.getByRole("textbox"), "Operating Systems weeks 1-4 processes scheduling" + String.fromCharCode(10) + "Databases SQL");
+    await readAsSyllabus();
+    await screen.findByText(/Found 2 courses/);
+    await userEvent.click(screen.getByRole("button", { name: "Looks right" }));
+    await userEvent.click(screen.getByRole("radio", { name: /Add the courses only/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Add courses" }));
+    await waitFor(async () => expect(await db.courses.count()).toBe(2));
+    expect(commitCourse).not.toHaveBeenCalled();
+  });
+
+  it("a course drafted from a link is shared as a catalog course (titles only)", async () => {
+    kernelRun.mockResolvedValueOnce({ status: "done", text: ["QA roadmap", "  Manual testing", "    Test cases"].join(String.fromCharCode(10)), trace: { target: "cloud", kind: "web.fetch" } });
+    renderIt();
+    await userEvent.type(screen.getByRole("textbox"), "roadmap.sh/qa");
+    await userEvent.click(screen.getByRole("button", { name: "Make course" }));
+    await screen.findByText(/Found 2 courses/);
+    await userEvent.click(screen.getByRole("button", { name: "Looks right" }));
+    await userEvent.click(screen.getByRole("radio", { name: /Add the courses only/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Add courses" }));
+    await waitFor(() => expect(commitCourse).toHaveBeenCalled());
+    const w = commitCourse.mock.calls[0]![0] as { course: { origin: string; body: string } };
+    expect(w.course.origin).toBe("web");
+    expect(JSON.parse(w.course.body).units.length).toBeGreaterThan(0);
   });
 });

@@ -70,6 +70,10 @@ rules_version = '2';
 // catalog/{key}/reports/{uid}       reason, note?, createdAt  (one report per person; the reporter reads it back)
 // catalogIndex/{subjectKey}         subject, entries (key -> title), lastKey, updatedAt  (one new entry per new topic)
 // catalogQuota/{uid}                day (UTC yyyymmdd int), count (<= 200), lastKey, updatedAt  (one more per new topic)
+// catalogCourses/{key}             schemaVersion, title, subjectKey, level, language, kind?, origin, unitCount, topicCount, words,
+//                                   body (the outline's JSON), builtBy, createdAt. key = subjectKey~level~language. Read and
+//                                   searched (limit <= 50) by any signed-in user; created once; never updated or deleted.
+// catalogCourseQuota/{uid}          day, count (<= 20), lastKey, updatedAt  (one more per new catalog course)
 //
 // Rules cannot loop over lists or maps, so list elements and map values are only bounded by the
 // size of the collection and by Firestore's 1 MiB document limit; the element shapes are validated
@@ -1509,6 +1513,83 @@ service cloud.firestore {
 
       allow update: if isOwner(uid) &&
                        isValidCatalogQuota(request.resource.data) &&
+                       request.resource.data.count == (resource.data.day == catalogToday() ? resource.data.count + 1 : 1);
+
+      allow delete: if false;
+    }
+
+    // catalogCourses/{key}: a course outline others can start from: title, subjectKey, level, language, kind?, origin,
+    // unitCount, topicCount, words (title slugs for search), body (the outline's JSON), builtBy, createdAt.
+    // key = subjectKey~level~language. Any signed-in user, guests included, reads and searches (by subject or one word, at
+    // most 50 a query); creates once, together with one more on their daily course count; nobody updates or deletes.
+    function catalogCoursePath(key) {
+      return /databases/$(database)/documents/catalogCourses/$(key);
+    }
+
+    function catalogCourseQuotaPath(uid) {
+      return /databases/$(database)/documents/catalogCourseQuota/$(uid);
+    }
+
+    // Mirrors CATALOG_COURSE_LIMITS.perDay.
+    function catalogCourseDailyCap() {
+      return 20;
+    }
+
+    function isNewCatalogCourse(key) {
+      return isCatalogKeyStr(key) && !exists(catalogCoursePath(key)) && existsAfter(catalogCoursePath(key));
+    }
+
+    function isValidCatalogCourse(data) {
+      return hasRequiredFields(['schemaVersion', 'title', 'subjectKey', 'level', 'language', 'origin', 'unitCount', 'topicCount', 'words', 'body', 'builtBy', 'createdAt']) &&
+             hasOnlyAllowedFields(['schemaVersion', 'title', 'subjectKey', 'level', 'language', 'kind', 'origin', 'unitCount', 'topicCount', 'words', 'body', 'builtBy', 'createdAt']) &&
+             data.schemaVersion == 1 &&
+             isStr(data.title, 1, 120) &&
+             isCatalogSlug(data.subjectKey, 60) &&
+             data.level in ['beginner', 'intermediate', 'advanced'] &&
+             data.language is string && data.language.matches('^[a-z]{2,3}$') &&
+             (!('kind' in data) || isStr(data.kind, 1, 40)) &&
+             data.origin in ['outline', 'brief', 'web'] &&
+             isBoundedInt(data.unitCount, 1, 60) &&
+             isBoundedInt(data.topicCount, 0, 2400) &&
+             isBoundedList(data.words, 24) &&
+             isStr(data.body, 2, 100000) &&
+             data.createdAt is timestamp;
+    }
+
+    match /catalogCourses/{key} {
+      allow get: if isAuthenticated();
+      allow list: if isAuthenticated() && request.query.limit <= 50;
+
+      allow create: if isAuthenticated() &&
+                       isValidCatalogCourse(request.resource.data) &&
+                       key == request.resource.data.subjectKey + '~' + request.resource.data.level + '~' + request.resource.data.language &&
+                       request.resource.data.builtBy == request.auth.uid &&
+                       isNow(request.resource.data.createdAt) &&
+                       getAfter(catalogCourseQuotaPath(request.auth.uid)).data.lastKey == key;
+
+      allow update, delete: if false;
+    }
+
+    // catalogCourseQuota/{uid}: day, count (<= 20), lastKey, updatedAt. Same rules as catalogQuota, for courses.
+    match /catalogCourseQuota/{uid} {
+      allow get: if isOwner(uid);
+      allow list: if false;
+
+      function isValidCatalogCourseQuota(data) {
+        return hasRequiredFields(['day', 'count', 'lastKey', 'updatedAt']) &&
+               hasOnlyAllowedFields(['day', 'count', 'lastKey', 'updatedAt']) &&
+               data.day == catalogToday() &&
+               isBoundedInt(data.count, 1, catalogCourseDailyCap()) &&
+               isNewCatalogCourse(data.lastKey) &&
+               isNow(data.updatedAt);
+      }
+
+      allow create: if isOwner(uid) &&
+                       isValidCatalogCourseQuota(request.resource.data) &&
+                       request.resource.data.count == 1;
+
+      allow update: if isOwner(uid) &&
+                       isValidCatalogCourseQuota(request.resource.data) &&
                        request.resource.data.count == (resource.data.day == catalogToday() ? resource.data.count + 1 : 1);
 
       allow delete: if false;
