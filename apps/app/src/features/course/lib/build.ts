@@ -2,7 +2,7 @@ import type { JobHandler } from "@learning-os/jobs";
 import type { TaskWait } from "@learning-os/kernel";
 import { BuildBusyError, BuildExistsError, buildReport, createPackBuilder, detectByKeywords, type BuildEvent, type BuildOutcome, type CheckpointStore, type PackBuilder, type SourceInput } from "@learning-os/pack-builder";
 import { noConceptProvider, type ConceptOrigin, type ConceptProvider, type SubjectProfile } from "@learning-os/pack-builder";
-import type { Course, CourseKind, Pack, Unit } from "@learning-os/schema";
+import { topicsToBuild, type Course, type CourseKind, type Pack, type Unit } from "@learning-os/schema";
 import { db } from "@/data/db";
 import { loadProfiles, loadPromptSet } from "@/kernel/packBuilderData";
 import { getKernel, getModelRoutes, runTask } from "@/kernel/runtime";
@@ -29,7 +29,8 @@ export const packIdFor = (courseId: string, unitId: string): string => `${course
  * the pack is then built from this brief, and the unit page says what it came from.
  */
 export async function writeBrief(course: Course, unit: Unit, enrich: boolean, signal?: AbortSignal, onWait?: (wait: TaskWait | undefined) => void): Promise<string> {
-  const topics = unit.topics.map((t) => t.title);
+  // Only the topics the learner picked: excluded and already known ones are not written (topic picker, MD-465).
+  const topics = topicsToBuild(unit.topics).map((t) => t.title);
   const prompt =
     `Write a study brief for one unit of a university course, to be turned into lessons and practice questions.\n\n` +
     `Course: ${course.title}${course.term ? ` (${course.term})` : ""}\nUnit: ${unit.title}${unit.weeks ? ` (${unit.weeks})` : ""}\n` +
@@ -63,7 +64,7 @@ export async function writeBrief(course: Course, unit: Unit, enrich: boolean, si
 export function profileForUnit(course: Course, unit: Unit, brief: string): SubjectProfile | undefined {
   const profiles = loadProfiles();
   const byId = Object.fromEntries(profiles.map((p) => [p.id, p]));
-  const text = [course.title, unit.title, ...unit.topics.map((t) => t.title), brief.slice(0, 3000)].join("\n");
+  const text = [course.title, unit.title, ...topicsToBuild(unit.topics).map((t) => t.title), brief.slice(0, 3000)].join("\n");
   // The course kind the learner picked narrows the profiles; the words of the unit choose among them.
   const kind = course.buildPrefs.kind;
   const allowed = kind ? KIND_PROFILES[kind] : undefined;
@@ -104,6 +105,13 @@ let conceptProvider: ConceptProvider = noConceptProvider;
 export function setConceptProvider(provider: ConceptProvider | null): void {
   conceptProvider = provider ?? noConceptProvider;
 }
+
+/** What the course is about, in a few words: the shared catalog keys topics by it. The course title when it has none. */
+export const courseSubject = (course: Pick<Course, "title" | "subject">): string => course.subject ?? course.title;
+/** The learner's level for the course; absent means beginner (the catalog keys topics by it too). */
+export const courseLevel = (course: Pick<Course, "level">): string => course.level ?? "beginner";
+/** The unit's picked topics, with the catalog key a topic was matched to, for the concept provider. */
+export const unitTopics = (unit: Pick<Unit, "topics">) => topicsToBuild(unit.topics).map((t) => ({ title: t.title, ...(t.catalogKey ? { catalogKey: t.catalogKey } : {}) }));
 
 /**
  * Where a unit's content comes from. Today every unit is written from a study brief of its syllabus topics, with the web
@@ -179,7 +187,7 @@ export function createUnitBuildHandler(deps: UnitBuildDeps = defaultUnitBuildDep
       const outcome: BuildOutcome =
         existing && existing.status !== "complete" && existing.status !== "complete-with-flags"
           ? await builder.resume(packId, sources, { signal: ctx.signal, retry: "failed" })
-          : await builder.start({ sources, buildId: packId, signal: ctx.signal, options: { title: unit.title, packId, profile, subject: course.title, level: "University", language: course.language ?? "en", tier: "standard", concurrency: 4, origin: unitOrigin(course), pictures: picturesOn(course), steps: { diagrams: diagramsOn(course, unit), verify: profile.verifyNumeric } } });
+          : await builder.start({ sources, buildId: packId, signal: ctx.signal, options: { title: unit.title, packId, profile, subject: courseSubject(course), level: courseLevel(course), topics: unitTopics(unit), language: course.language ?? "en", tier: "standard", concurrency: 4, origin: unitOrigin(course), pictures: picturesOn(course), steps: { diagrams: diagramsOn(course, unit), verify: profile.verifyNumeric } } });
       publishJobWait(ctx.job.id, undefined);
       await partials;
       if (ctx.signal.aborted) return "stopped";

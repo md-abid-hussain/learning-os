@@ -64,6 +64,8 @@ export interface BuildOptions {
   pictures?: boolean;
   /** Where the sources came from. Only `outline`, `brief` or `web` content is ever published to a concept provider. Absent (older checkpoints) means `learner`. */
   origin?: ConceptOrigin;
+  /** The unit's picked syllabus topics, with the shared-catalog key a topic was matched to; handed to the concept provider. */
+  topics?: { title: string; catalogKey?: string }[];
 }
 
 export type BuildOptionsInput = Partial<Omit<BuildOptions, "profile" | "steps" | "limits" | "title">> & {

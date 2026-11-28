@@ -22,6 +22,8 @@ export interface ConceptKey {
   language: string;
   /** The subject profile the content was written for (its question mix and tone). */
   profileId: string;
+  /** The unit's picked syllabus topics; a topic the picker matched to the shared catalog carries its key. */
+  unitTopics?: readonly { title: string; catalogKey?: string }[];
 }
 
 /** A drawn diagram, or a free picture (its https address and its credit), so each picture is found once and reused by everyone. */

@@ -128,6 +128,9 @@ export function resolveOptions(input: BuildOptionsInput): BuildOptions {
     limits: { ...DEFAULT_LIMITS, ...input.limits },
     origin: input.origin && CONCEPT_ORIGINS.includes(input.origin) ? input.origin : "learner",
     ...(input.pictures === false ? { pictures: false } : {}),
+    ...(input.topics?.length
+      ? { topics: input.topics.slice(0, 40).flatMap((t) => (cleanSetting(t.title, 120) ? [{ title: cleanSetting(t.title, 120), ...(t.catalogKey && /^[a-z0-9~-]{1,400}$/.test(t.catalogKey) ? { catalogKey: t.catalogKey } : {}) }] : [])) }
+      : {}),
   };
 }
 
@@ -347,6 +350,7 @@ export function createPackBuilder(deps: PackBuilderDeps): PackBuilder {
       level: state.options.level,
       language: state.options.language,
       profileId: profile.id,
+      ...(state.options.topics?.length ? { unitTopics: state.options.topics } : {}),
     });
 
     /** A concept someone already wrote, from the provider, checked. Any failure is a miss: the concept is written here. */

@@ -54,6 +54,12 @@ describe("the concept provider hook", () => {
     expect(outcome.state.sections[pack.concepts[0]!.id]!.from).toBe("provider");
   });
 
+  it("hands the provider the unit's picked topics with their catalog keys", async () => {
+    const p = fakeProvider();
+    await build(p.provider, { topics: [{ title: "Cardiac output", catalogKey: "physiology~cardiac-output~beginner~en" }, { title: "Bad key", catalogKey: "NOT A KEY" }] }).run();
+    expect(p.lookups[0]!.unitTopics).toEqual([{ title: "Cardiac output", catalogKey: "physiology~cardiac-output~beginner~en" }, { title: "Bad key" }]);
+  });
+
   it("treats bad catalog data, or a lookup that fails, as a miss and writes the concept here", async () => {
     const bad = fakeProvider({ [TITLES[0]!]: { section: { explanations: { simple: "" } } } });
     const a = build(bad.provider);
