@@ -1,35 +1,22 @@
-import { useId } from "react";
 import { cn } from "@/lib/utils";
 
 /**
- * The mark: an "L" drawn as a route. A teal node (the device) at the top, an indigo node (the cloud) at the foot, and the
- * path between them in the hybrid gradient, on an ink tile. It is the product's one idea (work moves between the two) and
- * the first letter of the name, and it reads the same in light and dark because the tile is ink in both.
+ * The app mark, option A of the approved design (design-approved.md §3): an open book on an ink tile with a teal bookmark,
+ * the one touch of colour (this device, where the studying lives). In dark mode a faint outline keeps the tile visible.
  */
 export function ProductMark({ className }: { className?: string }) {
-  const id = useId().replace(/:/g, "");
   return (
-    <svg aria-hidden="true" viewBox="0 0 32 32" className={cn("block size-[30px] shrink-0", className)}>
-      <defs>
-        <linearGradient id={`g${id}`} x1="10" y1="8" x2="23" y2="24" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#2DD4BF" />
-          <stop offset="1" stopColor="#818CF8" />
-        </linearGradient>
-      </defs>
-      <rect width="32" height="32" rx="9" fill="#0E1116" />
-      <path d="M10.5 8.5V19.5c0 2.5 1.8 4.5 4.5 4.5h6.5" fill="none" stroke={`url(#g${id})`} strokeWidth="3" strokeLinecap="round" />
-      <circle cx="10.5" cy="8.5" r="3.2" fill="#2DD4BF" />
-      <circle cx="22" cy="24" r="3.2" fill="#818CF8" />
+    <svg aria-hidden="true" viewBox="0 0 64 64" className={cn("block size-6 shrink-0", className)}>
+      <rect width="64" height="64" rx="15" fill="#1C1D22" />
+      <rect x="0.5" y="0.5" width="63" height="63" rx="14.5" fill="none" className="stroke-transparent dark:stroke-white/15" />
+      <path d="M14 21.5c5.5-2 11-1.6 16.5 1.6V45c-5.5-3-11-3.4-16.5-1.6Z" fill="#FFFFFF" />
+      <path d="M50 21.5c-5.5-2-11-1.6-16.5 1.6V45c5.5-3 11-3.4 16.5-1.6Z" fill="#FFFFFF" fillOpacity="0.72" />
+      <path d="M40 20.6V31l2.6-2.1 2.6 2.1V20.4Z" fill="#3CCFB2" />
     </svg>
   );
 }
 
-/** The name: "Learning" in the display serif, "OS" as a small mono tag. */
+/** The name in the interface face: 14 px semibold. */
 export function Wordmark({ className }: { className?: string }) {
-  return (
-    <span className={cn("inline-flex items-baseline gap-1.5 leading-none", className)}>
-      <span className="font-serif text-[24px] tracking-[-0.01em]">Learning</span>{" "}
-      <span className="font-mono text-[11px] font-medium tracking-[0.14em] text-ink-2 max-[379px]:hidden">OS</span>
-    </span>
-  );
+  return <span className={cn("whitespace-nowrap text-[14px] font-semibold leading-none tracking-[-0.01em]", className)}>Learning OS</span>;
 }

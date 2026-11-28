@@ -1,6 +1,6 @@
 import { Camera, FileText, Globe, Link2, NotebookPen } from "lucide-react";
 import { useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Segmented } from "@/agent/ui/parts";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { CloudUnreachable } from "@/components/ui/cloud-unreachable";
 import { OfflineNotice } from "@/components/ui/offline-notice";
@@ -88,25 +88,17 @@ export function AddSourceSheet({ open, onOpenChange }: { open: boolean; onOpenCh
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="overflow-y-auto">
         <SheetTitle className="text-h3">Add to your library</SheetTitle>
-        <SheetDescription className="text-small text-ink-2">Indexed on this device, so you can ask across everything and get citations.</SheetDescription>
-        <div role="tablist" aria-label="What to add" className="grid grid-cols-5 gap-1.5">
-          {MODES.map((m) => (
-            <button
-              key={m.value}
-              type="button"
-              role="tab"
-              aria-selected={mode === m.value}
-              onClick={() => {
-                setMode(m.value);
-                setError(null);
-              }}
-              className={cn("flex h-16 flex-col items-center justify-center gap-1 rounded-card border text-small font-medium transition-colors", mode === m.value ? "border-ink bg-surface-2" : "border-line hover:bg-surface-2")}
-            >
-              <m.icon aria-hidden="true" className="size-5" />
-              {m.label}
-            </button>
-          ))}
-        </div>
+        <SheetDescription className="text-small text-ink-2">Kept on this device. Ask across everything, with citations.</SheetDescription>
+        <Segmented
+          label="What to add"
+          value={mode}
+          options={MODES.map((m) => ({ value: m.value, label: m.label }))}
+          onChange={(m) => {
+            setMode(m);
+            setError(null);
+          }}
+          className="self-start"
+        />
         {/* Every note is laid out in the same cell and only the current one is seen, so the box keeps one height for all modes. */}
         <div className="grid">
           {MODES.map((m) => {
@@ -114,7 +106,7 @@ export function AddSourceSheet({ open, onOpenChange }: { open: boolean; onOpenCh
             const text = m.value === "photo" ? { ...m, where: device === "ready" ? "The model on this device reads the photo. It stays here." : "This device's model is not ready, so the cloud reads the photo." }.where : m.where;
             const toCloud = m.value === "link" || m.value === "search" || (m.value === "photo" && device !== "ready");
             return (
-              <p key={m.value} aria-hidden={!shown} className={cn("col-start-1 row-start-1 rounded-control px-3 py-2 text-small", toCloud ? "bg-cloud-soft text-cloud" : "bg-device-soft text-device", !shown && "invisible")}>
+              <p key={m.value} aria-hidden={!shown} className={cn("col-start-1 row-start-1 rounded-[8px] px-3 py-2 text-small", toCloud ? "bg-cloud-soft text-cloud" : "bg-device-soft text-device", !shown && "invisible")}>
                 {text}
               </p>
             );
@@ -125,40 +117,40 @@ export function AddSourceSheet({ open, onOpenChange }: { open: boolean; onOpenCh
           <>
             <label className="flex flex-col gap-1.5 text-small text-ink-2">
               Title
-              <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} className="h-11 rounded-control border border-line bg-paper px-3 text-body text-ink" />
+              <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} className="h-10 rounded-[8px] border border-line bg-surface px-3 text-body text-ink" />
             </label>
             <label className="flex flex-col gap-1.5 text-small text-ink-2">
               Text
-              <textarea value={text} onChange={(e) => setText(e.target.value)} rows={9} className="resize-y rounded-control border border-line bg-paper p-3 text-body text-ink" />
+              <textarea value={text} onChange={(e) => setText(e.target.value)} rows={9} className="resize-y rounded-[8px] border border-line bg-surface p-3 text-body text-ink" />
             </label>
           </>
         )}
         {mode === "link" && (
           <label className="flex flex-col gap-1.5 text-small text-ink-2">
             Web address
-            <input value={text} onChange={(e) => setText(e.target.value)} inputMode="url" placeholder="https://" className="h-11 rounded-control border border-line bg-paper px-3 text-body text-ink" />
+            <input value={text} onChange={(e) => setText(e.target.value)} inputMode="url" placeholder="https://" className="h-10 rounded-[8px] border border-line bg-surface px-3 text-body text-ink" />
           </label>
         )}
         {mode === "search" && (
           <label className="flex flex-col gap-1.5 text-small text-ink-2">
             What to look up
-            <input value={text} onChange={(e) => setText(e.target.value)} maxLength={300} placeholder="for example: how B-trees stay balanced" className="h-11 rounded-control border border-line bg-paper px-3 text-body text-ink" />
+            <input value={text} onChange={(e) => setText(e.target.value)} maxLength={300} placeholder="for example: how B-trees stay balanced" className="h-10 rounded-[8px] border border-line bg-surface px-3 text-body text-ink" />
           </label>
         )}
         {mode === "file" && (
           <label className="flex flex-col gap-1.5 text-small text-ink-2">
             Text file or PDF
-            <input ref={file} type="file" accept=".txt,.md,.markdown,.pdf,text/plain,text/markdown,application/pdf" className="rounded-control border border-dashed border-line p-3 text-small text-ink file:mr-3 file:h-9 pointer-coarse:file:h-11 file:cursor-pointer file:rounded-control file:border file:border-line file:bg-surface file:px-3 file:text-small file:text-ink hover:file:bg-surface-2" />
+            <input ref={file} type="file" accept=".txt,.md,.markdown,.pdf,text/plain,text/markdown,application/pdf" className="rounded-[8px] border border-dashed border-line p-3 text-small text-ink file:mr-3 file:h-9 pointer-coarse:file:h-11 file:cursor-pointer file:rounded-[8px] file:border file:border-line file:bg-surface file:px-3 file:text-small file:text-ink hover:file:bg-surface-2" />
           </label>
         )}
         {mode === "photo" && (
           <label className="flex flex-col gap-1.5 text-small text-ink-2">
             Photo of a page or of notes
-            <input ref={file} type="file" accept="image/*" className="rounded-control border border-dashed border-line p-4 text-body text-ink" />
+            <input ref={file} type="file" accept="image/*" className="rounded-[8px] border border-dashed border-line p-4 text-body text-ink" />
           </label>
         )}
         {busy && progress && <p role="status" className="text-small text-ink-2">{progress}…</p>}
-        {note && <p role="status" className="rounded-control bg-surface-2 px-3 py-2 text-small text-ink-2">Added. {note}</p>}
+        {note && <p role="status" className="rounded-[8px] bg-surface-2 px-3 py-2 text-small text-ink-2">Added. {note}</p>}
 
         {cloud && <OfflineNotice doing="Importing from the web" then="It waits and runs when you are back online (see the Jobs tray)." />}
         {error &&
@@ -170,13 +162,13 @@ export function AddSourceSheet({ open, onOpenChange }: { open: boolean; onOpenCh
             </p>
           ))}
         <div className="flex gap-2 self-start">
-          <Button onClick={() => void submit()} disabled={busy || !!note}>
-            {busy ? "Adding…" : "Add"}
-          </Button>
+          <button type="button" onClick={() => void submit()} disabled={busy || !!note} className="h-8 rounded-[8px] bg-ink px-3 text-small font-medium text-surface hover:bg-ink/90 disabled:opacity-50">
+            {busy ? "Adding" : "Add"}
+          </button>
           {busy && stop.current && (
-            <Button variant="outline" onClick={() => stop.current?.abort()}>
+            <button type="button" onClick={() => stop.current?.abort()} className="h-8 rounded-[8px] border border-line bg-surface px-3 text-small font-medium hover:bg-surface-2">
               Stop
-            </Button>
+            </button>
           )}
         </div>
       </SheetContent>

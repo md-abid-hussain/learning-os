@@ -1,7 +1,7 @@
 import { ChevronDown, Cloud, Cpu, ShieldCheck } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
-import { AuroraBackdrop, GradientText, HoverBorderGradient, InView, SpotlightCard } from "@/components/fx";
+import { InView, SpotlightCard } from "@/components/fx";
 import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/toaster";
 import { ProductMark, Wordmark } from "@/shell/ProductMark";
@@ -47,20 +47,19 @@ export function Component() {
 
       <main id="welcome-main" tabIndex={-1} className="outline-none">
         <section className="relative isolate overflow-hidden">
-          <AuroraBackdrop className="absolute inset-0 -z-10" />
-          <div className="mx-auto flex w-full max-w-[1120px] flex-col items-center gap-8 px-4 pb-20 pt-16 text-center sm:px-8 sm:pb-28 sm:pt-24">
+                    <div className="mx-auto flex w-full max-w-[1120px] flex-col items-center gap-8 px-4 pb-20 pt-16 text-center sm:px-8 sm:pb-28 sm:pt-24">
             <InView y={10}>
-              <span className="inline-flex items-center gap-2 rounded-full border border-line bg-surface/70 px-3.5 py-1.5 font-mono text-mono text-ink-2">
-                <span aria-hidden="true" className="size-1.5 rounded-full bg-device" /> Gemma 4 on your device · Gemini in the cloud
+              <span className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 text-small text-ink-2">
+                <span aria-hidden="true" className="size-1.5 rounded-full bg-device" /> Gemma 4 on your device, Gemini in the cloud
               </span>
             </InView>
             <InView index={1}>
-              <h1 className="max-w-[860px] font-serif text-[44px] leading-[1.02] tracking-[-0.02em] sm:text-[76px]">
-                Paste your syllabus. <GradientText>Get a course.</GradientText>
+              <h1 className="max-w-[900px] text-balance text-[40px] font-semibold leading-[1.05] tracking-[-0.035em] sm:text-[64px]">
+                Paste your syllabus. Get a course.
               </h1>
             </InView>
             <InView index={2}>
-              <p className="max-w-[600px] text-body text-ink-2 sm:text-[18px] sm:leading-7">
+              <p className="max-w-[600px] text-body text-ink-2 sm:text-[17px] sm:leading-7">
                 A course, a tutor that cites your own material, and practice, built from what you already have. The tutor answers on your device when it can, and in the cloud when it can't.
               </p>
             </InView>
@@ -68,14 +67,14 @@ export function Component() {
               <HeroOmnibar />
             </InView>
             <InView index={4} className="flex flex-col items-center gap-3 sm:flex-row">
-              <HoverBorderGradient onClick={asGuest} className="h-12 px-6 text-body">
+              <Button onClick={asGuest} className="h-11 px-5 text-body">
                 Continue as guest
-              </HoverBorderGradient>
-              <Button variant="outline" onClick={signIn} className="h-12 px-6">
+              </Button>
+              <Button variant="outline" onClick={signIn} className="h-11 px-5 text-body">
                 Sign in
               </Button>
             </InView>
-            <InView index={5} className="w-full max-w-[560px] rounded-card border border-line bg-surface/70 p-5 text-left backdrop-blur">
+            <InView index={5} className="w-full max-w-[560px] rounded-card border border-line bg-surface p-5 text-left">
               <RouteDemo />
             </InView>
           </div>
@@ -87,8 +86,8 @@ export function Component() {
               <li key={s.title} className="contents">
                 <InView index={i} className="h-full">
                   <div className="flex h-full flex-col gap-3 rounded-card border border-line bg-surface p-6">
-                    <span className="grid size-9 place-items-center rounded-full bg-ink font-mono text-mono text-paper">{i + 1}</span>
-                    <h3 className="font-serif text-[26px] leading-8">{s.title}</h3>
+                    <span className="text-small font-semibold text-ink-2">Step {i + 1}</span>
+                    <h3 className="text-h3 font-semibold tracking-[-0.01em]">{s.title}</h3>
                     <p className="text-small text-ink-2">{s.body}</p>
                   </div>
                 </InView>
@@ -102,7 +101,7 @@ export function Component() {
             <InView className="h-full">
               <article className="flex h-full flex-col gap-3 rounded-card border border-line bg-device-soft p-6">
                 <Cpu aria-hidden="true" className="size-6 text-device" />
-                <h3 className="font-serif text-[26px] leading-8 text-device">On your device</h3>
+                <h3 className="text-h3 font-semibold text-device">On your device</h3>
                 <p className="text-small text-ink">
                   Chrome's built-in Gemma 4 tutors for free and offline on capable devices: desktop Chrome 158 or later with the Gemma 4 flag, and about 3 GB of GPU memory recommended. On-device answers are in English.
                 </p>
@@ -111,7 +110,7 @@ export function Component() {
             <InView index={1} className="h-full">
               <article className="flex h-full flex-col gap-3 rounded-card border border-line bg-cloud-soft p-6">
                 <Cloud aria-hidden="true" className="size-6 text-cloud" />
-                <h3 className="font-serif text-[26px] leading-8 text-cloud">In the cloud</h3>
+                <h3 className="text-h3 font-semibold text-cloud">In the cloud</h3>
                 <p className="text-small text-ink">Gemini builds your course once, and answers when your device can't, or when you ask in another language. Other devices use the cloud automatically.</p>
               </article>
             </InView>
@@ -165,19 +164,18 @@ export function Component() {
         </Section>
 
         <section className="relative isolate overflow-hidden border-t border-line">
-          <div aria-hidden="true" className="bg-aurora-fallback absolute inset-0 -z-10" />
-          <div className="mx-auto flex w-full max-w-[1120px] flex-col items-center gap-6 px-4 py-20 text-center sm:px-8 sm:py-28">
+                    <div className="mx-auto flex w-full max-w-[1120px] flex-col items-center gap-6 px-4 py-20 text-center sm:px-8 sm:py-28">
             <InView>
-              <h2 className="font-serif text-[40px] leading-[1.05] tracking-[-0.01em] sm:text-[56px]">Start with a syllabus.</h2>
+              <h2 className="text-[32px] font-semibold leading-[1.1] tracking-[-0.03em] sm:text-[44px]">Start with a syllabus.</h2>
             </InView>
             <InView index={1}>
               <p className="max-w-[480px] text-body text-ink-2">No account needed. Sign in any time to keep your work across devices.</p>
             </InView>
             <InView index={2} className="flex flex-col items-center gap-3 sm:flex-row">
-              <HoverBorderGradient onClick={asGuest} className="h-12 px-6 text-body">
+              <Button onClick={asGuest} className="h-11 px-5 text-body">
                 Continue as guest
-              </HoverBorderGradient>
-              <Button variant="outline" onClick={signIn} className="h-12 px-6">
+              </Button>
+              <Button variant="outline" onClick={signIn} className="h-11 px-5 text-body">
                 Sign in
               </Button>
             </InView>
@@ -186,17 +184,16 @@ export function Component() {
       </main>
 
       <Toaster />
-      <footer className="border-t border-line py-8 text-center text-small text-ink-2">Learning OS · built with Firebase AI Logic, Gemma 4 and Gemini</footer>
+      <footer className="border-t border-line py-8 text-center text-small text-ink-2">Learning OS, built with Firebase AI Logic, Gemma 4 and Gemini</footer>
     </div>
   );
 }
 
-function Section({ id, eyebrow, title, children }: { id: string; eyebrow: string; title: string; children: ReactNode }) {
+function Section({ id, title, children }: { id: string; eyebrow: string; title: string; children: ReactNode }) {
   return (
     <section id={id} aria-labelledby={`${id}-h`} className="mx-auto w-full max-w-[1120px] px-4 py-14 sm:px-8 sm:py-20">
-      <InView className="mb-8 flex flex-col gap-2 sm:mb-12">
-        <span className="font-mono text-mono uppercase tracking-[0.14em] text-ink-2">{eyebrow}</span>
-        <h2 id={`${id}-h`} className="font-serif text-[34px] leading-[1.05] tracking-[-0.01em] sm:text-[48px]">
+      <InView className="mb-8 flex flex-col gap-2 sm:mb-10">
+        <h2 id={`${id}-h`} className="text-[28px] font-semibold leading-[1.15] tracking-[-0.03em] sm:text-[36px]">
           {title}
         </h2>
       </InView>

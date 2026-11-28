@@ -1,14 +1,16 @@
 import type { AgentRef, Proposal } from "@learning-os/schema";
-import { Globe, Library } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { Popover } from "radix-ui";
 import { Markdown } from "@/components/content/Markdown";
 import { StoredSearchSuggestions } from "@/components/SearchSuggestions";
 import { StreamText } from "@/components/fx";
-import { hostOf } from "../refs";
+import { hostOf, isSearchRedirect } from "../refs";
 import type { StoredMessage } from "../history";
 import { ProposalCard } from "./ProposalCard";
 import { SourcePicker } from "./SourcePicker";
 import { StepTrace } from "./StepTrace";
+import { RouteTag, SmallButton } from "./parts";
 
 /**
  * The answer's [P1] and [W2] marks as small in-text links: a web mark opens the page, a library mark jumps to the sources
@@ -36,31 +38,35 @@ export function groupRefs(refs: readonly AgentRef[]): { key: string; refs: Agent
   return [...groups].map(([key, list]) => ({ key, refs: list }));
 }
 
-const labelsOf = (refs: readonly AgentRef[]) => (refs.length <= 3 ? refs.map((r) => r.label).join(" ") : `${refs.slice(0, 2).map((r) => r.label).join(" ")} +${refs.length - 2}`);
+const siteOf = (ref: AgentRef) => (ref.url ? (isSearchRedirect(ref.url) ? "Web" : hostOf(ref.url)) : "Library");
 
+/** Source chips (design §5 Tutor): the number, the site, the title. A library source groups its passages under one chip. */
 export function RefChips({ refs, messageId }: { refs: readonly AgentRef[]; messageId: string }) {
   if (refs.length === 0) return null;
+  const chip = "inline-flex h-7 max-w-full items-center gap-[7px] rounded-[7px] border border-line bg-surface pl-1.5 pr-2.5 text-caption hover:bg-surface-2";
+  const badge = "grid h-4 min-w-4 shrink-0 place-items-center rounded-[4px] bg-surface-2 px-1 text-[10px] font-semibold text-ink-2";
   return (
     <ul id={`sources-${messageId}`} className="flex flex-wrap gap-1.5" aria-label="Sources">
       {groupRefs(refs).map(({ key, refs: group }) => {
         const r = group[0]!;
+        const number = group.length <= 2 ? group.map((g) => g.label).join(" ") : `${group[0]!.label} +${group.length - 1}`;
         return (
           <li key={key}>
             {r.url ? (
-              <a href={r.url} target="_blank" rel="noreferrer noopener" className="inline-flex h-8 max-w-[260px] items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 text-caption hover:bg-surface-2 pointer-coarse:h-11">
-                <Globe aria-hidden="true" className="size-3.5 shrink-0 text-cloud" />
-                <span className="font-medium">{r.label}</span>
-                <span className="truncate">{r.title || hostOf(r.url)}</span>
+              <a href={r.url} target="_blank" rel="noreferrer noopener" className={chip}>
+                <span className={badge}>{number}</span>
+                <span className="shrink-0 text-ink-2">{siteOf(r)}</span>
+                <span className="truncate">{r.title}</span>
               </a>
             ) : (
               <Popover.Root>
-                <Popover.Trigger className="inline-flex h-8 max-w-[300px] items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 text-caption hover:bg-surface-2 pointer-coarse:h-11" aria-label={`Open the passages from ${r.title}`}>
-                  <Library aria-hidden="true" className="size-3.5 shrink-0 text-device" />
-                  <span className="shrink-0 font-medium">{labelsOf(group)}</span>
+                <Popover.Trigger className={chip} aria-label={`Open the passages from ${r.title}`}>
+                  <span className={badge}>{number}</span>
+                  <span className="shrink-0 text-ink-2">Your library</span>
                   <span className="truncate">{r.title}</span>
                 </Popover.Trigger>
                 <Popover.Portal>
-                  <Popover.Content sideOffset={8} className="z-50 max-h-[360px] max-w-[440px] overflow-y-auto rounded-card border border-line bg-surface p-4 text-small shadow-float">
+                  <Popover.Content sideOffset={6} className="z-50 max-h-[360px] max-w-[440px] overflow-y-auto rounded-[12px] border border-line bg-surface p-4 text-small shadow-[0_12px_32px_rgb(16_17_20/0.12),0_1px_3px_rgb(16_17_20/0.08)] data-[state=open]:animate-in data-[state=open]:fade-in-0">
                     <div className="mb-2 font-medium">{r.title}</div>
                     <ol className="flex flex-col gap-2">
                       {group.map((g) => (
@@ -81,16 +87,38 @@ export function RefChips({ refs, messageId }: { refs: readonly AgentRef[]; messa
   );
 }
 
-/** A saved agent answer: text with citations, Google's Search suggestions when the web was used, proposal cards, and the steps. */
-export function AgentAnswer({ message, onDecide }: { message: StoredMessage; onDecide: (proposal: Proposal, choice: "approve" | "dismiss", edited?: Proposal, silent?: boolean) => Promise<unknown> }) {
+/** Copy the answer's text, without the citation marks. */
+export function CopyButton({ text }: { text: string }) {
+  const [done, setDone] = useState(false);
+  return (
+    <SmallButton
+      onClick={() => {
+        void navigator.clipboard?.writeText(text.replace(/\s?\[[PW]\d+\]/g, "")).then(() => {
+          setDone(true);
+          setTimeout(() => setDone(false), 1500);
+        });
+      }}
+    >
+      {done ? "Copied" : "Copy"}
+    </SmallButton>
+  );
+}
+
+/**
+ * A saved agent answer: the steps as a quiet timeline, the answer, proposal cards, source chips, Google's Search
+ * suggestions when the web was used, then a footer (where it ran, Copy, and the screen's own actions).
+ */
+export function AgentAnswer({ message, onDecide, actions }: { message: StoredMessage; onDecide: (proposal: Proposal, choice: "approve" | "dismiss", edited?: Proposal, silent?: boolean) => Promise<unknown>; /** More footer buttons (the Tutor's Draw this). */ actions?: ReactNode }) {
   const refs = message.refs ?? [];
   const web = refs.some((r) => r.url) || (message.steps ?? []).some((s) => s.tool === "web_search");
   // Several sources ("find sources about X") are one list to tick, not a stack of cards.
   const sources = (message.proposals ?? []).filter((p): p is Extract<Proposal, { kind: "source" }> => p.kind === "source");
+  const target = message.trace?.target === "device" ? "device" : "cloud";
   return (
-    <div className="flex flex-col gap-3">
+    <article className="flex flex-col gap-3">
+      <StepTrace steps={message.steps} />
       {message.text && (
-        <div className="text-body leading-7">
+        <div className="min-w-0">
           <Markdown>{linkRefs(message.text, refs, `sources-${message.id}`)}</Markdown>
         </div>
       )}
@@ -106,22 +134,30 @@ export function AgentAnswer({ message, onDecide }: { message: StoredMessage; onD
       )}
       <RefChips refs={refs} messageId={message.id} />
       {web && <StoredSearchSuggestions id={message.id} className="h-14 w-full max-w-md border-0" />}
-      <StepTrace steps={message.steps} latencyMs={message.trace?.latencyMs} />
-    </div>
+      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
+        {message.trace && <RouteTag target={target} ms={message.trace.latencyMs} />}
+        {message.text && <CopyButton text={message.text} />}
+        {actions}
+      </div>
+    </article>
   );
 }
 
 /** An answer being written: the steps so far and the text streaming in. */
 export function LiveAnswer({ steps, text }: { steps: Parameters<typeof StepTrace>[0]["live"]; text: string }) {
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3" aria-busy="true">
       <StepTrace live={steps} />
       {text ? (
-        <div className="whitespace-pre-wrap text-body leading-7">
+        <div className="whitespace-pre-wrap text-body leading-6">
           <StreamText text={text.replace(/\[[PW]\d+\]/g, "")} />
         </div>
       ) : (
-        (steps?.length ?? 0) === 0 && <p className="text-small text-ink-2">Thinking…</p>
+        (steps?.length ?? 0) === 0 && (
+          <p className="flex items-center gap-2 text-small text-ink-2">
+            <LoaderCircle aria-hidden="true" className="size-3.5 animate-spin" /> Thinking
+          </p>
+        )
       )}
     </div>
   );
