@@ -61,6 +61,9 @@ export async function appendMessage(threadId: string, input: NewMessage, databas
     createdAt: now,
   };
   await database.transaction("rw", database.messages, database.threads, database.kv, async () => {
+    // Messages are listed by time: an answer that comes back in the same millisecond as its question still sorts after it.
+    const last = (await database.messages.where("threadId").equals(threadId).sortBy("createdAt")).at(-1);
+    if (last && last.createdAt >= message.createdAt) message.createdAt = last.createdAt + 1;
     await database.messages.put(message);
     const thread = await database.threads.get(threadId);
     if (thread) await database.threads.put({ ...thread, messageCount: Math.min(thread.messageCount + 1, 500), updatedAt: now });

@@ -57,14 +57,20 @@ export async function askAgent(o: AskOptions): Promise<Asked> {
           ? answer.text
           : answer.status === "nothing"
             ? "Nothing in your units or sources on this device matches that. Online, I can search the web for it."
-            : answer.status === "queued"
-              ? "Saved: I will answer when you are back online."
+            : answer.status === "unavailable"
+              ? "You are offline, and this browser has no on-device model to answer with. Ask again when you are back online."
               : "This device could not answer that. Online, I can search more widely.";
       await appendMessage(threadId, {
         role: "tutor",
         text,
         refs: answer.refs,
-        steps: [{ tool: "device", label: answer.passages ? `Answered on this device from ${answer.passages} ${answer.passages === 1 ? "passage" : "passages"}` : "Searched on this device", outcome: "ok" }],
+        steps: [
+          answer.status === "done"
+            ? { tool: "device", label: `Answered on this device from ${answer.passages} ${answer.passages === 1 ? "passage" : "passages"}`, outcome: "ok" }
+            : answer.passages
+              ? { tool: "device", label: `Found ${answer.passages} ${answer.passages === 1 ? "passage" : "passages"} on this device; no model to answer from them`, outcome: "error" }
+              : { tool: "device", label: "Searched your units and sources on this device", outcome: "ok" },
+        ],
         trace: { target: "device", reason: "device-answer" },
       });
       endRun(threadId, live);

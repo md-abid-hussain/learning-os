@@ -1,7 +1,8 @@
 import { pauseFor, type AnyTool, type Kernel } from "@learning-os/kernel";
-import type { Pack, Passage, Proposal } from "@learning-os/schema";
+import { ProposalSchema, type Pack, type Passage, type Proposal } from "@learning-os/schema";
 import { z } from "zod";
 import { db, personalDb } from "@/data/db";
+import { activeWorkspaceId } from "@/data/device";
 import { normaliseUrl } from "@/features/library/lib/sources";
 import { rerankingRetriever } from "@/features/library/lib/retriever";
 import { indexMaterial, loadMaterial, type CourseMaterial } from "@/features/tutor/lib/material";
@@ -29,6 +30,16 @@ export interface ToolContext {
 }
 
 const id = () => crypto.randomUUID().replaceAll("-", "").slice(0, 16);
+
+/**
+ * A card for the learner, checked against the schema it is saved with first: one that does not fit (an address too long,
+ * a course too big) goes back to the model as an error it can fix, instead of being dropped after it said a card is waiting.
+ */
+function propose(proposal: Proposal, status?: string) {
+  const parsed = ProposalSchema.safeParse(proposal);
+  if (!parsed.success) return { error: `That card could not be made: ${parsed.error.issues.map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`).join("; ")}. Fix it and propose again.` };
+  return pauseFor(parsed.data, status ? { status } : undefined);
+}
 const clip = (text: string, n: number) => (text.length > n ? `${text.slice(0, n)}…` : text);
 
 /** Pages the agent may open: study, a course, a unit's parts, and the main screens. Anything else is refused. */
@@ -93,7 +104,9 @@ export function createStudyTools(ctx: ToolContext): AnyTool[] {
           return { label: ctx.refs.passage({ passageId: p.id, sourceId: p.sourceId, title, quote: p.text.slice(0, 200) }), from: title, ...(p.anchor ? { section: p.anchor } : {}), text: clip(p.text, 1400) };
         });
         const terms = words(query);
-        const notes = terms.length
+        // Personal notes are searched only in the personal workspace: in a group workspace's threads their quotes would be
+        // saved outside the personal database (claim notes-private).
+        const notes = terms.length && activeWorkspaceId() === null
           ? (await personalDb.notes.toArray())
               .map((n) => ({ n, score: terms.filter((t) => `${n.text} ${n.quote ?? ""} ${n.conceptTitle ?? ""}`.toLowerCase().includes(t)).length }))
               .filter((x) => x.score >= Math.min(2, terms.length))
@@ -169,6 +182,7 @@ export function createStudyTools(ctx: ToolContext): AnyTool[] {
     },
     {
       name: "propose_source",
+      final: true,
       description: "Propose adding a web page (url) or a web search (query) to the learner's library. Shown as a card they approve; nothing is added until they do. Propose several at once for 'find sources about X'.",
       parameters: z.object({
         title: z.string().min(1).max(200).describe("What the page is, with its site: 'RAG survey (arXiv)', not just the domain"),
@@ -180,20 +194,22 @@ export function createStudyTools(ctx: ToolContext): AnyTool[] {
         const url = args.url ? normaliseUrl(args.url) : null;
         if (!url && !args.query?.trim()) return { error: "Give a url or a query." };
         const proposal: Proposal = { id: id(), kind: "source", outcome: "pending", title: args.title, ...(url ? { url } : { query: args.query!.trim() }), ...(args.why ? { why: args.why } : {}) };
-        return pauseFor(proposal, { status: "Shown to the learner as a card to add. You may propose more in this turn; then stop." });
+        return propose(proposal, "Shown to the learner as a card to add. You may propose more in this turn; then stop.");
       },
     },
     {
       name: "propose_note",
+      final: true,
       description: "Propose a note for the learner's personal notes: a title and Markdown body, citing [P#]/[W#] where it rests on them. Shown as an editable card; saved only when they approve.",
       parameters: z.object({ title: z.string().min(1).max(200), markdown: z.string().min(1).max(20_000), courseId: z.string().max(80).optional() }),
       handler: async ({ title, markdown, courseId }: { title: string; markdown: string; courseId?: string }) => {
         const proposal: Proposal = { id: id(), kind: "note", outcome: "pending", title, markdown, ...(courseId && (await db.courses.get(courseId)) ? { courseId } : {}) };
-        return pauseFor(proposal);
+        return propose(proposal);
       },
     },
     {
       name: "propose_course",
+      final: true,
       description:
         "Propose a new course for a goal: units in order, each with its topics. Research it first (web_search, read_url) so it is current. Opens in New course for the learner to review; nothing is built until they do.",
       parameters: z.object({
@@ -204,11 +220,12 @@ export function createStudyTools(ctx: ToolContext): AnyTool[] {
       }),
       handler: async (args: { title: string; goal: string; level: string; units: { title: string; topics: string[] }[] }) => {
         const proposal: Proposal = { id: id(), kind: "course", outcome: "pending", title: args.title, goal: args.goal, level: args.level, units: args.units, draftId: newDraftId() };
-        return pauseFor(proposal);
+        return propose(proposal);
       },
     },
     {
       name: "propose_build",
+      final: true,
       description: "Propose building units of one of the learner's courses (ids from list_library). Shown as a card; builds start only when they approve.",
       parameters: z.object({ courseId: z.string().min(1).max(80), unitIds: z.array(z.string().min(1).max(80)).min(1).max(60) }),
       handler: async ({ courseId, unitIds }: { courseId: string; unitIds: string[] }) => {
@@ -217,7 +234,7 @@ export function createStudyTools(ctx: ToolContext): AnyTool[] {
         const units = row.course.units.filter((u) => unitIds.includes(u.id) && u.status !== "ready" && u.status !== "building" && u.status !== "queued");
         if (units.length === 0) return { error: "Those units are already built or building." };
         const proposal: Proposal = { id: id(), kind: "build", outcome: "pending", courseId, courseTitle: row.title, unitIds: units.map((u) => u.id), unitTitles: units.map((u) => u.title) };
-        return pauseFor(proposal);
+        return propose(proposal);
       },
     },
   ];

@@ -3579,7 +3579,24 @@ A panel inside a class (teacher, admin, owner), not its own route. "Assign a uni
 
 ### S8.8 Lab
 
-Route `/lab`, four tabs (a tab list with arrow keys and a tab panel). The page line follows the tab.
+Route `/lab` (rail; on a phone, the account menu). A hands-on page for learners (plan C13, decision D3).
+
+- **Header:** h1 "Lab". The line under it: "Pick a concept from your units. You get an exercise to do with code, a simulation, a plot or a figure, and your answer is checked."
+- **Pickers:** Unit and Concept selects, and "Set an exercise" ("Setting…" while it works). `?pack=<id>&concept=<id>` opens on that concept. Learn's "Try it in the Lab" (beside Listen, Teach it back and Practise this) adds `&start=1`, which sets the exercise at once.
+- **No units:** "No units yet", with "The Lab sets exercises on the units you study. Add a course, or try a sample course from Home." and the buttons "New course" and "Home".
+- **Exercise card:**
+  - the exercise title, numbered steps, and one block: runnable code, a simulation, a plot or a geometry figure;
+  - the question, an answer box, Check ("Checking…"), and Hint;
+  - after Check: "Right: <answer>." with the explanation, or feedback that never gives the answer away. A single-number answer is checked in code, within 2%; any other answer is checked by the model;
+  - "Another exercise".
+- **Failure:**
+  - "The exercise could not be set. Try again."
+  - Offline: "Setting an exercise needs a connection. Try again when you are online."
+- **Old links:** `/lab?tab=<tab>` redirects to `/settings/device?tab=<tab>`.
+
+### S8.8b Settings, Device and cloud
+
+Route `/settings/device`, from the "Device and cloud" section of Settings, the route sheet ("Open device and cloud") and old `/lab?tab=` links. It has a "Settings" back link, h1 "Device and cloud", and four tabs (a tab list with arrow keys and a tab panel). The page line follows the tab.
 
 | Tab | Purpose and states |
 |---|---|

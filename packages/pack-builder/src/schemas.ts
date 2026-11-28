@@ -20,6 +20,11 @@ export const OutlineSchema = z.object({
           .array(z.object({ sourceId: text, page: z.number().int().positive().optional() }))
           .max(12)
           .default([]),
+        /** The visual plan (C15): most concepts need none. Anything unexpected reads as none. */
+        visual: z.enum(["none", "diagram", "image", "chart"]).catch("none").default("none"),
+        visualReason: z.string().trim().max(200).optional().catch(undefined),
+        /** For `image`: a few search words for a real picture or photo of it. */
+        imageQuery: z.string().trim().max(100).optional().catch(undefined),
       }),
     )
     .min(1)
