@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowUp, LoaderCircle } from "lucide-react";
 import { StreamText } from "@/components/fx";
 import { UserMessage } from "@/agent/ui/Conversation";
-import { RouteTag, SheetHead } from "@/agent/ui/parts";
+import { OffMaterialTag, RouteTag, SheetHead } from "@/agent/ui/parts";
+import { liveText, splitGeneral } from "@/agent/general";
 import { MicButton } from "@/features/voice/MicButton";
 import { Markdown } from "@/components/content/Markdown";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
@@ -69,8 +70,11 @@ export function AskSheet({ open, onOpenChange, conceptTitle, passage, context, l
           {thread.map((turn, i) => (
             <div key={i} className="flex flex-col gap-3">
               <UserMessage text={turn.question} compact />
-              <Markdown>{turn.answer}</Markdown>
-              <RouteTag target={turn.trace.target} ms={turn.trace.latencyMs} className="self-start" />
+              <Markdown>{splitGeneral(turn.answer).text}</Markdown>
+              <div className="flex flex-wrap items-center gap-2">
+                <RouteTag target={turn.trace.target} ms={turn.trace.latencyMs} />
+                {splitGeneral(turn.answer).general && <OffMaterialTag />}
+              </div>
             </div>
           ))}
           {asked && (
@@ -83,7 +87,7 @@ export function AskSheet({ open, onOpenChange, conceptTitle, passage, context, l
               )}
               {status === "streaming" && (
                 <div className="whitespace-pre-wrap text-body leading-6">
-                  <StreamText text={text} />
+                  <StreamText text={liveText(text)} />
                 </div>
               )}
               {status === "failed" && <p className="text-small text-danger">That did not work. Check where answers run in the top bar.</p>}

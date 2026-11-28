@@ -18,7 +18,8 @@ import { loadStudyState } from "@/features/study/lib/learner";
 import { packKeyFor } from "@/features/study/lib/store";
 import { useStudyDeps, useUid } from "@/features/study/lib/useStudyDeps";
 import { getEnv, runOtherWay, runTask, trackedKernel } from "@/kernel/runtime";
-import { indexMaterial, loadMaterial, pinChoices } from "./material";
+import { courseOutline, indexMaterial, loadMaterial, OUTLINE_CHARS, pinChoices } from "./material";
+import { splitGeneral } from "@/agent/general";
 import { buildTurnTask, cannotRunReason, MODE_INFO, planTurn, recentHistory, visualTask, VisualAnswerSchema, type VisualKind } from "./turn";
 import { contextFor, DEVICE_COULD_NOT, isBadReply, isEcho } from "./echo";
 import { deviceSizedTurn, ranWholeOnDevice, retrievesPassages } from "./replan";
@@ -180,6 +181,7 @@ export function useTutor(courseId: string | null) {
             .filter(Boolean)
             .join("\n");
           setPending({ phase: "answering", target: "cloud", text: "", sources: 0, steps: [] });
+          const outline = await courseOutline(courseId, OUTLINE_CHARS.cloud);
           const answer = await runStudyAgent({
             question,
             surface: "tutor",
@@ -187,6 +189,7 @@ export function useTutor(courseId: string | null) {
             kernel: agentKernel,
             history: recentHistory(history, 8).map((m) => ({ role: m.role, text: m.text })),
             courseTitle: course?.title,
+            ...(outline ? { outline } : {}),
             extra,
             signal: controller.signal,
             onEvent: (event) =>
@@ -212,6 +215,7 @@ export function useTutor(courseId: string | null) {
             steps: answer.steps.slice(-40),
             refs: answer.refs.slice(0, 40),
             proposals: answer.proposals.slice(0, 10),
+            ...(answer.general ? { offMaterial: true } : {}),
             trace: { target: "cloud", reason: "agent", latencyMs: answer.latencyMs },
             createdAt: Date.now(),
           });
@@ -248,10 +252,14 @@ export function useTutor(courseId: string | null) {
         } else chosen = material.passages.slice(0, 200);
         let sent: Sent[] = labelPassages(chosen, new Map([...material.titles].map(([id, title]) => [id, { id, title }])));
         const weak = turnMode === "quiz" ? await weakTitles(courseId, deps, uid) : [];
+        // The course's own outline, so "what is this course about" is answered from it and not from whatever a search returned.
+        const outline = await courseOutline(courseId, plan.target === "device" ? OUTLINE_CHARS.device : OUTLINE_CHARS.cloud);
+        const deviceOutline = outline.length > OUTLINE_CHARS.device ? await courseOutline(courseId, OUTLINE_CHARS.device) : outline;
         const task = buildTurnTask({
           mode: turnMode,
           question,
           courseTitle: course?.title ?? null,
+          outline,
           sent,
           history: recentHistory(history, plan.target === "cloud" ? 8 : 2).map((m) => ({ role: m.role, text: m.text })),
           weak,
@@ -271,7 +279,7 @@ export function useTutor(courseId: string | null) {
         if (ranWholeOnDevice(retrieved ? "retrieve" : "whole", result.trace.target) && isBadReply(result.text, question, contextFor(result.text, sent))) {
           const ids = [...material.titles.keys()];
           const smaller = await deviceSizedTurn({
-            turn: { mode: turnMode, question, courseTitle: course?.title ?? null, weak, web, summary, language },
+            turn: { mode: turnMode, question, courseTitle: course?.title ?? null, outline: deviceOutline, weak, web, summary, language },
             history: history.map((m) => ({ role: m.role, text: m.text })),
             titles: material.titles,
             search: async (q, k) => (await rerankingRetriever(trackedKernel()).search(q, { k, scope: { sourceIds: ids }, signal: controller.signal })).map((h) => h.passage),
@@ -307,7 +315,8 @@ export function useTutor(courseId: string | null) {
           setPending({ phase: "failed", reason: DEVICE_COULD_NOT });
           return;
         }
-        const checked = readCitations(result.text, sent);
+        const marked = splitGeneral(result.text);
+        const checked = readCitations(marked.text, sent);
         const citations = web && (result.groundingSources?.length ?? 0) > 0 ? [...checked.citations.map(({ passageId, sourceId, quote }) => ({ passageId, sourceId, quote })), ...webCitations(result.groundingSources ?? [])] : checked.citations.map(({ passageId, sourceId, quote }) => ({ passageId, sourceId, quote }));
         const t = result.trace;
         const messageId = newId("m");
@@ -321,6 +330,7 @@ export function useTutor(courseId: string | null) {
           blocks: [],
           citations,
           partlyUnverified: web ? undefined : checked.partlyUnverified || undefined,
+          ...(marked.general ? { offMaterial: true } : {}),
           trace: { target: t.target, reason: t.reason, passageCount: sent.length, sourceTitles: [...new Set(sent.map((s) => s.source.title))].slice(0, 10), latencyMs: t.latencyMs },
           createdAt: Date.now(),
         });

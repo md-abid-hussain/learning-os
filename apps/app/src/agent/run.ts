@@ -1,5 +1,6 @@
 import { runAgent, type AgentStep, type Kernel, type Turn } from "@learning-os/kernel";
 import { ProposalSchema, type AgentRef, type AgentStepLite, type Proposal, type ThreadSurface } from "@learning-os/schema";
+import { liveText, splitGeneral } from "./general";
 import { agentSystemPrompt } from "./prompt";
 import { readRefs, RefRegistry, hostOf } from "./refs";
 import { createStudyTools, type AgentScope } from "./tools";
@@ -27,6 +28,8 @@ export interface StudyRunOptions {
   /** Earlier messages of the thread, oldest first. */
   history?: readonly PriorMessage[];
   courseTitle?: string;
+  /** The course's outline, so questions about the course itself are answered from it. */
+  outline?: string;
   /** Extra instructions (the Tutor's mode). */
   extra?: string;
   signal?: AbortSignal;
@@ -36,6 +39,8 @@ export interface StudyRunOptions {
 export interface StudyAnswer {
   status: "done" | "awaiting" | "stopped" | "failed" | "limit";
   text: string;
+  /** Answered from general knowledge: the screen tags it (the model's mark is taken out of `text`). */
+  general: boolean;
   refs: AgentRef[];
   steps: AgentStepLite[];
   proposals: Proposal[];
@@ -158,7 +163,7 @@ export async function runStudyAgent(o: StudyRunOptions): Promise<StudyAnswer> {
   let currentTurn = 0;
   const result = await runAgent({
     kernel: o.kernel,
-    system: agentSystemPrompt({ surface: o.surface, web: o.scope.web, courseTitle: o.courseTitle, extra: o.extra }),
+    system: agentSystemPrompt({ surface: o.surface, web: o.scope.web, courseTitle: o.courseTitle, outline: o.outline, extra: o.extra }),
     tools,
     history: historyTurns(o.history ?? []),
     input: [{ type: "text", text: o.question }],
@@ -171,7 +176,7 @@ export async function runStudyAgent(o: StudyRunOptions): Promise<StudyAnswer> {
         turnText = "";
       }
       turnText += chunk;
-      o.onEvent?.({ type: "text", text: turnText });
+      o.onEvent?.({ type: "text", text: liveText(turnText) });
     },
     onToolStart: (call) => {
       begun.add(keyOf(call));
@@ -191,7 +196,8 @@ export async function runStudyAgent(o: StudyRunOptions): Promise<StudyAnswer> {
     const parsed = ProposalSchema.safeParse(p);
     return parsed.success ? [parsed.data] : [];
   });
-  const cited = readRefs(result.text, refs);
+  const marked = splitGeneral(result.text);
+  const cited = readRefs(marked.text, refs);
   // A run that ends in a proposal often writes no text to cite from; the pages it read are what the card rests on
   // ("Based on 5 pages" in New course), so they are kept with it: the cited ones first, then every other page it read.
   const kept = proposals.length > 0 ? [...cited.refs, ...refs.webPages().filter((w) => !cited.refs.some((c) => c.label === w.label))].slice(0, 40) : cited.refs;
@@ -200,6 +206,7 @@ export async function runStudyAgent(o: StudyRunOptions): Promise<StudyAnswer> {
   return {
     status,
     text: cited.text,
+    general: marked.general,
     refs: kept,
     steps,
     proposals,

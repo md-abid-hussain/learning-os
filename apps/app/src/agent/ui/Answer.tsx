@@ -10,7 +10,7 @@ import type { StoredMessage } from "../history";
 import { ProposalCard } from "./ProposalCard";
 import { SourcePicker } from "./SourcePicker";
 import { StepTrace } from "./StepTrace";
-import { RouteTag, SmallButton } from "./parts";
+import { OffMaterialTag, RouteTag, SmallButton } from "./parts";
 
 /**
  * The answer's [P1] and [W2] marks as small numbered links, one number per source (the same number its chip shows): a web
@@ -151,6 +151,7 @@ export function AgentAnswer({ message, onDecide, actions }: { message: StoredMes
       {web && <StoredSearchSuggestions id={message.id} className="h-14 w-full max-w-md border-0" />}
       <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
         {message.trace && <RouteTag target={target} ms={message.trace.latencyMs} />}
+        {message.offMaterial && <OffMaterialTag />}
         {message.text && <CopyButton text={message.text} />}
         {actions}
       </div>

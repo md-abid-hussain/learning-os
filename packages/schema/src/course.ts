@@ -271,6 +271,8 @@ export const MessageSchema = z.strictObject({
   refs: z.array(AgentRefSchema).max(40).optional(),
   /** Cards the agent proposed with this answer, with what the learner chose. */
   proposals: z.array(ProposalSchema).max(10).optional(),
+  /** The answer came from general knowledge: nothing the model was given (material, outline, web) covered it. Shown as a tag. */
+  offMaterial: z.boolean().optional(),
   createdAt: Millis,
 });
 export type Message = z.infer<typeof MessageSchema>;
