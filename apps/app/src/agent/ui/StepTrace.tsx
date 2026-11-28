@@ -26,7 +26,7 @@ export function StepTrace({ steps, live, latencyMs, className }: { steps?: reado
     );
   }
   if (!steps || steps.length === 0) return null;
-  const seconds = latencyMs ? ` · ${Math.max(1, Math.round(latencyMs / 1000))} s` : "";
+  const seconds = latencyMs ? `${Math.max(1, Math.round(latencyMs / 1000))} s` : "";
   const web = steps.some((s) => s.tool === "web_search" || s.tool === "read_url");
   const SummaryIcon = steps.every((s) => s.tool === "device") ? Cpu : web ? Globe : Library;
   return (
@@ -34,7 +34,7 @@ export function StepTrace({ steps, live, latencyMs, className }: { steps?: reado
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="inline-flex h-8 items-center gap-1.5 rounded-full px-2 -mx-2 hover:bg-surface-2 hover:text-ink pointer-coarse:h-11">
         <SummaryIcon aria-hidden="true" className="size-3.5" />
         {steps.length === 1 ? steps[0]!.label : `${steps.length} steps`}
-        {seconds}
+        {seconds && <span className="ml-1 tabular-nums">{seconds}</span>}
         {steps.length > 1 && <ChevronDown aria-hidden="true" className={cn("size-3.5 transition-transform", open && "rotate-180")} />}
       </button>
       {open && steps.length > 1 && (

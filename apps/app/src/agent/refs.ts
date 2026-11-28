@@ -38,6 +38,11 @@ export class RefRegistry {
     return this.byLabel.get(label);
   }
 
+  /** Every web page a tool returned this run, in label order. */
+  webPages(): AgentRef[] {
+    return [...this.byLabel.values()].filter((r) => r.url);
+  }
+
   get size(): number {
     return this.byLabel.size;
   }

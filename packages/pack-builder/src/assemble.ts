@@ -137,7 +137,9 @@ export function assemblePack(state: BuildState): AssembleResult {
   for (const concept of done) {
     const record = state.diagrams[concept.id];
     if (record?.status !== "done" || !record.format || !record.content || !record.alt) continue;
-    const parsed = DiagramSchema.safeParse({ id: `${concept.id.slice(0, 48)}-diagram`, conceptId: concept.id, format: record.format, content: record.content, alt: record.alt });
+    const parsed = DiagramSchema.safeParse({ id: `${concept.id.slice(0, 48)}-diagram`, conceptId: concept.id, format: record.format, content: record.content, alt: record.alt, ...(record.credit ? { credit: record.credit } : {}) });
+    // A picture without its credit is never shown: its licence asks for the author and licence beside it.
+    if (record.format === "image" && !record.credit) continue;
     if (parsed.success) diagrams.push(parsed.data);
   }
 

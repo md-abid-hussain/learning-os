@@ -13,7 +13,8 @@ export function deviceAnswerNow(): boolean {
 }
 
 export interface DeviceAnswer {
-  status: "done" | "nothing" | "queued" | "failed" | "stopped";
+  /** "unavailable": no connection and no on-device model to answer with. */
+  status: "done" | "nothing" | "unavailable" | "failed" | "stopped";
   text: string;
   refs: AgentRef[];
   passages: number;
@@ -36,17 +37,18 @@ export async function answerOnDevice(question: string, scope: AgentScope, onText
   );
   let text = "";
   try {
-    const result = await runTask({ ...askTask(question, sent), signal }, (chunk) => {
+    // Not queued: a queued answer would never come back into the thread (MD-481). Without a model here, it says so now.
+    const result = await runTask({ ...askTask(question, sent), queueIfOffline: false, signal }, (chunk) => {
       text += chunk;
       onText?.(text);
     });
-    if (result.status === "queued") return { status: "queued", text: "", refs: [], passages: sent.length };
+    if (result.status === "queued") return { status: "unavailable", text: "", refs: [], passages: sent.length };
     const answered = readCitations(result.text, sent);
     const refs: AgentRef[] = answered.citations.map((c) => ({ label: c.label, title: c.title.slice(0, 200), sourceId: c.sourceId.slice(0, 80), passageId: c.passageId.slice(0, 120), quote: c.quote.slice(0, 300) }));
     return { status: "done", text: answered.text, refs, passages: sent.length };
   } catch (error) {
     if (signal?.aborted) return { status: "stopped", text, refs: [], passages: sent.length };
-    if (error instanceof KernelError) return { status: "failed", text: "", refs: [], passages: sent.length };
+    if (error instanceof KernelError) return { status: error.code === "OFFLINE" || error.code === "NEEDS_LOCAL_MODEL" ? "unavailable" : "failed", text: "", refs: [], passages: sent.length };
     return { status: "failed", text, refs: [], passages: sent.length };
   }
 }
