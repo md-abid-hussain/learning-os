@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { Eye, GraduationCap, LogIn } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/auth/AuthProvider";
@@ -6,7 +7,7 @@ import { forgetJoin, rememberJoin } from "@/auth/pendingJoin";
 import { useTitle } from "@/lib/useTitle";
 import { usePerson } from "./lib/classes";
 import { inviteProblem, isMemberOf, joinWithInvite, parseInvite, readInvite } from "./lib/groups";
-import { ProgressNotice } from "./ui/ProgressNotice";
+import { PROGRESS_VISIBLE } from "./ui/ProgressNotice";
 import { groupMessage, useLoad } from "./lib/useLoad";
 
 const WHY = { invalid: "This invite link isn't valid any more.", expired: "This invite link has expired. Ask for a new one.", "used-up": "This invite link has been used up. Ask for a new one." } as const;
@@ -39,7 +40,7 @@ export function Component() {
   }, key);
 
   const shell = (body: React.ReactNode) => (
-    <div className="flex max-w-[560px] flex-col gap-3 pt-6">
+    <div className="mx-auto flex w-full max-w-[560px] flex-col gap-4 pt-6">
       <h1 className="text-h1">Join a class</h1>
       {body}
     </div>
@@ -50,16 +51,18 @@ export function Component() {
   if (auth.status !== "ready" || load.status === "loading") return shell(<div className="h-20 animate-pulse rounded-[12px] bg-surface-2" aria-hidden />);
   if (guest) {
     return shell(
-      <>
-        <p className="text-body text-ink-2">You've been invited to join a class.</p>
-        <ProgressNotice />
-        <p className="text-small text-ink-2">Joining needs an account. Your work on this device stays when you sign in, and you come back to this invite.</p>
-        <div>
+      <InviteCard
+        head={<span className="min-w-0 flex-1 text-body font-medium">You've been invited to join a class.</span>}
+        rows={[
+          <Note key="see" icon={<Eye aria-hidden="true" className="size-4" />}>{PROGRESS_VISIBLE}</Note>,
+          <Note key="account" icon={<LogIn aria-hidden="true" className="size-4" />}>Joining needs an account. Your work on this device stays, and you come back to this invite after signing in.</Note>,
+        ]}
+        action={
           <Button asChild>
             <Link to="/sign-in">Sign in to join</Link>
           </Button>
-        </div>
-      </>,
+        }
+      />,
     );
   }
   if (load.status === "error") return shell(<p className="text-body text-ink-2">The invite couldn't be read. Check your connection and reload.</p>);
@@ -90,36 +93,69 @@ export function Component() {
   }
 
   return shell(
-    <>
-      <p className="text-body text-ink-2">
-        You've been invited to <span className="font-medium text-ink">{view.workspaceName}</span>.
-      </p>
-      {!problem && <ProgressNotice />}
-      {problem && <p role="alert" className="text-body text-danger">{WHY[problem]}</p>}
-      {!problem && auth.isGuest && (
-        <>
-          <p className="text-small text-ink-2">Joining needs an account. Your work on this device stays when you sign in.</p>
-          <div>
-            <Button asChild>
-              <Link to="/sign-in">Sign in to join</Link>
-            </Button>
-          </div>
-        </>
-      )}
-      {!problem && !auth.isGuest && (already ? (
-        <div>
+    <InviteCard
+      head={
+        <span className="flex min-w-0 flex-1 flex-col gap-px">
+          <span className="text-caption text-ink-2">You've been invited to</span>
+          <span className="truncate text-[15px] font-semibold leading-5">{view.workspaceName}</span>
+        </span>
+      }
+      rows={[
+        problem ? (
+          <p key="problem" role="alert" className="text-small text-danger">
+            {WHY[problem]}
+          </p>
+        ) : (
+          <Note key="see" icon={<Eye aria-hidden="true" className="size-4" />}>{PROGRESS_VISIBLE}</Note>
+        ),
+        ...(error
+          ? [
+              <p key="error" role="alert" className="text-small text-danger">
+                {error}
+              </p>,
+            ]
+          : []),
+      ]}
+      action={
+        problem ? null : already ? (
           <Button asChild>
             <Link to={`/classroom?c=${invite.workspaceId}`}>You're already in. Open the class</Link>
           </Button>
-        </div>
-      ) : (
-        <div>
+        ) : (
           <Button onClick={() => void join()} disabled={busy || !ready}>
             {busy ? "Joining" : ready ? "Join the class" : "Getting your account ready…"}
           </Button>
+        )
+      }
+    />,
+  );
+}
+
+/** The invite as one panel: who invited you, what joining means, then the action on the right (mockup JoinClass). */
+function InviteCard({ head, rows, action }: { head: ReactNode; rows: ReactNode[]; action: ReactNode }) {
+  return (
+    <section aria-label="Invite" className="divide-y divide-line overflow-hidden rounded-[12px] border border-line">
+      <div className="flex items-center gap-3 px-4 py-3.5">
+        <span className="grid size-8 shrink-0 place-items-center rounded-[8px] bg-surface-2 text-ink-2">
+          <GraduationCap aria-hidden="true" className="size-4" />
+        </span>
+        {head}
+      </div>
+      {rows.map((row, i) => (
+        <div key={i} className="px-4 py-3">
+          {row}
         </div>
       ))}
-      {error && <p role="alert" className="text-small text-danger">{error}</p>}
-    </>,
+      {action && <div className="flex justify-end px-4 py-3">{action}</div>}
+    </section>
+  );
+}
+
+function Note({ icon, children }: { icon: ReactNode; children: ReactNode }) {
+  return (
+    <div className="flex items-start gap-3">
+      <span className="flex w-8 shrink-0 justify-center pt-px text-ink-2">{icon}</span>
+      <p className="min-w-0 flex-1 text-small text-ink-2">{children}</p>
+    </div>
   );
 }

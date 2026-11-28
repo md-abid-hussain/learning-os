@@ -1,5 +1,4 @@
-import { ChevronLeft } from "lucide-react";
-import { Link, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
 import { Benchmark } from "@/features/lab/ui/Benchmark";
@@ -21,16 +20,13 @@ type TabId = (typeof TABS)[number]["id"];
  * These were the Lab's tabs; the Lab is now a hands-on page for learners (plan C13, D3). Old `/lab?tab=` links land here.
  */
 export function Component() {
-  useTitle("Device and cloud");
+  useTitle("Device and cloud", "Settings");
   const [params, setParams] = useSearchParams();
   const tab: TabId = TABS.find((t) => t.id === params.get("tab"))?.id ?? "usage";
   const current = TABS.find((t) => t.id === tab)!;
   return (
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-2">
-        <Link to="/settings" className="inline-flex w-fit items-center gap-1 text-small text-ink-2 hover:text-ink">
-          <ChevronLeft aria-hidden="true" className="size-4" /> Settings
-        </Link>
         <h1 className="text-h1">Device and cloud</h1>
         <p className="text-body text-ink-2">{current.blurb}</p>
         <RouteLegend />

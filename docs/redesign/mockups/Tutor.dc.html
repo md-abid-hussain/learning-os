@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tutor</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Literata:opsz,wght@7..72,400;7..72,600&amp;display=swap">
+<style>
+body{margin:0}
+@media (max-width: 1099px){.ls-side{display:none !important}.ls-menu{display:inline-flex !important}.ls-panel{margin:0 !important;border-radius:0 !important;border-width:0 !important}}
+@media (max-width: 899px){.ls-ask{display:none !important}}
+</style>
+</helmet>
+<div style="{{vars}} width: 100%; height: 100vh; display: flex; background: var(--bg); color: var(--ink); font-family: 'Geist', system-ui, sans-serif; overflow: hidden;">
+  <dc-import name="Sidebar" active="courses" dark="{{dark}}" hint-size="248px,100%"></dc-import>
+  <div class="ls-panel" style="flex: 1; min-width: 0; margin: 8px 8px 8px 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); overflow: hidden;">
+    <dc-import name="TopBar" title="Tutor" crumb="QA Engineer" route="cloud" jobs="{{two}}" dark="{{dark}}" hint-size="100%,52px"></dc-import>
+
+    <div style="padding: 10px clamp(16px, 3vw, 24px); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; border-bottom: 1px solid var(--line);">
+      <div role="radiogroup" aria-label="How the tutor helps" style="flex-shrink: 0; display: inline-flex; padding: 2px; border-radius: 8px; background: var(--sub);">
+        <span role="radio" aria-checked="true" style="height: 28px; padding: 0 12px; display: flex; align-items: center; border-radius: 6px; background: var(--panel); box-shadow: var(--soft); font-size: 13px; font-weight: 500; white-space: nowrap;">Answer</span>
+        <span role="radio" aria-checked="false" style="height: 28px; padding: 0 12px; display: flex; align-items: center; font-size: 13px; color: var(--ink2); white-space: nowrap;">Guide me</span>
+        <span role="radio" aria-checked="false" style="height: 28px; padding: 0 12px; display: flex; align-items: center; font-size: 13px; color: var(--ink2); white-space: nowrap;">Quiz me</span>
+        <span role="radio" aria-checked="false" style="height: 28px; padding: 0 12px; display: flex; align-items: center; font-size: 13px; color: var(--ink2); white-space: nowrap;">Check my work</span>
+      </div>
+      <button type="button" style="min-width: 0; max-width: 280px; height: 32px; padding: 0 10px; display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink); font: 13px 'Geist', sans-serif; white-space: nowrap;">
+        <span style="min-width: 0; overflow: hidden; text-overflow: ellipsis;">QA Engineer and the web</span>
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" style="flex-shrink: 0; fill: none; stroke: var(--ink2); stroke-width: 2; stroke-linecap: round;"><path d="m6 9 6 6 6-6"></path></svg>
+      </button>
+      <a href="#new" style="margin-left: auto; height: 32px; padding: 0 10px; display: inline-flex; align-items: center; border-radius: 8px; color: var(--ink2); font-size: 13px; text-decoration: none; white-space: nowrap;">New chat</a>
+    </div>
+
+    <main style="flex: 1; min-height: 0; overflow-y: auto; padding: 24px clamp(16px, 3vw, 24px) 8px;">
+      <div style="max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px;">
+        <div style="align-self: flex-end; max-width: min(560px, 90%); padding: 10px 14px; border-radius: 12px; background: var(--sub); font-size: 14px; line-height: 21px;">Should I learn black-box or white-box testing first?</div>
+
+        <ol aria-label="What the tutor did" style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column;">
+          <sc-for list="{{steps}}" as="s" hint-placeholder-count="3">
+            <li style="display: flex; gap: 10px; align-items: flex-start;">
+              <span style="width: 18px; display: flex; flex-direction: column; align-items: center; flex-shrink: 0;">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" style="margin-top: 2px; fill: none; stroke: var(--ink2); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="{{s.d1}}"></path><path d="{{s.d2}}"></path></svg>
+                <span style="width: 1px; height: {{s.tail}}; margin-top: 3px; background: var(--line);"></span>
+              </span>
+              <span style="min-width: 0; padding-bottom: 8px; font-size: 13px; line-height: 20px; color: var(--ink2);">{{s.verb}} <span style="color: var(--ink); font-weight: 500;">{{s.what}}</span>, {{s.result}}</span>
+            </li>
+          </sc-for>
+        </ol>
+
+        <article style="font-family: 'Literata', Georgia, serif; font-size: 16px; line-height: 27px; color: var(--ink);">
+          <p style="margin: 0 0 12px;"><strong style="font-weight: 600;">Start with black-box testing.</strong> It needs only the requirements, so you can test a feature as soon as it exists.<sup style="font-family: 'Geist', sans-serif; font-size: 11px; color: var(--cloud);"> 1</sup></p>
+          <h3 style="margin: 20px 0 6px; font-size: 17px; line-height: 24px; font-weight: 600;">Black-box testing</h3>
+          <ul style="margin: 0 0 12px; padding-left: 22px;">
+            <li>Checks behaviour from the outside: the inputs, and the outputs you expect.</li>
+            <li>Uses equivalence partitioning, boundary values and decision tables.<sup style="font-family: 'Geist', sans-serif; font-size: 11px; color: var(--cloud);"> 1</sup></li>
+            <li>Anyone who knows the requirements can design the tests.</li>
+          </ul>
+          <h3 style="margin: 20px 0 6px; font-size: 17px; line-height: 24px; font-weight: 600;">White-box testing</h3>
+          <ul style="margin: 0 0 12px; padding-left: 22px;">
+            <li>Checks the structure of the code: statements, branches and paths.</li>
+            <li>Measured by coverage, for example <code style="font-family: ui-monospace, monospace; font-size: 14px; padding: 1px 5px; border-radius: 4px; background: var(--sub);">branch coverage</code>.<sup style="font-family: 'Geist', sans-serif; font-size: 11px; color: var(--cloud);"> 2</sup></li>
+            <li>Needs someone who can read the code.</li>
+          </ul>
+          <div style="margin: 16px 0; overflow-x: auto; border: 1px solid var(--line); border-radius: 8px;">
+            <table style="width: 100%; min-width: 440px; border-collapse: collapse; font-size: 14px; line-height: 20px;">
+              <thead><tr style="background: var(--sub); text-align: left;"><th style="padding: 8px 12px; font-weight: 600;"></th><th style="padding: 8px 12px; font-weight: 600;">Black-box</th><th style="padding: 8px 12px; font-weight: 600;">White-box</th></tr></thead>
+              <tbody>
+                <tr><td style="padding: 8px 12px; border-top: 1px solid var(--line); color: var(--ink2);">Based on</td><td style="padding: 8px 12px; border-top: 1px solid var(--line);">Requirements</td><td style="padding: 8px 12px; border-top: 1px solid var(--line);">The code</td></tr>
+                <tr><td style="padding: 8px 12px; border-top: 1px solid var(--line); color: var(--ink2);">Finds</td><td style="padding: 8px 12px; border-top: 1px solid var(--line);">Missing or wrong behaviour</td><td style="padding: 8px 12px; border-top: 1px solid var(--line);">Code no test runs</td></tr>
+                <tr><td style="padding: 8px 12px; border-top: 1px solid var(--line); color: var(--ink2);">Usual level</td><td style="padding: 8px 12px; border-top: 1px solid var(--line);">System, acceptance</td><td style="padding: 8px 12px; border-top: 1px solid var(--line);">Unit, integration</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p style="margin: 0;">Use both in the end: black-box tests show a feature does what it should, and white-box coverage shows what you have not tested yet.<sup style="font-family: 'Geist', sans-serif; font-size: 11px; color: var(--cloud);"> 3</sup></p>
+        </article>
+
+        <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+          <sc-for list="{{sources}}" as="c" hint-placeholder-count="3">
+            <a href="#source" style="max-width: 100%; height: 28px; padding: 0 10px 0 6px; box-sizing: border-box; display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--line); border-radius: 7px; color: var(--ink); font-size: 12px; text-decoration: none; white-space: nowrap;">
+              <span style="width: 16px; height: 16px; flex-shrink: 0; display: grid; place-items: center; border-radius: 4px; background: var(--sub); font-size: 10px; font-weight: 600; color: var(--ink2);">{{c.n}}</span>
+              <span style="flex-shrink: 0; color: var(--ink2);">{{c.site}}</span>
+              <span style="min-width: 0; overflow: hidden; text-overflow: ellipsis;">{{c.title}}</span>
+            </a>
+          </sc-for>
+        </div>
+
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 12px; color: var(--ink2);">
+          <span style="height: 22px; padding: 0 8px; display: inline-flex; align-items: center; gap: 5px; border-radius: 6px; background: var(--cloudsoft); color: var(--cloud); font-weight: 500; white-space: nowrap;">
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="12" height="12" style="fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path></svg>Cloud, 3.8 s</span>
+          <a href="#copy" style="color: var(--ink2); text-decoration: none;">Copy</a>
+          <a href="#draw" style="color: var(--ink2); text-decoration: none;">Draw this</a>
+          <a href="#quiz" style="color: var(--ink2); text-decoration: none;">Quiz me on this</a>
+        </div>
+
+        <div style="border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px;">
+          <div style="flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 2px;">
+            <span style="font-size: 14px; line-height: 20px; font-weight: 500;">Save as a note: Black-box or white-box first</span>
+            <span style="font-size: 12px; line-height: 16px; color: var(--ink2);">With the table and the 3 sources. You can edit it first.</span>
+          </div>
+          <div style="display: flex; gap: 6px; flex-shrink: 0;">
+            <a href="#dismiss" style="height: 30px; padding: 0 10px; display: inline-flex; align-items: center; border-radius: 8px; color: var(--ink2); font-size: 13px; text-decoration: none;">Dismiss</a>
+            <a href="#edit" style="height: 30px; padding: 0 10px; display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); font-size: 13px; font-weight: 500; text-decoration: none;">Edit</a>
+            <a href="#save" style="height: 30px; padding: 0 12px; display: inline-flex; align-items: center; border-radius: 8px; background: var(--primary); color: var(--onprimary); font-size: 13px; font-weight: 500; text-decoration: none;">Save note</a>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <div style="padding: 10px clamp(16px, 3vw, 24px) 14px;">
+      <div style="max-width: 720px; margin: 0 auto; border: 1px solid var(--line); border-radius: 12px; display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 14px; box-shadow: var(--soft);">
+        <label for="tutor-ask" style="position: absolute; left: -9999px;">Ask a follow-up</label>
+        <input id="tutor-ask" placeholder="Ask a follow-up" style="flex: 1; min-width: 0; height: 32px; border: 0; outline: 0; background: transparent; color: var(--ink); font: 14px 'Geist', sans-serif;">
+        <button type="button" aria-label="Speak" style="width: 32px; height: 32px; flex-shrink: 0; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink2);">
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><path d="M12 19v3"></path></svg></button>
+        <button type="button" aria-label="Send" style="width: 32px; height: 32px; flex-shrink: 0; display: grid; place-items: center; border: 0; border-radius: 8px; background: var(--primary); color: var(--onprimary);">
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" style="fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;"><path d="m5 12 7-7 7 7"></path><path d="M12 19V5"></path></svg></button>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const dark = this.props.dark ?? false;
+    const L = { bg: '#F6F6F7', panel: '#FFFFFF', sub: '#F1F2F4', line: '#E3E4E8', ink: '#18191D', ink2: '#5F636C', primary: '#18191D', onprimary: '#FFFFFF', cloud: '#4C44E0', cloudsoft: '#EDECFD', soft: '0 1px 2px rgba(16,17,20,.06)' };
+    const D = { bg: '#0A0A0C', panel: '#121316', sub: '#1A1B1F', line: '#24252B', ink: '#ECEDEF', ink2: '#9B9FA8', primary: '#ECEDEF', onprimary: '#121316', cloud: '#A3A2FF', cloudsoft: '#1E1D3B', soft: 'none' };
+    const t = dark ? D : L;
+    const vars = Object.keys(t).map((k) => '--' + k + ': ' + t[k] + ';').join(' ');
+    const search = ['M21 21l-4.3-4.3', 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Z'];
+    const page = ['M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z', 'M14 2v5h5M8 13h8M8 17h6'];
+    const globe = ['M2 12h20', 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 0c2.5 2.7 4 6.2 4 10s-1.5 7.3-4 10c-2.5-2.7-4-6.2-4-10s1.5-7.3 4-10Z'];
+    return {
+      vars, dark, two: 2,
+      steps: [
+        { d1: search[0], d2: search[1], verb: 'Searched', what: 'QA Engineer', result: '6 passages', tail: '12px' },
+        { d1: page[0], d2: page[1], verb: 'Read', what: 'ISTQB Foundation syllabus', result: 'chapter 4', tail: '12px' },
+        { d1: globe[0], d2: globe[1], verb: 'Searched the web for', what: 'branch coverage', result: '3 pages', tail: '0px' }
+      ],
+      sources: [
+        { n: '1', site: 'Your file', title: 'ISTQB Foundation syllabus 2024' },
+        { n: '2', site: 'Your file', title: 'Week 3 lecture slides' },
+        { n: '3', site: 'en.wikipedia.org', title: 'Code coverage' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>
