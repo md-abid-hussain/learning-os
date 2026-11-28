@@ -1,4 +1,4 @@
-/** The five steps of the onboarding tour (docs/redesign/design-approved.md §6). Targets are `data-tour` attributes on the shell and Home. */
+/** The five steps of the onboarding tour (docs/design/design-approved.md §6). Targets are `data-tour` attributes on the shell and Home. */
 export interface TourStep {
   target: string;
   title: string;

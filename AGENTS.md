@@ -8,7 +8,7 @@ Learning OS is a hybrid-AI learning platform for Google's #BuildHybridAI 2026 ha
 
 Deadlines: feature freeze **Nov 27, 2026**; submission Nov 30, 2:00 PM PT (Dec 1, 3:30 AM IST); judging Dec 10–16.
 
-Start here: [PLAN.md](PLAN.md), [docs/README.md](docs/README.md), [system design](docs/architecture/system-design.md), [decision records](docs/architecture/adr/), [screen specs](docs/design/screen-specs.md), [design system](docs/design/design-system.md), [Firebase projects](docs/dev/firebase-projects.md).
+Start here: [README](README.md), [docs/README.md](docs/README.md), [system design](docs/architecture/system-design.md), [decision records](docs/architecture/adr/), [screen specs](docs/design/screen-specs.md), [design system](docs/design/design-system.md).
 
 ## Repo map
 
@@ -53,7 +53,7 @@ Run the gate (install, test, typecheck, plus build / rules tests when relevant) 
 
 ## Firebase projects and accounts
 
-Two projects, two Google accounts. Details and the one-time setup: [docs/dev/firebase-projects.md](docs/dev/firebase-projects.md).
+Two projects, two Google accounts. Setup: [docs/SETUP.md](docs/SETUP.md).
 
 | Alias | Project | Purpose |
 |---|---|---|

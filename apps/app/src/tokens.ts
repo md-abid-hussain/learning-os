@@ -1,5 +1,5 @@
 /**
- * Colour tokens from docs/redesign/design-approved.md §1, as data so a test can check contrast.
+ * Colour tokens from docs/design/design-approved.md §1, as data so a test can check contrast.
  * index.css repeats these values as CSS variables; tokens.test.ts fails if the two drift apart.
  */
 export const light = {

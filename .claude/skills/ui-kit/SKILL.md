@@ -5,7 +5,7 @@ description: How to build screens and add components in apps/app (Learning OS, "
 
 # ui-kit: building in `apps/app`
 
-Design source of truth: [design-direction.md](../../../docs/redesign/design-direction.md) (tokens, type, motion, route control, definition of done). **Section 12 (the Nov 28 redesign) overrides the earlier sections: read it first.** and the mockups (Design artifact linked from [build-plan.md](../../../docs/redesign/build-plan.md)). This skill is the how-to.
+Design source of truth: [design-direction.md](../../../docs/design/design-direction.md) (tokens, type, motion, route control, definition of done). **Section 12 (the Nov 28 redesign) overrides the earlier sections: read it first.**. This skill is the how-to.
 
 ## Add a route and a screen
 
@@ -52,7 +52,7 @@ The copied React Bits and Aceternity effects and the `/dev/kit` page were remove
 
 ## Adding a React Bits or Aceternity component
 
-1. `.mcp.json` registers the shadcn MCP; `components.json` has the `@react-bits` and `@aceternity` registries. Search and add through the MCP, or by hand: `npx shadcn@latest add @react-bits/<Name>-TS-TW` or `@aceternity/<name>`. Use only free components. Check the licence table in [design-direction.md §7](../../../docs/redesign/design-direction.md#7-libraries) first.
+1. `.mcp.json` registers the shadcn MCP; `components.json` has the `@react-bits` and `@aceternity` registries. Search and add through the MCP, or by hand: `npx shadcn@latest add @react-bits/<Name>-TS-TW` or `@aceternity/<name>`. Use only free components. Check the licence table in [design-direction.md §7](../../../docs/design/design-direction.md#7-libraries) first.
 2. Put the copied file in `apps/app/src/components/fx/vendor/<Name>.tsx` (not `components/ui/`). First lines: a comment with source, registry name, date copied and licence. Swap raw colours for tokens.
 3. **Wrap it**: add `components/fx/<Name>.tsx` that reads `useMotion()` and renders a static version when `!full`, and export only the wrapper from `components/fx/index.ts`. Screens import from `@/components/fx`, never from `vendor/`.
 4. Lazy-load anything heavy (WebGL, gsap, three) with `React.lazy`, desktop only, and keep a CSS fallback. The motion layer budget is 35 kB gzipped in the shell.

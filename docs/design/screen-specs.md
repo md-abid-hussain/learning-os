@@ -1,7 +1,7 @@
 # Learning OS: Screen Specs
 
 **Date:** 2026-11-20 · **Status:** v1.2, owner decisions applied
-**Related:** [Design system and foundations](design-system.md) · [Design review](review.md) · [System design](../architecture/system-design.md) · [Feature map](../../design/feature-map.html)
+**Related:** [Design system and foundations](design-system.md) · [System design](../architecture/system-design.md)
 
 **Artifacts**
 - Screens canvas: https://claude.ai/artifact/WcXubk2BJ88FahYNqNsaus (board names below are the artboard file names on the canvas, without `.dc.html`)
@@ -110,7 +110,7 @@ The web app uses path routes scoped by workspace, `/w/:wid/...`; signed-out rout
 | [S7.3](#s73-android) | Android | 7 | Nobody yet. The Android app is not designed now. | None |
 | [S7.4](#s74-live-rooms-live-group-quiz) | Live rooms: live group quiz | 7 | Host: Teacher (or Owner/Admin who teaches). Participants: Learners in the batch (from Today), and anyone else who scans the room's QR code or opens its join link. Up to 40 people per room | `W7-Live-HostLobby`, `W7-Live-HostQuestion`, `W7-Live-HostReveal`, `W7-Live-HostFinal`, `W7-Live-Join`, `W7-Live-PLobby`, `W7-Live-PQuestion`, `W7-Live-PReveal`, `W7-Live-PFinal`, `W7-Live-States` |
 
-Screens not fully designed are listed in [review.md](review.md#not-fully-designed).
+Screens not fully designed were listed in the first design review.
 
 ---
 

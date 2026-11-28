@@ -2,7 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-11-27
-**Deciders:** Project owner (decision D2 in the [agent rework plan](../../redesign/2026-11-27-agent-rework-plan.md))
+**Deciders:** Project owner (decision D2 of the agent rework, Nov 27, 2026)
 
 ## Context
 Every learner who adds "Software testing" or "Algebra" builds the same units again: about 15 cloud calls a unit, minutes of waiting, and the same text each time (complaint C6). The owner asked that learners pick the topics they want, that only what is missing is written, and that what is written is stored and reused. There is no server ([ADR-001](ADR-001-client-only-spark.md)): whatever is shared has to be written by the learner's own device, guarded by Firestore security rules alone, and the owner tests and demos as a guest, so guests have to be able to both read and add.

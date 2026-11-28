@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { GENERAL_TAG } from "../general";
 
 /**
- * Small building blocks of the approved design (docs/redesign/design-approved.md §4) for the agent's screens. They use the
+ * Small building blocks of the approved design (docs/design/design-approved.md §4) for the agent's screens. They use the
  * shared token names only, so the foundation's new values restyle them.
  */
 

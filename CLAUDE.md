@@ -1,6 +1,6 @@
 # Learning OS: rules for every session
 
-Read this before you start. What the product is and how it is built: [PLAN.md](PLAN.md), [docs/README.md](docs/README.md), [system design](docs/architecture/system-design.md), [decision records](docs/architecture/adr/), [screen specs](docs/design/screen-specs.md), [design system](docs/design/design-system.md).
+Read this before you start. What the product is and how it is built: [README](README.md), [docs/README.md](docs/README.md), [system design](docs/architecture/system-design.md), [decision records](docs/architecture/adr/), [screen specs](docs/design/screen-specs.md), [design system](docs/design/design-system.md).
 
 ## Hard rules
 

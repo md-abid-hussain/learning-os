@@ -2,7 +2,7 @@ import { Cloud, CloudOff, Download } from "lucide-react";
 import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils";
 
-/** The six states of docs/redesign/design-direction.md §6. */
+/** The six states of docs/design/design-direction.md §6. */
 export type RouteState =
   | { kind: "device"; detail: string; running?: boolean }
   | { kind: "cloud"; detail: string; running?: boolean }

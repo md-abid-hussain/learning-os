@@ -27,7 +27,7 @@ export function SheetContent({
       <Dialog.Content
         className={cn(
           "fixed z-50 flex flex-col gap-4 bg-surface p-6 shadow-float outline-none data-[state=open]:animate-in data-[state=closed]:animate-out",
-          // Right sheets float 8 px in from the edges with 12 px corners (design-approved.md §4, docs/redesign/mockups/RouteDetails).
+          // Right sheets float 8 px in from the edges with 12 px corners (docs/design/design-approved.md §4).
           side === "right" &&
             "inset-y-2 right-2 w-[min(440px,calc(100vw-16px))] rounded-[12px] border border-line data-[state=open]:slide-in-from-right data-[state=closed]:slide-out-to-right",
           side === "left" &&

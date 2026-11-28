@@ -7,7 +7,7 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Tokens: docs/redesign/design-approved.md §1 and §2 (approved Nov 28). Keep in step with src/tokens.ts (tokens.test.ts checks). */
+/* Tokens: docs/design/design-approved.md §1 and §2 (approved Nov 28). Keep in step with src/tokens.ts (tokens.test.ts checks). */
 :root {
   --paper: #F6F6F7;
   --surface: #FFFFFF;
