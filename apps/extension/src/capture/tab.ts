@@ -12,7 +12,7 @@ export class CaptureError extends Error {
 }
 
 export const CAPTURE_MESSAGES: Record<CaptureFailure, string> = {
-  "not-a-web-page": "This tab is not an ordinary web page, so there is nothing to read.",
+  "not-a-web-page": "Chrome's own pages (the new tab page, chrome:// pages, the Web Store) and local files cannot be read. Open a website and try again.",
   "no-permission": "Chrome only lets the extension read a page after you click its button on that tab. Click the toolbar button on the page, then try again.",
   empty: "No readable text was found on this page.",
 };
@@ -24,7 +24,11 @@ export async function activeTab(): Promise<chrome.tabs.Tab | undefined> {
 
 /** Reads the page in the active tab (Chrome allows it after the learner clicked the extension there) and keeps it in the inbox. */
 export async function captureTab(tab: chrome.tabs.Tab, id = crypto.randomUUID(), now = Date.now()): Promise<Capture> {
-  if (tab.id === undefined || !isCapturableUrl(tab.url)) throw new CaptureError("not-a-web-page");
+  if (tab.id === undefined) throw new CaptureError("not-a-web-page");
+  // Chrome hides a tab's address until the learner clicks the extension on that tab: a missing address is a permission
+  // to ask for, not a strange page.
+  if (tab.url === undefined) throw new CaptureError("no-permission");
+  if (!isCapturableUrl(tab.url)) throw new CaptureError("not-a-web-page");
   let result: unknown;
   try {
     result = (await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: extractPage }))[0]?.result;
