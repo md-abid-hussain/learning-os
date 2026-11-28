@@ -10,6 +10,7 @@ import { publishJobWait } from "@/jobs/waits";
 import { languageName } from "@/lib/language";
 import { updateUnit } from "./store";
 import { buildProgress, summarizeBuild } from "./unitState";
+import { cacheImages, commonsImageFinder } from "./commons";
 
 /** Pack Builder checkpoints in the device database: a reload or a pause resumes at the last finished section, nothing is redone. */
 export const dexieCheckpointStore: CheckpointStore = {
@@ -103,7 +104,7 @@ export const defaultUnitBuildDeps: UnitBuildDeps = {
     const routes = getModelRoutes();
     const modelNames = routes ? Object.fromEntries(Object.entries(routes).map(([cls, route]) => [cls, route.model])) : {};
     // Only a real provider is passed: with none, concepts are not marked as published and a later provider can still take them.
-    return createPackBuilder({ kernel, prompts: loadPromptSet(), store: dexieCheckpointStore, modelNames, onEvent, onWait, ...(conceptProvider !== noConceptProvider ? { concepts: conceptProvider } : {}) });
+    return createPackBuilder({ kernel, prompts: loadPromptSet(), store: dexieCheckpointStore, modelNames, onEvent, onWait, images: commonsImageFinder(), ...(conceptProvider !== noConceptProvider ? { concepts: conceptProvider } : {}) });
   },
   brief: writeBrief,
 };
@@ -173,6 +174,8 @@ export function createUnitBuildHandler(deps: UnitBuildDeps = defaultUnitBuildDep
 
       ctx.report({ done: 99, total: 100, label: "Saving" });
       await savePack(courseId, unit, outcome.built.pack);
+      // The unit's pictures are kept on this device, so it shows them offline (best effort, after the unit is ready).
+      void cacheImages(outcome.built.pack.diagrams.filter((d) => d.format === "image").map((d) => d.content));
       await db.builds.delete(packId);
       await db.kv.delete(briefKey(courseId, unitId));
       await updateUnit(courseId, unitId, { status: "ready", packId, error: undefined, readyConcepts: undefined });

@@ -52,6 +52,8 @@ export interface FixtureOptions {
   keyPoints?: (title: string) => string[];
   /** An error to throw for any request, by request number across the build. */
   fail?: (request: number, req: GenerateRequest) => Error | undefined;
+  /** The visual plan the outline returns for a concept (default: a diagram for each, as before the plan existed). */
+  visual?: (title: string) => { visual: string; visualReason?: string; imageQuery?: string } | undefined;
   /** Hold every request until released; returns the in-flight peak. */
   gate?: () => Promise<void>;
 }
@@ -92,6 +94,7 @@ export function fixtureReply(options: FixtureOptions = {}) {
             summary: `${title} in one sentence.`,
             prerequisites: options.prerequisites?.[title] ?? (title === titles[0] ? [] : [titles[0]]),
             sourceRefs: marker ? [{ sourceId: marker[1], ...(page ? { page } : {}) }] : [],
+            ...(options.visual ? options.visual(title) : { visual: "diagram", visualReason: "A picture of it helps." }),
           })),
         });
       }
