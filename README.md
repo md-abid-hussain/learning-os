@@ -26,7 +26,8 @@ Learning OS is one small operating layer under many study tools, not a chatbot w
 - **Library.** Add files, links and notes, search across them, import web pages, with citations.
 - **Snap and Solve, handwriting, voice.** Read a photo or handwriting, dictate a question, listen to an audio lesson.
 - **Classroom.** Share a course as a class, join by link or QR, assign, tests with marks to confirm, a dashboard, and a class policy.
-- **Lab.** Usage, a side-by-side run on the device and in the cloud, a benchmark of marking, explaining, hints and search, and a check of whether this device is ready, which shows the typical first word separately from the first answer after opening the app (the model loading).
+- **Lab.** Pick a concept from your units and get a hands-on exercise with code to run, a simulation, a plot or a figure; your answer is checked.
+- **Device and cloud** (in Settings). Usage, a side-by-side run on the device and in the cloud, a benchmark of marking, explaining, hints and search, and a check of whether this device is ready, which shows the typical first word separately from the first answer after opening the app (the model loading).
 - **Installable and offline.** A Chrome-installable app whose shell works offline. Actions that need the cloud say so when you are offline, and some wait until you are back online. Offline in a browser with no on-device model, reading, flashcards and multiple-choice practice still work; questions to the tutor and explanations cannot be answered (the tutor says so) or wait until you are back online. The welcome page checks whether this browser can run the on-device model.
 - **Chrome extension** (`apps/extension`): capture a page or a selection and continue in the app.
 
@@ -69,7 +70,7 @@ In `chrome://flags`:
 | `prompt-api-sampling-mode` | Enabled |
 | `decisions-api` | Default |
 
-Restart Chrome, then open Lab, Device in the app: it shows whether the model is ready, and downloads it once if not.
+Restart Chrome, then open Settings, Device and cloud, Device in the app: it shows whether the model is ready, and downloads it once if not.
 
 To make the model use the GPU, start Chrome with the switch `--disable-features=OnDeviceModelForceCpuBackend`.
 
