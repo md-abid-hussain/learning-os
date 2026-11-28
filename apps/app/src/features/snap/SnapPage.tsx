@@ -16,7 +16,7 @@ import { snapSession, useSnap } from "./lib/instance";
 import { MAX_HINTS } from "./lib/prompts";
 import type { HintRow, Snap } from "./lib/session";
 
-const LEAD = "Hints stop before the answer. A worked solution uses the cloud, only if you ask.";
+const LEAD = "Hints stop before the answer. The worked solution uses the cloud, only when you ask.";
 const card = "rounded-[12px] border border-line bg-surface p-4";
 const field = "w-full resize-y rounded-control border border-line bg-paper p-3 text-small outline-none focus-visible:border-cloud";
 
@@ -26,7 +26,7 @@ export function Component() {
   const { snapId } = useParams();
   const snap = useSnap(snapId);
   return (
-    <div className="flex max-w-[860px] flex-col gap-5">
+    <div className="mx-auto flex w-full max-w-[980px] flex-col gap-5">
       <header className="flex flex-col gap-1">
         <h1 className="text-h1">Snap &amp; Solve</h1>
         <p className="text-small text-ink-2">{LEAD}</p>
@@ -215,11 +215,11 @@ function Session({ snap }: { snap: Snap }) {
           Today&apos;s cloud allowance is used up, so worked solutions are paused. Hints on this device still work.
         </p>
       )}
-      <div className="flex flex-wrap gap-5">
-        <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-4">
+      <div className="flex flex-wrap items-start gap-6">
+        <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-3">
           <Photo snap={snap} />
-          <section aria-label={snap.source === "photo" ? "We read this as" : "Your question"} className={`${card} flex flex-col gap-3`}>
-            <p className="text-small font-medium text-ink-2">{snap.source === "photo" ? "We read this as" : "Your question"}</p>
+          <section aria-labelledby="read-h" className="flex flex-col gap-2.5 rounded-[12px] border border-line px-4 py-3.5">
+            <h2 id="read-h" className="text-small font-medium text-ink-2">{snap.source === "photo" ? "We read this as" : "Your question"}</h2>
             {editing ? (
               <form onSubmit={save} className="flex flex-col gap-3">
                 <label htmlFor="snap-edit" className="sr-only">
@@ -237,14 +237,12 @@ function Session({ snap }: { snap: Snap }) {
               </form>
             ) : (
               <>
-                <div className="text-body">
-                  <Markdown>{snap.question}</Markdown>
-                </div>
-                <div className="flex flex-wrap items-center gap-3">
+                <Markdown>{snap.question}</Markdown>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                   {snap.readTrace && !snap.edited && <ResultChip trace={snap.readTrace} />}
                   <button
                     type="button"
-                    className="inline-flex min-h-10 items-center gap-1.5 text-small text-ink-2 underline underline-offset-4 hover:text-ink"
+                    className="inline-flex h-7 items-center gap-1.5 rounded-[7px] px-1.5 text-small text-ink-2 hover:bg-surface-2 hover:text-ink"
                     onClick={() => {
                       setDraft(snap.question);
                       setEditing(true);
@@ -258,11 +256,11 @@ function Session({ snap }: { snap: Snap }) {
             )}
           </section>
           <Button variant="outline" size="sm" onClick={() => navigate("/snap")} className="self-start">
-            <Camera aria-hidden="true" className="size-4" /> New question
+            <Camera aria-hidden="true" /> New question
           </Button>
         </div>
 
-        <div className="flex min-w-0 flex-[1_1_360px] flex-col gap-4">
+        <div className="flex min-w-0 flex-[999_1_520px] flex-col gap-4">
           {solution.status === "done" ? (
             <SolutionCard snap={snap} />
           ) : (
@@ -326,7 +324,7 @@ function Photo({ snap }: { snap: Snap }) {
   if (!snap.photoUrl) return null;
   // The preview is a temporary address in this tab; if the browser no longer has it, say so instead of showing a broken image.
   if (gone) return <p className={`${card} text-small text-ink-2`}>The photo is no longer available. The question below is kept.</p>;
-  return <img onError={() => setGone(true)} src={snap.photoUrl} alt={snap.question ? `Photo of a question: ${snap.question.replace(/\$/g, "")}` : "Photo of a question"} className="max-h-64 w-full rounded-[12px] border border-line object-contain" />;
+  return <img onError={() => setGone(true)} src={snap.photoUrl} alt={snap.question ? `Photo of a question: ${snap.question.replace(/\$/g, "")}` : "Photo of a question"} className="h-[200px] w-full rounded-[12px] border border-line bg-surface-2 object-contain" />;
 }
 
 function Ladder({ snap, newest }: { snap: Snap; newest: React.RefObject<HTMLParagraphElement | null> }) {
@@ -396,35 +394,35 @@ function SolutionCard({ snap }: { snap: Snap }) {
   const { solution } = snap.solution;
   const { check } = solution;
   return (
-    <section aria-label="Worked solution" className={`${card} flex flex-col gap-4`}>
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-h3">Worked solution</h2>
+    <section aria-labelledby="sol-h" className="flex flex-col gap-3.5 rounded-[12px] border border-line px-[18px] py-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <h2 id="sol-h" className="text-h3">Worked solution</h2>
         <ResultChip trace={solution.trace} />
       </div>
       {check.status === "mismatch" && (
-        <p role="alert" className="flex items-start gap-2 rounded-control bg-offline-soft p-3 text-small text-warn">
+        <p role="alert" className="flex items-start gap-2 rounded-[8px] bg-warn-soft px-3 py-2 text-small text-warn">
           <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
           The worked answer and the calculation do not agree. Treat this solution with care and check it with your teacher.
         </p>
       )}
-      <div className="text-body">
-        <Markdown>{solution.text}</Markdown>
+      <Markdown>{solution.text}</Markdown>
+      <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
+        {check.status === "confirmed" && (
+          <>
+            <Chip tone="success">
+              <CheckCircle2 aria-hidden="true" className="size-3.5" /> Checked by running the calculation
+            </Chip>
+            <ResultChip trace={check.trace} />
+          </>
+        )}
+        {check.status === "unchecked" && (
+          <span className="flex items-center gap-1.5 text-caption text-ink-2">
+            <Clock aria-hidden="true" className="size-3.5" />
+            {check.reason === "no-number" ? "Not a single number, so there was nothing to calculate it against." : "The calculation check could not run for this answer."}
+          </span>
+        )}
+        <span className="ml-auto text-caption text-ink-2">Hints end once you have seen the solution.</span>
       </div>
-      {check.status === "confirmed" && (
-        <div className="flex flex-wrap items-center gap-2">
-          <Chip tone="device">
-            <CheckCircle2 aria-hidden="true" className="size-3.5" /> Checked by running the calculation
-          </Chip>
-          <ResultChip trace={check.trace} />
-        </div>
-      )}
-      {check.status === "unchecked" && (
-        <p className="flex items-center gap-2 text-caption text-ink-2">
-          <Clock aria-hidden="true" className="size-3.5" />
-          {check.reason === "no-number" ? "This answer is not a single number, so there was nothing to calculate it against." : "The calculation check could not run for this answer."}
-        </p>
-      )}
-      <p className="text-caption text-ink-2">Hints end once you have seen the solution.</p>
     </section>
   );
 }
