@@ -1,5 +1,5 @@
 import type { Job } from "@learning-os/schema";
-import { Layers, Pause, Play, RotateCw, Square } from "lucide-react";
+import { Layers, Pause, Play, RotateCw, X } from "lucide-react";
 import { Popover } from "radix-ui";
 import type { ReactNode } from "react";
 import { useActiveJobs, useRecentJobs } from "@/jobs/hooks";
@@ -17,7 +17,7 @@ import { unitKey, useUnitStates, type UnitEntry } from "@/features/course/lib/us
 
 function IconButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
   return (
-    <button type="button" aria-label={label} onClick={onClick} className="grid size-7 shrink-0 place-items-center rounded-[8px] text-ink-2 hover:bg-surface-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink">
+    <button type="button" aria-label={label} onClick={onClick} className="grid size-7 shrink-0 place-items-center rounded-[6px] text-ink-2 hover:bg-surface-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink">
       {children}
     </button>
   );
@@ -43,37 +43,37 @@ function JobRow({ job, entry }: { job: Job; entry?: UnitEntry }) {
   const detail = detailFor(job, entry, waiting ? waitLine(waiting, now) : undefined);
   const pct = Math.round((own ? own.fraction : jobFraction(job)) * 100);
   return (
-    <li className="flex items-start gap-3 px-4 py-3">
-      <div className="min-w-0 flex-1">
+    <li className="flex items-center gap-2 py-3 pl-4 pr-3">
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="truncate text-small font-medium text-ink">{title}</div>
         <div className="truncate text-caption text-ink-2" role={job.state === "running" ? "status" : undefined}>
           {detail}
         </div>
         {job.state === "running" && (
-          <div role="progressbar" aria-label={title} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} className="mt-2 h-1 rounded-full bg-surface-2">
-            <div className="h-1 rounded-full bg-cloud transition-[width]" style={{ width: `${pct}%` }} />
+          <div role="progressbar" aria-label={title} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} className="mt-1 h-1 rounded-[2px] bg-surface-2">
+            <div className="h-1 rounded-[2px] bg-cloud transition-[width]" style={{ width: `${pct}%` }} />
           </div>
         )}
       </div>
       <div className="flex shrink-0 items-center gap-0.5">
         {job.state === "running" && (
           <IconButton label={`Pause ${title}`} onClick={() => void jobs.pause(job.id)}>
-            <Pause aria-hidden="true" className="size-4" strokeWidth={1.75} />
+            <Pause aria-hidden="true" className="size-[15px]" strokeWidth={2} />
           </IconButton>
         )}
         {job.state === "paused" && (
           <IconButton label={`Resume ${title}`} onClick={() => void jobs.resume(job.id)}>
-            <Play aria-hidden="true" className="size-4" strokeWidth={1.75} />
+            <Play aria-hidden="true" className="size-[15px]" strokeWidth={2} />
           </IconButton>
         )}
         {job.state === "failed" && (
           <IconButton label={`Retry ${title}`} onClick={() => void jobs.retry(job.id)}>
-            <RotateCw aria-hidden="true" className="size-4" strokeWidth={1.75} />
+            <RotateCw aria-hidden="true" className="size-[15px]" strokeWidth={2} />
           </IconButton>
         )}
         {(job.state === "queued" || job.state === "running" || job.state === "paused") && (
           <IconButton label={`Stop ${title}`} onClick={() => void jobs.cancel(job.id)}>
-            <Square aria-hidden="true" className="size-3.5" strokeWidth={1.75} />
+            <X aria-hidden="true" className="size-[15px]" strokeWidth={2} />
           </IconButton>
         )}
       </div>
@@ -106,11 +106,11 @@ export function JobsTray() {
     <Popover.Root>
       <Popover.Trigger
         aria-label={count > 0 ? `Jobs, ${count} running` : "Jobs"}
-        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[8px] border border-line bg-surface px-2.5 text-small font-medium text-ink hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+        className="inline-flex h-8 shrink-0 items-center gap-[7px] rounded-[8px] border border-line bg-surface px-2.5 text-small font-medium text-ink hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink data-[state=open]:border-ink-2 data-[state=open]:bg-surface-2"
       >
         <Layers aria-hidden="true" className="size-4 text-ink-2" strokeWidth={1.75} />
         <span>Jobs</span>
-        {count > 0 && <span className="min-w-5 rounded-full bg-cloud px-1.5 text-center text-caption font-medium leading-5 text-white">{count}</span>}
+        {count > 0 && <span className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-[9px] bg-cloud px-[5px] text-[11px] font-semibold text-white">{count}</span>}
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content
@@ -119,20 +119,20 @@ export function JobsTray() {
           collisionPadding={8}
           className="z-50 flex max-h-[min(560px,calc(100vh-80px))] w-[380px] max-w-[calc(100vw-16px)] flex-col rounded-[12px] border border-line bg-surface shadow-[0_12px_32px_rgb(16_17_20/.12),0_1px_3px_rgb(16_17_20/.08)] outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:duration-[120ms] data-[state=closed]:duration-[120ms]"
         >
-          <div className="flex items-baseline justify-between gap-3 border-b border-line px-4 py-3">
-            <h2 className="text-h3 font-semibold text-ink">Jobs</h2>
+          <div className="flex items-baseline justify-between gap-3 px-4 pb-2.5 pt-3.5">
+            <h2 className="text-body font-semibold text-ink">Jobs</h2>
             <span className="truncate text-caption text-ink-2">{jobsSummary(active)}</span>
           </div>
           {rows.length > 0 ? (
-            <ul aria-label="Jobs" className="min-h-0 flex-1 divide-y divide-line overflow-y-auto">
+            <ul aria-label="Jobs" className="min-h-0 flex-1 divide-y divide-line overflow-y-auto border-t border-line">
               {rows.map((j) => (
                 <JobRow key={j.id} job={j} entry={entryOf(j)} />
               ))}
             </ul>
           ) : (
-            <p className="px-4 py-6 text-center text-small text-ink-2">Builds and imports show up here.</p>
+            <p className="border-t border-line px-4 py-6 text-center text-small text-ink-2">Builds and imports show up here.</p>
           )}
-          <div className="flex items-center justify-between gap-3 border-t border-line px-4 py-2.5 text-caption text-ink-2">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-line px-4 py-2.5 text-caption text-ink-2">
             <span>Finished today, {finishedToday}</span>
             <span>Keeps going while a tab is open</span>
           </div>
