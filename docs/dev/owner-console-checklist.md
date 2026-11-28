@@ -1,6 +1,6 @@
 # Owner checklist: what only you can do in the console
 
-Everything here is done by the owner, in the Firebase console or with the Firebase CLI signed in as the owner's own Google account, for the project `learning-os-ai`. Sessions never do these steps. Tick each one before the submission closes (Dec 1, 3:30 AM IST); judges use the hosted app from Dec 10 to 16, so nothing below can be left to later.
+Everything here is done by the owner, in the Firebase console or with the Firebase CLI signed in as the owner's own Google account, for the project `learning-os-ai`. Sessions never do these steps. Sections 1 to 4 are needed for sign-in and cloud AI; sections 5 and 6 only if the app is hosted.
 
 ## 1. Authentication (Build → Authentication → Sign-in method)
 

@@ -7,7 +7,7 @@
 | [Setup](SETUP.md) | Run the app, connect Firebase, Chrome flags for the on-device model, the extension, emulators |
 | [Features](FEATURES.md) | What the app and the extension do |
 | [How it works](HOW-IT-WORKS.md) | The Kernel, inference modes and fallbacks, what runs where, measured numbers, limits |
-| [Judges' tour](JUDGES.md) | Five minutes through hybrid inference in the hosted app |
+| [Judges' tour](JUDGES.md) | Five minutes through hybrid inference |
 | [Hackathon notes](HACKATHON.md) | Rules checklist, what was built when, tools and third-party code |
 | [Firebase projects](dev/firebase-projects.md) | Which project is which, and the owner's console checklist |
 
