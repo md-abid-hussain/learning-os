@@ -4,6 +4,7 @@ import { routes as capture } from "@/features/capture/routes";
 import { routes as audio } from "@/features/audio/routes";
 import { routes as classroom } from "@/features/classroom/routes";
 import { routes as course } from "@/features/course/routes";
+import { routes as courses } from "@/features/courses/routes";
 import { routes as dev } from "@/features/dev/routes";
 import { routes as home } from "@/features/home/routes";
 import { routes as lab } from "@/features/lab/routes";
@@ -34,7 +35,7 @@ export const appRoutes: RouteObject[] = [
       return null;
     },
     // A pathless layer so a screen that throws keeps the shell around it.
-    children: [{ errorElement: <RouteError />, children: [...account, ...lab, ...home, ...library, ...notes, ...capture, ...snap, ...study, ...tutor, ...audio, ...classroom, ...course, ...settings, ...dev, { path: "*", Component: NotFound }] }],
+    children: [{ errorElement: <RouteError />, children: [...account, ...lab, ...home, ...library, ...notes, ...capture, ...snap, ...study, ...tutor, ...audio, ...classroom, ...courses, ...course, ...settings, ...dev, { path: "*", Component: NotFound }] }],
   },
 ];
 

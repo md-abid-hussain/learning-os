@@ -18,7 +18,7 @@ const catalogCourseFn = vi.fn(async (_key: string) => null as unknown);
 vi.mock("@/catalog/index", async (orig) => ({
   ...(await orig<typeof import("@/catalog/index")>()),
   getCatalog: () => ({ match: catalogMatch, getMany: catalogGetMany }),
-  getCatalogCourseIO: () => ({ uid: () => "gus", get: async () => null, find: async () => [], commitCourse: (w: unknown) => commitCourse(w), now: () => ({ toMillis: () => 1 }) }),
+  getCatalogCourseIO: () => ({ uid: () => "gus", get: async () => null, find: async () => [], list: async () => [], commitCourse: (w: unknown) => commitCourse(w), now: () => ({ toMillis: () => 1 }) }),
   catalogCourse: (key: string) => catalogCourseFn(key),
 }));
 vi.mock("@/jobs/runtime", () => ({ getJobs: () => ({ enqueue }) }));
@@ -67,7 +67,7 @@ const renderIt = () =>
 /** The two-line test syllabus reads as a goal by default; the learner switches it to Syllabus. */
 async function readAsSyllabus() {
   await userEvent.click(screen.getByRole("radio", { name: "Syllabus" }));
-  await userEvent.click(screen.getByRole("button", { name: "Make course" }));
+  await userEvent.click(screen.getByRole("button", { name: "Plan the course" }));
 }
 
 beforeEach(async () => {
@@ -82,13 +82,12 @@ beforeEach(async () => {
 });
 
 describe("syllabus to course", () => {
-  it("reads the text, shows an editable outline with a roadmap, and does nothing until the last button", async () => {
+  it("reads the text, shows an editable outline, and does nothing until the last button", async () => {
     renderIt();
     await userEvent.type(screen.getByRole("textbox"), "Operating Systems weeks 1-4 processes scheduling\nDatabases SQL");
     await readAsSyllabus();
-    await screen.findByText(/Found 2 courses and 3 units/);
-    expect(await screen.findAllByTestId("roadmap")).toHaveLength(2);
-    expect(screen.getAllByText("No exam date found")).toHaveLength(2);
+    await screen.findByText(/2 courses, 3 units/);
+    expect(screen.getAllByRole("list", { name: /^Units of / })).toHaveLength(2);
     expect(await db.courses.count()).toBe(0);
     expect(enqueue).not.toHaveBeenCalled();
   });
@@ -97,7 +96,7 @@ describe("syllabus to course", () => {
     renderIt();
     await userEvent.type(screen.getByRole("textbox"), "Operating Systems weeks 1-4 processes scheduling\nDatabases SQL");
     await readAsSyllabus();
-    await screen.findByText(/Found 2 courses/);
+    await screen.findByText(/2 courses, /);
     const os = screen.getByRole("region", { name: "Operating Systems" });
     await userEvent.clear(within(os).getByLabelText("Unit 1 title"));
     await userEvent.type(within(os).getByLabelText("Unit 1 title"), "Processes and threads");
@@ -112,10 +111,9 @@ describe("syllabus to course", () => {
     renderIt();
     await userEvent.type(screen.getByRole("textbox"), "Operating Systems weeks 1-4 processes scheduling\nDatabases SQL");
     await readAsSyllabus();
-    await screen.findByText(/Found 2 courses/);
-    await userEvent.click(screen.getByRole("button", { name: "Looks right" }));
-    expect(screen.getByText(/You have 190 left today/)).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: "Add and build" }));
+    await screen.findByText(/2 courses, /);
+        expect(screen.getByText(/190 left today/)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Build course" }));
     await waitFor(() => expect(enqueue).toHaveBeenCalledTimes(3));
     expect((await db.courses.toArray()).map((c) => c.id).sort()).toEqual(["c-databases", "c-operating-systems"]);
     expect(enqueue.mock.calls.map((c) => (c[0] as { kind: string }).kind)).toEqual(["unit.build", "unit.build", "unit.build"]);
@@ -125,10 +123,8 @@ describe("syllabus to course", () => {
     renderIt();
     await userEvent.type(screen.getByRole("textbox"), "Operating Systems weeks 1-4 processes scheduling\nDatabases SQL");
     await readAsSyllabus();
-    await screen.findByText(/Found 2 courses/);
-    await userEvent.click(screen.getByRole("button", { name: "Looks right" }));
-    await userEvent.click(screen.getByRole("radio", { name: /Add the courses only/ }));
-    await userEvent.click(screen.getByRole("button", { name: "Add courses" }));
+    await screen.findByText(/2 courses, /);
+    await userEvent.click(screen.getByRole("button", { name: "Add without building" }));
     await waitFor(async () => expect(await db.courses.count()).toBe(2));
     expect(enqueue).not.toHaveBeenCalled();
   });
@@ -146,7 +142,7 @@ describe("when the cloud does not answer", () => {
     expect(alert.textContent).not.toMatch(/403|permission|firebase/i);
     expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toContain("Operating Systems");
     await userEvent.click(screen.getByRole("button", { name: "Retry" }));
-    await screen.findByText(/Found 2 courses/);
+    await screen.findByText(/2 courses, /);
   });
 });
 
@@ -158,13 +154,12 @@ describe("the course language", () => {
     const box = screen.getByRole("textbox");
     await userEvent.type(box, "Operating Systems weeks 1-4 processes scheduling"+String.fromCharCode(10)+"Databases SQL");
     await readAsSyllabus();
-    await screen.findByText(/Found 2 courses/);
+    await screen.findByText(/2 courses, /);
     const first = screen.getByRole("region", { name: "Operating Systems" });
     expect((within(first).getByLabelText("Language") as HTMLSelectElement).value).toBe("en");
     await userEvent.selectOptions(within(first).getByLabelText("Language"), "de");
     expect(within(first).getByText("Uses the cloud")).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: "Looks right" }));
-    await userEvent.click(screen.getByRole("button", { name: "Add and build" }));
+        await userEvent.click(screen.getByRole("button", { name: "Build course" }));
     await waitFor(async () => expect(await db.courses.count()).toBe(2));
     const rows = await db.courses.toArray();
     expect(rows.find((r) => r.id === "c-operating-systems")!.course!.language).toBe("de");
@@ -192,11 +187,11 @@ describe("from the study agent", () => {
     );
     renderIt();
     await userEvent.type(screen.getByRole("textbox"), "I want to build a multiplayer game in Unreal Engine 5.8");
-    await userEvent.click(screen.getByRole("button", { name: "Make course" }));
-    await screen.findByText(/Found 1 course and 1 unit/);
+    await userEvent.click(screen.getByRole("button", { name: "Plan the course" }));
+    await screen.findByText(/^1 unit\. Pick/);
     expect(kernelRun).not.toHaveBeenCalled();
     expect(screen.getByRole("link", { name: /Unreal networking/ })).toBeTruthy();
-    expect((screen.getByLabelText("Level") as HTMLSelectElement).value).toBe("intermediate");
+    expect(screen.getByRole("radio", { name: "Intermediate" }).getAttribute("aria-checked")).toBe("true");
     expect(await db.courses.count()).toBe(0);
     const [message] = (await db.messages.toArray()).filter((m) => m.role === "tutor");
     expect(message!.proposals![0]!.outcome).toBe("approved");
@@ -216,7 +211,7 @@ describe("from the study agent", () => {
         </MotionProvider>
       </ThemeProvider>,
     );
-    await screen.findByText(/Found 1 course and 2 units/);
+    await screen.findByText(/^2 units\. Pick/);
   });
 });
 
@@ -236,15 +231,14 @@ describe("from a goal or a link", () => {
     renderIt();
     await userEvent.type(screen.getByRole("textbox"), "I want to build a multiplayer game in Unreal Engine 5.8");
     expect(screen.getByRole("radio", { name: "Goal" }).getAttribute("aria-checked")).toBe("true");
-    await userEvent.click(screen.getByRole("button", { name: "Make course" }));
-    await screen.findByText(/Found 1 course and 2 units/);
+    await userEvent.click(screen.getByRole("button", { name: "Plan the course" }));
+    await screen.findByText(/^2 units\. Pick/);
     expect(kernelRun.mock.calls[0]![0]).toMatchObject({ kind: "web.search", searchGrounding: true });
     expect(screen.getByText("Based on 1 page")).toBeTruthy();
     expect(screen.getByRole("link", { name: /Networking overview/ }).getAttribute("href")).toContain("dev.epicgames.com");
     expect(screen.getByText(/about 6 h/)).toBeTruthy();
-    expect((screen.getByLabelText("Level") as HTMLSelectElement).value).toBe("intermediate");
-    await userEvent.click(screen.getByRole("button", { name: "Looks right" }));
-    await userEvent.click(screen.getByRole("button", { name: "Add and build" }));
+    expect(screen.getByRole("radio", { name: "Intermediate" }).getAttribute("aria-checked")).toBe("true");
+        await userEvent.click(screen.getByRole("button", { name: "Build course" }));
     await waitFor(async () => expect(await db.courses.count()).toBe(1));
     const [row] = await db.courses.toArray();
     expect(row!.course!.level).toBe("intermediate");
@@ -256,8 +250,8 @@ describe("from a goal or a link", () => {
     renderIt();
     await userEvent.type(screen.getByRole("textbox"), "roadmap.sh/qa");
     expect(screen.getByRole("radio", { name: "Links" }).getAttribute("aria-checked")).toBe("true");
-    await userEvent.click(screen.getByRole("button", { name: "Make course" }));
-    await screen.findByText(/Found 2 courses/);
+    await userEvent.click(screen.getByRole("button", { name: "Plan the course" }));
+    await screen.findByText(/2 courses, /);
     expect(kernelRun.mock.calls[0]![0]).toMatchObject({ kind: "web.fetch", urlContext: true });
     expect(String(kernelRun.mock.calls[0]![0].parts[0].text)).toContain("https://roadmap.sh/qa");
     expect(screen.getByText("Based on 1 page")).toBeTruthy();
@@ -267,7 +261,7 @@ describe("from a goal or a link", () => {
     kernelRun.mockResolvedValueOnce(done("COULD NOT READ"));
     renderIt();
     await userEvent.type(screen.getByRole("textbox"), "https://example.com/private/course");
-    await userEvent.click(screen.getByRole("button", { name: "Make course" }));
+    await userEvent.click(screen.getByRole("button", { name: "Plan the course" }));
     expect((await screen.findByRole("alert")).textContent).toMatch(/could not be read/);
     expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toContain("example.com");
   });
@@ -278,7 +272,7 @@ describe("the topic picker", () => {
     renderIt();
     await userEvent.type(screen.getByRole("textbox"), "Operating Systems weeks 1-4 processes scheduling" + String.fromCharCode(10) + "Databases SQL");
     await readAsSyllabus();
-    await screen.findByText(/Found 2 courses/);
+    await screen.findByText(/2 courses, /);
     const os = screen.getByRole("region", { name: "Operating Systems" });
     expect(await within(os).findByText("1 ready now")).toBeTruthy();
     expect(within(os).queryByRole("list", { name: "Topics of Processes" })).toBeNull();
@@ -290,9 +284,7 @@ describe("the topic picker", () => {
     await userEvent.click(within(list).getByRole("checkbox", { name: "Include Threads" }));
     expect(within(list).getByText("Left out")).toBeTruthy();
     await userEvent.click(within(list).getByRole("button", { name: "I know PCB already" }));
-    await userEvent.click(screen.getByRole("button", { name: "Looks right" }));
-    await userEvent.click(screen.getByRole("radio", { name: /Add the courses only/ }));
-    await userEvent.click(screen.getByRole("button", { name: "Add courses" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add without building" }));
     await waitFor(async () => expect(await db.courses.count()).toBe(2));
     const course = (await db.courses.get("c-operating-systems"))!.course!;
     expect(course.units[0]!.topics).toEqual([
@@ -307,9 +299,8 @@ describe("the topic picker", () => {
     renderIt();
     await userEvent.type(screen.getByRole("textbox"), "Operating Systems weeks 1-4 processes scheduling" + String.fromCharCode(10) + "Databases SQL");
     await readAsSyllabus();
-    await screen.findByText(/Found 2 courses/);
-    await userEvent.click(screen.getByRole("button", { name: "Looks right" }));
-    await userEvent.click(screen.getByRole("button", { name: "Add and build" }));
+    await screen.findByText(/2 courses, /);
+        await userEvent.click(screen.getByRole("button", { name: "Build course" }));
     await waitFor(() => expect(enqueue).toHaveBeenCalledTimes(2));
     expect(enqueue.mock.calls.map((c) => (c[0] as { params: { unitId: string } }).params.unitId)).toEqual(["u-scheduling", "u-sql"]);
     const course = (await db.courses.get("c-operating-systems"))!.course!;
@@ -333,7 +324,7 @@ describe("catalog courses", () => {
         </MotionProvider>
       </ThemeProvider>,
     );
-    await screen.findByText(/Found 1 course and 1 unit/);
+    await screen.findByText(/^1 unit\. Pick/);
     await userEvent.click(screen.getByRole("button", { name: "Show topics of Black-box testing" }));
     expect(screen.getByRole("checkbox", { name: "Include Equivalence partitioning" })).toBeTruthy();
     expect(catalogCourseFn).toHaveBeenCalledWith("software-testing~beginner~en");
@@ -343,10 +334,8 @@ describe("catalog courses", () => {
     renderIt();
     await userEvent.type(screen.getByRole("textbox"), "Operating Systems weeks 1-4 processes scheduling" + String.fromCharCode(10) + "Databases SQL");
     await readAsSyllabus();
-    await screen.findByText(/Found 2 courses/);
-    await userEvent.click(screen.getByRole("button", { name: "Looks right" }));
-    await userEvent.click(screen.getByRole("radio", { name: /Add the courses only/ }));
-    await userEvent.click(screen.getByRole("button", { name: "Add courses" }));
+    await screen.findByText(/2 courses, /);
+    await userEvent.click(screen.getByRole("button", { name: "Add without building" }));
     await waitFor(async () => expect(await db.courses.count()).toBe(2));
     expect(commitCourse).not.toHaveBeenCalled();
   });
@@ -355,11 +344,9 @@ describe("catalog courses", () => {
     kernelRun.mockResolvedValueOnce({ status: "done", text: ["QA roadmap", "  Manual testing", "    Test cases"].join(String.fromCharCode(10)), trace: { target: "cloud", kind: "web.fetch" } });
     renderIt();
     await userEvent.type(screen.getByRole("textbox"), "roadmap.sh/qa");
-    await userEvent.click(screen.getByRole("button", { name: "Make course" }));
-    await screen.findByText(/Found 2 courses/);
-    await userEvent.click(screen.getByRole("button", { name: "Looks right" }));
-    await userEvent.click(screen.getByRole("radio", { name: /Add the courses only/ }));
-    await userEvent.click(screen.getByRole("button", { name: "Add courses" }));
+    await userEvent.click(screen.getByRole("button", { name: "Plan the course" }));
+    await screen.findByText(/2 courses, /);
+    await userEvent.click(screen.getByRole("button", { name: "Add without building" }));
     await waitFor(() => expect(commitCourse).toHaveBeenCalled());
     const w = commitCourse.mock.calls[0]![0] as { course: { origin: string; body: string } };
     expect(w.course.origin).toBe("web");
@@ -378,11 +365,9 @@ describe("catalog courses", () => {
     );
     renderIt();
     await userEvent.type(screen.getByRole("textbox"), "Make me a course from my onboarding handbook");
-    await userEvent.click(screen.getByRole("button", { name: /Make course|Plan the course/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Plan the course" }));
     await screen.findByText(/1 unit/);
-    await userEvent.click(screen.getByRole("button", { name: "Looks right" }));
-    await userEvent.click(screen.getByRole("radio", { name: /Add the courses only/ }));
-    await userEvent.click(screen.getByRole("button", { name: "Add courses" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add without building" }));
     await waitFor(async () => expect(await db.courses.count()).toBe(1));
     expect(commitCourse).not.toHaveBeenCalled();
   });
@@ -392,10 +377,8 @@ describe("catalog courses", () => {
     renderIt();
     await userEvent.type(screen.getByRole("textbox"), "Operating Systems weeks 1-4 processes scheduling" + String.fromCharCode(10) + "Databases SQL");
     await readAsSyllabus();
-    await screen.findByText(/Found 2 courses/);
-    await userEvent.click(screen.getByRole("button", { name: "Looks right" }));
-    await userEvent.click(screen.getByRole("radio", { name: /Add the courses only/ }));
-    await userEvent.click(screen.getByRole("button", { name: "Add courses" }));
+    await screen.findByText(/2 courses, /);
+    await userEvent.click(screen.getByRole("button", { name: "Add without building" }));
     await waitFor(async () => expect(await db.courses.count()).toBe(3));
     expect((await db.courses.get("c-operating-systems"))!.title).toBe("Operating Systems");
     expect(await db.courses.get("c-operating-systems-2")).toBeTruthy();

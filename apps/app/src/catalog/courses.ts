@@ -32,6 +32,8 @@ export interface CatalogCourseIO {
   get(path: string): Promise<Record<string, unknown> | null>;
   /** Courses where `field` equals (or, for `words`, contains) `value`, at most `max`; each with its document id. */
   find(field: "subjectKey" | "words", value: string, max: number): Promise<{ id: string; data: Record<string, unknown> }[]>;
+  /** Any courses, at most `max` (the catalog's first page). */
+  list(max: number): Promise<{ id: string; data: Record<string, unknown> }[]>;
   /** One batch: the course (create) and the publisher's daily course count (set). */
   commitCourse(w: { key: string; course: Record<string, unknown>; quota: Record<string, unknown> }): Promise<void>;
   now(): unknown;
@@ -102,6 +104,16 @@ export async function findCatalogCourses(io: CatalogCourseIO, store: CatalogStor
     if (course.key.startsWith(`${subjectKey}~`) || words.every((w) => titleWords.has(w))) seen.set(id, course);
   }
   const listed = await Promise.all([...seen.values()].map((c) => withReadiness(store, c)));
+  return listed.sort((a, b) => b.readyUnits / b.unitCount - a.readyUnits / a.unitCount || b.readyTopics - a.readyTopics || a.title.localeCompare(b.title));
+}
+
+/** A first page of catalog courses (no search term), most ready first. */
+export async function listCatalogCourses(io: CatalogCourseIO, store: CatalogStore, max = SEARCH_LIMIT): Promise<CatalogCourseListing[]> {
+  const found = (await io.list(Math.min(max, 50)).catch(() => [])).flatMap(({ id, data }) => {
+    const c = parseCatalogCourse(id, data);
+    return c ? [c] : [];
+  });
+  const listed = await Promise.all(found.map((c) => withReadiness(store, c)));
   return listed.sort((a, b) => b.readyUnits / b.unitCount - a.readyUnits / a.unitCount || b.readyTopics - a.readyTopics || a.title.localeCompare(b.title));
 }
 

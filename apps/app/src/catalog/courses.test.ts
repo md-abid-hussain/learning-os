@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { catalogCourseKey, catalogCourseWords, catalogKey, catalogQuotaDay, CATALOG_COURSE_LIMITS, CourseSchema } from "@learning-os/schema";
 import { createCatalogStore, type CatalogIO } from "./store";
-import { draftFromCatalogCourse, findCatalogCourses, getCatalogCourse, outlineOf, parseCatalogCourse, publishCatalogCourse, type CatalogCourseIO } from "./courses";
+import { draftFromCatalogCourse, findCatalogCourses, listCatalogCourses, getCatalogCourse, outlineOf, parseCatalogCourse, publishCatalogCourse, type CatalogCourseIO } from "./courses";
 import { toCourse } from "@/features/course/lib/syllabus";
 
 const NOW = { toMillis: () => 1 };
@@ -17,6 +17,9 @@ function world() {
         .filter(([p, d]) => p.startsWith("catalogCourses/") && (field === "words" ? (d.words as string[]).includes(value) : d.subjectKey === value))
         .slice(0, max)
         .map(([p, d]) => ({ id: p.slice("catalogCourses/".length), data: d }));
+    },
+    async list(max) {
+      return [...docs.entries()].filter(([p]) => p.startsWith("catalogCourses/")).slice(0, max).map(([p, d]) => ({ id: p.slice("catalogCourses/".length), data: d }));
     },
     async commitCourse({ key, course, quota }) {
       if (docs.has(`catalogCourses/${key}`)) throw new Error("permission-denied");
@@ -104,6 +107,14 @@ describe("finding catalog courses", () => {
     expect(parseCatalogCourse("other~beginner~en", w.docs.get(`catalogCourses/${key}`))).toBeNull();
     expect(parseCatalogCourse(key, { ...w.docs.get(`catalogCourses/${key}`), words: ["NOT OK"] })).toBeNull();
     expect(await getCatalogCourse(w.courseIO(), w.store, "missing~beginner~en")).toBeNull();
+  });
+
+  it("the first page lists courses without a term, most ready first", async () => {
+    const w = world();
+    await publishCatalogCourse(w.courseIO(), { ...input, title: "Linear algebra", outline: { units: [{ title: "Vectors", topics: ["Dot product"] }] } });
+    await publishCatalogCourse(w.courseIO(), input);
+    indexTopics(w.docs, ["Statement coverage", "Branch coverage"]);
+    expect((await listCatalogCourses(w.courseIO(), w.store)).map((c) => c.title)).toEqual(["Software testing", "Linear algebra"]);
   });
 
   it("an unreachable catalog finds nothing instead of failing", async () => {
