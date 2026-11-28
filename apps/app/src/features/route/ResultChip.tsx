@@ -11,7 +11,7 @@ export function resultNote(trace: Pick<Trace, "target" | "needs" | "fellBack">):
 }
 
 /**
- * The chip beside every AI result: route, time, privacy ("Device · 1.2 s · private"), in the body font. No internal names
+ * The chip beside every AI result: route, time, privacy ("Device, 1.2 s, private"), in the body font. No internal names
  * (Firebase project, model tier): the hover text gives the reason. Used by every screen that shows an
  * answer, so a judge learns where each answer ran without opening anything. Hover or focus reveals the reason.
  */
@@ -22,9 +22,10 @@ export function ResultChip({ trace, className }: { trace: Trace; className?: str
   return (
     <Chip tone={device ? "device" : "cloud"} className={className} title={reasonSentence(trace)}>
       {device ? <Cpu aria-hidden="true" className="size-3.5" /> : <Cloud aria-hidden="true" className="size-3.5" />}
-      <span>{device ? "Device" : "Cloud"}</span>
-      <span className="font-normal tabular-nums">· {time}</span>
-      {note && <span className="font-normal">· {note}</span>}
+      <span className="tabular-nums">
+        <span>{device ? "Device" : "Cloud"}</span>, {time}
+        {note ? `, ${note}` : ""}
+      </span>
     </Chip>
   );
 }
