@@ -32,7 +32,7 @@ function Pill({ on, onChange, label, sub, disabled }: { on: boolean; onChange(ne
 export function PolicyPanel({ cls }: { cls: ClassView }) {
   return (
     <section aria-labelledby="policy-h" className="flex flex-col gap-4">
-      <h2 id="policy-h" className="font-serif text-h3">Policy</h2>
+      <h2 id="policy-h" className="text-h3">Policy</h2>
       <Loader cls={cls} />
     </section>
   );
@@ -41,7 +41,7 @@ export function PolicyPanel({ cls }: { cls: ClassView }) {
 function Loader({ cls }: { cls: ClassView }) {
   const { db, membership } = cls;
   const { load, reload } = useLoad(() => (db ? readWorkspacePolicy(db, membership.id) : Promise.reject(new Error("offline"))), `policy:${membership.id}`);
-  if (load.status === "loading") return <div className="h-32 animate-pulse rounded-card bg-surface-2" aria-hidden />;
+  if (load.status === "loading") return <div className="h-32 animate-pulse rounded-[12px] bg-surface-2" aria-hidden />;
   if (load.status === "error") return <p className="text-small text-ink-2">The policy could not be read. <button type="button" className="underline" onClick={reload}>Try again</button></p>;
   return <Form key={JSON.stringify(load.value)} cls={cls} saved={load.value} />;
 }

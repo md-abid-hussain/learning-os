@@ -1,7 +1,6 @@
 import { Check, Globe } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { Reveal } from "@/components/fx";
 import { Button } from "@/components/ui/button";
 import { useTitle } from "@/lib/useTitle";
 import { BRIDGE_MESSAGES, BridgeError } from "./lib/bridge";
@@ -34,18 +33,18 @@ export function Component() {
   }, [id, navigate]);
 
   return (
-    <Reveal className="mx-auto flex max-w-[560px] flex-col gap-5 pt-10" aria-live="polite">
+    <div className="mx-auto flex max-w-[560px] flex-col gap-5 pt-10" aria-live="polite">
       <div className="flex size-12 items-center justify-center rounded-full bg-surface-2 text-ink-2">{state.phase === "done" ? <Check aria-hidden="true" className="size-6" /> : <Globe aria-hidden="true" className="size-6" />}</div>
-      {state.phase === "pulling" && <h1 className="font-serif text-h2">Getting your page from the extension…</h1>}
+      {state.phase === "pulling" && <h1 className="text-h1">Getting your page from the extension…</h1>}
       {state.phase === "done" && (
         <>
-          <h1 className="font-serif text-h2">{state.existed ? "Already in your Library" : "Added to your Library"}</h1>
+          <h1 className="text-h1">{state.existed ? "Already in your Library" : "Added to your Library"}</h1>
           <p className="text-body text-ink-2">“{state.title}” is read on this device. Opening the Library so you can ask about it.</p>
         </>
       )}
       {state.phase === "failed" && (
         <>
-          <h1 className="font-serif text-h2">That page did not come across</h1>
+          <h1 className="text-h1">That page did not come across</h1>
           <p role="alert" className="text-body text-ink-2">
             {state.message}
           </p>
@@ -57,6 +56,6 @@ export function Component() {
           </div>
         </>
       )}
-    </Reveal>
+    </div>
   );
 }

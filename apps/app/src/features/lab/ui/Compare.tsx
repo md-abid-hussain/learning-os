@@ -1,7 +1,6 @@
 import type { Task, Trace } from "@learning-os/kernel";
 import { useRef, useState } from "react";
 import { friendlyError } from "@/jobs/labels";
-import { ShimmerLines } from "@/components/fx";
 import { Button } from "@/components/ui/button";
 import { ResultChip } from "@/features/route";
 import { formatMs, reasonSentence } from "@/features/route/model";
@@ -70,7 +69,7 @@ export function Compare() {
         <label htmlFor="lab-prompt" className="text-small text-ink-2">
           Prompt
         </label>
-        <textarea id="lab-prompt" value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={3} className="resize-y rounded-card border border-line bg-surface p-4 text-body" />
+        <textarea id="lab-prompt" value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={3} className="resize-y rounded-[12px] border border-line bg-surface p-4 text-body" />
         <div className="flex gap-3">
           <Button onClick={() => void go()} disabled={running || !prompt.trim()}>
             Run both ways
@@ -87,10 +86,10 @@ export function Compare() {
         {(["device", "cloud"] as const).map((arm) => {
           const s = arms[arm];
           return (
-            <section key={arm} aria-label={arm === "device" ? "On this device" : "In the cloud"} className={cn("flex flex-col gap-3 rounded-card border p-5", arm === "device" ? "border-device/40" : "border-cloud/40")}>
-              <h2 className={cn("text-small font-medium uppercase tracking-wide", arm === "device" ? "text-device" : "text-cloud")}>{arm === "device" ? "On this device" : "In the cloud"}</h2>
+            <section key={arm} aria-label={arm === "device" ? "On this device" : "In the cloud"} className={cn("flex flex-col gap-3 rounded-[12px] border p-5", arm === "device" ? "border-device/40" : "border-cloud/40")}>
+              <h2 className={cn("text-h3", arm === "device" ? "text-device" : "text-cloud")}>{arm === "device" ? "On this device" : "In the cloud"}</h2>
               {s.status === "idle" && <p className="text-ink-2">Nothing run yet.</p>}
-              {s.status === "running" && !s.text && <ShimmerLines lines={3} />}
+              {s.status === "running" && !s.text && <p className="text-small text-ink-2">Writing…</p>}
               {s.text && <p className="whitespace-pre-wrap text-body leading-7">{s.text}</p>}
               {s.note && <p className="text-small text-ink-2">{s.note}</p>}
               {s.trace && (
@@ -105,7 +104,7 @@ export function Compare() {
       </div>
 
       {done.length > 0 && (
-        <div tabIndex={0} role="region" aria-label="Timings" className="overflow-x-auto rounded-card border border-line">
+        <div tabIndex={0} role="region" aria-label="Timings" className="overflow-x-auto rounded-[12px] border border-line">
           <table className="w-full min-w-[480px] text-left text-small">
             <thead>
               <tr className="bg-surface-2">
@@ -120,10 +119,10 @@ export function Compare() {
               {(["device", "cloud"] as const).flatMap((a) => (arms[a].trace ? [[a, arms[a].trace!] as const] : [])).map(([a, t]) => (
                 <tr key={a} className="border-t border-line">
                   <td className="px-4 py-2.5">{t.target === "device" ? "This device" : "Cloud"}</td>
-                  <td className="px-4 py-2.5 font-mono text-mono">{t.firstChunkMs === null ? "n/a" : formatMs(t.firstChunkMs)}</td>
-                  <td className="px-4 py-2.5 font-mono text-mono">{formatMs(t.latencyMs)}</td>
-                  <td className="px-4 py-2.5 font-mono text-mono">{tokensPerSecond(t)}</td>
-                  <td className="px-4 py-2.5 font-mono text-mono">
+                  <td className="px-4 py-2.5 tabular-nums">{t.firstChunkMs === null ? "n/a" : formatMs(t.firstChunkMs)}</td>
+                  <td className="px-4 py-2.5 tabular-nums">{formatMs(t.latencyMs)}</td>
+                  <td className="px-4 py-2.5 tabular-nums">{tokensPerSecond(t)}</td>
+                  <td className="px-4 py-2.5 tabular-nums">
                     {t.inTokensEst} in, {t.outTokensEst} out
                   </td>
                 </tr>

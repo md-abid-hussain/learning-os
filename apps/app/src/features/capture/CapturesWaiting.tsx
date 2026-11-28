@@ -40,7 +40,7 @@ export function CapturesWaiting() {
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-card border border-line bg-surface px-4 py-3" role="status">
+    <div className="flex flex-wrap items-center gap-3 rounded-[12px] border border-line bg-surface px-4 py-3" role="status">
       <Globe aria-hidden="true" className="size-5 text-ink-2" />
       <span className="text-body">
         {waiting.length} {waiting.length === 1 ? "capture" : "captures"} waiting

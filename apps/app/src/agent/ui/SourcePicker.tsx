@@ -2,7 +2,6 @@ import type { Proposal } from "@learning-os/schema";
 import { BookPlus, Check, ExternalLink } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { hostOf, isSearchRedirect } from "../refs";
 
@@ -34,19 +33,31 @@ export function SourcePicker({ proposals, onDecide }: { proposals: SourceProposa
   };
 
   return (
-    <fieldset className="flex flex-col gap-2 rounded-card border border-line bg-surface p-3">
+    <fieldset className="overflow-hidden rounded-[12px] border border-line bg-surface">
       <legend className="sr-only">Sources to add</legend>
-      <p className="flex items-center gap-2 text-small font-medium">
-        <BookPlus aria-hidden="true" className="size-4 text-cloud" />
-        {decided ? `${proposals.filter((p) => p.outcome === "approved" || p.outcome === "edited").length} of ${proposals.length} added` : `${proposals.length} sources found`}
-      </p>
-      <ul className="flex flex-col">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-4 py-2.5">
+        <p className="flex items-center gap-2 text-body font-medium">
+          <BookPlus aria-hidden="true" className="size-4 text-ink-2" />
+          {decided ? `${proposals.filter((p) => p.outcome === "approved" || p.outcome === "edited").length} of ${proposals.length} added` : `${proposals.length} sources found`}
+        </p>
+        {!decided && (
+          <div className="ml-auto flex items-center gap-1.5">
+            <button type="button" disabled={working} onClick={() => void apply(false)} className="h-8 rounded-[8px] px-3 text-small font-medium text-ink-2 hover:bg-surface-2 hover:text-ink disabled:opacity-50">
+              Dismiss
+            </button>
+            <button type="button" disabled={working || ticked.size === 0} onClick={() => void apply(true)} className="h-8 rounded-[8px] bg-ink px-3 text-small font-medium text-surface hover:bg-ink/90 disabled:opacity-50">
+              Add{ticked.size > 0 ? ` ${ticked.size}` : ""}
+            </button>
+          </div>
+        )}
+      </div>
+      <ul className="divide-y divide-line">
         {proposals.map((p) => {
           const done = p.outcome !== "pending";
           return (
-            <li key={p.id} className="flex items-start gap-2.5 rounded-md px-1 py-1.5 hover:bg-surface-2/60">
+            <li key={p.id} className="flex flex-wrap items-start gap-x-3 gap-y-1 px-4 py-2.5">
               {done ? (
-                <span className="mt-0.5 grid size-4 shrink-0 place-items-center">{p.outcome === "dismissed" ? null : <Check aria-label="Added" className="size-4 text-device" />}</span>
+                <span className="mt-0.5 grid size-4 shrink-0 place-items-center">{p.outcome === "dismissed" ? null : <Check aria-label="Added" className="size-4 text-success" />}</span>
               ) : (
                 <input
                   type="checkbox"
@@ -61,34 +72,24 @@ export function SourcePicker({ proposals, onDecide }: { proposals: SourceProposa
                   className="mt-0.5 size-4 shrink-0 accent-[var(--ink)]"
                 />
               )}
-              <div className={cn("min-w-0 flex-1", done && p.outcome === "dismissed" && "opacity-50")}>
-                <label htmlFor={`pick-${p.id}`} className="block text-small font-medium">
+              <div className={cn("min-w-0 flex-[1_1_220px]", done && p.outcome === "dismissed" && "opacity-50")}>
+                <label htmlFor={`pick-${p.id}`} className="block truncate text-body font-medium">
                   {p.title}
                 </label>
-                {p.why && <p className="text-caption text-ink-2">{p.why}</p>}
+                {p.why && <p className="truncate text-caption text-ink-2">{p.why}</p>}
               </div>
               {p.url ? (
-                <a href={p.url} target="_blank" rel="noreferrer noopener" aria-label={`Open ${p.title}`} className="inline-flex shrink-0 items-center gap-1 text-caption text-cloud hover:underline">
+                <a href={p.url} target="_blank" rel="noreferrer noopener" aria-label={`Open ${p.title}`} className="ml-auto inline-flex shrink-0 items-center gap-1 text-caption text-ink-2 hover:text-ink hover:underline">
                   {isSearchRedirect(p.url) ? "Open" : hostOf(p.url)}
                   <ExternalLink aria-hidden="true" className="size-3" />
                 </a>
               ) : (
-                <span className="shrink-0 text-caption text-ink-2">Web search</span>
+                <span className="ml-auto shrink-0 text-caption text-ink-2">Web search</span>
               )}
             </li>
           );
         })}
       </ul>
-      {!decided && (
-        <div className="flex items-center gap-2">
-          <Button size="sm" disabled={working || ticked.size === 0} onClick={() => void apply(true)}>
-            Add {ticked.size > 0 ? `(${ticked.size})` : ""}
-          </Button>
-          <Button size="sm" variant="ghost" disabled={working} onClick={() => void apply(false)}>
-            Dismiss
-          </Button>
-        </div>
-      )}
     </fieldset>
   );
 }

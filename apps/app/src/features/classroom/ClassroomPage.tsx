@@ -2,7 +2,6 @@ import { GraduationCap, Plus } from "lucide-react";
 import { useId, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { toast } from "sonner";
-import { Reveal } from "@/components/fx";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -33,10 +32,10 @@ const field = "h-10 min-w-0 flex-1 rounded-control border border-line bg-surface
 
 function Gate({ children }: { children: React.ReactNode }) {
   return (
-    <Reveal className="flex max-w-[640px] flex-col gap-3 pt-6">
-      <h1 className="font-serif text-h2">Classroom</h1>
+    <div className="flex max-w-[640px] flex-col gap-3 pt-6">
+      <h1 className="text-h1">Classroom</h1>
       {children}
-    </Reveal>
+    </div>
   );
 }
 
@@ -133,7 +132,7 @@ function ClassBody({ cls, onLeft }: { cls: ClassView; onLeft(): void }) {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="font-serif text-h3">{membership.name}</h2>
+        <h2 className="text-h3">{membership.name}</h2>
         <Chip tone="outline">{ROLE_WORD[membership.role]}</Chip>
       </div>
       <PolicyNotice classId={membership.id} />
@@ -184,7 +183,7 @@ export function Component() {
   const [params, setParams] = useSearchParams();
 
   if (auth.status === "unconfigured") return <Gate><p className="text-body text-ink-2">Classes need an account, and accounts are not set up in this build.</p></Gate>;
-  if (auth.status !== "ready") return <Gate><div className="h-24 animate-pulse rounded-card bg-surface-2" aria-hidden /></Gate>;
+  if (auth.status !== "ready") return <Gate><div className="h-24 animate-pulse rounded-[12px] bg-surface-2" aria-hidden /></Gate>;
   if (auth.isGuest) {
     return (
       <Gate>
@@ -202,12 +201,12 @@ export function Component() {
   const select = (id: string) => setParams({ c: id }, { replace: true });
 
   return (
-    <div className="touch-44 flex flex-col gap-6">
-      <Reveal as="header" className="flex flex-col gap-2">
-        <h1 className="font-serif text-h2">Classroom</h1>
+    <div className="flex flex-col gap-6">
+      <header className="flex flex-col gap-2">
+        <h1 className="text-h1">Classroom</h1>
         <p className="text-body text-ink-2">{current && !isStaff(current.role) ? "Your units and tests from your teacher." : "Share a course as a class, hand out units and tests, and see how everyone is doing."}</p>
-      </Reveal>
-      {status === "loading" && <div className="h-24 animate-pulse rounded-card bg-surface-2" aria-hidden />}
+      </header>
+      {status === "loading" && <div className="h-24 animate-pulse rounded-[12px] bg-surface-2" aria-hidden />}
       {status === "error" && (
         <p className="text-small text-ink-2">
           Your classes couldn't be read. Try again when you're online.{" "}
@@ -224,7 +223,7 @@ export function Component() {
         </div>
       )}
       {status === "ready" && classes.length === 0 && (
-        <div className="flex flex-col items-start gap-2 rounded-card border border-line bg-surface p-5">
+        <div className="flex flex-col items-start gap-2 rounded-[12px] border border-line bg-surface p-5">
           <GraduationCap className="size-6 text-ink-2" aria-hidden />
           <p className="text-body font-medium">No classes yet</p>
           <p className="text-small text-ink-2">Start one below, or join with a link your teacher sent.</p>
@@ -235,7 +234,7 @@ export function Component() {
           <ClassBody key={current.id} cls={{ db, person, membership: current }} onLeft={reload} />
         </div>
       )}
-      <details className="group max-w-[560px] rounded-card border border-line bg-surface" open={classes.length === 0 && status === "ready"}>
+      <details className="group max-w-[560px] rounded-[12px] border border-line bg-surface" open={classes.length === 0 && status === "ready"}>
         <summary className={SUMMARY}>
           Start or join a class
           <SummaryChevron />

@@ -10,7 +10,11 @@ import { toast } from "sonner";
 import { ClassPolicySync } from "@/features/classroom/lib/ClassPolicySync";
 import { useSyncOnStudyExit } from "@/sync/useSyncOnStudyExit";
 import { PhoneBar } from "./PhoneBar";
-import { Rail } from "./Rail";
+import { useLocation } from "react-router";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { TourHost } from "@/components/tour";
+import { setDrawerOpen, useDrawerOpen } from "./drawer";
+import { Rail, SidebarNav } from "./Rail";
 import { TopBar } from "./TopBar";
 import { isOmnibarShortcut, openOmnibar } from "./omnibar";
 
@@ -38,7 +42,7 @@ export function Shell() {
   }, []);
 
   return (
-    <div className="flex min-h-dvh bg-paper text-ink">
+    <div className="flex h-dvh overflow-hidden bg-paper text-ink">
       <ClassPolicySync />
       <a
         href="#main"
@@ -47,17 +51,44 @@ export function Shell() {
         Skip to content
       </a>
       <Rail />
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-surface min-[1100px]:my-2 min-[1100px]:mr-2 min-[1100px]:rounded-[12px] min-[1100px]:border min-[1100px]:border-line">
         <TopBar />
-        <main id="main" tabIndex={-1} className="flex-1 px-4 pb-[calc(76px+2rem)] pt-6 outline-none sm:px-8 sm:pb-12 sm:pt-10">
-          <div className="mx-auto w-full max-w-[1200px]">
+        <main id="main" tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(76px+2rem)] pt-6 outline-none sm:px-8 sm:pb-12 sm:pt-8">
+          <div className="mx-auto w-full max-w-[1120px]">
             <Outlet />
           </div>
         </main>
       </div>
+      <NavDrawer />
+      <TourHost />
       <PhoneBar />
       <OmnibarOverlay />
       <Toaster />
     </div>
+  );
+}
+
+/** Below 1100 px the sidebar is a drawer with labels (design-approved.md §3). It closes on navigation and when the window grows past 1100 px. */
+function NavDrawer() {
+  const open = useDrawerOpen();
+  const { pathname } = useLocation();
+  useEffect(() => setDrawerOpen(false), [pathname]);
+  useEffect(() => {
+    const wide = matchMedia("(min-width: 1100px)");
+    const close = () => {
+      if (wide.matches) setDrawerOpen(false);
+    };
+    wide.addEventListener("change", close);
+    return () => wide.removeEventListener("change", close);
+  }, []);
+  return (
+    <Sheet open={open} onOpenChange={setDrawerOpen}>
+      <SheetContent side="left" hideClose aria-describedby={undefined} className="w-[248px] gap-0 bg-paper p-0">
+        <SheetTitle className="sr-only">Menu</SheetTitle>
+        <nav aria-label="Main" className="h-full">
+          <SidebarNav onNavigate={() => setDrawerOpen(false)} onClose={() => setDrawerOpen(false)} />
+        </nav>
+      </SheetContent>
+    </Sheet>
   );
 }
