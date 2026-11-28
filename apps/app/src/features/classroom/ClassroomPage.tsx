@@ -28,7 +28,7 @@ export interface ClassView {
   membership: Membership;
 }
 
-const field = "h-10 min-w-0 flex-1 rounded-control border border-line bg-surface px-3 text-small text-ink";
+const field = "h-8 min-w-0 flex-1 rounded-[8px] border border-line bg-surface px-2.5 text-small text-ink";
 
 function Gate({ children }: { children: React.ReactNode }) {
   return (
@@ -109,7 +109,7 @@ function ClassBody({ cls, onLeft }: { cls: ClassView; onLeft(): void }) {
   const tabBase = useId();
   const [params, setParams] = useSearchParams();
   const sections = SECTIONS.filter((o) => o.id !== "policy" || membership.role === "owner" || membership.role === "admin");
-  const section = sections.find((o) => o.id === params.get("s"))?.id ?? "units";
+  const section = sections.find((o) => o.id === params.get("s"))?.id ?? "tests";
   const choose = (id: Section) =>
     setParams(
       (p) => {
@@ -130,15 +130,17 @@ function ClassBody({ cls, onLeft }: { cls: ClassView; onLeft(): void }) {
     }
   }
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className="text-h3">{membership.name}</h2>
-        <Chip tone="outline">{ROLE_WORD[membership.role]}</Chip>
+    <section aria-labelledby="class-h" className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 id="class-h" className="text-h2">{membership.name}</h2>
+          <Chip tone="outline">{ROLE_WORD[membership.role]}</Chip>
+        </div>
+        {isStaff(membership.role) && <SectionToggle label="Class sections" options={sections} value={section} onChange={choose} idBase={tabBase} />}
       </div>
       <PolicyNotice classId={membership.id} />
       {isStaff(membership.role) ? (
         <>
-          <SectionToggle label="Class sections" options={sections} value={section} onChange={choose} idBase={tabBase} />
           <div role="tabpanel" id={panelId(tabBase)} aria-labelledby={tabId(tabBase, section)} className="flex flex-col gap-6">
             {section === "units" && <AssignPanel cls={cls} />}
             {section === "tests" && <TestsPanel cls={cls} />}
@@ -170,7 +172,7 @@ function ClassBody({ cls, onLeft }: { cls: ClassView; onLeft(): void }) {
           />
         </div>
       )}
-    </div>
+    </section>
   );
 }
 
@@ -201,10 +203,10 @@ export function Component() {
   const select = (id: string) => setParams({ c: id }, { replace: true });
 
   return (
-    <div className="flex flex-col gap-6">
-      <header className="flex flex-col gap-2">
+    <div className="mx-auto flex w-full max-w-[920px] flex-col gap-5">
+      <header className="flex flex-col gap-1">
         <h1 className="text-h1">Classroom</h1>
-        <p className="text-body text-ink-2">{current && !isStaff(current.role) ? "Your units and tests from your teacher." : "Share a course as a class, hand out units and tests, and see how everyone is doing."}</p>
+        <p className="text-small text-ink-2">{current && !isStaff(current.role) ? "Your units and tests from your teacher." : "Share a course as a class, hand out units and tests, and see how everyone is doing."}</p>
       </header>
       {status === "loading" && <div className="h-24 animate-pulse rounded-[12px] bg-surface-2" aria-hidden />}
       {status === "error" && (
@@ -214,16 +216,16 @@ export function Component() {
         </p>
       )}
       {classes.length > 0 && (
-        <div role="tablist" aria-label="Your classes" className="flex flex-wrap gap-1.5">
+        <div role="tablist" aria-label="Your classes" className="flex flex-wrap gap-1">
           {classes.map((c) => (
-            <button key={c.id} id={`class-tab-${c.id}`} type="button" role="tab" aria-selected={current?.id === c.id} aria-controls="class-panel" tabIndex={current?.id === c.id ? 0 : -1} onClick={() => select(c.id)} className={cn("h-10 rounded-full px-4 text-small font-medium transition-colors", current?.id === c.id ? "bg-ink text-paper" : "border border-line hover:bg-surface-2")}>
+            <button key={c.id} id={`class-tab-${c.id}`} type="button" role="tab" aria-selected={current?.id === c.id} aria-controls="class-panel" tabIndex={current?.id === c.id ? 0 : -1} onClick={() => select(c.id)} className={cn("h-7 whitespace-nowrap rounded-[7px] px-2.5 text-small font-medium transition-colors", current?.id === c.id ? "bg-surface-2 text-ink" : "text-ink-2 hover:bg-surface-2 hover:text-ink")}>
               {c.name}
             </button>
           ))}
         </div>
       )}
       {status === "ready" && classes.length === 0 && (
-        <div className="flex flex-col items-start gap-2 rounded-[12px] border border-line bg-surface p-5">
+        <div className="flex flex-col items-start gap-2 rounded-[12px] border border-line p-5">
           <GraduationCap className="size-6 text-ink-2" aria-hidden />
           <p className="text-body font-medium">No classes yet</p>
           <p className="text-small text-ink-2">Start one below, or join with a link your teacher sent.</p>
@@ -234,7 +236,7 @@ export function Component() {
           <ClassBody key={current.id} cls={{ db, person, membership: current }} onLeft={reload} />
         </div>
       )}
-      <details className="group max-w-[560px] rounded-[12px] border border-line bg-surface" open={classes.length === 0 && status === "ready"}>
+      <details className="group max-w-[560px] rounded-[12px] border border-line" open={classes.length === 0 && status === "ready"}>
         <summary className={SUMMARY}>
           Start or join a class
           <SummaryChevron />
