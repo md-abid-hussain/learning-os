@@ -1,11 +1,11 @@
 import { KernelError, StructuredOutputError, type StayReason, type Trace } from "@learning-os/kernel";
 import { LEVEL_NAMES, masteryOf } from "@learning-os/learner-model";
-import { ArrowLeft, CircleCheck, CircleX, Cloud, Keyboard, Mic, PenLine, TriangleAlert } from "lucide-react";
+import { ArrowLeft, ChevronRight, CircleCheck, CircleX, Cloud, TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Link, useParams } from "react-router";
-import { Reveal } from "@/components/fx";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
+import { Segmented } from "@/components/ui/segmented";
 import { ResultChip } from "@/features/route";
 import { MicButton } from "@/features/voice/MicButton";
 import { insertDictated, vocabularyOf } from "@/features/voice/lib/dictation";
@@ -25,9 +25,9 @@ import { InkAnswer } from "./ui/InkAnswer";
 import { MasteryMeter } from "./ui/MasteryMeter";
 
 const MODES = [
-  { value: "type", label: "Type", icon: Keyboard },
-  { value: "write", label: "Write", icon: PenLine },
-  { value: "speak", label: "Speak", icon: Mic },
+  { value: "type", label: "Type" },
+  { value: "write", label: "Write" },
+  { value: "speak", label: "Speak" },
 ] as const;
 type Mode = (typeof MODES)[number]["value"];
 
@@ -65,7 +65,7 @@ function useAfter(on: boolean, ms: number): boolean {
   return late;
 }
 
-const card = "rounded-card border border-line bg-surface p-4 shadow-card";
+const card = "rounded-[12px] border border-line px-4 py-3";
 
 /**
  * Teach-back: the learner explains a concept in their own words (typed, spoken, or written by hand and read back), and the
@@ -266,34 +266,30 @@ function TeachBackScreen({ conceptId }: { conceptId: string }) {
   }, [progress]);
 
   return (
-    <div className="touch-44 flex max-w-[720px] flex-col gap-5">
-      <Reveal as="header" className="flex flex-col gap-1.5">
-        <Link to={back} className="inline-flex items-center gap-1.5 text-small text-ink-2 hover:text-ink">
-          <ArrowLeft aria-hidden="true" className="size-4" /> {concept.title}
+    <div className="mx-auto flex w-full max-w-[720px] flex-col gap-5">
+      <header className="flex flex-col gap-1.5">
+        <Link to={back} className="inline-flex h-6 items-center gap-1.5 self-start whitespace-nowrap text-small text-ink-2 hover:text-ink">
+          <ArrowLeft aria-hidden="true" strokeWidth={1.75} className="size-4" /> {concept.title}
         </Link>
-        <p className="text-caption uppercase tracking-[0.08em] text-ink-2">Teach it back</p>
-        <h1 tabIndex={-1} className="font-serif text-h3 outline-none">
-          Explain {concept.title} to a friend who missed the lecture
+        <h1 tabIndex={-1} className="text-h1 font-semibold tracking-[-0.02em] outline-none">
+          Teach it back
         </h1>
-        <p className="text-small text-ink-2">Your own words. It is checked against the unit&apos;s key points, for ideas only, not style.</p>
-      </Reveal>
+        <p className="text-small text-ink-2">Explain {concept.title} to a friend who missed the lecture, in your own words. It is checked against the unit&apos;s key points, for ideas, not style.</p>
+      </header>
 
       {stage.name === "answering" && (
         <section aria-label="Your explanation" className="flex flex-col gap-3">
-          <div role="radiogroup" aria-label="Answer with" className="flex gap-1.5">
-            {MODES.map(({ value, label, icon: Icon }) => (
-              <button
-                key={value}
-                type="button"
-                role="radio"
-                aria-checked={mode === value}
-                onClick={() => { if (value === "write") touch(); setMode(value); }}
-                className={cn("inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-small font-medium transition-colors", mode === value ? "border-device bg-device-soft text-device" : "border-line hover:bg-surface-2")}
-              >
-                <Icon aria-hidden="true" className="size-3.5" /> {label}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            size="sm"
+            label="Answer with"
+            options={MODES}
+            value={mode}
+            onChange={(value) => {
+              if (value === "write") touch();
+              setMode(value);
+            }}
+            className="self-start"
+          />
           {mode === "write" ? (
             <InkAnswer
               storageKey={inkKey(packId, concept.id)}
@@ -321,10 +317,10 @@ function TeachBackScreen({ conceptId }: { conceptId: string }) {
                   setText(event.target.value);
                   setVia((now) => (now === "spoken" ? now : "typed"));
                 }}
-                className="w-full resize-y rounded-control border border-line bg-paper p-3 text-small outline-none focus-visible:border-cloud"
+                className="w-full resize-y rounded-[10px] border border-line bg-paper px-3 py-2.5 text-body"
               />
-              <div className="flex flex-wrap items-center gap-3">
-                <Button type="button" size="sm" disabled={tooShort(text)} onClick={() => void check(text, via)}>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button type="button" disabled={tooShort(text)} onClick={() => void check(text, via)}>
                   Check
                 </Button>
                 {(mode === "speak" || mode === "type") && (
@@ -379,7 +375,7 @@ function TeachBackScreen({ conceptId }: { conceptId: string }) {
       )}
 
       {stage.name === "failed" && (
-        <div role="alert" className="flex flex-wrap items-center gap-2 rounded-card border border-line bg-offline-soft p-3 text-small">
+        <div role="alert" className="flex flex-wrap items-center gap-2 rounded-[12px] border border-line bg-warn-soft px-4 py-3 text-small">
           <TriangleAlert aria-hidden="true" className="size-4 text-warn" />
           <span className="min-w-0 flex-1">{stage.unreadable ? "The check came back in a form that could not be read, twice. Your explanation is saved. Trying again often works." : "That did not work. Your explanation is saved."}</span>
           <Button type="button" size="sm" variant="outline" onClick={() => void check(text, via)}>
@@ -390,25 +386,25 @@ function TeachBackScreen({ conceptId }: { conceptId: string }) {
 
       {stage.name === "checked" && (
         <>
-          <section aria-labelledby="your-explanation" className={cn(card, "flex flex-col gap-2")}>
-            <h2 id="your-explanation" className="font-serif text-h3">
+          <section aria-labelledby="your-explanation" className="flex flex-col gap-2 rounded-[12px] border border-line px-4 pt-3.5 pb-2.5">
+            <h2 id="your-explanation" className="text-h3 font-semibold">
               Your explanation
             </h2>
-            <p className="whitespace-pre-wrap text-small leading-6">{text}</p>
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="whitespace-pre-wrap text-body leading-[22px]">{text}</p>
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
               <p className="text-caption text-ink-2">{VIA_LABEL[via]}</p>
-              <button type="button" onClick={edit} className="min-h-9 text-caption text-ink-2 underline underline-offset-4 hover:text-ink">
+              <Button type="button" variant="ghost" size="sm" onClick={edit} className="text-ink-2">
                 Edit
-              </button>
+              </Button>
             </div>
           </section>
 
           <section aria-labelledby="what-you-covered" className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 id="what-you-covered" ref={headingRef} tabIndex={-1} className="inline-flex items-center gap-2 font-serif text-h3 outline-none">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+              <h2 id="what-you-covered" ref={headingRef} tabIndex={-1} className="inline-flex items-center gap-2 text-h3 font-semibold outline-none">
                 {stage.result.allCovered ? (
                   <>
-                    <CircleCheck aria-hidden="true" className="size-5 text-success" /> You covered all {stage.result.total} key points
+                    <CircleCheck aria-hidden="true" strokeWidth={1.75} className="size-4 text-success" /> You covered all {stage.result.total} key points
                   </>
                 ) : (
                   "What you covered"
@@ -417,28 +413,38 @@ function TeachBackScreen({ conceptId }: { conceptId: string }) {
               <ResultChip trace={stage.trace} />
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
-              <MasteryMeter level={level} />
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-small text-ink-2">
+              <MasteryMeter level={level} size="sm" className="w-auto" />
+              <span className="whitespace-nowrap">
+                {stage.result.covered} of {stage.result.total} key points covered
+              </span>
               {moved && (
-                <span className="text-small">
+                <span className="text-ink">
                   {concept.title} moves up to {LEVEL_NAMES[level]}.
                 </span>
               )}
             </div>
 
-            <ul className="flex flex-col gap-2">
+            <ul className="overflow-hidden rounded-[12px] border border-line">
               {stage.result.points.map((p) => (
-                <li key={p.n} className={cn(card, "flex items-start gap-3 p-3")}>
-                  {p.status === "covered" ? <CircleCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-success" /> : <CircleX aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-danger" />}
-                  <div className="min-w-0 flex flex-col gap-1">
-                    <p className="text-small font-medium">{p.status === "covered" ? p.point : `Key point ${p.n}`}</p>
-                    <p className="text-small">
-                      <span className="font-medium">{p.status === "covered" ? "Covered" : p.status === "wrong" ? "Not quite" : "Missed"}.</span> {p.status === "covered" && /^covered\.?$/i.test(p.reason) ? "" : p.reason}
+                <li key={p.n} className="flex items-start gap-3 px-4 py-3 [&+&]:border-t [&+&]:border-line">
+                  {p.status === "covered" ? (
+                    <CircleCheck aria-hidden="true" strokeWidth={1.75} className="mt-0.5 size-4 shrink-0 text-success" />
+                  ) : (
+                    <CircleX aria-hidden="true" strokeWidth={1.75} className="mt-0.5 size-4 shrink-0 text-warn" />
+                  )}
+                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <p className="text-body font-medium">{p.status === "covered" ? p.point : `Key point ${p.n}`}</p>
+                    <p className="text-small leading-[19px]">
+                      <span className={cn("font-semibold", p.status === "covered" ? "text-success" : "text-warn")}>{p.status === "covered" ? "Covered" : p.status === "wrong" ? "Not quite" : "Missed"}.</span> {p.status === "covered" && /^covered\.?$/i.test(p.reason) ? "" : p.reason}
                     </p>
                     {p.status !== "covered" && (
-                      <details className="text-caption text-ink-2">
-                        <summary className="min-h-8 cursor-pointer">Show this key point</summary>
-                        <p className="mt-1 text-small text-ink">{p.point}</p>
+                      <details className="group mt-1">
+                        <summary className="flex h-6 w-fit cursor-pointer list-none items-center gap-1 text-caption font-medium text-ink-2 [&::-webkit-details-marker]:hidden">
+                          <ChevronRight aria-hidden="true" strokeWidth={1.75} className="size-3.5 group-open:rotate-90" />
+                          Show this key point
+                        </summary>
+                        <p className="mt-1 ml-[18px] text-small leading-[19px]">{p.point}</p>
                       </details>
                     )}
                   </div>
@@ -447,7 +453,7 @@ function TeachBackScreen({ conceptId }: { conceptId: string }) {
             </ul>
 
             {stage.result.lowConfidence && (
-              <div className="flex flex-col gap-2 rounded-card border border-line bg-offline-soft p-3 text-small">
+              <div className="flex flex-col gap-2 rounded-[12px] border border-line bg-warn-soft px-4 py-3 text-small">
                 <p className="flex items-start gap-2">
                   <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-warn" />
                   The {stage.trace.target === "device" ? "device" : "check"} was not sure about this one.
@@ -464,16 +470,15 @@ function TeachBackScreen({ conceptId }: { conceptId: string }) {
             )}
 
             {question !== "skipped" && (
-              <section aria-labelledby="one-question" className="flex flex-col gap-2 rounded-card bg-surface-2 p-4">
-                <h3 id="one-question" className="font-serif text-h3">
+              <section aria-labelledby="one-question" className="flex flex-col gap-1.5 rounded-[12px] bg-surface-2 px-4 py-3.5">
+                <h3 id="one-question" className="text-h3 font-semibold">
                   One question for you
                 </h3>
-                <p className="text-small">{stage.result.followUp}</p>
+                <p className="text-body leading-[21px]">{stage.result.followUp}</p>
                 {question === "answering" && <p className="text-caption text-ink-2">Add your answer to your explanation, then check again.</p>}
-                <div className="flex flex-wrap gap-2">
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
                   <Button
                     type="button"
-                    size="sm"
                     onClick={() => {
                       setQuestion("answering");
                       edit();
@@ -481,7 +486,7 @@ function TeachBackScreen({ conceptId }: { conceptId: string }) {
                   >
                     Answer it
                   </Button>
-                  <Button type="button" size="sm" variant="ghost" onClick={() => setQuestion("skipped")}>
+                  <Button type="button" variant="ghost" className="text-ink-2" onClick={() => setQuestion("skipped")}>
                     Skip
                   </Button>
                 </div>
@@ -491,8 +496,8 @@ function TeachBackScreen({ conceptId }: { conceptId: string }) {
         </>
       )}
 
-      <footer className="border-t border-line pt-4">
-        <Button asChild variant="ghost" size="sm" className="h-auto min-h-8 max-w-full whitespace-normal py-1 text-left">
+      <footer className="flex border-t border-line pt-3.5">
+        <Button asChild variant="ghost" className="h-auto min-h-8 max-w-full whitespace-normal py-1 pl-1.5 text-left text-ink-2">
           <Link to={back}>
             <ArrowLeft aria-hidden="true" className="size-4" /> Back to {concept.title}
           </Link>
