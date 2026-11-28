@@ -41,6 +41,17 @@ describe("saved passages into Notes", () => {
     await db.delete();
   });
 
+  it("one passage that cannot be stored does not stop the rest, and is not acked", async () => {
+    const db = new LearningOsDB("saved-skip-test");
+    const acked: string[] = [];
+    // Within the reply's limit, but over one synced record once every quote is escaped.
+    const heavy = { ...item(4), body: '"'.repeat(20_000) };
+    expect(await importSaved([heavy, item(5)], db, async (id) => void acked.push(id), 1)).toBe(1);
+    expect(acked).toEqual([item(5).id]);
+    expect(await db.notes.count()).toBe(1);
+    await db.delete();
+  });
+
   it("gives note ids the note schema accepts, the same for the same passage", () => {
     expect(noteIdForSaved("0b5c-9e2a-4f")).toMatch(/^[A-Za-z0-9_-]{1,64}$/);
     expect(noteIdForSaved("a-b")).toBe(noteIdForSaved("a-b"));

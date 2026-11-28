@@ -8,7 +8,7 @@ export function usePullSavedPassages(): void {
     let live = true;
     void pullSavedOnce().then((added) => {
       if (live && added > 0) toast(added === 1 ? "A passage you saved in the extension is in Notes." : `${added} passages you saved in the extension are in Notes.`);
-    });
+    }).catch(() => undefined);
     return () => {
       live = false;
     };

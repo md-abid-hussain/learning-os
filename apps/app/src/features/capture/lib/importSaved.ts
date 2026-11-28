@@ -12,7 +12,12 @@ export async function importSaved(items: readonly SavedItem[], database: Learnin
   for (const item of items) {
     const id = noteIdForSaved(item.id);
     if (id.length <= 2) continue;
-    if (await addNoteOnce(id, { source: "typed", text: item.body }, database, now)) added++;
+    try {
+      if (await addNoteOnce(id, { source: "typed", text: item.body }, database, now)) added++;
+    } catch {
+      // This one could not be stored (too long once escaped, storage full): leave it unacknowledged and go on with the rest.
+      continue;
+    }
     await ack(item.id);
   }
   return added;
