@@ -110,6 +110,43 @@ describe("runStudyAgent", () => {
     expect(runTask).toHaveBeenCalledTimes(1);
   });
 
+  it("carries on when a page cannot be read, with the failed step shown", async () => {
+    runTask.mockResolvedValue({ status: "done", text: "COULD NOT READ", trace: {}, usage: {} });
+    const { kernel, adapter } = kernelWith([{ functionCalls: [call("read_url", { url: "https://example.org/private" })] }, "I could not open that page; here is what I know."]);
+    const answer = await runStudyAgent({ question: "summarise https://example.org/private", surface: "library", scope: { web: "auto" }, kernel });
+    expect(answer.status).toBe("done");
+    expect(answer.steps[0]).toMatchObject({ tool: "read_url", outcome: "error" });
+    expect(JSON.stringify(adapter.calls[1]!.parts)).toContain("could not be read");
+  });
+
+  it("asks the tools model once more when the fast model refuses the search tool", async () => {
+    runTask.mockRejectedValueOnce(Object.assign(new Error("Search grounding is not supported for this model"), { status: 400 })).mockResolvedValueOnce({ status: "done", text: "found", groundingSources: [], trace: {}, usage: {} });
+    const { kernel } = kernelWith([{ functionCalls: [call("web_search", { query: "x" })] }, "ok"]);
+    await runStudyAgent({ question: "q", surface: "library", scope: { web: "auto" }, kernel });
+    expect(runTask).toHaveBeenCalledTimes(2);
+    expect(runTask.mock.calls[0]![0]).toMatchObject({ cloudTier: "fast" });
+    expect(runTask.mock.calls[1]![0].cloudTier).toBeUndefined();
+  });
+
+  it("tells the model about bad arguments and lets it go on", async () => {
+    const { kernel, adapter } = kernelWith([{ functionCalls: [call("search_library", {})] }, "Answer anyway."]);
+    const answer = await runStudyAgent({ question: "q", surface: "library", scope: { web: "off" }, kernel });
+    expect(answer).toMatchObject({ status: "done", text: "Answer anyway." });
+    expect(answer.steps[0]).toMatchObject({ tool: "search_library", outcome: "error" });
+    expect(JSON.stringify(adapter.calls[1]!.parts)).toContain("Invalid arguments");
+  });
+
+  it("stops when the learner presses Stop mid-run", async () => {
+    const stop = new AbortController();
+    runTask.mockImplementation(async () => {
+      stop.abort();
+      throw Object.assign(new Error("aborted"), { name: "AbortError" });
+    });
+    const { kernel } = kernelWith([{ functionCalls: [call("web_search", { query: "x" })] }, "never"]);
+    const answer = await runStudyAgent({ question: "q", surface: "library", scope: { web: "auto" }, kernel, signal: stop.signal });
+    expect(answer.status).toBe("stopped");
+  });
+
   it("offers no web tools when the web is off", async () => {
     const { kernel, adapter } = kernelWith(["ok"]);
     await runStudyAgent({ question: "q", surface: "tutor", scope: { web: "off" }, kernel });
