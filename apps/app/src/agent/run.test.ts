@@ -56,6 +56,29 @@ describe("runStudyAgent", () => {
     expect(adapter.calls[0]!.system).toContain(new Date().toDateString());
   });
 
+  it("gives the Tutor's agent the course outline, and turns a general-knowledge mark into a flag (MD-511)", async () => {
+    const { kernel, adapter } = kernelWith(["[GENERAL]\nThe course covers how to plan testing: the testing pyramid first."]);
+    const events: LiveEvent[] = [];
+    const answer = await runStudyAgent({
+      question: "so what this course is about?",
+      surface: "tutor",
+      scope: { courseId: "c-qa", web: "off" },
+      kernel,
+      courseTitle: "QA",
+      outline: "Course: QA (1 unit).\n1. Testing basics: Black-box testing",
+      onEvent: (e) => events.push(e),
+    });
+    expect(adapter.calls[0]!.system).toContain("COURSE OUTLINE\nCourse: QA (1 unit).\n1. Testing basics: Black-box testing");
+    expect(adapter.calls[0]!.system).toContain("answer from the COURSE OUTLINE below");
+    expect(answer).toMatchObject({ status: "done", general: true, text: "The course covers how to plan testing: the testing pyramid first." });
+    expect(events.some((e) => e.type === "text" && e.text.includes("[GENERAL]"))).toBe(false);
+    // Without an outline, the line about it is left out.
+    const plain = kernelWith(["Plain answer."]);
+    const second = await runStudyAgent({ question: "hi", surface: "library", scope: { web: "off" }, kernel: plain.kernel });
+    expect(plain.adapter.calls[0]!.system).not.toContain("COURSE OUTLINE");
+    expect(second.general).toBe(false);
+  });
+
   it("stops at a proposal and returns it as a card", async () => {
     const { kernel, adapter } = kernelWith([{ text: "Here is a draft.", functionCalls: [call("propose_note", { title: "CPU scheduling", markdown: "Round robin gives each process a slice." })] }, "never"]);
     const answer = await runStudyAgent({ question: "make me a note on CPU scheduling", surface: "notes", scope: { web: "off" }, kernel });

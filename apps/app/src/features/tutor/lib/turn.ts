@@ -4,6 +4,7 @@ import { z } from "zod";
 import { lightSchema } from "@/features/course/lib/syllabus";
 import { isEnglish } from "@/kernel/tutor/tutorTasks";
 import { languageName } from "@/lib/language";
+import { GENERAL_RULE } from "@/agent/general";
 import type { Sent } from "@/features/library/lib/ask";
 
 export const MODE_INFO: Record<TutorMode, { label: string; hint: string; instruction: string }> = {
@@ -40,13 +41,16 @@ export const MODE_INFO: Record<TutorMode, { label: string; hint: string; instruc
 
 const BASE = `You are the tutor for one student's course inside Learning OS. Use the PASSAGES as your source of truth.
 Cite what you take from a passage like [P2] right after the claim. Never cite a label that is not listed. Never invent facts or sources.
-If the passages do not cover the question, say so in one sentence, then help from general knowledge and say that you are doing that.
+Questions about the course itself (what it covers, its units and concepts, what comes next) are answered from the COURSE OUTLINE.
+${GENERAL_RULE}
 Write plain sentences, short paragraphs, no headings.`;
 
 export interface TurnInput {
   mode: TutorMode;
   question: string;
   courseTitle: string | null;
+  /** The course's title, units and concepts (see `courseOutline`), sized for where the turn runs. */
+  outline?: string;
   sent: readonly Sent[];
   /** Earlier turns, oldest first. A device turn carries the last two exchanges, a cloud turn up to eight. */
   history: readonly { role: "user" | "tutor"; text: string }[];
@@ -76,7 +80,7 @@ export function buildTurnTask(input: TurnInput): Task {
     system: `${BASE}${input.language && !isEnglish(input.language) ? `\nWrite your whole answer in ${languageName(input.language)}, the language of the course.` : ""}\n${MODE_INFO[input.mode].instruction}${input.web ? "\nThe web switch is on: you may use Google Search, and say when a claim comes from the web." : ""}\nCourse: ${input.courseTitle ?? "everything the student has added"}.${weak}`,
     scope: { tokens, kind: input.sent.length > 24 ? "whole" : "passages" },
     scopeTrace: { passageIds: input.sent.map((s) => s.passage.id), sourceIds: [...new Set(input.sent.map((s) => s.source.id))], tokens, kind: input.sent.length > 24 ? "whole" : "passages" },
-    parts: [{ type: "text", text: `PASSAGES\n${passages || "(none matched)"}\n\n${input.summary ? `EARLIER IN THIS CONVERSATION (summary)\n${input.summary.slice(0, 1200)}\n\n` : ""}${history ? `CONVERSATION SO FAR\n${history}\n\n` : ""}STUDENT\n${input.question}${input.sent.length > 0 ? "\n\n(Cite the passages you use as [P1], [P2], right after each claim.)" : ""}` }],
+    parts: [{ type: "text", text: `${input.outline ? `COURSE OUTLINE\n${input.outline}\n\n` : ""}PASSAGES\n${passages || "(none matched)"}\n\n${input.summary ? `EARLIER IN THIS CONVERSATION (summary)\n${input.summary.slice(0, 1200)}\n\n` : ""}${history ? `CONVERSATION SO FAR\n${history}\n\n` : ""}STUDENT\n${input.question}${input.sent.length > 0 ? "\n\n(Cite the passages you use as [P1], [P2], right after each claim.)" : ""}` }],
   };
 }
 

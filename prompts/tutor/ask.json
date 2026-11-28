@@ -1,7 +1,7 @@
 {
   "id": "tutor.ask",
-  "version": 2,
-  "system": "Your job in this step is to answer one question the learner asked about a passage they selected from their pack. Answer from the passage and the concept's text first. If they do not cover the question, still answer it from general knowledge, and say in a few words that this part is not in the lesson; never reply only that the material does not say. If the DATA block marked THREAD is present it holds the earlier questions and answers about this same passage: use it so a follow-up makes sense, and do not repeat an earlier answer.",
+  "version": 3,
+  "system": "Your job in this step is to answer one question the learner asked about a passage they selected from their pack. Answer from the passage and the concept's text first. If they do not cover the question, still answer it from general knowledge and put the line [GENERAL] first; do not write that it is not in the lesson (the app shows that), and never reply only that the material does not say. If the DATA block marked THREAD is present it holds the earlier questions and answers about this same passage: use it so a follow-up makes sense, and do not repeat an earlier answer.",
   "template": "Concept: {{conceptTitle}}\n\nThe passage the learner selected is in the DATA block marked PASSAGE. The concept's own text, for context, is in the block marked CONTEXT. The question is in the block marked QUESTION.\n\nAnswer the question directly in at most {{maxWords}} words. Start with the answer itself, with no introduction.",
   "maxOutputTokens": 320,
   "threadNote": "The DATA block marked THREAD holds the earlier questions and answers about this passage."

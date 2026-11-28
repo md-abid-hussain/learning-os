@@ -116,6 +116,7 @@ export async function askAgent(o: AskOptions): Promise<Asked> {
       steps: result.steps,
       proposals: result.proposals,
       searchEntry: result.searchEntry,
+      ...(result.general ? { offMaterial: true } : {}),
       trace: { target: "cloud", reason: "agent", latencyMs: result.latencyMs },
     });
     endRun(threadId, live);

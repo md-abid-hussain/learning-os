@@ -76,6 +76,51 @@ export async function pinChoices(courseId: string | null): Promise<PinChoice[]> 
   return [...units, ...sources];
 }
 
+export interface OutlineUnit {
+  title: string;
+  /** Built units list their concepts; units not built yet list their planned topics. */
+  built: boolean;
+  concepts: string[];
+}
+
+/** How long an outline may be: the device holds far less than the cloud. */
+export const OUTLINE_CHARS = { device: 1200, cloud: 4000 } as const;
+
+/**
+ * The course as the tutor should know it (MD-511): its title, its units in order and each unit's concepts, and where the
+ * learner is. Questions about the course itself ("what is this course about", "what comes next") are answered from this,
+ * not from whichever passages a search happened to return.
+ */
+export function formatOutline(title: string, units: readonly OutlineUnit[], current: number | null, max: number): string {
+  const head = `Course: ${title} (${units.length} ${units.length === 1 ? "unit" : "units"}).${current ? ` The learner is on unit ${current}.` : ""}`;
+  const lines = units.map((u, i) => {
+    const list = u.concepts.length ? `: ${u.concepts.join("; ")}` : "";
+    return `${i + 1}. ${u.title}${u.built ? "" : " (not built yet; planned topics)"}${list}`;
+  });
+  const text = [head, ...lines].join("\n");
+  return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
+}
+
+/** The outline of a course on this device, or "" for the everything scope or a course with nothing in it yet. */
+export async function courseOutline(courseId: string | null, max: number = OUTLINE_CHARS.cloud): Promise<string> {
+  if (!courseId) return "";
+  const row = await db.courses.get(courseId);
+  if (!row) return "";
+  const packs = (await db.packs.where("courseId").equals(courseId).toArray()).sort((a, b) => a.unitIndex - b.unitIndex);
+  const conceptsOf = (pack: unknown) => ((pack as Pack | undefined)?.concepts ?? []).map((c) => c.title);
+  const byPackId = new Map(packs.map((p) => [(p.pack as Pack | undefined)?.id ?? p.id, p]));
+  const units: OutlineUnit[] = row.course?.units.length
+    ? [...row.course.units]
+        .sort((a, b) => a.order - b.order)
+        .map((u) => {
+          const pack = u.packId ? byPackId.get(u.packId) : undefined;
+          return pack ? { title: u.title, built: true, concepts: conceptsOf(pack.pack) } : { title: u.title, built: false, concepts: u.topics.filter((t) => t.included !== false && !t.known).map((t) => t.title) };
+        })
+    : packs.map((p) => ({ title: p.title, built: true, concepts: conceptsOf(p.pack) }));
+  if (units.length === 0) return "";
+  return formatOutline(row.title, units, row.unitIndex || null, max);
+}
+
 /** Put a material's passages in the worker's index (replacing the same ids), so a question can be matched against them. */
 export async function indexMaterial(material: CourseMaterial): Promise<void> {
   await bm25Retriever.index(material.passages);

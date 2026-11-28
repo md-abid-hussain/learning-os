@@ -3,6 +3,7 @@ import { SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import type { ComponentProps, ReactNode } from "react";
 import { Chip } from "@/components/ui/chip";
 import { cn } from "@/lib/utils";
+import { GENERAL_TAG } from "../general";
 
 /**
  * Small building blocks of the approved design (docs/redesign/design-approved.md §4) for the agent's screens. They use the
@@ -51,6 +52,15 @@ export function RouteTag({ target, ms, className }: { target: "device" | "cloud"
       {target === "device" ? "On device" : "Cloud"}
       {time}
     </span>
+  );
+}
+
+/** The tag on an answer from general knowledge, in place of a sentence saying so in the answer (MD-511). */
+export function OffMaterialTag({ className }: { className?: string }) {
+  return (
+    <Chip tone="outline" className={cn("shrink-0", className)} title="Nothing in your material covered this, so it was answered from general knowledge.">
+      {GENERAL_TAG}
+    </Chip>
   );
 }
 

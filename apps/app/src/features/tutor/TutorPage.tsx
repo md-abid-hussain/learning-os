@@ -11,7 +11,8 @@ import { setProposalOutcome } from "@/agent/history";
 import { approveProposal } from "@/agent/proposals";
 import { CopyButton, linkRefs } from "@/agent/ui/Answer";
 import { UserMessage } from "@/agent/ui/Conversation";
-import { RouteTag, Segmented, SmallButton } from "@/agent/ui/parts";
+import { OffMaterialTag, RouteTag, Segmented, SmallButton } from "@/agent/ui/parts";
+import { liveText, splitGeneral } from "@/agent/general";
 import { StreamText } from "@/components/fx";
 import { Markdown } from "@/components/content/Markdown";
 import { StoredSearchSuggestions } from "@/components/SearchSuggestions";
@@ -26,6 +27,7 @@ import { useRuntime } from "@/kernel/runtime";
 import { detectLanguage, langAttrs } from "@/lib/language";
 import { useMotion } from "@/lib/motion";
 import { useTitle } from "@/lib/useTitle";
+import { canRunOther, otherRunText, runOtherLabel } from "./lib/otherRun";
 import { cn } from "@/lib/utils";
 import { VisualBlocks } from "@/visuals/VisualBlocks";
 import { showOfflineNotice } from "./lib/notice";
@@ -135,7 +137,7 @@ export function Component() {
               <Working text={tutor.pending.fellBack ? cloudDidNotAnswer("Thinking") : tutor.pending.target === "device" ? "Thinking on this device" : "Asking the cloud"} />
               {tutor.pending.text && (
                 <div className="whitespace-pre-wrap text-body leading-6">
-                  <StreamText text={tutor.pending.text} />
+                  <StreamText text={liveText(tutor.pending.text)} />
                 </div>
               )}
             </div>
@@ -267,9 +269,13 @@ function TutorMessage({ message, titles, tutor }: { message: StoredMessage; titl
   const [making, setMaking] = useState<VisualKind | null>(null);
   const [failed, setFailed] = useState(false);
   const [other, setOther] = useState<{ running: boolean; text: string; trace?: Trace; failed?: boolean } | null>(null);
-  const flip = message.trace?.target === "device" ? "cloud" : "this device";
+  const answered = message.trace?.target === "device" ? "device" : "cloud";
+  const asked = answered === "device" ? "cloud" : "device";
+  const { device, online } = useRuntime();
+  // Where the second answer ran, from its own trace (MD-511): the Kernel falls back to the cloud when the device has no model.
+  const otherText = otherRunText(asked, other?.trace?.target);
   // The second answer streams in, so it is not a live region; its start and end are spoken once.
-  useAnnounceStream(other?.running === true, `Running it on ${flip}.`, "The second answer is ready.");
+  useAnnounceStream(other?.running === true, `${runOtherLabel(answered).replace(/^Run/, "Running it")}.`, "The second answer is ready.");
 
   const draw = async (kind: VisualKind) => {
     setMaking(kind);
@@ -336,6 +342,7 @@ function TutorMessage({ message, titles, tutor }: { message: StoredMessage; titl
       {web && <StoredSearchSuggestions id={message.id} />}
       <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
         {message.trace && <RouteTag target={message.trace.target} ms={message.trace.latencyMs} />}
+        {message.offMaterial && <OffMaterialTag />}
         {!agent && message.trace?.passageCount ? <span className="text-caption text-ink-2">from {message.trace.passageCount} passages</span> : null}
         {message.text && <CopyButton text={message.text} />}
         <SmallButton disabled={making !== null} onClick={() => void draw(PRIMARY)}>
@@ -366,20 +373,26 @@ function TutorMessage({ message, titles, tutor }: { message: StoredMessage; titl
             </DropdownMenu.Content>
           </DropdownMenu.Portal>
         </DropdownMenu.Root>
-        {!agent && (
-          <SmallButton disabled={!message.taskId || other?.running} onClick={() => void rerun()} title={message.taskId ? undefined : "Only answers from this visit can be run again"}>
-            {other?.running ? "Running" : `Run on ${flip}`}
+        {!agent && message.trace && (canRunOther(answered, device, online) || other) && (
+          <SmallButton disabled={!message.taskId || other?.running || !canRunOther(answered, device, online)} onClick={() => void rerun()} title={message.taskId ? undefined : "Only answers from this visit can be run again"}>
+            {other?.running ? "Running" : runOtherLabel(answered)}
           </SmallButton>
         )}
       </div>
       {failed && <p className="text-small text-ink-2">That could not be drawn. Try again, or another kind.</p>}
       {other && (other.text || other.running || other.failed) && (
         <div className="flex flex-col gap-2 rounded-[10px] border border-line p-4">
-          <div className="text-small font-medium text-ink-2">The same question, on {flip}</div>
+          <div className="text-small font-medium text-ink-2">{otherText.heading}</div>
+          {otherText.note && <p className="text-small text-ink-2">{otherText.note}</p>}
           {other.running && !other.text && <Working text="Running" />}
-          {other.text && <Markdown>{stripCitationMarks(other.text)}</Markdown>}
-          {other.trace && <RouteTag target={other.trace.target} ms={other.trace.latencyMs} className="self-start" />}
-          {other.failed && <p className="text-small text-danger">That did not run. {flip === "cloud" ? "Check the connection." : "The device model may not be ready."}</p>}
+          {other.text && <Markdown>{stripCitationMarks(other.running ? liveText(other.text) : splitGeneral(other.text).text)}</Markdown>}
+          {other.trace && (
+            <div className="flex flex-wrap items-center gap-2">
+              <RouteTag target={other.trace.target} ms={other.trace.latencyMs} />
+              {!other.running && splitGeneral(other.text).general && <OffMaterialTag />}
+            </div>
+          )}
+          {other.failed && <p className="text-small text-danger">That did not run. {asked === "cloud" ? "Check the connection." : "The device model may not be ready."}</p>}
         </div>
       )}
     </article>

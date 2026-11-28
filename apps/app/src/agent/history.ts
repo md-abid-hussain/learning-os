@@ -40,6 +40,8 @@ export interface NewMessage {
   refs?: Message["refs"];
   proposals?: Message["proposals"];
   trace?: Message["trace"];
+  /** Answered from general knowledge (see `offMaterial`). */
+  offMaterial?: boolean;
   /** Google's Search suggestions for a web-grounded answer: kept beside the message (see `searchEntry`). */
   searchEntry?: string;
 }
@@ -58,6 +60,7 @@ export async function appendMessage(threadId: string, input: NewMessage, databas
     refs: (input.refs ?? []).slice(0, 40),
     proposals: (input.proposals ?? []).slice(0, 10),
     ...(input.trace ? { trace: input.trace } : {}),
+    ...(input.offMaterial ? { offMaterial: true } : {}),
     createdAt: now,
   };
   await database.transaction("rw", database.messages, database.threads, database.kv, async () => {
