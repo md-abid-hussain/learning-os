@@ -7,6 +7,7 @@ import { layoutMap, NODE_H, NODE_W } from "./lib/conceptMap";
 import { conceptRows } from "./lib/overview";
 import { learnPath } from "./lib/paths";
 import { usePack } from "./PackLayout";
+import { boxLabelSize } from "@/visuals/labels";
 
 /** How a node looks at each mastery level (approved ConceptMap): the border darkens, then the fill, then it inverts at Mastered. */
 const NODE_STYLE: Record<MasteryLevel, string> = {
@@ -78,7 +79,7 @@ export function Component() {
               className={cn("absolute box-border flex flex-col justify-center gap-1.5 rounded-[8px] border px-3 hover:border-ink", NODE_STYLE[n.level])}
               style={{ left: n.x, top: n.y, width: NODE_W, height: NODE_H }}
             >
-              <span className="line-clamp-2 text-small leading-4 font-medium">{n.title}</span>
+              <span className={cn("line-clamp-2 leading-4 font-medium", boxLabelSize(n.title))}>{n.title}</span>
               <Bars level={n.level} size="node" inverted={n.level === 4} />
             </Link>
           ))}
