@@ -66,7 +66,6 @@ const renderIt = () =>
 
 /** The two-line test syllabus reads as a goal by default; the learner switches it to Syllabus. */
 async function readAsSyllabus() {
-  await userEvent.click(screen.getByRole("radio", { name: "Syllabus" }));
   await userEvent.click(screen.getByRole("button", { name: "Plan the course" }));
 }
 
@@ -84,7 +83,7 @@ beforeEach(async () => {
 describe("syllabus to course", () => {
   it("reads the text, shows an editable outline, and does nothing until the last button", async () => {
     renderIt();
-    await userEvent.type(screen.getByRole("textbox"), "Operating Systems weeks 1-4 processes scheduling\nDatabases SQL");
+    await userEvent.type(screen.getByRole("textbox", { name: "What do you want to learn" }), ["Operating Systems weeks 1-4 processes scheduling", "Databases SQL", "Week 5 review"].join(String.fromCharCode(10)));
     await readAsSyllabus();
     await screen.findByText(/2 courses, 3 units/);
     expect(screen.getAllByRole("list", { name: /^Units of / })).toHaveLength(2);
@@ -94,7 +93,7 @@ describe("syllabus to course", () => {
 
   it("lets the learner rename, remove and reorder before anything is saved", async () => {
     renderIt();
-    await userEvent.type(screen.getByRole("textbox"), "Operating Systems weeks 1-4 processes scheduling\nDatabases SQL");
+    await userEvent.type(screen.getByRole("textbox", { name: "What do you want to learn" }), ["Operating Systems weeks 1-4 processes scheduling", "Databases SQL", "Week 5 review"].join(String.fromCharCode(10)));
     await readAsSyllabus();
     await screen.findByText(/2 courses, /);
     const os = screen.getByRole("region", { name: "Operating Systems" });
@@ -109,7 +108,7 @@ describe("syllabus to course", () => {
 
   it("saves the courses and queues one build job per unit when asked to build now", async () => {
     renderIt();
-    await userEvent.type(screen.getByRole("textbox"), "Operating Systems weeks 1-4 processes scheduling\nDatabases SQL");
+    await userEvent.type(screen.getByRole("textbox", { name: "What do you want to learn" }), ["Operating Systems weeks 1-4 processes scheduling", "Databases SQL", "Week 5 review"].join(String.fromCharCode(10)));
     await readAsSyllabus();
     await screen.findByText(/2 courses, /);
         expect(screen.getByText(/190 left today/)).toBeTruthy();
@@ -121,7 +120,7 @@ describe("syllabus to course", () => {
 
   it("adds the courses without queueing builds when the learner wants to build unit by unit", async () => {
     renderIt();
-    await userEvent.type(screen.getByRole("textbox"), "Operating Systems weeks 1-4 processes scheduling\nDatabases SQL");
+    await userEvent.type(screen.getByRole("textbox", { name: "What do you want to learn" }), ["Operating Systems weeks 1-4 processes scheduling", "Databases SQL", "Week 5 review"].join(String.fromCharCode(10)));
     await readAsSyllabus();
     await screen.findByText(/2 courses, /);
     await userEvent.click(screen.getByRole("button", { name: "Add without building" }));
@@ -135,12 +134,12 @@ describe("when the cloud does not answer", () => {
     const kernel = await import("@learning-os/kernel");
     vi.mocked(kernel.runStructured).mockRejectedValueOnce(new Error("FirebaseError: AI/api-not-enabled 403 permission denied https://firebasevertexai.googleapis.com/x"));
     renderIt();
-    await userEvent.type(screen.getByRole("textbox"), "Operating Systems weeks 1-4 processes scheduling");
+    await userEvent.type(screen.getByRole("textbox", { name: "What do you want to learn" }), ["Operating Systems weeks 1-4 processes scheduling", "Databases SQL", "Week 5 review"].join(String.fromCharCode(10)));
     await readAsSyllabus();
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("The cloud isn't reachable right now.");
     expect(alert.textContent).not.toMatch(/403|permission|firebase/i);
-    expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toContain("Operating Systems");
+    expect((screen.getByRole("textbox", { name: "What do you want to learn" }) as HTMLTextAreaElement).value).toContain("Operating Systems");
     await userEvent.click(screen.getByRole("button", { name: "Retry" }));
     await screen.findByText(/2 courses, /);
   });
@@ -151,8 +150,8 @@ describe("the course language", () => {
 
   it("is found from the text, offered on the review screen, and saved on the course; English leaves nothing stored", async () => {
     renderIt();
-    const box = screen.getByRole("textbox");
-    await userEvent.type(box, "Operating Systems weeks 1-4 processes scheduling"+String.fromCharCode(10)+"Databases SQL");
+    const box = screen.getByRole("textbox", { name: "What do you want to learn" });
+    await userEvent.type(box, ["Operating Systems weeks 1-4 processes scheduling", "Databases SQL", "Week 5 review"].join(String.fromCharCode(10)));
     await readAsSyllabus();
     await screen.findByText(/2 courses, /);
     const first = screen.getByRole("region", { name: "Operating Systems" });
@@ -168,8 +167,7 @@ describe("the course language", () => {
 
   it("says a syllabus in another language is read in the cloud, before it is read", async () => {
     renderIt();
-    await userEvent.type(screen.getByRole("textbox"), HINDI);
-    await userEvent.click(screen.getByRole("radio", { name: "Syllabus" }));
+    await userEvent.type(screen.getByRole("textbox", { name: "What do you want to learn" }), [HINDI, HINDI, HINDI].join(String.fromCharCode(10)));
     expect(screen.getByText(/Written in Hindi: read in the cloud/)).toBeTruthy();
   });
 });
@@ -186,7 +184,7 @@ describe("from the study agent", () => {
       }),
     );
     renderIt();
-    await userEvent.type(screen.getByRole("textbox"), "I want to build a multiplayer game in Unreal Engine 5.8");
+    await userEvent.type(screen.getByRole("textbox", { name: "What do you want to learn" }), "I want to build a multiplayer game in Unreal Engine 5.8");
     await userEvent.click(screen.getByRole("button", { name: "Plan the course" }));
     await screen.findByText(/^1 unit\. Pick/);
     expect(kernelRun).not.toHaveBeenCalled();
@@ -229,8 +227,7 @@ describe("from a goal or a link", () => {
       value: { title: "Multiplayer games in Unreal Engine 5.8", level: "intermediate", units: [{ title: "Networking basics", hours: 6, topics: ["Replication", "RPCs"], dependsOn: [] }, { title: "Sessions", hours: 4, topics: [], dependsOn: [] }] },
     } as never);
     renderIt();
-    await userEvent.type(screen.getByRole("textbox"), "I want to build a multiplayer game in Unreal Engine 5.8");
-    expect(screen.getByRole("radio", { name: "Goal" }).getAttribute("aria-checked")).toBe("true");
+    await userEvent.type(screen.getByRole("textbox", { name: "What do you want to learn" }), "I want to build a multiplayer game in Unreal Engine 5.8");
     await userEvent.click(screen.getByRole("button", { name: "Plan the course" }));
     await screen.findByText(/^2 units\. Pick/);
     expect(kernelRun.mock.calls[0]![0]).toMatchObject({ kind: "web.search", searchGrounding: true });
@@ -248,8 +245,7 @@ describe("from a goal or a link", () => {
   it("a link is read with URL context, then its outline is parsed", async () => {
     kernelRun.mockResolvedValueOnce(done(["QA Engineer roadmap", "  Manual testing", "    Test cases", "  Automation", "    Selenium"].join(String.fromCharCode(10))));
     renderIt();
-    await userEvent.type(screen.getByRole("textbox"), "roadmap.sh/qa");
-    expect(screen.getByRole("radio", { name: "Links" }).getAttribute("aria-checked")).toBe("true");
+    await userEvent.type(screen.getByRole("textbox", { name: "What do you want to learn" }), "roadmap.sh/qa");
     await userEvent.click(screen.getByRole("button", { name: "Plan the course" }));
     await screen.findByText(/2 courses, /);
     expect(kernelRun.mock.calls[0]![0]).toMatchObject({ kind: "web.fetch", urlContext: true });
@@ -260,17 +256,17 @@ describe("from a goal or a link", () => {
   it("a page that cannot be read says so and keeps the box", async () => {
     kernelRun.mockResolvedValueOnce(done("COULD NOT READ"));
     renderIt();
-    await userEvent.type(screen.getByRole("textbox"), "https://example.com/private/course");
+    await userEvent.type(screen.getByRole("textbox", { name: "What do you want to learn" }), "https://example.com/private/course");
     await userEvent.click(screen.getByRole("button", { name: "Plan the course" }));
     expect((await screen.findByRole("alert")).textContent).toMatch(/could not be read/);
-    expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toContain("example.com");
+    expect((screen.getByRole("textbox", { name: "What do you want to learn" }) as HTMLTextAreaElement).value).toContain("example.com");
   });
 });
 
 describe("the topic picker", () => {
   it("opens a unit to its topics, says which are ready, and saves what the learner picked with the catalog keys", async () => {
     renderIt();
-    await userEvent.type(screen.getByRole("textbox"), "Operating Systems weeks 1-4 processes scheduling" + String.fromCharCode(10) + "Databases SQL");
+    await userEvent.type(screen.getByRole("textbox", { name: "What do you want to learn" }), ["Operating Systems weeks 1-4 processes scheduling", "Databases SQL", "Week 5 review"].join(String.fromCharCode(10)));
     await readAsSyllabus();
     await screen.findByText(/2 courses, /);
     const os = screen.getByRole("region", { name: "Operating Systems" });
@@ -297,7 +293,7 @@ describe("the topic picker", () => {
     const section = { explanations: { simple: "a", standard: "b", deep: "c" }, questions: [{ type: "mcq", stem: "What is a PCB?", options: ["A", "B"], answer: "A", hintLadder: [] }], workedExamples: [], keyPoints: [] };
     catalogGetMany.mockResolvedValue(new Map([["operating-systems~pcb~beginner~en", { key: "operating-systems~pcb~beginner~en", title: "PCB", model: "m", origin: "brief", body: { title: "PCB", summary: "The process control block.", section } }]]));
     renderIt();
-    await userEvent.type(screen.getByRole("textbox"), "Operating Systems weeks 1-4 processes scheduling" + String.fromCharCode(10) + "Databases SQL");
+    await userEvent.type(screen.getByRole("textbox", { name: "What do you want to learn" }), ["Operating Systems weeks 1-4 processes scheduling", "Databases SQL", "Week 5 review"].join(String.fromCharCode(10)));
     await readAsSyllabus();
     await screen.findByText(/2 courses, /);
         await userEvent.click(screen.getByRole("button", { name: "Build course" }));
@@ -332,7 +328,7 @@ describe("catalog courses", () => {
 
   it("a pasted syllabus is not shared as a catalog course", async () => {
     renderIt();
-    await userEvent.type(screen.getByRole("textbox"), "Operating Systems weeks 1-4 processes scheduling" + String.fromCharCode(10) + "Databases SQL");
+    await userEvent.type(screen.getByRole("textbox", { name: "What do you want to learn" }), ["Operating Systems weeks 1-4 processes scheduling", "Databases SQL", "Week 5 review"].join(String.fromCharCode(10)));
     await readAsSyllabus();
     await screen.findByText(/2 courses, /);
     await userEvent.click(screen.getByRole("button", { name: "Add without building" }));
@@ -343,7 +339,7 @@ describe("catalog courses", () => {
   it("a course drafted from a link is shared as a catalog course (titles only)", async () => {
     kernelRun.mockResolvedValueOnce({ status: "done", text: ["QA roadmap", "  Manual testing", "    Test cases"].join(String.fromCharCode(10)), trace: { target: "cloud", kind: "web.fetch" } });
     renderIt();
-    await userEvent.type(screen.getByRole("textbox"), "roadmap.sh/qa");
+    await userEvent.type(screen.getByRole("textbox", { name: "What do you want to learn" }), "roadmap.sh/qa");
     await userEvent.click(screen.getByRole("button", { name: "Plan the course" }));
     await screen.findByText(/2 courses, /);
     await userEvent.click(screen.getByRole("button", { name: "Add without building" }));
@@ -364,7 +360,7 @@ describe("catalog courses", () => {
       }),
     );
     renderIt();
-    await userEvent.type(screen.getByRole("textbox"), "Make me a course from my onboarding handbook");
+    await userEvent.type(screen.getByRole("textbox", { name: "What do you want to learn" }), "Make me a course from my onboarding handbook");
     await userEvent.click(screen.getByRole("button", { name: "Plan the course" }));
     await screen.findByText(/1 unit/);
     await userEvent.click(screen.getByRole("button", { name: "Add without building" }));
@@ -375,7 +371,7 @@ describe("catalog courses", () => {
   it("a new course with the title of one already here gets its own id", async () => {
     await db.courses.put({ id: "c-operating-systems", title: "Operating Systems", tone: "ink", unitIndex: 1, unitCount: 1, unitTitle: "x", cardsDue: 0, weakConcepts: [], updatedAt: 1 } as never);
     renderIt();
-    await userEvent.type(screen.getByRole("textbox"), "Operating Systems weeks 1-4 processes scheduling" + String.fromCharCode(10) + "Databases SQL");
+    await userEvent.type(screen.getByRole("textbox", { name: "What do you want to learn" }), ["Operating Systems weeks 1-4 processes scheduling", "Databases SQL", "Week 5 review"].join(String.fromCharCode(10)));
     await readAsSyllabus();
     await screen.findByText(/2 courses, /);
     await userEvent.click(screen.getByRole("button", { name: "Add without building" }));

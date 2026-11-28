@@ -1,6 +1,6 @@
 import { runStructured } from "@learning-os/kernel";
 import { buildJobId } from "./lib/jobId";
-import { Check, ChevronRight, ExternalLink, Loader2, Paperclip, X } from "lucide-react";
+import { Check, ChevronRight, ExternalLink, Link2, Loader2, Paperclip, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { askAgent } from "@/agent/ask";
@@ -29,7 +29,9 @@ import { CatalogSummary, UnitRow } from "./TopicPicker";
 import { COURSE_KINDS, type CatalogLevel, type CourseKind } from "@learning-os/schema";
 import { KIND_LABELS, LEVEL_LABELS } from "@/features/courses/lib/model";
 import { CatalogCards } from "@/features/courses/ui/CatalogCards";
-import { btn, SectionHeading, Segmented, SettingRow, Toggle } from "@/features/courses/ui/parts";
+import { PillChoice, SettingRow, Toggle } from "@/features/courses/ui/parts";
+import { Button } from "@/components/ui/button";
+import { Segmented } from "@/components/ui/segmented";
 import { catalogCourse, draftFromCatalogCourse, getCatalog, getCatalogCourseIO, outlineOf, publishCatalogCourse } from "@/catalog";
 import { copyReadyUnits } from "@/catalog/fromCatalog";
 import { courseSubjects, useTopicMatches } from "@/catalog/useTopicMatches";
@@ -78,12 +80,6 @@ class UserFacing extends Error {}
 type Step = "start" | "working" | "review" | "build";
 
 type Kind = StartInput["kind"];
-const KIND_HINT: Record<Kind, string> = {
-  goal: "Searches the web and drafts units.",
-  links: "Reads the pages and finds the units.",
-  syllabus: "Finds the units in your text.",
-};
-const EXAMPLES = ["I want to build a multiplayer game in Unreal Engine 5.8", "https://roadmap.sh/qa", "Learn statistics for data science"];
 
 /** One thing the model did while making the draft, shown as it happens. */
 interface WorkStep {
@@ -117,7 +113,18 @@ const host = (url: string) => {
  * saved or sent for building until the last button.
  */
 export function NewCourse() {
-  useTitle("New course");
+  useTitle("New course", "Courses");
+  const box = useRef<HTMLTextAreaElement | null>(null);
+  /** "Add link": a new line with https:// to type the address after. */
+  const addLink = () => {
+    setText((t) => (t.trim() ? `${t.replace(/\s+$/, "")}\nhttps://` : "https://"));
+    requestAnimationFrame(() => {
+      const el = box.current;
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(el.value.length, el.value.length);
+    });
+  };
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const draftId = params.get("draft");
@@ -410,7 +417,7 @@ export function NewCourse() {
   );
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="mx-auto flex w-full max-w-[880px] flex-col gap-7">
       <header className="flex flex-col gap-1">
         <h1 className="text-h1 font-semibold">New course</h1>
         {step === "review" && (
@@ -428,51 +435,40 @@ export function NewCourse() {
         <>
           <section aria-label="Plan a course" className="flex flex-col gap-2">
             <label htmlFor="new-course-box" className="sr-only">
-              What do you want to learn?
+              What do you want to learn
             </label>
-            <div className="flex flex-col rounded-[10px] border border-line bg-surface focus-within:border-ink">
+            <div className="rounded-[12px] border border-line shadow-[0_1px_2px_rgb(16_17_20/0.05)] focus-within:border-ink">
               <textarea
                 id="new-course-box"
+                ref={box}
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void start();
                 }}
-                rows={4}
-                placeholder="A goal, a syllabus, or links. For example: build a multiplayer game in Unreal Engine 5.8"
-                className="min-h-[96px] resize-y rounded-t-[10px] bg-transparent px-4 py-3 text-body text-ink outline-none placeholder:text-ink-2"
+                rows={3}
+                placeholder="Describe a goal, paste a syllabus, or add links and files"
+                className="block w-full resize-none bg-transparent px-4 pb-1 pt-3.5 text-[15px] leading-[22px] text-ink outline-none placeholder:text-ink-2"
               />
-              <div className="flex flex-wrap items-center gap-2 border-t border-line px-3 py-2">
-                <Segmented label="Read as" value={kind} options={READ_AS} onChange={(k) => setKindChoice(k === detected.kind ? null : k)} />
-                <label className={cn(btn.ghost, "cursor-pointer", loadingFile && "pointer-events-none opacity-60")}>
-                  <Paperclip aria-hidden="true" className="size-4" />
-                  {loadingFile ? fileProgress || "Reading…" : "Attach"}
-                  <input type="file" aria-label="Attach a file or photo" accept=".txt,.md,.pdf,text/plain,application/pdf,image/*" className="sr-only" onChange={(e) => void loadFile(e.target.files?.[0], e.target)} />
-                </label>
-                <button type="button" className={cn(btn.primary, "ml-auto")} onClick={() => void start()} disabled={text.trim().length < 8}>
-                  Plan the course
+              <div className="flex flex-wrap items-center gap-1.5 pb-2.5 pl-3 pr-2.5 pt-2">
+                <button type="button" onClick={addLink} className="inline-flex h-[30px] items-center gap-1.5 whitespace-nowrap rounded-[7px] border border-line bg-surface px-2.5 text-small text-ink-2 hover:bg-surface-2 hover:text-ink">
+                  <Link2 aria-hidden="true" className="size-3.5" />
+                  Add link
                 </button>
+                <label className={cn("inline-flex h-[30px] cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[7px] border border-line bg-surface px-2.5 text-small text-ink-2 focus-within:border-ink hover:bg-surface-2 hover:text-ink", loadingFile && "pointer-events-none opacity-60")}>
+                  <Paperclip aria-hidden="true" className="size-3.5" />
+                  {loadingFile ? fileProgress || "Reading…" : "Add file"}
+                  <input type="file" aria-label="Add a file or photo" accept=".txt,.md,.pdf,text/plain,application/pdf,image/*" className="sr-only" onChange={(e) => void loadFile(e.target.files?.[0], e.target)} />
+                </label>
+                <span className="flex-1" />
+                <Button onClick={() => void start()} disabled={text.trim().length < 8}>
+                  Plan the course
+                </Button>
               </div>
             </div>
-            <div className="flex min-h-7 flex-wrap items-center gap-2">
-              {!text.trim() ? (
-                EXAMPLES.map((ex) => (
-                  <button key={ex} type="button" onClick={() => setText(ex)} className={cn(btn.secondary, btn.small, "font-normal text-ink-2")}>
-                    {ex.replace(/^https:\/\//, "")}
-                  </button>
-                ))
-              ) : (
-                <span className="text-caption text-ink-2">
-                  {kind === "syllabus"
-                    ? !isEnglish(detectLanguage(text))
-                      ? `Written in ${languageName(detectLanguage(text))}: read in the cloud, because on-device reading is in English.`
-                      : onDevice
-                        ? "Short enough to read on this device."
-                        : "Read in the cloud."
-                    : KIND_HINT[kind]}
-                </span>
-              )}
-            </div>
+            {text.trim() && kind === "syllabus" && !isEnglish(detectLanguage(text)) && (
+              <p className="text-caption text-ink-2">Written in {languageName(detectLanguage(text))}: read in the cloud, because on-device reading is in English.</p>
+            )}
             {error && (
               <p role="alert" className="text-small text-danger">
                 {error}
@@ -483,10 +479,7 @@ export function NewCourse() {
 
           {settings}
 
-          <section aria-labelledby="from-the-catalog">
-            <SectionHeading id="from-the-catalog">Or start from the catalog</SectionHeading>
-            <CatalogCards max={8} />
-          </section>
+          <CatalogCards title="Or start from the catalog" headingId="from-the-catalog" max={6} />
         </>
       )}
 
@@ -509,9 +502,9 @@ export function NewCourse() {
             ))}
           </ol>
           <div>
-            <button type="button" className={btn.secondary} onClick={() => abort.current?.abort()}>
+            <Button variant="outline" onClick={() => abort.current?.abort()}>
               Cancel
-            </button>
+            </Button>
           </div>
         </section>
       )}
@@ -543,15 +536,15 @@ export function NewCourse() {
             </p>
             <OfflineNotice doing="Building units" then="You can still add the course now and build a unit when you are back online." />
             <div className="flex flex-wrap items-center gap-2">
-              <button type="button" className={btn.primary} onClick={() => void create(true)} disabled={!canAdd}>
+              <Button onClick={() => void create(true)} disabled={!canAdd}>
                 Build course
-              </button>
-              <button type="button" className={btn.secondary} onClick={() => void create(false)} disabled={!canAdd}>
+              </Button>
+              <Button variant="outline" onClick={() => void create(false)} disabled={!canAdd}>
                 Add without building
-              </button>
-              <button type="button" className={btn.ghost} onClick={() => setStep("start")}>
+              </Button>
+              <Button variant="ghost" onClick={() => setStep("start")}>
                 Back
-              </button>
+              </Button>
             </div>
           </section>
         </>
@@ -559,12 +552,6 @@ export function NewCourse() {
     </div>
   );
 }
-
-const READ_AS: readonly { value: Kind; label: string }[] = [
-  { value: "goal", label: "Goal" },
-  { value: "links", label: "Links" },
-  { value: "syllabus", label: "Syllabus" },
-];
 
 const KINDS: readonly { value: CourseKind; label: string }[] = COURSE_KINDS.map((k) => ({ value: k, label: KIND_LABELS[k] }));
 const LEVELS: readonly { value: CatalogLevel; label: string }[] = (["beginner", "intermediate", "advanced"] as const).map((l) => ({ value: l, label: LEVEL_LABELS[l] }));
@@ -585,16 +572,18 @@ function BuildSettings(p: {
   onPictures: (v: boolean) => void;
 }) {
   return (
-    <section aria-labelledby="how-it-is-built">
-      <SectionHeading id="how-it-is-built">How it is built</SectionHeading>
-      <div className="divide-y divide-line rounded-[12px] border border-line bg-surface">
-        <SettingRow label="Kind of course" hint={p.kind ? undefined : "Guessed from the course unless you pick one."}>
-          <Segmented label="Kind of course" value={(p.kind ?? "") as CourseKind} options={KINDS} onChange={p.onKind} />
+    <section aria-labelledby="how-it-is-built" className="flex flex-col gap-3.5">
+      <h2 id="how-it-is-built" className="text-h3 font-semibold">
+        How it is built
+      </h2>
+      <div className="divide-y divide-line overflow-hidden rounded-[12px] border border-line">
+        <SettingRow label="Kind of course" hint="Sets the practice: code to run, worked maths, speaking, or steps to do.">
+          <PillChoice label="Kind of course" value={p.kind} options={KINDS} onChange={p.onKind} />
         </SettingRow>
-        <SettingRow label="Level">
+        <SettingRow label="Level" hint="You can change it for each unit later.">
           <Segmented label="Level" value={p.level} options={LEVELS} onChange={p.onLevel} />
         </SettingRow>
-        <SettingRow label="Diagrams" hint={p.diagrams === "auto" ? "At most 3 a unit, only where a picture helps." : "No drawn diagrams."}>
+        <SettingRow label="Diagrams" hint="Auto draws one only where a picture explains it faster, at most 3 a unit.">
           <Segmented label="Diagrams" value={p.diagrams} options={DIAGRAMS} onChange={p.onDiagrams} />
         </SettingRow>
         <SettingRow label="Pictures from free sources" hint="Public domain and openly licensed images from Wikimedia Commons and Openverse, credited, kept for offline.">
@@ -632,9 +621,9 @@ function CourseReview({ course, onChange, onRemove }: { course: DraftCourse; onC
           <span className="sr-only">Course title</span>
           <input value={course.title} onChange={(e) => onChange({ ...course, title: e.target.value })} maxLength={120} className="h-9 w-full rounded-[8px] border border-transparent bg-transparent px-1.5 text-h2 font-semibold hover:border-line focus:border-ink focus:outline-none" />
         </label>
-        <button type="button" className={btn.ghost} onClick={onRemove}>
+        <Button variant="ghost" onClick={onRemove}>
           Remove course
-        </button>
+        </Button>
       </div>
       <CatalogSummary course={course} state={matches} />
       <ol aria-label={`Units of ${course.title}`} className="divide-y divide-line rounded-[12px] border border-line bg-surface">
