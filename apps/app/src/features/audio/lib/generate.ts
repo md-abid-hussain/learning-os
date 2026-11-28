@@ -18,6 +18,8 @@ export type AudioErrorCode =
   | "device-only"
   | "limit"
   | "tts-unavailable"
+  /** The voice model refused the request itself (HTTP 400): not the network, not the allowance. */
+  | "tts-rejected"
   | "tts-busy"
   | "script"
   | "encoder"
@@ -41,6 +43,7 @@ export const AUDIO_MESSAGE: Record<AudioErrorCode, string> = {
   "device-only": "This workspace keeps work on the device, and audio lessons are made in the cloud, so they can't be made here.",
   limit: "This workspace has used today's cloud allowance, so no new audio lessons can be made until tomorrow.",
   "tts-unavailable": "The voice model isn't available to this project right now (it may not be on the free plan yet). The pack still works without audio. Try again later.",
+  "tts-rejected": "The voice model turned down this request. Try the narrated kind.",
   "tts-busy": "The AI service is busy or over its free limit. Wait a few minutes and try again.",
   script: "We couldn't write a usable script for this concept. Try again, or choose the other kind of lesson.",
   encoder: "This browser can't compress audio, so the lesson can't be saved. Try a recent Chrome, Edge or Safari.",
@@ -67,7 +70,9 @@ export function classifySpeechFailure(error: unknown): AudioErrorCode {
   const status = statusOf(error);
   const text = error instanceof Error ? error.message.toLowerCase() : "";
   if (status === 429 || /quota|resource.?exhausted|rate.?limit|too many/.test(text)) return "tts-busy";
-  if (status === 400 || status === 403 || status === 404 || /not found|not supported|permission|billing|not enabled|unavailable.*model|no audio/.test(text)) return "tts-unavailable";
+  // A 400 is the request itself being refused (for example a two-voice request the model would not take): say that, not "unavailable".
+  if (status === 400 || /invalid.?argument|must specify/.test(text)) return "tts-rejected";
+  if (status === 403 || status === 404 || /not found|not supported|permission|billing|not enabled|unavailable.*model|no audio/.test(text)) return "tts-unavailable";
   if (status === 503 || /fetch|network|offline/.test(text)) return "offline";
   return "failed";
 }
@@ -133,7 +138,7 @@ async function runNow(kernel: Kernel, task: Task, signal: AbortSignal | undefine
     if (error instanceof AudioGenerationError) throw error;
     const code = classifySpeechFailure(error);
     // A refusal from the script's model is not the voice model's: only the speech call can say the voice is unavailable.
-    throw new AudioGenerationError(stage === "script" && code === "tts-unavailable" ? "failed" : code, { cause: error });
+    throw new AudioGenerationError(stage === "script" && (code === "tts-unavailable" || code === "tts-rejected") ? "failed" : code, { cause: error });
   }
   if (result.status === "queued") {
     await kernel.cancel(result.jobId);

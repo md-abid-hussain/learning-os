@@ -396,6 +396,30 @@ describe("making a lesson", () => {
     expect(result.meta.title).toContain("two-teacher discussion");
   });
 
+  it("sends a two-voice request in the shape the voice model takes: every line names a configured speaker, nothing before the first (MD-510)", async () => {
+    const { adapter, deps, input } = setup({ scriptText: DISCUSSION });
+    await generateLesson(deps, input({ mode: "discussion" }));
+    const speakers = VOICES.discussion.map((v) => v.speaker);
+    const tts = adapter.calls.filter((c) => c.modelClass === "tts");
+    expect(tts.length).toBeGreaterThan(0);
+    for (const call of tts) {
+      const text = call.parts.map((p) => ("text" in p ? p.text : "")).join("\n");
+      const lines = text.split("\n").filter((l) => l.trim());
+      expect(lines.length).toBeGreaterThan(1);
+      for (const line of lines) expect(speakers.some((s) => line.startsWith(`${s}:`))).toBe(true);
+    }
+  });
+
+  it("says the voice model turned the request down on a 400, not that the cloud is unreachable, and saves nothing", async () => {
+    const refused = httpError(400, "Multi-speaker generation requests must specify speech_metadata.speaker for each text part");
+    const { deps, input, store } = setup({ scriptText: DISCUSSION, speak: () => refused });
+    const failure = generateLesson(deps, input({ mode: "discussion" }));
+    await expect(failure).rejects.toMatchObject({ code: "tts-rejected" });
+    expect(await store.list("w1", "p1")).toEqual([]);
+    expect(AUDIO_MESSAGE["tts-rejected"]).not.toMatch(/reach|offline|connection/i);
+    expect(AUDIO_MESSAGE["tts-rejected"]).toMatch(/narrated/i);
+  });
+
   it("speaks a long script in several calls and joins them in order", async () => {
     const long = Array.from({ length: 14 }, (_, i) => `${NARRATION.split("\n\n")[i % 3]} Part ${i}.`).join("\n\n");
     const { adapter, deps, input } = setup({ scriptText: long, speak: () => ({ mimeType: "audio/wav", base64: bytesToBase64(wav(4000)) }) });
@@ -493,6 +517,7 @@ describe("what goes wrong, in words", () => {
   it("sorts failures by what the person can do", () => {
     expect(classifySpeechFailure(httpError(429))).toBe("tts-busy");
     expect(classifySpeechFailure(httpError(404))).toBe("tts-unavailable");
+    expect(classifySpeechFailure(httpError(400))).toBe("tts-rejected");
     expect(classifySpeechFailure(new DOMException("x", "AbortError"))).toBe("stopped");
     expect(classifySpeechFailure(new Error("boom"))).toBe("failed");
     expect(Object.keys(AUDIO_MESSAGE).every((code) => AUDIO_MESSAGE[code as keyof typeof AUDIO_MESSAGE].length > 5)).toBe(true);
