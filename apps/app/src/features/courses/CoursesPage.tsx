@@ -33,7 +33,7 @@ export function CoursesPage() {
   const courses = rows ? [...rows].sort((a, b) => b.updatedAt - a.updatedAt) : undefined;
 
   return (
-    <div className="mx-auto flex w-full max-w-[880px] flex-col gap-7">
+    <div className="mx-auto flex w-full max-w-[1040px] flex-col gap-7">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-h1 font-semibold">Courses</h1>
         <Button asChild>
@@ -44,7 +44,10 @@ export function CoursesPage() {
         </Button>
       </header>
 
-      <section aria-label="Your courses">
+      <section aria-labelledby="mine-h" className="flex flex-col gap-2.5">
+        <h2 id="mine-h" className="text-h3 font-semibold">
+          Your courses
+        </h2>
         {courses === undefined ? (
           <div className="min-h-14" aria-busy="true" />
         ) : courses.length === 0 ? (
@@ -73,7 +76,7 @@ export function CoursesPage() {
         )}
       </section>
 
-      <CatalogCards headingId="courses-catalog-h" />
+      <CatalogCards title="From the catalog" headingId="courses-catalog-h" />
     </div>
   );
 }

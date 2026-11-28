@@ -145,3 +145,18 @@ describe("using a catalog course", () => {
     expect(catalogCourseWords("C++ for Data Science: an intro")).toEqual(["plus", "for", "data", "science", "an", "intro"]);
   });
 });
+
+describe("a catalog course's picture", () => {
+  it("is the first ready topic's free picture with its credit, or none", async () => {
+    const { coursePicture } = await import("./courses");
+    const credit = { author: "Jane Doe", license: "CC BY-SA 4.0", source: "https://commons.wikimedia.org/wiki/File:X.jpg" };
+    const topics = new Map<string, unknown>([
+      ["a", { body: { diagram: { format: "mermaid", content: "graph TD", alt: "x" } } }],
+      ["b", { body: { diagram: { format: "image", content: "https://upload.wikimedia.org/x.jpg", alt: "A test", credit } } }],
+    ]);
+    const store = { getMany: async () => topics } as never;
+    expect(await coursePicture(store, { pictureKeys: ["a", "b"] })).toEqual({ url: "https://upload.wikimedia.org/x.jpg", alt: "A test", credit });
+    expect(await coursePicture(store, { pictureKeys: ["a"] })).toBeNull();
+    expect(await coursePicture(store, { pictureKeys: [] })).toBeNull();
+  });
+});

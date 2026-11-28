@@ -3,30 +3,51 @@ import { Dialog } from "radix-ui";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { Button } from "@/components/ui/button";
-import { browseCatalogCourses, catalogCourseRoute, searchCatalogCourses, type CatalogCourseListing } from "@/catalog";
+import { browseCatalogCourses, catalogCoursePicture, catalogCourseRoute, searchCatalogCourses, type CatalogCourseListing, type CoursePicture } from "@/catalog";
+import { cn } from "@/lib/utils";
 import { kindLabel, LEVEL_LABELS } from "../lib/model";
 
-/** "Coding, beginner, 38 topics" (commas, never dots). */
-export function catalogMeta(c: Pick<CatalogCourseListing, "kind" | "level" | "topicCount">): string {
-  return [kindLabel(c.kind), LEVEL_LABELS[c.level].toLowerCase(), `${c.topicCount} ${c.topicCount === 1 ? "topic" : "topics"}`].filter(Boolean).join(", ");
+/** "Coding, beginner, 38 topics", or with units "Coding, beginner, 5 units, 38 topics" (commas, never dots). */
+export function catalogMeta(c: Pick<CatalogCourseListing, "kind" | "level" | "topicCount" | "unitCount">, withUnits = false): string {
+  return [
+    kindLabel(c.kind),
+    LEVEL_LABELS[c.level].toLowerCase(),
+    withUnits ? `${c.unitCount} ${c.unitCount === 1 ? "unit" : "units"}` : null,
+    `${c.topicCount} ${c.topicCount === 1 ? "topic" : "topics"}`,
+  ]
+    .filter(Boolean)
+    .join(", ");
 }
 
+/** "Jane Doe, CC BY-SA 4.0": who made a picture and its licence. */
+export const creditLine = (p: CoursePicture): string => [p.credit.author, p.credit.license].filter((x) => x && x.trim()).join(", ");
+
+const PAGE = 6;
+
 /**
- * "Or start from the catalog" / "From the catalog" (design-approved.md §5): courses other learners built, as cards (title,
- * kind, level, topics, a "N of M units ready" bar, Preview and "Use and pick topics"), with a search box.
+ * Catalog courses other learners built (design-approved.md §5; Courses.dc.html and NewCourse.dc.html): a helper line, a search
+ * box, then cards with title, meta, a "N of M units ready" bar, Preview and "Use and pick topics". On the Courses page
+ * (`variant="page"`) the cards are wider, show the units and the course's free picture with its credit, and the list starts
+ * at six with Show more. Before a search, the most ready courses come first.
  */
-export function CatalogCards({ title = "From the catalog", headingId, max = 12 }: { title?: string; headingId: string; max?: number }) {
+export function CatalogCards({ title, headingId, variant = "page" }: { title: string; headingId: string; variant?: "page" | "compact" }) {
   const navigate = useNavigate();
+  const page = variant === "page";
   const [term, setTerm] = useState("");
   const [courses, setCourses] = useState<CatalogCourseListing[] | null>(null);
+  const [shown, setShown] = useState(PAGE);
   const [preview, setPreview] = useState<CatalogCourseListing | null>(null);
 
   useEffect(() => {
     let live = true;
     const t = setTimeout(
       () => {
-        void (term.trim() ? searchCatalogCourses(term) : browseCatalogCourses(max))
-          .then((found) => live && setCourses(found.slice(0, max)))
+        void (term.trim() ? searchCatalogCourses(term) : browseCatalogCourses(page ? 24 : PAGE))
+          .then((found) => {
+            if (!live) return;
+            setCourses(found);
+            setShown(PAGE);
+          })
           .catch(() => live && setCourses([]));
       },
       term.trim() ? 300 : 0,
@@ -35,60 +56,125 @@ export function CatalogCards({ title = "From the catalog", headingId, max = 12 }
       live = false;
       clearTimeout(t);
     };
-  }, [term, max]);
+  }, [term, page]);
 
   const use = (c: CatalogCourseListing) => navigate(catalogCourseRoute(c.key));
+  const visible = courses?.slice(0, shown) ?? [];
 
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <div className="flex flex-col gap-0.5">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
+        <div className={cn("flex min-w-0 flex-col gap-0.5", page && "flex-[1_1_280px]")}>
           <h2 id={headingId} className="text-h3 font-semibold">
             {title}
           </h2>
           <span className="text-caption text-ink-2">Courses other learners built. Ready units open at once, at no build cost.</span>
         </div>
-        <label className="flex h-8 min-w-[180px] flex-[0_1_260px] items-center gap-2 rounded-[8px] border border-line px-2.5 focus-within:border-ink">
+        <label className={cn("flex h-8 items-center gap-2 rounded-[8px] border border-line bg-surface px-2.5 focus-within:border-ink", page ? "min-w-[200px] flex-[0_1_280px]" : "min-w-[180px] flex-[0_1_260px]")}>
           <Search aria-hidden="true" className="size-3.5 shrink-0 text-ink-2" />
           <span className="sr-only">Search the catalog</span>
-          <input type="search" value={term} onChange={(e) => setTerm(e.target.value)} placeholder="Search the catalog" className="min-w-0 flex-1 bg-transparent text-small text-ink outline-none placeholder:text-ink-2" />
+          <input type="search" value={term} onChange={(e) => setTerm(e.target.value)} placeholder="Search the catalog" className="h-full min-w-0 flex-1 bg-transparent text-small text-ink outline-none placeholder:text-ink-2" />
         </label>
       </div>
       {courses === null ? (
-        <div className="min-h-[132px]" aria-busy="true" />
+        <div className="min-h-[148px]" aria-busy="true" />
       ) : courses.length === 0 ? (
         <p className="rounded-[12px] border border-line px-4 py-3 text-small text-ink-2">{term.trim() ? "No course in the catalog matches that." : "No courses in the catalog yet."}</p>
       ) : (
-        <ul className="grid gap-2.5 [grid-template-columns:repeat(auto-fill,minmax(240px,1fr))]">
-          {courses.map((c) => {
-            const pct = Math.round((c.readyUnits / c.unitCount) * 100);
-            return (
-              <li key={c.key} className="flex min-w-0 flex-col gap-2 rounded-[12px] border border-line px-3.5 pb-3 pt-3.5">
-                <span className="text-body font-medium">{c.title}</span>
-                <span className="text-caption text-ink-2">{catalogMeta(c)}</span>
-                <span className="mt-0.5 flex items-center gap-2">
-                  <span className="block h-1 flex-1 rounded-[2px] bg-surface-2" aria-hidden="true">
-                    <span className="block h-1 rounded-[2px] bg-success" style={{ width: `${pct}%` }} />
-                  </span>
-                  <span className="whitespace-nowrap text-caption text-ink-2">
-                    {c.readyUnits} of {c.unitCount} {c.unitCount === 1 ? "unit" : "units"} ready
-                  </span>
-                </span>
-                <span className="mt-0.5 flex flex-wrap gap-1.5">
-                  <Button size="sm" variant="outline" onClick={() => setPreview(c)} aria-label={`Preview ${c.title}`}>
-                    Preview
-                  </Button>
-                  <Button size="sm" onClick={() => use(c)} aria-label={`Use ${c.title} and pick topics`}>
-                    Use and pick topics
-                  </Button>
-                </span>
-              </li>
-            );
-          })}
-        </ul>
+        <>
+          <ul aria-label="Catalog courses" className={cn("grid gap-2.5", page ? "[grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr))]" : "[grid-template-columns:repeat(auto-fill,minmax(240px,1fr))]")}>
+            {visible.map((c) => (page ? <PageCard key={c.key} course={c} onPreview={setPreview} onUse={use} /> : <CompactCard key={c.key} course={c} onPreview={setPreview} onUse={use} />))}
+          </ul>
+          {courses.length > shown && (
+            <div>
+              <Button variant="outline" size="sm" onClick={() => setShown((n) => n + PAGE)}>
+                Show more
+              </Button>
+            </div>
+          )}
+        </>
       )}
       <PreviewDialog course={preview} onClose={() => setPreview(null)} onUse={use} />
     </section>
+  );
+}
+
+function ReadyBar({ c }: { c: CatalogCourseListing }) {
+  const pct = Math.round((c.readyUnits / c.unitCount) * 100);
+  return (
+    <span className="flex items-center gap-2">
+      <span className="block h-1 flex-1 rounded-[2px] bg-surface-2" aria-hidden="true">
+        <span className="block h-1 rounded-[2px] bg-success" style={{ width: `${pct}%` }} />
+      </span>
+      <span className="shrink-0 whitespace-nowrap text-caption text-ink-2">
+        {c.readyUnits} of {c.unitCount} {c.unitCount === 1 ? "unit" : "units"} ready
+      </span>
+    </span>
+  );
+}
+
+function Actions({ c, onPreview, onUse }: { c: CatalogCourseListing; onPreview: (c: CatalogCourseListing) => void; onUse: (c: CatalogCourseListing) => void }) {
+  return (
+    <span className="mt-auto flex flex-wrap gap-1.5">
+      <Button size="sm" variant="outline" onClick={() => onPreview(c)} aria-label={`Preview ${c.title}`}>
+        Preview
+      </Button>
+      <Button size="sm" onClick={() => onUse(c)} aria-label={`Use ${c.title} and pick topics`}>
+        Use and pick topics
+      </Button>
+    </span>
+  );
+}
+
+/** Courses page card (Courses.dc.html): the course's free picture, when it has one, with its credit. */
+function PageCard({ course: c, onPreview, onUse }: { course: CatalogCourseListing; onPreview: (c: CatalogCourseListing) => void; onUse: (c: CatalogCourseListing) => void }) {
+  const [picture, setPicture] = useState<CoursePicture | null>(null);
+  useEffect(() => {
+    let live = true;
+    void catalogCoursePicture(c)
+      .then((p) => live && setPicture(p))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [c]);
+  return (
+    <li className="flex min-w-0 flex-col gap-3 rounded-[12px] border border-line p-3.5">
+      <div className="flex min-w-0 items-start gap-3">
+        {picture && (
+          <span className="size-14 shrink-0 overflow-hidden rounded-[8px] border border-line bg-surface-2">
+            <img src={picture.url} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-full object-cover" onError={() => setPicture(null)} />
+          </span>
+        )}
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="truncate text-body font-medium">{c.title}</span>
+          <span className="text-caption text-ink-2">{catalogMeta(c, true)}</span>
+          {picture && (
+            <a href={picture.credit.licenseUrl || picture.credit.source} target="_blank" rel="noreferrer noopener" className="mt-0.5 truncate text-caption text-ink-2 hover:text-ink">
+              {creditLine(picture)}
+            </a>
+          )}
+        </span>
+      </div>
+      <ReadyBar c={c} />
+      <Actions c={c} onPreview={onPreview} onUse={onUse} />
+    </li>
+  );
+}
+
+/** New course card (NewCourse.dc.html). */
+function CompactCard({ course: c, onPreview, onUse }: { course: CatalogCourseListing; onPreview: (c: CatalogCourseListing) => void; onUse: (c: CatalogCourseListing) => void }) {
+  return (
+    <li className="flex min-w-0 flex-col gap-2 rounded-[12px] border border-line px-3.5 pb-3 pt-3.5">
+      <span className="text-body font-medium">{c.title}</span>
+      <span className="text-caption text-ink-2">{catalogMeta(c)}</span>
+      <span className="mt-0.5">
+        <ReadyBar c={c} />
+      </span>
+      <span className="mt-0.5">
+        <Actions c={c} onPreview={onPreview} onUse={onUse} />
+      </span>
+    </li>
   );
 }
 
@@ -105,7 +191,7 @@ function PreviewDialog({ course, onClose, onUse }: { course: CatalogCourseListin
                 <div className="min-w-0 flex-1">
                   <Dialog.Title className="text-h3 font-semibold">{course.title}</Dialog.Title>
                   <Dialog.Description className="mt-0.5 text-caption text-ink-2">
-                    {catalogMeta(course)}, {course.readyUnits} of {course.unitCount} units ready
+                    {catalogMeta(course, true)}, {course.readyUnits} of {course.unitCount} ready
                   </Dialog.Description>
                 </div>
                 <Dialog.Close asChild>

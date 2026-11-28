@@ -479,7 +479,7 @@ export function NewCourse() {
 
           {settings}
 
-          <CatalogCards title="Or start from the catalog" headingId="from-the-catalog" max={6} />
+          <CatalogCards title="Or start from the catalog" headingId="from-the-catalog" variant="compact" />
         </>
       )}
 

@@ -3,7 +3,7 @@ import { getServices } from "@/auth/firebase";
 import { db } from "@/data/db";
 import { setConceptProvider } from "@/features/course/lib/build";
 import { createCatalogProvider } from "./provider";
-import { findCatalogCourses, getCatalogCourse, listCatalogCourses, type CatalogCourseIO, type CatalogCourseListing } from "./courses";
+import { coursePicture, findCatalogCourses, getCatalogCourse, listCatalogCourses, type CoursePicture, type CatalogCourseIO, type CatalogCourseListing } from "./courses";
 import { createCatalogStore, type CatalogIO, type CatalogStore } from "./store";
 
 export { createCatalogStore, parseCatalogTopic } from "./store";
@@ -110,6 +110,12 @@ export async function browseCatalogCourses(max = 12): Promise<CatalogCourseListi
   return io && store ? listCatalogCourses(io, store, max) : [];
 }
 
+/** A catalog course's picture (from one of its ready topics), or null. */
+export async function catalogCoursePicture(listing: Pick<CatalogCourseListing, "pictureKeys">): Promise<CoursePicture | null> {
+  const store = getCatalog();
+  return store ? coursePicture(store, listing) : null;
+}
+
 /** One catalog course with its readiness, or null. */
 export async function catalogCourse(key: string): Promise<CatalogCourseListing | null> {
   const io = getCatalogCourseIO();
@@ -117,4 +123,4 @@ export async function catalogCourse(key: string): Promise<CatalogCourseListing |
   return io && store ? getCatalogCourse(io, store, key) : null;
 }
 
-export { catalogCourseRoute, draftFromCatalogCourse, publishCatalogCourse, outlineOf, type CatalogCourse, type CatalogCourseListing } from "./courses";
+export { catalogCourseRoute, draftFromCatalogCourse, publishCatalogCourse, outlineOf, type CatalogCourse, type CatalogCourseListing, type CoursePicture } from "./courses";
