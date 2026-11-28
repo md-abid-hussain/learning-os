@@ -3582,7 +3582,7 @@ A panel inside a class (teacher, admin, owner), not its own route. "Assign a uni
 Route `/lab` (rail; on a phone, the account menu). A hands-on page for learners (plan C13, decision D3).
 
 - **Header:** h1 "Lab". The line under it: "Pick a concept from your units. You get an exercise to do with code, a simulation, a plot or a figure, and your answer is checked."
-- **Pickers:** Unit and Concept selects, and "Set an exercise" ("Setting…" while it works). `?pack=<id>&concept=<id>` opens on that concept.
+- **Pickers:** Unit and Concept selects, and "Set an exercise" ("Setting…" while it works). `?pack=<id>&concept=<id>` opens on that concept. Learn's "Try it in the Lab" (beside Listen, Teach it back and Practise this) adds `&start=1`, which sets the exercise at once.
 - **No units:** "No units yet", with "The Lab sets exercises on the units you study. Add a course, or try a sample course from Home." and the buttons "New course" and "Home".
 - **Exercise card:**
   - the exercise title, numbered steps, and one block: runnable code, a simulation, a plot or a geometry figure;
