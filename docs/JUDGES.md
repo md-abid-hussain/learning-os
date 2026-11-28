@@ -4,7 +4,7 @@ This tour shows the one thing the product is built around: hybrid inference. Eve
 
 ## Before you start (three minutes, once)
 
-**Open the hosted app:** https://learning-os-ai.web.app in desktop Chrome 158 or later. No account is needed: choose **Continue as guest**. A guest workspace opens with three real, built study units (Linear equations, the Gettysburg Address, Software testing strategy), so there is something to study at once. A guest's work stays on this device and is not uploaded.
+**Open the hosted app:** https://learning-os-ai.web.app in desktop Chrome 158 or later. No account is needed: choose **Continue as guest**. To have something to study at once, choose **Try a sample course** on Home and add one of two real, built courses (Linear equations, the Gettysburg Address). A guest's work stays on this device and is not uploaded.
 
 ### Turn on the on-device model (Gemma 4 in Chrome)
 
@@ -31,7 +31,7 @@ When the top-bar control says the device is ready, step 3 and the offline step b
 
 The first on-device answer after opening the app can take 10 to 20 seconds while the model warms up (the top-bar chip counts up while it works); later answers are faster. Settings, Device and cloud, Device shows the typical first word on your machine and, separately, the first answer after opening the app. Open the course **Linear equations** for the steps below that need a course.
 
-**1. Home and the route control (30 s).** Open the app. A guest workspace opens with three built courses (Gettysburg Address, Linear equations, Software testing strategy) in the left rail. In the top bar, the route control shows the current state (device ready, cloud, or offline). Open it: **Device and cloud** shows the device status, today's cloud allowance, a preference (Automatic, Prefer this device, Prefer the cloud) and the last calls.
+**1. Home and the route control (30 s).** Open the app. On Home, choose **Try a sample course** and add Linear equations or the Gettysburg Address; it appears in the left rail. In the top bar, the route control shows the current state (device ready, cloud, or offline). Open it: **Device and cloud** shows the device status, today's cloud allowance, a preference (Automatic, Prefer this device, Prefer the cloud) and the last calls.
 
 **2. Device and cloud, Compare (90 s).** Open **Settings, Device and cloud, Compare**, keep the default prompt and press **Run both ways**. The same prompt runs on this device and then in the cloud. Each side shows its answer, a chip saying where it ran and why, and a table with first word, whole answer and tokens per second. This is the Kernel using different inference modes for one task.
 
