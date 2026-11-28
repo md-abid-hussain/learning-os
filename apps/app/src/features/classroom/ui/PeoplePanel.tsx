@@ -35,11 +35,14 @@ export function PeoplePanel({ cls }: { cls: ClassView }) {
         <h2 id="people-h" className="text-h3">People</h2>
         <Chip tone="neutral">{load.value.length} people, {learners} {learners === 1 ? "learner" : "learners"}</Chip>
       </div>
-      <ul className="divide-y divide-line rounded-[12px] border border-line bg-surface">
+      <ul aria-label="People" className="divide-y divide-line overflow-hidden rounded-[12px] border border-line">
         {load.value.map((m) => (
-          <li key={m.uid} className="flex items-center justify-between gap-2 px-4 py-2.5">
-            <div className="min-w-0">
-              <p className="truncate text-small font-medium">
+          <li key={m.uid} className="flex min-h-[52px] items-center gap-3 py-2 pl-4 pr-3">
+            <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-surface-2 text-caption font-semibold text-ink-2">
+              {(memberLabel(m.displayName).trim()[0] ?? "?").toUpperCase()}
+            </span>
+            <div className="flex min-w-0 flex-1 flex-col gap-px">
+              <p className="truncate text-body font-medium">
                 {memberLabel(m.displayName)}
                 {m.uid === person.uid ? " (you)" : ""}
               </p>

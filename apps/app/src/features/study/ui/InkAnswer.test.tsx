@@ -98,7 +98,7 @@ describe("check my working", () => {
     expect(adapter.calls).toHaveLength(1);
     expect(adapter.calls[0]!.mode).not.toBe("ONLY_IN_CLOUD");
     expect(screen.getByText(/Fix anything we misread, then check it. Grading uses these lines, not the picture./)).toBeTruthy();
-    expect(screen.getAllByText("Device").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("On device").length).toBeGreaterThan(0);
     expect(onConfirmed).not.toHaveBeenCalled(); // reading never grades by itself
     fireEvent.change(screen.getByLabelText("Line 2"), { target: { value: "3x = 15" } });
     fireEvent.click(screen.getByRole("button", { name: "Looks right, check it" }));

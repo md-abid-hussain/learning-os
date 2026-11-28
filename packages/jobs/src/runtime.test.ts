@@ -125,6 +125,29 @@ describe("the jobs runtime", () => {
     g3.open();
   });
 
+  it("pausing a running job does not use up its attempts, however often it is paused", async () => {
+    const { rt } = make();
+    let runs = 0;
+    rt.register("unit.build", async (ctx) => {
+      runs += 1;
+      await new Promise<void>((resolve) => ctx.signal.addEventListener("abort", () => resolve(), { once: true }));
+    });
+    rt.start();
+    const job = await rt.enqueue({ kind: "unit.build", where: "cloud" });
+    for (let i = 0; i < 5; i++) {
+      await settle();
+      await rt.pause(job.id);
+      await settle();
+      expect((await rt.get(job.id))!.attempts).toBe(0);
+      await rt.resume(job.id);
+    }
+    await settle();
+    expect(runs).toBe(6);
+    expect((await rt.get(job.id))!.attempts).toBe(1);
+    await rt.cancel(job.id);
+    await rt.idle();
+  });
+
   it("restarts jobs a dead leader left running, from their checkpoint, without counting the lost attempt", async () => {
     const stale: Job = { id: "old", kind: "unit.build", params: {}, state: "running", progress: { done: 1, total: 4, label: "" }, where: "cloud", attempts: 1, step: "outline", createdAt: 1, updatedAt: 1 };
     const { rt } = make({ store: createMemoryJobStore([stale]) });

@@ -27,8 +27,9 @@ export function SheetContent({
       <Dialog.Content
         className={cn(
           "fixed z-50 flex flex-col gap-4 bg-surface p-6 shadow-float outline-none data-[state=open]:animate-in data-[state=closed]:animate-out",
+          // Right sheets float 8 px in from the edges with 12 px corners (design-approved.md §4, docs/redesign/mockups/RouteDetails).
           side === "right" &&
-            "inset-y-0 right-0 w-[min(440px,100vw)] border-l border-line data-[state=open]:slide-in-from-right data-[state=closed]:slide-out-to-right",
+            "inset-y-2 right-2 w-[min(440px,calc(100vw-16px))] rounded-[12px] border border-line data-[state=open]:slide-in-from-right data-[state=closed]:slide-out-to-right",
           side === "left" &&
             "inset-y-0 left-0 w-[min(280px,100vw)] border-r border-line data-[state=open]:slide-in-from-left data-[state=closed]:slide-out-to-left",
           side === "bottom" &&
@@ -51,9 +52,9 @@ export function SheetContent({
         {children}
         {!hideClose && <Dialog.Close
           aria-label="Close"
-          className="absolute right-4 top-4 grid size-10 place-items-center rounded-full text-ink-2 hover:bg-surface-2 hover:text-ink pointer-coarse:size-11"
+          className="absolute right-3 top-3 grid size-8 place-items-center rounded-[8px] text-ink-2 hover:bg-surface-2 hover:text-ink pointer-coarse:size-11"
         >
-          <X aria-hidden="true" className="size-5" />
+          <X aria-hidden="true" className="size-4" />
         </Dialog.Close>}
       </Dialog.Content>
     </Dialog.Portal>

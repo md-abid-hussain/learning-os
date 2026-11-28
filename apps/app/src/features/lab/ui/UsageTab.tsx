@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
+import { Cloud, Laptop } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/ui/chip";
+import { useRoute } from "@/features/route/useRoute";
 import { formatMs } from "@/features/route/model";
 import { getKernelStore, getModelRoutes, useRuntime } from "@/kernel/runtime";
 import type { KernelStore, StoredTrace } from "@/kernel/kernelStore";
@@ -59,32 +62,60 @@ function useTraces(): StoredTrace[] | null {
 
 const speed = (s: Speed) => (s.n < MIN_TIMED_ANSWERS ? `Not enough answers yet (${s.n} of ${MIN_TIMED_ANSWERS})` : `${s.p50 === null ? "n/a" : formatMs(s.p50)} typical, ${s.p90 === null ? "n/a" : formatMs(s.p90)} slowest tenth`);
 
-/** Usage on this device: where the AI ran, how fast, why anything went to the cloud, and what the device kept off the cloud's bill (the assumption is printed). */
-export function UsageTab() {
+/** Raw Kernel reasons as people say them (mockup DeviceCloud). Anything not listed falls back to its words. */
+const REASON_LABEL: Record<string, string> = {
+  "needs-cloud-capability": "Cloud-only task",
+  "needs-search": "Web search",
+  "needs-long-output": "Long answer",
+  "too-large-for-device": "Too large for the device",
+  "escalated-low-confidence": "Device unsure of a mark",
+  "fell-back": "Fell back to the cloud",
+  "device-too-slow": "Device too slow",
+  "set-to-cloud": "Set to the cloud",
+  "no-local-model": "No model on this device",
+  "local-model-not-ready": "Device model not ready",
+  "escalated-invalid-output": "Device answer not usable",
+  "escalated-no-first-word": "Device too slow to start",
+  "escalated-device-start": "Device model would not start",
+};
+export const reasonLabel = (reason: string) => REASON_LABEL[reason] ?? reason.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
+
+/** The period Usage covers, chosen beside the tabs. */
+export const USAGE_PERIODS = PERIODS;
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex flex-wrap justify-between gap-x-4 gap-y-0.5 border-t border-line px-4 py-2.5">
+      <dt className="text-ink-2">{label}</dt>
+      <dd className="tabular-nums">{value}</dd>
+    </div>
+  );
+}
+
+function Status({ ok, children }: { ok: boolean; children: React.ReactNode }) {
+  return (
+    <Chip tone={ok ? "success" : "neutral"} className="shrink-0">
+      <span aria-hidden="true" className={cn("size-1.5 rounded-full", ok ? "bg-success" : "bg-ink-2")} />
+      {children}
+    </Chip>
+  );
+}
+
+/** Usage on this device (mockup DeviceCloud): the split, a panel each for the device and the cloud, by kind of task, why calls used the cloud, and the cost assumption. */
+export function UsageTab({ days = 7 }: { days?: number }) {
   const traces = useTraces();
-  const [days, setDays] = useState<number>(7);
+  const runtime = useRuntime();
+  const { allowance } = useRoute();
   const stats = useMemo(() => {
     const to = Date.now() + 1;
     return summarizeUsage(traces ?? [], { from: to - days * DAY, to });
   }, [traces, days]);
   if (traces === null) return <p className="text-ink-2">Loading…</p>;
+  const share = Math.round((stats.share ?? 0) * 100);
+  const deviceReady = runtime.device === "ready";
 
   return (
-    <div className="flex flex-col gap-6">
-      <div role="group" aria-label="Period" className="inline-flex w-fit rounded-[8px] bg-surface-2 p-0.5">
-        {PERIODS.map((p) => (
-          <button
-            key={p.days}
-            type="button"
-            aria-pressed={days === p.days}
-            onClick={() => setDays(p.days)}
-            className={cn("h-7 whitespace-nowrap rounded-[6px] px-3 text-small font-medium", days === p.days ? "bg-surface text-ink shadow-[0_1px_2px_rgb(16_17_20/.08)]" : "text-ink-2 hover:text-ink")}
-          >
-            {p.label}
-          </button>
-        ))}
-      </div>
-
+    <div className="flex flex-col gap-5">
       {stats.total === 0 ? (
         <div className="flex flex-col items-start gap-3 rounded-[12px] border border-dashed border-line p-6">
           <p className="text-ink-2">Nothing has run in this period. Ask something on Home and it shows up here, marked Device or Cloud.</p>
@@ -93,84 +124,109 @@ export function UsageTab() {
           </Button>
         </div>
       ) : (
-        <>
-          <div className="grid grid-cols-2 gap-4 min-[900px]:grid-cols-4">
-            <div className="flex flex-col gap-1 rounded-[12px] border border-line bg-surface p-4">
-              <span className="text-small text-ink-2">AI calls</span>
-              <span className="text-h1 tabular-nums">
-                {stats.total}
-              </span>
-            </div>
-            <div className="flex flex-col gap-1 rounded-[12px] border border-line bg-surface p-4">
-              <span className="text-small text-ink-2">Stayed on this device</span>
-              <span className="text-h1 tabular-nums">
-                {Math.round((stats.share ?? 0) * 100)}%
-              </span>
-              <span className="text-small text-ink-2">{stats.device} of {stats.total}</span>
-            </div>
-            <div className="flex flex-col gap-1 rounded-[12px] border border-line bg-surface p-4">
-              <span className="text-small text-ink-2">Cloud calls</span>
-              <span className="text-h1 tabular-nums">
-                {stats.cloud}
-              </span>
-            </div>
-            <div className="flex flex-col gap-1 rounded-[12px] border border-line bg-surface p-4">
-              <span className="text-small text-ink-2">Kept off the cloud</span>
-              <span className="whitespace-nowrap text-h1 tabular-nums">{formatMicros(stats.avoidedMicros).replace("less than ", "under ")}</span>
-              <span className="text-small text-ink-2">{stats.deviceTokens.toLocaleString()} tokens</span>
-            </div>
+        <section aria-labelledby="split-h" className="flex flex-col gap-2.5">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <h2 id="split-h" className="text-h3">
+              {stats.total} AI {stats.total === 1 ? "call" : "calls"} in {days} days
+            </h2>
+            <span className="flex flex-wrap gap-x-4 gap-y-1 text-caption text-ink-2">
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><span aria-hidden="true" className="size-2 rounded-[2px] bg-device" />{stats.device} on this device</span>
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><span aria-hidden="true" className="size-2 rounded-[2px] bg-cloud" />{stats.cloud} in the cloud</span>
+            </span>
           </div>
-
-          <div className="flex h-3 overflow-hidden rounded-full bg-surface-2" role="img" aria-label={`${stats.device} on this device, ${stats.cloud} in the cloud`}>
-            <div className="bg-device" style={{ width: `${(stats.share ?? 0) * 100}%` }} />
-            <div className="bg-cloud" style={{ width: `${(1 - (stats.share ?? 0)) * 100}%` }} />
+          <div role="img" aria-label={`${stats.device} on this device, ${stats.cloud} in the cloud`} className="flex h-2 gap-0.5 overflow-hidden rounded-[4px]">
+            {stats.device > 0 && <span className="bg-device" style={{ width: `${(stats.share ?? 0) * 100}%` }} />}
+            {stats.cloud > 0 && <span className="flex-1 bg-cloud" />}
           </div>
+        </section>
+      )}
 
-          <div className="grid gap-4 min-[900px]:grid-cols-2">
-            <section className="flex flex-col gap-2 rounded-[12px] border border-line p-4">
-              <h3 className="text-h3">Time to the first word</h3>
-              <p className="flex gap-2 text-body"><span className="text-device">Device</span><span>{speed(stats.firstWord.device)}</span></p>
-              <p className="flex gap-2 text-body"><span className="text-cloud">Cloud</span><span>{speed(stats.firstWord.cloud)}</span></p>
-            </section>
-            <section className="flex flex-col gap-2 rounded-[12px] border border-line p-4">
-              <h3 className="text-h3">Time to the whole answer</h3>
-              <p className="flex gap-2 text-body"><span className="text-device">Device</span><span>{speed(stats.whole.device)}</span></p>
-              <p className="flex gap-2 text-body"><span className="text-cloud">Cloud</span><span>{speed(stats.whole.cloud)}</span></p>
-            </section>
+      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr))]">
+        <section aria-labelledby="dev-h" className="overflow-hidden rounded-[12px] border border-line">
+          <div className="flex items-start gap-2.5 px-4 pt-3.5">
+            <span className="grid size-7 shrink-0 place-items-center rounded-[7px] bg-device-soft text-device"><Laptop aria-hidden="true" className="size-4" /></span>
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <h2 id="dev-h" className="text-body font-semibold">This device</h2>
+              <span className="text-caption text-ink-2">Gemma 4. Runs here, private, works offline.</span>
+            </div>
+            <Status ok={deviceReady}>{deviceReady ? "Model ready" : runtime.device === "downloading" ? "Setting up" : "No model"}</Status>
           </div>
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 px-4 pb-3.5 pt-3">
+            <span className="text-h1 tabular-nums text-device">{share}%</span>
+            <span className="text-small text-ink-2">stayed here, {stats.device} of {stats.total} calls</span>
+          </div>
+          <dl className="text-small">
+            <Stat label="First word" value={speed(stats.firstWord.device)} />
+            <Stat label="Whole answer" value={speed(stats.whole.device)} />
+            <Stat label="Kept off the cloud" value={`${formatMicros(stats.avoidedMicros).replace("less than ", "under ")}, ${stats.deviceTokens.toLocaleString()} tokens`} />
+          </dl>
+        </section>
+        <section aria-labelledby="cloud-h" className="overflow-hidden rounded-[12px] border border-line">
+          <div className="flex items-start gap-2.5 px-4 pt-3.5">
+            <span className="grid size-7 shrink-0 place-items-center rounded-[7px] bg-cloud-soft text-cloud"><Cloud aria-hidden="true" className="size-4" /></span>
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <h2 id="cloud-h" className="text-body font-semibold">Cloud</h2>
+              <span className="text-caption text-ink-2">Gemini. Larger, needs a connection.</span>
+            </div>
+            <Status ok={runtime.online}>{runtime.online ? "Online" : "Offline"}</Status>
+          </div>
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 px-4 pb-3.5 pt-3">
+            <span className="text-h1 tabular-nums text-cloud">{stats.cloud}</span>
+            <span className="text-small text-ink-2">{stats.cloud === 1 ? "call used" : "calls used"} the cloud</span>
+          </div>
+          <dl className="text-small">
+            <Stat label="First word" value={speed(stats.firstWord.cloud)} />
+            <Stat label="Whole answer" value={speed(stats.whole.cloud)} />
+            <div className="flex flex-col gap-1.5 border-t border-line px-4 py-2.5">
+              <div className="flex flex-wrap justify-between gap-x-4 gap-y-0.5">
+                <dt className="text-ink-2">Allowance today</dt>
+                <dd className="tabular-nums">{allowance.left} of {allowance.limit} calls left</dd>
+              </div>
+              <span aria-hidden="true" className="block h-1 rounded-[2px] bg-surface-2">
+                <span className="block h-1 rounded-[2px] bg-cloud" style={{ width: `${Math.min(100, (allowance.used / Math.max(1, allowance.limit)) * 100)}%` }} />
+              </span>
+              <span className="text-caption text-ink-2">Starts again at midnight. Counted on this device.</span>
+            </div>
+          </dl>
+        </section>
+      </div>
 
+      {stats.total > 0 && (
+        <div className="flex flex-wrap items-start gap-6">
+          <section aria-labelledby="kind-h" className="flex min-w-0 flex-[999_1_520px] flex-col gap-2.5">
+            <h2 id="kind-h" className="text-h3">By kind of task</h2>
+            <ul className="divide-y divide-line overflow-hidden rounded-[12px] border border-line">
+              {stats.kinds.slice(0, 12).map((k) => {
+                const all = Math.max(1, k.device + k.cloud);
+                return (
+                  <li key={k.kind} className="flex items-center gap-3 px-4 py-[9px] text-small">
+                    <span className="min-w-0 flex-[0_1_150px] truncate">{kindLabel(k.kind)}</span>
+                    <span role="img" aria-label={`${k.device} on this device, ${k.cloud} in the cloud`} className="flex h-1.5 min-w-[60px] flex-[1_1_120px] overflow-hidden rounded-[3px] bg-surface-2">
+                      <span className="bg-device" style={{ width: `${(k.device / all) * 100}%` }} />
+                      <span className="bg-cloud" style={{ width: `${(k.cloud / all) * 100}%` }} />
+                    </span>
+                    <span className="flex-[0_0_36px] text-right tabular-nums text-ink-2">{k.device + k.cloud}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
           {stats.cloudReasons.length > 0 && (
-            <section className="flex flex-col gap-2 rounded-[12px] border border-line p-4">
-              <h3 className="text-h3">Why calls used the cloud</h3>
-              <ul className="flex flex-col gap-1.5">
+            <section aria-labelledby="why-h" className="flex min-w-0 flex-[1_1_260px] flex-col gap-2.5">
+              <h2 id="why-h" className="text-h3">Why calls used the cloud</h2>
+              <ul className="divide-y divide-line overflow-hidden rounded-[12px] border border-line">
                 {stats.cloudReasons.map((r) => (
-                  <li key={r.reason} className="flex justify-between gap-3 text-body">
-                    <span>{r.reason.replace(/-/g, " ")}</span>
-                    <span className="tabular-nums text-ink-2">{r.count}</span>
+                  <li key={r.reason} className="flex items-baseline justify-between gap-3 px-3.5 py-[9px] text-small">
+                    <span className="min-w-0">{reasonLabel(r.reason)}</span>
+                    <span className="shrink-0 tabular-nums text-ink-2">{r.count}</span>
                   </li>
                 ))}
               </ul>
             </section>
           )}
-
-          <section className="flex flex-col gap-2 rounded-[12px] border border-line p-4">
-            <h3 className="text-h3">By kind of task</h3>
-            <ul className="flex flex-col gap-1.5">
-              {stats.kinds.slice(0, 12).map((k) => (
-                <li key={k.kind} className="flex items-center gap-3 text-body">
-                  <span className="w-44 shrink-0">{kindLabel(k.kind)}</span>
-                  <span className="flex h-2 flex-1 overflow-hidden rounded-full bg-surface-2">
-                    <span className={cn("bg-device")} style={{ width: `${(k.device / Math.max(1, k.device + k.cloud)) * 100}%` }} />
-                    <span className="bg-cloud" style={{ width: `${(k.cloud / Math.max(1, k.device + k.cloud)) * 100}%` }} />
-                  </span>
-                  <span className="w-16 shrink-0 text-right tabular-nums text-ink-2">{k.device + k.cloud}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-          <p className="text-small text-ink-2">{COST_ASSUMPTION}</p>
-        </>
+        </div>
       )}
+      <p className="max-w-[720px] text-caption text-ink-2">{COST_ASSUMPTION}</p>
       {import.meta.env.DEV && <CloudRoutes />}
     </div>
   );

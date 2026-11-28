@@ -1,5 +1,5 @@
 import { ChevronRight, Menu, Search } from "lucide-react";
-import { useLocation } from "react-router";
+import { Link, useLocation } from "react-router";
 import { RouteControl } from "@/features/route/RouteControl";
 import { usePageTitle } from "@/lib/useTitle";
 import { AccountMenu } from "./AccountMenu";
@@ -15,7 +15,7 @@ const shortcut = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navi
  */
 export function TopBar() {
   const onHome = useLocation().pathname === "/";
-  const { title, crumb } = usePageTitle();
+  const { title, crumb, crumbTo } = usePageTitle();
   return (
     <header className="relative z-20 flex h-[52px] shrink-0 items-center gap-2.5 border-b border-line bg-surface pl-3 pr-3 min-[1100px]:pl-4">
       <button
@@ -29,7 +29,13 @@ export function TopBar() {
       <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden whitespace-nowrap text-body font-medium">
         {crumb && (
           <>
-            <span className="min-w-0 shrink truncate text-ink-2">{crumb}</span>
+            {crumbTo ? (
+              <Link to={crumbTo} className="min-w-0 shrink truncate text-ink-2 hover:text-ink">
+                {crumb}
+              </Link>
+            ) : (
+              <span className="min-w-0 shrink truncate text-ink-2">{crumb}</span>
+            )}
             <ChevronRight aria-hidden="true" className="size-3.5 shrink-0 text-ink-2" />
           </>
         )}
