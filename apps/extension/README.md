@@ -8,6 +8,8 @@ Permissions: `activeTab`, `contextMenus`, `scripting`, `sidePanel`, `storage`. N
 
 ## Build and load
 
+To skip the build, download `learning-os-extension.zip` from the [latest release](https://github.com/md-abid-hussain/learning-os/releases/latest): it is the production build for https://learning-os-ai.web.app. Unzip it and load the folder with **Load unpacked**.
+
 ```powershell
 pnpm install
 pnpm --filter @learning-os/extension build:dev   # → apps/extension/dist-dev (App Check debug path, for testing)
@@ -34,6 +36,6 @@ pnpm --filter @learning-os/extension build       # → apps/extension/dist (prod
 
 - Text stays on the device. If the on-device model cannot answer, the panel asks before sending the passage to the cloud ("Use the cloud for this").
 - **Summarize this page** runs on the device. A page longer than one call's share of the device budget (`GROUP_CHARS`, about 4,000 tokens) is summarized in parts, then the parts' summaries are combined. The chip says where it ran and how long it took ("On device, 2.1 s"). If the device cannot do it, the panel asks before sending the page to the cloud.
-- **Save to library** keeps the passage in this browser (`chrome.storage.local`). The web app, open in the same Chrome, pulls it into Notes (Personal workspace) when Home or Notes opens (`saved.list`, then `saved.ack`); each passage has a fixed note id, so pulling it twice never doubles it. "Copy note" still works. Signing in inside an extension is not built (see `docs/validation/spikes.md`, S3).
+- **Save to library** keeps the passage in this browser (`chrome.storage.local`). The web app, open in the same Chrome, pulls it into Notes (Personal workspace) when Home or Notes opens (`saved.list`, then `saved.ack`); each passage has a fixed note id, so pulling it twice never doubles it. "Copy note" still works. Signing in inside an extension is not built.
 - Page questions (Ask) never use the cloud from the extension (App Check cannot run in one): when the device cannot answer, the panel says so and offers Continue in the app.
 - Not built: the Alt+E shortcut from the design (it needs the `scripting` permission to read a selection), sign-in, and a cloud-synced library.

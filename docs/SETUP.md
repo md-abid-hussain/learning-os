@@ -46,6 +46,8 @@ To make the model use the GPU, start Chrome with the switch `--disable-features=
 
 ## The Chrome extension
 
-Build it and load it as an unpacked extension (`chrome://extensions`, Developer mode, **Load unpacked**): the build commands, environment variables and permissions are in [apps/extension/README.md](../apps/extension/README.md#build-and-load).
+**No build needed:** download [learning-os-extension.zip](https://github.com/md-abid-hussain/learning-os/releases/latest/download/learning-os-extension.zip) from the [latest release](https://github.com/md-abid-hussain/learning-os/releases/latest) and unzip it. In `chrome://extensions`, switch on **Developer mode**, choose **Load unpacked** and pick the unzipped folder. It is the production build for the hosted app (https://learning-os-ai.web.app). Summarize, ask and explain run on the device, so they need Chrome 158 or later with the flags above. App Check cannot run inside an extension, so while App Check is enforced for AI Logic on the hosted project, the extension's "Use the cloud for this" option is refused; everything on the device keeps working.
+
+Or build it and load it as an unpacked extension (`chrome://extensions`, Developer mode, **Load unpacked**): the build commands, environment variables and permissions are in [apps/extension/README.md](../apps/extension/README.md#build-and-load).
 
 Use it on a website: click the Learning OS button in the toolbar, then **Capture this page**. Highlight text and right-click for **Explain this**, **Quiz me on this** or **Save to library**. Saved passages appear in the app's Notes.

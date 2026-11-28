@@ -18,6 +18,7 @@ Built for the #BuildHybridAI 2026 hackathon (Web/Chrome) on Firebase AI Logic hy
 
 - **Try it:** https://learning-os-ai.web.app in desktop Chrome. Continue as a guest; no account needed. Judges: the [5-minute tour](docs/JUDGES.md).
 - **Demo video (2:50):** _link added at submission_
+- **Chrome extension, no build needed:** [download the zip](https://github.com/md-abid-hussain/learning-os/releases/latest/download/learning-os-extension.zip), unzip it and load it unpacked ([steps](docs/SETUP.md#the-chrome-extension)).
 - **Run it yourself:** `pnpm install` then `pnpm dev` ([setup](docs/SETUP.md)).
 
 <table>
