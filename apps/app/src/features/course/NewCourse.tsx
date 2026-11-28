@@ -1,8 +1,7 @@
 import { runStructured } from "@learning-os/kernel";
 import { buildJobId } from "./lib/jobId";
-import type { FlowBlock } from "@learning-os/schema";
-import { ArrowDown, ArrowUp, Check, ChevronRight, ExternalLink, Loader2, Paperclip, Trash2, X } from "lucide-react";
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Check, ChevronRight, ExternalLink, Link2, Loader2, Paperclip, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { askAgent } from "@/agent/ask";
 import { loadCourseDraft } from "@/agent/courseDraft";
@@ -10,8 +9,6 @@ import { createThread, setProposalOutcome, threadMessages, type StoredMessage } 
 import { stopRun, useLiveRun } from "@/agent/live";
 import { StepTrace } from "@/agent/ui/StepTrace";
 import { toast } from "sonner";
-import { Reveal, ShimmerLines } from "@/components/fx";
-import { Button } from "@/components/ui/button";
 import { db, getKv } from "@/data/db";
 import { preparePhoto, readImage, readPdf } from "@/features/library/lib/read";
 import { ResultChip } from "@/features/route";
@@ -26,9 +23,15 @@ import { isEnglish } from "@/kernel/tutor/tutorTasks";
 import { baseLanguage, detectLanguage, LANGUAGES, languageName } from "@/lib/language";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
-import { classifyStart, draftFromAgent, estimateTokens, findLinks, goalDraftTask, GoalDraftSchema, goalResearchTask, goalToSyllabus, linkOutline, readLinkTask, SyllabusDraftSchema, buildRoadmap, syllabusTask, toCourse, toDraftCourses, type DraftCourse, type StartInput } from "./lib/syllabus";
+import { classifyStart, draftFromAgent, estimateTokens, findLinks, goalDraftTask, GoalDraftSchema, goalResearchTask, goalToSyllabus, linkOutline, readLinkTask, SyllabusDraftSchema, syllabusTask, toCourse, toDraftCourses, type DraftCourse, type StartInput } from "./lib/syllabus";
 import { saveCourses } from "./lib/store";
 import { CatalogSummary, UnitRow } from "./TopicPicker";
+import { COURSE_KINDS, type CatalogLevel, type CourseKind } from "@learning-os/schema";
+import { KIND_LABELS, LEVEL_LABELS } from "@/features/courses/lib/model";
+import { CatalogCards } from "@/features/courses/ui/CatalogCards";
+import { PillChoice, SettingRow, Toggle } from "@/features/courses/ui/parts";
+import { Button } from "@/components/ui/button";
+import { Segmented } from "@/components/ui/segmented";
 import { catalogCourse, draftFromCatalogCourse, getCatalog, getCatalogCourseIO, outlineOf, publishCatalogCourse } from "@/catalog";
 import { copyReadyUnits } from "@/catalog/fromCatalog";
 import { courseSubjects, useTopicMatches } from "@/catalog/useTopicMatches";
@@ -73,23 +76,10 @@ async function uniqueCourseIds(drafts: DraftCourse[]): Promise<DraftCourse[]> {
 /** An error whose message is written for the learner. */
 class UserFacing extends Error {}
 
-const FlowView = lazy(() => import("@/visuals/blocks/FlowView"));
 
 type Step = "start" | "working" | "review" | "build";
-const STEPS: { id: Step; label: string }[] = [
-  { id: "start", label: "Start" },
-  { id: "review", label: "Review" },
-  { id: "build", label: "Build" },
-];
 
 type Kind = StartInput["kind"];
-const KIND_LABEL: Record<Kind, string> = { goal: "Goal", links: "Links", syllabus: "Syllabus" };
-const KIND_HINT: Record<Kind, string> = {
-  goal: "Searches the web and drafts units.",
-  links: "Reads the pages and finds the units.",
-  syllabus: "Finds the units in your text.",
-};
-const EXAMPLES = ["I want to build a multiplayer game in Unreal Engine 5.8", "https://roadmap.sh/qa", "Learn statistics for data science"];
 
 /** One thing the model did while making the draft, shown as it happens. */
 interface WorkStep {
@@ -123,7 +113,18 @@ const host = (url: string) => {
  * saved or sent for building until the last button.
  */
 export function NewCourse() {
-  useTitle("New course");
+  useTitle("New course", "Courses");
+  const box = useRef<HTMLTextAreaElement | null>(null);
+  /** "Add link": a new line with https:// to type the address after. */
+  const addLink = () => {
+    setText((t) => (t.trim() ? `${t.replace(/\s+$/, "")}\nhttps://` : "https://"));
+    requestAnimationFrame(() => {
+      const el = box.current;
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(el.value.length, el.value.length);
+    });
+  };
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const draftId = params.get("draft");
@@ -146,8 +147,21 @@ export function NewCourse() {
   const [courses, setCourses] = useState<DraftCourse[]>([]);
   const [sources, setSources] = useState<DraftSource[]>([]);
   const [work, setWork] = useState<WorkStep[]>([]);
-  const [auto, setAuto] = useState(true);
-  const [web, setWeb] = useState(false);
+  // How it is built (design-approved.md §5): absent kind is guessed by the builder; diagrams auto; free pictures on.
+  const [buildKind, setBuildKind] = useState<CourseKind | null>(null);
+  const [level, setLevel] = useState<CatalogLevel>("beginner");
+  const [diagrams, setDiagrams] = useState<"auto" | "off">("auto");
+  const [freePictures, setFreePictures] = useState(true);
+  const setLevelAll = (l: CatalogLevel) => {
+    setLevel(l);
+    setCourses((all) => all.map((c) => ({ ...c, level: l })));
+  };
+  /** New drafts take the level they came with (a goal can say), else the one picked here. */
+  const showDrafts = (drafts: DraftCourse[]) => {
+    const l = drafts[0]?.level ?? level;
+    setLevel(l);
+    setCourses(drafts.map((d) => ({ ...d, level: l })));
+  };
   const [seconds, setSeconds] = useState(0);
   const abort = useRef<AbortController | null>(null);
   const [loadingFile, setLoadingFile] = useState(false);
@@ -191,7 +205,7 @@ export function NewCourse() {
       const draft = d ? draftFromAgent(d) : null;
       if (!d || !draft) return setError("That course draft is no longer on this device. Say what you want to learn instead.");
       setText(d.goal);
-      setCourses([draft]);
+      showDrafts([draft]);
       // Drafted from the learner's own material (a P# citation) is never shared; only a draft from the web is.
       setOrigin(d.citations.some((r) => r.label.startsWith("P")) ? "pasted" : "web");
       setSources(d.citations.flatMap((r) => (r.url ? [{ uri: r.url, title: r.title }] : [])));
@@ -205,7 +219,8 @@ export function NewCourse() {
     if (!/^[a-z0-9~-]{1,400}$/.test(catalogKeyParam)) return setError("That course is not in the catalog any more. Say what you want to learn instead.");
     void catalogCourse(catalogKeyParam).catch(() => null).then((c) => {
       if (!c) return setError("That course is not in the catalog any more. Say what you want to learn instead.");
-      setCourses([draftFromCatalogCourse(c)]);
+      showDrafts([draftFromCatalogCourse(c)]);
+      if (c.kind && (COURSE_KINDS as readonly string[]).includes(c.kind)) setBuildKind(c.kind as CourseKind);
       setOrigin("catalog");
       setStep("review");
     });
@@ -343,7 +358,7 @@ export function NewCourse() {
         setError("You are offline and this needs the cloud. Try again when you are back online.");
         return setStep("start");
       }
-      setCourses(drafts);
+      showDrafts(drafts);
       setOrigin(input.kind === "syllabus" || usedOwnMaterial.current ? "pasted" : "web");
       setStep("review");
     } catch (e) {
@@ -358,10 +373,12 @@ export function NewCourse() {
     }
   };
 
-  const create = async () => {
+  const canAdd = courses.length > 0 && !courses.some((c) => c.units.length === 0);
+  const create = async (auto: boolean) => {
     const now = Date.now();
     const keyed = await uniqueCourseIds(await Promise.all(courses.map(withCatalogKeys)));
-    const built = keyed.map((c) => toCourse(c, now, { where: "cloud", auto, enrichWithWeb: web }));
+    const prefs = { where: "cloud" as const, auto, enrichWithWeb: false, ...(buildKind ? { kind: buildKind } : {}), diagrams, freePictures };
+    const built = keyed.map((c) => toCourse(c, now, prefs));
     await saveCourses(built, now);
     await db.kv.delete(SYLLABUS_DRAFT_KEY);
     // Units whose picked topics are all in the shared catalog are ready at once: no build, no cloud call.
@@ -384,7 +401,7 @@ export function NewCourse() {
     if (courseIO) {
       for (const [i, c] of built.entries()) {
         const outline = outlineOf(keyed[i]!);
-        if (outline) void publishCatalogCourse(courseIO, { title: c.title, level: c.level ?? "beginner", language: baseLanguage(c.language ?? "en") || "en", origin: "web", outline }).catch(() => undefined);
+        if (outline) void publishCatalogCourse(courseIO, { title: c.title, level: c.level ?? "beginner", language: baseLanguage(c.language ?? "en") || "en", ...(buildKind ? { kind: buildKind } : {}), origin: "web", outline }).catch(() => undefined);
       }
     }
     const what = built.length === 1 ? "Course" : `${built.length} courses`;
@@ -394,97 +411,86 @@ export function NewCourse() {
   };
 
   const totalUnits = courses.reduce((n, c) => n + c.units.length, 0);
-  const index = STEPS.findIndex((s) => s.id === (step === "working" ? "start" : step));
   const onDevice = kind === "syllabus" && getRuntimeState().device === "ready" && estimateTokens(text) <= 3000 && isEnglish(detectLanguage(text));
+  const settings = (
+    <BuildSettings kind={buildKind} onKind={setBuildKind} level={level} onLevel={setLevelAll} diagrams={diagrams} onDiagrams={setDiagrams} pictures={freePictures} onPictures={setFreePictures} />
+  );
 
   return (
-    <div className="flex flex-col gap-8">
-      <Reveal as="header" className="flex flex-col gap-4">
-        <h1 className="font-serif text-h2 sm:text-h1">New course</h1>
-        <ol className="flex flex-wrap items-center gap-3" aria-label="Steps">
-          {STEPS.map((s, i) => (
-            <li key={s.id} aria-current={i === index ? "step" : undefined} className={cn("flex items-center gap-2 text-small", i === index ? "font-medium text-ink" : "text-ink-2")}>
-              <span className={cn("grid size-6 place-items-center rounded-full border text-caption", i < index ? "border-ink bg-ink text-paper" : i === index ? "border-ink" : "border-line")}>{i < index ? <Check aria-hidden="true" className="size-3.5" /> : i + 1}</span>
-              {s.label}
-            </li>
-          ))}
-        </ol>
-      </Reveal>
+    <div className="mx-auto flex w-full max-w-[880px] flex-col gap-7">
+      <header className="flex flex-col gap-1">
+        <h1 className="text-h1 font-semibold">New course</h1>
+        {step === "review" && (
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-ink-2">
+            <span>
+              {courses.length > 1 ? `${courses.length} courses, ` : ""}
+              {totalUnits} {totalUnits === 1 ? "unit" : "units"}. Pick the topics to build.
+            </span>
+            {trace && <ResultChip trace={trace} />}
+          </p>
+        )}
+      </header>
 
       {step === "start" && (
-        <Reveal className="flex max-w-[760px] flex-col gap-3">
-          <label htmlFor="new-course-box" className="text-small text-ink-2">
-            What do you want to learn?
-          </label>
-          <div className="flex flex-col rounded-card border border-line bg-surface focus-within:border-ink">
-            <textarea
-              id="new-course-box"
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void start();
-              }}
-              rows={6}
-              placeholder={"A goal, a link to a syllabus or roadmap, or the syllabus itself.\nFor example: I want to build a multiplayer game in Unreal Engine 5.8"}
-              className="resize-y rounded-t-card bg-transparent p-4 text-body text-ink outline-none"
-            />
-            <div className="flex flex-wrap items-center gap-2 border-t border-line px-3 py-2">
-              <div role="radiogroup" aria-label="Read as" className="flex items-center gap-1">
-                {(["goal", "links", "syllabus"] as const).map((k) => (
-                  <button
-                    key={k}
-                    type="button"
-                    role="radio"
-                    aria-checked={kind === k}
-                    onClick={() => setKindChoice(k === detected.kind ? null : k)}
-                    className={cn("h-8 rounded-full px-3 text-caption font-medium transition-colors pointer-coarse:h-11", kind === k ? "bg-ink text-paper" : "text-ink-2 hover:bg-surface-2")}
-                  >
-                    {KIND_LABEL[k]}
-                  </button>
-                ))}
-              </div>
-              <span className="hidden text-caption text-ink-2 sm:inline">{text.trim() ? KIND_HINT[kind] : "Picked from what you type."}</span>
-              <label className={cn("ml-auto inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-caption text-ink-2 hover:bg-surface-2 pointer-coarse:h-11", loadingFile && "pointer-events-none opacity-60")}>
-                <Paperclip aria-hidden="true" className="size-3.5" />
-                {loadingFile ? fileProgress || "Reading…" : "File"}
-                <input type="file" aria-label="Add a file or photo" accept=".txt,.md,.pdf,text/plain,application/pdf,image/*" className="sr-only" onChange={(e) => void loadFile(e.target.files?.[0], e.target)} />
-              </label>
-              <Button size="sm" onClick={() => void start()} disabled={text.trim().length < 8}>
-                Make course
-              </Button>
-            </div>
-          </div>
-          {!text.trim() && (
-            <div className="flex flex-wrap items-center gap-2" aria-label="Examples">
-              {EXAMPLES.map((ex) => (
-                <button key={ex} type="button" onClick={() => setText(ex)} className="rounded-full border border-line px-3 py-1 text-caption text-ink-2 hover:bg-surface-2 hover:text-ink">
-                  {ex.replace(/^https:\/\//, "")}
+        <>
+          <section aria-label="Plan a course" className="flex flex-col gap-2">
+            <label htmlFor="new-course-box" className="sr-only">
+              What do you want to learn
+            </label>
+            <div className="rounded-[12px] border border-line shadow-[0_1px_2px_rgb(16_17_20/0.05)] focus-within:border-ink">
+              <textarea
+                id="new-course-box"
+                ref={box}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void start();
+                }}
+                rows={3}
+                placeholder="Describe a goal, paste a syllabus, or add links and files"
+                className="block w-full resize-none bg-transparent px-4 pb-1 pt-3.5 text-[15px] leading-[22px] text-ink outline-none placeholder:text-ink-2"
+              />
+              <div className="flex flex-wrap items-center gap-1.5 pb-2.5 pl-3 pr-2.5 pt-2">
+                <button type="button" onClick={addLink} className="inline-flex h-[30px] items-center gap-1.5 whitespace-nowrap rounded-[7px] border border-line bg-surface px-2.5 text-small text-ink-2 hover:bg-surface-2 hover:text-ink">
+                  <Link2 aria-hidden="true" className="size-3.5" />
+                  Add link
                 </button>
-              ))}
+                <label className={cn("inline-flex h-[30px] cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[7px] border border-line bg-surface px-2.5 text-small text-ink-2 focus-within:border-ink hover:bg-surface-2 hover:text-ink", loadingFile && "pointer-events-none opacity-60")}>
+                  <Paperclip aria-hidden="true" className="size-3.5" />
+                  {loadingFile ? fileProgress || "Reading…" : "Add file"}
+                  <input type="file" aria-label="Add a file or photo" accept=".txt,.md,.pdf,text/plain,application/pdf,image/*" className="sr-only" onChange={(e) => void loadFile(e.target.files?.[0], e.target)} />
+                </label>
+                <span className="flex-1" />
+                <Button onClick={() => void start()} disabled={text.trim().length < 8}>
+                  Plan the course
+                </Button>
+              </div>
             </div>
-          )}
-          {text.trim() && kind === "syllabus" && (
-            <p className="text-caption text-ink-2">
-              {!isEnglish(detectLanguage(text)) ? `Written in ${languageName(detectLanguage(text))}: read in the cloud, because on-device reading is in English.` : onDevice ? "Short enough to read on this device." : "Longer text is read in the cloud."}
-            </p>
-          )}
-          {error && (
-            <p role="alert" className="text-small text-danger">
-              {error}
-            </p>
-          )}
-          {cloudDown && <CloudUnreachable works="Your text is kept here. Come back to it when the cloud is reachable." onRetry={() => void start()} />}
-        </Reveal>
+            {text.trim() && kind === "syllabus" && !isEnglish(detectLanguage(text)) && (
+              <p className="text-caption text-ink-2">Written in {languageName(detectLanguage(text))}: read in the cloud, because on-device reading is in English.</p>
+            )}
+            {error && (
+              <p role="alert" className="text-small text-danger">
+                {error}
+              </p>
+            )}
+            {cloudDown && <CloudUnreachable works="Your text is kept here. Come back to it when the cloud is reachable." onRetry={() => void start()} />}
+          </section>
+
+          {settings}
+
+          <CatalogCards title="Or start from the catalog" headingId="from-the-catalog" variant="compact" />
+        </>
       )}
 
       {step === "working" && (
-        <Reveal className="flex max-w-[560px] flex-col gap-4" aria-label="Working">
-          <p className="flex items-baseline gap-3 text-body">
+        <section aria-label="Working" className="flex max-w-[640px] flex-col gap-4 rounded-[12px] border border-line bg-surface px-4 py-4">
+          <p className="flex flex-wrap items-baseline gap-x-3 text-body font-medium">
             {kind === "goal" ? "Researching your goal" : kind === "links" ? "Reading your links" : "Reading your syllabus"}
-            <span className="font-mono text-mono text-ink-2" aria-hidden="true">
+            <span className="text-small font-normal tabular-nums text-ink-2" aria-hidden="true">
               {seconds} s
             </span>
-            <span className="text-small text-ink-2">{onDevice ? "On this device" : "In the cloud"}</span>
+            <span className="text-small font-normal text-ink-2">{onDevice ? "On this device" : "In the cloud"}</span>
           </p>
           {agentRun && <StepTrace live={agentRun.steps} />}
           <ol role="status" aria-live="polite" className="flex flex-col gap-2">
@@ -495,84 +501,100 @@ export function NewCourse() {
               </li>
             ))}
           </ol>
-          <ShimmerLines lines={3} />
-          <Button variant="outline" className="self-start" onClick={() => abort.current?.abort()}>
-            Cancel
-          </Button>
-        </Reveal>
+          <div>
+            <Button variant="outline" onClick={() => abort.current?.abort()}>
+              Cancel
+            </Button>
+          </div>
+        </section>
       )}
 
       {step === "review" && (
-        <Reveal className="flex flex-col gap-6">
-          <div className="flex flex-wrap items-center gap-3">
-            <p className="text-body text-ink-2">
-              Found {courses.length} {courses.length === 1 ? "course" : "courses"} and {totalUnits} {totalUnits === 1 ? "unit" : "units"}. Change anything that is wrong.
-            </p>
-            {trace && <ResultChip trace={trace} />}
-          </div>
-          {sources.length > 0 && <SourceList sources={sources} />}
-          {agentSteps.length > 0 && (
-            <details className="group max-w-[760px]">
-              <summary className="flex cursor-pointer list-none items-center gap-1.5 text-small text-ink-2 [&::-webkit-details-marker]:hidden">
-                <ChevronRight aria-hidden="true" className="size-3.5 transition-transform group-open:rotate-90" />
-                How it was researched
-              </summary>
-              <StepTrace steps={agentSteps} className="mt-2" />
-            </details>
+        <>
+          {(sources.length > 0 || agentSteps.length > 0) && (
+            <div className="flex flex-col gap-2">
+              {sources.length > 0 && <SourceList sources={sources} />}
+              {agentSteps.length > 0 && (
+                <details className="group">
+                  <summary className="flex w-fit cursor-pointer list-none items-center gap-1.5 text-small text-ink-2 hover:text-ink [&::-webkit-details-marker]:hidden">
+                    <ChevronRight aria-hidden="true" className="size-3.5 transition-transform group-open:rotate-90" />
+                    How it was researched
+                  </summary>
+                  <StepTrace steps={agentSteps} className="mt-2" />
+                </details>
+              )}
+            </div>
           )}
           {courses.map((course, ci) => (
             <CourseReview key={course.id} course={course} onChange={(next) => setCourses((all) => all.map((c, i) => (i === ci ? next : c)))} onRemove={() => setCourses((all) => all.filter((_, i) => i !== ci))} />
           ))}
-          <div className="flex gap-3">
-            <Button onClick={() => setStep("build")} disabled={courses.length === 0 || courses.some((c) => c.units.length === 0)}>
-              Looks right
-            </Button>
-            <Button variant="ghost" onClick={() => setStep("start")}>
-              Back
-            </Button>
-          </div>
-        </Reveal>
-      )}
-
-      {step === "build" && (
-        <Reveal className="flex max-w-[760px] flex-col gap-6">
-          <div role="radiogroup" aria-label="How to build" className="flex flex-col gap-3">
-            {[
-              { v: true, title: "Build all units now", body: `In the cloud, about ${CALLS_PER_UNIT} calls a unit (${CALLS_PER_UNIT * totalUnits} for ${totalUnits} ${totalUnits === 1 ? "unit" : "units"}). You have ${allowance.left} left today; builds pause when it runs out.` },
-              { v: false, title: "Add the courses only", body: "Build each unit when you open it." },
-            ].map((o) => (
-              <button key={String(o.v)} type="button" role="radio" aria-checked={auto === o.v} onClick={() => setAuto(o.v)} className={cn("flex flex-col gap-1 rounded-card border p-4 text-left transition-colors", auto === o.v ? "border-ink bg-surface-2" : "border-line hover:bg-surface-2")}>
-                <span className="text-body font-medium">{o.title}</span>
-                <span className="text-small text-ink-2">{o.body}</span>
-              </button>
-            ))}
-          </div>
-          {auto && <OfflineNotice doing="Building units" then="You can still add the course now and build a unit when you are back online." />}
-          <label className="flex items-start gap-3 text-body pointer-coarse:min-h-11">
-            <input type="checkbox" checked={web} onChange={(e) => setWeb(e.target.checked)} className="mt-1.5 size-4 pointer-coarse:size-6" />
-            <span>
-              Look up each unit on the web
-              <span className="block text-small text-ink-2">Google Search in the cloud adds sources. Only unit titles and topics are sent.</span>
-            </span>
-          </label>
-          <p className="rounded-control bg-surface-2 p-3 text-caption text-ink-2">
-            Units come from your syllabus topics and what the model knows, not your textbook. Add notes in the Library to ground them. Builds run while the app is open.
-          </p>
-          <div className="flex gap-3">
-            <Button onClick={() => void create()}>{auto ? "Add and build" : "Add courses"}</Button>
-            <Button variant="ghost" onClick={() => setStep("review")}>
-              Back
-            </Button>
-          </div>
-        </Reveal>
+          {settings}
+          <section aria-label="Add the course" className="flex flex-col gap-3">
+            <p className="text-caption text-ink-2">
+              Topics ready now are copied at once. About {CALLS_PER_UNIT} cloud calls for each unit that is written; {allowance.left} left today. Builds run while a tab is open.
+              {origin === "web" ? " The outline (titles only) is shared in the catalog so others can start from it." : ""}
+            </p>
+            <OfflineNotice doing="Building units" then="You can still add the course now and build a unit when you are back online." />
+            <div className="flex flex-wrap items-center gap-2">
+              <Button onClick={() => void create(true)} disabled={!canAdd}>
+                Build course
+              </Button>
+              <Button variant="outline" onClick={() => void create(false)} disabled={!canAdd}>
+                Add without building
+              </Button>
+              <Button variant="ghost" onClick={() => setStep("start")}>
+                Back
+              </Button>
+            </div>
+          </section>
+        </>
       )}
     </div>
   );
 }
 
+const KINDS: readonly { value: CourseKind; label: string }[] = COURSE_KINDS.map((k) => ({ value: k, label: KIND_LABELS[k] }));
+const LEVELS: readonly { value: CatalogLevel; label: string }[] = (["beginner", "intermediate", "advanced"] as const).map((l) => ({ value: l, label: LEVEL_LABELS[l] }));
+const DIAGRAMS: readonly { value: "auto" | "off"; label: string }[] = [
+  { value: "auto", label: "Auto" },
+  { value: "off", label: "Off" },
+];
+
+/** "How it is built" (design-approved.md §5): kind, level, diagrams and free pictures, one panel of rows. */
+function BuildSettings(p: {
+  kind: CourseKind | null;
+  onKind: (k: CourseKind) => void;
+  level: CatalogLevel;
+  onLevel: (l: CatalogLevel) => void;
+  diagrams: "auto" | "off";
+  onDiagrams: (d: "auto" | "off") => void;
+  pictures: boolean;
+  onPictures: (v: boolean) => void;
+}) {
+  return (
+    <section aria-labelledby="how-it-is-built" className="flex flex-col gap-3.5">
+      <h2 id="how-it-is-built" className="text-h3 font-semibold">
+        How it is built
+      </h2>
+      <div className="divide-y divide-line overflow-hidden rounded-[12px] border border-line">
+        <SettingRow label="Kind of course" hint="Sets the practice: code to run, worked maths, speaking, or steps to do.">
+          <PillChoice label="Kind of course" value={p.kind} options={KINDS} onChange={p.onKind} />
+        </SettingRow>
+        <SettingRow label="Level" hint="You can change it for each unit later.">
+          <Segmented label="Level" value={p.level} options={LEVELS} onChange={p.onLevel} />
+        </SettingRow>
+        <SettingRow label="Diagrams" hint="Auto draws one only where a picture explains it faster, at most 3 a unit.">
+          <Segmented label="Diagrams" value={p.diagrams} options={DIAGRAMS} onChange={p.onDiagrams} />
+        </SettingRow>
+        <SettingRow label="Pictures from free sources" hint="Public domain and openly licensed images from Wikimedia Commons and Openverse, credited, kept for offline.">
+          <Toggle checked={p.pictures} onChange={p.onPictures} label="Pictures from free sources" />
+        </SettingRow>
+      </div>
+    </section>
+  );
+}
+
 function CourseReview({ course, onChange, onRemove }: { course: DraftCourse; onChange: (c: DraftCourse) => void; onRemove: () => void }) {
-  const roadmap = useMemo<FlowBlock>(() => buildRoadmap(course), [course]);
-  const [wide] = useState(() => typeof window !== "undefined" && window.matchMedia?.("(min-width: 1100px)").matches === true);
   const exam = course.exams[0];
   const matches = useTopicMatches(course);
   const move = (i: number, d: -1 | 1) => {
@@ -590,91 +612,59 @@ function CourseReview({ course, onChange, onRemove }: { course: DraftCourse; onC
     const gone = course.units[i]!.id;
     onChange({ ...course, units: course.units.filter((_, k) => k !== i).map((u, k) => ({ ...u, order: k })), deps: Object.fromEntries(Object.entries(course.deps).filter(([k]) => k !== gone).map(([k, v]) => [k, v.filter((id) => id !== gone)])), exams: course.exams.map((e) => ({ ...e, unitIds: e.unitIds.filter((id) => id !== gone) })).filter((e) => e.unitIds.length > 0) });
   };
+  const field = "h-8 rounded-[8px] border border-line bg-surface px-2.5 text-body text-ink focus:border-ink focus:outline-none";
 
   return (
-    <section aria-label={course.title} className="flex flex-col gap-5 rounded-sheet border border-line bg-surface p-5 sm:p-7">
-      <div className="flex flex-wrap items-center gap-3">
+    <section aria-label={course.title} className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-2">
         <label className="min-w-[240px] flex-1">
           <span className="sr-only">Course title</span>
-          <input value={course.title} onChange={(e) => onChange({ ...course, title: e.target.value })} maxLength={120} className="h-12 w-full rounded-control border border-transparent bg-transparent px-1 font-serif text-[28px] hover:border-line focus:border-ink" />
+          <input value={course.title} onChange={(e) => onChange({ ...course, title: e.target.value })} maxLength={120} className="h-9 w-full rounded-[8px] border border-transparent bg-transparent px-1.5 text-h2 font-semibold hover:border-line focus:border-ink focus:outline-none" />
         </label>
-        <Button variant="ghost" size="sm" className="pointer-coarse:h-11" onClick={onRemove}>
+        <Button variant="ghost" onClick={onRemove}>
           Remove course
         </Button>
       </div>
-      <div className="grid gap-6 min-[1100px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <div className="flex flex-col gap-3">
-          <CatalogSummary course={course} state={matches} />
-          <ol className="flex flex-col gap-2">
-            {course.units.map((u, i) => (
-              <UnitRow
-                key={u.id}
-                unit={u}
-                index={i}
-                count={course.units.length}
-                dependsOnEarlier={(course.deps[u.id] ?? []).length > 0}
-                state={matches}
-                onRename={(title) => rename(i, title)}
-                onTopics={(topics) => onChange({ ...course, units: course.units.map((x, k) => (k === i ? { ...x, topics } : x)) })}
-                onMove={(d) => move(i, d)}
-                onDelete={() => drop(i)}
-              />
+      <CatalogSummary course={course} state={matches} />
+      <ol aria-label={`Units of ${course.title}`} className="divide-y divide-line rounded-[12px] border border-line bg-surface">
+        {course.units.map((u, i) => (
+          <UnitRow
+            key={u.id}
+            unit={u}
+            index={i}
+            count={course.units.length}
+            dependsOnEarlier={(course.deps[u.id] ?? []).length > 0}
+            state={matches}
+            onRename={(title) => rename(i, title)}
+            onTopics={(topics) => onChange({ ...course, units: course.units.map((x, k) => (k === i ? { ...x, topics } : x)) })}
+            onMove={(d) => move(i, d)}
+            onDelete={() => drop(i)}
+          />
+        ))}
+      </ol>
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-small text-ink-2">
+        <label className="flex items-center gap-2">
+          Language
+          <select value={course.language} onChange={(e) => onChange({ ...course, language: e.target.value })} className={field}>
+            {LANGUAGES.some((l) => l.code === course.language) ? null : <option value={course.language}>{languageName(course.language)}</option>}
+            {LANGUAGES.map((l) => (
+              <option key={l.code} value={l.code}>
+                {l.name}
+              </option>
             ))}
-          </ol>
-          <label className="flex items-center gap-3 text-small text-ink-2">
-            Language
-            <select
-              value={course.language}
-              onChange={(e) => onChange({ ...course, language: e.target.value })}
-              className="h-10 rounded-control border border-line bg-paper px-3 text-ink pointer-coarse:h-11"
-            >
-              {LANGUAGES.some((l) => l.code === course.language) ? null : <option value={course.language}>{languageName(course.language)}</option>}
-              {LANGUAGES.map((l) => (
-                <option key={l.code} value={l.code}>
-                  {l.name}
-                </option>
-              ))}
-            </select>
-            {!isEnglish(course.language) && <span className="text-caption">Uses the cloud</span>}
-          </label>
-          <label className="flex items-center gap-3 text-small text-ink-2">
-            Level
-            <select
-              value={course.level ?? "beginner"}
-              onChange={(e) => onChange({ ...course, level: e.target.value as NonNullable<DraftCourse["level"]> })}
-              className="h-10 rounded-control border border-line bg-paper px-3 text-ink pointer-coarse:h-11"
-            >
-              <option value="beginner">Beginner</option>
-              <option value="intermediate">Intermediate</option>
-              <option value="advanced">Advanced</option>
-            </select>
-          </label>
-          <label className="flex items-center gap-3 text-small text-ink-2">
-            Exam date
-            <input
-              type="date"
-              value={exam?.date ?? ""}
-              onChange={(e) => onChange({ ...course, exams: e.target.value ? [{ unitIds: course.units.map((u) => u.id), date: e.target.value, label: exam?.label }, ...course.exams.slice(1)] : course.exams.slice(1) })}
-              className="h-10 rounded-control border border-line bg-paper px-3 text-ink pointer-coarse:h-11"
-            />
-            {!exam && <span className="text-warn">No exam date found</span>}
-          </label>
-          {course.exams.length > 1 ? (
-            <p className="text-small text-ink-2">
-              Also: {course.exams.slice(1).map((e) => `${e.label ?? "Exam"} ${e.date}`).join(", ")}
-            </p>
-          ) : null}
-        </div>
-        {/* Open beside the units on a wide screen, closed behind its name on a narrow one. */}
-        <details open={wide} className="group">
-          <summary className="mb-2 flex cursor-pointer list-none items-center gap-1.5 text-caption font-medium uppercase tracking-wide text-ink-2 [&::-webkit-details-marker]:hidden">
-            <ChevronRight aria-hidden="true" className="size-3.5 transition-transform group-open:rotate-90" />
-            Roadmap
-          </summary>
-          <Suspense fallback={<ShimmerLines lines={4} />}>
-            <FlowView block={roadmap} direction="TB" height={Math.min(640, 32 + course.units.length * 96)} />
-          </Suspense>
-        </details>
+          </select>
+          {!isEnglish(course.language) && <span className="text-caption">Uses the cloud</span>}
+        </label>
+        <label className="flex items-center gap-2">
+          Exam date
+          <input
+            type="date"
+            value={exam?.date ?? ""}
+            onChange={(e) => onChange({ ...course, exams: e.target.value ? [{ unitIds: course.units.map((u) => u.id), date: e.target.value, label: exam?.label }, ...course.exams.slice(1)] : course.exams.slice(1) })}
+            className={field}
+          />
+        </label>
+        {course.exams.length > 1 ? <span>Also: {course.exams.slice(1).map((e) => `${e.label ?? "Exam"} ${e.date}`).join(", ")}</span> : null}
       </div>
     </section>
   );
@@ -683,15 +673,15 @@ function CourseReview({ course, onChange, onRemove }: { course: DraftCourse; onC
 /** The pages a draft rests on, collapsed behind a count, each a link that opens in a new tab. */
 function SourceList({ sources }: { sources: DraftSource[] }) {
   return (
-    <details className="group max-w-[760px]">
-      <summary className="flex cursor-pointer list-none items-center gap-1.5 text-small text-ink-2 [&::-webkit-details-marker]:hidden">
+    <details className="group">
+      <summary className="flex w-fit cursor-pointer list-none items-center gap-1.5 text-small text-ink-2 hover:text-ink [&::-webkit-details-marker]:hidden">
         <ChevronRight aria-hidden="true" className="size-3.5 transition-transform group-open:rotate-90" />
         Based on {sources.length} {sources.length === 1 ? "page" : "pages"}
       </summary>
       <ul className="mt-2 flex flex-wrap gap-2">
         {sources.map((s) => (
           <li key={s.uri}>
-            <a href={s.uri} target="_blank" rel="noreferrer noopener" className="inline-flex max-w-[280px] items-center gap-1.5 rounded-full border border-line px-3 py-1 text-caption text-ink-2 hover:bg-surface-2 hover:text-ink">
+            <a href={s.uri} target="_blank" rel="noreferrer noopener" className="inline-flex h-7 max-w-[280px] items-center gap-1.5 rounded-[6px] border border-line px-2.5 text-caption text-ink-2 hover:bg-surface-2 hover:text-ink">
               <span className="truncate">{s.title || host(s.uri)}</span>
               <ExternalLink aria-hidden="true" className="size-3 shrink-0" />
             </a>

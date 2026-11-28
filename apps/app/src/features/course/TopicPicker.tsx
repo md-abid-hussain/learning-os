@@ -41,15 +41,14 @@ export function CatalogSummary({ course, state }: { course: { units: readonly Pi
   const c = topicCounts(course.units, state);
   if (!state.available || c.ready + c.write === 0) return null;
   return (
-    <p className="min-h-5 text-small text-ink-2" aria-live="polite">
+    <p className="flex min-h-5 flex-wrap gap-x-4 text-small text-ink-2" aria-live="polite">
       {state.checking ? (
         "Checking which topics are ready…"
       ) : (
         <>
           <span className={cn(c.ready > 0 && "font-medium text-success")}>{c.ready} ready now</span>
-          {" · "}
-          {c.write} will be written
-          {c.skipped ? ` · ${c.skipped} left out` : ""}
+          <span>{c.write} will be written</span>
+          {c.skipped ? <span>{c.skipped} left out</span> : null}
         </>
       )}
     </p>
@@ -101,18 +100,16 @@ export function UnitRow({ unit: u, index: i, count, dependsOnEarlier, state, onR
     setDraft("");
   };
 
-  const detail = [
+  const details = [
     u.weeks,
     u.hours ? `about ${Math.round(u.hours)} h` : null,
     u.topics.length ? `${building.length} of ${u.topics.length} ${u.topics.length === 1 ? "topic" : "topics"}` : null,
     readyHere ? `${readyHere} ready now` : null,
     dependsOnEarlier ? "builds on earlier units" : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  ].filter((d): d is string => Boolean(d));
 
   return (
-    <li className="rounded-control border border-line">
+    <li>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 p-2 sm:flex-nowrap">
         <button
           type="button"
@@ -124,10 +121,10 @@ export function UnitRow({ unit: u, index: i, count, dependsOnEarlier, state, onR
         >
           <ChevronRight aria-hidden="true" className={cn("size-4 transition-transform", open && "rotate-90")} />
         </button>
-        <span className="w-5 text-center font-mono text-mono text-ink-2">{i + 1}</span>
+        <span className="w-5 text-center text-small tabular-nums text-ink-2">{i + 1}</span>
         <div className="min-w-0 basis-[calc(100%-5rem)] sm:flex-1 sm:basis-0">
           <input aria-label={`Unit ${i + 1} title`} value={u.title} onChange={(e) => onRename(e.target.value)} maxLength={120} className="h-9 w-full rounded border border-transparent bg-transparent px-1.5 text-body hover:border-line focus:border-ink pointer-coarse:h-11" />
-          <div className="px-1.5 text-caption text-ink-2">{detail || "No topics listed"}</div>
+          <div className="flex flex-wrap gap-x-3 px-1.5 text-caption text-ink-2">{details.length ? details.map((d) => <span key={d}>{d}</span>) : "No topics listed"}</div>
         </div>
         <div className="ml-auto flex items-center">
           <button type="button" aria-label={`Move ${u.title} up`} disabled={i === 0} onClick={() => onMove(-1)} className="grid size-9 place-items-center rounded-full text-ink-2 hover:bg-surface-2 disabled:opacity-30 pointer-coarse:size-11">
@@ -159,11 +156,10 @@ export function UnitRow({ unit: u, index: i, count, dependsOnEarlier, state, onR
                       maxLength={120}
                       className={cn("h-8 w-full rounded border border-transparent bg-transparent px-1.5 text-small hover:border-line focus:border-ink pointer-coarse:h-11", (!included || t.known) && "text-ink-2 line-through decoration-ink-2/50")}
                     />
-                    <div className="flex flex-wrap items-center gap-x-1 px-1.5 text-caption text-ink-2">
+                    <div className="flex flex-wrap items-center gap-x-2 px-1.5 text-caption text-ink-2">
                       {/* Kept in place while the catalog is asked, so the row does not move when the answer comes. */}
                       <span className={cn(status === "ready" && "font-medium text-success", (!state.available || state.checking) && "invisible")}>{STATUS_LABEL[status]}</span>
                       {match && !match.exact && status === "ready" && <span className="truncate">as “{match.title}”</span>}
-                      <span aria-hidden="true">·</span>
                       <button
                         type="button"
                         aria-pressed={Boolean(t.known)}

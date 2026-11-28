@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { catalogCourseKey, catalogCourseWords, catalogKey, catalogQuotaDay, CATALOG_COURSE_LIMITS, CourseSchema } from "@learning-os/schema";
 import { createCatalogStore, type CatalogIO } from "./store";
-import { draftFromCatalogCourse, findCatalogCourses, getCatalogCourse, outlineOf, parseCatalogCourse, publishCatalogCourse, type CatalogCourseIO } from "./courses";
+import { draftFromCatalogCourse, findCatalogCourses, listCatalogCourses, getCatalogCourse, outlineOf, parseCatalogCourse, publishCatalogCourse, type CatalogCourseIO } from "./courses";
 import { toCourse } from "@/features/course/lib/syllabus";
 
 const NOW = { toMillis: () => 1 };
@@ -17,6 +17,9 @@ function world() {
         .filter(([p, d]) => p.startsWith("catalogCourses/") && (field === "words" ? (d.words as string[]).includes(value) : d.subjectKey === value))
         .slice(0, max)
         .map(([p, d]) => ({ id: p.slice("catalogCourses/".length), data: d }));
+    },
+    async list(max) {
+      return [...docs.entries()].filter(([p]) => p.startsWith("catalogCourses/")).slice(0, max).map(([p, d]) => ({ id: p.slice("catalogCourses/".length), data: d }));
     },
     async commitCourse({ key, course, quota }) {
       if (docs.has(`catalogCourses/${key}`)) throw new Error("permission-denied");
@@ -106,6 +109,14 @@ describe("finding catalog courses", () => {
     expect(await getCatalogCourse(w.courseIO(), w.store, "missing~beginner~en")).toBeNull();
   });
 
+  it("the first page lists courses without a term, most ready first", async () => {
+    const w = world();
+    await publishCatalogCourse(w.courseIO(), { ...input, title: "Linear algebra", outline: { units: [{ title: "Vectors", topics: ["Dot product"] }] } });
+    await publishCatalogCourse(w.courseIO(), input);
+    indexTopics(w.docs, ["Statement coverage", "Branch coverage"]);
+    expect((await listCatalogCourses(w.courseIO(), w.store)).map((c) => c.title)).toEqual(["Software testing", "Linear algebra"]);
+  });
+
   it("an unreachable catalog finds nothing instead of failing", async () => {
     const w = world();
     const io = { ...w.courseIO(), find: async () => Promise.reject(new Error("offline")) };
@@ -132,5 +143,20 @@ describe("using a catalog course", () => {
 
   it("the search words of a title", () => {
     expect(catalogCourseWords("C++ for Data Science: an intro")).toEqual(["plus", "for", "data", "science", "an", "intro"]);
+  });
+});
+
+describe("a catalog course's picture", () => {
+  it("is the first ready topic's free picture with its credit, or none", async () => {
+    const { coursePicture } = await import("./courses");
+    const credit = { author: "Jane Doe", license: "CC BY-SA 4.0", source: "https://commons.wikimedia.org/wiki/File:X.jpg" };
+    const topics = new Map<string, unknown>([
+      ["a", { body: { diagram: { format: "mermaid", content: "graph TD", alt: "x" } } }],
+      ["b", { body: { diagram: { format: "image", content: "https://upload.wikimedia.org/x.jpg", alt: "A test", credit } } }],
+    ]);
+    const store = { getMany: async () => topics } as never;
+    expect(await coursePicture(store, { pictureKeys: ["a", "b"] })).toEqual({ url: "https://upload.wikimedia.org/x.jpg", alt: "A test", credit });
+    expect(await coursePicture(store, { pictureKeys: ["a"] })).toBeNull();
+    expect(await coursePicture(store, { pictureKeys: [] })).toBeNull();
   });
 });

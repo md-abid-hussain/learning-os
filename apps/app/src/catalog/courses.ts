@@ -32,6 +32,8 @@ export interface CatalogCourseIO {
   get(path: string): Promise<Record<string, unknown> | null>;
   /** Courses where `field` equals (or, for `words`, contains) `value`, at most `max`; each with its document id. */
   find(field: "subjectKey" | "words", value: string, max: number): Promise<{ id: string; data: Record<string, unknown> }[]>;
+  /** Any courses, at most `max` (the catalog's first page). */
+  list(max: number): Promise<{ id: string; data: Record<string, unknown> }[]>;
   /** One batch: the course (create) and the publisher's daily course count (set). */
   commitCourse(w: { key: string; course: Record<string, unknown>; quota: Record<string, unknown> }): Promise<void>;
   now(): unknown;
@@ -52,6 +54,15 @@ export interface CatalogCourseListing extends CatalogCourse {
   /** Units whose every topic is in the catalog now ("N of M units ready"). */
   readyUnits: number;
   readyTopics: number;
+  /** A few of its topics that are in the catalog, in course order: where a picture for the course is looked for. */
+  pictureKeys: string[];
+}
+
+/** A free picture for a catalog course, with its credit (shown with it). */
+export interface CoursePicture {
+  url: string;
+  alt: string;
+  credit: { author: string; license: string; licenseUrl?: string; source: string };
 }
 
 export const SEARCH_LIMIT = 20;
@@ -76,12 +87,17 @@ export async function withReadiness(store: CatalogStore, course: CatalogCourse):
   const index = await store.index(course.title);
   let readyUnits = 0;
   let readyTopics = 0;
+  const pictureKeys: string[] = [];
   for (const unit of course.outline.units) {
-    const ready = unit.topics.filter((t) => matchTopic({ subject: course.title, title: t, level: course.level, language: course.language }, index)).length;
-    readyTopics += ready;
-    if (unit.topics.length > 0 && ready === unit.topics.length) readyUnits++;
+    const matched = unit.topics.flatMap((t) => {
+      const m = matchTopic({ subject: course.title, title: t, level: course.level, language: course.language }, index);
+      return m ? [m.key] : [];
+    });
+    readyTopics += matched.length;
+    if (unit.topics.length > 0 && matched.length === unit.topics.length) readyUnits++;
+    for (const k of matched) if (pictureKeys.length < 4 && !pictureKeys.includes(k)) pictureKeys.push(k);
   }
-  return { ...course, readyUnits, readyTopics };
+  return { ...course, readyUnits, readyTopics, pictureKeys };
 }
 
 /**
@@ -102,6 +118,30 @@ export async function findCatalogCourses(io: CatalogCourseIO, store: CatalogStor
     if (course.key.startsWith(`${subjectKey}~`) || words.every((w) => titleWords.has(w))) seen.set(id, course);
   }
   const listed = await Promise.all([...seen.values()].map((c) => withReadiness(store, c)));
+  return listed.sort((a, b) => b.readyUnits / b.unitCount - a.readyUnits / a.unitCount || b.readyTopics - a.readyTopics || a.title.localeCompare(b.title));
+}
+
+/**
+ * The course's picture: the first of its ready topics that carries a free picture (a licensed image with its credit, already
+ * checked when the topic was read). Null when none has one: then no picture is shown.
+ */
+export async function coursePicture(store: Pick<CatalogStore, "getMany">, listing: Pick<CatalogCourseListing, "pictureKeys">): Promise<CoursePicture | null> {
+  if (listing.pictureKeys.length === 0) return null;
+  const topics = await store.getMany(listing.pictureKeys).catch(() => new Map());
+  for (const key of listing.pictureKeys) {
+    const d = topics.get(key)?.body.diagram as { format: string; content: string; alt: string; credit?: CoursePicture["credit"] } | undefined;
+    if (d?.format === "image" && d.credit) return { url: d.content, alt: d.alt, credit: d.credit };
+  }
+  return null;
+}
+
+/** A first page of catalog courses (no search term), most ready first. */
+export async function listCatalogCourses(io: CatalogCourseIO, store: CatalogStore, max = SEARCH_LIMIT): Promise<CatalogCourseListing[]> {
+  const found = (await io.list(Math.min(max, 50)).catch(() => [])).flatMap(({ id, data }) => {
+    const c = parseCatalogCourse(id, data);
+    return c ? [c] : [];
+  });
+  const listed = await Promise.all(found.map((c) => withReadiness(store, c)));
   return listed.sort((a, b) => b.readyUnits / b.unitCount - a.readyUnits / a.unitCount || b.readyTopics - a.readyTopics || a.title.localeCompare(b.title));
 }
 

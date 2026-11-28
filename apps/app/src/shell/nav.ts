@@ -1,4 +1,4 @@
-import { BookOpen, Clock3, FlaskConical, GraduationCap, House, NotebookPen, type LucideIcon } from "lucide-react";
+import { BookOpen, Clock3, Layers, FlaskConical, GraduationCap, House, NotebookPen, type LucideIcon } from "lucide-react";
 
 export interface NavItem {
   to: string;
@@ -12,6 +12,7 @@ export interface NavItem {
 /** The sidebar destinations in the approved order (design-approved.md §3): Home, Courses (added with its page), Library, Study, Notes, Classroom, Lab. */
 export const primaryNav: readonly NavItem[] = [
   { to: "/", label: "Home", icon: House, end: true },
+  { to: "/courses", label: "Courses", icon: Layers },
   { to: "/library", label: "Library", icon: BookOpen },
   { to: "/study", label: "Study", icon: Clock3 },
   // In the rail; on a phone (four slots) it is in the account menu.

@@ -3,7 +3,7 @@ import { getServices } from "@/auth/firebase";
 import { db } from "@/data/db";
 import { setConceptProvider } from "@/features/course/lib/build";
 import { createCatalogProvider } from "./provider";
-import { findCatalogCourses, getCatalogCourse, type CatalogCourseIO, type CatalogCourseListing } from "./courses";
+import { coursePicture, findCatalogCourses, getCatalogCourse, listCatalogCourses, type CoursePicture, type CatalogCourseIO, type CatalogCourseListing } from "./courses";
 import { createCatalogStore, type CatalogIO, type CatalogStore } from "./store";
 
 export { createCatalogStore, parseCatalogTopic } from "./store";
@@ -81,6 +81,9 @@ export function getCatalogCourseIO(): CatalogCourseIO | null {
       const q = query(collection(db, "catalogCourses"), field === "words" ? where("words", "array-contains", value) : where("subjectKey", "==", value), limit(Math.min(max, 50)));
       return (await getDocs(q)).docs.map((d) => ({ id: d.id, data: d.data() as Record<string, unknown> }));
     },
+    async list(max) {
+      return (await getDocs(query(collection(db, "catalogCourses"), limit(Math.min(max, 50))))).docs.map((d) => ({ id: d.id, data: d.data() as Record<string, unknown> }));
+    },
     async commitCourse({ key, course, quota }) {
       const uid = auth.currentUser?.uid;
       if (!uid) throw new Error("not signed in");
@@ -100,6 +103,19 @@ export async function searchCatalogCourses(term: string): Promise<CatalogCourseL
   return io && store ? findCatalogCourses(io, store, term) : [];
 }
 
+/** The catalog's first page of courses (Courses, New course before a search). */
+export async function browseCatalogCourses(max = 12): Promise<CatalogCourseListing[]> {
+  const io = getCatalogCourseIO();
+  const store = getCatalog();
+  return io && store ? listCatalogCourses(io, store, max) : [];
+}
+
+/** A catalog course's picture (from one of its ready topics), or null. */
+export async function catalogCoursePicture(listing: Pick<CatalogCourseListing, "pictureKeys">): Promise<CoursePicture | null> {
+  const store = getCatalog();
+  return store ? coursePicture(store, listing) : null;
+}
+
 /** One catalog course with its readiness, or null. */
 export async function catalogCourse(key: string): Promise<CatalogCourseListing | null> {
   const io = getCatalogCourseIO();
@@ -107,4 +123,4 @@ export async function catalogCourse(key: string): Promise<CatalogCourseListing |
   return io && store ? getCatalogCourse(io, store, key) : null;
 }
 
-export { catalogCourseRoute, draftFromCatalogCourse, publishCatalogCourse, outlineOf, type CatalogCourse, type CatalogCourseListing } from "./courses";
+export { catalogCourseRoute, draftFromCatalogCourse, publishCatalogCourse, outlineOf, type CatalogCourse, type CatalogCourseListing, type CoursePicture } from "./courses";
