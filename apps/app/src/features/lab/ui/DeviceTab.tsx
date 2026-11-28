@@ -48,7 +48,7 @@ export function DeviceTab() {
     <div className="flex max-w-[720px] flex-col gap-6">
       <ul className="flex flex-col gap-2.5">
         {checks.map((c) => (
-          <li key={c.label} className="flex items-start gap-3 rounded-card border border-line p-4">
+          <li key={c.label} className="flex items-start gap-3 rounded-[12px] border border-line p-4">
             {c.state === "ok" ? <CheckCircle2 aria-label="OK" className="mt-0.5 size-5 shrink-0 text-success" /> : c.state === "no" ? <CircleAlert aria-label="Needs attention" className="mt-0.5 size-5 shrink-0 text-warn" /> : <CircleDashed aria-label="Checking" className="mt-0.5 size-5 shrink-0 text-ink-2" />}
             <div className="min-w-0">
               <div className="text-body font-medium">{c.label}</div>

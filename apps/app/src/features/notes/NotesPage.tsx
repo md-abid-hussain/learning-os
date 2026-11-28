@@ -1,7 +1,6 @@
 import { ChevronRight, Cloud, Cpu, ExternalLink, FileUp, Lock, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
-import { Reveal } from "@/components/fx";
 import { Markdown } from "@/components/content/Markdown";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
@@ -63,7 +62,7 @@ export function Component() {
 
   return (
     <div
-      className={cn("touch-44 flex max-w-[820px] flex-col gap-6 rounded-card", dragging && "outline-2 outline-dashed outline-cloud outline-offset-8")}
+      className={cn("flex max-w-[820px] flex-col gap-6 rounded-[12px]", dragging && "outline-2 outline-dashed outline-cloud outline-offset-8")}
       onDragOver={(e) => {
         if (![...e.dataTransfer.types].includes("Files")) return;
         e.preventDefault();
@@ -79,9 +78,9 @@ export function Component() {
         void takeFile(e.dataTransfer.files[0]);
       }}
     >
-      <Reveal as="header" className="flex flex-wrap items-end justify-between gap-4">
+      <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1.5">
-          <h1 className="font-serif text-h2 sm:text-h1">Notes</h1>
+          <h1 className="text-h1">Notes</h1>
           <p className="inline-flex items-center gap-1.5 text-small text-ink-2">
             <Lock aria-hidden="true" className="size-3.5" />
             Only you can see these, not teachers or admins.
@@ -96,7 +95,7 @@ export function Component() {
             <Plus aria-hidden="true" className="size-4" /> New note
           </Button>
         </div>
-      </Reveal>
+      </header>
 
       <AskForNote />
 
@@ -130,7 +129,7 @@ export function Component() {
           {groups.length === 0 ? (
             <p className="text-small text-ink-2">No notes match “{query.trim()}”.</p>
           ) : (
-            <div className="flex flex-col gap-2">
+            <div className="divide-y divide-line overflow-hidden rounded-[12px] border border-line bg-surface">
               {groups.map((g) => (
                 <CourseSection key={g.key} group={g} forceOpen={searching} />
               ))}
@@ -179,7 +178,7 @@ function SearchField({ value, onChange }: { value: string; onChange: (v: string)
 
 function Empty({ onImport }: { onImport: () => void }) {
   return (
-    <div className="flex flex-col items-start gap-3 rounded-card border border-dashed border-line p-6">
+    <div className="flex flex-col items-start gap-3 rounded-[12px] border border-dashed border-line p-6">
       <h2 className="text-body font-medium">No notes yet</h2>
       <p className="text-small text-ink-2">Highlight words while you learn, write a note, or import a file (PDF, Word, text, Markdown or a photo). You can also drop a file here. Only you can see your notes.</p>
       <div className="flex flex-wrap gap-2">
@@ -199,14 +198,14 @@ function CourseSection({ group, forceOpen }: { group: NoteCourseGroup; forceOpen
   const id = useId();
   const expanded = open || forceOpen;
   return (
-    <section className="rounded-card border border-line bg-surface">
+    <section>
       <h2>
         <button
           type="button"
           aria-expanded={expanded}
           aria-controls={id}
           onClick={() => setOpen((o) => !o)}
-          className="flex min-h-12 w-full items-center gap-2 rounded-card px-4 text-left hover:bg-surface-2"
+          className="flex min-h-[52px] w-full items-center gap-2 px-4 py-3 text-left hover:bg-surface-2"
         >
           <ChevronRight aria-hidden="true" className={cn("size-4 shrink-0 text-ink-2 transition-transform", expanded && "rotate-90")} />
           <span className="min-w-0 flex-1 truncate text-body font-medium">{group.title}</span>
@@ -214,13 +213,13 @@ function CourseSection({ group, forceOpen }: { group: NoteCourseGroup; forceOpen
         </button>
       </h2>
       {expanded && (
-        <div id={id} className="flex flex-col gap-5 border-t border-line px-4 py-4">
+        <div id={id} className="border-t border-line">
           {group.units.map((u) => (
-            <div key={u.key} className="flex flex-col gap-2.5">
-              {(group.units.length > 1 || u.title !== group.title) && <h3 className="text-caption font-medium uppercase tracking-wide text-ink-2">{u.title}</h3>}
-              <ul className="flex flex-col gap-2.5">
+            <div key={u.key}>
+              {(group.units.length > 1 || u.title !== group.title) && <h3 className="bg-surface-2 px-4 py-1.5 text-small font-medium text-ink-2">{u.title}</h3>}
+              <ul className="divide-y divide-line">
                 {u.notes.map((n) => (
-                  <li key={n.id}>
+                  <li key={n.id} className="px-4 py-3">
                     <NoteCard note={n} />
                   </li>
                 ))}
@@ -237,9 +236,9 @@ function NoteCard({ note }: { note: NoteRow }) {
   const [editing, setEditing] = useState(false);
   const to = sourcePath(note);
   return (
-    <article className="flex flex-col gap-2 rounded-control bg-surface-2/60 p-3.5">
+    <article className="flex flex-col gap-2">
       {note.quote && (
-        <blockquote className="rounded-control border-l-2 border-device bg-device-soft px-3 py-2 font-serif text-body text-ink">
+        <blockquote className="rounded-control border-l-2 border-device bg-device-soft px-3 py-2 text-body text-ink">
           <span className="sr-only">Highlight: </span>
           {note.quote}
         </blockquote>
@@ -346,7 +345,7 @@ function Composer({ onDone, initial = "" }: { onDone: () => void; initial?: stri
     if (await saveWithUndo({ ...links, source: "typed", text }, "Note saved")) onDone();
   };
   return (
-    <div className="flex flex-col gap-2.5 rounded-card border border-line bg-surface p-4">
+    <div className="flex flex-col gap-2.5 rounded-[12px] border border-line bg-surface p-4">
       <NoteText label="New note" value={text} onChange={setText} onSave={() => void save()} onCancel={onDone} />
       <div className="flex flex-wrap items-center gap-2">
         <label className="flex items-center gap-2 text-small text-ink-2">

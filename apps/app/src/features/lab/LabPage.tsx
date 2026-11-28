@@ -17,7 +17,7 @@ type Stage =
   | { name: "ready"; exercise: Exercise; block: VisualEnvelope }
   | { name: "failed"; message: string };
 
-const field = "h-10 rounded-control border border-line bg-surface px-3 text-small";
+const field = "h-8 rounded-[8px] border border-line bg-surface px-2.5 text-small";
 
 /**
  * The Lab (C13, D3): pick a concept from your units and get a hands-on exercise with a block the app already renders (code
@@ -62,14 +62,14 @@ export function Component() {
   }
 
   return (
-    <div className="touch-44 flex max-w-[860px] flex-col gap-6">
+    <div className="flex max-w-[860px] flex-col gap-6">
       <header className="flex flex-col gap-2">
         <h1 className="text-h1">Lab</h1>
         <p className="text-body text-ink-2">Pick a concept from your units. You get an exercise to do with code, a simulation, a plot or a figure, and your answer is checked.</p>
       </header>
 
       {packs === undefined ? null : packs.length === 0 ? (
-        <section className="flex flex-col items-start gap-3 rounded-card border border-dashed border-line p-6">
+        <section className="flex flex-col items-start gap-3 rounded-[12px] border border-dashed border-line p-6">
           <h2 className="text-h3">No units yet</h2>
           <p className="text-small text-ink-2">The Lab sets exercises on the units you study. Add a course, or try a sample course from Home.</p>
           <div className="flex flex-wrap gap-2">
@@ -151,7 +151,7 @@ function ExerciseCard({ exercise, block, onAnother }: { exercise: Exercise; bloc
 
   const right = result?.status === "checked" && result.correct;
   return (
-    <section aria-label="Exercise" className="flex flex-col gap-4 rounded-card border border-line bg-surface p-5 shadow-card">
+    <section aria-label="Exercise" className="flex flex-col gap-4 rounded-[12px] border border-line bg-surface p-5">
       <h2 className="text-h3">{exercise.title}</h2>
       <div className="text-body [&_ol]:my-1 [&_p]:my-1">
         <Markdown>{exercise.instructions}</Markdown>

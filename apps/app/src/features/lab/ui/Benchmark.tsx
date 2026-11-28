@@ -16,13 +16,13 @@ function Row({ label, device, cloud }: { label: string; device: React.ReactNode;
       <th scope="row" className="px-4 py-2.5 text-left font-normal text-ink-2">
         {label}
       </th>
-      <td className="px-4 py-2.5 font-mono text-mono">{device}</td>
-      <td className="px-4 py-2.5 font-mono text-mono">{cloud}</td>
+      <td className="px-4 py-2.5 tabular-nums">{device}</td>
+      <td className="px-4 py-2.5 tabular-nums">{cloud}</td>
     </tr>
   );
 }
 
-const timing = (t: Timing) => (t.runs === 0 ? "not run" : `${ms(t.firstWordMs)} first word · ${ms(t.totalMs)} whole`);
+const timing = (t: Timing) => (t.runs === 0 ? "not run" : `${ms(t.firstWordMs)} first word, ${ms(t.totalMs)} whole`);
 
 /**
  * Hybrid Lab: a fixed set of grading, explanation, hint and search tasks run on the device and in the cloud, one after the
@@ -99,7 +99,7 @@ export function Benchmark() {
           <p className="text-small text-ink-2">
             Last run {new Date(result.finishedAt).toLocaleString(displayLocale())}. The device completed {s.deviceShare.completed} of {s.deviceShare.attempted} tasks it was given ({pct(s.deviceShare.share)}).
           </p>
-          <div tabIndex={0} role="region" aria-label="Benchmark results" className="overflow-x-auto rounded-card border border-line">
+          <div tabIndex={0} role="region" aria-label="Benchmark results" className="overflow-x-auto rounded-[12px] border border-line">
             <table className="w-full min-w-[560px] text-left text-small">
               <thead>
                 <tr className="bg-surface-2">
@@ -120,8 +120,8 @@ export function Benchmark() {
             </table>
           </div>
           {s.notRun.length > 0 && (
-            <section className="flex flex-col gap-2 rounded-card border border-dashed border-line p-5">
-              <h3 className="text-small font-medium uppercase tracking-wide text-ink-2">What did not run</h3>
+            <section className="flex flex-col gap-2 rounded-[12px] border border-dashed border-line p-5">
+              <h3 className="text-h3">What did not run</h3>
               <ul className="flex flex-col gap-1.5 text-body">
                 {s.notRun.map((n, i) => (
                   <li key={i}>
@@ -133,7 +133,7 @@ export function Benchmark() {
           )}
         </>
       )}
-      <details className="group max-w-[720px] rounded-card border border-line bg-surface">
+      <details className="group max-w-[720px] rounded-[12px] border border-line bg-surface">
         <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-4 text-small font-medium [&::-webkit-details-marker]:hidden">
           Grading measurement
           <ChevronDown aria-hidden className="size-4 text-ink-2 transition-transform group-open:rotate-180" />

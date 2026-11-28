@@ -32,7 +32,7 @@ export function StartSwitches() {
   const switched = Object.keys(local).length;
 
   return (
-    <section className="rounded-card border border-line">
+    <section className="rounded-[12px] border border-line">
       <button
         type="button"
         aria-expanded={open}
@@ -61,8 +61,8 @@ export function StartSwitches() {
                   <div className="min-w-0 basis-48 flex-1">
                     <div className="truncate text-small">{TASK_PROFILES[kind].label}</div>
                     <div className="truncate text-caption text-ink-2">
-                      {now.start === "device" ? "Runs on the device" : "Runs in the cloud"} · {by}
-                      {limit ? ` · ${REFUSAL_WORDS[limit]}` : ""}
+                      {now.start === "device" ? "Runs on the device" : "Runs in the cloud"}, {by}
+                      {limit ? `, ${REFUSAL_WORDS[limit]}` : ""}
                     </div>
                   </div>
                   <div role="radiogroup" aria-label={`${TASK_PROFILES[kind].label}: where it starts`} className="flex gap-1.5">
