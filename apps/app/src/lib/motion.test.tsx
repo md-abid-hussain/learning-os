@@ -1,6 +1,6 @@
 import { act, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { Reveal, StreamText } from "@/components/fx";
+import { StreamText } from "@/components/fx";
 import { MOTION_STORAGE_KEY, MotionProvider, resolveLevel, useMotion } from "./motion";
 
 function mockSystemReduced(reduced: boolean) {
@@ -65,13 +65,6 @@ describe("MotionProvider", () => {
 });
 
 describe("fx wrappers are static when motion is off", () => {
-  it("Reveal renders its children without an animated initial state", () => {
-    mockSystemReduced(false);
-    render(<MotionProvider initial="off"><Reveal><p>hello</p></Reveal></MotionProvider>);
-    const el = screen.getByText("hello").parentElement as HTMLElement;
-    expect(el.style.opacity).toBe("");
-  });
-
   it("StreamText appends instantly (plain text node) when reduced", () => {
     mockSystemReduced(false);
     render(<MotionProvider initial="reduced"><StreamText text="one two three" /></MotionProvider>);

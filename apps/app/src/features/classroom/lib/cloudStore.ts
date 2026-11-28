@@ -544,33 +544,6 @@ export async function downloadPack(deps: PackStoreDeps, workspaceId: string, pac
   }
 }
 
-export interface RefreshResult {
-  /** Packs saved to this device in this round. */
-  downloaded: { packId: string; version: number }[];
-  /** Packs that could not be downloaded, with the reason. They are tried again on the next refresh. */
-  failed: { packId: string; code: PackStoreErrorCode }[];
-  /** Packs left alone because this device has its own pack with the same id. */
-  conflicts: string[];
-  /** Packs published in the workspace, after the refresh. */
-  available: number;
-}
-
-/** "Get packs": download every new or updated published pack. One failure does not stop the others. */
-export async function refreshPacks(deps: PackStoreDeps, workspaceId: string): Promise<RefreshResult> {
-  const remote = await listRemotePacks(deps, workspaceId);
-  const result: RefreshResult = { downloaded: [], failed: [], conflicts: [], available: remote.length };
-  for (const pack of remote) {
-    if (pack.status === "conflict") result.conflicts.push(pack.packId);
-    if (pack.status !== "new" && pack.status !== "update") continue;
-    try {
-      result.downloaded.push(await downloadPack(deps, workspaceId, pack.packId, pack.remoteVersion));
-    } catch (error) {
-      result.failed.push({ packId: pack.packId, code: error instanceof PackStoreError ? error.code : "offline" });
-    }
-  }
-  return result;
-}
-
 export type { Pack };
 
 /** The checksum a pack would have as a published version, so a local copy can be compared with the published one without downloading it. */

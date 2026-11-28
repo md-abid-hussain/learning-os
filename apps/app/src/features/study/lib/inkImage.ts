@@ -58,22 +58,3 @@ export async function renderInkImage(drawing: Drawing): Promise<InkImage> {
   paintStrokes(context, drawing.strokes, scale);
   return pngOf(canvas);
 }
-
-/**
- * Lines of text drawn in a cursive face on white, as a stand-in for handwriting. The Hybrid Lab uses it for its bundled
- * samples; it is easier to read than real handwriting, so the lab says so.
- */
-export async function renderTextAsHandwriting(lines: readonly string[]): Promise<InkImage> {
-  const size = 44;
-  const canvas = document.createElement("canvas");
-  canvas.width = 900;
-  canvas.height = Math.max(120, lines.length * (size + 22) + 40);
-  const context = canvas.getContext("2d");
-  if (!context) throw new Error("no-canvas");
-  context.fillStyle = "#ffffff";
-  context.fillRect(0, 0, canvas.width, canvas.height);
-  context.fillStyle = INK_COLOUR;
-  context.font = `${size}px "Segoe Script", "Bradley Hand", "Comic Sans MS", cursive`;
-  lines.forEach((line, i) => context.fillText(line, 24, 24 + size + i * (size + 22), canvas.width - 48));
-  return pngOf(canvas);
-}

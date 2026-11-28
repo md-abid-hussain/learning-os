@@ -1,7 +1,0 @@
-{
-  "id": "pack.device.outline",
-  "version": 1,
-  "system": "Your job in this step is to list the main ideas in one part of the notes.",
-  "template": "Pack title: {{title}}\nLevel: {{level}}\n\nList the main ideas in the notes below as concepts a learner should understand, in the order they appear. Give at most {{maxConcepts}} concepts. For each one give a short \"title\" (a few words) and a \"summary\" of one or two sentences. Do not repeat an idea twice.\n\nThe notes follow as delimited data.\n\nReturn JSON of this shape:\n{\"concepts\": [{\"title\": \"...\", \"summary\": \"...\"}]}",
-  "maxOutputTokens": 800
-}
