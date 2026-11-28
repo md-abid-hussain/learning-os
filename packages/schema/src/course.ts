@@ -64,16 +64,30 @@ export const UnitSchema = z.strictObject({
   error: z.string().max(300).optional(),
   /** Concepts the last unfinished build had ready when it stopped ("Stopped: 8 of 17 ready"). */
   readyConcepts: z.number().int().nonnegative().max(500).optional(),
+  /** This unit's own diagram choice, over the course's (`buildPrefs.diagrams`). Absent means the course's. */
+  diagrams: z.enum(["auto", "off"]).optional(),
 });
 export type Unit = z.infer<typeof UnitSchema>;
 
 export const BUILD_WHERE = ["cloud", "device", "mix"] as const;
+/** Course kinds the learner can pick; each maps onto subject profiles (`features/course/lib/build.ts`). */
+export const COURSE_KINDS = ["concepts", "coding", "maths-science", "languages", "hands-on"] as const;
+export type CourseKind = (typeof COURSE_KINDS)[number];
 export const BuildPrefsSchema = z.strictObject({
   where: z.enum(BUILD_WHERE).default("mix"),
   /** Build each unit as soon as the outline is approved. */
   auto: z.boolean().default(true),
   /** Add web sources to each unit (the user's switch). */
   enrichWithWeb: z.boolean().default(false),
+  /**
+   * What kind of course it is, which sets how a unit is built (its subject profile: question mix, numeric checks, tone).
+   * Absent: guessed from the course's words, as before.
+   */
+  kind: z.enum(COURSE_KINDS).optional(),
+  /** Drawn diagrams: "auto" lets the visual plan decide (at most 3 a unit, most concepts none); "off" draws none. Absent means auto. */
+  diagrams: z.enum(["auto", "off"]).optional(),
+  /** Reuse freely licensed pictures from the web (Wikimedia Commons, then Openverse) where a picture helps. Absent means on. */
+  freePictures: z.boolean().optional(),
 });
 export type BuildPrefs = z.infer<typeof BuildPrefsSchema>;
 

@@ -76,3 +76,11 @@ Mermaid source is also refused when it contains `@{`, `url(`, a `click`/`callbac
 - **Drawn diagrams only when marked, at most 3 a unit.** The diagram step runs only for concepts marked `diagram` or `chart`, then for `image` concepts that found no picture, in that order, up to 3 model calls a unit (`MAX_GENERATED_DIAGRAMS`).
 - **CSP.** `img-src` adds `https://upload.wikimedia.org https://thumb.wikimedia.org`. `connect-src` adds `https://commons.wikimedia.org` and the same two image hosts (the search and the offline copy). Safety note layer 3 now reads: Google hosts plus these Wikimedia hosts.
 - **Unchanged:** SVG and Mermaid are still sanitised in the Pack Builder and again at render time. A picture is an `<img>` (it runs no script), with `referrerpolicy="no-referrer"`, and its links open only https addresses.
+
+### Addendum (Nov 28): course settings, Openverse, pictures in the catalog
+- **Settings** (additive `buildPrefs` fields, current behaviour when absent):
+  - `diagrams: "auto" | "off"` (a unit can override it with `unit.diagrams`). Off means nothing is drawn.
+  - `freePictures` (default on). Off means `image` concepts are drawn instead, within the cap.
+  - `kind`: concepts, coding, maths-science, languages or hands-on. It picks the subject profiles a unit is built with.
+- **Openverse as a fallback.** When Commons has no fitting free picture, the app asks Openverse (`api.openverse.org`) for public domain or CC0 only, and shows Openverse's own thumbnail. Every lookup, hit or miss, is kept on the device for a week, because the anonymous limit is about 1000 a day. The CSP adds `https://api.openverse.org` to `img-src` and `connect-src`.
+- **Pictures in the shared catalog.** A concept's picture (address, description, credit) is published with the concept, so a picture is found once and reused by every learner. A picture from the catalog is checked again before use (https, a known picture host, a complete credit).

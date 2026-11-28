@@ -20,6 +20,34 @@ export interface ImageCredit {
   source: string;
 }
 
+/** Hosts a free picture may be shown from: Wikimedia Commons' image hosts and Openverse's thumbnails. The page's CSP lists the same. */
+export const PICTURE_HOSTS: readonly string[] = ["upload.wikimedia.org", "thumb.wikimedia.org", "api.openverse.org"];
+
+/** An https address on one of the picture hosts. */
+export function isPictureUrl(url: unknown): url is string {
+  if (typeof url !== "string" || url.length > 1000) return false;
+  try {
+    const u = new URL(url);
+    return u.protocol === "https:" && PICTURE_HOSTS.includes(u.hostname);
+  } catch {
+    return false;
+  }
+}
+
+/** A picture's credit, checked (it may come from other people's builds through the shared catalog). */
+export function checkCredit(value: unknown): ImageCredit | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  const v = value as Record<string, unknown>;
+  const text = (x: unknown, max: number) => (typeof x === "string" && x.trim() && x.length <= max ? x.trim() : undefined);
+  const https = (x: unknown) => (typeof x === "string" && /^https:\/\/[^\s]+$/.test(x) && x.length <= 500 ? x : undefined);
+  const author = text(v.author, 200);
+  const license = text(v.license, 80);
+  const source = https(v.source);
+  if (!author || !license || !source) return undefined;
+  const licenseUrl = typeof v.licenseUrl === "string" && /^https?:\/\/[^\s]+$/.test(v.licenseUrl) && v.licenseUrl.length <= 300 ? v.licenseUrl : undefined;
+  return { author, license, source, ...(licenseUrl ? { licenseUrl } : {}) };
+}
+
 export interface FoundImage {
   /** An https address of the picture, sized for a page. */
   url: string;
