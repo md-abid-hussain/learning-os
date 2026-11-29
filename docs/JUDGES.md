@@ -4,7 +4,7 @@ This tour shows the one thing the product is built around: hybrid inference. Eve
 
 ## Before you start (three minutes, once)
 
-**Watch the demo video first** (2:50, linked in the [README](../README.md)): it shows every step below on a real machine.
+**Watch the [demo video](https://www.youtube.com/watch?v=W6cSzFFqgrQ) first** (2:50): it shows every step below on a real machine.
 
 **Open the hosted app:** https://learning-os-ai.web.app in desktop Chrome 158 or later. Or run it yourself: clone the repository, then `pnpm install` and `pnpm dev`, and open http://localhost:5180 (for the cloud half, connect a Firebase project with AI Logic as described in [Setup](SETUP.md)). No account is needed: choose **Continue as guest**. To have something to study at once, choose **Try a sample course** on Home and add one of two real, built courses (Linear equations, the Gettysburg Address). A guest's work stays on this device and is not uploaded.
 
